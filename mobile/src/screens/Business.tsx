@@ -18,6 +18,7 @@ import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
 import { useMediaTray } from '../lib/media';
 import { campaignCounts } from '../lib/boostRules';
+import { AdQrCard } from '../components/AdQrCard';
 import { call, online, useSession } from '../lib/api';
 import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProblem, type Enquiry, type Part } from '../lib/adEnquiry';
 import { LocationPicker } from '../components/LocationPicker';
@@ -279,6 +280,7 @@ export function BusinessCampaign({ route }: any) {
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         <AdPreview c={c} />
+        <AdQrCard campaignId={id} status={c.status} parts={parts.d?.creatives ?? []} />
         {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>{$t("app.screens.Business.by_day", "By day")}</Text>
