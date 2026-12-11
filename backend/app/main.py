@@ -500,7 +500,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
             "creators": __import__("app.trust", fromlist=["add_seals"]).add_seals(db, creators, "glow"),
-            "posts": posts_json(db, posts, u),
+            "posts": posts_json(db, [p for p in posts if p.id not in __import__("app.adult_posts", fromlist=["hidden_for"]).hidden_for(db, u, [q.id for q in posts])], u),   # R193 18+ block (Drift uses these)
             "sparks": [{**_spark_json(db, s, u, _sa, vc, boosted, _looks, _limits, SB), **({"repost": _rc[s.id]} if s.id in _rc else {})} for s in sparks],   # R187 s21: a repost carries its original to draw
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],

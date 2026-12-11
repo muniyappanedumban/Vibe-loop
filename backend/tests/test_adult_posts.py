@@ -78,3 +78,18 @@ def test_section_age(client, riya, admin):
     finally:
         assert client.put("/admin/config/base", headers=admin, json={"features": {"sectionAge": False}, "safety": {"minAgeBlink": 18}}).status_code == 200
         SA._cache["at"] = 0.0
+
+
+def test_feed_drops_hidden_posts(client, riya, admin, post):
+    from tests.conftest import login
+    client.put(f"/posts/{post}/adult", headers=riya, json={"on": True})
+    switch(client, admin, True)
+    try:
+        with SessionLocal() as db: t = db.get(M.User, "u1"); keep = dict(t.profile or {}); t.profile = {**keep, "teen": True}; db.commit()
+        h = login(client, "u1@demo.vibeloop.app")
+        for path in ("/feed?mode=fresh", "/feed/v2?mode=fresh"):
+            ids = [i["id"] for i in client.get(path, headers=h).json()["items"]]
+            assert post not in ids, path
+    finally:
+        with SessionLocal() as db: db.get(M.User, "u1").profile = keep; db.commit()
+        switch(client, admin, False)
