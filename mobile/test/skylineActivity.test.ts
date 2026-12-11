@@ -36,3 +36,9 @@ test('SupportTicket: chat bubbles while ON, today\'s cards while OFF', () => {
   assert.match(body, /const sky = useSkyline\('glow'\)/);
   assert.match(body, /style=\{sky \? \{[^}]*alignSelf: m\.from === 'staff'[^}]*\} : \{ marginBottom: 6, backgroundColor: m\.from === 'staff' \? C\.violetSoft : C\.surface \}\}/);
 });
+test('CreatorPlanner: format pills while ON, chips while OFF', () => {
+  const s = readFileSync('src/screens/CreatorLearn.tsx', 'utf8');
+  const body = s.slice(s.indexOf('export function CreatorPlanner('));
+  assert.match(body, /const sky = useSkyline\('glow'\)/);
+  assert.match(body, /sky \? <SkylinePills [\s\S]*?: <View style=\{wrap\}>\{fm\.d\.proven\.map/);
+});
