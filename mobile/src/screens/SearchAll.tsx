@@ -7,6 +7,7 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Chip, Row, useToast } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
+import { resultRoute } from '../lib/searchRoute';
 
 const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
@@ -76,7 +77,8 @@ export function SearchAll({ navigation }: any) {
       {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={{ marginBottom: S.md }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
-        {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
+        {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); const to = resultRoute(c, x); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
+          onPress={to ? () => navigation.navigate(to.name, to.params) : undefined}
           right={x.report ? <Chip label={$t(K + 'report', 'Report')} onPress={() => report(x.report)} /> : undefined} />; })}
         {paging && (extra[c]?.page ?? 0) < LAST_PAGE && (extra[c] ? extra[c].more : d!.more?.[c]) ? <Chip label={busy === c ? $t(K + 'loading', 'Loading…') : $t(K + 'more', 'Show more')} onPress={() => showMore(c)} /> : null}
       </Card>)}
