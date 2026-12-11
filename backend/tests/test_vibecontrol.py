@@ -168,6 +168,7 @@ def test_hush_switches_save_and_survive_a_new_session(client, riya, on, keep_riy
     ("shield.hideLikes", "/social-prefs", {"privacy": {"hideLikes": True}}, True),
     ("shield.commentGuard", "/social-prefs", {"privacy": {"commentGuard": False}}, False),
     ("shield.guardWords", "/social-prefs", {"privacy": {"guardWords": ["spoiler"]}}, ["spoiler"]),
+    ("hush.moodAudience", "/me/hush-settings", {"mood": {"audience": "close"}}, "close"),
 ])
 def test_choice_rows_save_and_survive_a_new_session(client, riya, on, keep_riya, rid, route, body, want):
     """R185 §9: choice and profile rows saved through their own route read back changed in a new sign-in."""
@@ -177,3 +178,13 @@ def test_choice_rows_save_and_survive_a_new_session(client, riya, on, keep_riya,
     d = client.get("/me/vibecontrol", headers=login(client, "riya@vibeloop.app")).json()
     got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == rid)
     assert got["value"] == want, (rid, got)
+
+
+def test_photo_hide_list_saves_while_offered(client, riya, on, keep_riya, monkeypatch):
+    """The gated list row (photoExcept): saved and read back while the admin offers it."""
+    from tests.conftest import login
+    monkeypatch.setitem(BASE["features"], "photoExcept", True); cache.clear()
+    assert client.patch("/me/hush-settings", headers=riya, json={"photoHideFrom": ["u1"]}).status_code == 200
+    d = client.get("/me/vibecontrol", headers=login(client, "riya@vibeloop.app")).json()
+    got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == "hush.photoHideFrom")
+    assert got["value"] == ["u1"], got
