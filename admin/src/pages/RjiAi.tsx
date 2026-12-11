@@ -2,7 +2,7 @@
    feature × tier entitlements, plans and prices of the separate RJI AI subscription, one person's overrides, and the models. Every change is a
    server call that is audited; nothing here is decorative. Everything of RJI AI is OFF until the owner turns features.rji on. */
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, useApi } from '../api';
 import { KIT } from '../App';
 
 type Overview = { on: boolean; stopped: boolean; engines: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
@@ -20,21 +20,22 @@ export function RjiAi() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
+  const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');      // plans and prices are finance's
   const [uid, setUid] = useState(''); const [person, setPerson] = useState<Person | null>(null);
   const load = useCallback(async () => { try { setOv(await api<Overview>('/admin/rji/overview')); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const open = (t: (typeof TABS)[number]) => { setTab(t); if (t === 'Entitlements' && !ent) run(async () => setEnt(await api<Ent>('/admin/rji/entitlements')));
-    if (t === 'Plans' && !plans) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
+    if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
     if (t === 'Models' && !models) run(async () => { setModels(await api<Models>('/admin/rji/models')); setHealth(await api<Health>('/admin/rji/models/health')); }); };
   const setEntValue = (fid: string, tier: string, raw: string) => run(async () => {
     const v: string | number = /^\d+$/.test(raw) ? Number(raw) : raw;
-    setEnt(await api<Ent>('/admin/rji/entitlements', { method: 'PUT', body: JSON.stringify({ [fid]: { [tier]: v } }) }).then(values => ({ ...ent!, values })));
+    setEnt(await api<Ent>('/admin/rji/entitlements', { method: 'PUT', body: { [fid]: { [tier]: v } } }).then(values => ({ ...ent!, values })));
   });
-  const savePlan = (tier: string, patch: Record<string, unknown>) => run(async () => setPlans(await api<Plans>('/admin/rji/plans', { method: 'PUT', body: JSON.stringify({ [tier]: patch }) })));
+  const savePlan = (tier: string, patch: Record<string, unknown>) => run(async () => setPlans(await api<Plans>('/admin/rji/plans', { method: 'PUT', body: { [tier]: patch } })));
   const findPerson = () => run(async () => setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(uid.trim())}`)));
-  const setPerson_ = (patch: Record<string, unknown>) => run(async () => { await api(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`, { method: 'PUT', body: JSON.stringify(patch) }); setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`)); });
-  const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: JSON.stringify(patch) })); setHealth(await api<Health>('/admin/rji/models/health')); });
+  const setPerson_ = (patch: Record<string, unknown>) => run(async () => { await api(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`, { method: 'PUT', body: patch }); setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`)); });
+  const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
     <Card title="RJI AI" extra={ov ? <Pill tone={ov.on ? 'mint' : 'gray'}>{ov.on ? 'on' : 'off (features.rji)'}</Pill> : null}>
       <p className="muted">The assistant inside VibeLoop. Lifetime-free core, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All Switches → rji, rjiChat … rjiSupport.</p>
@@ -54,6 +55,7 @@ export function RjiAi() {
         {Object.entries(ent.catalogue).map(([fid, c]) => <tr key={fid}><td>{c.name}{c.lockedFree ? <> <Pill tone="mint">free core</Pill></> : null}</td><td className="muted">{c.engine}</td><td>{c.risk}</td>
           {ent.tiers.map(t => <td key={t}><input className="narrow" aria-label={`${c.name} ${t}`} defaultValue={String(ent.values[fid][t])} disabled={busy} onBlur={e => e.target.value !== String(ent.values[fid][t]) && setEntValue(fid, t, e.target.value.trim())} /></td>)}</tr>)}
       </tbody></table></Card>}
+    {tab === 'Plans' && !fin && <Card title="Plans and prices"><p className="muted">Needs the finance permission. Ask a finance staff member to change plans, prices or trials.</p></Card>}
     {tab === 'Plans' && plans && <Card title="Plans and prices (minor units are shown as rupees)">
       <p className="muted">Nothing renews by itself (India pricing rule): the person pays each period. Payments stay sandbox-only until the owner approves live spend.</p>
       <table className="tbl"><thead><tr><th>Tier</th><th>Name</th><th>Monthly</th><th>Yearly</th><th>Trial days</th><th>On</th></tr></thead><tbody>

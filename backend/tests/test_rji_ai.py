@@ -216,3 +216,21 @@ def test_server_model_answers_and_the_quota(client, riya, admin, on, monkeypatch
 def test_switch_rows_exist_for_rji(client, admin):
     keys = {r["key"] for r in client.get("/admin/features/registry", headers=admin).json()}
     assert {"rji", *ENGINES} <= keys
+
+
+def test_account_erasure_takes_rji_data_and_keeps_the_plan_record(client, riya, admin, on, no_model):
+    on()
+    from app import erase_extra
+    from sqlalchemy import select
+    from app.rji_plans import RjiSub
+    cid = client.post("/rji/chat", headers=riya, json={"text": "remember shop closes on Sunday"}).json()["conversationId"]
+    client.put("/rji/settings", headers=riya, json={"switches": {"voice": True}})
+    uid = client.get("/me", headers=riya).json()["id"]
+    assert client.post("/rji/trial", headers=riya, json={"tier": "plus"}).status_code == 200
+    with SessionLocal() as db:
+        assert db.get(M.KV, ("rji", f"conv:{cid}")) and db.get(M.KV, ("rji", f"settings:{uid}")) and db.get(M.KV, ("rji", f"memory:{uid}"))
+        assert erase_extra.run(db, uid) == []
+        db.commit()
+        gone = [k for k in db.scalars(select(M.KV.key).where(M.KV.ns == "rji")) if uid in k.split(":") or k == f"conv:{cid}"]
+        assert gone == []
+        assert len(db.scalars(select(RjiSub).where(RjiSub.user_id == uid)).all()) == 1      # the plan period stays: a money record, like orders

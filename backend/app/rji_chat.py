@@ -63,6 +63,15 @@ def cancel_queued(db: Session, u: M.User) -> int:
     """STOP ALL: nothing of chat's is a job; open reminders stay (they only remind). 0."""
     return 0
 
+def erase(db: Session, uid: str) -> None:
+    """Account erasure (erase_extra): every conversation of theirs by its own key, then the person's own rows go with BY_PERSON "rji".
+    The rji_subscriptions rows stay (money record, like orders: who paid for which period; no words of the person in them)."""
+    for cid in _doc(db, f"convs:{uid}").get("items") or []:
+        r = db.get(M.KV, (NS, f"conv:{cid}"))
+        if r: db.delete(r)
+    r = db.get(M.KV, (NS, f"convs:{uid}"))
+    if r: db.delete(r)
+
 def export_of(db: Session, u: M.User) -> dict:
     ids = _doc(db, f"convs:{u.id}").get("items") or []
     return {"conversations": [{"id": c, **_doc(db, f"conv:{c}")} for c in ids], "memory": memory_items(db, u), "reminders": reminder_items(db, u)}
