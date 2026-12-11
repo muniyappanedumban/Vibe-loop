@@ -105,6 +105,7 @@ def _blinks(db, u, q, n):
     from .blink_rule import alive, for_some, removed
     rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), M.Spark.author_id.in_(open_to(u)), has(func.lower(M.Spark.text), q))
                       .order_by(M.Spark.at.desc()).limit(n * 4)).all()
+    from .reposts import drop_orphans; rows = drop_orphans(db, u, rows)   # a repost Blink never stays without its original (R187 s21)
     out = []; ok = _authors_ok(db, u, {s.author_id for s in rows})
     for s in rows:
         a = db.get(M.User, s.author_id)

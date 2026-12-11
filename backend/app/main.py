@@ -422,6 +422,7 @@ def _feed_and_blinks(db: Session, u: M.User, N: int, hide) -> tuple:
     from .blink_rule import Viewer
     _v = Viewer(db, u); _v.load(s.author_id for s in sparks)
     sparks = [s for s in sparks if _v.in_tray(s)]   # blocks, close friends, private accounts, removed people, muted and hidden: one rule
+    from .reposts import drop_orphans; sparks = drop_orphans(db, u, sparks)   # a repost Blink never stays without its original (R187 s21)
     from .stories_recs import tray_filter
     sparks = tray_filter(db, u, sparks, hid)  # FSI-7: order: own, unseen from people you follow, seen, others (its close/private filter is the same rule again)
     from . import blink_order; sparks = blink_order.tray(db, u, sparks, _v)      # people you know first (OFF: as it was)
@@ -479,6 +480,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         rn = func.row_number().over(partition_by=M.Message.chat_id, order_by=M.Message.at.desc()).label("rn")
         sub = select(M.Message.id, rn).where(M.Message.chat_id.in_([c.id for c in chats])).subquery()
         for m in db.scalars(select(M.Message).join(sub, sub.c.id == M.Message.id).where(sub.c.rn <= 100).order_by(M.Message.at)): _cm.setdefault(m.chat_id, []).append(m)
+    _rc = __import__("app.reposts", fromlist=["repost_cards"]).repost_cards(db, u, sparks)   # R187 s21 (blinkReposts, OFF: empty)
     return {
         "user": {"id": u.id, "name": u.name, "handle": u.handle, "role": u.role},
         "loops": [loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id) for l in loops],
@@ -493,7 +495,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "social": {
             "creators": __import__("app.trust", fromlist=["add_seals"]).add_seals(db, creators, "glow"),
             "posts": posts_json(db, posts, u),
-            "sparks": [_spark_json(db, s, u, _sa, vc, boosted, _looks, _limits, SB) for s in sparks],
+            "sparks": [{**_spark_json(db, s, u, _sa, vc, boosted, _looks, _limits, SB), **({"repost": _rc[s.id]} if s.id in _rc else {})} for s in sparks],   # R187 s21: a repost carries its original to draw
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": _lives_for(db, u, hide, N),

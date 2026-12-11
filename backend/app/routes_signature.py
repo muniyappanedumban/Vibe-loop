@@ -61,6 +61,8 @@ def get_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not root or not _alive(root): raise HTTPException(404, "That Blink has ended")
     v = Viewer(db, u)
     if not v.sees(root): raise HTTPException(404, "That Blink has ended")
+    from .reposts import drop_orphans
+    if not drop_orphans(db, u, [root]): raise HTTPException(404, "That Blink has ended")   # R187 s21: no repost without its original
     frames = [root] + list(db.scalars(select(M.Spark).where(M.Spark.chain_id == root.id).order_by(M.Spark.at)))
     v.load(f.author_id for f in frames); frames = [f for f in frames if v.sees(f)]
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.author_id for f in frames})))}
