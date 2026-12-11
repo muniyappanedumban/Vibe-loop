@@ -65,3 +65,23 @@ def test_only_the_admin_chosen_kinds_count(client, admin, riya, clean):
 def test_switch_off_opens_every_waiting_account(client, admin, riya, clean):
     switch(client, admin, True); waiting(); switch(client, admin, False)
     assert client.get("/feed", headers=riya).status_code != 403
+
+
+def test_checker_reports_what_it_can_check_and_never_approves(client, admin, riya, clean):
+    import json
+    from app import crypto_store as C
+    switch(client, admin, True); waiting()
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); birth = (u.profile or {}).get("birthDate")
+        db.add(TrustDoc(user_id="usr_riya", kind="aadhaar", status="in_review", last4="1234", files_enc=[{"blob": "x", "mime": "image/jpeg"}],
+                        fields_enc=C.encrypt(json.dumps({"name": "Riya Kapoor", "yob": (birth or "2000")[:4]})))); db.commit()
+    r = client.get("/me/signup-id", headers=riya).json()
+    assert r["state"] == "in_review"
+    got = {c["check"]: c["ok"] for c in r["checks"]}
+    assert got["photo"] and got["aadhaar_masked"] and got["name_matches"]
+    assert set(got) >= {"photo", "aadhaar_masked", "name_matches", "dob_matches", "old_enough"}
+
+
+def test_same_name():
+    assert SI._same_name("RIYA KAPOOR", "Riya Kapoor") and SI._same_name("Riya S. Kapoor", "Riya Kapoor")
+    assert not SI._same_name("Amit Shah", "Riya Kapoor") and not SI._same_name("", "Riya")
