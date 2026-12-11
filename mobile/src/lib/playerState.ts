@@ -24,8 +24,8 @@ const end = (s: State) => (s.length > 0 ? s.length : Number.MAX_SAFE_INTEGER);
 
 export function reduce(s: State, a: Action): State {
   switch (a.t) {
-    case 'load':      // another video in the same player: everything about the old one goes, the person's sound and speed stay
-      return { ...initial, muted: s.muted, speed: s.speed, fullscreen: s.fullscreen, captions: s.captions && !!a.source.hasCaptions, source: a.source, status: 'loading', position: Math.max(0, a.startAt ?? 0) };
+    case 'load':      // another video in the same player: everything about the old one goes, the person's sound stays; speed starts at 1x (a pick is for one video: owner bug 12 Dec, 0.5x stuck)
+      return { ...initial, muted: s.muted, speed: 1, fullscreen: s.fullscreen, captions: s.captions && !!a.source.hasCaptions, source: a.source, status: 'loading', position: Math.max(0, a.startAt ?? 0) };
     case 'ready': return s.status === 'loading' ? { ...s, status: 'ready', length: Math.max(0, a.duration || 0), position: clamp(s.position, 0, Math.max(0, a.duration || 0) || s.position), error: null } : { ...s, length: Math.max(0, a.duration || 0) };
     case 'play': return s.source && s.status !== 'error' && s.status !== 'loading' ? { ...s, status: 'playing', position: s.status === 'ended' ? 0 : s.position } : s;
     case 'pause': return s.status === 'playing' ? { ...s, status: 'paused' } : s;
@@ -41,7 +41,7 @@ export function reduce(s: State, a: Action): State {
     case 'pip': return { ...s, pip: a.on };
     case 'error': return s.source ? { ...s, status: 'error', error: a.message || 'error', tries: s.tries + 1 } : s;
     case 'retry': return s.status === 'error' && s.tries < MAX_TRIES ? { ...s, status: 'loading', error: null } : s;
-    case 'close': return { ...initial, muted: s.muted, speed: s.speed };
+    case 'close': return { ...initial, muted: s.muted, speed: 1 };
   }
 }
 
