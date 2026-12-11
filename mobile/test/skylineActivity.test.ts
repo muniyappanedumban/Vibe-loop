@@ -30,3 +30,9 @@ test('Earn dashboard: tab pills while ON, segmented control while OFF', () => {
   assert.match(e, /const sky = useSkyline\('glow'\)/);
   assert.match(e, /sky \? <SkylinePills [\s\S]*?: <Segmented /);
 });
+test('SupportTicket: chat bubbles while ON, today\'s cards while OFF', () => {
+  const s = readFileSync('src/screens/SupportTickets.tsx', 'utf8');
+  const body = s.slice(s.indexOf('export function SupportTicket('));
+  assert.match(body, /const sky = useSkyline\('glow'\)/);
+  assert.match(body, /style=\{sky \? \{[^}]*alignSelf: m\.from === 'staff'[^}]*\} : \{ marginBottom: 6, backgroundColor: m\.from === 'staff' \? C\.violetSoft : C\.surface \}\}/);
+});
