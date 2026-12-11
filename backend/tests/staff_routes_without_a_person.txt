@@ -241,3 +241,8 @@
 /admin/features/where/{key}/effective
 /admin/features/where/{key}/emergency
 /admin/features/where/{key}/pending
+/admin/learn-route/listings/{lid}
+/admin/learn-route/listings/{lid}/verify
+/admin/learn-route/listings/{lid}/reject
+/admin/learn-route/listings/{lid}/archive
+/admin/learn-route/listings/{lid}/restore

@@ -18,6 +18,7 @@ import { Retention } from './pages/Retention';
 import { WorkPricing } from './pages/WorkPricing';
 import { AdsPricing } from './pages/AdsPricing';
 import { GamesDesk } from './pages/GamesDesk';
+import { LearnRouteDesk } from './pages/LearnRouteDesk';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
@@ -270,6 +271,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['adsdesk', 'Ads Desk'],
   ['promolinks', 'Short links'],
   ['assessq', 'Assessment Questions'],
+  ['learnroute', 'Learn Route'],
   ['reach', 'Vibe Reach'],
   ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
@@ -339,6 +341,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   adsdesk: 'finance.read|adreview.read',      // either one
   promolinks: 'marketing.read',
   assessq: 'content.read',
+  learnroute: 'content.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
@@ -2983,6 +2986,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   adsdesk: AdsDesk,
   promolinks: PromoLinks,
   assessq: AssessmentItems,
+  learnroute: LearnRouteDesk,
   reach: ReachOverview,
   monetization: MonetizationEligibility,
   allkeys: AllKeys,
