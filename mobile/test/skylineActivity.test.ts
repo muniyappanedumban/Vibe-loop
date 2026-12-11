@@ -12,3 +12,9 @@ test('Activity: Skyline hook in Notifications, OFF keeps chips and cards', () =>
 test('SkylinePills: colours from tokens only, no hex', () => {
   assert.doesNotMatch(pills, /#[0-9a-fA-F]{3,8}\b/);
 });
+test('SpeakUp: category pills while ON, chips while OFF', () => {
+  const hub = readFileSync('src/screens/Hub.tsx', 'utf8');
+  const body = hub.slice(hub.indexOf('export function SpeakUp('), hub.indexOf('export function', hub.indexOf('export function SpeakUp(') + 10));
+  assert.match(body, /const sky = useSkyline\('glow'\)/);
+  assert.match(body, /sky \? <View[^>]*><SkylinePills [\s\S]*?: <View[^>]*>\{cats\.map/);
+});
