@@ -1,8 +1,8 @@
 """Brand QR Connect (owner's 396 list, s23; register L353; tab vibeloop4): a campaign's own QR code. features.adworks.qrConnect, OFF.
 A code points at one APPROVED creative's own destination (its website, its app store page, its group or lead form in the app), never a
-new address: the QR opens what review already passed. It works only while the switch is on, the campaign is approved or active and
-the creative is still approved; the link is checked again on every scan (safe_links + the staff blocklist).
-  POST /business/campaigns/{cid}/qr/{creativeId}   make the code (campaigns.write via biz_access); one per creative, the same code again
+new address: the QR opens what review already passed. It works only while the switch is on, the campaign is approved or active,
+the creative is still approved and the serving gates allow it (ads switch, reach stop, advertiser not suspended); the link is checked again on every scan (safe_links + the staff blocklist).
+  POST /business/campaigns/{cid}/qr/{creativeId}   make the code: the business's own account (my_adv), and biz_access asks campaigns.write; one per creative
   GET  /business/campaigns/{cid}/qr-codes          this campaign's codes with scans per day (campaigns.read)
   GET  /q/{code}                                   the scan: 302 to the destination, or 404
 The app draws the QR from the returned link (react-native-qrcode-svg is installed); the web Ads Manager shows the link (no QR package there).
@@ -43,6 +43,16 @@ def _dest_ok(db: Session, url: str) -> bool:
     from .safe_links import problem
     from .routes_ad_creatives import safety_settings
     return bool(url) and problem(url, safety_settings(db)["blockedDomains"]) is None
+
+
+def _serving(db: Session, c) -> bool:
+    """The gates ad serving asks too (tests/test_ads_serve_gates.py): the platform ads switch, the reach stop, an advertiser who may advertise."""
+    from .ad_hold import OFF
+    from .reach_stop import stopped
+    from .routes_advertisers import A
+    from .routes_money import settings
+    s = settings(db); a = db.get(A.Advertiser, c.advertiser_id)
+    return bool(s.get("money") and s.get("ads")) and not stopped(db) and a is not None and a.status not in OFF
 
 
 def _mine(db: Session, u: M.User, cid: str):
@@ -93,6 +103,7 @@ def scan(code: str, db: Session = Depends(get_db)):
     c = db.get(A.Campaign, v.get("campaign")) if v else None
     cr = db.get(AdCreative, v.get("creative")) if v else None
     if not c or c.status not in LIVE or not cr or cr.status != "approved" or cr.campaign_id != c.id or not _dest_ok(db, cr.url): raise HTTPException(404, "Not found")
+    if not _serving(db, c): raise HTTPException(404, "Not found")
     day = str(M.now_ms() // 86_400_000)
     n = kv_lock(db, COUNT, f"{code[:12]}:{day}", {"n": 0}); n.value = {"n": int((n.value or {}).get("n") or 0) + 1}; db.commit()
     return RedirectResponse(cr.url, status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "strict-origin-when-cross-origin"})
