@@ -9,8 +9,8 @@ import type { useSkyline } from '../theme/skylineHooks';
 
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 
-export function SkylineProfileCard({ sky, name, handle, bio, avatar, hue, stats, onAvatar, primary, onPrimary, secondary, onSecondary }: {
-  sky: Sky; name: string; handle: string; bio?: string; avatar?: string | null; hue?: number; stats: { label: string; value: string | number; onPress?: () => void }[];
+export function SkylineProfileCard({ sky, frame, name, handle, bio, avatar, hue, stats, onAvatar, primary, onPrimary, secondary, onSecondary }: {
+  sky: Sky; /** M14 the person's photo frame radius at size 76 (frameRadius); none = the Skyline shape */ frame?: number | null; name: string; handle: string; bio?: string; avatar?: string | null; hue?: number; stats: { label: string; value: string | number; onPress?: () => void }[];
   onAvatar?: () => void; primary?: string; onPrimary?: () => void; secondary?: string; onSecondary?: () => void;      // no stats and no primary: a preview (EditProfile)
 }) {
   const c = sky.c;
@@ -19,8 +19,8 @@ export function SkylineProfileCard({ sky, name, handle, bio, avatar, hue, stats,
       <LinearGradient colors={c.gradient as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 120, borderRadius: 20 }} />
       <View style={{ paddingHorizontal: 18, marginTop: -40, gap: 10 }}>
         <Pressable onPress={onAvatar} disabled={!onAvatar} accessibilityRole={onAvatar ? 'button' : undefined} accessibilityLabel={onAvatar ? 'Change photo' : undefined}
-          style={{ alignSelf: 'flex-start', borderRadius: 28, borderWidth: 4, borderColor: 'white', backgroundColor: 'white' }}>      {/* the preview's 4 px ring: white in every mode */}
-          <Avatar name={name} hue={hue ?? 260} size={76} radius={24} uri={avatar ?? undefined} />
+          style={{ alignSelf: 'flex-start', borderRadius: (frame ?? 24) + 4, borderWidth: 4, borderColor: 'white', backgroundColor: 'white' }}>      {/* the preview's 4 px ring: white in every mode */}
+          <Avatar name={name} hue={hue ?? 260} size={76} radius={frame ?? 24} uri={avatar ?? undefined} />
         </Pressable>
         <View>
           <Text accessibilityRole="header" style={{ fontFamily: sky.font.heading, fontSize: 21, lineHeight: 26, fontWeight: '800', color: c.ink }} numberOfLines={2}>{name}</Text>
