@@ -3797,6 +3797,8 @@
   "app.screens.Money.my_stash": "My Stash",
   "app.screens.Money.personas": "Personas",
   "app.screens.Money.promote_my_profile": "Promote my profile",
+ "app.screens.Security.rooted_title": "This phone looks rooted or jailbroken",
+ "app.screens.Security.rooted_sub": "Apps on it can read more than usual. Keep two-factor sign-in on and avoid unknown apps.",
  "app.screens.Money.learn_route": "Learn Route",
  "app.learn.LearnRoute.not_available": "Learn Route isn’t available here yet.",
  "app.learn.LearnRoute.offline": "Couldn’t load. Check your connection.",

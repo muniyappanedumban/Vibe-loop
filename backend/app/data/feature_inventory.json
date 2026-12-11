@@ -895,6 +895,13 @@
   "place": "Admin",
   "status": "development"
  },
+ "rootedWarning": {
+  "name": "Rooted phone warning",
+  "purpose": "A warning in Login & security when the phone looks rooted or jailbroken",
+  "category": "future",
+  "place": "Settings",
+  "status": "development"
+ },
  "adworks.planner": {
     "name": "Campaign planner",
     "purpose": "A month calendar of a business's campaigns",
