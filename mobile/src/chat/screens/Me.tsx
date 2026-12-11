@@ -1,3 +1,4 @@
+import { useShown } from '../vault';
 import { useMyBusiness } from '../../screens/BusinessPage';
 import { useStyles } from '../../theme/useStyles';
 import { SkylineProfileCard } from '../../components/SkylineProfileCard';
@@ -46,6 +47,7 @@ export function ChatMe({ navigation }: any) {
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
   const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
   const sky = useSkyline('hush');      // R190 Skyline choice 1; null (switch OFF) = today's ID card
+  const shown = useShown();
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');
   useEffect(() => { setChatBio(p?.chat_bio ?? ''); setSocialBio(p?.social_bio ?? ''); }, [p?.chat_bio, p?.social_bio]);
   if (!online()) return <SignInNeeded navigation={navigation} />;
@@ -57,8 +59,8 @@ export function ChatMe({ navigation }: any) {
       <CollapsibleSection hush screen="ChatMe" id="profile" index={0} title={$t("app.chat.screens.Me.profile", "Profile")}>
       {sky ? <SkylineProfileCard sky={sky} name={p?.name ?? me?.name ?? ''} handle={p?.handle ?? me?.handle ?? ''} bio={p?.chat_bio ?? undefined} hue={me?.hue ?? 180}
         avatar={(p as any)?.avatar_chat ?? (p as any)?.avatar_social} onAvatar={() => navigation.navigate('EditProfile', { module: 'chat' })}
-        stats={[{ label: lexName('Squad'), value: st.friends.length, onPress: () => navigation.navigate('Friends') }, { label: 'Groups', value: st.convs.filter(c => c.group).length },
-                { label: lexName('Hoods'), value: st.towns.length, onPress: () => navigation.navigate('Towns') }]}
+        stats={[{ label: lexName('Squad'), value: st.friends.length }, { label: 'Groups', value: st.convs.filter(c => shown(c.id) && c.group).length },      // a hidden-vault chat isn't counted
+                { label: lexName('Hoods'), value: st.towns.length }]}
         primary={$t("app.chat.screens.Me.edit", "Edit")} onPrimary={() => navigation.navigate('EditProfile', { module: 'chat' })}
         secondary={$t("app.chat.screens.Me.share", "Share")} onSecondary={() => navigation.navigate('MyCode')} />
       : <>
