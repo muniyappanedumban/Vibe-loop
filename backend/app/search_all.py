@@ -91,12 +91,12 @@ def _people(db, u, q, n, creators=False):
 
 def _posts(db, u, q, n, video=False, audio=False, author: str = ""):
     from .routes_search2 import text_posts
-    from .serial import post_json
+    from .serial import posts_json
     where = ((or_(M.Post.media_kind == "video", M.Post.kind == "motion"),) if video else
              (or_(M.Post.kind == "audio", M.Post.media_kind == "audio"),) if audio else ())
     if author: where += (M.Post.author_id == author,)      # search inside one person's posts (their profile); the same visibility as any search
     rows = text_posts(db, u, q, n, where)
-    return [post_json(db, p, u) for p in rows[:n]]
+    return posts_json(db, rows[:n], u)      # one batched load for the page (as the feed), not a few queries per post
 
 
 def _blinks(db, u, q, n):
