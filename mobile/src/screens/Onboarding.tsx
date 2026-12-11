@@ -83,10 +83,10 @@ function OnboardingInner({ navigation }: any) {
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
   const explainOn = useConfig(c => (c.cfg.features as any).permissionExplain === true);   // features.permissionExplain (OFF)
   const rm = useStillFor('both.onboarding_splash');      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
+  const [pageH, setPageH] = useState(0);
   if (loading) return <Splash />;
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
-  const [pageH, setPageH] = useState(0);
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
