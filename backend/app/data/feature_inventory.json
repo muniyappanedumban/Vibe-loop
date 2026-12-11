@@ -3595,5 +3595,12 @@
     "category": "utility",
     "place": "Settings",
     "screen": "SendToDevices"
+  },
+  "qrPair": {
+    "name": "Sign in a computer by QR",
+    "purpose": "The web app shows a QR; your signed-in phone scans it, sees which device and city is asking, and approves. Single use, 2 minutes, audited",
+    "category": "core",
+    "place": "Web sign-in, phone scanner",
+    "screen": "QrPairApprove"
   }
 }

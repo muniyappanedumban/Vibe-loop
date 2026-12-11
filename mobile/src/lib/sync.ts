@@ -75,6 +75,12 @@ export async function pollDeviceApprove(requestId: string, secret: string): Prom
   const r = await call<any>('POST', '/auth/device-approve/poll', { requestId, secret });
   return r.status === 'approved' ? loginStep(r) : r;
 }
+/** Owner 12 Dec (e): sign this web app in by scanning its QR with your signed-in phone (server device_qr_pair.py, features.qrPair, OFF). */
+export const startQrPair = () => call<{ requestId: string; secret: string; qr: string; expiresIn: number; pollAfter: number }>('POST', '/auth/qr-pair');
+export async function pollQrPair(requestId: string, secret: string): Promise<{ status: 'pending' | 'denied' | 'expired' } | LoginStep> {
+  const r = await call<any>('POST', '/auth/qr-pair/poll', { requestId, secret });
+  return r.status === 'approved' ? loginStep(r) : r;
+}
 export const resendSignupCode = (email: string, channel: 'email' | 'sms') => call<OtpTicket>('POST', '/auth/otp/resend', { email: email.trim(), channel });
 /** Result of a sign-in step: signed in, or the account has two-factor on and needs a second code. */
 export type LoginStep = { user: any; mfaTicket?: undefined; needsPhone?: boolean; requirePhone?: boolean } | { user?: undefined; mfaTicket: string };

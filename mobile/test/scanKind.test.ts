@@ -16,3 +16,9 @@ test('post links open only with postQr ON, and are never read as a join token', 
   assert.equal(scanKind('', true), null);
   assert.equal(scanKind('hello world', true), null);
 });
+
+test('a sign-in pairing code is read only with qrPair ON, and never as a join or a link', () => {
+  const qr = 'vibeloop://pair/otp_abc123.n0nce_ABCDEFG';
+  assert.equal(scanKind(qr, true, false), null);
+  assert.deepEqual(scanKind(qr, false, true), { kind: 'pair', id: 'otp_abc123', n: 'n0nce_ABCDEFG' });
+});
