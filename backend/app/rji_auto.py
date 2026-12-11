@@ -160,6 +160,8 @@ def after_comment(db: Session, p: M.Post, cm: M.Comment, by: M.User) -> None:
 
 def _work_one(db: Session, owner: M.User, n: dict) -> None:
     """One pending note: the rule again (it may have changed), the draft, then auto-send or the inbox. Raises on a real fault; the caller logs and drops it."""
+    if n["kind"] == "call":
+        from .rji_phone import work_call; work_call(db, owner, n); return
     now = M.now_ms(); fid = "autoReply" if n["kind"] == "dm" else "comments"
     g = _ready(db, owner, fid)
     if not g: return

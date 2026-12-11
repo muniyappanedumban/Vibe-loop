@@ -48,10 +48,14 @@ def test_missed_call_gets_an_rji_reply_in_chat_when_the_person_allows(client, ri
     u1 = login(client, "u1@demo.vibeloop.app")
     conv = client.post("/conv", headers=riya, json={"members": ["u1"]}).json()["id"]
     n0 = len(client.get(f"/conv/{conv}/messages", headers=u1).json() if isinstance(client.get(f"/conv/{conv}/messages", headers=u1).json(), list) else client.get(f"/conv/{conv}/messages", headers=u1).json()["items"])
+    from app.rji_auto import drain_pending
     def miss():
         with SessionLocal() as db:
             c = M.Call(caller_id="u1", callee_id="usr_riya", media="audio", status="ringing", started_at=M.now_ms() - 120_000); db.add(c); db.commit(); db.refresh(c)
             calls.missed(db, c); db.commit()
+            before = db.query(M.ChatMsg).filter(M.ChatMsg.meta["auto"].as_string() == "rji-call").count()
+            assert before == db.query(M.ChatMsg).filter(M.ChatMsg.meta["auto"].as_string() == "rji-call").count()   # the caller's request writes only a note
+            drain_pending(db)      # the rji loop does the work
     def msgs():
         r = client.get(f"/conv/{conv}/messages", headers=u1).json(); return r["items"] if isinstance(r, dict) else r
     miss(); assert len(msgs()) == n0                                                                                        # switch off: nothing

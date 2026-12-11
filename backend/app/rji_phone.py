@@ -159,38 +159,47 @@ AWAY = {"en": "{name} cannot take the call right now. Tell me what it is about a
         "pa": "{name} ਹੁਣ ਕਾਲ ਨਹੀਂ ਲੈ ਸਕਦੇ। ਦੱਸੋ ਕਿਸ ਬਾਰੇ ਹੈ, ਮੈਂ ਦੱਸ ਦਿਆਂਗਾ।", "or": "{name} ଏବେ କଲ୍ ନେଇପାରିବେ ନାହିଁ। କଣ ବିଷୟ କୁହନ୍ତୁ, ମୁଁ ଜଣାଇଦେବି।"}
 
 def on_missed(db, c) -> bool:
-    """From calls.missed, after the row says missed. Never raises. True when RJI replied."""
+    """From calls.missed, after the row says missed: write a small pending note for the rji loop (the caller's request never waits on TTS;
+    vibeloop8 MED). Checks only what is cheap here. Never raises. True when a note was written."""
     try:
         from . import models as M
         from .realtime import feature
-        from .rji_ai import gate, settings_of
-        from .rji_lang import base, disclosure
-        from .routes_chat import add_message, open_dm, publish_msg
-        from .v2common import blocked_between
-        from .vault_privacy import hides
-        callee = db.get(M.User, c.callee_id); caller = db.get(M.User, c.caller_id)
-        if not callee or not caller or feature(db, callee, "rjiPhone") is not True: return False
+        from .rji_ai import settings_of
+        from .rji_auto import _enqueue
+        callee = db.get(M.User, c.callee_id)
+        if not callee or callee.suspended or feature(db, callee, "rjiPhone") is not True: return False
         s = settings_of(db, callee)
         if not s["switches"].get("calls") or s.get("paused"): return False
-        try: g = gate(db, callee, "autoAnswer", risk="medium", count=False, switches=False)      # the "calls" switch and the pause were checked above
-        except Exception: return False
-        if blocked_between(db, callee.id, caller.id) or hides(db, callee.id, caller.id): return False
-        conv = open_dm(db, callee, caller)
-        last = db.scalar(select(M.ChatMsg.at).where(M.ChatMsg.conv_id == conv.id, M.ChatMsg.sender == callee.id, M.ChatMsg.meta["auto"].as_string() == "rji-call").order_by(M.ChatMsg.at.desc()).limit(1))
-        if last and M.now_ms() - last < 1_800_000: return False        # once per half hour per caller
-        lang = base(((caller.settings or {}).get("lang")) or (caller.profile or {}).get("lang") or s.get("lang") or "en")
-        text = disclosure(lang, callee.name or callee.handle) + " " + (s.get("awayText") or AWAY.get(lang, AWAY["en"]).format(name=callee.name or callee.handle))
-        with db.begin_nested(): m = add_message(db, conv, callee, "text", text, meta={"auto": "rji-call", "lang": lang, "callId": c.id})
-        spoken = None
-        if s["switches"].get("voiceReplies", True):
-            from .rji_voice import _piper
-            if url := _piper(db, callee, text, lang):
-                mid = url.split("?")[0].split("/")[-1].split(".")[0]
-                with db.begin_nested(): spoken = add_message(db, conv, callee, "audio", "", attachment={"url": f"/media/{mid}.wav", "mime": "audio/wav", "kind": "audio", "name": "rji-ai.wav"}, meta={"auto": "rji-call", "lang": lang})
-        from .security import audit
-        audit(db, callee.handle, "rji.act", f"autoAnswer call {c.id} lang={lang} tier={g['tier']}"); db.commit()
-        publish_msg(db, conv, m)
-        if spoken: publish_msg(db, conv, spoken)
-        return True
+        _enqueue(db, callee.id, {"kind": "call", "callId": c.id, "callerId": c.caller_id}); db.commit(); return True
     except Exception:
-        db.rollback(); import logging; logging.getLogger("vibeloop.rji").exception("rji auto-answer"); return False
+        db.rollback(); import logging; logging.getLogger("vibeloop.rji").exception("rji auto-answer note"); return False
+
+def work_call(db, callee, n: dict) -> None:
+    """From rji_auto._work_one in the loop: the gate, the text in the caller's language, the Piper voice note, the publish. Raises on a real fault."""
+    from . import models as M
+    from .rji_ai import gate, settings_of
+    from .rji_lang import base, disclosure
+    from .routes_chat import add_message, open_dm, publish_msg
+    from .security import audit
+    from .v2common import blocked_between
+    from .vault_privacy import hides
+    caller = db.get(M.User, n.get("callerId")); s = settings_of(db, callee)
+    if not caller or not s["switches"].get("calls") or s.get("paused"): return
+    try: g = gate(db, callee, "autoAnswer", risk="medium", count=False, switches=False)      # the "calls" switch and the pause were checked
+    except Exception: return
+    if blocked_between(db, callee.id, caller.id) or hides(db, callee.id, caller.id): return
+    conv = open_dm(db, callee, caller)
+    last = db.scalar(select(M.ChatMsg.at).where(M.ChatMsg.conv_id == conv.id, M.ChatMsg.sender == callee.id, M.ChatMsg.meta["auto"].as_string() == "rji-call").order_by(M.ChatMsg.at.desc()).limit(1))
+    if last and M.now_ms() - last < 1_800_000: return        # once per half hour per caller
+    lang = base(((caller.settings or {}).get("lang")) or (caller.profile or {}).get("lang") or s.get("lang") or "en")
+    text = disclosure(lang, callee.name or callee.handle) + " " + (s.get("awayText") or AWAY.get(lang, AWAY["en"]).format(name=callee.name or callee.handle))
+    with db.begin_nested(): m = add_message(db, conv, callee, "text", text, meta={"auto": "rji-call", "lang": lang, "callId": n.get("callId")})
+    spoken = None
+    if s["switches"].get("voiceReplies", True):
+        from .rji_voice import _piper
+        if url := _piper(db, callee, text, lang):
+            mid = url.split("?")[0].split("/")[-1].split(".")[0]
+            with db.begin_nested(): spoken = add_message(db, conv, callee, "audio", "", attachment={"url": f"/media/{mid}.wav", "mime": "audio/wav", "kind": "audio", "name": "rji-ai.wav"}, meta={"auto": "rji-call", "lang": lang})
+    audit(db, callee.handle, "rji.act", f"autoAnswer call {n.get('callId')} lang={lang} tier={g['tier']}"); db.commit()
+    publish_msg(db, conv, m)
+    if spoken: publish_msg(db, conv, spoken)

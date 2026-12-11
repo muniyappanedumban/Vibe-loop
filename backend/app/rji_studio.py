@@ -7,7 +7,7 @@ Zero-cost and honest. What is built:
     job says so ("engine_waiting") instead of pretending. Every clip is AI-labelled (ai=True, like studio_jobs tts) and the label cannot be removed.
   * VOICE SAMPLE: the person may record a 30–60 s consent sample for a future voice clone of THEIR OWN voice only; stored with the spoken consent
     sentence, deletable, never used until a clone engine exists and the admin turns voiceClone on. Nobody can clone another person's voice.
-  Queue: KV ns "rji" key studio:{jid} {id, owner, kind, photo, script, lang, status queued|running|done|failed|engine_waiting, out, error, tries}
+  Queue: KV ns "rji" key studio:{uid}:{jid} (the uid in the key: account erasure takes it with BY_PERSON "rji"; the clip and wav are MediaFiles of the person, taken by media erasure) {id, owner, kind, photo, script, lang, status queued|running|done|failed|engine_waiting, out, error, tries}
   worked by rji_auto.loop every tick (run_studio). Limits: catalogue avatarVideo (clips per month by tier: 2 on Free), maxSec admin.
   POST /rji/studio/avatar · GET /rji/studio/jobs · DELETE /rji/studio/jobs/{jid} · POST /rji/studio/voice-sample · DELETE /rji/studio/voice-sample
   GET /rji/studio/capabilities · admin GET/PUT /admin/rji/studio {maxSec, lipSync (off until an engine), voiceClone (off), perDayAll}"""
@@ -61,7 +61,7 @@ def avatar(b: AvatarIn, u: M.User = Depends(write_limit("upload_init")), db: Ses
     jid = "rs_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "kind": "avatar", "photo": f"/media/{mid}", "script": b.script.strip(), "lang": lang, "character": b.character, "sec": sec, "status": "queued",
            "at": M.now_ms(), "tries": 0, "ai": True, "lipSync": False}
-    db.add(M.KV(ns=NS, key=f"studio:{jid}", value=job)); used.value = {"n": int(used.value.get("n") or 0) + 1}
+    db.add(M.KV(ns=NS, key=f"studio:{u.id}:{jid}", value=job)); used.value = {"n": int(used.value.get("n") or 0) + 1}
     audit(db, u.handle, "rji.studio.avatar", f"{jid} {lang} {sec}s"); db.commit()
     return {**_out(job), "monthLeft": int(cap) - used.value["n"]}
 
@@ -76,8 +76,8 @@ def jobs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.delete("/rji/studio/jobs/{jid}")
 def delete_job(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    r = db.get(M.KV, {"ns": NS, "key": f"studio:{jid}"})
-    if not r or (r.value or {}).get("owner") != u.id: raise HTTPException(404, "No such clip")
+    r = db.get(M.KV, {"ns": NS, "key": f"studio:{u.id}:{jid}"})
+    if not r: raise HTTPException(404, "No such clip")
     if out := (r.value or {}).get("out"):
         from .render import path_of
         p = path_of(out)
