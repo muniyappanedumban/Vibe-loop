@@ -41,9 +41,17 @@ def _own(db: Session, u: M.User, ids: list[str]) -> list[str]:
     out = []
     for pid in dict.fromkeys(i[:40] for i in ids):
         p = db.get(M.Post, pid)
-        if not p or p.author_id != u.id or p.hidden: raise HTTPException(400, "A series holds only your own Drops")
+        if not p or p.hidden: continue                     # a Drop deleted or hidden since: dropped from the series on save
+        if p.author_id != u.id: raise HTTPException(400, "A series holds only your own Drops")
         out.append(pid)
     return out
+
+
+def _title(db: Session, u: M.User, title: str) -> str:
+    """A series title is public text: the same word rules as a new caption (safety_rules.check, as routes_posts_edit does)."""
+    t = title.strip()
+    from .safety_rules import check as _safety; _safety(db, u, "glow", t, [], "post")
+    return t
 
 
 def _creator(db: Session, me: M.User, cid: str) -> M.User:
@@ -93,7 +101,7 @@ def make(b: SeriesIn, u: M.User = Depends(write_limit("post")), db: Session = De
     if not _on(db, u): raise HTTPException(404, "Not available")
     if len(_rows(db, u.id)) >= MAX_SERIES: raise HTTPException(409, f"Up to {MAX_SERIES} series")
     sid = secrets.token_hex(5)
-    db.add(M.KV(ns=NS, key=f"{u.id}:{sid}", value={"title": b.title.strip(), "postIds": _own(db, u, b.postIds), "at": M.now_ms()})); db.commit()
+    db.add(M.KV(ns=NS, key=f"{u.id}:{sid}", value={"title": _title(db, u, b.title), "postIds": _own(db, u, b.postIds), "at": M.now_ms()})); db.commit()
     return {"id": sid}
 
 
@@ -102,7 +110,7 @@ def change(sid: str, b: SeriesIn, u: M.User = Depends(current_user), db: Session
     if not _on(db, u): raise HTTPException(404, "Not available")
     r = db.get(M.KV, (NS, f"{u.id}:{sid[:20]}"))
     if not r: raise HTTPException(404, "Not found")
-    r.value = {"title": b.title.strip(), "postIds": _own(db, u, b.postIds), "at": M.now_ms()}; db.commit(); return {"id": sid[:20]}
+    r.value = {"title": _title(db, u, b.title), "postIds": _own(db, u, b.postIds), "at": M.now_ms()}; db.commit(); return {"id": sid[:20]}
 
 
 @router.delete("/me/series/{sid}")

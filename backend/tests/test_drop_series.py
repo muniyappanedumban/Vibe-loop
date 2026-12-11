@@ -36,3 +36,17 @@ def test_series_show_only_what_the_viewer_may_see(client, riya, monkeypatch):
 
 def test_series_follow_the_creator():
     assert "dropseries" in BY_PERSON and "dropseries" in GIVEN
+
+
+def test_a_series_title_meets_the_caption_word_rules_and_deleted_drops_drop_out(client, riya, monkeypatch):
+    """vibeloop8's read: a title is public text, checked like a new caption; a Drop deleted since is left out on save, not an error."""
+    from app.cache import cache
+    from app.db import SessionLocal
+    _posts()
+    for k in ("dropSeries", "safetyRules"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    assert client.post("/me/series", headers=riya, json={"title": "hello ADULT-X", "postIds": ["ser_pub"]}).status_code == 403
+    sid = client.post("/me/series", headers=riya, json={"title": "Fine", "postIds": ["ser_pub", "ser_mem"]}).json()["id"]
+    with SessionLocal() as db: db.get(M.Post, "ser_mem").hidden = True; db.commit()
+    assert client.put(f"/me/series/{sid}", headers=riya, json={"title": "Fine", "postIds": ["ser_pub", "ser_mem"]}).status_code == 200
+    with SessionLocal() as db: assert db.get(M.KV, ("dropseries", f"usr_riya:{sid}")).value["postIds"] == ["ser_pub"]
