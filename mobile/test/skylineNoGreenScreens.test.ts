@@ -12,3 +12,7 @@ test('noGreen keeps the colour while Skyline is off (set only by skylineSoftInk)
   assert.match(t, /export const noGreen = \(hex: string\) => skyGreen\?\.solid \?\? hex;/);
   assert.equal((t.match(/skyGreen = \{/g) || []).length, 1);
 });
+test('navy heroes go through skyHero() (OFF keeps them)', () => {
+  for (const f of ['Extras', 'Library', 'CreatorHub']) assert.doesNotMatch(readFileSync(`src/screens/${f}.tsx`, 'utf8'), /colors(=\{|: )\['#(1B2F86|22389F|5B4CF5)'/, f);
+  assert.match(readFileSync('src/theme/skylineTheme.ts', 'utf8'), /export const skyHero = \(colors: \[string, string\]\): \[string, string\] => skyGrad \?\? colors;/);
+});

@@ -1,4 +1,4 @@
-import { noGreen } from '../theme/skylineTheme';
+import { noGreen, skyHero } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { useSectionOn } from '../lib/useSection';
 import React, { useState } from 'react';
@@ -74,7 +74,7 @@ export function Memory({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Library.brain_map", "Brain Map")} sub={$t("app.screens.Library.what_works_uniquely_for_you", "What works — uniquely for you")} />
-        {topics.length ? <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
+        {topics.length ? <LinearGradient colors={skyHero(['#22389F', '#0E1838'])} style={{ borderRadius: 28, padding: 8 }}>
           <Mo motionKey="glow.r72_loops_lifereel_memory_nodes_connect"><Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
             {nodes.map(n => (<React.Fragment key={n.label}>
