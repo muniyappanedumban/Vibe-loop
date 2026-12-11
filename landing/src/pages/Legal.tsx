@@ -1,4 +1,5 @@
 import { useBusinessName, useCompany } from '../lib/businessName';
+import { usePublishedPolicy } from '../lib/legalPolicy';
 import { FeaturePrivacy } from '../components/FeaturePrivacy';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -47,6 +48,12 @@ function ContactBlock() {
 }
 
 export function Privacy() {
+  const pub = usePublishedPolicy('privacy');   // the admin-published version; the text below is the offline fallback
+  if (pub) return (
+    <LegalShell title={pub.title || 'Privacy policy'} crumb="Privacy" intro={pub.summary}>
+      <PlainPolicy text={pub.body} />
+    </LegalShell>
+  );
   return (
     <LegalShell title="Privacy policy" crumb="Privacy" intro={`This policy explains what information the VibeLoop app and this website collect, why, and the choices you have. VibeLoop is provided by ${COMPANY.name} ("we", "us").`}>
       <h2>1. Who is responsible for your data</h2>
@@ -133,6 +140,12 @@ export function Privacy() {
 }
 
 export function Terms() {
+  const pub = usePublishedPolicy('terms');   // the admin-published version; the text below is the offline fallback
+  if (pub) return (
+    <LegalShell title={pub.title || 'Terms of service'} crumb="Terms" intro={pub.summary}>
+      <PlainPolicy text={pub.body} />
+    </LegalShell>
+  );
   return (
     <LegalShell title="Terms of service" crumb="Terms" intro={`These terms are an agreement between you and ${COMPANY.name} for your use of VibeLoop. By creating an account or using VibeLoop, you agree to them.`}>
       <h2>1. Who can use VibeLoop</h2>
