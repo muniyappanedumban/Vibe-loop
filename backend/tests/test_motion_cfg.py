@@ -85,3 +85,9 @@ def test_moments_family_210_keys_all_off():   # R114 port (vibeloop1): the 210 "
     m = [r for r in MC.CATALOGUE if r["key"].startswith("both.moment_")]   # (an older "moments-magic-filters" area exists; these are keyed both.moment_*)
     assert len(m) == 210 and all(r["default"] is False and r["key"].startswith("both.moment_") for r in m)
     assert {r["area"] for r in m} == {"moments-onetap", "moments-worthit", "moments-adsloc"}
+
+
+def test_heavy_motion_on_low_end_phones_is_an_admin_switch_off_by_default(client, admin):
+    """R190 Skyline (preview "Heavy motion on low-end phones"): motion.heavyLowEnd, default OFF; only true/false accepted."""
+    assert MC.DEFAULT["heavyLowEnd"] is False
+    assert MC.validate({"heavyLowEnd": True}) is None and MC.validate({"heavyLowEnd": "yes"}) is not None
