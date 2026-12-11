@@ -37,3 +37,33 @@ def test_a_pack_needs_the_drafters_own_clean_images(client, admin):
 
 def test_off_by_default_and_owned_packs_follow_the_person():
     assert BASE["features"]["stickerStore"] is False and "stickerown" in BY_PERSON and "stickerown" in GIVEN
+
+
+def test_quote_needs_a_pack_and_only_the_webhook_path_grants_it(client, riya, monkeypatch):
+    """Part 2: the "stickers" item is OFF at ₹0 (no price invented); a quote line needs a pack id and the pack's own price code; a paid
+    order grants the pack only through price_book.on_paid, once."""
+    from sqlalchemy import select
+    from app import price_book as PB
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.sticker_store import owns
+    assert ("stickers", PB._A, "Sticker pack", 0, False) in PB.SEED and "stickers" in PB.PROPOSED
+    client.get("/pricing", headers=riya)                                                                   # the book is loaded
+    with SessionLocal() as db:
+        assert db.get(PB.PriceItem, "stickers.sticker_pack").active is False                              # OFF until the admin publishes a price
+        db.merge(M.KV(ns="stickerpack", key="holi", value={"draft": None, "live": {"title": "Holi", "art": [], "priceCode": "stickers.sticker_pack"}, "history": []}))
+        it = db.get(PB.PriceItem, "stickers.sticker_pack"); it.active, it.price = True, 2900; db.commit()  # as if published (test only)
+    monkeypatch.setitem(BASE["features"], "stickerStore", True); cache.clear()
+    assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack"}]}).status_code == 400        # no pack
+    assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "nope"}]}).status_code == 400
+    q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "holi"}]})
+    assert q.status_code == 200, q.text and q.json()["lines"][0]["pack"] == "holi"
+    with SessionLocal() as db:
+        assert not owns(db, "usr_riya", "holi")                                                            # a quote gives nothing
+        o = M.Order(user_id="usr_riya", kind="service", ref_id="q", creator_id=None, amount=2900, currency="INR", provider="razorpay", status="paid", test_mode=True)
+        db.add(o); db.flush()
+        qq = db.get(PB.ServiceQuote, q.json()["id"]); qq.order_id = o.id; db.flush()
+        PB.on_paid(db, o); PB.on_paid(db, o); db.commit()
+        assert owns(db, "usr_riya", "holi")
+        assert len(db.scalars(select(M.KV).where(M.KV.ns == "stickerown", M.KV.key == "usr_riya:holi")).all()) == 1
+    assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "holi"}]}).status_code == 400   # owned

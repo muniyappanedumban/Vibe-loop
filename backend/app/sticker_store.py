@@ -59,6 +59,12 @@ def grant(db: Session, uid: str, pid: str, order_id: str) -> None:
     if not owns(db, uid, pid): db.add(M.KV(ns=OWN, key=f"{uid}:{pid}", value={"orderId": order_id, "at": M.now_ms()})); db.flush()
 
 
+def for_sale(db: Session, u: M.User, pid: str, code: str) -> bool:
+    """Quote-time check (price_book.quote): the store is on, the pack is live, on sale, priced with this code, and not owned yet."""
+    r = db.get(M.KV, (NS, pid)); lv = (r.value or {}).get("live") if r else None
+    return bool(_on(db, u) and lv and not lv.get("off") and lv.get("priceCode") == code and not owns(db, u.id, pid))
+
+
 def _price(db: Session, code: str) -> dict | None:
     from .price_book import PriceItem
     i = db.get(PriceItem, code)
