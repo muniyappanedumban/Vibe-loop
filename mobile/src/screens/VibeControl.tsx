@@ -6,15 +6,15 @@ import { Text } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Btn, Segmented, ToggleRow } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Segmented, ToggleRow, Field } from '../components/UI';
+import { grouped, CATEGORIES } from '../lib/settingsGroups';
 
-type Setting = { id: string; name: string; kind: string; value: any; change: string; may: boolean; why?: string };
-type Section = { id: string; name: string; settings: Setting[] };
+import type { Section } from '../lib/settingsGroups';
 
 /** The route that changes a setting → the app screen that already holds it (only these; anything else is shown, not opened). */
 export const OPENS: Record<string, [string, any?]> = {
   '/me/hush-settings': ['HushSettings'], '/me/profile': ['EditProfile'], '/social-prefs': ['Trust'], '/me/seo': ['Trust'], '/me/handle': ['ChangeHandle'],
-  '/me/export': ['MyData'], '/me/ad-preferences': ['AdPreferences'], '/me/account-mode': ['Accounts'],
+  '/me/export': ['MyData'], '/me/region': ['EditProfile'], '/me/ad-preferences': ['AdPreferences'], '/me/account-mode': ['Accounts'],
 };
 const WHY = (w: string): string => ({
   "off": $t('app.screens.VibeControl.why.off', "Turned off by VibeLoop"),
@@ -63,21 +63,33 @@ export function VibeControl({ navigation }: any) {
   const load = () => { setErr(''); if (!online()) { setErr($t('app.screens.VibeControl.offline', "You're offline.")); return; }
     call<{ sections: Section[] }>('GET', '/me/vibecontrol').then(r => setSecs(r.sections)).catch(e => setErr(e?.status === 404 ? $t('app.screens.VibeControl.unavailable', "This isn't available right now.") : $t('app.screens.VibeControl.failed', "Couldn't load your settings."))); };
   useEffect(load, []);
+  const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
+  const groups = grouped((secs ?? []).filter(x => onSide(x.id, side)), q);
   return (
     <Screen onRefresh={load}>
       <Header title={$t('app.screens.VibeControl.title', 'VibeControl')} sub={$t('app.screens.VibeControl.sub', 'Every setting of yours, in one place')} />
       {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t('app.screens.VibeControl.again', 'Try again')} onPress={load} /></Card> : null}
       {!secs && !err ? <Text style={T.small}>{$t('app.screens.VibeControl.loading', 'Loading…')}</Text> : null}
       <Segmented options={[{ key: 'all', label: $t('app.screens.VibeControl.all', 'All') }, { key: 'hush', label: 'Hush' }, { key: 'glow', label: 'Glow' }]} value={side} onChange={setSide} />
-      {(secs ?? []).filter(s => onSide(s.id, side)).map(s => (
-        <Card key={s.id}>
-          <Text style={[T.small, { marginBottom: 4 }]}>{s.name}</Text>
-          {s.settings.map(x => {
-            const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);
-            return <Row key={x.id} title={x.name} sub={x.may ? v : `${v ? v + ' · ' : ''}${WHY(x.why ?? '')}`} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} />;
-          })}
-        </Card>
-      ))}
+      <Field label={$t('app.screens.VibeControl.search', 'Search settings')} value={q} onChangeText={setQ} autoCorrect={false} />
+      {secs && !groups.length ? <Text style={T.small}>{$t('app.screens.VibeControl.no_match', 'No setting matches.')}</Text> : null}
+      {groups.map(g => {
+        const label = CATEGORIES[g.n - 1][1]; const isOpen = !!q.trim() || open === g.key;
+        return (
+          <Card key={g.key}>
+            <Row title={`${g.n}. ${$t('app.screens.VibeControl.cat.' + g.key, label)}`} sub={isOpen ? undefined : g.sections.map(s => s.name).join(' · ')} onPress={() => setOpen(isOpen && !q.trim() ? null : g.key)} />
+            {isOpen ? g.sections.map(s => (
+              <React.Fragment key={s.id}>
+                <Text style={[T.small, { marginTop: 6, marginBottom: 2 }]}>{s.name}</Text>
+                {s.settings.map(x => {
+                  const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);
+                  return <Row key={x.id} title={x.name} sub={x.may ? v : `${v ? v + ' · ' : ''}${WHY(x.why ?? '')}`} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} />;
+                })}
+              </React.Fragment>
+            )) : null}
+          </Card>
+        );
+      })}
       {side !== 'hush' ? <><SaveMediaDefault /><HiddenFilters /></> : null}
     </Screen>
   );
