@@ -7342,5 +7342,15 @@
   "app.chat.screens.Chats.album_of_n": "Album, {n} items",
   "app.screens.GlowLists.coming_up": "Coming up",
   "app.screens.GlowLists.on_now": "On now",
-  "app.screens.GlowLists.no_festivals_coming": "No festivals in the next 90 days."
+  "app.screens.GlowLists.no_festivals_coming": "No festivals in the next 90 days.",
+  "app.screens.Micro.copied": "Copied",
+  "app.screens.Micro.copy_comment": "Copy comment",
+  "app.screens.Micro.copy": "Copy",
+  "app.screens.PostQr.title": "Share this post",
+  "app.screens.PostQr.sub": "Scan the code in VibeLoop to open it",
+  "app.screens.PostQr.qr": "QR code of the post link",
+  "app.screens.PostQr.copy": "Copy link",
+  "app.screens.PostQr.copied": "Link copied",
+  "app.screens.PostQr.share": "Share outside the app",
+  "app.screens.PostQr.scan": "Scan a code"
 }

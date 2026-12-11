@@ -3567,5 +3567,7 @@
   },
   "chatAlbums": {"name": "Albums in chat", "purpose": "Send several photos and videos as one album that shows as a grid", "category": "chat", "place": "Hush", "screen": "ChatRoom"},
   "regionalCalendar": {"name": "Regional calendar", "purpose": "Festivals coming up in the state you pick, from the admin festival schedule", "category": "social", "place": "Glow", "screen": "FestivalFlow"},
-  "regionalTalkModes": {"name": "Conversation style", "purpose": "Pick how the help assistant talks: English, Hinglish, Tanglish or your language's own script", "category": "core", "place": "Settings", "screen": "VibeControl"}
+  "regionalTalkModes": {"name": "Conversation style", "purpose": "Pick how the help assistant talks: English, Hinglish, Tanglish or your language's own script", "category": "core", "place": "Settings", "screen": "VibeControl"},
+  "postQr": {"name": "Post QR and link", "purpose": "A post's page with its QR code and link to copy or share; the in-app scanner opens post and profile links in the app, never a browser", "category": "social", "place": "Post share button, Scan to join", "screen": "PostQr"},
+  "copyText": {"name": "Copy text", "purpose": "Long-press a caption or comment to copy its text", "category": "utility", "place": "Feed posts, comments"}
 }
