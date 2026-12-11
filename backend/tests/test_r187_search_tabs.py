@@ -41,3 +41,16 @@ def test_a_released_tab_switched_off_is_refused_and_leaves_all(client, riya, adm
         assert _ask(client, riya, tab="places").status_code == 404
         assert "places" not in _ask(client, riya).json()["results"]
     finally: set_features(client, admin, unifiedSearch=False, searchTabPlaces=True)
+
+
+def test_audio_is_never_crowded_out_by_newer_posts_of_other_kinds(client, riya, admin):
+    with SessionLocal() as db:
+        if not db.get(M.Post, "tb_old_audio"): db.add(M.Post(id="tb_old_audio", author_id="usr_riya", kind="audio", text="zqcrowd audio", at=1))
+        for i in range(30):
+            if not db.get(M.Post, f"tb_new_{i}"): db.add(M.Post(id=f"tb_new_{i}", author_id="usr_riya", kind="thought", text=f"zqcrowd note {i}"))
+        db.commit()
+    set_features(client, admin, unifiedSearch=True, searchTabAudio=True)
+    try:
+        r = client.get("/search/all", headers=riya, params={"q": "zqcrowd", "tab": "audio", "limit": 5}); assert r.status_code == 200, r.text
+        assert [x["id"] for x in r.json()["results"]["audio"]] == ["tb_old_audio"]
+    finally: set_features(client, admin, unifiedSearch=False, searchTabAudio=False)

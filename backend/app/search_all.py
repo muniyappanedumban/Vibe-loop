@@ -92,9 +92,9 @@ def _people(db, u, q, n, creators=False):
 def _posts(db, u, q, n, video=False, audio=False):
     from .routes_search2 import text_posts
     from .serial import post_json
-    rows = text_posts(db, u, q, n * 4 if video or audio else n)
-    if video: rows = [p for p in rows if p.media_kind == "video" or p.kind == "motion"]
-    if audio: rows = [p for p in rows if p.kind == "audio" or p.media_kind == "audio"]
+    where = ((or_(M.Post.media_kind == "video", M.Post.kind == "motion"),) if video else
+             (or_(M.Post.kind == "audio", M.Post.media_kind == "audio"),) if audio else ())
+    rows = text_posts(db, u, q, n, where)
     return [post_json(db, p, u) for p in rows[:n]]
 
 

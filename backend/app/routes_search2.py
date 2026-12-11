@@ -193,11 +193,12 @@ def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
     t = tag_norm(tag)[:MAX_TAG]; return tag_keep(db, u, t, [p for _, p in tag_rows(db, u, t, limit * 3)])[:limit]
 
 
-def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
-    """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see()."""
+def text_posts(db: Session, u: M.User, q: str, limit: int, where: tuple = ()) -> list[M.Post]:
+    """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see().
+    where: more conditions in the same query (a kind of post), so a narrow kind is never crowded out by others."""
     from .leaving import away_sql
     body = func.lower(M.Post.text)
-    ok = (M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))  # noqa: E712
+    ok = (M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)), *where)  # noqa: E712
     cands = list(db.scalars(select(M.Post).where(*ok, has(body, q)).order_by(M.Post.at.desc()).limit(limit * 3)))
     if len(cands) < limit and len(q) >= 4 and has_trgm(db):      # too few: a word of the caption spelt nearly so
         db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.5"))
