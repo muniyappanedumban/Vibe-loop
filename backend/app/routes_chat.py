@@ -694,6 +694,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
         if not r or r.conv_id != c.id or not visible(r, u, now): raise HTTPException(400, "Reply target not in this chat")
+        if isinstance(r.ref, dict) and r.ref.get("type") == "photoChain":      # L1270: a photo chain takes photos, not words
+            if not (att and str(att.get("mime") or "").startswith("image/")): raise HTTPException(400, "This chain takes photos. Reply with a photo")
     if b.selfie:      # L1284: one photo answering one message; shown round by the app. Nothing else about it is new: it is a photo reply
         from .realtime import feature
         if feature(db, u, "reactionSelfie") is not True: raise HTTPException(403, "Selfie reactions aren't available")
@@ -1100,6 +1102,26 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_trust import check_message; check_message(db, u, c, note)      # the same filters as a message, and a group's mute
     from . import group_tools; group_tools.check_send(db, c, u, note, False)
     m = add_message(db, c, u, kind, note, ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+
+# ---------- L1270 photo reply chain (features.photoReplyChain, OFF) ----------
+class PhotoChainIn(BaseModel): text: str = Field(min_length=1, max_length=200)
+@router.post("/conv/{cid}/photo-chain")
+def start_photo_chain(cid: str, b: PhotoChainIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    """Start a photo chain in a chat: a prompt ("show your desk"); every reply to it must be a photo. The prompt is a normal message
+    (filters, mutes, who may send); the photos are normal photo replies. Nothing new is kept beyond the marker on the prompt."""
+    from .realtime import feature
+    if feature(db, u, "photoReplyChain") is not True: raise HTTPException(403, "Photo chains aren't available")
+    c = get_conv(db, cid, u); check_can_send(db, c, u)
+    return send_into(db, c, MsgIn(text=b.text.strip()), u, ref={"type": "photoChain"})
+
+@router.get("/conv/{cid}/photo-chain/{mid}")
+def photo_chain(cid: str, mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The photos in a chain that this reader may see, oldest first."""
+    c = get_conv(db, cid, u); now = M.now_ms()
+    root = db.get(M.ChatMsg, mid[:40])
+    if not root or root.conv_id != c.id or not visible(root, u, now) or not (isinstance(root.ref, dict) and root.ref.get("type") == "photoChain"): raise HTTPException(404, "Chain not found")
+    rows = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.reply_to == root.id).order_by(M.ChatMsg.at).limit(200)) if visible(m, u, now)]
+    return [msg_json(db, m, u) for m in rows]
 
 # ---------- L1159 reaction selfie on a Drop (features.postReactionSelfie, OFF) ----------
 class PostSelfieIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")

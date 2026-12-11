@@ -169,6 +169,8 @@ GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimat
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
 # R187 s21: repost a public Blink, crediting the original (owner rule via the coordinator, 11 Dec). OFF until approved.
 BASE["features"].setdefault("blinkReposts", False); META.setdefault("blinkReposts", ("glow", "vibeloop7", "normal", []))
+# L1270 (register): a photo chain in a chat, replies are photos. OFF until approved.
+BASE["features"].setdefault("photoReplyChain", False); META.setdefault("photoReplyChain", ("hush", "vibeloop7", "normal", ["chatPhotos"]))
 # L1159 (register): react to a friend's Drop with a selfie, sent privately in Hush. OFF until approved.
 BASE["features"].setdefault("postReactionSelfie", False); META.setdefault("postReactionSelfie", ("glow", "vibeloop7", "normal", []))
 # L673 (register): switch a live voice call to video (needs callsV2 for the renegotiation). OFF until approved.
