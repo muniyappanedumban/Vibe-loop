@@ -3558,5 +3558,6 @@
   "callVideoUpgrade": {"name": "Switch a voice call to video", "purpose": "Turn on the camera during a voice call; the call becomes a video call for both", "category": "core", "place": "Hush", "screen": "Call"},
   "postReactionSelfie": {"name": "Selfie reaction to a Drop", "purpose": "React to a friend's Drop with a selfie, sent privately to them in Hush", "category": "social", "place": "Glow", "screen": "PostDetail"},
   "photoReplyChain": {"name": "Photo chain", "purpose": "Start a prompt in a chat that friends answer with photos instead of words", "category": "social", "place": "Hush", "screen": "ChatRoom"},
-  "flameExpiryPush": {"name": "Flame ending reminder", "purpose": "One evening push when a Chat Flame ends tonight and you haven't sent anything today", "category": "social", "place": "Hush", "screen": "ChatRoom"}
+  "flameExpiryPush": {"name": "Flame ending reminder", "purpose": "One evening push when a Chat Flame ends tonight and you haven't sent anything today", "category": "social", "place": "Hush", "screen": "ChatRoom"},
+  "moodTimeline": {"name": "My moods over time", "purpose": "Week by week, the moods you tag your own Drops with; only you see it", "category": "social", "place": "Glow", "screen": "Insights"}
 }
