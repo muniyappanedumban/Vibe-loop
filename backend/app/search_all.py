@@ -89,11 +89,12 @@ def _people(db, u, q, n, creators=False):
     return [person_json(x) for x in rows[:n]]
 
 
-def _posts(db, u, q, n, video=False, audio=False):
+def _posts(db, u, q, n, video=False, audio=False, author: str = ""):
     from .routes_search2 import text_posts
     from .serial import post_json
     where = ((or_(M.Post.media_kind == "video", M.Post.kind == "motion"),) if video else
              (or_(M.Post.kind == "audio", M.Post.media_kind == "audio"),) if audio else ())
+    if author: where += (M.Post.author_id == author,)      # search inside one person's posts (their profile); the same visibility as any search
     rows = text_posts(db, u, q, n, where)
     return [post_json(db, p, u) for p in rows[:n]]
 
@@ -260,6 +261,7 @@ def finders():
 @router.get("/search/all")
 def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
                businessCategory: str = Query("", max_length=40), page: int = Query(0, ge=0, le=9), tab: str = Query("", max_length=20),
+               author: str = Query("", max_length=40),
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
     if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
@@ -273,6 +275,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         cats = ",".join(TABS[tab])
     off = {c for t, cs in TABS.items() if not _on(db, u, TAB_SWITCH[t]) for c in cs}
     want = [c for c in (cats.split(",") if cats else CATS) if c in CATS and c not in off]
+    if author: want = [c for c in want if c in POST_CATS]      # R187 §3: from a profile, only that person's posts, Videos and Audio
     paging = _on(db, u, "searchPaging")
     if page:      # R187: more of ONE category (searchPaging, OFF); the same order every time, so a page never repeats an earlier one
         if not paging: raise HTTPException(404, "Not available")
@@ -284,8 +287,12 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         sp = db.begin_nested()
         try:
             n = limit * (page + 1) + 1 if paging else limit      # OFF: exactly the query as before
-            items = (_businesses(db, u, qq, n, businessCategory) if c == "businesses" else F[c](db, u, qq, n))
-            if alts and c in INDIC_CATS and len(items) < n: items = _with_alts(items, (F[c](db, u, a, n) for a in alts), n)
+            def find(text: str, c=c, n=n) -> list:
+                if c == "businesses": return _businesses(db, u, text, n, businessCategory)
+                if author: return _posts(db, u, text, n, video=c == "flicks", audio=c == "audio", author=author)
+                return F[c](db, u, text, n)
+            items = find(qq)
+            if alts and c in INDIC_CATS and len(items) < n: items = _with_alts(items, (find(a) for a in alts), n)
             sp.commit()
             if paging: items, more[c] = _page_of(items, page, limit, n)
             out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
@@ -300,7 +307,8 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
 
 
-INDIC_CATS = ("posts", "flicks", "audio", "hashtags")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
+INDIC_CATS = ("posts", "flicks", "audio", "hashtags")
+POST_CATS = ("posts", "flicks", "audio")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
 
 
 def _indic_alts(db, u, q: str) -> list[str]:

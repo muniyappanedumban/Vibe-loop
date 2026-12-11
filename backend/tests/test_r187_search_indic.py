@@ -14,7 +14,9 @@ def _ids(client, h):
     return {x["id"] for x in r.json()["results"]["posts"]}
 
 
-def test_an_indian_script_query_finds_the_latin_spelling_only_with_indic_search_on(client, riya, admin):
+def test_an_indian_script_query_finds_the_latin_spelling_only_with_indic_search_on(client, riya, admin, monkeypatch):
+    from app import routes_search2 as R2
+    monkeypatch.setattr(R2, "has_trgm", lambda db: False)      # the trigram fallback would match the shared "2026"; this test is about the Indic switch
     _post()
     set_features(client, admin, unifiedSearch=True)
     try:

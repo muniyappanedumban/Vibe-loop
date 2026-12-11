@@ -36,10 +36,12 @@ function label(c: string, x: any): { title: string; sub?: string } {
   return { title: x.title ?? x.name ?? x.text ?? '', sub: x.area ?? x.place ?? x.category ?? x.kind ?? undefined };
 }
 
-export function SearchAll({ navigation }: any) {
+export function SearchAll({ navigation, route }: any) {
   const on = useConfig(s => (s.cfg.features as any).unifiedSearch === true);
   const feats = useConfig(s => s.cfg.features as Record<string, unknown>);
-  const tabs = TABS.filter(x => !x.flag || feats?.[x.flag] === true); const [tabPick, setTab] = useState('all');
+  const tabs = TABS.filter(x => !x.flag || feats?.[x.flag] === true); const [tabPick, setTab] = useState(String(route?.params?.tab ?? 'all'));
+  // from a profile: only that person's posts (the server keeps to its own visibility rules); the chip clears it
+  const [author, setAuthor] = useState(String(route?.params?.author ?? '')); const authorName = route?.params?.authorName;
   const tab = tabs.some(x => x.key === tabPick) ? tabPick : 'all';
   const [q, setQ] = useState(''); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
   const { toast, show } = useToast();
@@ -54,7 +56,7 @@ export function SearchAll({ navigation }: any) {
   const shownQ = useRef(''); useEffect(() => { setExtra({}); shownQ.current = d?.q ?? ''; }, [d]);
   const showMore = (c: string) => { if (!d || busy) return;
     const page = (extra[c]?.page ?? 0) + 1; if (page > LAST_PAGE) return; const asked = d.q; setBusy(c);
-    call<Answer>('GET', `/search/all?q=${encodeURIComponent(d.q)}&cats=${c}&limit=5&page=${page}${priv ? '&private=1' : ''}`)
+    call<Answer>('GET', `/search/all?q=${encodeURIComponent(d.q)}&cats=${c}&limit=5&page=${page}${author ? `&author=${encodeURIComponent(author)}` : ''}${priv ? '&private=1' : ''}`)
       // a late answer for an earlier search is dropped
       .then(x => shownQ.current === asked && setExtra(e => { const had = new Set([...(d.results[c] ?? []), ...(e[c]?.items ?? [])].map(i => i.id).filter(Boolean));
         const add = (x.results[c] ?? []).filter(i => !i.id || !had.has(i.id));
@@ -62,10 +64,10 @@ export function SearchAll({ navigation }: any) {
       .catch(err2 => show(err2.message, 'err')).finally(() => setBusy('')); };
   useEffect(() => {
     const k = q.trim(); if (!on || k.length < 1 || !online()) { setD(null); return; }
-    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${tab !== 'all' ? `&tab=${tab}` : ''}${priv ? '&private=1' : ''}`)
+    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${tab !== 'all' ? `&tab=${tab}` : ''}${author ? `&author=${encodeURIComponent(author)}` : ''}${priv ? '&private=1' : ''}`)
       .then(x => { if (live) { setD(x); setErr(''); } }).catch(e => { if (live) setErr(e.message); }), 300);
     return () => { live = false; clearTimeout(t); };
-  }, [q, priv, on, tries, tab]);
+  }, [q, priv, on, tries, tab, author]);
   useEffect(() => {
     const k = q.trim(); if (!on || !k || priv || !online()) { setSugg([]); return; }
     let live = true; const t = setTimeout(() => call<{ kind: string; text: string }[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`)
@@ -90,6 +92,7 @@ export function SearchAll({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
       </View>
+      {author ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Chip active label={`${$t(K + 'only', 'Only')} ${authorName ?? $t(K + 'this_profile', 'this profile')} ✕`} onPress={() => setAuthor('')} /></View> : null}
       {tabs.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         {tabs.map(x => <Chip key={x.key} label={$t(K + 'tab_' + x.key, x.label)} active={tab === x.key} onPress={() => setTab(x.key)} />)}</View> : null}
       {q.trim() && !online() ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offline', "You're offline. Search needs a connection.")}</Text></Card> : null}

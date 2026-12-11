@@ -8,7 +8,7 @@ test('eight tabs, each but All behind its own switch', () => {
 });
 test('a tab switched off falls back to All, and the chosen tab is sent', () => {
   assert.match(s, /const tab = tabs\.some\(x => x\.key === tabPick\) \? tabPick : 'all';/);
-  assert.match(s, /\$\{tab !== 'all' \? `&tab=\$\{tab\}` : ''\}/); assert.match(s, /\[q, priv, on, tries, tab\]/);
+  assert.match(s, /\$\{tab !== 'all' \? `&tab=\$\{tab\}` : ''\}/); assert.match(s, /\[q, priv, on, tries, tab(, author)?\]/);
 });
 test('released tabs ship ON, the new Audio tab does not', () => {
   for (const k of ['People', 'Posts', 'Videos', 'Hashtags', 'Places', 'Businesses']) assert.match(shipped, new RegExp(`'searchTab${k}'`));
