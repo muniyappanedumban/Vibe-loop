@@ -62,6 +62,10 @@ def set_price(lid: str, b: PriceIn, u: M.User = Depends(current_user), db: Sessi
 @router.get("/live/{lid}/ticket")
 def get_ticket(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
+    v = db.get(M.LiveEvent, lid)
+    if not v: raise HTTPException(404, "Live not found")
+    from .routes_live import _may_watch
+    _may_watch(db, v, u)      # a blocked, missing, suspended or leaving host: as if there were no live (leaving sweep)
     t = ticket(db, lid)
     return {"liveId": lid, "price": t["price"] if t else 0, "mine": holds(t, u.id)}
 
