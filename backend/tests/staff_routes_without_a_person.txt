@@ -148,6 +148,8 @@
 /admin/kv/{ns}/{key}
 /admin/labels/{kind}/{tid}
 /admin/lead-forms/{fid}/review
+/admin/legal/policies/{slug}/approve
+/admin/legal/policies/{slug}/publish-request
 /admin/live/{lid}/stop
 /admin/marketing/plans/{pid}
 /admin/marketing/plans/{pid}/spend
