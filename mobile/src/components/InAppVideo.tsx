@@ -49,7 +49,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
           </View>
         ) : (
           <View style={{ flex: 1 }}>
-            <VideoView key={attempt} player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls allowsPictureInPicture={false} />   {/* fullscreen comes with the native controls on this expo-video version */}
+            <VideoView key={attempt} player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: false }} allowsPictureInPicture={false} />   {/* this sheet is already full screen; the native fullscreen button handed the video to a separate system screen (owner bug 12 Dec) */}
             {loading ? <View style={st.loading} pointerEvents="none"><ActivityIndicator color="#FFFFFF" /><Text style={st.msg}>{$t('app.components.InAppVideo.loading', 'Loading')}</Text></View> : null}
           </View>
         )}
