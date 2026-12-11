@@ -20,6 +20,8 @@ function Numbers({ navigation }: any) {
   usePulled(load); useEffect(load, []);
   const change = (v: boolean) => { if (busy) return; setBusy(true); call<any>('PUT', '/me/contacts/findable', { on: v }).then(r => { setOn(r.on); if (!r.on) setFound(null); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const phones = typedNumbers(text);
+  const addFriend = (p: P) => { if (busy) return; setBusy(true); call<any>('POST', '/friends/request', { handle: p.handle.replace(/^@/, '') }).then(() => show($t("app.screens.FindByNumber.request_sent", "Request sent"))).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const follow = (p: P) => { if (busy) return; setBusy(true); call<any>('POST', `/edges/follow/${p.id}`).then(() => show($t("app.screens.FindByNumber.following", "Following"))).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const wipe = () => { if (busy) return; setBusy(true); call<any>('DELETE', '/me/contacts/data').then(() => { setOn(false); setFound(null); show($t("app.screens.FindByNumber.deleted", "Your matching data is deleted")); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const find = () => { setBusy(true); setFound(null); call<any>('POST', '/me/contacts/match', { phones }).then(r => { setFound(r.items); setText(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const label = $t("app.screens.FindByNumber.let_people_find_me", "Let people find me by my number");
@@ -40,7 +42,13 @@ function Numbers({ navigation }: any) {
           <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.FindByNumber.not_stored", "We look the numbers up once and don't store them. Your contacts aren't read.")} {$t("app.screens.FindByNumber.a_day", "You can search 5 times a day, so add everyone at once.")}</Text>
           <Btn small title={$t("app.screens.FindByNumber.find", "Find")} disabled={busy || !phones.length} onPress={find} />
         </Card> : null}
-        {on && open && found ? <Card>{found.length ? found.map(p => <Row key={p.id} icon="user" title={p.name + (p.verified ? ' ✓' : '')} sub={'@' + p.handle.replace(/^@/, '')} onPress={() => navigation.push('CreatorProfile', { id: p.id })} />)
+        {on && open && found ? <Card>{found.length ? found.map(p => <View key={p.id}>
+            <Row icon="user" title={p.name + (p.verified ? ' ✓' : '')} sub={'@' + p.handle.replace(/^@/, '')} onPress={() => navigation.push('CreatorProfile', { id: p.id })} />
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              <Btn small title={$t("app.screens.FindByNumber.add_friend", "Add friend")} disabled={busy} onPress={() => addFriend(p)} />
+              <Btn small title={$t("app.screens.FindByNumber.follow", "Follow")} disabled={busy} onPress={() => follow(p)} />
+            </View>
+          </View>)
           : <Text style={T.small}>{$t("app.screens.FindByNumber.nobody", "Nobody found. They may not be on VibeLoop, or haven't turned this on.")}</Text>}</Card> : null}
       </>}
     </Screen>{toast}</View>
