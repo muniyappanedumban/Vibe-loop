@@ -22,6 +22,7 @@ def test_catalogue_is_honest(client, riya, admin, on):
     by = {x["id"]: x for x in client.get("/rji/studio/edits", headers=riya).json()["items"]}; assert by["music"]["ready"] is False and by["script"]["allowed"] is False
     assert client.post("/rji/studio/plan-edit", headers=riya, json={"script": "Namaste doston. Aaj hum VibeLoop ke naye features dekhte hain. Chaliye shuru karte hain."}).status_code == 402
     assert client.put("/admin/rji/editor", headers=admin, json={"cats": {"nope": {"on": True}}}).status_code == 422
+    assert client.put("/admin/rji/editor", headers=admin, json={"cats": {"music": {"on": "false"}}}).status_code == 422                 # a string is not a switch
 
 def test_script_becomes_a_timeline_and_is_saved_on_my_video(client, riya, on):
     with SessionLocal() as db:

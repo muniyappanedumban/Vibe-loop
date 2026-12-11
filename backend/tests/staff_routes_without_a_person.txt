@@ -253,3 +253,8 @@
 /admin/experiments/log/{eid}/note
 /admin/experiments/log/{eid}/redact
 /admin/experiments/log/{eid}/redact/approve
+/admin/lawful/{rid}
+/admin/lawful/{rid}/approve
+/admin/lawful/{rid}/release
+/admin/lawful/{rid}/{act}
+/admin/rji/integrations/{pid}

@@ -167,7 +167,9 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
     row = kv_lock(db, NS, "editor", {}); v = dict(row.value or {}); cats = dict(v.get("cats") or {})
     for k, x in b.cats.items():
         cur = dict(cats.get(k) or {})
-        if "on" in x: cur["on"] = bool(x["on"])
+        if "on" in x:
+            if not isinstance(x["on"], bool): raise HTTPException(422, f"{k}.on must be true or false")
+            cur["on"] = x["on"]
         if "tier" in x:
             if x["tier"] not in TIERS: raise HTTPException(422, f"tier must be one of {', '.join(TIERS)}")
             cur["tier"] = x["tier"]
