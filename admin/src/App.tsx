@@ -91,6 +91,7 @@ import { BadgeDesk } from './pages/BadgeDesk';
 import { GlowTools } from './pages/GlowTools';
 import { MotionGraphics } from './pages/MotionGraphics';
 import { VibeMarks } from './pages/VibeMarks';
+import { StickerPacks } from './pages/StickerPacks';
 import { HookTemplatesPage } from './pages/HookTemplates';
 import { MoneyPauses, RefundRequests } from './pages/RefundRequests';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
@@ -293,6 +294,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
   ['vibemarks', 'Vibe Marks'],
+  ['stickerpacks', 'Sticker packs'],
   ['hooks', 'Hook Templates'],
   ['plans', 'Backstage Pass'],
   ['countries', 'Country pricing'],
@@ -464,6 +466,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   glowtools: 'config.read',
   motion: 'config.read',
   vibemarks: 'config.read',
+  stickerpacks: 'config.read',
   hooks: 'config.read',
   plans: 'finance.read',
   countries: 'finance.read',
@@ -3055,6 +3058,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   glowtools: GlowTools,
   motion: MotionGraphics,
   vibemarks: VibeMarks,
+  stickerpacks: StickerPacks,
   hooks: HookTemplatesPage,
   payouts: Payouts,
   plans: PlansPage,
