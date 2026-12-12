@@ -414,6 +414,8 @@ def loop(stop: threading.Event, every_sec: int = 15):
                 drain_pending(db); n += 1
                 if n % 4 == 0: run_due(db)
                 from .rji_studio import run_studio; run_studio(db)
+                if n % 240 == 0:
+                    from .rji_outreach import run_auto; run_auto(db)      # hourly: drafts only, for people who asked
         except Exception: log.exception("rji loop")
 
 
