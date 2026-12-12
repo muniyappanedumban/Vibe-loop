@@ -169,7 +169,7 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ai_stop import own_off, stopped
     from .realtime import feature
     from .rji_plans import tier_of, sub_json
-    tier = tier_of(db, u); ent = entitlements(db); a = user_admin(db, u.id); use = usage(db, u.id)
+    tier = tier_of(db, u); a = user_admin(db, u.id); use = usage(db, u.id)
     feats = {fid: {"name": c[0], "risk": c[2], "value": value_for(db, u, fid)[1], "used": int(use.get(fid) or 0), "engineOn": feature(db, u, c[1]) is True}
              for fid, c in CATALOGUE.items()}
     return {"on": True, "name": NAME, "tier": tier, "plan": sub_json(db, u), "stopped": stopped(db), "ownAiOff": own_off(u), "suspended": bool(a.get("suspended")),

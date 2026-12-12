@@ -1109,7 +1109,6 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
         kind, ref = "post", {"type": "post", "id": p.id, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "hue": p.hue}
     elif b.type == "mood":   # L184 Shared Moods (features.sharedMoods, OFF): a card for a Mood the sharer may see now
         if not feature(db, u, "sharedMoods"): raise HTTPException(403, "Sharing Moods to chats is turned off")
-        from .moments import mood_life_ms
         s = db.get(M.Status, b.id[:40])
         if not mood_alive(db, s) or not status_visible(db, s, u): raise HTTPException(404, NO_MOOD)
         kind, ref = "post", {"type": "mood", "id": s.id, "hue": 260}   # no words of the Mood are kept in the chat: the title is made on each read

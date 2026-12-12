@@ -192,6 +192,7 @@
 /admin/render/{pid}/retry
 /admin/moods/reports/{rid}
 /admin/reports/{rid}
+/admin/reports/{rid}/proof
 /admin/case-files/report/{cid}/{name}
 /admin/reviews/{rid}
 /admin/rights/assets/{aid}
@@ -262,3 +263,4 @@
 /admin/sticker-packs/{pid}
 /admin/sticker-packs/{pid}/off
 /admin/sticker-packs/{pid}/publish
+/admin/affiliate/links/{code}/pause

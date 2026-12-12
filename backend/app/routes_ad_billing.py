@@ -15,7 +15,6 @@ Honest limits: no card-on-file, so "auto-recharge" is a low-balance alert with a
 Ad spend is recognised GST-inclusive as it happens; the monthly invoice moves the GST part out of revenue into tax_payable.
 A month whose net spend is negative (refunds of an earlier month's spend) gets a credit note."""
 import csv, io
-from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import Response
 from pydantic import BaseModel, Field

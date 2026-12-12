@@ -8,7 +8,6 @@
 A payment that was already started can still be finished: its page is at the gateway. 409, not 503: released apps take a 503 for maintenance.
 
   GET /admin/money/pauses · PUT /admin/money/pauses {what, paused, reason}"""
-from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
