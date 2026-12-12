@@ -38,7 +38,8 @@ import { View, Text, Pressable, ScrollView, Image, TextInput, StyleSheet, Platfo
 import { chatWords, deviceWords, hasLock } from '../../lib/encryptionWords';
 import { useMyKey } from '../useMyKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSkyline } from '../../theme/skylineHooks';   // Skyline check #8: the floating tab bar
+import { useSkyline } from '../../theme/skylineHooks';
+import { SkyGlassGround } from '../../components/SkyGlassGround';   // Skyline check #8: the floating tab bar
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { pickProblem } from '../../lib/fileKind';
@@ -295,7 +296,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null); const [hist, setHist] = useState<string | null>(null); const infoOn = useConfig(x => (x.cfg.features as any).messageInfo === true && x.cfg.features.readReceipts !== false); const [infoId, setInfoId] = useState<string | null>(null); const infoOf = infoId ? msgs.find(x => x.id === infoId && !x.deleted) : undefined; const histOf = hist ? msgs.find(x => x.id === hist) : undefined;
   const { toast, show } = useCToast(); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const sealedMediaOn = useFlag('e2eeMedia'); const groupCallsOn = useFlag('groupCalls'); const threadsOn = useConfig(x => (x.cfg.features as any).groupThreads === true); /* R164 (OFF) */ const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
-  const skyRoom = !!useSkyline('hush');   // Skyline: at 360 four round buttons squeezed the name, so search moves into the chat menu
+  const skySt = useSkyline('hush'); const skyRoom = !!skySt; const roomGlass = skySt?.glass ? skySt : null;   // Skyline: at 360 four round buttons squeezed the name, so search moves into the chat menu
   const callTypes = useDefaults()?.hush?.callTypes; const audioOk = !Array.isArray(callTypes) || callTypes.includes('audio'); const videoOk = !Array.isArray(callTypes) || callTypes.includes('video');
   const editMin = useLimit('editWindowMin', 15); const undoMin = useLimit('undoWindowMin', 60); const bigMax = useLimit('uploadMaxBytes', 0); const upMax = currentUploadMax(); const fileMax = useLimit('fileMaxMB', upMax / 1048576); const fileMB = bigMax > 0 ? upMax / 1048576 : Math.min(upMax / 1048576, fileMax);   // R96
   const multiOn = useConfig(x => (x.cfg.features as any).chatMultiSend === true); const multiCap = multiMax(useLimit('chatMultiSendMax', MULTI_DEFAULT_MAX)); const [original, setOriginal] = useState(false);   // L1203/L1204/L1208 several files at once, Original quality (OFF)
@@ -446,8 +447,9 @@ function ChatRoomScreen({ navigation, route }: any) {
   const nameOf = (from: string) => (from === 'me' ? 'You' : c.members.find(m => m.id === from)?.name ?? 'Member');
   return (
     // Android draws edge-to-edge, so the window no longer shrinks for the keyboard: the composer is pushed up by padding instead.
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>
-      <View style={{ paddingTop: insTop, paddingHorizontal: 18, backgroundColor: CC.bg }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: roomGlass ? roomGlass.c.bg : CC.bg }}>
+      {roomGlass && !c.wallpaper && !c.wallpaperUrl ? <SkyGlassGround glass={roomGlass.glass!} base={roomGlass.c.bg} /> : null}{/* R190 Skyline glass: the glows behind the room, unless the chat has its own wallpaper */}
+      <View style={{ paddingTop: insTop, paddingHorizontal: 18, backgroundColor: roomGlass ? 'transparent' : CC.bg }}>
           <CHeader title={c.title} mark={c.group ? undefined : <Seals of={c.members[0]} side="hush" size={17} />} sub={typingNow ? 'typing…' : c.group ? `${c.members.length + 1} members` : c.request ? 'Message request' : c.members[0]?.lastSeen ? (Date.now() - c.members[0].lastSeen < 120_000 ? 'online' : `last seen ${when(c.members[0].lastSeen)}`) : c.fadeSec ? `Fade Chat · ${c.fadeSec / 3600}h` : 'last seen hidden'} right={<View style={{ flexDirection: 'row', gap: 6 }}>
             {callsOn && groupCallsOn && c.group ? <><CIconBtn name="phone" label={$t("app.chat.screens.Chats.group_voice_call", "Group voice call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'audio', title: c.title })} />{skyRoom ? null : <CIconBtn name="video" label={$t("app.chat.screens.Chats.group_video_call", "Group video call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'video', title: c.title })} />}</> : null}
             {callsOn && !c.group && !c.request ? <>{audioOk ? <CIconBtn name="phone" label={$t("app.chat.screens.Chats.voice_call", "Voice call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'audio' })} /> : null}{videoOk ? <CIconBtn name="video" label={$t("app.chat.screens.Chats.video_call", "Video call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'video' })} /> : null}</> : null}
