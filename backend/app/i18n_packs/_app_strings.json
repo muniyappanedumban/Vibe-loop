@@ -7403,5 +7403,13 @@
   "app.screens.PostMedia.tracks_saved": "Saved",
   "app.screens.PostMedia.tracks_remove": "Remove",
   "app.screens.PostMedia.tracks_removed": "Removed",
-  "app.components.VideoClip.resume": "Carry on from {at}"
+  "app.components.VideoClip.resume": "Carry on from {at}",
+  "app.components.CreatorBridge.saved": "Saved. New names are asked first",
+  "app.components.CreatorBridge.left": "Your name is off this Drop",
+  "app.components.CreatorBridge.title": "Made together",
+  "app.components.CreatorBridge.asked": "asked",
+  "app.components.CreatorBridge.leave": "Take my name off",
+  "app.components.CreatorBridge.add": "Add creators by @ID (up to 5)",
+  "app.components.CreatorBridge.ask": "Ask them",
+  "app.components.CreatorBridge.clear": "Remove everyone"
 }
