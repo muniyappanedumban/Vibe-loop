@@ -43,7 +43,8 @@ DPDP_NOTE = ("Under India's DPDP Act you may upload a number only if its owner g
 
 def _on(db: Session) -> bool:
     from .realtime import feature
-    return feature(db, None, "rjiMatchedAudience") is True
+    try: return feature(db, None, "rjiMatchedAudience") is True
+    except Exception: return False      # serve-time fake Db with no .info: matched audience off, the promotion keeps its own targeting
 
 def _need_on(db: Session) -> None:
     if not _on(db): raise HTTPException(404, "Matched audiences are off (switch rjiMatchedAudience)")

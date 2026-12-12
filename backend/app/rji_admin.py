@@ -13,7 +13,7 @@ One desk, read-only except one DRAFT action:
                            free (no advertiser money), to all or by State / district / PIN, once a day or up to EVENT_CAP, skippable or
                            full-screen non-skippable within the owner's caps, image / video / text / banner / card, counted by the server.
   No targeting by mobile number (vibeloop1 line); State and district come from the person's profile or PIN as the Promotion Centre already does.
-  Dendo and NXA Ride keep their own pages (appfamily); this desk only links to them."""
+  The other apps in the family keep their own pages (appfamily); this desk only links to them."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -31,7 +31,7 @@ PAGES = {"rji": "rjiai", "rjiChat": "rjiai", "rjiVoice": "rjiai", "rjiAutomation
          "rjiVideo": "rjiai", "rjiStudio": "rjiai", "rjiScheduling": "rjiai", "rjiIntegrations": "rjiai", "rjiMemory": "rjiai", "rjiLearning": "rjiai", "rjiSupport": "supportdesk",
          "rjiShield": "safetydesk", "rjiLangDetect": "rjiai", "rjiAdmin": "rjiai", "lawfulRequestDesk": "lawful"}
 TAKE = [("Promotion Centre (your posts, videos, stories and ads to everyone)", "promocentre"), ("Promos", "promos"), ("Ads Desk (paid network)", "adsdesk"), ("Leads", "leads"),
-        ("Vibe Desk (support)", "supportdesk"), ("Safety alerts", "safetydesk"), ("Lawful requests", "lawful"), ("Money switches", "money"), ("Our Apps: Dendo, NXA Ride", "appfamily"),
+        ("Vibe Desk (support)", "supportdesk"), ("Safety alerts", "safetydesk"), ("Lawful requests", "lawful"), ("Money switches", "money"), ("Our other apps", "appfamily"),
         ("All switches", "switches"), ("Users", "users"), ("Public website", "publicwebsite"), ("RJI AI", "rjiai")]
 
 def _on(db: Session) -> None:

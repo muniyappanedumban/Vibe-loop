@@ -14,7 +14,7 @@ TASKS   KV ("rji", "tasks:<uid>") {items: [{id, owner, trigger: at|daily|weekly,
         a Notice for remind/summary and re-plans a daily/weekly task; a failed one is retried 3 times then marked failed. Restart-safe: nothing is in memory.
         Reminders from chat with a time word ("at 3 pm", "tomorrow", "in 2 hours") become tasks too (rji_chat.add_reminder calls plan_reminder).
 INTEGRATIONS  KV ("rji", "integrations:<uid>"): per provider {status: connected|off|unavailable, at}. vibeloop_dm and vibeloop_comments are real
-        (this server). whatsapp, telegram, email, sms are "unavailable" until the admin marks a provider configured in ("rji", "integrations") and that
+        (this server). email, sms are "unavailable" until the admin marks a provider configured in ("rji", "integrations") and that
         is OFF with no keys: no claim of a working integration is made (owner rule 17). Admin GET/PUT /admin/rji/integrations."""
 import copy, datetime as dt, logging, re, threading
 from typing import Literal
@@ -33,7 +33,7 @@ log = logging.getLogger("vibeloop.rji")
 router = APIRouter(tags=["rji-auto"])
 NS = "rji"; IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
 MAX_INBOX, MAX_TASKS, RETRIES = 100, 200, 3
-PROVIDERS = {"vibeloop_dm": "VibeLoop messages", "vibeloop_comments": "VibeLoop comments", "whatsapp": "WhatsApp Business", "telegram": "Telegram", "email": "Email", "sms": "SMS"}
+PROVIDERS = {"vibeloop_dm": "VibeLoop messages", "vibeloop_comments": "VibeLoop comments", "email": "Email", "sms": "SMS"}
 PLAIN = {"en": "Thanks for your message. {name} will get back to you soon.", "hi": "आपके संदेश के लिए धन्यवाद। {name} जल्द ही आपसे संपर्क करेंगे।", "hi-Latn": "Aapke message ke liye dhanyavaad. {name} jaldi aapse baat karenge.",
          "ta": "உங்கள் செய்திக்கு நன்றி. {name} விரைவில் உங்களைத் தொடர்புகொள்வார்.", "te": "మీ సందేశానికి ధన్యవాదాలు. {name} త్వరలో మీతో మాట్లాడతారు.", "kn": "ನಿಮ್ಮ ಸಂದೇಶಕ್ಕೆ ಧನ್ಯವಾದಗಳು. {name} ಶೀಘ್ರದಲ್ಲೇ ಉತ್ತರಿಸುತ್ತಾರೆ.",
          "ml": "നിങ്ങളുടെ സന്ദേശത്തിന് നന്ദി. {name} ഉടൻ മറുപടി നൽകും.", "mr": "तुमच्या संदेशासाठी धन्यवाद. {name} लवकरच उत्तर देतील.", "bn": "আপনার বার্তার জন্য ধন্যবাদ। {name} শিগগিরই উত্তর দেবেন।",
