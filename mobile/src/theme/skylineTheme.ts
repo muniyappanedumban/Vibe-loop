@@ -44,8 +44,13 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
   if ('sunSoft' in CC) CC.sunSoft = h.surface2;      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
 }
 
+/** Nothing saved yet (a new install, a new browser): assume the server's own default, which is ON since 12 Dec (owner). So a new
+ *  person is not reloaded a few seconds after the first screen (it used to interrupt typing on sign-in; PR #554 E2E). An admin who
+ *  switched Skyline off still wins: the first /app-config saves '0' and reloads once. */
+export const SKYLINE_UNSAVED = true;
+export const savedSkyline = (v: string | null): boolean => (v === null ? SKYLINE_UNSAVED : v === '1');
 export async function loadSkyline(): Promise<boolean> {
-  try { return (await AsyncStorage.getItem(KEY)) === '1'; } catch { return false; }
+  try { return savedSkyline(await AsyncStorage.getItem(KEY)); } catch { return SKYLINE_UNSAVED; }
 }
 
 let reloading = false;
