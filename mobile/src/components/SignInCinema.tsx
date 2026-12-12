@@ -75,7 +75,7 @@ function TabBtn({ on, label, onPress }: { on: boolean; label: string; onPress: (
   return <Pressable onPress={onPress} onHoverIn={() => { setHov(true); to(1); }} onHoverOut={() => { setHov(false); to(0); }} onPressIn={() => to(-1)} onPressOut={() => to(hov ? 1 : 0)}
     accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1 }}>
     <Animated.View style={[st.tab, { transform: [{ translateY: s.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 0, -2] }) }, { scale: s.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.95, 1, 1.03] }) }] }]}>
-      <Text style={[st.tabT, { color: on ? '#1d1b4f' : '#fff', opacity: on || hov ? 1 : 0.85 }]}>{label}</Text>
+      <Text numberOfLines={1} style={[st.tabT, { color: on ? '#1d1b4f' : '#fff', opacity: on || hov ? 1 : 0.85 }]}>{label}</Text>
     </Animated.View>
   </Pressable>;
 }
@@ -86,6 +86,6 @@ const st = StyleSheet.create({
   sweep: { position: 'absolute', top: -60, bottom: -60, width: 70, backgroundColor: 'rgba(255,255,255,0.13)' },
   tabs: { flexDirection: 'row', marginTop: 18, padding: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
   pill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 999, backgroundColor: '#fff' },
-  tab: { minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  tabT: { fontWeight: '800', fontSize: 15 },
+  tab: { minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  tabT: { fontWeight: '800', fontSize: 14 },
 });
