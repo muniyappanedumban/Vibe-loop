@@ -1478,6 +1478,8 @@ from . import group_call_rooms; app.include_router(group_call_rooms.router)  # #
 from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
 from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
 from . import routes_invoice_register as _inv_reg; app.include_router(_inv_reg.router)  # R193 invoice register (invoiceRegister, OFF)
+from . import tax_rules as _tax_rules; app.include_router(_tax_rules.router)  # owner decision 2: TDS/TCS, SAC, promo credit (taxRules, OFF)
+from . import shop_shipping as _shop_ship; app.include_router(_shop_ship.router)  # owner decision 5: delivery of chat orders + seller KYC (shopShipping, OFF)
 from . import lead_invites as _lead_invites; app.include_router(_lead_invites.router)  # bulk group invitations from lead forms (accept/decline, ≤1,000 per batch)
 from . import routes_sealed; app.include_router(routes_sealed.router)  # #54 Sealed E2EE key directory (features.sealed)
 from . import e2ee_devices; app.include_router(e2ee_devices.router)  # R164 linked devices: a new one reads E2EE chats once a trusted one confirmed it (features.e2eeDeviceCheck OFF)

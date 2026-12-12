@@ -31,7 +31,8 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
     no = tax.get("number") or d["id"]
     top = Table([[P(f"<b>{sup.get('legalName') or ''}</b><br/>{sup.get('address') or ''}" + (f"<br/>GSTIN {sup['gstin']}" if sup.get("gstin") else "")),
                   P(f"No. {no}<br/>Date {_date(d.get('paidAt'))}" + (f"<br/>Place of supply {tax['placeOfSupply']}" if tax.get("placeOfSupply") else ""))]], colWidths=[300, 200])
-    rows = [["Item", "Amount"], [P(d.get("label") or d.get("kind")), _rs(d["amount"])]]
+    sac = d.get("sac")
+    rows = [["Item", "Amount"], [P((d.get("label") or d.get("kind")) + (f" (SAC {sac})" if sac else "")), _rs(d["amount"])]]
     if tax:
         rows += [["Taxable value", _rs(tax["taxable"])]]
         rows += [[f"IGST {tax['rateBps'] / 100:g}%", _rs(tax["igst"])]] if tax.get("igst") else [[f"CGST {tax['rateBps'] / 200:g}%", _rs(tax["cgst"])], [f"SGST {tax['rateBps'] / 200:g}%", _rs(tax["sgst"])]]

@@ -923,6 +923,27 @@
   "place": "Admin",
   "status": "development"
  },
+ "invoiceNotice": {
+  "name": "Receipt notice",
+  "purpose": "An in-app notice when a payment's receipt is ready",
+  "category": "future",
+  "place": "Payments",
+  "status": "development"
+ },
+ "shopShipping": {
+  "name": "Shop delivery",
+  "purpose": "Physical goods from a chat order: address, shipped with tracking, received; shop needs a verified PAN/GSTIN",
+  "category": "future",
+  "place": "Business",
+  "status": "development"
+ },
+ "taxRules": {
+  "name": "Tax rules",
+  "purpose": "TDS/TCS rates, SAC per category and promo credit booking, set by finance",
+  "category": "future",
+  "place": "Admin",
+  "status": "development"
+ },
  "invoicePdf": {
   "name": "Invoice PDF",
   "purpose": "Download a receipt or tax invoice as an A4 PDF",

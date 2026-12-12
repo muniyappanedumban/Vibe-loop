@@ -165,5 +165,7 @@ def my_invoice_pdf(oid: str, u: M.User = Depends(current_user), db: Session = De
     from fastapi.responses import Response
     from .gst import settings
     from . import invoice_pdf
+    from .tax_rules import sac_for
+    d = {**d, "sac": sac_for(db, d.get("kind") or "")}                   # owner decision 2: only the SAC finance set, never a guess
     pdf = invoice_pdf.render(d, settings(db), u.name or u.handle)
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d["id"]}.pdf"', "Cache-Control": "private, no-store"})

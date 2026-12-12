@@ -222,6 +222,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     earlier = None if o.kind == "product" else began_again(db, o)
     if earlier: alert(db, o, f"paid, but {earlier}, started earlier for the same, was paid after this one was started: check whether one must be refunded")
     o.status, o.paid_at = "paid", M.now_ms()
+    from .realtime import feature
+    if not o.test_mode and feature(db, None, "invoiceNotice") is True:   # R193: once per order (only the first caller gets here)
+        db.add(M.Notice(user_id=o.user_id, kind="account", title="Your receipt is ready", body="View or download it in My receipts.", route="MyReceipts"))
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
         from .routes_subs import on_renewal_paid, period_ms

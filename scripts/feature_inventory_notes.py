@@ -619,6 +619,9 @@ learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
 trustAutoDecide|Automatic proof check|A genuine proof is accepted by itself; a wrong number is asked again
 invoiceRegister|Invoice register|One list of every invoice and receipt for finance, with CSV export
+invoiceNotice|Receipt notice|An in-app notice when a payment's receipt is ready
+shopShipping|Shop delivery|Physical goods from a chat order: address, shipped with tracking, received; shop needs a verified PAN/GSTIN
+taxRules|Tax rules|TDS/TCS rates, SAC per category and promo credit booking, set by finance
 invoicePdf|Invoice PDF|Download a receipt or tax invoice as an A4 PDF
 adsPrepayFull|Pay before the ad starts|A campaign starts only when the ad wallet covers its whole budget
 adworks.ctaByGoal|Buttons by goal|An ad's button must fit its campaign goal

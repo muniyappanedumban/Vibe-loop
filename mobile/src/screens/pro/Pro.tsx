@@ -97,9 +97,10 @@ export function ProVerify({ route }: any) {
   const org = route?.params?.org === true; const { toast, show } = useToast();
   const [kind, setKind] = useState<'work_email' | 'document' | 'portfolio'>('document'); const [note, setNote] = useState(''); const [files, setFiles] = useState<string[]>([]); const [busy, setBusy] = useState(false);
   const add = async () => { try { const u = await pickEvidence(); if (u) setFiles([...files, u]); } catch (e: any) { show(e.message, 'err'); } };
-  const send = () => { setBusy(true);
-    (org ? call('POST', '/org/verify', { evidence: files, note }) : call('POST', '/me/pro-profile/verify', { kind, note, evidence: files }))
-      .then(() => show('Sent — our team reviews it and you\'ll get a notice')).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const [fee, setFee] = useState(false);   // owner decision 1: the ₹49 company review (fees.companyReviewFee) is paid first, refunded if not reviewed
+  const send = (orderId?: string) => { setBusy(true);
+    (org ? call('POST', '/org/verify', { evidence: files, note, ...(orderId ? { orderId } : {}) }) : call('POST', '/me/pro-profile/verify', { kind, note, evidence: files }))
+      .then(() => { setFee(false); show('Sent — our team reviews it and you\'ll get a notice'); }).catch(e => { if (org && e?.status === 402) setFee(true); show(e.message, 'err'); }).finally(() => setBusy(false)); };
   return <Screen>
     <Header title={org ? 'Verify your organisation' : 'Get verified'} sub="Reviewed by people, never bought" />
     {!org ? <Segmented options={[{ key: 'document', label: 'Document' }, { key: 'work_email', label: 'Work email' }, { key: 'portfolio', label: 'Portfolio' }]} value={kind} onChange={setKind as any} /> : null}
@@ -107,7 +108,9 @@ export function ProVerify({ route }: any) {
     <Text style={T.small}>{org ? 'Any proof helps: a photo of your shop, a bill, your website or a certificate (images or PDF, up to 8). GST, CIN and Udyam papers are never required.' : 'Upload proof (up to 5). Files stay private — only reviewers see them.'}</Text>
     {files.map((f, i) => <Tag key={f} label={`File ${i + 1}`} />)}
     <Btn kind="ghost" small title="Add a file" onPress={add} disabled={files.length >= (org ? 8 : 5)} style={{ marginVertical: 8 }} />
-    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (note.trim().length < 10 && !(org && files.length))} onPress={send} />
+    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (note.trim().length < 10 && !(org && files.length))} onPress={() => send()} />
+    {fee ? <><WorkFee sections={['verification']} title={$t('app.components.WorkFee.review_title', 'Company review fee')} onPaid={id => send(id)} />
+      <Text style={[T.small, { marginTop: 6 }]}>{$t('app.components.WorkFee.review_refund', 'If we close your request without reviewing it, the fee is refunded to where you paid from.')}</Text></> : null}
     {toast}
   </Screen>;
 }
