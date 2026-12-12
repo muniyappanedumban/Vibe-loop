@@ -8,3 +8,8 @@ export const starBox = <T extends M>(all: readonly T[], convs: readonly C[], sho
 /** Hop Share (long-press on a post's chat button): the latest chat, or null when the person must choose, because Hush or that chat is locked. A hidden chat counts as not there. */
 export const hopChat = <T extends C>(sorted: readonly T[], shown: (id: string) => boolean, lockOn: boolean, hushOpen: boolean): T | null => {
   const last = hushOpen ? sorted.find(c => shown(c.id)) : undefined; return last && !(lockOn && last.locked) ? last : null; };
+/** GET /me/starred path: all my starred messages in one call. before = the `next` of the previous page; limit 1..100 (server default 50). */
+export const starredAllPath = (before?: string, limit?: number): string => {
+  const q = [before ? `before=${encodeURIComponent(before)}` : '', limit ? `limit=${Math.max(1, Math.min(100, Math.floor(limit)))}` : ''].filter(Boolean).join('&');
+  return q ? `/me/starred?${q}` : '/me/starred';
+};
