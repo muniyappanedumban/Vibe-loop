@@ -40,3 +40,21 @@ def test_user_model_screen_free_and_fee(client, riya, admin, on):
 
 def test_user_model_screen_off_when_rji_off(client, riya):
     assert client.get("/rji/model", headers=riya).status_code == 404
+
+
+def test_phone_model_is_off_until_the_admin_enters_a_file_and_turns_it_on(client, riya, admin, monkeypatch):
+    from app import config as cfg
+    from app.config_resolver import BASE
+    monkeypatch.setattr(cfg, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "rji", True)
+    assert client.get("/rji/model/phone", headers=riya).status_code == 404                                    # off by default
+    assert client.put("/admin/rji/models", headers=admin, json={"phoneOn": True}).status_code == 409          # no file yet
+    assert client.put("/admin/rji/models", headers=admin, json={"phoneModelUrl": "http://x/m.gguf"}).status_code == 422      # https and .gguf only
+    assert client.put("/admin/rji/models", headers=admin, json={"phoneModelMd5": "nothex"}).status_code == 422
+    r = client.put("/admin/rji/models", headers=admin, json={"phoneOn": True, "phoneModelName": "Qwen 2.5 1.5B", "phoneModelUrl": "https://models.example/qwen.gguf", "phoneModelMb": 1000, "phoneModelMd5": "0" * 32})
+    assert r.status_code == 200, r.text
+    j = client.get("/rji/model/phone", headers=riya).json()
+    assert j["url"].endswith(".gguf") and j["md5"] == "0" * 32 and j["sizeMb"] == 1000 and j["wifiOnly"] is True and "never leaves the phone" in j["note"]
+    client.put("/rji/settings", headers=riya, json={"switches": {"chat": False}})
+    assert client.get("/rji/model/phone", headers=riya).status_code == 403                                    # the person's own switch wins
+    client.put("/admin/rji/models", headers=admin, json={"phoneOn": False}); client.put("/rji/settings", headers=riya, json={"switches": {"chat": True}})
+    assert client.get("/rji/model/phone", headers=riya).status_code == 404
