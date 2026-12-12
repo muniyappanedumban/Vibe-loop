@@ -1,6 +1,5 @@
 """R192 preview #4/#11: translate + transliterate on the free local model; honest 'unavailable' when no model."""
 import pytest
-from app import models as M
 from app.config_resolver import BASE
 from app.rji_ai import ENGINES
 

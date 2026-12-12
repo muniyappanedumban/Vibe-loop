@@ -1,7 +1,6 @@
 """R192 decision 8: the 15 AI/vision features under one admin engine. OFF by default; honest per-feature status;
 model-needing ones stay 'waiting_model' until an engine is registered; no outside spend. ffmpeg ones are ready."""
-import os, pytest
-from app import models as M
+import pytest
 from app.config_resolver import BASE
 from app.rji_ai import ENGINES
 

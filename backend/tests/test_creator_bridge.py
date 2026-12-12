@@ -1,6 +1,5 @@
 """Item 30 Creator Bridge (features.creatorBridge OFF): several creators on one Drop, each accepts first, anyone can leave."""
 from app.config_resolver import BASE
-from tests.conftest import login
 
 
 def test_bridge(client, riya, admin, monkeypatch):
