@@ -158,3 +158,54 @@ def run_pending(limit: int = 2) -> int:
             log.exception("captions worker error"); db.rollback()
         finally: db.close()
     return n
+
+
+# ---------------- L1636 translated caption tracks (features.captionTracks, OFF) ----------------
+# The original captions stay as they are (Post.edit.captions). A translated track keeps the same times, one line per original line,
+# in Post.edit.captionTracks {lang: {"captions": [...], "machine": bool}}. Viewers whose app language has a track see it, with the
+# original line under it. A machine track is the author's to check and edit before it is shown as theirs; it is marked machine until saved.
+def _tracks_on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "captionTracks"): raise HTTPException(403, "Translated captions are switched off")
+
+def _lang(lang: str) -> str:
+    from .local_ai import CODES
+    if lang not in CODES: raise HTTPException(422, "This language can't have a caption track here yet.")
+    return lang
+
+def _set_track(db: Session, p: M.Post, lang: str, caps: list, machine: bool, by: str):
+    tracks = {**((p.edit or {}).get("captionTracks") or {})}
+    if caps: tracks[lang] = {"captions": caps, "machine": machine}
+    else: tracks.pop(lang, None)
+    p.edit = {**(p.edit or {}), "captionTracks": tracks}; audit(db, by, "captions.track", f"{p.id} {lang} {len(caps)}{' machine' if machine else ''}"); db.commit()
+    return {"lang": lang, "captions": caps, "machine": machine, "langs": sorted(tracks)}
+
+@router.get("/posts/{pid}/captions/tracks")
+def list_tracks(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _tracks_on(db, u); p = _video_post(db, pid, u)
+    return {"tracks": (p.edit or {}).get("captionTracks") or {}}
+
+@router.put("/posts/{pid}/captions/tracks/{lang}")
+def put_track(pid: str, lang: str, b: CapsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _tracks_on(db, u); p = _video_post(db, pid, u)
+    caps = sorted(({**c.model_dump(exclude_none=True), "text": c.text.strip()} for c in b.captions), key=lambda c: c["at"])
+    return _set_track(db, p, _lang(lang), caps, False, u.handle)     # saved by the author: theirs now, not marked machine
+
+@router.post("/posts/{pid}/captions/tracks/{lang}/translate")
+def translate_track(pid: str, lang: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Our own translation model, line by line, same times. Nothing leaves the server. Counted like other AI jobs."""
+    _tracks_on(db, u); p = _video_post(db, pid, u); lang = _lang(lang)
+    src = [c for c in ((p.edit or {}).get("captions") or []) if (c.get("text") or "").strip()]
+    if not src: raise HTTPException(409, "Add captions first, then translate them")
+    from .ai_stop import refuse, refuse_own, spend
+    refuse_own(u); refuse(db); spend(db, u, "captions")
+    from .local_ai import translate_text
+    db.commit()                      # nothing held while the model works
+    out = [{**{k: v for k, v in c.items() if k in ("at", "until", "align", "style")}, "text": (translate_text(c["text"], lang)["text"].strip() or c["text"])[:MAX_TEXT]} for c in src[:MAX_SEGMENTS]]
+    p = _video_post(db, pid, u)
+    return _set_track(db, p, lang, out, True, u.handle)
+
+@router.delete("/posts/{pid}/captions/tracks/{lang}")
+def delete_track(pid: str, lang: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _tracks_on(db, u); p = _video_post(db, pid, u)
+    return _set_track(db, p, _lang(lang), [], False, u.handle)

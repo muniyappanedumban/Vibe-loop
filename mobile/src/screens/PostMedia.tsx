@@ -27,6 +27,7 @@ import { Image } from 'react-native';
 import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
+import { CreatorBridge } from '../components/CreatorBridge';
 import { MediaTray } from '../components/MediaTray';
 import { RelatedPosts } from '../components/RelatedPosts';
 import { Translate, ReadAloud } from '../components/ReadTranslate';
@@ -133,6 +134,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
           <PhotoTags p={p} navigation={navigation} show={show} />
+          {p.scheduled ? null : <CreatorBridge postId={p.id} mine={!!(p as any).mine} navigation={navigation} show={show} />}
           <Reposts p={p} navigation={navigation} show={show} />
           {p.scheduled ? null : <WorthAsk postId={p.id} mine={!!(p as any).mine} />}
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
@@ -174,6 +176,35 @@ function CaptionsCard({ postId }: { postId: string }) {
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => edit(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
         <Btn small icon="check" title={busy ? 'Saving…' : 'Save captions'} disabled={busy} onPress={save} />
+      </View>
+      {toast}
+    </Card>
+  );
+}
+
+/** L1636 translated caption tracks (features.captionTracks): our own model translates line by line with the same times; the author
+ *  checks every line and saves before viewers see it (in their app language, with the original under it). */
+const TRACK_LANGS: [string, string][] = [['hi', 'हिन्दी'], ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['bn', 'বাংলা'], ['mr', 'मराठी'], ['gu', 'ગુજરાતી'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'], ['pa', 'ਪੰਜਾਬੀ'], ['or', 'ଓଡ଼ିଆ']];
+function CaptionTracksCard({ postId }: { postId: string }) {
+  const on = useFeature('captionTracks'); const { toast, show } = useToast();
+  const [tracks, setTracks] = useState<Record<string, { captions: any[]; machine: boolean }>>({}); const [lang, setLang] = useState('hi'); const [rows, setRows] = useState<any[]>([]); const [busy, setBusy] = useState(false);
+  useEffect(() => { if (on) call<any>('GET', `/posts/${postId}/captions/tracks`).then(r => setTracks(r.tracks ?? {})).catch(() => {}); }, [postId, on]);
+  useEffect(() => { setRows(tracks[lang]?.captions ?? []); }, [lang, tracks]);
+  if (!on) return null;
+  const done = (r: any) => { setTracks(x => { const y = { ...x }; if (r.captions.length) y[r.lang] = { captions: r.captions, machine: r.machine }; else delete y[r.lang]; return y; }); };
+  const act = (f: Promise<any>, ok: string) => { setBusy(true); f.then(r => { done(r); show(ok); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const t = tracks[lang];
+  return (
+    <Card style={{ marginTop: 4 }}>
+      <Text style={T.h3}>{$t('app.screens.PostMedia.tracks_title', 'Captions in other languages')}</Text>
+      <Text style={T.small}>{$t('app.screens.PostMedia.tracks_sub', 'People whose app is in that language see your line with the original under it. Check every line, then save.')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{TRACK_LANGS.map(([k, n]) => <Chip key={k} label={tracks[k] ? `${n} ✓` : n} active={lang === k} onPress={() => setLang(k)} />)}</View>
+      {t?.machine ? <Text style={[T.small, { marginTop: 8 }]}>{$t('app.screens.PostMedia.tracks_machine', 'Made by a machine. Not shown to anyone until you save it.')}</Text> : null}
+      {rows.map((r, i) => <View key={i} style={{ marginTop: 8 }}><Field label={`${r.at}s`} value={r.text} maxLength={80} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} /></View>)}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+        <Btn small kind="ghost" icon="spark" disabled={busy} title={$t('app.screens.PostMedia.tracks_translate', 'Translate my captions')} onPress={() => act(call('POST', `/posts/${postId}/captions/tracks/${lang}/translate`, undefined, 60000), $t('app.screens.PostMedia.tracks_made', 'Translated. Check the lines, then save.'))} />
+        {rows.length ? <Btn small icon="check" disabled={busy} title={$t('app.screens.PostMedia.tracks_save', 'Save')} onPress={() => act(call('PUT', `/posts/${postId}/captions/tracks/${lang}`, { captions: rows.filter(r => r.text.trim()) }), $t('app.screens.PostMedia.tracks_saved', 'Saved'))} /> : null}
+        {t ? <Btn small kind="ghost" disabled={busy} title={$t('app.screens.PostMedia.tracks_remove', 'Remove')} onPress={() => act(call('DELETE', `/posts/${postId}/captions/tracks/${lang}`), $t('app.screens.PostMedia.tracks_removed', 'Removed'))} /> : null}
       </View>
       {toast}
     </Card>
@@ -243,6 +274,7 @@ export function EditPost({ navigation, route }: any) {
           </Card> : null}
           <Field label={$t("app.screens.PostMedia.caption", "Caption")} value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
+          {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionTracksCard postId={p.id} /> : null}
           {p.mediaKind === 'video' && p.mediaUrl ? <CoverPicker postId={p.id} mediaUrl={p.mediaUrl} /> : null}
           {p.mediaKind === 'video' && timelineOn ? <Card style={{ marginBottom: 12 }}><Row icon="scissors" title={$t("app.screens.PostMedia.timeline", "Timeline")} sub={$t("app.screens.PostMedia.timeline_sub", "Cut parts, find pauses, add captions")} onPress={() => navigation.navigate('VideoTimeline', { id: p.id, mode: 'glow' })} /></Card> : null}
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />

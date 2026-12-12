@@ -314,6 +314,10 @@ KEPT = {
     'live_spark asks the Blink rule': [
         "POST /sparks/{sid}/reply",
     ],
+    "paid Hood: only the Hood owner's own tier name and price, never a person; the Hood itself is already shown": [
+        "GET /towns/{tid}/paid",
+        "PUT /towns/{tid}/paid",
+    ],
     "reviews: summary() leaves out whoever is away; POST answers one's own": [
         "POST /store/products/{pid}/reviews", "POST /vouches", "POST /compare/products/{pid}/reviews",   # R143: one's own review
     ],
