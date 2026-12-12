@@ -61,7 +61,7 @@ def test_resolver_uses_the_saved_pin_only_while_switched_on(client, admin):
     assert _zones(client, admin, [CIRCLE]).status_code == 200
     with SessionLocal() as db:
         db.merge(GeoPin(pin="600001", state_code="TN", district_id="tn:chennai", office="Chennai GPO", lat=CHENNAI[0], lng=CHENNAI[1]))
-        u = db.query(M.User).filter(M.User.email == "riya@vibeloop.app").one()
+        u = db.query(M.User).filter(M.User.email == "riya@vibeloop.app").order_by(M.User.id).first()
         u.profile = {**(u.profile or {}), "pin": "600001"}; uid = u.id; db.commit()
     assert client.get("/admin/zones/reach", params={"zone": "MAPTEST"}, headers=admin).json()["pins"] == 1
     with SessionLocal() as db:
