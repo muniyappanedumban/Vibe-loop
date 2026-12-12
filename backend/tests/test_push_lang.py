@@ -13,7 +13,9 @@ PACK = {"meta": {"reviewed": True}, "strings": {}, "push": {"New message": "рдир
 def hi(monkeypatch):
     from app import config
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
-    monkeypatch.setattr(i18n_packs, "pack", lambda code: PACK if code == "hi" else {"meta": {}, "strings": {}})
+    from app import realtime   # these tests are about push_lang's rule, so the two switches come from BASE alone: a config layer or place rule
+    monkeypatch.setattr(realtime, "feature", lambda db, u, k: BASE["features"].get(k) is True)   # left by an earlier test can't turn packs on
+    monkeypatch.setattr(i18n_packs, "pack",lambda code: PACK if code == "hi" else {"meta": {}, "strings": {}})
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); was = u.settings; u.settings = {**(u.settings or {}), "lang": "hi"}; db.commit()
     yield monkeypatch
