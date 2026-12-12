@@ -5,7 +5,8 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { useChat, Conv } from '../useChat';
 import { useShown } from '../vault';
-import { CScreen, CTop, CAvatar } from '../ui';
+import { CScreen, CTop, CAvatar, CCard, CInput } from '../ui';
+import { useSkyline } from '../../theme/skylineHooks';
 import { C, R, S, T } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { date, dateTime } from '../../lib/locale';
@@ -25,6 +26,26 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
     .filter(c => !q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
   const open = (c: Conv) => navigation.navigate('ChatRoom', { id: c.id, title: c.title });
+  const sky = useSkyline('hush');
+  // R190 full rebuild: the preview's list. Search is the kit's soft pill field; all chats sit in one rounded card with hairlines;
+  // the pinned mark and unread count take the accent; "Classic view" is a quiet link.
+  if (sky) return (
+    <CScreen>
+      <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
+      <CInput value={q} onChangeText={setQ} placeholder={$t('app.chat.screens.ChatListV2.search', 'Search chats')} style={{ borderRadius: sky.radius.pill }} />
+      {rows.length === 0 ? <Text style={[sky.type.body, { color: sky.c.inkSoft, textAlign: 'center', marginTop: sky.space.xl, fontFamily: sky.font.body }]}>{$t('app.chat.screens.ChatListV2.empty', 'No chats yet. Start one from New chat.')}</Text>
+        : <CCard style={{ paddingVertical: sky.space.xs, paddingHorizontal: sky.space.l }}>{rows.map((c, i) => (
+        <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 64, paddingVertical: sky.space.md, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: sky.c.line }, pressed && { opacity: 0.85 }]}>
+          <CAvatar name={c.title} size={46} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={st_.line}>{c.pinned ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sky.c.accent }} accessibilityLabel={$t('app.chat.screens.ChatListV2.pinned', 'Pinned')} /> : null}<Text style={[sky.type.body, { color: sky.c.ink, fontWeight: '700', flex: 1, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{c.title}</Text><Text style={[sky.type.small, { color: c.unread > 0 ? sky.c.accent : sky.c.inkSoft, fontFamily: sky.font.body }]}>{when(c.last?.at)}</Text></View>
+            <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{c.last?.text ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
+          </View>
+          {c.unread > 0 ? <View style={[st_.badge, { backgroundColor: sky.c.accent }]}><Text style={[st_.badgeT, { color: sky.c.onAccent }]}>{c.unread > 99 ? '99+' : c.unread}</Text></View> : null}
+        </Pressable>))}</CCard>}
+      <Pressable onPress={onClassic} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: sky.space.md, paddingHorizontal: sky.space.l, marginTop: sky.space.sm }}><Text style={[sky.type.label, { color: sky.c.accent, fontWeight: '700', fontFamily: sky.font.body }]}>{$t('app.chat.screens.ChatListV2.classic', 'Classic view (folders, requests, archive)')}</Text></Pressable>
+    </CScreen>
+  );
   return (
     <CScreen>
       <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
