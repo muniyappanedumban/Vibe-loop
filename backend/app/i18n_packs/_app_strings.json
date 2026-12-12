@@ -7734,5 +7734,7 @@
   "app.chat.screens.HushSettings.id_any_time": "Any time, if the new one is free",
   "app.components.OwnEmail.add_title": "Add your email",
   "app.components.OwnEmail.add_why": "Your account has only a mobile number. Add an email so you can get back in if you lose the number. We send one code to your phone and one to the email.",
-  "app.components.OwnEmail.add_label": "Email"
+  "app.components.OwnEmail.add_label": "Email",
+  "app.chat.screens.Me.talk_mode": "CONVERSATION STYLE",
+  "app.chat.screens.Me.talk_mode_help": "How RJI AI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language."
 }
