@@ -7386,5 +7386,9 @@
   "app.screens.QrPairApprove.deny": "Deny",
   "app.screens.QrPairApprove.approve": "Approve",
   "app.screens.Studio.reel_suggest": "Suggest hashtags and captions",
-  "app.screens.Studio.face_nudge": "{n} people in this photo. Tag them?"
+  "app.screens.Studio.face_nudge": "{n} people in this photo. Tag them?",
+  "app.components.VideoClip.show_whole": "Show the whole video",
+  "app.components.VideoClip.fill_screen": "Fill the screen",
+  "app.components.VideoClip.fit": "Fit",
+  "app.components.VideoClip.fill": "Fill"
 }
