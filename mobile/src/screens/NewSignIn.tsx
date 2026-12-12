@@ -19,25 +19,26 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
   const look = authLook(design()); const sky = useSkyline('glow');
   const [ident, setIdent] = useState(''); const [step, setStep] = useState<'id' | 'code'>('id');
   const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const inFlight = React.useRef(false);
   const send = async () => {
     if (ident.trim().length < 3) return show($t('app.screens.NewSignIn.enter_id', 'Enter your phone number or email'), 'err');
     setBusy(true); setNote(null);
     try { await requestOtp(ident); setStep('code'); setCode(''); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const verify = async (c = code) => {
-    if (c.length !== 6 || busy) return;
-    setBusy(true);
+    if (c.length !== 6 || busy || inFlight.current) return;   // auto-submit + button tap must not verify the same code twice
+    inFlight.current = true; setBusy(true);
     try {
       const r: any = await verifyOtp(ident, c);
-      if (r.phoneTicket || r.mfaTicket) { setNote($t('app.screens.NewSignIn.use_full', 'This account needs the full sign-in. Use the standard sign-in for now.')); return; }
+      // R190: several accounts on the number, or a second step: continue in the full sign-in at that step (no second code)
+      if (r.phoneTicket || r.mfaTicket) { navigation.replace('SignIn', { handoff: { ident, phoneTicket: r.phoneTicket, mfaTicket: r.mfaTicket, pin: r.method === 'pin' } }); return; }
       // same routing as SignIn.goHome: a deleted-in-grace account gets the keep-my-account screen; a number to confirm gets AddPhone
       const del = await call<any>('GET', '/me/deletion').catch(() => null);
       const home = { name: 'Main' };
       const phoneAsk = r?.needsPhone && !del?.scheduled ? [{ name: 'AddPhone', params: { fromLogin: true, required: !!r.requirePhone } }] : [];
       const routes = del?.scheduled ? [home, { name: 'DeleteAccount' }] : [home, ...phoneAsk];
       navigation.reset({ index: routes.length - 1, routes });
-    } catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
+    } catch (e: any) { show(e.message, 'err'); setCode(''); } finally { inFlight.current = false; setBusy(false); }
   };
   const onCode = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); };
   if (sky) return <SkySignIn sky={sky} step={step} ident={ident} setIdent={setIdent} code={code} onCode={onCode} busy={busy} send={send} verify={() => verify()}

@@ -43,11 +43,12 @@ export function SignInLegacy({ navigation, route }: any) {
   const moBoxes = useMotion('both.sign_in_otp_boxes'); const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
   const sess = useSession(); const adding = !!route?.params?.add;
   const sky = useSkyline('glow'); const drift = useMotion('both.signin_floats');   // R190: Skyline look on the full sign-in and sign-up
-  const [mfaPin, setMfaPin] = useState(false);   // R163: the second step is the two-step PIN, not an authenticator
+  const [mfaPin, setMfaPin] = useState(!!route?.params?.handoff?.pin);   // R163: the second step is the two-step PIN, not an authenticator
   // the new sign-in's "Create an account" opens the full sign-up here (tab 'up')
-  const [tab, setTab] = useState<'in' | 'up'>(route?.params?.tab === 'up' ? 'up' : 'in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password' | 'account'>('id'); const [phoneTicket, setPhoneTicket] = useState(''); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
+  const [tab, setTab] = useState<'in' | 'up'>(route?.params?.tab === 'up' ? 'up' : 'in'); const hand = route?.params?.handoff as { ident?: string; phoneTicket?: string; mfaTicket?: string; pin?: boolean } | undefined;   // R190: the new sign-in passes its verified step here, so the code is never asked twice
+  const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password' | 'account'>(hand?.phoneTicket ? 'account' : hand?.mfaTicket ? 'mfa' : 'id'); const [phoneTicket, setPhoneTicket] = useState(hand?.phoneTicket ?? ''); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(hand?.mfaTicket ?? ''); const [mfaCode, setMfaCode] = useState('');
   const [avail, setAvail] = useState<{ h: string; available: boolean; reason: string | null } | null>(null);
-  const [ident, setIdent] = useState(''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
+  const [ident, setIdent] = useState<string>(route?.params?.handoff?.ident ?? ''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
   // EM-17-008: ask the server whether the @ID is free (debounced; format errors are caught locally first)
   useEffect(() => { const h = handle.replace(/^@/, ''); if (!h || handleProblem(handle)) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(r => setAvail({ h: handle, ...r })).catch(() => setAvail(null)), 400); return () => clearTimeout(t); }, [handle]);
   // #137 sign-up verifies both: separate codes, tickets and resend timers for email and SMS
