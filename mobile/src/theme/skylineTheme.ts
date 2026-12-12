@@ -56,6 +56,6 @@ export async function syncSkyline(on: boolean) {
   if (was === on) return false;
   await AsyncStorage.setItem(KEY, on ? '1' : '0'); reloading = true;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
-  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }
+  try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }
   return true;
 }
