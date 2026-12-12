@@ -160,6 +160,9 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         from . import rji_models
         from .rji_lang import LANGS, base
         steer = {"from": "system", "text": f"You are RJI AI, VibeLoop's assistant. Answer in {'Hindi written in Latin letters (Hinglish)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}. Use Indian formats: ₹, lakh and crore, dd-mm-yyyy, IST. Be brief and natural."}
+        if feature(db, u, "regionalTalkModes") is True:      # L1621: the person's own conversation style (settings.talkMode), same list Saathi uses
+            from .claude_ai import TALK_MODES
+            steer["text"] += " " + TALK_MODES.get(str((u.settings or {}).get("talkMode") or "auto"), "")
         ans = rji_models.generate(db, u, g["tier"], [steer, *v["messages"]], s.get("model") or "auto")
         if ans: parts.append(ans["text"]); reply["model"], reply["source"] = ans["model"], ans["source"]
         elif HELP.search(text):

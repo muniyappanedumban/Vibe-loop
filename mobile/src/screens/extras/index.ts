@@ -198,6 +198,8 @@ Object.assign(ADDON_SCREENS, { Saathi });
 // RJI AI (owner GO 12 Dec): chat, settings, plans (features.rji + rjiChat, OFF)
 import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
 Object.assign(ADDON_SCREENS, { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+import { AffiliateLinks } from '../AffiliateLinks';
+Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
 
 // R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
 import { ScreenProtection } from '../ScreenProtection';
