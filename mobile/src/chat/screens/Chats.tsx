@@ -38,6 +38,7 @@ import { View, Text, Pressable, ScrollView, Image, TextInput, StyleSheet, Platfo
 import { chatWords, deviceWords, hasLock } from '../../lib/encryptionWords';
 import { useMyKey } from '../useMyKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { skyHue } from '../../theme/skylineTheme';   // Skyline: no green placeholder
 import { useSkyline } from '../../theme/skylineHooks';   // Skyline check #8: the floating tab bar
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -720,7 +721,7 @@ function Bubble({ mood, m, me, theme, name, onLong, onVote, onOpen, onRef, onId,
       </Pressable>)
     : (msg.kind === 'post' || msg.kind === 'draft') && msg.ref ? (
       <Pressable accessibilityRole="button" onPress={onRef} style={{ width: 220 }}>
-        <LinearGradient colors={[hue(msg.ref.hue, 75, 60), hue(msg.ref.hue + 40, 75, 40)]} style={{ height: 110, borderRadius: 14, padding: 10, justifyContent: 'flex-end' }}>
+        <LinearGradient colors={[hue(skyHue(msg.ref.hue), 75, 60), hue(skyHue(msg.ref.hue + 40), 75, 40)]} style={{ height: 110, borderRadius: 14, padding: 10, justifyContent: 'flex-end' }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{msg.kind === 'draft' ? 'DRAFT · feedback wanted' : 'From Glow'}</Text></LinearGradient>
         <Text style={{ fontWeight: '700', marginTop: 6, color: me ? '#fff' : CC.ink }} numberOfLines={2}>{msg.ref.title}</Text>
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 2 }}>{msg.text}</Text> : null}
