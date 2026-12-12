@@ -80,7 +80,7 @@ export async function loadDeviceId() {
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
 import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, keepRenewed, renewsSession, type RefreshOutcome } from './tokenRefresh';
-export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region'; message: string }>(() => ({ kind: null, message: '' }));
+export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region' | 'id_pending'; message: string }>(() => ({ kind: null, message: '' }));
 /** CAT10K M028: short-lived private-chat unlock token (memory only, never stored). Sent as X-Private-Unlock. */
 export const usePrivateUnlock = create<{ token: string | null; until: number }>(() => ({ token: null, until: 0 }));
 onLeave(() => usePrivateUnlock.setState({ token: null, until: 0 }));   // one account's unlock is never sent as another's
@@ -149,6 +149,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     // a sign-in refused for a suspended account says so on the sign-in screen: the account active on this phone may be another one
     else if (r.status === 403 && data.detail === 'Account suspended' && path.startsWith('/auth/')) data.detail = SUSPENDED_SIGN_IN;
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
+    else if (r.status === 403 && data?.code === 'id_pending') useGate.setState({ kind: 'id_pending', message: '' });   // R193: the account opens after its ID proof
     // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves)
     else if (r.status === 401 && token && data?.detail?.code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path) && retried) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });
     // EM-17-145 region unavailable: the server refuses this area (451 Unavailable For Legal Reasons)
