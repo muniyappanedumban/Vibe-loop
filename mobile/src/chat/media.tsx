@@ -154,7 +154,8 @@ export function MoodVideo({ uri, h }: { uri: string; h: number }) {
 export function MoodThumb({ uri, kind }: { uri: string; kind: 'image' | 'video' }) {
   const st = useStyles(make_st, 'chat.media.st');
   if (kind === 'image') return <Image source={{ uri: absUrl(uri) }} style={StyleSheet.absoluteFill} resizeMode="cover" />;
-  return <View style={StyleSheet.absoluteFill}><InlineVideo uri={absUrl(uri)} h={200} /><View style={st.center}><View style={st.play}><Icon name="play" size={18} color="#fff" /></View></View></View>;
+  // call budget (vibeloop6/7): a tile never starts a video download; the Mood opens it. The server sends no poster yet, so a plain tile with play.
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.35)' }]}><View style={st.center}><View style={st.play}><Icon name="play" size={18} color="#fff" /></View></View></View>;
 }
 
 const make_st = () => StyleSheet.create({
