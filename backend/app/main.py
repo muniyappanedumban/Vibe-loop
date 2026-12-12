@@ -1567,6 +1567,7 @@ from . import trust_score; app.include_router(trust_score.router)  # R72 slice 4
 from . import word_cards; app.include_router(word_cards.router)  # R72 slice 4: team-written word cards in Indian languages (features.wordCards OFF; tab vibeloop4)
 from . import campaign_budget; app.include_router(campaign_budget.router)  # R177: running-campaign budget change (adsBudgetChange OFF)
 from . import business_notices; app.include_router(business_notices.router)  # R176 35: the Ads Manager notifications (adsManager, /business/*)
+from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)
 from . import place_blinks; app.include_router(place_blinks.router)  # gap L1327 City Blinks: live Blinks for everyone at one place name (features.placeBlinks OFF; vibeloop4)
 from . import finance_close; app.include_router(finance_close.router)  # L1487 daily financial close (features.financeClose OFF; vibeloop3)
