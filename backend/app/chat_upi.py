@@ -15,6 +15,7 @@ from .db import get_db
 from . import models as M
 from . import crypto_store as C
 from .security import current_user
+from .ratelimit import write_limit
 from .config_resolver import BASE
 from .feature_registry import META
 
@@ -59,11 +60,12 @@ def set_vpa(b: VpaIn, u: M.User = Depends(current_user), db: Session = Depends(g
 class AskIn(BaseModel): amount: int = Field(ge=100, le=10_000_000); note: str = Field(default="", max_length=80)      # paise
 
 @router.post("/conv/{cid}/upi-request")
-def ask(cid: str, b: AskIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def ask(cid: str, b: AskIn, u: M.User = Depends(write_limit("upi_request")), db: Session = Depends(get_db)):
     from .routes_chat import MsgIn, get_conv, send_into
     from .routes_meetings import check_words
     from .user_app import limit
     _need(db, u); c = get_conv(db, cid, u)
+    if u.id not in c.members: raise HTTPException(404, "Chat not found")
     if c.group or len(c.members) != 2: raise HTTPException(400, "Only in a chat with one person")
     if not _vpa(u): raise HTTPException(409, "Add your UPI ID first")
     cap = limit(db, "limits.chatUpiMaxRupees", 2000, 1, 100000, user=u)

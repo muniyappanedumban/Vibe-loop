@@ -121,6 +121,7 @@ WRITE_LIMITS = {
     "message":        (60, 600, 60),     # chat messages / town messages
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
+    "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)
     "post":           (30, 300, 600),
     "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
     "comment":        (30, 300, 600),
