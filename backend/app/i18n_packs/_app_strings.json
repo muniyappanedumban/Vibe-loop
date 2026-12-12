@@ -7402,5 +7402,6 @@
   "app.screens.PostMedia.tracks_save": "Save",
   "app.screens.PostMedia.tracks_saved": "Saved",
   "app.screens.PostMedia.tracks_remove": "Remove",
-  "app.screens.PostMedia.tracks_removed": "Removed"
+  "app.screens.PostMedia.tracks_removed": "Removed",
+  "app.components.VideoClip.resume": "Carry on from {at}"
 }

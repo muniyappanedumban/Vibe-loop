@@ -7,6 +7,7 @@ Watch later = a Save Stack collection named "Watch later" (existing /collections
 Subscriptions = the existing following feed (/feed/v2?mode=circle). OFF → 403; history clearing always works (data right).
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import select, func, delete
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -58,6 +59,8 @@ def _posts(db: Session, ids: list) -> dict: return {p.id: p for p in db.scalars(
 def clear_history(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # no switch check here on purpose: clearing your own history is erasure and stays open to the person whose it is (bg vibeloop2)
     n = db.execute(delete(PostView).where(PostView.viewer_id == u.id)).rowcount or 0
+    r = db.get(M.KV, (RESUME_NS, u.id))
+    if r: db.delete(r)          # where I stopped in long videos goes with the history
     db.commit(); return {"ok": True, "removed": n}
 
 @router.get("/me/library/saved")
@@ -68,3 +71,26 @@ def saved(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     ok = _visible(db, u, ids); by = _posts(db, [i for i in ids if i in ok])
     ps = [by[i] for i in ids if i in by]
     return {"items": posts_json(db, ps, u)}
+
+
+# ---- item 30: resume a long video where I stopped (features.library). kv "resume"/<my id> {pid: [at, at_ms]}, newest 100 kept ----
+RESUME_NS, RESUME_KEEP, RESUME_MIN_DUR = "resume", 100, 60
+
+class ResumeIn(BaseModel): at: float = Field(ge=0, le=36000); dur: float = Field(ge=0, le=36000)
+
+@router.put("/me/library/resume/{pid}")
+def put_resume(pid: str, b: ResumeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); pid = pid[:40]
+    if pid not in _visible(db, u, [pid]): raise HTTPException(404, "Not found")
+    r = db.get(M.KV, (RESUME_NS, u.id)); d = dict((r.value if r else None) or {})
+    d.pop(pid, None)
+    if b.dur >= RESUME_MIN_DUR and 5 <= b.at < b.dur - 10: d[pid] = [round(b.at, 1), M.now_ms()]   # near the start or the end: nothing to carry on
+    d = dict(sorted(d.items(), key=lambda x: x[1][1])[-RESUME_KEEP:])
+    if r: r.value = d
+    else: db.add(M.KV(ns=RESUME_NS, key=u.id, value=d))
+    db.commit(); return {"at": d.get(pid, [None])[0]}
+
+@router.get("/me/library/resume/{pid}")
+def get_resume(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); r = db.get(M.KV, (RESUME_NS, u.id))
+    return {"at": (((r.value if r else None) or {}).get(pid[:40]) or [None])[0]}

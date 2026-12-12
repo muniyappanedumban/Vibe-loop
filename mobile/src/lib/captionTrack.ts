@@ -6,3 +6,6 @@ export const trackLine = <C extends Line>(track: { captions?: Line[]; machine?: 
   const x = (track.captions ?? []).find(y => y.at === c.at);
   return x && x.text.trim() && x.text.trim() !== c.text.trim() ? { ...c, text: x.text, alt: c.text } : c;
 };
+
+/** 134 → "2:14", 3725 → "1:02:05" (item 30 resume chip). */
+export const mmss = (sec: number) => { const n = Math.max(0, Math.floor(sec)), h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), x = String(n % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
