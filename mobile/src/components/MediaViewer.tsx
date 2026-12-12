@@ -43,7 +43,7 @@ function Item({ side, it, v, turn, W, H, top, bottom, onFail, again }: { side?: 
   const looks = useLooksOn();
   const t = { transform: [{ translateX: v.x }, { translateY: v.y }, { rotate: `${v.r}deg` }, { scale: v.k * G.fit(v.r, W, H) }] };
   return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
-    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} side={side} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit="contain" sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
+    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} resumeId={it.resumeId} side={side} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit="contain" sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
       : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W}><CanvasText stickers={it.stickers} /></EditedMedia> : <Photo key={again} it={it} W={W} H={H} onFail={onFail} />}
     {it.over ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: 18 }]}><Text style={[x.over, { color: it.over.color, marginTop: `${(it.over.y - 0.5) * 60}%` as any }]}>{it.over.text}</Text></View> : null}
   </View>;

@@ -17,12 +17,15 @@ type Desk = { sections: { key: string; name: string; on: boolean; page: string }
   summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[] };
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
-type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; apps: Record<string, string>; note: string };
+type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
 type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience'] as const;
+const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision'] as const;
+type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
+type SupportCfg = { autoTicket: boolean; escalateWords: string[]; note: string };
+type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
 
 export function RjiAi() {
@@ -31,6 +34,7 @@ export function RjiAi() {
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
   const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [editor, setEditor] = useState<Editor | null>(null); const [studio, setStudio] = useState<Studio | null>(null); const [aud, setAud] = useState<Audience | null>(null); const [audPid, setAudPid] = useState(''); const [audNums, setAudNums] = useState(''); const [audConsent, setAudConsent] = useState(''); const [audAttest, setAudAttest] = useState(false); const [audMsg, setAudMsg] = useState<string | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
   const [idea, setIdea] = useState({ idea: '', brandId: '', format: 'card', states: '', skippable: true, maxSec: 0, mandatoryReason: '' }); const [drafted, setDrafted] = useState<string | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
+  const [agent, setAgent] = useState<Agent | null>(null); const [vision, setVision] = useState<Vision | null>(null); const [sup, setSup] = useState<SupportCfg | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
   const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');      // plans and prices are finance's
   const [uid, setUid] = useState(''); const [person, setPerson] = useState<Person | null>(null);
@@ -41,6 +45,8 @@ export function RjiAi() {
     if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
     if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk')); } catch (e) { setDeskErr((e as Error).message); } });
     // Audience tab loads on demand by promotion id
+    if (t === 'Super agent' && !agent) run(async () => { setAgent(await api<Agent>('/admin/rji/agent')); setSup(await api<SupportCfg>('/admin/rji/support')); });
+    if (t === 'Vision' && !vision) run(async () => setVision(await api<Vision>('/admin/rji/vision')));
     if (t === 'Editor' && !editor) run(async () => setEditor(await api<Editor>('/admin/rji/editor')));
     if (t === 'Phone' && !phone) run(async () => setPhone(await api<Phone>('/admin/rji/phone')));
     if (t === 'Studio' && !studio) run(async () => setStudio(await api<Studio>('/admin/rji/studio')));
@@ -64,6 +70,9 @@ export function RjiAi() {
   const removeAud = () => run(async () => { await api(`/admin/rji/audience/${encodeURIComponent(audPid)}`, { method: 'DELETE' }); setAud(null); setAudMsg('Removed.'); });
   const draftPromo = () => run(async () => { const r = await api<{ id: string; rji: { title: string; text: string }; next: string }>('/admin/rji/desk/promotion-draft', { method: 'POST', body: { idea: idea.idea, brandId: idea.brandId, format: idea.format, states: idea.states.split(',').map(x => x.trim().toUpperCase()).filter(Boolean), skippable: idea.skippable, maxSec: idea.maxSec, mandatoryReason: idea.mandatoryReason, perUserDaily: 1 } }); setDrafted(`Draft ${r.id}: “${r.rji.title}”. ${r.next}`); });
   const saveInteg = (id: string, patch: Record<string, unknown>) => run(async () => setInteg(await api<Integ>(`/admin/rji/integrations/${id}`, { method: 'PUT', body: patch })));
+  const saveAgent = (patch: Record<string, unknown>) => run(async () => { const v = await api<Omit<Agent, 'categories' | 'tones' | 'languages' | 'note'>>('/admin/rji/agent', { method: 'PUT', body: patch }); setAgent(a => a ? { ...a, ...v } : a); });
+  const saveVision = (patch: Record<string, unknown>) => run(async () => setVision(await api<Vision>('/admin/rji/vision', { method: 'PUT', body: patch })));
+  const saveSup = (patch: Record<string, unknown>) => run(async () => { const v = await api<Omit<SupportCfg, 'note'>>('/admin/rji/support', { method: 'PUT', body: patch }); setSup(x => x ? { ...x, ...v } : x); });
   const saveVoice = (patch: Record<string, unknown>) => run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice', { method: 'PUT', body: patch })));
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
@@ -231,9 +240,36 @@ export function RjiAi() {
         <tr><td>Wake words (heard only while the RJI screen is open)</td><td><input aria-label="wake words" defaultValue={phone.wakeWords.join(', ')} disabled={busy} onBlur={e => savePhone({ wakeWords: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></td></tr>
         {Object.entries(phone.actions).map(([k, on]) => <tr key={k}><td>{k}</td><td><Toggle on={on} label={k} disabled={busy} onClick={() => savePhone({ actions: { ...phone.actions, [k]: !on } })} /></td></tr>)}
         <tr><td>UPI link cap (₹; the UPI app asks the PIN, RJI never pays)</td><td><input className="narrow" aria-label="upi cap" defaultValue={phone.upiMaxRupees} disabled={busy} onBlur={e => Number(e.target.value) !== phone.upiMaxRupees && savePhone({ upiMaxRupees: Number(e.target.value) })} /></td></tr>
+        <tr><td>Emergency number for “SOS / bachao” (the dialler opens; the person presses call)</td><td><input className="narrow" aria-label="emergency number" defaultValue={phone.emergencyNumber} disabled={busy} onBlur={e => e.target.value !== phone.emergencyNumber && savePhone({ emergencyNumber: e.target.value.trim() })} /></td></tr>
       </tbody></table>
       <h4>App links the person may open by voice</h4>
       <table className="tbl"><thead><tr><th>Say</th><th>Opens</th></tr></thead><tbody>{Object.entries(phone.apps).map(([k, v]) => <tr key={k}><td>{k}</td><td><input aria-label={`${k} link`} defaultValue={v} disabled={busy} onBlur={e => e.target.value !== v && savePhone({ apps: { ...phone.apps, [k]: e.target.value } })} /></td></tr>)}</tbody></table>
+    </Card>}
+    {tab === 'Super agent' && agent && <Card title="Super agent: one help desk, people and RJI AI" extra={<Pill tone="gray">switch: rjiSuperAgent</Pill>}>
+      <p className="muted">{agent.note} Each person can also turn Help or Account checks off in their own RJI AI settings; their OFF wins.</p>
+      <table className="tbl"><tbody>
+        <tr><td>Open a ticket by itself when a person is needed</td><td><Toggle on={agent.autoQueue} label="auto queue" disabled={busy} onClick={() => saveAgent({ autoQueue: !agent.autoQueue })} /></td></tr>
+        <tr><td>Topics that always go to a person</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{agent.categories.map(c => { const on = agent.humanOnly.includes(c); return <button key={c} className={'chip' + (on ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ humanOnly: on ? agent.humanOnly.filter(x => x !== c) : [...agent.humanOnly, c] })}>{c}</button>; })}</td></tr>
+        <tr><td>Reply tone (a model rewords; with no model the help text goes out unchanged)</td><td className="row" style={{ gap: 6 }}>{agent.tones.map(t => <button key={t} className={'chip' + (agent.tone === t ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ tone: t })}>{t}</button>)}</td></tr>
+        <tr><td>Languages (none chosen = all)</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{agent.languages.map(l => { const on = agent.langs.includes(l); return <button key={l} className={'chip' + (on ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ langs: on ? agent.langs.filter(x => x !== l) : [...agent.langs, l] })}>{l}</button>; })}</td></tr>
+      </tbody></table>
+      {sup ? <><h4>Help by RJI AI</h4><table className="tbl"><tbody>
+        <tr><td>RJI AI may open a support ticket (off = it shows the contact lines)</td><td><Toggle on={sup.autoTicket} label="auto ticket" disabled={busy} onClick={() => saveSup({ autoTicket: !sup.autoTicket })} /></td></tr>
+        <tr><td>Words that always go to a person (comma separated)</td><td><input aria-label="escalate words" style={{ width: '100%' }} defaultValue={sup.escalateWords.join(', ')} disabled={busy} onBlur={e => e.target.value !== sup.escalateWords.join(', ') && saveSup({ escalateWords: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></td></tr>
+      </tbody></table></> : null}
+      <h4>Saved replies (playbooks), sent word for word</h4>
+      <table className="tbl"><thead><tr><th>Topic</th><th>Reply (empty = RJI answers from the help pages)</th></tr></thead><tbody>{agent.categories.filter(c => !agent.humanOnly.includes(c)).map(c => <tr key={c}><td>{c}</td>
+        <td><input aria-label={`${c} saved reply`} style={{ width: '100%' }} defaultValue={agent.playbooks[c] ?? ''} disabled={busy} onBlur={e => e.target.value !== (agent.playbooks[c] ?? '') && saveAgent({ playbooks: { ...agent.playbooks, [c]: e.target.value } })} /></td></tr>)}</tbody></table>
+    </Card>}
+    {tab === 'Vision' && vision && <Card title="Vision and media AI (15 features)" extra={<Pill tone="gray">switch: rjiVision</Pill>}>
+      <p className="muted">{vision.note}</p>
+      <table className="tbl"><tbody>
+        <tr><td>Runs on</td><td className="row" style={{ gap: 6 }}>{vision.devices.map(d => <button key={d} className={'chip' + (vision.device === d ? ' on' : '')} disabled={busy} onClick={() => saveVision({ device: d })}>{d}</button>)}</td></tr>
+        <tr><td>Uses a day, all features together</td><td><input className="narrow" aria-label="vision uses a day" defaultValue={vision.perDayAll} disabled={busy} onBlur={e => Number(e.target.value) !== vision.perDayAll && saveVision({ perDayAll: Number(e.target.value) })} /></td></tr>
+      </tbody></table>
+      <table className="tbl"><thead><tr><th>Feature</th><th>Needs</th><th>Now</th><th>On</th></tr></thead><tbody>{Object.entries(vision.catalogue).map(([key, f]) => <tr key={key}><td>{f.name}</td><td>{f.needs}</td>
+        <td><Pill tone={f.status === 'ready' ? 'mint' : f.status === 'waiting_model' ? 'amber' : 'gray'}>{f.status === 'waiting_model' ? 'waiting for a model' : f.status}</Pill></td>
+        <td><Toggle on={vision.features[key] === true} label={f.name} disabled={busy} onClick={() => saveVision({ features: { [key]: !(vision.features[key] === true) } })} /></td></tr>)}</tbody></table>
     </Card>}
   </>;
 }

@@ -45,6 +45,18 @@ def _doc(db: Session, key: str) -> dict:
     r = db.get(M.KV, (NS, key)); return dict((r.value if r else None) or {})
 
 def _items(db: Session, key: str) -> list: return list(_doc(db, key).get("items") or [])
+def _autochat(db: Session, uid: str) -> set: return set(_doc(db, f"autochat:{uid}").get("convIds") or [])
+
+def may_self_send(db: Session, owner: M.User, approval: str | None, conv_id: str | None) -> bool:
+    """May a reply go out without the person's tap? Two locks, and a chat pick only ever NARROWS (vibeloop8 read, 12 Dec):
+    the admin's "autoSend" value for the person's plan (off = never · basic = only in chats the person picked · advanced = as the person set), and
+    the person's own approval mode (auto = everywhere · chat = only in chats they picked · approve/suggest = never). A comment has no chat: conv_id None."""
+    from .rji_ai import value_for
+    allowed = value_for(db, owner, "autoSend")[1]
+    if allowed == "off" or approval not in ("auto", "chat"): return False
+    picked = bool(conv_id) and conv_id in _autochat(db, owner.id)
+    if allowed == "basic" or approval == "chat": return picked
+    return True
 
 def _held(db: Session, key: str) -> tuple:
     """(locked row, a deep copy of its items): items changed in place would equal the loaded value and never be written; a copy is seen as new."""
@@ -86,6 +98,30 @@ def delete_rule(rid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 
 # ---------------------------------------------------------------- deciding and drafting
+@router.get("/rji/autochat")
+def get_autochat(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The 1:1 chats the person picked. A pick alone sends nothing: it counts when their approval mode is "chat" (only these chats), or when the
+    admin allows self-sending for their plan only in picked chats (entitlement autoSend = basic)."""
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    return {"convIds": sorted(_autochat(db, u.id)), "note": "Picking a chat does not send by itself. RJI AI sends in these chats only when your approval mode is 'Only chats I pick' (or Auto) and a rule is in Auto mode. Replies are labelled from RJI AI."}
+
+class AutoChatIn(BaseModel): on: bool = True
+
+@router.put("/rji/autochat/{conv_id}")
+def put_autochat(conv_id: str, b: AutoChatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    g = gate(db, u, "autoReply", count=False)      # the feature must be on for this person; raises 404 otherwise
+    c = db.get(M.Conv, conv_id)
+    if not c or u.id not in (c.members or []): raise HTTPException(404, "Chat not found")
+    if c.group or len(c.members or []) != 2: raise HTTPException(409, "Auto-send applies to 1:1 chats only")
+    row = kv_lock(db, NS, f"autochat:{u.id}", {"convIds": []})
+    ids = set((row.value or {}).get("convIds") or [])
+    ids.add(conv_id) if b.on else ids.discard(conv_id)
+    row.value = {"convIds": sorted(ids)}
+    audit(db, u.handle, "rji.autochat", f"{conv_id} {'on' if b.on else 'off'}"); db.commit()
+    return {"convId": conv_id, "on": b.on, "convIds": sorted(ids), "tier": g["tier"]}
+
 def _in_hours(h: dict | None, now: int) -> bool:
     if not h: return False
     t = dt.datetime.fromtimestamp(now / 1000, IST); hm = t.strftime("%H:%M"); days = h.get("days") or [0, 1, 2, 3, 4, 5, 6]
@@ -175,7 +211,7 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
         last = db.scalar(select(X.at).where(X.conv_id == c.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))
         if last and now - last < 3_600_000: return      # once an hour per chat
         text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], last is None)
-        if rule["mode"] == "auto" and g.get("approval") == "auto":
+        if rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), c.id):
             from .routes_chat import add_message, publish_msg
             with db.begin_nested(): r = add_message(db, c, owner, "text", text, meta={"auto": "rji", "lang": lang})
             audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); db.commit(); publish_msg(db, c, r); return
@@ -184,7 +220,7 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
     if not p or not cm or p.author_id != owner.id: return
     mark = db.get(M.KV, (NS, f"commented:{owner.id}:{p.id}"))      # a marker, not the text: the disclosure goes out once per post
     text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], mark is None)
-    if rule["mode"] == "auto" and g.get("approval") == "auto":
+    if rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), None):
         _comment_as(db, owner, p, cm, text); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); db.commit(); return
     _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]})
 

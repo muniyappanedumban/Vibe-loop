@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const page = readFileSync(new URL('../src/pages/RjiAi.tsx', import.meta.url), 'utf8');
-const py = ['rji_ai', 'rji_plans', 'rji_models', 'rji_voice', 'rji_auto', 'rji_shield', 'rji_phone', 'rji_admin', 'rji_editor', 'rji_studio', 'rji_content', 'rji_support', 'rji_match'].map(f => readFileSync(new URL(`../../backend/app/${f}.py`, import.meta.url), 'utf8')).join('\n');
+const py = ['rji_ai', 'rji_plans', 'rji_models', 'rji_voice', 'rji_auto', 'rji_shield', 'rji_phone', 'rji_admin', 'rji_editor', 'rji_studio', 'rji_content', 'rji_support', 'rji_match', 'rji_agent', 'rji_vision'].map(f => readFileSync(new URL(`../../backend/app/${f}.py`, import.meta.url), 'utf8')).join('\n');
 const routes = new Set([...py.matchAll(/@\w+\.(get|post|put|delete)\("(\/admin\/rji\/[^"]+)"/g)].map(m => `${m[1]} ${m[2].replace(/\{\w+\}/g, '*')}`));
 
 test('RJI AI page: saves send objects, never a JSON string', () => {

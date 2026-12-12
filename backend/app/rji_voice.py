@@ -87,7 +87,8 @@ def turn(b: TurnIn, req: Request, u: M.User = Depends(write_limit("rji_voice")),
     if not text: return {"heard": "", "reply": None, "speak": None, "stored": False, "message": "I did not catch that. Please try again or type."}
     out = respond(db, u, text, b.conversationId, b.lang, client_ip(req), store=bool(s.get("saveVoiceTranscripts")), voice=True, heard=heard, g={**g, "tier": g["tier"]})
     lang = out["reply"]["lang"]
-    speak = speech_for(db, u, out["reply"]["text"], lang, float(s.get("speechRate") or 1.0)) if b.speak and s["switches"].get("voiceReplies", True) else None
+    rate = min(float(s.get("speechRate") or 1.0), 0.85) if s.get("elderMode") else float(s.get("speechRate") or 1.0)   # elder mode: a calmer, slower voice
+    speak = speech_for(db, u, out["reply"]["text"], lang, rate) if b.speak and s["switches"].get("voiceReplies", True) else None
     return {"heard": text[:500], "heardLang": lang, "label": label(lang), **out, "speak": speak}
 
 
