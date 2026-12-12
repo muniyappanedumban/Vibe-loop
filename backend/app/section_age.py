@@ -3,6 +3,7 @@ safety.minAgeGlow / minAgeHush / minAgeBlink / minAgeDrift (16–21); never belo
 A signed-in person younger than a section's age, or without a known age, gets 403 code section_age on that section's routes.
 Turning a whole section on or off stays with the existing switches (feature_registry); this only adds the age."""
 import time
+from .route_path import route_path
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -57,7 +58,7 @@ class SectionAgeMiddleware:
     def __init__(self, app): self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and (sec := section_of(scope.get("path") or "")):
+        if scope["type"] == "http" and (sec := section_of(route_path(scope))):
             auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
             if auth.lower().startswith("bearer "):
                 from starlette.concurrency import run_in_threadpool
