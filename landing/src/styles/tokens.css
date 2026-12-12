@@ -128,6 +128,16 @@
   --vl-prism: linear-gradient(135deg, #6fa8ff 0%, #a58bff 100%);
   --shadow-md: none; --shadow-lg: none;
 }
+/* No green under Skyline: the lime and mint that are written straight into the hero, the drawings and the feature tiles. */
+:root[data-skyline] .hero h1 .prism-text { background-image: linear-gradient(90deg, #6fa8ff 0%, #6fa8ff 40%, #e6efff 50%, #a58bff 60%, #a58bff 100%); }
+:root[data-skyline] .pg-runner { filter: drop-shadow(0 0 6px #6fa8ff); }
+:root[data-skyline] .pg-chip-t { fill: #6fa8ff; }
+:root[data-skyline] [fill="#d4ff3f" i], :root[data-skyline] [fill="#2bd9a8" i] { fill: #6fa8ff; }
+:root[data-skyline] [stroke="#d4ff3f" i], :root[data-skyline] [stroke="#2bd9a8" i] { stroke: #6fa8ff; }
+:root[data-skyline] [stop-color="#d4ff3f" i], :root[data-skyline] [stop-color="#2bd9a8" i] { stop-color: #6fa8ff; }
+:root[data-skyline] [style*="#2bd9a8" i], :root[data-skyline] [style*="#d4ff3f" i] { --tile: #2f6bff !important; --tile-ink: #ffffff !important; }
+:root[data-skyline] [style*="43 217 168"], :root[data-skyline] [style*="15 95 110"], :root[data-skyline] [style*="34 185 140"] { --spot-tint: rgb(47 107 255 / 0.22) !important; }
+:root[data-skyline] [stroke*="43 217 168"] { stroke: rgb(111 168 255 / 0.35); }
 :root[data-skyline] h1, :root[data-skyline] h2, :root[data-skyline] h3 { font-family: Manrope, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; font-weight: 800; }
 
 @media (prefers-reduced-motion: reduce) {
