@@ -61,7 +61,8 @@ export const langNeedsReview = (l: string) => { const m = (useConfig.getState().
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
-export async function loadConfig() {
+export function loadConfig(): Promise<void> { return require('./sharedGet').sharedGet('app-config', loadConfigNow, 0); }   // 0: share only while in flight, so a foreground or admin-change reload always fetches   // launch + sign-in hydration asked twice at once: one fetch
+async function loadConfigNow() {
   try { const lang = useConfig.getState().cfg.resolvedFor.lang;
     // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
     // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
