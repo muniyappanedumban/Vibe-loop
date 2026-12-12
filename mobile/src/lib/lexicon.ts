@@ -232,7 +232,7 @@ export const SKY_NAMES: Record<string, string> = {
   IconKit: 'Icons', Locker: 'Library', Ideaforge: 'Ideas', 'Idea Engine': 'Ideas', Livelane: 'Live', 'Live Lane': 'Live', Livegate: 'Go Live Check', 'Sound Booth': 'Record Sound',
   'New Loop': 'New Post', 'Loop Score': 'Post Score', 'LIVE LOOP': 'LIVE POST',
   // seen on the simulator (13 Dec): the Make area's coined names
-  Vibeworks: 'Create', Memeforge: 'Meme Maker', Kiosk: 'Shop', Soundlab: 'Sounds', Cutroom: 'Video Editor',
+  Vibeworks: 'Create', Memeforge: 'Meme Maker', Kiosk: 'Shop', Soundlab: 'Sounds', Cutroom: 'Video Editor', 'Future Drop': 'Send Later',
 };
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
 const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom'];
