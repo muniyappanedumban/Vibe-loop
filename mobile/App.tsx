@@ -23,6 +23,7 @@ import { TabBar } from './src/navigation/TabBar';
 import { ChatTabBar } from './src/chat/ChatTabBar';
 import { HushTabBar } from './src/chat/HushTabBar';
 import { GlowBar } from './src/navigation/GlowBar';
+import { GLOW_TABS } from './src/navigation/glowTabs';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
 import { ShareInbox } from './src/components/ShareInbox';
@@ -227,8 +228,11 @@ const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, ga
 const deepTab = (items: { key: string }[], side: string) => { const q0 = allowedWebTarget(qs()?.get('s')); const w = q0 ? (allowedWebTab(tabAlias(q0)) ?? q0) : q0; return pickTab(w || undefined, restoredTab(side), items.map(i => i.key), true); };   // L1776: else the last tab (recovery OFF: none)
 function SocialTabs() {
   const moTab = useMotion('both.tab_change');
-  const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]);
+  const cfg = useConfig(s => s.cfg);
   const appLayoutOnGlow = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): Glow's five-tab bar
+  // appLayoutV2: the tabs are the bar's own routes (Home/Motion/Create/Profile), whatever navV2 or the Nav Builder lists, so every tab in the bar opens
+  const listed = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]).map(i => ({ key: i.key }));      // the bar's routes first; the listed ones (e.g. Explore) stay reachable
+  const items = appLayoutOnGlow ? [...GLOW_TABS.filter(t => t.space === 'social' && SOCIAL_TABS[t.route]).map(t => ({ key: t.route })), ...listed].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listed;
   return (
     <View style={{ flex: 1 }}>
       <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
