@@ -38,7 +38,6 @@ import { View, Text, Pressable, ScrollView, Image, TextInput, StyleSheet, Platfo
 import { chatWords, deviceWords, hasLock } from '../../lib/encryptionWords';
 import { useMyKey } from '../useMyKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { skyHue } from '../../theme/skylineTheme';   // Skyline: no green placeholder
 import { useSkyline } from '../../theme/skylineHooks';   // Skyline check #8: the floating tab bar
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -450,9 +449,9 @@ function ChatRoomScreen({ navigation, route }: any) {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>
       <View style={{ paddingTop: insTop, paddingHorizontal: 18, backgroundColor: CC.bg }}>
           <CHeader title={c.title} mark={c.group ? undefined : <Seals of={c.members[0]} side="hush" size={17} />} sub={typingNow ? 'typing…' : c.group ? `${c.members.length + 1} members` : c.request ? 'Message request' : c.members[0]?.lastSeen ? (Date.now() - c.members[0].lastSeen < 120_000 ? 'online' : `last seen ${when(c.members[0].lastSeen)}`) : c.fadeSec ? `Fade Chat · ${c.fadeSec / 3600}h` : 'last seen hidden'} right={<View style={{ flexDirection: 'row', gap: 6 }}>
-            {callsOn && groupCallsOn && c.group ? <><CIconBtn name="phone" label={$t("app.chat.screens.Chats.group_voice_call", "Group voice call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'audio', title: c.title })} /><CIconBtn name="video" label={$t("app.chat.screens.Chats.group_video_call", "Group video call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'video', title: c.title })} /></> : null}
+            {callsOn && groupCallsOn && c.group ? <><CIconBtn name="phone" label={$t("app.chat.screens.Chats.group_voice_call", "Group voice call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'audio', title: c.title })} />{skyRoom ? null : <CIconBtn name="video" label={$t("app.chat.screens.Chats.group_video_call", "Group video call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'video', title: c.title })} />}</> : null}
             {callsOn && !c.group && !c.request ? <>{audioOk ? <CIconBtn name="phone" label={$t("app.chat.screens.Chats.voice_call", "Voice call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'audio' })} /> : null}{videoOk ? <CIconBtn name="video" label={$t("app.chat.screens.Chats.video_call", "Video call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'video' })} /> : null}</> : null}
-            {c.group ? <CIconBtn name="friends" label={$t("app.chat.screens.Chats.group_info", "Group info")} onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
+            {c.group && !skyRoom ? <CIconBtn name="friends" label={$t("app.chat.screens.Chats.group_info", "Group info")} onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
             {skyRoom ? null : <CIconBtn name="search" label={$t("app.chat.screens.Chats.search_this_chat", "Search this chat")} onPress={() => navigation.navigate('ChatSearch', { convId: id })} />}
             <CIconBtn name="more" label={$t("app.chat.screens.Chats.chat_settings", "Chat settings")} onPress={() => setSettings(!settings)} /></View>} />
       </View>
@@ -674,7 +673,7 @@ function AlbumGrid({ msgs, me, onOpen, onLong }: { msgs: any[]; me: boolean; onO
 }
 
 function Bubble({ mood, m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onSealedOpen, onBroken, fs = 1, hold, onLoadMedia }: any) {
-  const s = useStyles(make_s, 'chat.Chats.s');
+  const s = useStyles(make_s, 'chat.Chats.s'); const skyG = useSkyline('hush')?.c.gradient;   // Skyline: the share card takes the brand gradient (no olive)
   const msg: Msg = m;
   const selfieRound = useConfig(x => (x.cfg.features as any).reactionSelfie === true) && msg.selfie === true;   // L1284: OFF, it is a photo reply as before
   const bizNav = useNavigation<any>(); const payRef = (msg.ref as any)?.payRequest as { id: string; amount: number; status?: string } | undefined; const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number } | undefined;   // R163: a shop's item card in a chat
@@ -721,7 +720,7 @@ function Bubble({ mood, m, me, theme, name, onLong, onVote, onOpen, onRef, onId,
       </Pressable>)
     : (msg.kind === 'post' || msg.kind === 'draft') && msg.ref ? (
       <Pressable accessibilityRole="button" onPress={onRef} style={{ width: 220 }}>
-        <LinearGradient colors={[hue(skyHue(msg.ref.hue), 75, 60), hue(skyHue(msg.ref.hue + 40), 75, 40)]} style={{ height: 110, borderRadius: 14, padding: 10, justifyContent: 'flex-end' }}>
+        <LinearGradient colors={(skyG as any) ?? [hue(msg.ref.hue, 75, 60), hue(msg.ref.hue + 40, 75, 40)]} style={{ height: 110, borderRadius: 14, padding: 10, justifyContent: 'flex-end' }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{msg.kind === 'draft' ? 'DRAFT · feedback wanted' : 'From Glow'}</Text></LinearGradient>
         <Text style={{ fontWeight: '700', marginTop: 6, color: me ? '#fff' : CC.ink }} numberOfLines={2}>{msg.ref.title}</Text>
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 2 }}>{msg.text}</Text> : null}
@@ -782,7 +781,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const modules = useChatModules();   // R155
   const convs = useChat(x => x.convs); const shown = useShown(); const sortPrefs = useChatPrefs(); const noSort = !!sortPrefs.noSort?.includes(c.id);
   const sorts = smartOn(useConfig(x => x.cfg.features) as any, sortPrefs.smartFolders); const fell = sorts && !c.folder ? autoFolders(convs.filter(x => shown(x.id)), sortPrefs.noSort)[c.id] : undefined;
-  const safetyNumOn = useFeature('safetyNumbers'); const skyMenu = !!useSkyline('hush');
+  const safetyNumOn = useFeature('safetyNumbers'); const skyMenu = !!useSkyline('hush'); const skyCalls = useFlag('calls'); const skyGroupCalls = useFlag('groupCalls'); const skyVideo = skyCalls && skyGroupCalls;
   const patch = (b: any, ok?: string) => chat.patchConv(c.id, b).then(() => ok && show(ok)).catch(e => show(e.message, true));
   const nav = useNavigation<any>(); const addons = useConfig(x => (x.cfg as any).addons?.hush); const fadeOn = useFlag('fadeChat');   // admin control (R44 #4)
   const fadeOffered = c.privacy ? c.privacy.offered : fadeOn; const fadeOptions = c.privacy?.options?.length ? c.privacy.options : [3600, 86400, 604800];   // server decides (4e811732); older server: the flag
@@ -792,6 +791,8 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   return (
     <CCard style={{ marginBottom: S.md }}>
       <SectionsToolbar hush screen="ChatInfo" />
+      {skyMenu && c.group && skyVideo ? <CRow icon="video" title={$t("app.chat.screens.Chats.group_video_call", "Group video call")} onPress={() => { onDone(); nav.navigate('GroupCall', { convId: c.id, media: 'video', title: c.title }); }} /> : null}
+      {skyMenu && c.group ? <CRow icon="friends" title={$t("app.chat.screens.Chats.group_info", "Group info")} onPress={() => { onDone(); nav.navigate('GroupInfo', { id: c.id }); }} /> : null}
       {skyMenu ? <CRow icon="search" title={$t("app.chat.screens.Chats.search_this_chat", "Search this chat")} onPress={() => { onDone(); nav.navigate('ChatSearch', { convId: c.id }); }} /> : null}
       {c.group ? null : <TheirSnapScore uid={c.members[0]?.id} />}
       <CollapsibleSection hush screen="ChatInfo" id="shared" index={0} title={$t("app.chat.screens.Chats.shared_in_this_chat", "Shared in this chat")}>
