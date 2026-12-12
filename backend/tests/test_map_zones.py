@@ -65,8 +65,8 @@ def test_resolver_uses_the_saved_pin_only_while_switched_on(client, admin):
         u.profile = {**(u.profile or {}), "pin": "600001"}; uid = u.id; db.commit()
     assert client.get("/admin/zones/reach", params={"zone": "MAPTEST"}, headers=admin).json()["pins"] == 1
     with SessionLocal() as db:
-        assert R.resolve(db, db.get(M.User, uid))["zone"] != "MAPTEST"          # OFF: a drawn area changes nothing
+        assert R.resolve(db, db.get(M.User, uid))["resolvedFor"]["zone"] != "MAPTEST"          # OFF: a drawn area changes nothing
     base = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
     assert client.put("/admin/config/base", json={**base, "features": {**(base.get("features") or {}), "mapZones": True}}, headers=admin).status_code == 200
     with SessionLocal() as db:
-        assert R.resolve(db, db.get(M.User, uid))["zone"] == "MAPTEST"
+        assert R.resolve(db, db.get(M.User, uid))["resolvedFor"]["zone"] == "MAPTEST"
