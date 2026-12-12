@@ -1,6 +1,7 @@
 import { picture } from '../lib/picture';
 import { useSkyline } from '../theme/skylineHooks';
 import { skyHue } from '../theme/skylineTheme';
+import { skyWords } from '../theme/skyline';
 import { SkyGlassGround } from './SkyGlassGround';
 import { inkOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
@@ -75,7 +76,7 @@ export function Header({ title, sub, right, back = true }: { title: string; sub?
         style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><Icon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]}>{lexText(sub)}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(lexText(sub)).text}</Text> : null}
       </View>
       {right}
     </View>
@@ -113,13 +114,13 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
-  const sky = useSkyline('glow');
+  const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
   const h = sky ? (small ? 40 : 50) : small ? 42 : 54; const k = ctl();
   const fg = sky ? (kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : '#fff') : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? 1 : undefined} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1 }}><Lx s={title} /></Text>}
+      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? 1 : undefined} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1 }}><Lx s={w?.text ?? title} /></Text>}
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
@@ -146,8 +147,8 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
   // R190 full rebuild: quiet filled pills; the chosen one takes the accent.
   if (sky) return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={[st.chip, { borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }]}>
-      {icon ? <Icon name={icon} size={14} color={active ? sky.c.onAccent : sky.c.inkSoft} /> : null}
-      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? sky.c.onAccent : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={label} /></Text>
+      {(icon ?? skyWords(label).icon) ? <Icon name={(icon ?? skyWords(label).icon)!} size={14} color={active ? sky.c.onAccent : sky.c.inkSoft} /> : null}
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? sky.c.onAccent : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={skyWords(label).text} /></Text>
     </Pressable>
   );
   return (
@@ -159,7 +160,8 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
 }
 
 export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
-  return <View style={{ alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}><Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{label}</Text></View>;
+  const sky = useSkyline('glow'); const w = sky ? skyWords(label) : null;   // R190: a tick/cross/star in the label is drawn as an icon
+  return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View>;
 }
 export const DemoTag = () => <Tag label={$t("app.components.UI.demo_data", "DEMO DATA")} color={C.inkSoft} bg="#ECE9F5" />;
 export const SyntheticTag = () => <Tag label={$t("app.components.UI.ai_generated", "AI-GENERATED")} color={C.pink} bg={C.pinkSoft} />;
@@ -315,8 +317,8 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
     const line = (<>
       {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><Icon name={icon} size={19} color={tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyTitle}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}
+        <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyTitle).text}</Text>
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{skyWords(lexText(sub)).text}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);

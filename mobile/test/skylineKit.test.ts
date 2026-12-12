@@ -24,3 +24,9 @@ test('glass ground on the web: gradients only in background-image, the base as b
   const g = readFileSync(new URL('../src/components/SkyGlassGround.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(g, /\+ `, \$\{base\}`/); assert.match(g, /backgroundColor: base, backgroundImage: bg/);
 });
+test('skyWords: leading tick/cross/star becomes an icon, a trailing arrow goes, ratings stay', async () => {
+  const { skyWords } = await import('../src/theme/skyline.ts');
+  assert.deepEqual(skyWords('✓ Verified'), { text: 'Verified', icon: 'check' }); assert.deepEqual(skyWords('✗ Declined'), { text: 'Declined', icon: 'close' });
+  assert.deepEqual(skyWords('★ Featured'), { text: 'Featured', icon: 'star' }); assert.deepEqual(skyWords('See all ›'), { text: 'See all', icon: undefined });
+  assert.equal(skyWords('4.5★').text, '4.5★'); assert.equal(skyWords('✓').text, '✓'); assert.equal(skyWords('Plain').text, 'Plain');
+});
