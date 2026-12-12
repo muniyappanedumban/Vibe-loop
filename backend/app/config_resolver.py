@@ -259,6 +259,7 @@ BASE["features"].setdefault("adCoupons", False)  # L1485: promo codes that give 
 BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble"]})  # which packs the keyboard shows: vibe = VibeMoji, bubble = BubbleMoji; none = both
+BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask VibeLoop (decision 9): which language chips the help box shows; unknown codes are dropped
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
 # Landing website parts the admin can switch off (Switch Desk; vibeloop7's admin audit, 6 Dec). Released, so ON; web_properties tells the site which are off.
 for _k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"): BASE["features"].setdefault(_k, True)
@@ -552,6 +553,7 @@ def user_layer(db: Session, uid: str) -> dict | None:
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
+TOP_KEYS["landingHelpAskSettings"] = dict
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
