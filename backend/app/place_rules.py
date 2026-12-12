@@ -23,7 +23,9 @@ from .realtime import feature
 from .security import audit, current_user
 
 router = APIRouter()
-CFG, CFG_READ, FIN = perm("config"), perm("config.read"), perm("finance")
+CFG = perm("config")      # one name a line: test_staff_access reads each guard by its own assignment
+CFG_READ = perm("config.read")
+FIN = perm("finance")
 # The official and widely used languages of each state, of the codes the app has (config_resolver.ALL_LANGS). Admin can change any row.
 DEFAULT_LANGS = {"AP": ["te", "ur"], "AR": ["en", "hi"], "AS": ["as", "bn", "brx"], "BR": ["hi", "mai", "ur"], "CG": ["hi"], "GA": ["kok", "mr"], "GJ": ["gu", "hi"],
                  "HR": ["hi", "pa"], "HP": ["hi"], "JH": ["hi", "sat", "bn"], "KA": ["kn"], "KL": ["ml"], "MP": ["hi"], "MH": ["mr", "hi"], "MN": ["mni"], "ML": ["en"],
