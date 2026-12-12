@@ -363,13 +363,22 @@ const StateMark = ({ id }: { id: string }) => { const { MarkOr } = require('./Ma
 export function LoadState({ loading, err, onRetry, empty, offline, mark }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean;
   /** R166: the VL_STATE_* mark for this screen's empty state (e.g. VL_STATE_NO_MESSAGES) */ mark?: string }) {
   const moSkel = useMotion('both.loading_lists'); const moErr = useMotion('both.error_card'); const moEmpty = useMotion('both.empty_states');
+  const sky = useSkyline('glow');
+  // R190 #37: Skyline's empty state is a centred icon tile over the words (staff art for the state still wins when published).
+  const emptyBody = empty ? (sky
+    ? <View style={{ alignItems: 'center', paddingVertical: sky.space.xl, paddingHorizontal: sky.space.l }}>
+        {mark ? <StateMark id={mark} /> : null}
+        <View style={{ width: 56, height: 56, borderRadius: sky.radius.tile, backgroundColor: sky.c.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: sky.space.m }}><Icon name="spark" size={24} color={sky.c.inkSoft} /></View>
+        <Text style={[T.small, { textAlign: 'center' }]}>{empty}</Text>
+      </View>
+    : <>{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text></>) : null;
   if (loading && moSkel) return <View accessibilityLabel={$t("app.components.UI.loading", "Loading")}><SkeletonCard media={false} /><SkeletonCard media={false} /></View>;
   if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
-  if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise">{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text></Fx>;
+  if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise">{emptyBody}</Fx>;
   if (offline) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_STATE_NO_INTERNET_CONNECTION" /><Text style={T.small}>{$t("app.components.UI.you_re_offline_connect_to_load_this", "You're offline — connect to load this.")}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
   if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel={$t("app.components.UI.loading", "Loading")}><ActivityIndicator color={C.violet} /></View>;
   if (err) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
-  return empty ? <>{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text></> : null;
+  return emptyBody;
 }
 
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */
