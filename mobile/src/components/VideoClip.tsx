@@ -6,7 +6,6 @@ import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, AppState, ViewStyle, Animated, PanResponder } from 'react-native';
 import { flickFit, pinchScale, type FlickFit } from '../lib/flickFit';
-import { t as $t } from '../lib/config';
 import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { oneVoice } from '../lib/smallRules';
