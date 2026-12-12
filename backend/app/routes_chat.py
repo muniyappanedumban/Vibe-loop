@@ -1104,7 +1104,7 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
 
 # ---------- bridge ----------
 class BridgeIn(BaseModel):
-    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
+    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood", "profile"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
@@ -1119,6 +1119,9 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
         s = db.get(M.Status, b.id[:40])
         if not mood_alive(db, s) or not status_visible(db, s, u): raise HTTPException(404, NO_MOOD)
         kind, ref = "post", {"type": "mood", "id": s.id, "hue": 260}   # no words of the Mood are kept in the chat: the title is made on each read
+    elif b.type == "profile":   # Forward my own @ID into a chat: only one's own, and only what the profile already shows
+        if not u.handle or b.id.lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(403, "You can only share your own @ID")
+        kind, ref = "post", {"type": "profile", "id": u.id, "handle": u.handle, "title": u.name or u.handle, "hue": 200}
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
