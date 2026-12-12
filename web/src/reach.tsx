@@ -4,7 +4,7 @@
 import { FormCounts, LeadStep, LeadTools } from './leadTools';
 import { formName } from './optional';
 import { useState } from 'react';
-import { api, download, fromIstInput, rupees, toIstInput, when, type Advertiser } from './api';
+import { api, ApiError, download, fromIstInput, rupees, toIstInput, when, type Advertiser } from './api';
 import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
@@ -78,6 +78,10 @@ function FormGroup({ id, join, changed }: { id: string; join: Join | null; chang
   const n = useLoad(() => api<Record<string, number>>(`/lead-forms/${id}/invites`), [id]);
   const val = (j: Join | null) => j ? `${j.kind}:${j.refId}` : '';
   const set = (v: string) => a.run(async () => { const i = v.indexOf(':'); await api(`/lead-forms/${id}/join`, { method: 'PUT', body: { join: v ? { kind: v.slice(0, i), refId: v.slice(i + 1) } : null } }); setDone(null); changed(); });
+  const [off, setOff] = useState(false);   // features.leadChat: the server answers 404 while it is off, and the button goes away
+  const makeGroup = () => a.run(async () => {
+    try { const r = await api<{ cap: number }>(`/lead-forms/${id}/auto-group`, { method: 'POST' }); setDone(`Group made · up to ${r.cap.toLocaleString('en-IN')} people`); t.reload(); changed(); }
+    catch (e) { if (e instanceof ApiError && e.status === 404) { setOff(true); return; } throw e; } });
   const invite = () => a.run(async () => { const r = await api<{ queued: number; skipped: Record<string, number> }>(`/lead-forms/${id}/invites`, { method: 'POST', body: { all: true } });
     setDone([`${r.queued} invited`, ...Object.entries(r.skipped).filter(([, k]) => k).map(([w, k]) => `${k} ${SKIPPED[w] ?? w}`)].join(' · ')); n.reload(); });
   return (
@@ -87,6 +91,7 @@ function FormGroup({ id, join, changed }: { id: string; join: Join | null; chang
       {join || n.data?.pending ? <div className="row">{join ? <button className="btn" disabled={a.busy} onClick={async () => { if (await ask('Invite everybody who answered this form and agreed to be contacted?', 'Invite')) invite(); }}>Invite people who answered</button> : null}
         {n.data?.pending ? <button className="btn btn--link" disabled={a.busy} onClick={() => a.run(async () => { await api(`/lead-forms/${id}/invites`, { method: 'DELETE' }); setDone(null); n.reload(); })}>Take back open invitations</button> : null}
         {n.data ? <span className="muted small">{`${n.data.pending ?? 0} waiting · ${n.data.accepted ?? 0} accepted · ${n.data.declined ?? 0} declined`}</span> : null}</div> : null}
+      {!join && !off ? <div className="row"><button className="btn btn--link" disabled={a.busy} onClick={makeGroup}>Make a Hush group for this form</button><span className="muted small">You run it; people who answer join only if they agree.</span></div> : null}
       {done ? <p className="small" role="status">{done}</p> : null}<FormError err={a.err} />
     </div>
   );

@@ -951,6 +951,13 @@
   "place": "Glow",
   "status": "development"
  },
+ "leadChat": {
+  "name": "Chat with leads",
+  "purpose": "Open a chat with a lead who agreed to be contacted, and a Hush group per lead form",
+  "category": "future",
+  "place": "Both",
+  "status": "development"
+ },
  "taxRules": {
   "name": "Tax rules",
   "purpose": "TDS/TCS rates, SAC per category and promo credit booking, set by finance",

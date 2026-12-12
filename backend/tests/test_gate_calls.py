@@ -37,6 +37,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     P("/admin/commission/rules/" + P("/admin/commission/rules", {"scope": "global", "creatorSharePct": 70})["id"] + "/end")
     P("/admin/ledger/adjustments", {"creatorId": "usr_riya", "amount": 100, "reason": "test", "idempotencyKey": "gate-calls-1"})
     U("/admin/rights/settings", {"strikeLimit": 20}); U("/admin/promotions/settings", {"nonSkippable": True}); P("/admin/promotions/kill"); P("/admin/promotions/unkill"); U("/admin/gst/settings", {"enabled": False})
+    from app.config_resolver import BASE as _B; from app.cache import cache as _c; monkeypatch.setitem(_B["features"], "taxRules", True); _c.clear(); U("/admin/finance/tax-rules", {"tdsBps": 100, "reason": "gate calls"})
     with SessionLocal() as db: x = A.Advertiser(owner_id="u3", business_name="B", email="a@b.co", category="food", status="verified"); db.add(x); db.commit(); aid = x.id
     U(f"/admin/advertisers/{aid}/credit", {"creditLimit": 1000, "reason": "test"})
     with SessionLocal() as db: x = A.Campaign(advertiser_id=aid, name="Gate", budget=1000, start_at=1, end_at=2, spent=500); db.add(x); db.commit(); cmp = x.id
