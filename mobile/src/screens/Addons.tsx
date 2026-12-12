@@ -201,7 +201,7 @@ function HushTabScreen({ route }: any) {
       <View style={{ flexDirection: 'row' }}><Text style={[T.h3, { flex: 1 }]}>{t.title}</Text><Text style={T.h3}>{money(t.amount, t.currency)}</Text></View>
       <Text style={T.small}>{$t("app.screens.Addons.paid_by", "Paid by")} {t.paidBy?.name} · {ago(t.at)}</Text>
       {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? C.money : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
-        right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color="#0D795C" bg={C.mintSoft} />} />)}
+        right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color={noGreen('#0D795C')} bg={C.mintSoft} />} />)}
       {t.mine && t.split.some(s => !s.settled) ? <RemindButton tabId={t.id} show={show} /> : null}
     </Card>)}
     {d ? <ShareTabs rows={d.tabs.map(t => { const s = t.split.find(x => x.user?.id === me); return { title: t.title, total: money(t.amount, t.currency), mine: s ? money(s.share, t.currency) : '', settled: !!s?.settled }; })} /> : null}

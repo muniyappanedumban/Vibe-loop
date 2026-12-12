@@ -1,4 +1,5 @@
 import { refusedByServer } from '../lib/retryId';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { authLook, authLayout, authPanel } from '../theme/authLook';
 import { isDark } from '../theme/appearance';
 import { design } from '../theme/designs';
@@ -286,7 +287,7 @@ export function SignInLegacy({ navigation, route }: any) {
         {__DEV__ && showUrl ? (
           <Card style={{ marginTop: 10 }}>
             <Field label={$t("app.screens.SignIn.api_server_url", "API server URL")} value={url} onChangeText={setUrl} autoCapitalize="none" />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title={$t("app.screens.SignIn.test_connection", "Test connection")} onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#0D795C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title={$t("app.screens.SignIn.test_connection", "Test connection")} onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? noGreen('#0D795C') : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
           </Card>) : null}
         <MadeBy style={{ marginTop: 8 }} />
       </Screen>

@@ -1,6 +1,7 @@
 import { OffNote } from '../components/OffNote';
 // R51 batch 1: Dots & Boxes, Snakes & Ladders, Reaction Race, Colour Sequence, Maze Escape — plain RN Views (no canvas),
 // pass-the-phone or solo, each OFF unless the admin turned it on (chatGames AND game_<id> exactly true).
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -42,7 +43,7 @@ export function GameReaction() {
   const green = s.goAt != null && now >= s.goAt;
   return <Screen><View testID="game-reaction"><Header title={$t("app.screens.Games5.reaction_race", "Reaction Race")} sub={rrDone(s) ? `Average ${rrAverage(s) ?? '—'} ms · misses ${s.times.filter(x => x == null).length}` : `Round ${s.round + 1} of 5`} />
     <Pressable testID="game-reaction-board" accessibilityRole="button" accessibilityLabel={s.goAt == null ? 'Start' : green ? 'Tap now' : 'Wait'} onPress={() => { if (rrDone(s)) return; if (s.goAt == null) return start(); setS(rrTap(s, Date.now())); setNow(0); }}
-      style={{ height: 320, borderRadius: 20, marginVertical: S.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: s.goAt == null ? C.surface : green ? '#30A46C' : '#E5484D' }}>
+      style={{ height: 320, borderRadius: 20, marginVertical: S.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: s.goAt == null ? C.surface : green ? noGreen('#30A46C') : '#E5484D' }}>
       <Text style={{ fontSize: 22, fontWeight: '800', color: s.goAt == null ? C.ink : '#fff' }}>{rrDone(s) ? 'Done' : s.goAt == null ? 'Tap to start' : green ? 'TAP!' : 'Wait for green…'}</Text></Pressable>
     <Btn kind="ghost" title={$t("app.screens.Games5.play_again", "Play again")} onPress={() => { setS(rrNew()); setNow(0); }} /></View></Screen>;
 }
@@ -68,7 +69,7 @@ export function GameMaze() {
   const size = Math.floor(300 / m.w); const out = mzOut(m);
   return <Screen><View testID="game-maze"><Header title={$t("app.screens.Games5.maze_escape", "Maze Escape")} sub={out ? `Out in ${m.moves} moves` : `Level ${lvl} · reach the green square`} />
     <View testID="game-maze-board" style={{ width: size * m.w, height: size * m.h, alignSelf: 'center', marginVertical: S.md }}>
-      {m.walls.map((w, i) => <View key={i} style={{ position: 'absolute', left: (i % m.w) * size, top: Math.floor(i / m.w) * size, width: size, height: size, borderTopWidth: w[0] ? 2 : 0, borderRightWidth: w[1] ? 2 : 0, borderBottomWidth: w[2] ? 2 : 0, borderLeftWidth: w[3] ? 2 : 0, borderColor: C.ink, backgroundColor: i === m.at ? '#3E63DD' : i === m.w * m.h - 1 ? '#30A46C' : 'transparent' }} />)}
+      {m.walls.map((w, i) => <View key={i} style={{ position: 'absolute', left: (i % m.w) * size, top: Math.floor(i / m.w) * size, width: size, height: size, borderTopWidth: w[0] ? 2 : 0, borderRightWidth: w[1] ? 2 : 0, borderBottomWidth: w[2] ? 2 : 0, borderLeftWidth: w[3] ? 2 : 0, borderColor: C.ink, backgroundColor: i === m.at ? '#3E63DD' : i === m.w * m.h - 1 ? noGreen('#30A46C') : 'transparent' }} />)}
     </View>
     <View style={{ alignItems: 'center', gap: 6 }}>
       <Btn small title={$t("app.screens.Games5.up", "Up")} onPress={() => setM(mzMove(m, 'up'))} />
