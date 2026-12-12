@@ -12,6 +12,7 @@ import { useVaultForCounts, vaultNow } from '../chat/vault';
 import { spotHidden } from '../lib/vaultRules';
 import { chatOfMessage } from './VaultGate';
 import { glowUnread, hushBadge } from '../lib/counts';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline (Hush badge took the module's blue)
 import { Icon } from './Icon';
 import { ChatIcon } from '../chat/ChatIcon';
 import { C, VIVID } from '../theme/tokens';
@@ -61,7 +62,7 @@ export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 
           {!wide ? null : m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
           <Text style={s.onT}>{label}</Text></LinearGradient></Fx>
           : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }]}>{label}</Text></View>}
-        {badge ? <View style={[s.badge, { backgroundColor: m === 'social' ? '#E5006E' : '#00806F' }]}><Text style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
+        {badge ? <View style={[s.badge, { backgroundColor: m === 'social' ? '#E5006E' : noGreen('#00806F') }]}><Text style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );
   };

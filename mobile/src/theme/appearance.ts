@@ -9,7 +9,7 @@ import { C, T } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair } from './appearanceRules';
 import { CC } from '../chat/theme';
 
-export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
+export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black' | 'glass';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
 export type Mod = 'social' | 'chat';
 export type KeyboardLook = 'auto' | 'light' | 'dark';
 const KEY = 'vl.appearance';                 // today's single choice: still read as the value for both modules
