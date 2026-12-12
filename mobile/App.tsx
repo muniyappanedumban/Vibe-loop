@@ -72,6 +72,7 @@ import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/scree
 import AccountHub from './src/screens/AccountHub';
 import { PublishPreview } from './src/screens/PublishPreview';
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
+import { IdCheck } from './src/screens/IdCheck';
 import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Personal';
 import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
@@ -173,7 +174,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
   PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
   PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
-  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
+  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
   CreatorTeam: needs('creatorTeams', CreatorTeam), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
@@ -197,7 +198,8 @@ function GateOverlay() {
   const moMaint = useMotion('both.maintenance_screen'); const moUpd = useMotion('both.update_required');
   // Suspended: send them to Account standing (appeal + sign out) instead of a dead end
   useEffect(() => { if (net.kind === 'suspended' && navRef.isReady() && navRef.getCurrentRoute()?.name !== 'AccountStanding') navRef.reset({ index: 0, routes: [{ name: 'AccountStanding' }] }); }, [net.kind]);
-  if (net.kind === 'suspended') return null;
+  useEffect(() => { if (net.kind === 'id_pending' && navRef.isReady() && !['IdCheck', 'MyTrustDoc'].includes(navRef.getCurrentRoute()?.name ?? '')) navRef.reset({ index: 0, routes: [{ name: 'IdCheck' }] }); }, [net.kind]);   // R193
+  if (net.kind === 'suspended' || net.kind === 'id_pending') return null;
   const g = net.kind ? net : acc?.maintenance ? { kind: 'maintenance' as const, message: acc.maintenanceMessage || 'Down for maintenance' }
     : acc?.forceUpdate && acc.minAppVersion && versionLt(APP_VERSION, acc.minAppVersion) ? { kind: 'update' as const, message: `Update required — version ${acc.minAppVersion} or newer.` } : net;
   if (!g.kind) return null;
