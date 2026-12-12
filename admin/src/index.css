@@ -605,3 +605,17 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 
 /* worded switches: the state is never colour alone */
 .tgw { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; } .tgw em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .04em; min-width: 26px; text-align: right; color: var(--muted, #6B6B7B); }
+
+/* phone: a table with a header becomes cards, one per row, each cell with its column name (tableCards.ts labels the cells) */
+@media (max-width: 640px) {
+  table.cards { display: block; overflow: visible; white-space: normal; background: none; }
+  table.cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.cards tbody { display: block; }
+  table.cards tbody tr { display: block; border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px; margin: 0 0 10px; background: var(--surface); }
+  table.cards td, table.cards td:first-child { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; padding: 7px 0; border-bottom: 1px solid var(--line); text-align: right; overflow-wrap: anywhere; }
+  table.cards tr td:last-child { border-bottom: 0; }
+  table.cards td[data-label]::before { content: attr(data-label); flex: 0 0 38%; text-align: left; font-size: 11px; font-weight: 650; letter-spacing: .3px; text-transform: uppercase; color: var(--inkSoft); padding-top: 2px; }
+  table.cards td:not([data-label]) { justify-content: flex-start; text-align: left; flex-wrap: wrap; }
+  table.cards td:empty { display: none; }
+  table.cards tr.spanrow { border: 0; padding: 0; background: none; }
+}

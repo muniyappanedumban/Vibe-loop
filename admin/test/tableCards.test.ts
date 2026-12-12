@@ -1,0 +1,13 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cellLabels } from '../src/tableCards.ts';
+
+test('each cell takes its column name', () => {
+  assert.deepEqual(cellLabels(['Person', ' Amount ', 'State'], 3), ['Person', 'Amount', 'State']);
+});
+test('an unnamed column (actions) gets no label', () => {
+  assert.deepEqual(cellLabels(['Person', ''], 2), ['Person', null]);
+});
+test('a row that does not match the header gets no labels', () => {
+  assert.deepEqual(cellLabels(['A', 'B', 'C'], 1), [null]);
+});
