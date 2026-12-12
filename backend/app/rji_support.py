@@ -109,6 +109,32 @@ def ticket(b: TicketIn, req: Request, u: M.User = Depends(current_user), db: Ses
     t = create(NewIn(module=b.module, category=b.category, subject=b.subject, details=f"[asked RJI AI first] {b.details}"), req, u, db)
     audit(db, u.handle, "rji.support.ticket", t.get("code") or t.get("id") or ""); db.commit(); return t
 
+@router.get("/rji/support/account")
+def account(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Self-service: the person's OWN account at a glance, for "what's my plan / did my payment go through / any open tickets".
+    Reads only this user's rows and names each source it read, so nothing is hidden or invented. No one else's data, ever."""
+    from sqlalchemy import select as _sel
+    from .rji_ai import gate
+    from . import rji_plans
+    from .rji_lang import inr
+    g = gate(db, u, "support", risk="low", count=False, switches=False)
+    sources = []
+    acc = {"handle": u.handle, "name": u.name, "status": "suspended" if getattr(u, "suspended", False) else "active", "joinedAt": u.created_at}
+    sources.append("your account")
+    plan = rji_plans.sub_json(db, u); sources.append("your RJI subscription")
+    orders = []
+    for o in db.scalars(_sel(M.Order).where(M.Order.user_id == u.id).order_by(M.Order.at.desc()).limit(5)):
+        orders.append({"id": o.id, "kind": o.kind, "amountText": inr(int(o.amount or 0)), "status": o.status, "at": o.at, "paidAt": o.paid_at, "note": o.note or ""})
+    if orders: sources.append("your orders")
+    tickets, openN = [], 0
+    from .support_desk import SUPPORT_CATS, OPEN_STATES
+    for t in db.scalars(_sel(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.category.in_(SUPPORT_CATS)).order_by(M.Ticket.at.desc()).limit(5)):
+        if t.status in OPEN_STATES: openN += 1
+        tickets.append({"code": t.code, "category": t.category, "status": t.status, "at": t.at})
+    if tickets: sources.append("your support tickets")
+    return {"tier": g["tier"], "account": acc, "plan": plan, "orders": orders, "tickets": tickets, "openTickets": openN,
+            "sources": sources, "note": "This is only your own account. RJI cannot show anyone else's details. Payments and account deletion still need your own confirmation."}
+
 @router.get("/rji/support/capabilities")
 def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate
