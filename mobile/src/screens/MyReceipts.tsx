@@ -13,7 +13,7 @@ import { date } from '../lib/locale';
 
 export type Receipt = { id: string; orderId: string; label: string; amount: number; currency: string; paidAt: number; status: string; taxDetails: boolean; document: string; testMode?: boolean;
   tax?: { supplier: { legalName: string; gstin: string; address?: string }; placeOfSupply: string; taxable: number; cgst: number; sgst: number; igst: number; total: number } | null;
-  creditNotes?: { ref: string; amount: number; taxable?: number; tax?: number }[] };
+  creditNotes?: { ref: string; refundId?: string; amount: number; taxable?: number; tax?: number }[] };
 export const money = (paise: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 /** Never "Tax invoice": the server decides the document name (vibeloop2 legal read). */
 export const isTaxInvoice = (r: Partial<Receipt> & { taxInvoice?: boolean }) => r.taxInvoice === true && !!(r.tax as any)?.number;   // only once the GST series is on (vibeloop5 c8ef4d47)
@@ -46,7 +46,7 @@ export function MyReceipt({ route }: any) {
         {line('Seller', r.tax.supplier.legalName)}{line('GSTIN', r.tax.supplier.gstin)}{line('Place of supply', r.tax.placeOfSupply)}{line('Taxable value', money(r.tax.taxable))}
         {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line('Total', money(r.tax.total))}
         {isTaxInvoice(r as any) ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.tax_invoice_number", "Tax invoice number")} {(r.tax as any).number}</Text> : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.this_is_a_receipt_with_tax_details_not_a", "This is a receipt with tax details, not a tax invoice.")}</Text>}</Card> : null}
-      {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>{$t("app.screens.MyReceipts.refunds", "Refunds")}</Text>{r.creditNotes!.map(n => line(n.ref, `− ${money(n.amount, r.currency)}`))}</Card> : null}
+      {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>{$t("app.screens.MyReceipts.refunds", "Refunds")}</Text>{r.creditNotes!.map(n => <React.Fragment key={n.ref}>{line(n.ref, `− ${money(n.amount, r.currency)}`)}{pdfOn && n.refundId ? <Btn small kind="ghost" disabled={dl} title={$t("app.screens.MyReceipts.refund_pdf", "Refund PDF")} style={{ alignSelf: 'flex-start' }} onPress={async () => { setDl(true); try { show(await downloadPdf(`/me/refunds/${encodeURIComponent(n.refundId!)}/pdf`, n.refundId!)); } catch (e: any) { show(e.message, 'err'); } finally { setDl(false); } }} /> : null}</React.Fragment>)}</Card> : null}
        <Btn small kind="ghost" title={$t("app.screens.MyReceipts.share", "Share receipt")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
         onPress={() => Share.share({ message: [docName(r), r.id, `${r.label} · ${money(r.amount, r.currency)}`, date(r.paidAt), r.tax ? `GSTIN ${r.tax.supplier.gstin}` : ''].filter(Boolean).join('\n') }).catch(() => {})} />
       {pdfOn ? <Btn small kind="ink" disabled={dl} title={$t("app.screens.MyReceipts.pdf", "Download PDF")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}

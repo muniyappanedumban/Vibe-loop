@@ -71,3 +71,25 @@ def render_ad(d: dict) -> bytes:
     doc.build([Paragraph(title, head), top, Spacer(1, 10), P(f"Billed to: {bu.get('name') or ''}" + (f", GSTIN {bu['gstin']}" if bu.get("gstin") else "") + (f"<br/>{bu['address']}" if bu.get("address") else "")),
                Spacer(1, 8), t])
     return buf.getvalue()
+
+
+def render_refund(r: dict, seller: dict, buyer: str) -> bytes:
+    """R193: a processed refund. 'Credit note' only when the GST series gave it a number; otherwise a refund receipt."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    P = lambda s: Paragraph(markup(str(s)), body)
+    title = "Credit note" if r.get("number") else "Refund receipt"
+    top = Table([[P(f"<b>{seller.get('legalName') or ''}</b><br/>{seller.get('address') or ''}" + (f"<br/>GSTIN {seller['gstin']}" if seller.get("gstin") else "")),
+                  P(f"No. {r.get('number') or r['id']}<br/>Date {_date(r.get('processedAt'))}<br/>Against receipt {r.get('invoiceNo') or r['orderId']}")]], colWidths=[300, 200])
+    rows = [["Description", "Amount"], [P(r.get("reason") or "Refund"), _rs(r["amount"])]]
+    if r.get("providerRef"): rows.append([P(f"Refund reference {r['providerRef']}"), ""])
+    t = Table(rows, colWidths=[370, 130]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{title} {r.get('number') or r['id']}")
+    doc.build([Paragraph(title, head), top, Spacer(1, 10), P(f"Refunded to: {buyer}"), Spacer(1, 8), t,
+               Spacer(1, 8), P("The amount is returned to where you paid from.")])
+    return buf.getvalue()
