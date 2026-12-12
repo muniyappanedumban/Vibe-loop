@@ -622,6 +622,7 @@ invoiceRegister|Invoice register|One list of every invoice and receipt for finan
 invoiceNotice|Receipt notice|An in-app notice when a payment's receipt is ready
 shopShipping|Shop delivery|Physical goods from a chat order: address, shipped with tracking, received; shop needs a verified PAN/GSTIN
 earlyAccess|Creator early access|Fans pay the admin-set price to see a creator's Drop before everyone else
+adsPerson|Ads for this person|Staff can switch advertising off for one person, a region or a role
 taxRules|Tax rules|TDS/TCS rates, SAC per category and promo credit booking, set by finance
 invoicePdf|Invoice PDF|Download a receipt or tax invoice as an A4 PDF
 adsPrepayFull|Pay before the ad starts|A campaign starts only when the ad wallet covers its whole budget

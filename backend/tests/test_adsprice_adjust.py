@@ -56,3 +56,31 @@ def test_quote_shows_the_adjusted_rate_and_refuses_a_closed_choice(client, admin
 def test_admin_cannot_save_a_bad_adjust(client, admin):
     r = client.put("/admin/ads/policy", json={"adjust": {"surface": {"hush": {"bps": -5}}}, "reason": "test run"}, headers=admin)
     assert r.status_code in (400, 403)
+
+
+# ---- per-person ads ON/OFF and the monthly KYC limit (vibeloop1's defaults: India ₹10,000 a month without KYC)
+from app import ad_limits as L
+
+
+def test_kyc_limit_defaults_and_checks():
+    assert L.monthly_free({}) == 1_000_000 and L.monthly_free({"kycFreeMonthly": {"IN": 50_000}}) == 50_000
+    for bad in ({"india": 1}, {"IN": -1}, {"IN": True}, []):
+        with pytest.raises(HTTPException): L.check_kyc_limits(bad)
+
+
+def test_submit_within_the_limit_goes_and_above_it_needs_pan(client, admin, riya):
+    a, cp = setup(client, admin, riya)
+    assert client.put("/admin/ads/policy", json={"kycFreeMonthly": {"IN": 100_000}}, headers=admin).status_code == 200      # ₹1,000 a month
+    r = client.post(f"/business/campaigns/{cp['id']}/submit", headers=riya)
+    assert r.status_code == 403 and "PAN" in r.json()["detail"]
+    client.put("/admin/ads/policy", json={"kycFreeMonthly": {"IN": 1_000_000}}, headers=admin)
+    assert client.post(f"/business/campaigns/{cp['id']}/submit", headers=riya).status_code == 200
+
+
+def test_person_switched_off_cannot_submit(client, admin, riya, monkeypatch):
+    a, cp = setup(client, admin, riya)
+    import app.realtime as RT
+    real = RT.feature
+    monkeypatch.setattr(RT, "feature", lambda db, u, flag, side=None: False if flag == "adsPerson" else real(db, u, flag, side))
+    r = client.post(f"/business/campaigns/{cp['id']}/submit", headers=riya)
+    assert r.status_code == 403 and "switched off for your account" in r.json()["detail"]

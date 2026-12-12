@@ -71,7 +71,8 @@ def never_gambling(c) -> None:
     if prohibited((c.targeting or {}).get("category")): raise HTTPException(400, NO_GAMBLING)
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
-                   "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False}}
+                   "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
+                   "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
 
 
 def hush_on(pol: dict, place: str) -> bool:
@@ -462,6 +463,7 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if action in ("submit", "resume"):
+        from .ad_limits import kyc_open, person_open; person_open(db, u); kyc_open(db, a, c, policy(db))      # owner 12 Dec: per person, and PAN above the monthly limit
         spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
@@ -918,6 +920,10 @@ def _pv_hush_placements(db, p, k, v, changes):
     return {**p.get("hushPlacements", {}), **v}
 
 
+def _pv_kyc(db, p, k, v, changes):
+    from .ad_limits import check_kyc_limits
+    return check_kyc_limits(v)
+
 def _pv_adjust(db, p, k, v, changes):
     from .ad_pricing import check_adjust
     return check_adjust(v)
@@ -929,7 +935,7 @@ POLICY_CHECKS = {**dict.fromkeys(POLICY_RANGES, _pv_range), "placements": _pv_pl
                  "packages": _pv_packages, "placeRates": _pv_pricing, "fees": _pv_pricing,
                  **dict.fromkeys(("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest", "hushAds"), _pv_bool),
                  "hushPlacements": _pv_hush_placements,
-                 "adjust": _pv_adjust}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
+                 "adjust": _pv_adjust, "kycFreeMonthly": _pv_kyc}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
 
 
 def _policy_value(db: Session, p: dict, k: str, v, changes: dict):
