@@ -32,7 +32,7 @@ Role = Literal["viewer", "analyst", "editor"]
 PERMS: dict[str, frozenset[str]] = {
     "viewer": frozenset({"insights.read"}),
     "analyst": frozenset({"insights.read", "insights.export"}),
-    "editor": frozenset({"insights.read", "insights.export", "posts.edit"}),
+    "editor": frozenset({"insights.read", "insights.export", "posts.edit", "scripts.edit"}),   # scripts.edit: L1257 Script Together
 }
 
 

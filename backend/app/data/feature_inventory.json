@@ -3616,5 +3616,12 @@
     "category": "social",
     "place": "Glow",
     "screen": "Studio"
+  },
+  "scriptTogether": {
+    "name": "Script Together",
+    "purpose": "A creator writes a video script with the editors on their creator team; saves never overwrite each other (a newer save is shown to choose from)",
+    "category": "social",
+    "place": "Glow",
+    "screen": "ScriptTogether"
   }
 }

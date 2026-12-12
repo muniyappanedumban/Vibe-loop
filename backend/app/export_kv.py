@@ -35,6 +35,7 @@ GIVEN = {
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
     "hypecircle": (["{u}"], some("convId")),   # L731 Hype Circle: the group they chose (not the share times)
     "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at")),   # L1557 creator team roles
+    "script": (["{u}:*"], some("title", "text", "version", "at")),   # L1257 their own scripts
     "dropseries": (["{u}:*"], some("title", "postIds", "at")),   # L850 series
     "bridge_in": (["{u}"], lambda v: {"askedOnto": sorted(v)}),   # item 30 Creator Bridge: the Drops they are asked onto
     "stickerown": (["{u}:*"], some("orderId", "at")),   # L199 sticker packs owned
