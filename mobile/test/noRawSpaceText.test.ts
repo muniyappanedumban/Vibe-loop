@@ -7,6 +7,8 @@ test('no spaces between a tag or expression end and a JSX comment on the same li
   const bad: string[] = [];
   for (const f of [...files(join(root, 'src')), join(root, 'App.tsx')]) readFileSync(f, 'utf8').split('\n').forEach((l, n) => {
     for (const m of l.matchAll(/(<([A-Za-z.]+)\b[^<>]*[^/=]>|\})([ \t]+)\{\/\*/g)) if (!(m[2] && m[2].endsWith('Text'))) bad.push(`${f.slice(root.length)}:${n + 1}`);
+    // also a self-closing tag, a fragment or a style object (}}>) before the spaces (InAppVideo, SkylineProfileCard, Chats mood, 12 Dec)
+    if (/(\/>|<>|\}\}>)[ \t]+\{\/\*/.test(l)) bad.push(`${f.slice(root.length)}:${n + 1}`);
   });
   assert.deepEqual(bad, []);
 });
