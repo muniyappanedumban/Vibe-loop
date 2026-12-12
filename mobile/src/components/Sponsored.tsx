@@ -169,7 +169,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' 
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
       {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /> : null}
-      {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}   {/* plays only on tap: AudioPlayer never autoplays */}
+      {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}{/* plays only on tap: AudioPlayer never autoplays */}
       <View style={[{ padding: 12 }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}

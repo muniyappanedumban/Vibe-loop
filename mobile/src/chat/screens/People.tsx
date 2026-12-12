@@ -296,7 +296,7 @@ export function TownRoom({ route, navigation }: any) {
           {admin ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.post_an_announcement", "Post an announcement")} value={board} onChangeText={setBoard} /></View><CBtn small title={$t("app.chat.screens.People.post", "Post")} kind="ink" style={{ height: 50 }} onPress={() => board.trim() && chat.townBoard(id, board.trim()).then(() => setBoard('')).catch(e => show(e.message, true))} /></View> : null}
         </CCard>) : null}
       <HoodEventsRow id={id} navigation={navigation} />
-      {!admin ? <CBtn small kind="ghost" title={$t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show($t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}   {/* roadmap M83: report a community, through the one report queue */}
+      {!admin ? <CBtn small kind="ghost" title={$t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show($t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}{/* roadmap M83: report a community, through the one report queue */}
       {t.role ? <TownPollsCard tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownMediaTab tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownFilesCard tid={id} role={t.role} show={show} /> : null}
