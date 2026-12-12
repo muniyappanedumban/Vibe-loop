@@ -317,14 +317,18 @@ def my_contact(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     from .signup_proof import says_proved
     from .v2common import mask_email
     no = is_nomail(u.email)      # made by its number alone (access.emailRequiredAtSignup OFF): no address yet, the app asks to add one
+    # the day after (features.addEmailReminder, OFF): Home shows one card asking for an address, so the account has a second way back in
+    from .config_resolver import resolve
+    late = no and (M.now_ms() - (u.created_at or 0)) >= REMIND_AFTER_MS and bool(resolve(db, u)["features"].get("addEmailReminder"))
     return {"email": "" if no else mask_email(u.email), "emailVerified": says_proved(db, u), "phone": mask_phone(u.phone) if u.phone else None, "phoneVerified": bool(u.phone_verified),
-            **({"noEmail": True} if no else {})}
+            **({"noEmail": True} if no else {}), **({"remindEmail": True} if late else {})}
 
 
 # ---------- phone first (owner, 12 Dec): the number and its SMS code, then the details, the @ID last ----------
 # One door for sign-in and sign-up. A number that has an account gets its sign-in code and is signed in. A new number gets a code that proves the number only
 # (no account yet); proving it gives a ticket ("phoneProof") that /auth/register takes instead of sending a second SMS. Nothing of the sign-up engine is replaced.
 PRE, PROOF_NS, PROOF_TTL_MS = "pre_phone", "signup_phone", 30 * 60_000
+REMIND_AFTER_MS = 24 * 3600_000
 NOMAIL = "phone.vibeloop.invalid"      # an account made by its number alone (access.emailRequiredAtSignup OFF) has this in place of an address; nothing is ever mailed to it
 
 def nomail_address() -> str: return f"{secrets.token_hex(10)}@{NOMAIL}"

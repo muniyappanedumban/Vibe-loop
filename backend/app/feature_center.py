@@ -169,6 +169,7 @@ GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimat
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
 # Owner, 12 Dec: sign-in and sign-up open on the mobile number; the SMS code, date of birth and name follow, the @ID is chosen last (auth_otp /auth/phone/*). OFF until the owner has seen it on a phone.
 BASE["features"].setdefault("phoneFirstSignup", False); META.setdefault("phoneFirstSignup", ("core", "vibeloop2", "normal", []))
+BASE["features"].setdefault("addEmailReminder", False); META.setdefault("addEmailReminder", ("core", "vibeloop2", "normal", []))   # the day-after "add your email" card on Home, for accounts made by a number alone
 # Roadmap M52 recent files: my documents across chats, newest first. OFF until approved.
 BASE["features"].setdefault("recentFiles", False); META.setdefault("recentFiles", ("hush", "vibeloop7", "normal", []))
 # Roadmap M52 share permission: a sender can ask that a file they send isn't forwarded. OFF until approved.

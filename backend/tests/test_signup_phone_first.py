@@ -74,12 +74,24 @@ def test_email_is_required_unless_admin_switches_it_off(client, admin):
     # later: it adds an address, proved by a code to the phone and one to the address (own_email)
     tok = {"Authorization": f"Bearer {s.json()['token']}", **DEV}
     c = client.get("/me/contact", headers=tok).json(); assert c["noEmail"] is True and c["email"] == ""
+    # the day-after reminder: not on the first day, not while its switch is off, and gone once an address is there
+    assert "remindEmail" not in c
+    with SessionLocal() as db:
+        u = db.query(M.User).filter(M.User.handle == "@numonly").one(); u.created_at -= AO.REMIND_AFTER_MS + 1; db.commit()
+    assert "remindEmail" not in client.get("/me/contact", headers=tok).json()
+    from app.feature_center import BASE
+    BASE["features"]["addEmailReminder"] = True; cache.clear()
+    try: assert client.get("/me/contact", headers=tok).json().get("remindEmail") is True
+    finally: BASE["features"]["addEmailReminder"] = False; cache.clear()
     assert client.post("/me/email/own/start", headers=tok, json={}).status_code == 400
     st = client.post("/me/email/own/start", headers=tok, json={"email": "Num.Only@example.com"}); assert st.status_code == 200, st.text
     d = st.json()["demoCodes"]
     ok = client.post("/me/email/own/confirm", headers=tok, json={"phoneCode": d["phone"], "emailCode": d["email"]}); assert ok.status_code == 200, ok.text
     with SessionLocal() as db:
         u = db.query(M.User).filter(M.User.handle == "@numonly").one(); assert u.email == "num.only@example.com" and u.email_verified
+    BASE["features"]["addEmailReminder"] = True; cache.clear()
+    try: assert "remindEmail" not in client.get("/me/contact", headers=tok).json()
+    finally: BASE["features"]["addEmailReminder"] = False; cache.clear()
     cfg(client, admin, {"access": {"emailRequiredAtSignup": True}}); cache.clear()
 
 

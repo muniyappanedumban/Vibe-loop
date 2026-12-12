@@ -7693,5 +7693,9 @@
   "app.chat.screens.HushSettings.id_any_time": "Any time, if the new one is free",
   "app.components.OwnEmail.add_title": "Add your email",
   "app.components.OwnEmail.add_why": "Your account has only a mobile number. Add an email so you can get back in if you lose the number. We send one code to your phone and one to the email.",
-  "app.components.OwnEmail.add_label": "Email"
+  "app.components.OwnEmail.add_label": "Email",
+  "app.components.AddEmailCard.title": "Add your email",
+  "app.components.AddEmailCard.why": "Your account has only a mobile number. An email gives you a second way back in if you change your number.",
+  "app.components.AddEmailCard.add": "Add email",
+  "app.components.AddEmailCard.later": "Later"
 }
