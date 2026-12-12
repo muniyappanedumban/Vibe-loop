@@ -21,6 +21,7 @@ publishing public copies there (plus invalidation on takedown) is a follow-up. R
 import json, logging, os, secrets, shutil, threading, time
 
 log = logging.getLogger("vibeloop.storage")
+from .log_safe import one_line
 
 BACKENDS = ("local", "s3")
 DELETE_NS = "s3_delete"         # kv ns: objects still to delete (S3 refused, or an upload was in flight during erasure)
@@ -347,7 +348,7 @@ def open_stream(name: str):
     """(byte chunks, length) to stream an object through the API, or None if it isn't in the bucket."""
     try: o = client().get_object(Bucket=_bucket(), Key=_key(name))
     except Exception as e:
-        log.warning("s3 read %s failed (%s)", name, type(e).__name__); return None
+        log.warning("s3 read %s failed (%s)", one_line(name), type(e).__name__); return None
     body = o["Body"]
     def chunks():
         try: yield from body.iter_chunks(1 << 16)
@@ -359,7 +360,7 @@ def open_range(name: str, rng: str):
     try: o = client().get_object(Bucket=_bucket(), Key=_key(name), Range=rng)
     except Exception as e:
         if str(((getattr(e, "response", None) or {}).get("Error") or {}).get("Code")) == "InvalidRange": return "beyond"
-        log.warning("s3 read %s failed (%s)", name, type(e).__name__); return None
+        log.warning("s3 read %s failed (%s)", one_line(name), type(e).__name__); return None
     body = o["Body"]
     def chunks():
         try: yield from body.iter_chunks(1 << 16)
@@ -409,7 +410,7 @@ def fetch_temp(name: str) -> str | None:
         except OSError: _quiet_remove(tmp)
     try: client().download_file(_bucket(), _key(name), tmp); return tmp
     except Exception as e:
-        log.warning("s3 fetch %s failed (%s)", name, type(e).__name__); _quiet_remove(tmp); return None
+        log.warning("s3 fetch %s failed (%s)", one_line(name), type(e).__name__); _quiet_remove(tmp); return None
 
 def release_temp(path: str | None) -> None:
     """Remove a fetch_temp() copy. Anything outside the temp folder (a real MEDIA_DIR file) is left alone."""

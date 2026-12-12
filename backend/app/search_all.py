@@ -302,7 +302,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
             out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
         except Exception:
             sp.rollback(); failed.append(c)
-            import logging; logging.getLogger("vibeloop.search_all").exception("search category %s failed", c)
+            import logging; from .log_safe import one_line; logging.getLogger("vibeloop.search_all").exception("search category %s failed", one_line(c))
     from . import search_ux
     if not private and any(out.values()) and not search_ux.prefs(u)["historyPaused"]:
         from .routes_search2 import save_history
