@@ -77,7 +77,7 @@ export function Emoji({ route }: any) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => (
-          <Mo motionKey="both.r72_shared_emoji_grid_category_jump" trigger={cat}><Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
+          <Mo motionKey="both.r72_shared_emoji_grid_category_jump" trigger={cat} style={s.cellWrap}><Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
             <VibeMoji id={item.id} size={46} />
           </Pressable></Mo>)} />
       {m ? (
@@ -444,7 +444,10 @@ export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 const s = StyleSheet.create({
   packHero: { borderRadius: 26, padding: 16, marginBottom: 14 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
-  cell: { flex: 1, aspectRatio: 1, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center', maxWidth: '20%' },
+  // The motion wrapper is the grid cell (it takes the column's width); the tile fills it. With the size on the tile alone the
+  // wrapper shrank to nothing and every VibeMoji drew as a dot.
+  cellWrap: { flex: 1, maxWidth: '20%' },
+  cell: { width: '100%', aspectRatio: 1, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, backgroundColor: C.surface, borderRadius: 28, padding: 18, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 20 },
   secIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   feat: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 },
