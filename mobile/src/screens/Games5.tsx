@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 // R51 batch 1: Dots & Boxes, Snakes & Ladders, Reaction Race, Colour Sequence, Maze Escape — plain RN Views (no canvas),
 // pass-the-phone or solo, each OFF unless the admin turned it on (chatGames AND game_<id> exactly true).
 import { t as $t } from '../lib/config';
@@ -13,7 +14,7 @@ import { csNew, csPress, COLOURS } from '../lib/games5/colorSequence';
 import { mzNew, mzMove, mzOut } from '../lib/games5/maze';
 
 const useAllowed = (id: string) => useConfig(x => gamesOn(x.cfg.features) && x.cfg.features[`game_${id}`] === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Card><Text style={T.body}>{$t("app.screens.Games5.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Card></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
 const P = ['#3E63DD', '#E5484D', '#30A46C', '#F5A524'];
 
 export function GameDots() {
