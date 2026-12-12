@@ -181,7 +181,8 @@ def caller(uid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     from .rji_ai import gate
     gate(db, u, "shield", count=False)
     other = db.get(M.User, uid[:40])
-    if not other: raise HTTPException(404, "Person not found")
+    ringing = other and db.scalar(select(M.Call.id).where(M.Call.caller_id == other.id, M.Call.callee_id == u.id, M.Call.status == "ringing").limit(1))
+    if not ringing: raise HTTPException(404, "Person not found")          # audit 12 Dec: was any person's report count and account age, for anyone who asked
     return caller_summary(db, other, u) or {"verdict": "unknown", "why": [], "note": "RJI Shield is off for you"}
 
 @router.delete("/rji/shield/{sid}")

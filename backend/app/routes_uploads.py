@@ -23,6 +23,7 @@ CHUNK = 5 * 1024 * 1024
 CHUNK_SLACK = 64 * 1024
 MAX_UPLOAD = 4_000_000_000  # default ceiling; per-account caps in transfer_limits (1 GB general / 4 GB verified professional; limits.uploadMaxBytes above, R96)
 MAX_VIDEO_SEC = 60
+MAX_IMAGE = 100_000_000      # audit 12 Dec: a photo is read whole to strip its location; a 1 GB "photo" would fill the memory
 BIG = 4_000_000_000          # R96: above this, per-chunk hashes replace the whole-file pass and the disk check counts other open big uploads
 MAX_OPEN_BIG = 2             # unfinished uploads above BIG per user
 MAX_OPEN_SESSIONS = 20  # unfinished resumable uploads per user (each reserves disk until complete / 24 h cleanup)
@@ -142,6 +143,7 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     ext = ext_of(b.filename)
     if ext not in ALLOWED: raise HTTPException(415, "This file type isn't allowed")
     kind, mime, _ = ALLOWED[ext]
+    if kind == "image" and b.size > MAX_IMAGE: raise HTTPException(413, "This photo is too large. The most is 100 MB.")
     if kind == "sealed":
         from .realtime import feature
         if not feature(db, u, "e2eeMedia"): raise HTTPException(403, "Encrypted photos and videos are turned off")

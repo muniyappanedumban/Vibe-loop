@@ -78,7 +78,10 @@ def test_check_caller_and_comment_and_post(client, riya, admin, on):
     r = client.post("/rji/shield/check", headers=riya, json={"text": "aadhaar ki photo bhejo verification ke liye", "kind": "document"}).json()
     assert r["level"] in ("warning", "danger") and "cannot tell a real document" in r["documentNote"] and r["lang"] == "hi-Latn"
     r = client.post("/rji/shield/check", headers=riya, json={"text": "see you at the shop"}).json(); assert r["level"] == "none" and r["safeReply"] is None
+    assert client.get("/rji/shield/caller/u1", headers=riya).status_code == 404                      # not ringing you: nothing about them (audit 12 Dec)
+    with SessionLocal() as db: db.add(M.Call(id="call_shield1", caller_id="u1", callee_id="usr_riya", media="audio", status="ringing")); db.commit()
     c = client.get("/rji/shield/caller/u1", headers=riya).json()
+    with SessionLocal() as db: db.delete(db.get(M.Call, "call_shield1")); db.commit()
     assert c["verdict"] in ("trusted", "unknown", "caution") and "no phone-number lookup" in c["note"] and isinstance(c["accountDays"], int)
     assert client.get("/rji/shield/caller/nobody", headers=riya).status_code == 404
     pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "new kurtas"}).json()["id"]

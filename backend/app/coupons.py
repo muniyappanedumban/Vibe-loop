@@ -42,7 +42,7 @@ def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bo
     if CODE.fullmatch(code): r = db.get(M.KV, (NS, code), with_for_update=True if hold else None, populate_existing=True)
     now = M.now_ms(); v = r.value if r else None
     if not v or v["endedAt"] or not v["startAt"] <= now < v["endAt"] or (v["plans"] and plan_id not in v["plans"]): raise HTTPException(409, NO)
-    if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "subscription", M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
+    if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(("subscription", "rji")), M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
     n = spent(db, v)
     if v["max"] and n["paid"] + len(n["open"]) >= v["max"]: raise HTTPException(409, "This code has been used up")
     if hold: r.value = n

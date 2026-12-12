@@ -48,6 +48,8 @@ def sent_shape(to: str, code: str | None) -> dict:
     return d
 
 def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
+    from .ratelimit import enforce_daily
+    enforce_daily("otp_send", u.id if u else identifier.strip().lower()[:200])   # audit 12 Dec: per account, whichever of its names was typed
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
         for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None, M.OtpRequest.purpose == "login")):  # noqa: E711

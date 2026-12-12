@@ -54,6 +54,7 @@ def avatar(b: AvatarIn, u: M.User = Depends(write_limit("upload_init")), db: Ses
     if not b.likeness: raise HTTPException(400, "Confirm the photo is you or a character you made. RJI does not animate other people.")
     mid = b.photoUrl.split("/")[-1].split(".")[0]; m = db.get(M.MediaFile, mid)
     if not m or m.owner_id != u.id or m.kind != "image": raise HTTPException(404, "Use a photo you uploaded")
+    if m.scan_status != "clean": raise HTTPException(409, "This photo is still being checked. Try again in a moment.")   # audit 12 Dec: the clip is saved as checked, so its source must be
     cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
     used = kv_lock(db, NS, _month_key(u.id), {"n": 0})
     if int(used.value.get("n") or 0) >= int(cap): raise HTTPException(429, f"Your plan makes up to {cap} avatar clips a month")
@@ -240,7 +241,9 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
     from . import rji_avatar
     row = kv_lock(db, NS, "studio", {}); v = dict(row.value or {}); v.setdefault("engines", {}); v["engines"] = dict(v["engines"])
     for name, eng in (("lipSync", b.lipSyncEngine), ("voiceClone", b.voiceCloneEngine)):
-        if eng is not None: v["engines"][name] = {"bin": eng.bin, "model": eng.model}       # register the owner's installed paths
+        if eng is not None:
+            if not (rji_avatar.allowed_path(eng.bin) and rji_avatar.allowed_path(eng.model)): raise HTTPException(422, "An engine must be inside the server's engines folder (RJI_ENGINES_DIR)")
+            v["engines"][name] = {"bin": eng.bin, "model": eng.model}       # register the owner's installed paths
     for name, want in (("lipSync", b.lipSync), ("voiceClone", b.voiceClone)):
         if want and not rji_avatar.present(v, name):
             raise HTTPException(409, f"No {name} engine is installed (register its bin and model path first, and make sure the files are really on the server). It stays off until the owner approves and installs a model download.")

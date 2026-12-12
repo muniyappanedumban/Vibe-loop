@@ -62,6 +62,7 @@ RULES = [
     ({"GET"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.read"),
     ({"POST", "PUT", "DELETE"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.write"),
     ({"GET"}, R(r"^/business/creatives$"), "creatives.read"),                          # the library: every campaign's creatives in one list
+    ({"GET"}, R(r"^/business/campaigns/[^/]+/(billing-events|bill-preview)$"), "billing.read"),   # audit 12 Dec: money pages, not for every campaign reader
     ({"GET"}, R(r"^/business/(campaigns(/.*)?|audiences)$"), "campaigns.read"),         # a saved audience is only targeting choices, no people
     ({"POST", "DELETE"}, R(r"^/business/audiences(/[^/]+)?$"), "campaigns.write"),
     ({"POST", "PUT", "PATCH", "DELETE"}, R(r"^/business/campaigns(/.*)?$"), "campaigns.write"),

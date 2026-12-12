@@ -93,6 +93,18 @@ class ModelsIn(BaseModel):
     serverDevice: Literal["cpu", "gpu", "phone"] | None = None; hfAccount: str | None = Field(default=None, max_length=120)
     timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
 
+def _cloud_internal(url: str) -> bool:
+    """Audit 12 Dec: the model server is usually this machine or the private network, so those stay allowed; link-local addresses
+    (169.254.x.x, fe80::, where hosting providers keep their credentials service) are never a model server."""
+    import ipaddress, socket
+    from urllib.parse import urlparse
+    host = (urlparse(url).hostname or "").lower()
+    if not host or host in ("metadata.google.internal", "metadata"): return True
+    try: addrs = {i[4][0] for i in socket.getaddrinfo(host, None)}
+    except OSError: return False
+    return any(ipaddress.ip_address(a.split("%")[0]).is_link_local for a in addrs)
+
+
 @router.get("/admin/rji/models")
 def get_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return {**config(db), "catalogue": MODELS, "devices": list(DEVICES),
@@ -102,6 +114,7 @@ def get_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .rji_plans import TIERS
     if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
+    if b.serverUrl and _cloud_internal(b.serverUrl): raise HTTPException(422, "That address is a hosting provider's internal service, not a model server")
     row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
     if "serverPerDay" in d: d["serverPerDay"] = {**(v.get("serverPerDay") or {}), **d["serverPerDay"]}
     row.value = {**v, **d}; audit(db, a.handle, "rji.models", ",".join(sorted(d))); db.commit(); return config(db)
