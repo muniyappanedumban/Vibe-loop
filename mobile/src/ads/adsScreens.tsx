@@ -6,7 +6,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { T } from '../theme/tokens';
-import { Card, Screen } from '../components/UI';
+import { Card, Header, Screen } from '../components/UI';
 import { useEffect, useState } from 'react';
 import { shownPages } from './gates';
 import { loadAccount } from './api';
@@ -25,7 +25,7 @@ function Gated({ page, children }: { page: string; children: React.ReactNode }) 
     Promise.all([loadFeatures(), loadAccount()]).then(([f, a]) => { if (live) setOk(shownPages(f, a.can).some(p => p.page === page)); }).catch(() => { if (live) setOk(false); });
     return () => { live = false; }; }, [page]);
   if (ok === null) return <Screen>{null}</Screen>;
-  return ok ? <>{children}</> : <Screen><Card><Text style={T.body}>This page isn’t open for your role, or it is switched off.</Text></Card></Screen>;
+  return ok ? <>{children}</> : <Screen><Header title="Ads Manager" /><Card><Text style={T.body}>This page isn’t open for your role, or it is switched off.</Text></Card></Screen>;
 }
 
 const wrap = (page: keyof typeof ADS_PAGES, View: (p: { onBack: () => void }) => React.JSX.Element) =>
