@@ -12,7 +12,7 @@ test('the desk lists what the server knows, not a fixed list', () => {
   assert.doesNotMatch(src, /FEATURE_KEYS/);
 });
 test('it is a page staff can reach, with the config permission', () => {
-  assert.match(app, /\['switchdesk', 'Switch Desk'\]/); assert.match(app, /switchdesk: 'config\.read'/); assert.match(app, /switchdesk: SwitchDesk/);
+  assert.match(app, /\['switchdesk', 'Switch desk'\]/); assert.match(app, /switchdesk: 'config\.read'/); assert.match(app, /switchdesk: SwitchDesk/);
 });
 test('every change sends a reason and nothing can be sent without one', () => {
   const calls = src.match(/method: '(PUT|POST|DELETE)'/g) ?? [];

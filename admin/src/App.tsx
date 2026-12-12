@@ -175,7 +175,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['retention', 'Retention'],
   ['abuse', 'Spam control'],
   ['appeals', 'Appeals'],
-  ['scan', 'Scan Queue'],
+  ['scan', 'Safety scan queue'],
   ['incidents', 'Incidents'],
   ['extras', 'Extras'],
   ['addondesk', 'Add-ons desk'],
@@ -185,7 +185,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['revenue', 'Revenue'],
   ['analytics', 'Analytics'],
   ['bi', 'Business reports'],
-  ['trends', 'Regional Trends'],
+  ['trends', 'Trends by region'],
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
   ['wordcards', 'Word cards'],
@@ -195,13 +195,13 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['obart', 'Onboarding Art'],
   ['gifs', 'GIF Review'],
   ['connect', 'Vibe Connect'],
-  ['statusnotices', 'Status Page'],
+  ['statusnotices', 'Status page'],
   ['appfeedback', 'App Feedback'],
   ['location', 'Map and location'],
   ['travel', 'Places and travel'],
   ['announcements', 'Announcements'],
   ['campaigns', 'Campaigns'],
-  ['roles', 'Role Matrix'],
+  ['roles', 'Roles and permissions'],
   ['staffaccess', 'Staff Access Limits'],
   ['navigation', 'App navigation'],
   ['blueprint', 'Blueprint'],
@@ -209,8 +209,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['presets', 'Filter Presets'],
   ['catalog10k', 'Feature catalogue'],
   ['userapp', 'App settings for people'],
-  ['switches', 'All Switches'],
-  ['schedules', 'Scheduled Switches'],
+  ['switches', 'All switches'],
+  ['schedules', 'Scheduled switches'],
   ['discovery', 'Glow Discovery Limits'],
   ['moods', 'Moods'],
   ['workdesk', 'Work Desk'],
@@ -225,7 +225,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['openwork', 'Open Work'],
   ['accounttools', 'Account Tools'],
   ['commission', 'Creator Shares'],
-  ['systemcheck', 'App Quality & Switch Check'],
+  ['systemcheck', 'App quality check'],
   ['breaches', 'Personal-Data Breaches'],
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
@@ -249,32 +249,32 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['gamesdesk', 'Games'],
   ['smartfilters', 'Smart Filters'],
   ['filtermanager', 'Filter Manager'],
-  ['switchdesk', 'Switch Desk'],
+  ['switchdesk', 'Switch desk'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
   ['internships', 'Internships'],
   ['privacyctl', 'Privacy Controls'],
-  ['sections', 'Screen Sections'],
-  ['screens', 'Screen Switches'],
+  ['sections', 'Screen sections'],
+  ['screens', 'Screen switches'],
   ['limits', 'Limits and layers'],
   ['zones', 'Zones'],
   ['websites', 'Websites'],
   ['compare', 'Price Comparison'],
   ['mktplans', 'Marketing Plans'],
-  ['geo', 'India Locations'],
+  ['geo', 'India locations'],
   ['slabs', 'Creator tiers'],
   ['languages', 'Languages'],
   ['i18n', 'Translations'],
-  ['preview', 'Preview Room'],
+  ['preview', 'Preview as a person'],
   ['otp', 'Sign-in codes log'],
   ['identity', 'Identity checks'],
   ['chat', 'Hush & Hoods'],
   ['channels', 'Channels'],
-  ['realtime', 'Realtime Monitor'],
-  ['render', 'Render Queue'],
-  ['calls', 'Call Log'],
-  ['push', 'Push Center'],
-  ['e2ee', 'E2EE & Keys'],
+  ['realtime', 'Live connections'],
+  ['render', 'Video processing queue'],
+  ['calls', 'Call log'],
+  ['push', 'Push notifications'],
+  ['e2ee', 'Chat encryption'],
   ['finance', 'Finance Centre'],
   ['workpricing', 'Work Pricing'],
   ['adspricing', 'Ads Pricing'],
@@ -293,21 +293,21 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['settingsapprovals', 'Settings Approvals'],
   ['txmon', 'Payment monitor'],
   ['taxdesk', 'GST & invoices'],
-  ['kyc', 'KYC Desk'],
+  ['kyc', 'Payout identity checks (KYC)'],
   ['cashflow', 'Cashflow'],
-  ['refunds', 'Refund Desk'],
+  ['refunds', 'Refunds'],
   ['disputes', 'Disputes'],
   ['recon', 'Match payments'],
   ['earn', 'Earn & Books'],
   ['money', 'Money switches'],
-  ['paymethods', 'Payment Methods'],
+  ['paymethods', 'Payment methods'],
   ['badges', 'Badge Desk'],
   ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
   ['vibemarks', 'Vibe Marks'],
   ['stickerpacks', 'Sticker packs'],
   ['hooks', 'Hook Templates'],
-  ['plans', 'Backstage Pass'],
+  ['plans', 'Plans (Backstage Pass)'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
   ['stash', 'Stash'],
@@ -975,7 +975,7 @@ function ScanQueue() {
   return <>
     <p className="note">With <a className="link" href="#/userapp">safety.scanUploads</a> on, new uploads are held until the <a className="link" href="#/plugs">Scanner plug</a> clears them or a moderator does here. Files on the hash blocklist are always refused, and an incident is opened.</p>
     <div className="grid g2-1">
-      <Card title={r.data ? `${r.data.length} ${status}` : 'Scan Queue'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
+      <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
@@ -2448,11 +2448,11 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
 
 /* ===================== Live & reach ===================== */
 const LIVE_PAGES: [string, string, string][] = [
-  ['realtime', 'Realtime Monitor', 'WebSocket connections, online users, events per minute, redis'],
-  ['render', 'Render Queue', 'FFmpeg video renders: trim/speed, faststart, poster frames; retry failed jobs'],
-  ['calls', 'Call Log', 'Voice and video calls: ringing, answered, missed, rejected'],
-  ['push', 'Push Center', 'Push tokens, Expo sends, failures, test push'],
-  ['e2ee', 'E2EE & Keys', 'End-to-end encryption: device keys, encrypted chats'],
+  ['realtime', 'Live connections', 'WebSocket connections, online users, events per minute, redis'],
+  ['render', 'Video processing queue', 'FFmpeg video renders: trim/speed, faststart, poster frames; retry failed jobs'],
+  ['calls', 'Call log', 'Voice and video calls: ringing, answered, missed, rejected'],
+  ['push', 'Push notifications', 'Push tokens, Expo sends, failures, test push'],
+  ['e2ee', 'Chat encryption', 'End-to-end encryption: device keys, encrypted chats'],
 ];
 type RealtimeStats = { connections: number; users: number; eventsLastMinute: number; eventsPerMinute: { minute: number | string; count: number }[]; byType: Record<string, number>; redis: boolean; note?: string };
 type CallParty = { id: string; handle: string; name: string } | null;
@@ -2876,12 +2876,12 @@ GUIDES.push(
     <>Calls work on STUN alone for most networks; strict NATs (offices, some mobile carriers) need a TURN relay.</>,
     <>Install <b>coturn</b> on a server with a public IP. In <code>turnserver.conf</code> set <code>use-auth-secret</code>, <code>static-auth-secret=&lt;long random string&gt;</code>, <code>realm=yourdomain</code>, and open UDP/TCP 3478 (+ 5349 for TLS) and the relay port range.</>,
     <>In Plugs → TURN paste URLs like <code>turn:turn.yourdomain:3478, turns:turn.yourdomain:5349</code> and the same value as <b>Shared secret</b>. Save, then Test connection.</>,
-    <>Apps get short-lived credentials (1 h) from <code>/rtc/ice</code>; the secret never leaves the server. Make sure <code>features.calls</code> is on in Limits and layers, then watch Call Log.</>] },
-  { t: 'Set up push notifications', icon: 'push', href: '#/push', link: 'Open Push Center', steps: [
-    <>The app registers an <b>Expo push token</b> after the member allows notifications; tokens show in Push Center by platform.</>,
+    <>Apps get short-lived credentials (1 h) from <code>/rtc/ice</code>; the secret never leaves the server. Make sure <code>features.calls</code> is on in Limits and layers, then watch Call log.</>] },
+  { t: 'Set up push notifications', icon: 'push', href: '#/push', link: 'Open Push notifications', steps: [
+    <>The app registers an <b>Expo push token</b> after the member allows notifications; tokens show in Push notifications by platform.</>,
     <>No key is needed for Expo by default. If you turned on Enhanced Push Security in your Expo project, create an access token and paste it in Plugs → Expo push.</>,
     <>Keep <code>features.push</code> on in Limits and layers. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
-    <>In Push Center enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
+    <>In Push notifications enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
 /** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
 function SideNav({ pages, slug, badge, v2 = false, n20 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean; n20?: boolean }) {
@@ -2909,7 +2909,7 @@ function LearnPage() {
   const hits = (qq.trim() ? shown.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
   if (sub && shown.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
     <p>{HELP[sub] ?? 'No guide written for this page yet.'}</p>
-    <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
+    <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview as a person to check what a user sees.</p>
     <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
     <AcademyLessons />
@@ -3199,7 +3199,7 @@ function Console() {
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
+          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>

@@ -1,4 +1,4 @@
-/* RJI AI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All Switches: features.rji + rji*),
+/* RJI AI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RJI AI subscription, one person's overrides, and the models. Every change is a
    server call that is audited; nothing here is decorative. Everything of RJI AI is OFF until the owner turns features.rji on. */
 import RjiOutreachCard from './RjiOutreachCard';
@@ -78,13 +78,13 @@ export function RjiAi() {
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
     <Card title="RJI AI" extra={ov ? <Pill tone={ov.on ? 'mint' : 'gray'}>{ov.on ? 'on' : 'off (features.rji)'}</Pill> : null}>
-      <p className="muted">The assistant inside VibeLoop. Lifetime-free core, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All Switches → rji, rjiChat … rjiSupport.</p>
+      <p className="muted">The assistant inside VibeLoop. Lifetime-free core, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All switches → rji, rjiChat … rjiSupport.</p>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{TABS.map(t => <button key={t} className={'chip' + (tab === t ? ' on' : '')} onClick={() => open(t)}>{t}</button>)}</div>
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </Card>
     {tab === 'Overview' && (ov ? <>
       <div className="kpis"><Kpi label="People with RJI AI settings" value={String(ov.people.withSettings)} /><Kpi label="Active today" value={String(ov.people.activeToday)} /><Kpi label="Requests today" value={String(ov.requestsToday)} /><Kpi label="Actions today (medium/high risk)" value={String(ov.actionsToday)} /></div>
-      <Card title="Engines (read-only here; switch them in All Switches)" extra={ov.stopped ? <Pill tone="coral">AI emergency stop is ON</Pill> : null}>
+      <Card title="Engines (read-only here; switch them in All switches)" extra={ov.stopped ? <Pill tone="coral">AI emergency stop is ON</Pill> : null}>
         <table className="tbl"><tbody>{ENGINES.map(([k, n]) => <tr key={k}><td>{n}</td><td className="muted">features.{k}</td><td><Pill tone={(k === 'rji' ? ov.on : ov.engines[k]) ? 'mint' : 'gray'}>{(k === 'rji' ? ov.on : ov.engines[k]) ? 'on' : 'off'}</Pill></td></tr>)}</tbody></table>
       </Card>
       <Card title="Paid RJI AI plans, active now"><table className="tbl"><tbody>{Object.entries(ov.people.paidByTier).map(([t, n]) => <tr key={t}><td>{ov.plans[t]?.name ?? t}</td><td>{n}</td></tr>)}</tbody></table></Card>
@@ -194,7 +194,7 @@ export function RjiAi() {
         <button disabled={busy || idea.idea.length < 8 || !idea.brandId} onClick={draftPromo}>Draft it</button>
         {drafted && <p className="muted">{drafted}</p>}
       </Card>
-      <Card title="RJI sections (on/off is in All Switches)"><table className="tbl"><tbody>{desk.sections.map(s => <tr key={s.key}><td>{s.name}</td><td><Pill tone={s.on ? 'mint' : 'gray'}>{s.on ? 'on' : 'off'}</Pill></td><td><a className="chip" href={'#' + s.page}>Take me there</a></td></tr>)}</tbody></table>
+      <Card title="RJI sections (on/off is in All switches)"><table className="tbl"><tbody>{desk.sections.map(s => <tr key={s.key}><td>{s.name}</td><td><Pill tone={s.on ? 'mint' : 'gray'}>{s.on ? 'on' : 'off'}</Pill></td><td><a className="chip" href={'#' + s.page}>Take me there</a></td></tr>)}</tbody></table>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{desk.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div></Card>
     </> : <Card title="RJI for admin"><p className="muted">{deskErr ?? 'Loading…'}</p></Card>)}
     {tab === 'Studio' && studio && <Card title="Avatar video Studio: lip-sync and voice-clone engines (owner-approved CPU set)">

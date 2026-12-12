@@ -1,4 +1,4 @@
-/* Refund Desk: what people asked for in the app (approve or refuse), and the small money stops. Finance only; everything is audited.
+/* Refunds: what people asked for in the app (approve or refuse), and the small money stops. Finance only; everything is audited.
    GET /admin/money/refund-requests, POST …/{id}/approve and /reject, GET/PUT /admin/money/pauses. */
 import { useState } from 'react';
 import { KIT } from '../App';

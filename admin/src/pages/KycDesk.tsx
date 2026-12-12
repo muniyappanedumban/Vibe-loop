@@ -1,4 +1,4 @@
-/* KYC Desk (#86 KYC-UI): finance staff verify or reject creator payout details (GET/POST /admin/kyc, settings
+/* Payout identity checks (KYC) (#86 KYC-UI): finance staff verify or reject creator payout details (GET/POST /admin/kyc, settings
    /admin/kyc/settings). Sensitive values arrive masked from the server; nothing here can reveal them. */
 import { useState } from 'react';
 import { KIT } from '../App';

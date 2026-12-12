@@ -1,4 +1,4 @@
-/* R143 Price comparison: which shops may send prices, and hiding a product or one shop's offer. The switches are on All Switches.
+/* R143 Price comparison: which shops may send prices, and hiding a product or one shop's offer. The switches are on All switches.
    GET /admin/compare/partners|products|offers, PUT /admin/compare/partners/{id}, PUT …/hidden. Reviews of these products: the Reviews page, "Compared products". */
 import { ask, sure } from '../Ask';
 import { useState } from 'react';

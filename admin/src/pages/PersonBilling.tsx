@@ -31,7 +31,7 @@ export function PersonBilling() {
 
 function Bills({ id, say }: { id: string; say: (m: string) => void }) {
   const { Card, Pill } = KIT; const r = useApi<Bill>(`/admin/users/${encodeURIComponent(id)}/billing`); const [more, setMore] = useState<Order[]>([]); const [next, setNext] = useState<string | null | undefined>(undefined); const d = r.data;
-  if (!d) return <Card title="Billing"><p className="muted" role={r.error ? 'alert' : undefined}>{r.error === 'Not available' ? 'This page is switched off. Turn on "personBilling" in Switch Desk to use it.' : r.error ?? 'Loading…'}</p></Card>;
+  if (!d) return <Card title="Billing"><p className="muted" role={r.error ? 'alert' : undefined}>{r.error === 'Not available' ? 'This page is switched off. Turn on "personBilling" in Switch desk to use it.' : r.error ?? 'Loading…'}</p></Card>;
   const cursor = next === undefined ? d.next : next;
   const older = async () => { try { const x = await api<{ orders: Order[]; next: string | null }>(`/admin/users/${encodeURIComponent(id)}/billing?before=${cursor}`); setMore(m => [...m, ...x.orders]); setNext(x.next); } catch (e) { say((e as Error).message); } };
   const extend = async (sid: string) => {

@@ -1,6 +1,6 @@
 /* R105 (owner): creator memberships and gifts each have an admin switch, audited by the server (earn.settings), memberships OFF by default.
    Members-only posts (R105, vibeloop2 server): features.membersPosts master here (base layer, versioned + audited by PUT /admin/config/base); it also needs
-   its Glow side on Switch Desk, Earn on, and memberships on. OFF by default. */
+   its Glow side on Switch desk, Earn on, and memberships on. OFF by default. */
 import { useCallback, useEffect, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';
@@ -40,7 +40,7 @@ export function EarnSwitches() {
       {ROWS.map(([k, label, help]) => <div key={k} className="frow" data-switch={`earn.${k}`}><div className="grow"><b>{label}</b><div className="small muted">{help}</div></div>
         <Toggle label={label} on={!!s[k]} disabled={busy} onClick={() => flip(k)} /></div>)}
       {base ? <div className="frow" data-switch="features.membersPosts"><div className="grow"><b>Members-only posts</b>
-        <div className="small muted">Creators post for paying members only. Also needs: memberships above, Earn on, and the Glow side on <a href="#/switchdesk">Switch Desk</a>.</div></div>
+        <div className="small muted">Creators post for paying members only. Also needs: memberships above, Earn on, and the Glow side on <a href="#/switchdesk">Switch desk</a>.</div></div>
         <Toggle label="Members-only posts" on={postsOn} disabled={busy} onClick={flipPosts} /></div> : null}
       {s.tierMin != null ? <div className="frow"><div className="grow"><b>Membership price limits</b>
         <div className="small muted">What creators may charge a month, from ₹10 to ₹1,00,000. Existing prices stay until the creator changes them or puts the tier on sale again.</div></div>
