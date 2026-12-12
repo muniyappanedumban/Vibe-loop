@@ -3,7 +3,7 @@
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Screen, Header, Btn, Field } from '../components/UI';
+import { Screen, Header, Btn, Field, Card } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { gamesOn } from '../lib/games';
@@ -16,7 +16,7 @@ import { WORDS, pixNew, pixToggle, pixClear } from '../lib/games5/pixel';
 import { isRight } from '../lib/games5/content';
 
 const useAllowed = (id: string) => useConfig(x => gamesOn(x.cfg.features) && x.cfg.features[`game_${id}`] === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Games5c.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Card><Text style={T.body}>{$t("app.screens.Games5c.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Card></Screen>;
 const PC = ['#3E63DD', '#E5484D', '#30A46C', '#F5A524'];
 
 function SkillGame({ id }: { id: SkillId }) {

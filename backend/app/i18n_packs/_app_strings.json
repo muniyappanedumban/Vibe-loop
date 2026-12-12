@@ -3216,7 +3216,8 @@
   "app.screens.Hub.report_something": "Report something",
   "app.screens.Hub.reports_are_private_a_person_on_our_team": "Reports are private. A person on our team reviews them.",
   "app.screens.Hub.request_a_drop": "Request a Drop",
-  "app.screens.Hub.search_help_e_g_reset_password_refund": "Search help (e.g. reset password, refund)",
+  "app.screens.Hub.search_help_short": "Search help",
+ "app.screens.Hub.search_help_e_g_reset_password_refund": "Search help (e.g. reset password, refund)",
   "app.screens.Hub.searching": "Searching",
   "app.screens.Hub.send_a_brand_enquiry_em_13_112": "Send a brand enquiry",
   "app.screens.Hub.send_props": "Send Props",
@@ -7385,5 +7386,9 @@
   "app.screens.QrPairApprove.deny": "Deny",
   "app.screens.QrPairApprove.approve": "Approve",
   "app.screens.Studio.reel_suggest": "Suggest hashtags and captions",
-  "app.screens.Studio.face_nudge": "{n} people in this photo. Tag them?"
+  "app.screens.Studio.face_nudge": "{n} people in this photo. Tag them?",
+  "app.components.VideoClip.show_whole": "Show the whole video",
+  "app.components.VideoClip.fill_screen": "Fill the screen",
+  "app.components.VideoClip.fit": "Fit",
+  "app.components.VideoClip.fill": "Fill"
 }

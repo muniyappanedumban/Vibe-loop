@@ -1,4 +1,5 @@
 import { FlickSound, SwipeHint, useSwipeHint } from '../components/FlickParts';
+import { useSkyline } from '../theme/skylineHooks';
 import { confirm } from '../lib/dialog';
 import { pageAt } from '../lib/flickPage';
 import { tall } from '../lib/tall';
@@ -121,6 +122,7 @@ import { glowUnread } from '../lib/counts';
 import { OurApps, OurAppsTopButton } from '../components/OurApps';
 import { MindfulPause } from '../components/MindfulPause';
 import { keyboardLook } from '../theme/appearance';
+import { noGreen, noGreenSoft } from '../theme/skylineTheme';
 import { mediaUpdatedLabel } from '../lib/postVersions';     // R187 §19: Media updated (bg vibeloop4)
 import { SearchEntry } from '../components/SearchEntry';
 
@@ -136,7 +138,7 @@ export function SparkRow({ navigation }: any) {
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by, (x as any).authors); const on = !seen.includes(x.id); return (
         <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
-          <Pulse active={on}><Ev motionKey="glow.unseen_ring" kind="pop" when={on}><Ev motionKey="glow.seen_ring" kind="pop" when={!on} trigger={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, sq, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={[s.sparkInner, sq && { borderRadius: sq.borderRadius - 3 }]}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Ev></Ev></Pulse>
+          <Pulse active={on}><Ev motionKey="glow.unseen_ring" kind="pop" when={on}><Ev motionKey="glow.seen_ring" kind="pop" when={!on} trigger={on}><LinearGradient colors={on ? (x.close ? [noGreenSoft('#2BD9A8'), noGreen('#2FB67C')] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, sq, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={[s.sparkInner, sq && { borderRadius: sq.borderRadius - 3 }]}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Ev></Ev></Pulse>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
         </Pressable>); })}
     </ScrollView>
@@ -331,13 +333,13 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           </Pressable>))}
           <Pressable accessibilityRole="button" onPress={() => setLib(true)} style={s.pickItem} accessibilityLabel={$t("app.screens.Social.more_reactions", "More reactions")}><View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={18} color={C.violet} /></View><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>1000</Text></Pressable></View>
       ) : null}
-      {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#0D795C', fontWeight: '700' }}>{$t("app.screens.Social.hop_share", "Hop Share ·")} {hop}</Text> : null}
+      {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: noGreen('#0D795C'), fontWeight: '700' }}>{$t("app.screens.Social.hop_share", "Hop Share ·")} {hop}</Text> : null}
       {oops ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
       {p.kind !== 'thought' ? <Text selectable={copyOn} style={{ paddingHorizontal: 14, paddingTop: S.sm, lineHeight: 20, color: C.ink }}><Text style={{ fontWeight: '700', color: C.ink }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text><MojiInline s={p.text ?? ''} size={18} /></Text> : null}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: S.sm }}>
           {p.sound && !hides('sound') ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
-          {p.audience === 'circle' ? <Tag label={$t("app.screens.Social.circle_only", "CIRCLE ONLY")} color="#0D795C" bg={C.mintSoft} /> : null}
+          {p.audience === 'circle' ? <Tag label={$t("app.screens.Social.circle_only", "CIRCLE ONLY")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
           {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link"><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable> : null}
         </View>) : null}
       <PlaceStrip p={p} navigation={navigation} />
@@ -467,6 +469,7 @@ export function Home({ navigation }: any) {
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => glowUnread(x.notices as any));
+  const skyHome = useSkyline('glow');   // R190: Skyline draws the Daily Spark mark as an icon tile (no green art)
   const plain = usePlain();   // curated #048: no stat strip or Daily Spark card on the home page (both stay in Control Room and Extras)
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
@@ -488,7 +491,7 @@ export function Home({ navigation }: any) {
       {feed === 'Interests' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{['Food', 'Travel', 'Finance', 'Art', 'Sports'].map(m => <Chip key={m} label={m} icon="hash" active={interest === m} onPress={() => setInterest(m)} />)}</ScrollView> : null}</>,
     spark: <>{sparkOn && !plain ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_daily_spark", "Open Daily Spark")}>
         <LinearGradient colors={[C.violetSoft, C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.oneQ}>
-          <VibeMoji id={311} size={44} />
+          {skyHome ? <View style={{ width: 44, height: 44, borderRadius: skyHome.radius.input, alignItems: 'center', justifyContent: 'center', backgroundColor: skyHome.c.accent }}><Icon name="spark" size={22} color={skyHome.c.onAccent} /></View> : <VibeMoji id={311} size={44} />}
           <View style={{ flex: 1 }}><Text style={T.tiny}>{$t("app.screens.Social.daily_spark", "DAILY SPARK ·")} {spark?.answered ? `${spark.total} ANSWERS` : 'ANSWER TO SEE OTHERS'}</Text><Text style={[T.h3, { marginTop: 2 }]}>{spark?.question ?? "What's a small habit that changed your year?"}</Text></View>
         </LinearGradient>
       </Pressable> : null}</>,
@@ -673,7 +676,7 @@ function SparksScreen({ navigation, start }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
           <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{placeOn && (sp as any).place ? <Pressable accessibilityRole="link" onPress={() => navigation.navigate('PlaceBlinks', { name: (sp as any).place })}><Text style={{ color: '#fff', fontWeight: '700', textDecorationLine: 'underline' }} numberOfLines={1}>{(sp as any).place}</Text></Pressable> : null}{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>Boost</Text></Pressable> : null}
-          {sp.close ? <Ev motionKey="glow.close_friends_tag" kind="stamp"><Tag label={$t("app.screens.Social.close_circle", "CLOSE CIRCLE")} color={C.ink} bg="#2FB67C" /></Ev> : null}
+          {sp.close ? <Ev motionKey="glow.close_friends_tag" kind="stamp"><Tag label={$t("app.screens.Social.close_circle", "CLOSE CIRCLE")} color={C.ink} bg={noGreen('#2FB67C')} /></Ev> : null}
           <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_blink_chain", "Open Blink Chain")}><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{$t("app.screens.Social.chain", "Chain")}</Text></Pressable> : null}<IconBtn dark name="close" label={$t("app.screens.Social.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>

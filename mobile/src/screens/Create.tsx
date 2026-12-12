@@ -7,6 +7,7 @@ import { useSwitch } from '../lib/config';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Line } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
+import { skyHero } from '../theme/skylineTheme';   // R190: tool tiles take the Skyline hero while on
 import { Screen, Header, Card, Btn, Chip, Tag, Thumb, Section, Field, NotReady, Row, Toggle, useToast, IconBtn, hsl } from '../components/UI';
 import { WriteHelp } from '../components/WriteHelp';
 import { Icon, IconName } from '../components/Icon';
@@ -31,7 +32,7 @@ export function CreateHub({ navigation }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {tools.filter(x => screensOn[x.route] !== false && sectionOn(x.route, feats as any)).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>
-            <Mo motionKey="glow.r72_create_make_tool_tile_stagger"><LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
+            <Mo motionKey="glow.r72_create_make_tool_tile_stagger"><LinearGradient colors={skyHero(x.c)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
               <View style={{ flex: 1 }} />
               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17, letterSpacing: -0.4 }}>{x.t}</Text>

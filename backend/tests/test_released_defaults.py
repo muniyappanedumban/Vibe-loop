@@ -18,7 +18,8 @@ searchTabPeople searchTabPosts searchTabVideos searchTabHashtags searchTabPlaces
 NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages", "officialMeetings", "mysteryDrop", "togetherTimer", "placeDrop", "photoUploads", "videoUploads", "chatDownloads",
                   "scheduledPosts", "profileBadges", "vibeMoji", "brainMap", "loveTrail", "saveStack", "moodDrop", "bubbleMojiGallery", "hushCatchUp",
                   "adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius",
-                  "landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"}   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
+                  "landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps",
+                  "adworks.newCampaigns", "adworks.walletTopup", "skyline"}   # 12 Dec: two released Ads Manager actions got their own switch; Skyline ON by the owner   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
 RELEASED_MOTIONS = set("""
     admin.badge_artwork admin.empty_state_art admin.milestone_art both.new_lead both.paying both.payment_confirmed both.payment_failed both.payout_sent
     both.receipt both.refund_status both.subscription_badge both.tab_change both.theme_toggle both.ticket_sent glow.add_to_cart glow.buy_unlock

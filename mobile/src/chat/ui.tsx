@@ -70,7 +70,19 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   );
 }
 export function CHeader({ title, sub, right, mark }: { title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
-  const nav = useNavigation<any>(); const shown = useLexTitle(title);
+  const nav = useNavigation<any>(); const shown = useLexTitle(title); const sky = useSkyline('hush');
+  // R190 full rebuild (Hush): the kit's header shape. Round quiet back button, title left in the heading face, note under it.
+  if (sky) return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, marginBottom: sky.space.l, minHeight: 48 }}>
+      {nav.canGoBack() ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.back", "Back")} hitSlop={4}
+        style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left', flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{mark}</View>
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{lexText(sub)}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
       {nav.canGoBack() ? <CIconBtn name="back" label={$t("app.chat.ui.back", "Back")} onPress={() => nav.goBack()} /> : null}
@@ -107,10 +119,23 @@ export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { n
 export function CCard({ children, style, onPress, onLongPress, hint, holds, dim }: { dim?: boolean; holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void; onLongPress?: () => void; hint?: string }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const lone = React.isValidElement(children) && children.type === CRow;   // one row brings its own space above and below
-  const sky = useSkyline('hush'); const glass = sky?.glass ? glassCard(sky.glass) : null;      // R190 glass: frosted panel (blur on web; native waits for a blur package)
-  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, glass, lone && s.lone, style]}>{children}</PressScale> : <View style={[s.card, glass, lone && s.lone, style]}>{children}</View>;
+  const sky = useSkyline('hush'); const glass = sky?.glass ? glassCard(sky.glass) : null;
+  const shape = sky ? { backgroundColor: sky.c.surface, borderColor: sky.c.line, borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild (Hush): the kit's card      // R190 glass: frosted panel (blur on web; native waits for a blur package)
+  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, shape, glass, lone && s.lone, style]}>{children}</PressScale> : <View style={[s.card, shape, glass, lone && s.lone, style]}>{children}</View>;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
+  const sky = useSkyline('hush');
+  // R190 full rebuild (Hush): pills, one line. aqua = the brand gradient; ink = quiet accent fill; ghost = outline; coral = danger.
+  if (sky) {
+    const sfg = kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : '#fff'; const sh = small ? 40 : 50;
+    const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'coral' ? sky.c.danger : undefined;
+    const content = <View style={{ height: sh, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sky.space.s, paddingHorizontal: small ? sky.space.l : sky.space.xl }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={sfg} /> : null}<Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={{ color: sfg, fontWeight: '700', fontSize: small ? 13 : 15, fontFamily: sky.font.body, flexShrink: 1 }}>{title}</Text></View>;
+    return (
+      <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', opacity: disabled ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
+        {kind === 'aqua' ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
+      </PressScale>
+    );
+  }
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
   const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}><Lx s={title} /></Text></View>;
   return (
@@ -121,7 +146,15 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
 }
 export function CChip({ label, active, onPress, icon, count }: { label: string; active?: boolean; onPress?: () => void; icon?: ChatIconName; count?: number }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
-  const k = ctl(); const onC = k?.onInk ? CC.ink : inkOn(CC.teal);
+  const k = ctl(); const onC = k?.onInk ? CC.ink : inkOn(CC.teal); const sky = useSkyline('hush');
+  // R190 full rebuild (Hush): quiet filled pills; the chosen one takes the accent.
+  if (sky) return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, { borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }]}>
+      {icon ? <ChatIcon name={icon} size={14} color={active ? sky.c.onAccent : sky.c.inkSoft} /> : null}
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? sky.c.onAccent : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={label} /></Text>
+      {count ? <View style={[s.cnt, { backgroundColor: active ? sky.c.onAccent : sky.c.accent }]}><Text maxFontSizeMultiplier={1.4} style={{ color: active ? sky.c.accent : sky.c.onAccent, fontSize: 10, fontWeight: '700' }}>{count}</Text></View> : null}
+    </Pressable>
+  );
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, k?.chip, active && (k?.on ?? { backgroundColor: CC.teal, borderColor: CC.teal })]}>
       {icon ? <ChatIcon name={icon} size={14} color={active ? onC : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
@@ -132,14 +165,35 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
 }
 export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { icon?: ChatIconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
+  const sky = useSkyline('hush'); const rowTitle = useLexTitle(title);
+  // R190 full rebuild (Hush): the kit's list line. Soft square icon tile, title and note on the left, chevron on the right.
+  if (sky) {
+    const line = (<>
+      {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{rowTitle}</Text>
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}
+      </View>
+      {right ?? (onPress ? <View style={{ transform: [{ scaleX: isRtl() ? 1 : -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={sky.c.inkSoft} /></View> : null)}
+    </>);
+    const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: sky.space.md, minHeight: 56, paddingVertical: sky.space.sm };
+    return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={sub ? `${rowTitle}, ${lexText(sub)}` : rowTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
+  }
   const inner = (<>
     {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{useLexTitle(title)}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}</View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{rowTitle}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}</View>
     {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={CC.inkSoft} /></View> : null)}
   </>);
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;
 }
 export function CToggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const sky = useSkyline('hush');
+  // R190 full rebuild (Hush): the kit's switch: accent track when on, a soft track when off, round thumb.
+  if (sky) return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} hitSlop={8} style={{ width: 48, height: 28, borderRadius: sky.radius.pill, padding: sky.space.xxs, backgroundColor: value ? sky.c.accent : sky.c.line }}>
+      <Ev motionKey="hush.r72_hush_settings_toggle_thumb_soft" kind="slide" trigger={value}><View style={{ width: 22, height: 22, borderRadius: sky.radius.pill, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} /></Ev>
+    </Pressable>
+  );
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} hitSlop={8} style={{ width: 48, height: 28, borderRadius: 10, padding: 3, backgroundColor: value ? CC.teal : CC.line }}>
       <Ev motionKey="hush.r72_hush_settings_toggle_thumb_soft" kind="slide" trigger={value}><View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} /></Ev>
@@ -148,11 +202,23 @@ export function CToggle({ value, onChange, label }: { value: boolean; onChange: 
 }
 /** A switch with its words on the screen (see ToggleRow in components/UI). */
 export function CToggleRow({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const sky = useSkyline('hush');
+  if (sky) return <View style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 48 }}>
+    <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={[sky.type.body, { color: sky.c.ink, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{label}</Text></Pressable><CToggle value={value} onChange={onChange} label={label} /></View>;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, marginVertical: 2 }}>
     <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={{ color: CC.ink, fontWeight: '600' }}>{label}</Text></Pressable><CToggle value={value} onChange={onChange} label={label} /></View>;
 }
 export function CInput(p: TextInputProps & { label?: string }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
+  const sky = useSkyline('hush'); const [focus, setFocus] = React.useState(false);
+  // R190 full rebuild (Hush): sentence-case label above a soft filled box; the border takes the accent while typing.
+  if (sky) return (
+    <View style={{ marginBottom: sky.space.md }}>
+      {p.label ? <Text style={[sky.type.label, { color: sky.c.inkSoft, marginBottom: sky.space.s, fontFamily: sky.font.body, textAlign: 'left' }]}>{p.label}</Text> : null}
+      <TextInput placeholderTextColor={sky.c.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...p} onFocus={e => { setFocus(true); p.onFocus?.(e); }} onBlur={e => { setFocus(false); p.onBlur?.(e); }}
+        style={[s.input, { borderRadius: sky.radius.input, backgroundColor: sky.c.surface2, borderColor: focus ? sky.c.accent : sky.c.line, color: sky.c.ink, fontFamily: sky.font.body }, p.multiline && { height: 96, paddingTop: 12, textAlignVertical: 'top' }, p.style as any]} />
+    </View>
+  );
   return (
     <View style={{ marginBottom: 12 }}>
       {p.label ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{p.label.toUpperCase()}</Text> : null}
@@ -176,6 +242,17 @@ export function useCToast() {
 }
 /** v6 pill segmented control for Hush (grey-sea track, white raised selection). */
 export function CSegmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
+  const sky = useSkyline('hush');
+  // R190 full rebuild (Hush): a quiet pill track; the chosen tab is the brand gradient (as the kit's Segmented).
+  if (sky) return (
+    <View style={[{ flexDirection: 'row', borderRadius: sky.radius.pill, backgroundColor: sky.c.surface2, padding: sky.space.xs }, style]} accessibilityRole="tablist">
+      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ flex: 1, minHeight: 40, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
+          {on ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</LinearGradient>
+            : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</View>}
+        </Pressable>); })}
+    </View>
+  );
   return (
     <View style={[{ flexDirection: 'row', backgroundColor: CC.track, borderRadius: 999, padding: 4 }, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; return (

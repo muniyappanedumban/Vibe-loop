@@ -247,6 +247,7 @@ META.update({
 })
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.leadsInbox", "adworks.placeRadius")})   # released pages, ON
+META.update({k: ("glow", "vibeloop5", "normal", ["adsManager"]) for k in ("adworks.newCampaigns", "adworks.walletTopup")})   # 12 Dec coverage sweep, ON
 META["adworks.hushLanding"] = ("hush", "vibeloop3", "normal", [])      # the Hush business landing sits outside the Ads Manager
 META["leadForms"] = ("glow", "vibeloop3", "normal", [])      # HGV2-13; no dependsOn, so nothing that is on today changes
 META["adworks.planner"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # L1044 Campaign Planner, OFF

@@ -63,7 +63,7 @@ export function Business({ navigation }: any) {
       <Field label={$t("app.screens.Business.website_optional", "Website (optional)")} value={f.website} onChangeText={v => setF({ ...f, website: v.trim() })} autoCapitalize="none" />
       <Field label={$t("app.screens.Business.gstin_tax_id_optional", "GSTIN / tax id (optional)")} value={f.taxId} onChangeText={v => setF({ ...f, taxId: v.toUpperCase() })} autoCapitalize="characters" maxLength={40} />
       <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.category", "CATEGORY")}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{CATS.map(c => <Chip key={c} label={c} active={f.category === c} onPress={() => setF({ ...f, category: c })} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{CATS.map(c => <Chip key={c} label={c[0].toUpperCase() + c.slice(1)} active={f.category === c} onPress={() => setF({ ...f, category: c })} />)}</View>
       <Btn title={busy ? 'Creating…' : 'Create business'} icon="check" disabled={busy || f.businessName.trim().length < 2 || !f.email.includes('@')} onPress={create} />
     </Screen>{toast}</View>);
   const a = acc.d; const cs: any[] = list.d?.campaigns ?? list.d ?? [];

@@ -27,6 +27,8 @@ export const skyHero = (colors: [string, string]): [string, string] => skyGrad ?
 /** Screens with a hard-coded green or teal call this: while Skyline is on it gives the module's blue (owner: no green anywhere); OFF = the colour as it was. */
 export const noGreen = (hex: string) => skyGreen?.solid ?? hex;
 /** The same for a soft green fill. */
+/** Letter avatars: a green hue (70 to 170) moves to the blue-violet side while Skyline is on; other hues stay. */
+export const skyHue = (h: number) => { const x = ((h % 360) + 360) % 360; return skyGreen && x >= 70 && x <= 170 ? x + 140 : h; };
 export const noGreenSoft = (hex: string) => skyGreen?.soft ?? hex;
 
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {

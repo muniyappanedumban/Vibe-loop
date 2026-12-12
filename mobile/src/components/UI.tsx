@@ -1,5 +1,6 @@
 import { picture } from '../lib/picture';
 import { useSkyline } from '../theme/skylineHooks';
+import { skyHue } from '../theme/skylineTheme';
 import { SkyGlassGround } from './SkyGlassGround';
 import { inkOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
@@ -51,7 +52,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   } : undefined;
   const sh = useScrollHost(extra);
   const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, sky ? { width: '100%', maxWidth: 720, alignSelf: 'center' } : null, style]}>{children}</View>;   /* R190: Skyline pages keep a readable width on tablets */
+  const inner = <View ref={sh.inner} collapsable={false} style={[sky && { width: '100%', maxWidth: 640, alignSelf: 'center' }, { paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, sky ? { width: '100%', maxWidth: 720, alignSelf: 'center' } : null, style]}>{children}</View>;   /* R190: Skyline pages keep a readable width on tablets */
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
@@ -66,6 +67,19 @@ export function Header({ title, sub, right, back = true }: { title: string; sub?
   const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
   const hl = headerLook(design(), isDark());   // R110 (vibeloop4): Saffron / Clean / Midnight titles; null = as before
   const center = hl?.align ? hl.align === 'center' : hv === 'centered' || !(back && nav.canGoBack());
+  const sky = useSkyline('glow');
+  // R190 full rebuild: the preview's header. Title on the left in the heading face, a round quiet back button, the note under it.
+  if (sky) return (
+    <View style={[st.header, { gap: sky.space.md, marginBottom: sky.space.l, minHeight: 48 }]}>
+      {back && nav.canGoBack() ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.components.UI.back", "Back")} hitSlop={4}
+        style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><Icon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]}>{lexText(sub)}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
   return (
     <View style={st.header}>
       {back && nav.canGoBack() ? <IconBtn name="back" onPress={() => nav.goBack()} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
@@ -91,22 +105,33 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
 /** holds: the card has its own buttons inside (lib/holds.ts). */
 export function Card({ children, style, dark, onPress, holds }: { holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; dark?: boolean; onPress?: () => void }) {
   const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1 } : null;   // R190 glass: a frosted card
-  const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, frost, style];   // R108: the design's card shape
+  const shape = sky ? { ...(dark ? null : { backgroundColor: sky.c.surface, borderColor: sky.c.line }), borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild: the preview's card (solid modes; glass frosts over it)
+  const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, shape, frost, style];   // R108: the design's card shape
   return onPress ? <PressScale {...(holds ? HOLDS : null)} onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
-  const h = small ? 42 : 54; const k = ctl();
-  const fg = kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
+  const sky = useSkyline('glow');
+  const h = sky ? (small ? 40 : 50) : small ? 42 : 54; const k = ctl();
+  const fg = sky ? (kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : '#fff') : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>}
+      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? 1 : undefined} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1 }}><Lx s={title} /></Text>}
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
+  // R190 full rebuild: pills. Main = the brand gradient with its glow; ghost = outline; ink = quiet accent fill; lime = accent 2; danger = red.
+  if (sky) {
+    const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'lime' ? sky.c.accent2 : kind === 'danger' ? sky.c.danger : undefined;
+    return (
+      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: sky.radius.pill, opacity: disabled ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
+        {kind === 'prism' ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.pill }}>{content}</LinearGradient> : content}
+      </PressScale>
+    );
+  }
   return (
     <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
@@ -117,7 +142,14 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
 /** R187 §27: a chip is 40 tall, so 2 more above and below makes a 44pt touch target; a long (Indic) label stays on one line inside it. */
 const CHIP_SLOP = { top: 2, bottom: 2 };
 export function Chip({ label, active, onPress, color = C.violet, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
-  const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink);
+  const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink); const sky = useSkyline('glow');
+  // R190 full rebuild: quiet filled pills; the chosen one takes the accent.
+  if (sky) return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={[st.chip, { borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }]}>
+      {icon ? <Icon name={icon} size={14} color={active ? sky.c.onAccent : sky.c.inkSoft} /> : null}
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? sky.c.onAccent : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={label} /></Text>
+    </Pressable>
+  );
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={[st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink })]}>
       {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
@@ -182,7 +214,7 @@ export function Avatar({ name, hue = 260, size = 36, ring, uri, radius }: { name
   if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
   return (
     <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}>
-      <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
+      <LinearGradient colors={[hsl(skyHue(hue), 45, 62), hsl(skyHue(hue + 30), 40, 46)]} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
         <Text aria-hidden style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{name.slice(0, 1)}</Text>
       </LinearGradient>
     </View>
@@ -207,6 +239,17 @@ export function Thumb({ hue, w = 120, h = 180, label, children, radius = R.md }:
 }
 
 export function Section({ title, action, onAction, children }: { title: string; action?: string; onAction?: () => void; children: React.ReactNode }) {
+  const sky = useSkyline('glow');
+  // R190 full rebuild: section title in the heading face, its action as an accent link on the same baseline.
+  if (sky) return (
+    <View style={{ marginTop: sky.space.xxl }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: sky.space.md, marginBottom: sky.space.md }}>
+        <Text style={[sky.type.h3, { flex: 1, color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }]}>{typeof title === "string" ? lexText(title) : title}</Text>
+        {action ? <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10}><Text style={[sky.type.label, { color: sky.c.accent, fontWeight: '700', fontFamily: sky.font.body }]}>{action}</Text></Pressable> : null}
+      </View>
+      {children}
+    </View>
+  );
   return (
     <View style={{ marginTop: S.xl }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}>
@@ -223,6 +266,13 @@ export function Bar({ pct, color = C.violet, h = 8, bg = C.line }: { pct: number
 }
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const sky = useSkyline('glow');
+  // R190 full rebuild: the preview's switch: accent track when on, a soft track when off.
+  if (sky) return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { buzz(); onChange(!value); }} hitSlop={8} style={{ width: 48, height: 28, borderRadius: sky.radius.pill, padding: sky.space.xxs, backgroundColor: value ? sky.c.accent : sky.c.line, justifyContent: 'center' }}>
+      <View style={{ width: 22, height: 22, borderRadius: sky.radius.pill, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} />
+    </Pressable>
+  );
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { buzz(); onChange(!value); }} hitSlop={8} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: value ? C.violet : C.line, justifyContent: 'center' }}>
       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }], shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }} />
@@ -232,11 +282,23 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 
 /** A switch with its words on the screen. Toggle alone has them for screen readers only: use it where a Row beside it says what it is. */
 export function ToggleRow({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const sky = useSkyline('glow');
+  if (sky) return <View style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 48 }}>
+    <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={[sky.type.body, { color: sky.c.ink, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{label}</Text></Pressable><Toggle value={value} onChange={onChange} label={label} /></View>;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44, marginVertical: 2 }}>
     <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontWeight: '600' }}>{label}</Text></Pressable><Toggle value={value} onChange={onChange} label={label} /></View>;
 }
 
 export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean; labelStyle?: TextStyle }) {      // labelPlain/labelStyle: a screen's own label (R190 Skyline); none = today
+  const sky = useSkyline('glow'); const [focus, setFocus] = React.useState(false);
+  // R190 full rebuild: a sentence-case label above a soft filled box; the border takes the accent while typing.
+  if (sky) return (
+    <View style={{ marginBottom: sky.space.md }}>
+      {p.label ? <Text style={[sky.type.label, { color: sky.c.inkSoft, marginBottom: sky.space.s, fontFamily: sky.font.body, textAlign: 'left' }, p.labelStyle]}>{p.label}</Text> : null}
+      <TextInput placeholderTextColor={sky.c.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...p} onFocus={e => { setFocus(true); p.onFocus?.(e); }} onBlur={e => { setFocus(false); p.onBlur?.(e); }}
+        style={[st.input, { height: tall(50), borderRadius: sky.radius.input, backgroundColor: sky.c.surface2, borderColor: focus ? sky.c.accent : sky.c.line, color: sky.c.ink, fontWeight: '500', fontFamily: sky.font.body }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
+    </View>
+  );
   return (
     <View style={{ marginBottom: S.md }}>
       {p.label ? <Text style={[T.tiny, { marginBottom: 6 }, p.labelStyle]}>{p.labelPlain ? p.label : p.label.toUpperCase()}</Text> : null}
@@ -246,10 +308,24 @@ export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean
 }
 
 export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { icon?: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
+  const sky = useSkyline('glow'); const skyTitle = useLexTitle(title);
+  // R190 full rebuild: a list line. Soft square icon tile, title and note on the left edge, the control or chevron centred on the right.
+  if (sky) {
+    const line = (<>
+      {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><Icon name={icon} size={19} color={tint} /></View> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyTitle}</Text>
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}
+      </View>
+      {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
+    </>);
+    const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: sky.space.md, minHeight: 56, paddingVertical: sky.space.sm };
+    return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={sub ? `${skyTitle}, ${lexText(sub)}` : skyTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
+  }
   const inner = (<>
       {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
       <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '700', fontSize: 15, color: C.ink }}>{useLexTitle(title)}</Text>
+        <Text style={{ fontWeight: '700', fontSize: 15, color: C.ink }}>{skyTitle}</Text>
         {sub ? <Text style={[T.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={C.inkSoft} /> : null)}
@@ -292,6 +368,17 @@ export function LoadState({ loading, err, onRetry, empty, offline, mark }: { loa
 
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */
 export function Segmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
+  const sky = useSkyline('glow');
+  // R190 full rebuild: a quiet pill track; the chosen tab is the brand gradient.
+  if (sky) return (
+    <View style={[seg.track, { borderRadius: sky.radius.pill, backgroundColor: sky.c.surface2, borderWidth: 0, padding: sky.space.xs }, style]} accessibilityRole="tablist">
+      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ flex: 1, minHeight: 40, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
+          {on ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</LinearGradient>
+            : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</View>}
+        </Pressable>); })}
+    </View>
+  );
   return (
     <View style={[seg.track, ctl() && { borderRadius: ctl()!.r }, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; return (
@@ -306,13 +393,14 @@ export function Choices<K extends string>({ options, value, onChange }: { option
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => <Chip key={o.key} label={o.label} active={o.key === value} onPress={() => onChange(o.key)} />)}</View>;
 }
 /** v6 stat strip: one white card, values split by hairlines (Today's earnings · Trips · …). `money` values render green. */
-export function StatStrip({ items, style, motionKey }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string }) {
+export function StatStrip({ items, style, motionKey, wrap }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string; wrap?: boolean }) {
+  // wrap: a label may take two lines instead of being cut (narrow phones; adjustsFontSizeToFit does nothing on web)
   // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
   return (
     <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
-          <Text style={seg.statL} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{lexText(it.label)}</Text>
+          <Text style={seg.statL} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
             ? (motionKey ? <CountText motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
               : <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)

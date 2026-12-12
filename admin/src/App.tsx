@@ -5,7 +5,6 @@ import { Fragment, createContext, useContext, useEffect, useMemo, useState } fro
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
-import { AppDesigns } from './pages/AppDesigns';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { AppFamily } from './pages/AppFamily';
@@ -199,7 +198,6 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['staffaccess', 'Staff Access Limits'],
   ['navigation', 'Nav Builder'],
   ['blueprint', 'Blueprint'],
-  ['themes', 'Theme Studio'],
   ['appearance', 'Appearance'],
   ['presets', 'Filter Presets'],
   ['catalog10k', 'Feature Catalogue (10k)'],
@@ -385,7 +383,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   staffaccess: 'security.read',
   blueprint: 'config.read',
   navigation: 'config.read',
-  themes: 'config.read',
   appearance: 'config.read',
   presets: 'config.read',
   userapp: 'config.read',
@@ -513,7 +510,7 @@ type Route = { slug: Slug; sub: string; q: string };
 function parseHash(): Route {
   const raw = location.hash.replace(/^#\/?/, '');
   const [path, qs = ''] = raw.split('?');
-  const [h, sub = ''] = path.split('/');
+  const [h0, sub = ''] = path.split('/'); const h = h0 === 'themes' ? 'appearance' : h0;   // Skyline ON (owner 12 Dec): Theme Studio is gone; an old link opens Appearance
   const slug = (PAGES.some(p => p[0] === h) && !HIDDEN_PAGES.includes(h) ? h : 'dashboard') as Slug;
   return { slug, sub, q: new URLSearchParams(qs).get('q') ?? '' };
 }
@@ -1454,9 +1451,6 @@ CFG_DEFAULTS.theme = {
   social: { preset: 'studio', primary: '#5B4CF5', secondary: '#7C6CFF', tertiary: '#A99BFF', accent: '#D4FF3F', bg: '#F5F5F7', surface: '#FFFFFF', ink: '#0A0A0F', navStyle: 'pill', radius: 'soft', density: 'comfy' },
   chat: { preset: 'mono', primary: '#0D9488', secondary: '#0EA5A0', accent: '#FF6B4A', bg: '#F3F6F6', surface: '#FFFFFF', ink: '#0B1416', navStyle: 'dock', radius: 'soft', density: 'comfy' },
 };
-const lum = (h: string) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-const contrastRatio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-const HEX = /^#[0-9A-Fa-f]{6}$/;
 const LIMIT_DESC: Record<string, string> = { maxAccounts: 'Accounts per email', maxGroupSize: 'Members per group chat', statusHours: 'Vibe lifetime (hours)', editWindowMin: 'Message edit window (min)', undoWindowMin: 'Unsend window (min)', nearbyMaxKm: 'Nearby max radius (km, ≤25)', orbitTtl1Min: 'Orbit timer option 1 (min, 0 = off)', orbitTtl2Min: 'Orbit timer option 2 (min, 0 = off)', orbitTtl3Min: 'Orbit timer option 3 (min, ≤1440)', orbitMaxViewers: 'Orbit friends per share', platformFee: 'Platform fee (fraction, 0.08 = 8%)' };
 const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', ur: 'Urdu', es: 'Spanish', fr: 'French' };
 
@@ -1628,66 +1622,7 @@ function TabBar({ items }: { items: J[] }) {
   return <div className="tabbar">{on.length ? on.map((it, i) => <div key={it.key} className={i === 0 ? 'on' : ''}><Icon name={'t-' + it.icon} size={18} /><span>{it.label}</span></div>) : <span className="small">No tabs</span>}</div>;
 }
 
-function ThemesPage() {
-  const e = useLayerEditor();
-  const pr = useApi<Record<string, Preset[]>>('/admin/theme/presets');
-  return <Gate rs={[...e.rs, pr]}>{() => <>
-    <LayerBar e={e} note={e.isLang ? 'Language layers cannot change the theme — pick base, a country, zone or slab.' : 'Picking a preset saves the preset name; colour and style edits are saved on top of it. Contrast (ink on bg) must be at least 4.5:1.'} />
-    <AppDesigns e={e} />
-    <div className="grid g2">{MODS.map(m => <ThemeModule key={m} e={e} mod={m} presets={pr.data![m]} />)}</div>
-  </>}</Gate>;
-}
 
-function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; presets: Preset[] }) {
-  const own: ThemeMod | undefined = e.draft.theme?.[mod];
-  const base: ThemeMod = (e.inherited.theme ?? CFG_DEFAULTS.theme)[mod];
-  const pv = (k?: string) => presets.find(p => p.key === k);
-  const eff: ThemeMod = { ...base, ...(own?.preset ? pv(own.preset) : {}), ...(own ?? {}) };
-  const set = (k: string, v: string) => e.upd(d => { d.theme ??= {}; d.theme[mod] = { ...(d.theme[mod] ?? {}), [k]: v }; });
-  const pick = (k: string) => e.upd(d => { d.theme ??= {}; d.theme[mod] = { preset: k }; });
-  const reset = () => e.upd(d => { d.theme ??= {}; d.theme[mod] = { preset: eff.preset }; });
-  const ratio = HEX.test(eff.ink) && HEX.test(eff.bg) ? contrastRatio(eff.ink, eff.bg) : 0;
-  const dis = e.isLang;
-  return <Card title={`${cap(mod)} theme`} className="thememod" extra={<div className="row"><Src set={!!own} /><button className="btn sm ghost" disabled={dis} onClick={reset}>Reset to preset</button>
-    {own && <button className="linkbtn small" disabled={dis} onClick={() => e.upd(d => { delete d.theme[mod]; if (!Object.keys(d.theme).length) delete d.theme; })}>clear</button>}</div>}>
-    <span className="lbl">Preset</span>
-    <div className="presets">{presets.map(p => <button key={p.key} disabled={dis} data-preset={`${mod}-${p.key}`} className={'preset' + (eff.preset === p.key ? ' on' : '')} onClick={() => pick(p.key)}>
-      <span className="sw">{THEME_COLORS[mod].filter(k => p[k] && k !== 'surface').map(k => <i key={k} style={{ background: p[k] }} />)}</span>
-      <b>{cap(p.key)}</b><small>{p.navStyle} · {p.radius}{p.default ? ' · default' : ''}</small></button>)}</div>
-    <div className="themebody">
-      <div className="grow">
-        <span className="lbl">Colours</span>
-        <div className="colors">{THEME_COLORS[mod].map(k => { const v = eff[k] ?? ''; const ok = HEX.test(v); return <label key={k} className={'colorrow' + (ok ? '' : ' bad')}>
-          <input type="color" disabled={dis} aria-label={`${mod} ${k} picker`} value={ok ? v.toLowerCase() : '#000000'} onChange={ev => set(k, ev.target.value.toUpperCase())} />
-          <span>{k}</span><input className="hex mono" disabled={dis} aria-label={`${mod} ${k} hex`} data-hex={`${mod}-${k}`} value={v} maxLength={7} onChange={ev => set(k, ev.target.value)} /></label>; })}</div>
-        <div className={'contrast ' + (ratio >= 4.5 ? 'ok' : 'low')}>Text contrast ink on bg: <b>{ratio ? ratio.toFixed(2) : '—'}:1</b> {ratio >= 4.5 ? '· passes WCAG AA' : '· below 4.5:1 — the server will reject this'}</div>
-        <div className="selects">
-          {([['navStyle', mod === 'social' ? ['pill', 'dock'] : ['dock', 'pill']], ['radius', ['sharp', 'soft', 'round']], ['density', ['compact', 'comfy']]] as [string, string[]][]).map(([k, opts]) =>
-            <label key={k}><span className="small muted">{k}</span><select disabled={dis} aria-label={`${mod} ${k}`} value={eff[k]} onChange={ev => set(k, ev.target.value)}>{opts.map(o => <option key={o}>{o}</option>)}</select></label>)}
-        </div>
-      </div>
-      <ThemePhone t={eff} mod={mod} nav={e.eff.nav[mod]} />
-    </div>
-  </Card>;
-}
-const RADII: Record<string, number> = { sharp: 4, soft: 10, round: 18 };
-function ThemePhone({ t, mod, nav }: { t: ThemeMod; mod: string; nav: J[] }) {
-  const ok = (k: string, fb: string) => HEX.test(t[k] ?? '') ? t[k] : fb;
-  const r = RADII[t.radius] ?? 10; const gap = t.density === 'compact' ? 6 : 10;
-  const items = nav.filter(x => x.enabled !== false).slice(0, 5);
-  const grad = `linear-gradient(120deg, ${ok('primary', '#888888')}, ${ok('secondary', '#888888')})`;
-  return <div className="tphone"><div className="tphone-scr" style={{ background: ok('bg', '#ffffff'), color: ok('ink', '#000000'), gap }}>
-    <div className="tp-head"><b>{mod === 'social' ? 'VibeLoop' : 'Chats'}</b><i style={{ background: ok('accent', '#888888') }} /></div>
-    {[0, 1].map(i => <div key={i} className="tp-card" style={{ background: ok('surface', '#ffffff'), borderRadius: r, padding: gap }}>
-      <span className="av" style={{ background: i ? ok(mod === 'social' ? 'tertiary' : 'accent', '#888888') : grad }} />
-      <div><b>{mod === 'social' ? ['A Loop', 'A Drop'][i] : ['A group', 'Name'][i]}</b><small style={{ opacity: .65 }}>{mod === 'social' ? 'Reactions' : 'A message'}</small></div></div>)}
-    <button className="tp-btn" style={{ background: grad, borderRadius: r }}>{mod === 'social' ? 'Create' : 'New chat'}</button>
-    <div className={'tp-nav ' + t.navStyle} style={{ background: t.navStyle === 'pill' ? ok('ink', '#000000') : ok('surface', '#ffffff'), borderRadius: t.navStyle === 'pill' ? 999 : 0 }}>
-      {items.map((it, i) => <span key={it.key} className={i === 0 ? 'on' : ''} style={i === 0 ? (t.navStyle === 'pill' ? { background: grad, color: '#fff' } : { color: ok('primary', '#000000') }) : { color: t.navStyle === 'pill' ? 'rgba(255,255,255,.6)' : ok('ink', '#000000'), opacity: t.navStyle === 'pill' ? 1 : .55 }}>
-        <Icon name={'t-' + it.icon} size={15} />{t.navStyle === 'dock' && <em>{it.label}</em>}</span>)}
-    </div>
-  </div></div>;
-}
 
 function ScreensPage() {
   const e = useLayerEditor();
@@ -1863,7 +1798,7 @@ function PreviewPage() {
           {c.theme && <Card title="Theme" extra={<Pill tone="gray">hash {c.theme.hash}</Pill>}>{MODS.map(m => <div key={m} className="pvtheme">
             <span className="lbl">{cap(m)} · {c.theme[m].preset} · {c.theme[m].navStyle} · {c.theme[m].radius} · {c.theme[m].density}</span>
             <div className="chips">{THEME_COLORS[m].map(k => <span key={k} className="chip tsw"><i style={{ background: c.theme[m][k] }} />{k} <code>{c.theme[m][k]}</code></span>)}</div></div>)}
-            <a className="link small" href="#/themes">Edit themes →</a></Card>}
+            <a className="link small" href="#/appearance">Edit appearance →</a></Card>}
           <Card title="Limits & fees"><div className="kv">{limitRows({ ...c.limits, ...c.fees }).map(([k, v]) => <Fragment key={k}><span>{k}</span><b className="num">{v}</b></Fragment>)}</div>
             <p className="note">Language default <code>{c.languages.default}</code> · {Object.keys(c.languages.strings ?? {}).length} strings resolved.</p></Card>
         </div>
@@ -2965,7 +2900,7 @@ function useCfgSearch(t: string) {
   const g: [string, string, Row[]][] = [
     ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => mine.includes(x))) && has(title, HELP[k] ?? '', groupOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: `${groupOf(k)} · ${HELP[k] ?? ''}`, href: '#/' + k }))],
     ['Config layers', 'navigation', Object.keys(lr.data?.layers ?? {}).filter(k => has(k, Object.keys(lr.data!.layers[k]).join(' '))).map(k => ({ k, title: <code>{k}</code>, sub: Object.keys(lr.data!.layers[k]).join(', ') || 'empty', href: k.startsWith('lang:') ? '#/languages?lang=' + k.slice(5) : '#/navigation' + (k === 'base' ? '' : '?layer=' + k) }))],
-    ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'themes', title: 'Themes & design', sub: 'Social and Chat colours, presets, nav style, radius, density', href: '#/themes' }] : []),
+    ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'appearance', title: 'Themes & design', sub: 'Social and Chat colours, presets, nav style, radius, density', href: '#/themes' }] : []),
       ...Object.entries(tp.data ?? {}).flatMap(([m, ps]) => ps.filter(p => has(p.key, m + ' theme', p.primary)).map(p => ({ k: m + p.key, title: <span className="row"><span className="sw">{[p.primary, p.secondary, p.accent].map(x => <i key={x} style={{ background: x }} />)}</span>{cap(p.key)}</span>, sub: `${cap(m)} preset · ${p.navStyle} · ${p.primary}`, href: '#/themes' }))),
       ...Object.entries(lr.data?.layers ?? {}).filter(([, l]) => l.theme && has('theme')).map(([k, l]) => ({ k: 'tl' + k, title: <code>{k}</code>, sub: 'theme: ' + Object.entries(l.theme as Record<string, ThemeMod>).map(([m, v]) => `${m} ${v.preset ?? 'custom'}`).join(', '), href: '#/themes' + (k === 'base' ? '' : '?layer=' + k) }))]],
     ['User App Settings', 'userapp', has('user app', 'settings', 'defaults', 'limits', 'maintenance', 'sign-up', 'signup', 'min version', 'force update', 'otp', 'group size', 'file size', 'voice note', 'blink', 'privacy', 'edit window', 'unsend', 'reports', 'lenses', 'reactions', 'hashtags', 'mentions', 'read receipts', 'last seen', 'typing', 'fade', 'calls', 'mood') ? [{ k: 'userapp', title: 'User App Settings', sub: 'Glow, Hush & global defaults and limits per layer — limits.*, defaults.*, access.*', href: '#/userapp' }] : []],
@@ -3153,7 +3088,6 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   stickers: StickersPage,
   sections: SectionsPage,
   switches: AllSwitchesPage,
-  themes: ThemesPage,
   appearance: AppearancePage,
   trends: RegionalTrends,
   txmon: TxMonitor,
@@ -3191,9 +3125,9 @@ function Console() {
   const me = getUser();
   const mp = useApi<MyPerms>('/admin/me/permissions');
   const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
-  const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
   // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
+  const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];

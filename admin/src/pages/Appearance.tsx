@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { With } from './SmallCards';
 import { api, useApi } from '../api';
+import { LABELS as L, SKY, previewGround, type SkyMod, type SkyMode } from '../skylineAdmin';
 
 type Mode = 'light' | 'dark' | 'system' | 'schedule' | 'glass';
 type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
@@ -16,8 +17,6 @@ type Ap = { modes?: Partial<Record<'social' | 'chat', Mode[]>>; split?: boolean;
   amoled?: { enabled?: boolean }; schedule?: { from?: string; to?: string };
   colorStudio?: { enabled?: boolean }; sharedThemes?: { enabled?: boolean; maxPublished?: number }; skyline?: { legacyDesigns?: boolean } };
 const MODES: Mode[] = ['light', 'dark', 'system', 'schedule', 'glass'];
-// Skyline's own colours (mobile/src/theme/skyline.ts, the one token file): Glow and Hush accents, light and dark, for the preview swatches
-const SKY = { Glow: { light: ['#EAF2FF', '#2F6BFF', '#7C5CFF'], dark: ['#0C1638', '#6FA8FF', '#A58BFF'] }, Hush: { light: ['#EEEFFB', '#5A55E0', '#C04BD6'], dark: ['#0C0E24', '#9C99FF', '#E08BF0'] } } as const;
 const KINDS = ['plain', 'color', 'gradient', 'photo', 'personal', 'dark', 'filter'];
 const MOD = { social: 'Glow', chat: 'Hush' } as const;
 
@@ -55,16 +54,12 @@ export function AppearancePage() {
         <p className="muted small">Country / zone / tier layers override base. Language layers can't change appearance.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
-      <Card title="Skyline design">
-        <label><input type="checkbox" checked={sky === true} onChange={e => setSky(e.target.checked)} /> Skyline for everyone this layer covers</label>
+      <Card title={`${L.design} design`}>
+        <label><input type="checkbox" checked={sky === true} onChange={e => setSky(e.target.checked)} /> {L.design} for everyone this layer covers</label>
         <p className="muted small">Off by default. For one person or a group first, use Access grants (feature "skyline"); place rules and rollout work as for any switch.</p>
-        <label><input type="checkbox" checked={val('skyline')?.legacyDesigns !== false} onChange={e => setAp({ ...ap, skyline: { legacyDesigns: e.target.checked } })} /> Keep the older designs for people who have Skyline</label>
-        <p className="muted small">Leave on until Skyline is checked on phones. The "glass" mode below is sent only to people who have Skyline.</p>
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8 }}>
-          {(['Glow', 'Hush'] as const).flatMap(m => (['light', 'dark'] as const).map(md => (
-            <div key={m + md} title={`${m} ${md}`} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 8, width: 120, background: SKY[m][md][0] }}>
-              <div style={{ height: 26, borderRadius: 8, background: `linear-gradient(135deg, ${SKY[m][md][1]}, ${SKY[m][md][2]})` }} />
-              <div className="small" style={{ marginTop: 6, color: md === 'dark' ? '#fff' : '#0E1C44' }}>{m} · {md}</div></div>)))}
+        <p className="muted small">The {L.glass.toLowerCase()} mode below is sent only to people who have {L.design}. Previews below use the real {L.design} colours; a dimmed one is a mode people can't pick.</p>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+          {(['glow', 'hush'] as const).flatMap(m => (['light', 'dark', 'glass'] as const).map(md => <SkyPreview key={m + md} mod={m} mode={md} off={!(val('modes')?.[m === 'glow' ? 'social' : 'chat'] ?? MODES).includes(md)} />))}
         </div>
       </Card>
       <Card title="Motion">
@@ -116,5 +111,20 @@ function ReportedThemes() {
         </tbody></table>)}
       <p className="muted small">Each report is also a Speak Up ticket (target: theme). Hide/unhide is audited.</p>
     </Card>
+  );
+}
+
+/** A live preview with the real Skyline tokens: a card, a line of text, a button and a link, in one module and mode. */
+function SkyPreview({ mod, mode, off }: { mod: SkyMod; mode: SkyMode; off: boolean }) {
+  const t = SKY[mod][mode];
+  return (
+    <div title={`${L[mod]} · ${L[mode]}${off ? ' (off: people can\'t pick it)' : ''}`} style={{ opacity: off ? 0.45 : 1, width: 168, borderRadius: 14, padding: 10, background: previewGround(mod, mode), border: '1px solid var(--line)' }}>
+      <div style={{ background: t.surface, border: `1px solid ${t.line}`, borderRadius: 12, padding: 10, backdropFilter: mode === 'glass' ? 'blur(20px)' : undefined }}>
+        <div style={{ color: t.ink, fontWeight: 800, fontSize: 13 }}>{L[mod]} · {L[mode]}{off ? ' · off' : ''}</div>
+        <div style={{ color: t.inkSoft, fontSize: 11, margin: '4px 0 8px' }}>{mod === 'hush' ? 'Ananya sent you a message' : 'Ananya posted a new Glow'}</div>
+        <div style={{ borderRadius: 999, padding: '5px 0', textAlign: 'center', fontSize: 11, fontWeight: 700, color: mode === 'light' ? '#FFFFFF' : SKY[mod].dark.bg, background: `linear-gradient(135deg, ${t.grad[0]}, ${t.grad[1]})` }}>Follow</div>
+        <div style={{ color: t.accent, fontSize: 11, marginTop: 6, fontWeight: 600 }}>See profile</div>
+      </div>
+    </div>
   );
 }

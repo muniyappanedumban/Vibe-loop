@@ -4,7 +4,8 @@ import './src/lib/installRandom';   // first: encryption, vault and backup need 
 import './src/lib/crash';   // ENT-2: report uncaught errors to /client-errors
 import { loadAppliedTheme, applyTheme } from './src/theme/applyTheme';
 import { loadSkyline, skylineTheme, skylineSoftInk } from './src/theme/skylineTheme';
-import { C } from './src/theme/tokens';
+import { SKY_TYPE, skylineType } from './src/theme/skyline';
+import { C, T } from './src/theme/tokens';
 import { CC } from './src/chat/theme';
 import { dressed, loadDesign } from './src/theme/designs';
 import { loadAppearance, applyAppearance, loadA11y, applyA11y, loadFont, isDark } from './src/theme/appearance';
@@ -16,7 +17,7 @@ const ADS = process.env.EXPO_PUBLIC_APP_VARIANT === 'ads';
 function Boot() {
   const [App, setApp] = useState<React.ComponentType | null>(null);
   useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y(), loadDesign(), loadFont(), loadSkyline()]).then(([t, m, a, , , sky]) => {
-    if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); }   // R190 Skyline (switch ON): its colours for every screen
+    if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); skylineType(T, SKY_TYPE as any); }   // R190 Skyline (switch ON): its colours for every screen
     else { applyTheme(dressed(t)); applyAppearance(m); }
     applyA11y(a); setApp(() => (ADS ? require('./src/ads/AdsRoot') : require('./App')).default);
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
