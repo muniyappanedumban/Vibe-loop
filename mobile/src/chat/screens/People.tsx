@@ -210,6 +210,12 @@ export function StatusCompose({ navigation }: any) {
     </CScreen>{toast}</View>
   );
 }
+/** L196 paid Hood: a 402 names the owner's tier; open the owner's profile, where the tier is joined (and paid, on the server). */
+export const paidHood = (e: any, navigation: any, show: (m: string, err?: boolean) => void) => {
+  const d = e?.status === 402 ? e?.body?.detail : null; show(e.message, true);
+  if (d?.creatorId) navigation.navigate('CreatorProfile', { id: d.creatorId });
+};
+
 export function Towns({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
   const st = useChat(); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
@@ -241,10 +247,10 @@ export function Towns({ navigation }: any) {
           </View>
           {t.rules && rulesFor === t.id ? <Mo motionKey="glow.r72_squad_moods_hoods_town_card_unfold" now><View style={{ marginTop: 10, padding: S.md, borderRadius: 14, backgroundColor: CC.bg }}>
             <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.People.hood_rules", "HOOD RULES")}</Text><Text style={{ color: CC.ink, lineHeight: 20 }}>{t.rules}</Text>
-            <CBtn small title={t.approval ? 'I accept · request to join' : 'I accept · join'} style={{ marginTop: 10 }} onPress={() => { setRulesFor(null); chat.joinTown(t.id, code[t.id], true).then((r: any) => { show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`); if (!r?.requested) setJoinN(n => n + 1); }).catch(e => show(e.message, true)); }} />
+            <CBtn small title={t.approval ? 'I accept · request to join' : 'I accept · join'} style={{ marginTop: 10 }} onPress={() => { setRulesFor(null); chat.joinTown(t.id, code[t.id], true).then((r: any) => { show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`); if (!r?.requested) setJoinN(n => n + 1); }).catch(e => paidHood(e, navigation, show)); }} />
           </View></Mo> : null}
           {t.requested ? <Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.People.request_sent_waiting_for_a_moderator", "Request sent · waiting for a moderator")}</Text>
-          : t.open ? <CBtn small title={t.approval ? 'Request to join' : 'Join'} icon="plus" style={{ marginTop: 10 }} onPress={() => t.rules ? setRulesFor(t.id) : chat.joinTown(t.id).then((r: any) => { show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`); if (!r?.requested) setJoinN(n => n + 1); }).catch(e => show(e.message, true))} />
+          : t.open ? <CBtn small title={t.approval ? 'Request to join' : 'Join'} icon="plus" style={{ marginTop: 10 }} onPress={() => t.rules ? setRulesFor(t.id) : chat.joinTown(t.id).then((r: any) => { show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`); if (!r?.requested) setJoinN(n => n + 1); }).catch(e => paidHood(e, navigation, show))} />
             : <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.invite_code", "Invite code")} value={code[t.id] ?? ''} onChangeText={v => setCode({ ...code, [t.id]: v })} autoCapitalize="characters" /></View><CBtn small title={$t("app.chat.screens.People.join", "Join")} onPress={() => chat.joinTown(t.id, code[t.id]).then(() => { show('Joined'); setJoinN(n => n + 1); }).catch(e => show(e.message, true))} style={{ height: 50 }} /></View>}
         </CCard>))}
     </CScreen>{toast}</View>
@@ -303,6 +309,7 @@ export function TownRoom({ route, navigation }: any) {
         <CCard style={{ marginTop: 14 }}>
           <Text style={ct.h3}>{$t("app.chat.screens.People.hood_guard_admin_tools", "Hood Guard · admin tools")}</Text>
           {watchOn ? <HoodRules tid={id} t={t} show={show} /> : null}
+          {t.role === 'owner' ? <HoodPaid tid={id} show={show} /> : null}
           {require('../../lib/config').feature('regionalCommunities') ? <CRow icon="pin" title={$t("app.chat.screens.People.hood_region", "Hood region")} sub={$t("app.chat.screens.People.tag_a_state_so_people_nearby_can_find_th", "Tag a state so people nearby can find this Hood")} right={<CBtn small kind="ghost" title={$t("app.chat.screens.People.set", "Set")} onPress={() => navigation.navigate('RegionalHoods', { townId: id })} />} /> : null}
           <CRow icon="link" title={t.invite ? `Invite code: ${t.invite}` : 'No invite code yet'} sub={$t("app.chat.screens.People.rotating_revokes_the_old_code", "Rotating revokes the old code")} right={<CBtn small kind="ghost" title={t.invite ? 'Rotate' : 'Create'} onPress={() => chat.townInvite(id).then(() => show('Invite code updated')).catch(e => show(e.message, true))} />} />
           {t.invite ? <CBtn small kind="ghost" title={$t("app.chat.screens.People.end_code", "End this code")} onPress={endCode} /> : null}
@@ -325,6 +332,21 @@ function HoodRules({ tid, t, show }: { tid: string; t: Town; show: (m: string, e
     <CBtn small kind="ink" title={$t("app.chat.screens.People.save_rules", "Save rules")} onPress={() => save({ rules })} />
     <View style={{ height: S.md }} /><CInput label={$t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} maxLength={60} /><CInput label={$t("app.chat.screens.People.hood_about", "About")} value={about} onChangeText={setAbout} multiline maxLength={500} />
     <CBtn small kind="ink" title={$t("app.chat.screens.People.save_name", "Save name and about")} onPress={() => save({ name, about })} />
+  </View>);
+}
+/** L196 paid Hood (features.paidHoods; the server says on/off): the owner picks one of their own tiers, or Free. Prices are the tier's, inside the admin's limits. */
+function HoodPaid({ tid, show }: { tid: string; show: (m: string, err?: boolean) => void }) {
+  const [st, setSt] = useState<any>(null); const [tiers, setTiers] = useState<any[]>([]);
+  useEffect(() => { call<any>('GET', `/towns/${tid}/paid`).then(r => { setSt(r); if (r?.on) call<any[]>('GET', '/me/earn/tiers').then(x => setTiers((x ?? []).filter(y => y.active))).catch(() => {}); }).catch(() => {}); }, [tid]);
+  if (!st?.on) return null;
+  const pick = (tierId: string | null) => call<any>('PUT', `/towns/${tid}/paid`, { tierId }).then(r => { setSt(r); show(tierId ? $t('app.chat.People.paid_set', 'Only members of this tier can join now') : $t('app.chat.People.paid_free', 'Anyone can join again')); }).catch(e => show(e.message, true));
+  return (<View style={{ marginVertical: S.sm }}>
+    <Text style={[ct.h3, { marginBottom: 4 }]}>{$t('app.chat.People.paid_title', 'Who can join')}</Text>
+    <Text style={[ct.small, { marginBottom: 8 }]}>{tiers.length ? $t('app.chat.People.paid_sub', 'Tie this Hood to one of your memberships. People who are already in stay.') : $t('app.chat.People.paid_none', 'Open a membership tier in Earn to make this Hood members-only.')}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <CChip label={$t('app.chat.People.paid_anyone', 'Anyone')} active={!st.tier} onPress={() => pick(null)} />
+      {tiers.map(x => <CChip key={x.id} label={`${x.name} · ₹${(x.price / 100).toLocaleString('en-IN')}`} active={st.tier?.id === x.id} onPress={() => pick(x.id)} />)}
+    </View>
   </View>);
 }
 /** Hood Watch: pending join requests, approve / reject (moderators and up). */

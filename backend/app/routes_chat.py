@@ -1355,6 +1355,7 @@ def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), d
     if not t or t.suspended: raise HTTPException(404, "Town not found")
     if membership(db, t, u): raise HTTPException(409, "Already a member")
     if db.get(M.TownBan, (t.id, u.id)): raise HTTPException(403, "You've been removed from this Hood by its moderators")
+    from .paid_hoods import join_gate; join_gate(db, t, u)   # L196 paid Hood (features.paidHoods OFF)
     if b and b.code: _code_try(u)      # counted before it is compared: after 20 tries the right code waits too
     invited = _code_ok(t, b and b.code)
     if not t.open and not invited: raise HTTPException(403, "This town needs a valid invite code")

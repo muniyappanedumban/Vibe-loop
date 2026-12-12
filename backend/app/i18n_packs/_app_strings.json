@@ -7385,5 +7385,11 @@
   "app.screens.QrPairApprove.deny": "Deny",
   "app.screens.QrPairApprove.approve": "Approve",
   "app.screens.Studio.reel_suggest": "Suggest hashtags and captions",
-  "app.screens.Studio.face_nudge": "{n} people in this photo. Tag them?"
+  "app.screens.Studio.face_nudge": "{n} people in this photo. Tag them?",
+  "app.chat.People.paid_set": "Only members of this tier can join now",
+  "app.chat.People.paid_free": "Anyone can join again",
+  "app.chat.People.paid_title": "Who can join",
+  "app.chat.People.paid_sub": "Tie this Hood to one of your memberships. People who are already in stay.",
+  "app.chat.People.paid_none": "Open a membership tier in Earn to make this Hood members-only.",
+  "app.chat.People.paid_anyone": "Anyone"
 }
