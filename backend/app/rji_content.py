@@ -16,13 +16,13 @@ ADS       GET /rji/ads/overview: the person's campaigns (routes_advertisers.my_a
           edits a draft's budget only, through edit_campaign. Budget alerts: a task action "adsAlert" (rji_auto) notifies at 80 % and 100 % spent."""
 import logging, re
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
-from .ratelimit import client_ip, write_limit
+from .ratelimit import write_limit
 from .rji_lang import LANGS, base, detect, inr
 from .security import audit, current_user
 
@@ -200,7 +200,6 @@ def ads_budget(cid: str, b: BudgetIn, u: M.User = Depends(current_user), db: Ses
     from .rji_ai import gate
     gate(db, u, "adSpend", confirm=b.confirm)
     if _ads_access(db, u, "owner")[0] is None: raise HTTPException(404, "No business account")   # budget changes are owner/admin only
-    from . import models_ads as A
     from .routes_advertisers import CampaignIn, edit_campaign, owned_campaign
     _, c = owned_campaign(db, u, cid)
     if c.status not in ("draft", "changes"): raise HTTPException(409, "Only a draft's budget can be changed here. For a running campaign use Ads Manager.")

@@ -10,7 +10,6 @@ POST /rji/voice/say {text, lang}: speak a text (voice notes, read aloud) the sam
 Admin: GET/PUT /admin/rji/voice {maxClipSec, languages (which of rji_lang.LANGS are offered), deviceSpeech, disclosure}. The disclosure
 (rji_lang.DISCLOSURE) opens every call or chat RJI AI has with somebody else; it cannot be turned off (owner rule), only its wording seen."""
 import os, secrets, subprocess
-from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session

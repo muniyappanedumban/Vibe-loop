@@ -9,7 +9,6 @@ There is no "AI phone line": VibeLoop has no telephony; support calls happen ins
   POST /rji/support/ask {question, lang?, module?, voice?}        · POST /rji/support/voice {url, module?}
   POST /rji/support/ticket {module, category, subject, details}  (gate "support"; the same ticket a person files)
   GET  /rji/support/capabilities · admin GET/PUT /admin/rji/support {autoTicket, greeting, escalateWords}"""
-import re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -18,7 +17,7 @@ from . import models as M
 from .db import get_db
 from .kvutil import kv_lock
 from .perms import perm
-from .ratelimit import client_ip, write_limit
+from .ratelimit import write_limit
 from .rji_lang import LANGS, base, detect, label
 from .security import audit, current_user
 

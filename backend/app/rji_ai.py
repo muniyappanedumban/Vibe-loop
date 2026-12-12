@@ -30,7 +30,7 @@ from . import models as M
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
-from .kvutil import kv_lock, kv_put
+from .kvutil import kv_lock
 from .perms import perm
 from .security import audit, current_user
 
