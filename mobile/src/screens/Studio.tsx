@@ -342,16 +342,16 @@ export function NewPost({ navigation, route }: any) {
         </View> : null}
         <Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} />
-        {offer ? <Card style={{ marginBottom: 8 }}>
+        {offer ? <Card style={{ marginBottom: S.sm }}>
           <Text style={T.body}>{$t("app.r187.continue_draft", "Continue where you left off?")}</Text>
           <Text style={T.small}>{$t("app.r187.continue_draft_sub", "Your last unposted Drop or Blink was kept on this phone.")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
             <Btn small title={$t("app.r187.continue", "Continue")} onPress={takeOffer} />
             <Btn small kind="ghost" title={$t("app.r187.start_fresh", "Start fresh")} onPress={() => { setOffer(null); clearLocal(COMPOSE); }} />
           </View>
         </Card> : null}
-        {draftLoad === 'failed' ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.Studio.couldn_t_open_your_draft_autosave_is_pau", "Couldn't open your draft. Autosave is paused so it isn't overwritten.")}</Text><Btn small kind="ghost" icon="redo" title={$t("app.screens.Studio.try_again", "Try again")} onPress={loadDraft} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {draftLoad === 'failed' ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t("app.screens.Studio.couldn_t_open_your_draft_autosave_is_pau", "Couldn't open your draft. Autosave is paused so it isn't overwritten.")}</Text><Btn small kind="ghost" icon="redo" title={$t("app.screens.Studio.try_again", "Try again")} onPress={loadDraft} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></Card> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
           <Chip label={$t("app.screens.Studio.drop", "Drop")} icon="image" active={mode === 'post'} onPress={() => setMode('post')} />
           <Chip label={$t("app.screens.Studio.thought", "Thought")} icon="text" active={mode === 'thought'} onPress={() => setMode('thought')} />
           <Chip label={$t("app.screens.Studio.blink", "Blink")} icon="clock" active={mode === 'story'} onPress={() => setMode('story')} />
@@ -360,7 +360,7 @@ export function NewPost({ navigation, route }: any) {
         <View style={{ marginTop: S.lg }}>
           {mode === 'thought' ? (
             <View><Mo motionKey="glow.r72_create_make_aspect_ratio_morph" trigger={tAspect}><View style={[s.thought, { backgroundColor: bg }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}><Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View></Mo>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
           ) : (
             local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 380} />{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</View> :
             local && first && !isNoEdit(first.edit) ? <EditedMedia uri={local.uri} edit={toApiEdit(first.edit, first.file.width, first.file.height)} radius={26}>{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</EditedMedia> :
@@ -372,16 +372,16 @@ export function NewPost({ navigation, route }: any) {
         </View>
 
         {mode !== 'thought' ? (<>
-          <View style={{ marginTop: 12 }}>
-            {mode === 'post' && local?.kind === 'video' && vTypes.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }} accessibilityLabel={$t("app.screens.Studio.video_type", "Video type")}>
+          <View style={{ marginTop: S.md }}>
+            {mode === 'post' && local?.kind === 'video' && vTypes.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }} accessibilityLabel={$t("app.screens.Studio.video_type", "Video type")}>
               <Chip label={`Drop · ${fmtDur(postVidMax)}`} active={!videoType} onPress={() => setVideoType(null)} />
               {vTypes.map(t => <Chip key={t.key} label={`${t.label} · ${fmtDur(videoMaxSec(t.key, limits, postVidMax))}`} active={videoType === t.key} onPress={() => setVideoType(t.key)} />)}
             </View> : null}
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
-            {dualOn && mode === 'post' && isOnline && Platform.OS !== 'web' && !tray.items.length ? <View style={{ marginTop: 8, flexDirection: 'row' }}><Chip icon="camera" label={$t("app.screens.Studio.front_and_back", "Front and back photo")} onPress={() => navigation.navigate('DualCamera')} /></View> : null}
-            {twoPhotos ? <View style={{ marginTop: 8, gap: 8 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{([[null, $t("app.screens.Studio.frame_two", "Two photos")], ['side', $t("app.screens.Studio.frame_side", "Side by side")], ['stack', $t("app.screens.Studio.frame_stack", "One above the other")], ['corner', $t("app.screens.Studio.frame_corner", "One in the corner")]] as const).map(([k, t]) => <Chip key={t} label={t} active={frame === k} onPress={() => setFrame(k)} />)}</View>
-              {nowThenOn && frame && frame !== 'corner' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>{/* L1157 Now & Then: a word on each photo */}
+            {dualOn && mode === 'post' && isOnline && Platform.OS !== 'web' && !tray.items.length ? <View style={{ marginTop: S.sm, flexDirection: 'row' }}><Chip icon="camera" label={$t("app.screens.Studio.front_and_back", "Front and back photo")} onPress={() => navigation.navigate('DualCamera')} /></View> : null}
+            {twoPhotos ? <View style={{ marginTop: S.sm, gap: S.sm }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{([[null, $t("app.screens.Studio.frame_two", "Two photos")], ['side', $t("app.screens.Studio.frame_side", "Side by side")], ['stack', $t("app.screens.Studio.frame_stack", "One above the other")], ['corner', $t("app.screens.Studio.frame_corner", "One in the corner")]] as const).map(([k, t]) => <Chip key={t} label={t} active={frame === k} onPress={() => setFrame(k)} />)}</View>
+              {nowThenOn && frame && frame !== 'corner' ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 6 }}>{/* L1157 Now & Then: a word on each photo */}
                 <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.then_label", "First photo, e.g. 2019")} value={ntA} onChangeText={setNtA} maxLength={24} /></View>
                 <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.now_label", "Second photo, e.g. Today")} value={ntB} onChangeText={setNtB} maxLength={24} /></View>
               </View> : null}
@@ -389,24 +389,24 @@ export function NewPost({ navigation, route }: any) {
             {mode === 'post' ? <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} /> : null}
             <MagicFilters tray={tray} onError={m => show(m, 'err')} onSwap={(was, now) => setAlts(a => moved(a, was, now))} />
             {mode === 'story' && !heldChoice && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
-            {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} {$t("app.screens.Studio.items", "items →")} {tray.items.length} {$t("app.screens.Studio.blinks_posted_in_this_order", "Blinks, posted in this order")}</Text> : null}
-            {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
+            {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: S.xs }]}>{tray.items.length} {$t("app.screens.Studio.items", "items →")} {tray.items.length} {$t("app.screens.Studio.blinks_posted_in_this_order", "Blinks, posted in this order")}</Text> : null}
+            {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
           </View>
           {!isOnline && local ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Studio.sign_in_to_upload_this_photo", "Sign in to upload this photo.")}</Text> : null}
           {local?.kind === 'video' ? (
-            <Card style={{ marginTop: 12 }}>
+            <Card style={{ marginTop: S.md }}>
               <Text style={T.h3}>{$t("app.screens.Studio.auto_edit", "Auto Edit")}</Text>
               {mode === 'post' ? <HookRow on={hooksOn} picked={hook?.id ?? null} onPick={pickHook} /> : null}
               {timelineOn ? <Btn small kind="ghost" title={$t("app.screens.Studio.open_the_timeline", "Open the timeline")} onPress={() => navigation.navigate('VideoTimeline', { mode: fromHush ? 'hush' : 'glow', duration: local?.duration ?? 20 })} style={{ marginBottom: S.sm }} /> : null}
               <Text style={T.small}>{$t("app.screens.Studio.non_destructive_your_original_clip_is_ke", "Non-destructive: your original clip is kept; trims & captions are saved as an edit.")}</Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10, flexWrap: 'wrap' }}>
                 <Btn small title={$t("app.screens.Studio.auto_cut_15s_hook", "Auto Cut · 15s hook")} icon="scissors" onPress={() => { const d = local.duration || 15; setVEdit(v => ({ ...v, trimStart: 0, trimEnd: Math.min(d, 15), captions: v.captions.length ? v.captions : (text.trim() ? [{ text: text.trim().slice(0, 60), align: 'center', at: 0, style: 'pop' }] : []) })); show('Trimmed to a 15s hook' + (text.trim() ? ' with your caption' : '')); }} />
                 {[0.5, 1, 1.5, 2].map(sp => <Chip key={sp} label={`${sp}×`} active={vEdit.speed === sp} onPress={() => setVEdit(v => ({ ...v, speed: sp }))} />)}
               </View>
               {vEdit.speed !== 1 ? <Text accessibilityRole="text" style={[T.small, { marginTop: 6, fontWeight: '700' }]}>{`This post plays at ${vEdit.speed}×${vEdit.speed < 1 ? ' (slowed down)' : ' (sped up)'}. Tap 1× for normal speed.`}</Text> : null}
               {/* Cinema looks (VibeCinema, STUDIO-022): genre templates = original lens + speed + trim in one tap. Single-clip only, so no transitions yet. */}
-              <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Studio.cinema_looks", "CINEMA LOOKS")}</Text>
-              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Studio.cinema_looks", "CINEMA LOOKS")}</Text>
+              <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap' }}>
                 {looksNow.map(lk => <Chip key={lk.key} label={lk.name} active={look === lk.key} onPress={() => {
                   takeLook(lk);
                   show(`${lk.name}: ${lk.hint}`);
@@ -414,14 +414,14 @@ export function NewPost({ navigation, route }: any) {
               </View>
               {(local.duration ?? 0) > 0 ? <TrimBar duration={local.duration!} start={vEdit.trimStart} end={vEdit.trimEnd || local.duration!} maxLen={vidMax}
                 onChange={(a, b) => setVEdit(v => ({ ...v, trimStart: a, trimEnd: b }))} /> : null}
-              <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Studio.trim", "Trim")} {vEdit.trimStart.toFixed(1)}s → {(vEdit.trimEnd || local.duration || 0).toFixed(1)}{$t("app.screens.Studio.s_of", "s of")} {(local.duration ?? 0).toFixed(1)}s</Text>
+              <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Studio.trim", "Trim")} {vEdit.trimStart.toFixed(1)}s → {(vEdit.trimEnd || local.duration || 0).toFixed(1)}{$t("app.screens.Studio.s_of", "s of")} {(local.duration ?? 0).toFixed(1)}s</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                 <Chip label={$t("app.screens.Studio.start_1s", "Start −1s")} onPress={() => setVEdit(v => ({ ...v, trimStart: Math.max(0, v.trimStart - 1) }))} /><Chip label={$t("app.screens.Studio.start_1s_2", "Start +1s")} onPress={() => setVEdit(v => ({ ...v, trimStart: Math.min(v.trimEnd - 1, v.trimStart + 1) }))} />
                 <Chip label={$t("app.screens.Studio.end_1s", "End −1s")} onPress={() => setVEdit(v => ({ ...v, trimEnd: Math.max(v.trimStart + 1, v.trimEnd - 1) }))} /><Chip label={$t("app.screens.Studio.end_1s_2", "End +1s")} onPress={() => setVEdit(v => ({ ...v, trimEnd: Math.min(local.duration || v.trimEnd + 1, v.trimEnd + 1) }))} />
               </View>
-              {toolsOn && mode === 'post' && isOnline ? <View style={{ marginTop: 12 }}>{/* R171 hands-on video tools: applied when the video is made on the server */}
+              {toolsOn && mode === 'post' && isOnline ? <View style={{ marginTop: S.md }}>{/* R171 hands-on video tools: applied when the video is made on the server */}
                 <Text style={T.tiny}>{$t("app.screens.Studio.colour_and_frame", "COLOUR AND FRAME")}</Text>
-                {(['bright', 'contrast', 'saturation'] as const).map(k => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                {(['bright', 'contrast', 'saturation'] as const).map(k => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.xs }}>
                   <Text style={[T.small, { flex: 1 }]}>{k === 'bright' ? $t("app.screens.Studio.brightness", "Brightness") : k === 'contrast' ? $t("app.screens.Studio.contrast", "Contrast") : $t("app.screens.Studio.saturation", "Colour")} {Math.round((vEdit[k] ?? 0) * 100)}</Text>
                   <Chip label="−" onPress={() => setVEdit(v => ({ ...v, [k]: Math.max(-1, +((v[k] ?? 0) - 0.1).toFixed(1)) }))} />
                   <Chip label="+" onPress={() => setVEdit(v => ({ ...v, [k]: Math.min(1, +((v[k] ?? 0) + 0.1).toFixed(1)) }))} />
@@ -431,9 +431,9 @@ export function NewPost({ navigation, route }: any) {
                   {(['auto', 'hd', 'sd'] as const).map(q => <Chip key={q} label={q === 'auto' ? $t("app.screens.Studio.q_auto", "Quality: auto") : q === 'hd' ? $t("app.screens.Studio.q_hd", "Higher quality") : $t("app.screens.Studio.q_sd", "Smaller file")} active={(vEdit.quality ?? 'auto') === q} onPress={() => setVEdit(v => ({ ...v, quality: q }))} />)}
                 </View>
               </View> : null}
-              {cutsOn && mode === 'post' && isOnline ? <View style={{ marginTop: 12 }}>{/* R171: remove parts of the clip (times on the trimmed clip); applied on the ONE timeline after posting */}
+              {cutsOn && mode === 'post' && isOnline ? <View style={{ marginTop: S.md }}>{/* R171: remove parts of the clip (times on the trimmed clip); applied on the ONE timeline after posting */}
                 <Text style={T.tiny}>{$t("app.screens.Studio.remove_parts", "REMOVE PARTS")}</Text>
-                {cuts.map((c, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={[T.small, { flex: 1 }]}>{c.at.toFixed(1)}s → {c.until.toFixed(1)}s</Text>
+                {cuts.map((c, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.xs }}><Text style={[T.small, { flex: 1 }]}>{c.at.toFixed(1)}s → {c.until.toFixed(1)}s</Text>
                   <Chip label={$t("app.screens.Studio.keep_it", "Keep it")} onPress={() => setCuts(x => x.filter((_, j) => j !== i))} /></View>)}
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, alignItems: 'flex-end' }}>
                   <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.from_s", "From (s)")} value={cutFrom} onChangeText={setCutFrom} keyboardType="decimal-pad" /></View>
@@ -442,33 +442,33 @@ export function NewPost({ navigation, route }: any) {
                 </View>
               </View> : null}
               {/* #366 thumbnail picker: the frame used as the cover in grids and before play (rendered server-side) */}
-              <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Studio.cover_frame", "COVER FRAME")}</Text>
+              <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Studio.cover_frame", "COVER FRAME")}</Text>
               <Text style={T.small}>{vEdit.coverAt == null ? 'Auto (start of the clip)' : `At ${vEdit.coverAt.toFixed(1)}s`}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                 <Chip label={$t("app.screens.Studio.auto", "Auto")} active={vEdit.coverAt == null} onPress={() => setVEdit(v => ({ ...v, coverAt: undefined }))} />
                 {[0, 0.25, 0.5, 0.75, 1].map(f => { const end = vEdit.trimEnd || local.duration || 0; const t = Math.round((vEdit.trimStart + f * (end - vEdit.trimStart)) * 10) / 10;
                   return <Chip key={f} label={`${t.toFixed(1)}s`} active={vEdit.coverAt === t} onPress={() => setVEdit(v => ({ ...v, coverAt: t }))} />; })}
               </View>
-              {mediaHelpersOn ? <><Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Studio.sound_clean_up", "SOUND CLEAN-UP")}</Text>
+              {mediaHelpersOn ? <><Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Studio.sound_clean_up", "SOUND CLEAN-UP")}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   <Chip label={$t("app.screens.Studio.reduce_background_noise", "Reduce background noise")} active={!!vEdit.denoise} onPress={() => setVEdit(v => ({ ...v, denoise: !v.denoise }))} />
                   <Chip label={$t("app.screens.Studio.even_out_the_volume", "Even out the volume")} active={vEdit.loudness === 'auto'} onPress={() => setVEdit(v => ({ ...v, loudness: v.loudness === 'auto' ? 'off' : 'auto' }))} />
                 </View><Text style={T.small}>{$t("app.screens.Studio.done_on_our_servers", "Done on our servers when the video is made. Nothing is sent to anyone else.")}</Text></> : null}
               <VoicePick edit={vEdit} drop={mode === 'post' && isOnline} onPick={voice => setVEdit(v => ({ ...v, voice }))} />
-              <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Studio.captions", "CAPTIONS")}</Text>
+              <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Studio.captions", "CAPTIONS")}</Text>
               <Field placeholder={$t("app.screens.Studio.caption_text_shows_on_the_video", "Caption text (shows on the video)")} value={capText} onChangeText={setCapText} maxLength={80} />
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                 {(['left', 'center', 'right'] as const).map(a => <Chip key={a} label={a === 'left' ? 'Align left' : a === 'center' ? 'Centre' : 'Align right'} active={capAlign === a} onPress={() => setCapAlign(a)} />)}
                 {(['pop', 'clean', 'neon'] as const).map(st => <Chip key={st} label={st[0].toUpperCase() + st.slice(1)} active={capStyle === st} onPress={() => setCapStyle(st)} />)}
                 {[0, 2, 5, 8].map(at => <Chip key={at} label={`at ${at}s`} active={capAt === at} onPress={() => setCapAt(at)} />)}
               </View>
-              <Btn small kind="ghost" icon="plus" title={$t("app.screens.Studio.add_caption", "Add caption")} style={{ marginTop: 8 }} onPress={() => { if (!capText.trim()) return; setVEdit(v => ({ ...v, captions: [...v.captions, { text: capText.trim(), align: capAlign, at: capAt, style: capStyle }].slice(0, 20) })); setCapText(''); }} />
+              <Btn small kind="ghost" icon="plus" title={$t("app.screens.Studio.add_caption", "Add caption")} style={{ marginTop: S.sm }} onPress={() => { if (!capText.trim()) return; setVEdit(v => ({ ...v, captions: [...v.captions, { text: capText.trim(), align: capAlign, at: capAt, style: capStyle }].slice(0, 20) })); setCapText(''); }} />
               {vEdit.captions.map((c, i) => <Row key={i} icon="text" title={c.text} sub={`${c.align} · ${c.style} · at ${c.at}s`} right={<Chip label={$t("app.screens.Studio.remove", "Remove")} onPress={() => setVEdit(v => ({ ...v, captions: v.captions.filter((_, j) => j !== i) }))} />} />)}
               <NotReady feature="Auto captions" why="After you post, open ••• → Edit post → Captions to generate them from the speech (when your server has it switched on) and fix any words." fallback="type captions above." />
             </Card>) : null}
-          <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.Studio.vibe_lenses", "VIBE TINTS")}</Text>
+          <Text style={[T.tiny, { marginTop: S.lg, marginBottom: S.sm }]}>{$t("app.screens.Studio.vibe_lenses", "VIBE TINTS")}</Text>
           {local ? <MoodPick mood={mood} lens={lens} allowed={lenses.filter(l => offeredFor(l.key, local?.kind)).map(l => l.key)} onPick={k => { setLens(k); setPower(1); }} /> : null}
-          {catRow && catalog ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
+          {catRow && catalog ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: S.sm }}>
             <Chip label={$t("app.screens.Studio.filter_all", "All")} active={!fcat} onPress={() => setFcat(null)} />
             {FCATS.filter(c => catalog.categories.includes(c)).map(c => <Chip key={c} label={c} active={fcat === c} onPress={() => setFcat(c)} />)}
           </ScrollView> : null}
@@ -476,7 +476,7 @@ export function NewPost({ navigation, route }: any) {
             {(catRow ?? lenses).filter(l => offeredFor(l.key, local?.kind)).map(l => (
               <Pressable key={l.key} onPress={() => { setLens(l.key); setPower(1); }} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Lens ${l.name}`} accessibilityState={{ selected: lens === l.key }}>
                 <Ev motionKey="glow.lens_pick" kind="pop" when={lens === l.key} trigger={lens}><View style={[s.lensThumb, lens === l.key && { borderColor: C.violet }]}><Media uri={local?.uri} hue={hue} lens={l.key} city="CITY" h={80} radius={14} /></View></Ev>
-                <Text style={[T.small, { fontSize: 10, marginTop: 4, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>
+                <Text style={[T.small, { fontSize: 10, marginTop: S.xs, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>
               </Pressable>))}
           </ScrollView>
           {looks && lens !== 'none' && local && !(first && local.kind !== 'video' && !isNoEdit(first.edit)) ? <View style={{ marginTop: 10 }}><Text style={T.small}>{$t("app.screens.Studio.how_strong", "How strong")}</Text>
@@ -487,7 +487,7 @@ export function NewPost({ navigation, route }: any) {
           {textOk ? <LayerEditor color={styleColor || undefined} list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
           {drawOk ? <><Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Studio.drawing", "DRAWING")}</Text><DrawPad strokes={drawing} onChange={setDrawing} /></> : null}
         </>) : (
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>{BGS.map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, bg === b && { borderColor: C.lime, borderWidth: 3 }]} />)}</View>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: S.md }}>{BGS.map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, bg === b && { borderColor: C.lime, borderWidth: 3 }]} />)}</View>
         )}
 
         <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><MojiKeyboard f={mf} /></View>
@@ -507,17 +507,17 @@ export function NewPost({ navigation, route }: any) {
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: coords?.lat ?? null, lng: coords?.lng ?? null, approximate: true } : null}
             onPick={(p: PickedPlace | null) => { setPlace(p?.place ?? ''); setCoords(p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null); }} />
           {mode !== 'story' ? (<>
-            {moods.length ? <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.mood_tag", "MOOD TAG")}</Text> : null}
+            {moods.length ? <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.mood_tag", "MOOD TAG")}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>{moods.map(m => <Chip key={m.key} label={m.label} active={mood === m.key} onPress={() => setMood(m.key)} />)}</View>
-            <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.mini_vote_optional_poll", "MINI VOTE (OPTIONAL POLL)")}</Text>
+            <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.mini_vote_optional_poll", "MINI VOTE (OPTIONAL POLL)")}</Text>
             <Field placeholder={$t("app.screens.Studio.question_e_g_dosa_or_idli", "Question (e.g. Dosa or idli?)")} value={pollQ} onChangeText={setPollQ} maxLength={80} />
             <Field placeholder={$t("app.screens.Studio.options_comma_separated_2_4", "Options, comma separated (2–4)")} value={pollO} onChangeText={setPollO} />
             <Field label={$t("app.screens.Studio.collab_drop_co_creator_id", "Collab Drop — co-creator @ID")} placeholder="@name" value={collab} onChangeText={t => setCollab(t.trim().toLowerCase())} autoCapitalize="none" />
             <ProductTagPicker value={shopTags} onChange={setShopTags} />
             {soundsOn ? (<>
-              <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.sound", "SOUND")}</Text>
+              <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.sound", "SOUND")}</Text>
               {soundPick ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, flexWrap: 'wrap' }}>
                   <Chip icon="music" label={soundPick.artist ? `${soundPick.title} · ${soundPick.artist}` : soundPick.title} active />
                   <Btn small kind="ghost" title={$t("app.screens.Studio.change", "Change")} onPress={() => navigation.navigate('Audio')} />
                   <Btn small kind="ghost" title={$t("app.screens.Studio.remove", "Remove")} onPress={() => useSoundPick.getState().set(null)} />
@@ -526,37 +526,37 @@ export function NewPost({ navigation, route }: any) {
               <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Studio.pick_a_sound_in_sound_booth_use_this_sou", "Pick a sound in Sound Booth → “Use this sound”, then come back here. It's linked to your Drop and counted on the sound's page.")}</Text>
             </>) : null}
           </>) : (<>
-            <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.blink_timer", "BLINK TIMER")}</Text>
+            <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.blink_timer", "BLINK TIMER")}</Text>
             {chainOf ? <Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Studio.adding_your_frame_to_a_blink_chain_it_la", "Adding your frame to a Blink Chain — it lasts as long as the chain.")}</Text>
               : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{hourOpts.map(h => <Chip key={h} icon="clock" label={`${h}h`} active={hoursOk === h} onPress={() => setHours(h)} />)}</View>}
             {chainsOn && !chainOf && isOnline ? <Row icon="link" title={$t("app.screens.Studio.open_as_a_blink_chain", "Open as a Blink Chain")} sub={$t("app.screens.Studio.friends_can_add_their_own_frame_it_plays", "Friends can add their own frame — it plays as one group Blink")} right={<Toggle value={chainOpen} onChange={setChainOpen} label={$t("app.screens.Studio.open_as_a_blink_chain", "Open as a Blink Chain")} />} /> : null}
           </>)}
         </Card>
 
-        {canvasOn && mode === 'post' && isOnline ? <Card style={{ marginTop: 12 }}>
-          <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.canvas_layers", "CANVAS LAYERS")}</Text>
+        {canvasOn && mode === 'post' && isOnline ? <Card style={{ marginTop: S.md }}>
+          <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.canvas_layers", "CANVAS LAYERS")}</Text>
           <Row icon="music" title={canvasAudio ? canvasAudio.name : 'Add an audio layer'} sub={$t("app.screens.Studio.your_own_voice_or_a_track_you_have_right", "Your voice or a licensed track · 90s max")} right={canvasAudio
             ? <Pressable accessibilityRole="button" onPress={() => setCanvasAudio(null)} accessibilityLabel={$t("app.screens.Studio.remove_audio", "Remove audio")}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
             : <Btn small kind="ghost" title={$t("app.screens.Studio.pick", "Pick")} onPress={async () => { const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true }); const a = !r.canceled ? r.assets[0] : null; if (a) setCanvasAudio({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'audio/mpeg' }); }} />} />
           <Row icon="text" title={$t("app.screens.Studio.caption_layer", "Caption layer")} sub={$t("app.screens.Studio.big_styled_text_over_your_photo_or_video", "Big styled text over your photo or video")} right={<Toggle value={capOn} onChange={setCapOn} label={$t("app.screens.Studio.caption_layer", "Caption layer")} />} />
           {capOn ? <><Field placeholder={$t("app.screens.Studio.up_to_120_characters", "Up to 120 characters")} value={canvasCap} onChangeText={setCanvasCap} maxLength={120} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>{['#FFFFFF', '#2FB67C', '#FFC23D', '#FF6B4A', '#5B4CF5'].map(c => <Pressable accessibilityRole="button" key={c} onPress={() => setCapColor(c)} accessibilityLabel={`${$t("app.lib.colourName.caption", "Caption colour")}: ${colourName(c)}`} accessibilityState={{ selected: capColor === c }} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: capColor === c ? 3 : 1, borderColor: capColor === c ? C.ink : C.line }} />)}</View></> : null}
+            <View style={{ flexDirection: 'row', gap: S.sm }}>{['#FFFFFF', '#2FB67C', '#FFC23D', '#FF6B4A', '#5B4CF5'].map(c => <Pressable accessibilityRole="button" key={c} onPress={() => setCapColor(c)} accessibilityLabel={`${$t("app.lib.colourName.caption", "Caption colour")}: ${colourName(c)}`} accessibilityState={{ selected: capColor === c }} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: capColor === c ? 3 : 1, borderColor: capColor === c ? C.ink : C.line }} />)}</View></> : null}
         </Card> : null}
 
-        <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.Studio.who_sees_it", "WHO SEES IT")}</Text>
-        <Mo motionKey="glow.r72_create_make_audience_switch_slide" trigger={audience}><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        <Text style={[T.tiny, { marginTop: S.lg, marginBottom: S.sm }]}>{$t("app.screens.Studio.who_sees_it", "WHO SEES IT")}</Text>
+        <Mo motionKey="glow.r72_create_make_audience_switch_slide" trigger={audience}><View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap' }}>
           <Chip icon="globe" label={mode === 'story' ? 'Public' : 'Glow + website'} active={audience === 'public'} onPress={() => choose('public')} />
           <Chip icon="heart" label={$t("app.screens.Studio.circle_only", "Circle only")} active={audience === 'circle'} onPress={() => choose('circle')} />
           {mode !== 'story' ? <Chip icon="lock" label={$t("app.screens.Studio.quiet_share", "Quiet share")} active={audience === 'quiet'} onPress={() => setAudience('quiet')} /> : null}
           {mode !== 'story' && membersOk ? <Chip icon="star" label={$t("app.r105.members", "Members")} active={audience === 'members'} onPress={() => choose('members')} /> : null}
         </View></Mo>
-        {audience === 'members' && membersOk ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+        {audience === 'members' && membersOk ? <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap', marginTop: S.sm }}>
           <Chip label={$t("app.r105.any_member", "Any member")} active={!minTier} onPress={() => setMinTier(null)} />
           {myTiers.map(t => <Chip key={t.id} label={`${t.name}+`} active={minTier === t.id} onPress={() => setMinTier(t.id)} />)}</View> : null}
-        {mode !== 'story' && isOnline ? <Card style={{ marginTop: 12 }}><Row icon="chat" title={$t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat")} sub={$t("app.screens.Studio.post2chat_after_publishing", "Post2Chat after publishing")} right={<Toggle value={toChat} onChange={setToChat} label={$t("app.screens.Studio.also_send_to_chat", "Also send to chat")} />} /></Card> : null}
-        {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: 12 }}>
+        {mode !== 'story' && isOnline ? <Card style={{ marginTop: S.md }}><Row icon="chat" title={$t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat")} sub={$t("app.screens.Studio.post2chat_after_publishing", "Post2Chat after publishing")} right={<Toggle value={toChat} onChange={setToChat} label={$t("app.screens.Studio.also_send_to_chat", "Also send to chat")} />} /></Card> : null}
+        {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: S.md }}>
           <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
       </Screen><FixedFooter>{rulesOn ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} /></Ev></FixedFooter>
       <Celebrate show={party} onDone={() => setParty(false)} />
@@ -565,9 +565,9 @@ export function NewPost({ navigation, route }: any) {
   );
 }
 const s = StyleSheet.create({
-  thought: { minHeight: 260, padding: 24, justifyContent: 'center', borderRadius: 26 }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
+  thought: { minHeight: 260, padding: S.xl, justifyContent: 'center', borderRadius: 26 }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
   storyText: { position: 'absolute', top: '40%', left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: 26, textAlign: 'center', textShadowColor: 'rgba(0,0,0,.4)', textShadowRadius: 8 },
-  coverBtn: { position: 'absolute', bottom: 12, alignSelf: 'center', backgroundColor: 'rgba(18,15,36,.5)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  coverBtn: { position: 'absolute', bottom: 12, alignSelf: 'center', backgroundColor: 'rgba(18,15,36,.5)', paddingHorizontal: S.md, paddingVertical: 6, borderRadius: 999 },
   lensThumb: { width: 66, height: 80, borderRadius: 16, borderWidth: 2.5, borderColor: 'transparent', overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
 });
@@ -586,7 +586,7 @@ function VoiceBlink({ text, hue, hours, close, onDone, onError }: { text: string
       useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); onDone();
     } catch (e: any) { onError(e?.message ?? 'Could not post the voice Blink'); } finally { setBusy(false); }
   }, onError);
-  return <Btn small kind="ghost" icon="music" style={{ marginTop: 8 }} disabled={busy} title={busy ? 'Posting…' : rec.on ? 'Stop and post voice Blink' : 'Record a voice Blink'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />;
+  return <Btn small kind="ghost" icon="music" style={{ marginTop: S.sm }} disabled={busy} title={busy ? 'Posting…' : rec.on ? 'Stop and post voice Blink' : 'Record a voice Blink'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />;
 }
 
 /** #366: a cover frame outside the (re)trimmed clip is dropped so the server picks the default. */

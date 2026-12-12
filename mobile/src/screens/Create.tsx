@@ -29,21 +29,21 @@ export function CreateHub({ navigation }: any) {
   return (
     <Screen>
       <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} /></Fx>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md }}>
         {tools.filter(x => screensOn[x.route] !== false && sectionOn(x.route, feats as any)).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>
             <Mo motionKey="glow.r72_create_make_tool_tile_stagger"><LinearGradient colors={skyHero(x.c)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
               <View style={{ flex: 1 }} />
               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17, letterSpacing: -0.4 }}>{x.t}</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '600', fontSize: 12, marginTop: 4 }}>{x.d}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '600', fontSize: 12, marginTop: S.xs }}>{x.d}</Text>
             </LinearGradient></Mo>
           </Pressable>
         ))}
       </View>
       {st.loops.length ? <Section title={$t("app.screens.Create.recent_drafts", "Recent drafts")}>
         {st.loops.slice(0, 4).map(l => (
-          <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, padding: 10 }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
+          <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: 10, padding: 10 }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
             <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.drafts[0].title}</Text><Text style={T.small}>{l.template} · v{l.drafts.length}</Text></View>
             <Text style={{ fontWeight: '700', fontSize: 16, color: C.ink }}>{loopScore(l) ?? '—'}</Text>
@@ -51,7 +51,7 @@ export function CreateHub({ navigation }: any) {
         ))}
       </Section> : null}
       <Section title={$t("app.screens.Create.style_presets", "Style presets")}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
           {([['Cinema', 'Cinema'], ['Flicks', 'Flicks'], ['Comedy', 'Comedy short'], ['Educational', 'Educational'], ['Podcast', 'Podcast clip'], ['Series', 'Series episode']] as const).map(([p, tpl]) => <Chip key={p} label={p} icon="spark" onPress={() => navigation.navigate('NewLoop', { template: tpl })} />)}
         </ScrollView>
       </Section>
@@ -89,7 +89,7 @@ export function Copilot({ navigation }: any) {
           <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500', color: C.ink }}>{$t("app.screens.Create.tell_me_what_you_want_to_make_i_ll_build", "Tell me what you want to make. I'll build hooks, captions and formats from")} <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Create.your_own_winning_loops", "your own winning Loops")}</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
         {out ? <Mo motionKey="glow.r72_create_make_brief_typewriter"><View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View></Mo> : null}
         <Mo motionKey="glow.r72_create_make_idea_cards_deal" trigger={out}>{out ? (
-          <View style={{ gap: 12, marginTop: 6 }}>
+          <View style={{ gap: S.md, marginTop: 6 }}>
             {claims.length ? <NotReady always feature="Claim check" why={`Found ${claims.join(', ')}. VibeLoop never invents prices or offers — confirm these are yours before publishing.`} /> : null}
             <Card><Text style={T.tiny}>3 OPENING HOOKS</Text>{out.hooks.map((h, i) => <Row key={h} icon="play" title={h} sub={`Opening option ${i + 1}`} tint={C.violet} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.captions", "CAPTIONS")}</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
@@ -166,7 +166,7 @@ export function Editor({ navigation }: any) {
         <View style={{ flex: 1 }} />
         {(Object.keys(FORMATS) as (keyof typeof FORMATS)[]).map(f => <Chip key={f} label={f} active={fmt === f} onPress={() => setFmt(f)} />)}
       </View>
-      <Mo motionKey="glow.r72_flicks_video_split_clip_cut" trigger={st.clips.length}><Mo motionKey="glow.r72_flicks_video_clip_snap_magnet" trigger={snapN}><Mo motionKey="glow.r72_flicks_video_timeline_zoom_pinch" trigger={pinchN}><View {...(pinchOn ? pinch.panHandlers : {})}><Card style={{ marginTop: 14, padding: 12 }}>
+      <Mo motionKey="glow.r72_flicks_video_split_clip_cut" trigger={st.clips.length}><Mo motionKey="glow.r72_flicks_video_clip_snap_magnet" trigger={snapN}><Mo motionKey="glow.r72_flicks_video_timeline_zoom_pinch" trigger={pinchN}><View {...(pinchOn ? pinch.panHandlers : {})}><Card style={{ marginTop: 14, padding: S.md }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={{ width: total * PX + 40 }}>
             <Pressable onPress={(e: any) => setT(Math.max(0, Math.min(total, (e.nativeEvent.locationX ?? 0) / PX)))} style={{ height: 44, flexDirection: 'row' }} accessibilityRole="adjustable" accessibilityLabel={`Playhead ${t.toFixed(1)} seconds. Tap the ruler to move it`}>
@@ -185,7 +185,7 @@ export function Editor({ navigation }: any) {
           </View>
         </ScrollView>
       </Card></View></Mo></Mo></Mo>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 14 }}>
         <Chip icon="scissors" label={$t("app.screens.Create.split_at_playhead", "Split at playhead")} onPress={split} />
         <Chip icon="clock" label={$t("app.screens.Create.trim_1s", "Trim −1s")} onPress={() => op('trim', c => (c.len = Math.max(1, c.len - 1)))} />
         <Chip icon="clock" label={$t("app.screens.Create.extend_1s", "Extend +1s")} onPress={() => op('extend', c => (c.len += 1))} />
@@ -206,16 +206,16 @@ export function Editor({ navigation }: any) {
 export { AudioStudio as Audio } from './AudioStudio';
 
 const s = StyleSheet.create({
-  tool: { height: 160, borderRadius: 26, padding: 16 },
+  tool: { height: 160, borderRadius: 26, padding: S.lg },
   toolIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   bubbleL: { flexDirection: 'row', gap: 10, backgroundColor: C.surface, borderRadius: 22, borderTopLeftRadius: 6, padding: 14, borderWidth: 1, borderColor: C.line },
   bubbleR: { alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: C.night, borderRadius: 22, borderTopRightRadius: 6, padding: 14, marginTop: 10 },
   botAv: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', top: '30%', alignSelf: 'center', backgroundColor: C.surface, color: C.ink, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, overflow: 'hidden' },
   safe: { position: 'absolute', top: '10%', bottom: '18%', left: '7%', right: '14%', borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 10 },
-  safeT: { color: C.lime, fontSize: 9, fontWeight: '700', margin: 4 },
+  safeT: { color: C.lime, fontSize: 9, fontWeight: '700', margin: S.xs },
   play: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' },
-  clip: { position: 'absolute', top: 0, height: 44, borderRadius: 12, paddingHorizontal: 8, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)' },
+  clip: { position: 'absolute', top: 0, height: 44, borderRadius: 12, paddingHorizontal: S.sm, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)' },
   head: { position: 'absolute', top: 18, bottom: 0, width: 2, backgroundColor: C.pink },
   dpill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 }, dpillT: { color: '#fff', fontWeight: '700', fontSize: 12 },

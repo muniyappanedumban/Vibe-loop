@@ -35,10 +35,10 @@ export function VideoTimeline({ route, navigation }: any) {
     <ScrollView horizontal testID="video-timeline-board" style={{ marginBottom: S.md }}><View>
       <View style={{ flexDirection: 'row', marginLeft: 92 }}>{Array.from({ length: Math.ceil(h.now.duration / 5) + 1 }, (_, i) => <Text key={i} style={{ width: 5 * SEC, fontSize: 10, color: C.inkSoft }}>{i * 5}s</Text>)}</View>
       {TRACKS.map(t => <View key={t} style={{ flexDirection: 'row', alignItems: 'center', height: 36 }}>
-        <Pressable onPress={() => addOn(t)} accessibilityRole="button" accessibilityLabel={`Add to ${TRACK_NAMES[t]}`} style={{ width: 88, marginRight: 4 }}><Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: C.ink }}>{TRACK_NAMES[t]} ＋</Text></Pressable>
+        <Pressable onPress={() => addOn(t)} accessibilityRole="button" accessibilityLabel={`Add to ${TRACK_NAMES[t]}`} style={{ width: 88, marginRight: S.xs }}><Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: C.ink }}>{TRACK_NAMES[t]} ＋</Text></Pressable>
         <View style={{ width: W, height: 30, backgroundColor: sky ? sky.c.surface2 : C.surface, borderRadius: sky ? sky.radius.chip : 6 }}>
           {onTrack(h.now, t).map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${TRACK_NAMES[t]} ${x.label}, ${x.start} to ${x.end} seconds${x.locked ? ', locked' : ''}${x.hidden ? ', hidden' : ''}${x.data?.cut ? ', cut out' : ''}`} onPress={() => setSel(x.id)}
-            style={{ position: 'absolute', left: x.start * SEC, width: Math.max(8, (x.end - x.start) * SEC), top: 2, bottom: 2, borderRadius: 6, backgroundColor: x.data?.cut ? C.inkSoft : COL[t], opacity: x.hidden ? 0.35 : 1, borderWidth: sel === x.id ? 2 : 0, borderColor: sky ? sky.c.accent : C.ink, justifyContent: 'center', paddingHorizontal: 4 }}>
+            style={{ position: 'absolute', left: x.start * SEC, width: Math.max(8, (x.end - x.start) * SEC), top: 2, bottom: 2, borderRadius: 6, backgroundColor: x.data?.cut ? C.inkSoft : COL[t], opacity: x.hidden ? 0.35 : 1, borderWidth: sel === x.id ? 2 : 0, borderColor: sky ? sky.c.accent : C.ink, justifyContent: 'center', paddingHorizontal: S.xs }}>
             <Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{x.locked ? 'Locked · ' : ''}{x.data?.cut ? $t("app.screens.VideoTimeline.cut_out", "Cut out") : x.label}</Text></Pressable>)}
         </View></View>)}
     </View></ScrollView>
