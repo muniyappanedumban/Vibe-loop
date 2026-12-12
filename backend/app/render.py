@@ -30,8 +30,10 @@ def media_dir() -> str:
 
 def path_of(url: str) -> str | None:
     name = (url or "").split("/")[-1]
-    p = os.path.join(media_dir(), name)
+    from .storage import inside
     if "/" in name or not name: return None
+    p = inside(media_dir(), name)
+    if p is None: return None
     if os.path.isfile(p): return p
     from . import storage
     return storage.fetch_temp(name)   # s3 mode: a private temp copy for this job — pair every path_of() with release()
@@ -89,7 +91,9 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
         cmd += ["-c:a", "aac", "-b:a", "128k"]
     else: cmd += ["-an"]
     crf = {"hd": "20", "sd": "28"}.get(str(e.get("quality") or "auto"), "23")      # R171 export quality (auto = as before)
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+    # owner bug 12 Dec (videos play at about half speed): phone slow-motion files can be 120/240 fps, which many Android decoders
+    # cannot keep up with, so the clock runs slow. The rendered file is capped at 60 fps (needs ffmpeg 4.4+).
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p", "-fpsmax", "60", "-movflags", "+faststart", out]
     return cmd
 
 ROTATE = {90: "transpose=1", 180: "transpose=1,transpose=1", 270: "transpose=2"}

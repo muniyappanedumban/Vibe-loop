@@ -113,7 +113,8 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     d["authors"] = {i: pre["authors"][i] for i in ids if i != me.id and i in pre["authors"]}
     from .interactions import allowed      # R44 items 6–7: one rule for the app; the server refuses the same
     d["likesOff"], d["commentsOff"] = not allowed(db, me, "glowLikes", p), not allowed(db, me, "glowComments", p)
-    return d
+    from .early_access import lock      # L1415: a Drop in early access is a locked card for those who haven't paid (earlyAccess, OFF)
+    return lock(db, d, p, me)
 
 def counts_hidden(social) -> bool:
     """"Hide reaction counts" of this author. Not set = shown; something unreadable = hidden."""

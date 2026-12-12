@@ -1,0 +1,38 @@
+// R190 full rebuild: the shared kit (Header, Card, Btn, Chip, Section, Field, Row) draws the preview's layout when Skyline is on,
+// from the Skyline tokens only, and keeps today's look when it is off. One place; screens do not make their own Sky* primitives.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
+const body = (name: string) => { const i = ui.search(new RegExp(`export function ${name}[(<]`)); assert.ok(i > 0, name); const j = ui.indexOf('\nexport ', i + 10); return ui.slice(i, j < 0 ? undefined : j); };
+for (const n of ['Header', 'Card', 'Btn', 'Chip', 'Section', 'Field', 'Row', 'Segmented', 'Toggle', 'ToggleRow']) test(`${n} has a Skyline shape`, () => {
+  const b = body(n); assert.match(b, /useSkyline\('glow'\)/); assert.match(b, /sky\.(c|radius|space|type)\./);
+});
+test('Skyline text is left-aligned in Header, Section, Field and Row', () => { for (const n of ['Header', 'Section', 'Field', 'Row']) assert.match(body(n), /textAlign: 'left'/); });
+test('Skyline buttons are pills with one line of text', () => { const b = body('Btn'); assert.match(b, /sky\.radius\.pill/); assert.match(b, /numberOfLines=\{sky \? 1 : undefined\}/); });
+test('no screen or component declares its own SkyScreen/SkyHeader/SkyCard/SkyRow', () => {
+  const walk = (d: URL): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : /\.tsx?$/.test(e.name) ? [new URL(e.name, d).pathname] : []);
+  const bad = walk(new URL('../src/', import.meta.url)).filter(f => /export (function|const) Sky(Screen|Header|Card|Row|Section|Field|Btn)\b/.test(readFileSync(f, 'utf8')));
+  assert.deepEqual(bad, []);
+});
+test('Skyline sets the preview text scale on T.* at start-up', async () => {
+  const { skylineType, SKY_TYPE } = await import('../src/theme/skyline.ts');
+  const T: any = { h1: { fontSize: 28, color: 'x' }, h2: { fontSize: 21 }, h3: { fontSize: 16 }, body: { fontSize: 15 }, small: { fontSize: 13 }, tiny: { fontSize: 11, letterSpacing: 0.4 } };
+  skylineType(T, SKY_TYPE as any);
+  assert.equal(T.h2.fontSize, 22); assert.equal(T.h2.lineHeight, 32); assert.equal(T.h1.color, 'x'); assert.equal(T.small.fontSize, 13); assert.equal(T.small.fontWeight, '500'); assert.equal(T.tiny.letterSpacing, 0);
+  assert.match(readFileSync(new URL('../index.ts', import.meta.url), 'utf8'), /skylineType\(T, SKY_TYPE as any\); \}/);
+});
+test('glass ground on the web: gradients only in background-image, the base as background-color', () => {
+  const g = readFileSync(new URL('../src/components/SkyGlassGround.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(g, /\+ `, \$\{base\}`/); assert.match(g, /backgroundColor: base, backgroundImage: bg/);
+});
+test('skyWords: leading tick/cross/star becomes an icon, a trailing arrow goes, ratings stay', async () => {
+  const { skyWords } = await import('../src/theme/skyline.ts');
+  assert.deepEqual(skyWords('✓ Verified'), { text: 'Verified', icon: 'check' }); assert.deepEqual(skyWords('✗ Declined'), { text: 'Declined', icon: 'close' });
+  assert.deepEqual(skyWords('★ Featured'), { text: 'Featured', icon: 'star' }); assert.deepEqual(skyWords('See all ›'), { text: 'See all', icon: undefined });
+  assert.equal(skyWords('4.5★').text, '4.5★'); assert.equal(skyWords('✓').text, '✓'); assert.equal(skyWords('Plain').text, 'Plain');
+});
+
+test('Skyline switch: in dark and glass the knob of an ON switch is the dark on-accent ink, not white on a light track', () => {
+  const s = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
+  const body = s.slice(s.indexOf('export function Toggle('), s.indexOf('export function ToggleRow('));
+  assert.match(body, /backgroundColor: value && sky\.mode !== 'light' \? sky\.c\.onAccent : '#fff'/);
+});

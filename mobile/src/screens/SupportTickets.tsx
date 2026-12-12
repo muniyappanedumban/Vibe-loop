@@ -1,6 +1,7 @@
 // Vibe Desk app side (EM-07, vibeloop3's #337 /support/tickets): ask for help (Hush or Glow, topic, subject, details,
 // screenshots/documents you uploaded), see the conversation, reply, reopen within 7 days, escalate after 48 h, rate.
 // Reports about people or content stay in Speak Up; this is for help with your account, payments, bugs and feedback.
+import { SkyStars } from '../components/SkyGlyph';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -10,7 +11,13 @@ import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../
 import { call, online } from '../lib/api';
 import { AvailabilityBadge } from './Hub';
 import { useConfig } from '../lib/config';
+import { useSkyline } from '../theme/skylineHooks';
 import { suggestCategory } from '../lib/ticketCategory';
+import { feature } from '../lib/config';
+import { troubleshootBundle } from '../lib/recovery';
+import { APP_VERSION, useSession } from '../lib/api';
+// L1776 (recovery, OFF): app facts (version, phone system, last sync; nothing personal) go under the details so support needn't ask.
+const withAppDetails = (d: string) => (feature('recovery') ? `${d}\n\n— App details —\n${troubleshootBundle({ version: APP_VERSION, configVersion: useConfig.getState().cfg.version, lastSync: useSession.getState().lastSync, online: online() })}` : d);
 
 const TOPICS: [string, string][] = [['account', 'Account'], ['login', 'Signing in'], ['payment', 'Payments'], ['ads_billing', 'Ads billing'], ['technical', 'Something broken'], ['privacy_help', 'Privacy'], ['feature_request', 'Idea'], ['feedback', 'Feedback']];
 const STATUS: Record<string, string> = { open: 'New', assigned: 'Assigned', reviewing: 'In progress', waiting: 'Waiting for you', internal: 'With our team', escalated: 'Escalated', actioned: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
@@ -24,7 +31,7 @@ export function ContactSupport({ navigation, route }: any) {
   const send = async () => {
     if (!online()) return show('Sign in to contact support', 'err');
     setBusy(true);
-    try { const t = await call<any>('POST', '/support/tickets', { module, category: cat, subject: subject.trim(), details: details.trim() });
+    try { const t = await call<any>('POST', '/support/tickets', { module, category: cat, subject: subject.trim(), details: withAppDetails(details.trim()) });
       if (t.possibleDuplicateOf) show(`Sent. You may already have ticket ${t.possibleDuplicateOf} about this.`); else show(`Ticket ${t.ticket} sent`);
       navigation.replace('SupportTicket', { id: t.id }); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
@@ -46,6 +53,7 @@ export function ContactSupport({ navigation, route }: any) {
 
 export function SupportTicket({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useToast(); const [t, setT] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const sky = useSkyline('glow');      // R190 Skyline: the conversation as chat bubbles (staff left, you right); null (switch OFF) = today's cards
   const load = () => call<any>('GET', `/support/tickets/${id}`).then(x => { setT(x); setErr(null); }).catch(e => setErr(e.message));
   usePulled(() => load());
   useEffect(() => { load(); }, [id]);
@@ -64,14 +72,14 @@ export function SupportTicket({ navigation, route }: any) {
       {t.possibleDuplicateOf ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.SupportTickets.this_looks_like_ticket", "This looks like ticket")} {t.possibleDuplicateOf}. Our team may merge them.</Text></Card> : null}
       {t.mergedInto ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.SupportTickets.merged_into_another_ticket_replies_conti", "Merged into another ticket — replies continue there.")}</Text></Card> : null}
       <Card style={{ marginBottom: 8 }}><Text style={T.body}>{t.details}</Text></Card>
-      {(t.conversation ?? []).map((m: any, i: number) => <Card key={i} style={{ marginBottom: 6, backgroundColor: m.from === 'staff' ? C.violetSoft : C.surface }}>
+      {(t.conversation ?? []).map((m: any, i: number) => <Card key={i} style={sky ? { marginBottom: 6, maxWidth: '85%', alignSelf: m.from === 'staff' ? 'flex-start' : 'flex-end', borderRadius: 18, borderWidth: 0, backgroundColor: m.from === 'staff' ? sky.c.surface2 : sky.c.surface } : { marginBottom: 6, backgroundColor: m.from === 'staff' ? C.violetSoft : C.surface }}>
         <Text style={[T.tiny, { marginBottom: 4 }]}>{m.from === 'staff' ? 'VIBELOOP SUPPORT' : 'YOU'} · {new Date(m.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
         <Text style={T.body}>{m.text}</Text></Card>)}
       {!done && !t.mergedInto ? <><Field value={msg} onChangeText={setMsg} multiline maxLength={2000} placeholder={$t("app.screens.SupportTickets.reply_to_support", "Reply to support")} />
         <Btn title={busy ? 'Sending…' : 'Send reply'} disabled={busy || !msg.trim()} onPress={() => act('reply', { text: msg.trim() }, 'Sent').then(() => setMsg(''))} />
         {t.status !== 'escalated' ? <Btn small kind="ghost" title={$t("app.screens.SupportTickets.escalate_no_reply_after_48_h", "Escalate (no reply after 48 h)")} style={{ marginTop: 8 }} disabled={busy} onPress={() => act('escalate', undefined, 'Escalated')} /> : null}</> : null}
       {done ? <Card style={{ marginTop: 8 }}>
-        {t.rating ? <Text style={T.small}>{$t("app.screens.SupportTickets.you_rated_this", "You rated this")} {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
+        {t.rating ? <Text style={T.small}>{$t("app.screens.SupportTickets.you_rated_this", "You rated this")} <SkyStars n={t.rating.stars} /></Text>
           : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}><Text style={T.small}>{$t("app.screens.SupportTickets.how_did_we_do", "How did we do?")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} onPress={() => rate(n)} />)}</View>}
         <Btn small kind="ghost" title={$t("app.screens.SupportTickets.not_fixed_reopen", "Not fixed? Reopen")} style={{ marginTop: 8 }} disabled={busy} onPress={() => act('reopen', undefined, 'Reopened')} />
       </Card> : null}

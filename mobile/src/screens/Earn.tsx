@@ -13,6 +13,11 @@ import { Screen, Header, Card, Btn, Chip, Row, Section, Segmented, StatStrip, us
 import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
 import { useMoney } from './Money2';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkylinePills } from '../components/SkylinePills';
+import { skyHero } from '../theme/skylineTheme';
+// R190 Skyline ON: the cash-out card takes the Skyline hero colour (white text keeps 4.5:1); OFF ('' back) = the dark card as before.
+const skyFill = () => skyHero(['', ''])[0] || null;
 import type { IconName } from '../components/Icon';
 
 type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
@@ -32,6 +37,7 @@ const shiftMonth = (m: string, d: number) => { const [y, mo] = m.split('-').map(
 export function EarnDashboard(p: any) { const account = useSession(s => s.activeId); return <Dashboard key={account} {...p} />; }
 function Dashboard({ navigation }: any) {
   const [tab, setTab] = useState<'overview' | 'activity' | 'statement'>('overview');
+  const sky = useSkyline('glow');      // R190 Skyline: the three tabs as pills; null (switch OFF) = today's segmented control
   const [bal, setBal] = useState<Balances | null>(null); const [st, setSt] = useState<Status | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
@@ -47,7 +53,8 @@ function Dashboard({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Earn.earn", "Earn")} sub={$t("app.screens.Earn.real_money_only_every_fee_shown", "Real money only — every fee shown")} />
-        <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />
+        {sky ? <SkylinePills sky={sky} options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={k => setTab(k as typeof tab)} />
+          : <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />}
         {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
@@ -61,7 +68,7 @@ function Dashboard({ navigation }: any) {
 
 function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: Status | null; navigation: any; reload: () => void; show: (m: string, k?: 'ok' | 'err') => void }) {
   const kinds = Object.entries(bal.byKind || {}).filter(([k]) => k !== 'payout').sort((a, b) => b[1] - a[1]);
-  const donutOn = useSwitch('earnDonut'), countOn = useSwitch('earnPayoutCountdown');   // R72 slice 3 (OFF = as before)
+  const donutOn = useSwitch('earnDonut'), countOn = useSwitch('earnPayoutCountdown'), sky = useSwitch('skyline');   // R72 slice 3 (OFF = as before); R190: under Skyline money is blue, so a gain also says '+'
   const [nextAt, setNextAt] = useState<{ at: number; net: number } | null>(null);
   useEffect(() => { if (!countOn || !bal.pending) return;
     call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);
@@ -74,13 +81,13 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   };
   return (
     <View style={{ marginTop: S.md }}>
-      <Card dark>
+      <Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
         <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 38, letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
         <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
         {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>{$t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.")}</Text> : null}
       </Card>
-      <StatStrip style={{ marginTop: S.md }} items={[
+      <StatStrip wrap style={{ marginTop: S.md }} items={[
         { label: 'Pending', value: paise(bal.pending), money: true }, { label: 'Held', value: paise(bal.held), money: true },
         { label: 'Requested', value: paise(bal.payoutRequested), money: true }, { label: 'Paid out', value: paise(bal.paid), money: true }]} />
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Earn.new_earnings_stay_pending_for", "New earnings stay pending for")} {bal.holdDays} {$t("app.screens.Earn.days_refund_window_then_become_available", "days (refund window), then become available. Minimum cash-out")} {paise(bal.minPayout)}.</Text>
@@ -97,7 +104,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <LoopMetrics />
       <FeesCard navigation={navigation} />
       <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
-        <Card>{donutOn && kinds.filter(([, v]) => v > 0).length ? <StreamDonut kinds={kinds.filter(([, v]) => v > 0)} /> : null}{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
+        <Card>{donutOn && kinds.filter(([, v]) => v > 0).length ? <StreamDonut kinds={kinds.filter(([, v]) => v > 0)} /> : null}{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{sky && v > 0 ? '+' : ''}{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
       </Section>
       {st ? (
@@ -213,7 +220,7 @@ function LoopMetrics() {
   const pct = (x: number | null) => (x == null ? '—' : `${Math.round(x * 100)}%`);
   return (
     <Section title={$t("app.screens.Earn.loops_supporters", "Loops & supporters")}>
-      <StatStrip items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
+      <StatStrip wrap items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
       <Card style={{ marginTop: 8 }}>
         <Row icon="users" title={$t("app.screens.Earn.paying_supporters", "Paying supporters")} sub={$t("app.screens.Earn.people_who_have_paid_you_at_least_once", "People who have paid you at least once")} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.verifiedRelationships}</Text>} />
         <Row icon="cash" title={$t("app.screens.Earn.cost_per_paying_supporter", "Cost per paying supporter")} sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.costPerVerifiedRelationship == null ? '—' : `₹${(m.costPerVerifiedRelationship / 100).toLocaleString('en-IN')}`}</Text>} />

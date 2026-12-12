@@ -26,9 +26,10 @@ LABELS = dict(zip(KEYS, ("Public Business Identity", "Public Business Profile", 
               "Business Location", "Business Analytics", "Customer Enquiries", "Business Notifications", "Advertising Eligibility", "Business Subscription", "Public Content Management")))
 
 
-def on(db: Session) -> bool:
+def on(db: Session, u: M.User | None = None) -> bool:
+    """With a person, their own resolved switch (so a place rule applies to them); without one, the platform switch."""
     from .config_resolver import resolve
-    return resolve(db, None)["features"].get("glowBusiness") is True
+    return resolve(db, u)["features"].get("glowBusiness") is True
 
 def settings_of(db: Session, adv_id: str) -> dict:
     r = db.get(M.KV, (NS, adv_id)); v = (r.value if r else None) or {}
@@ -40,7 +41,7 @@ def allows(db: Session, adv_id: str, key: str) -> bool:
 
 def _mine(db: Session, u: M.User):
     from .biz_access import role_in
-    if not on(db): raise HTTPException(404, "Not available")
+    if not on(db, u): raise HTTPException(404, "Not available")
     a, role = role_in(db, u)
     if not a: raise HTTPException(404, "No business account — create one first")
     if role not in ("owner", "admin"): raise HTTPException(403, "Only the owner or a business administrator changes these")

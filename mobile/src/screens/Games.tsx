@@ -1,5 +1,7 @@
+import { OffNote } from '../components/OffNote';
 // R44 #8 in-chat mini-games console (OFF by default: features.chatGames must be exactly true).
 // Original games, plain RN Views only. Each game has a web route (?s=<route>) and testIDs `game-<id>` (root) and `game-<id>-board`.
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { Icon, type IconName } from '../components/Icon';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +14,7 @@ import { GAMES, gamesOn, gridPlay, gridWinner, hunch, memoryDeck, isPair, QUIZ, 
 import { Mo } from '../lib/motionKit';
 
 const useOn = () => useConfig(x => gamesOn(x.cfg.features));
-const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><Text style={T.small}>{$t("app.screens.Games.games_are_turned_off", "Games are turned off.")}</Text></Screen>;
+const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><OffNote text={$t("app.screens.Games.games_are_turned_off", "Games are turned off.")} /></Screen>;
 const cell = { width: 84, height: 84, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const };
 
 export function GameConsole({ navigation }: any) {
@@ -46,7 +48,7 @@ export function GameGuess() {
     </View></Mo><Btn title={$t("app.screens.Games.new_number", "New number")} kind="ghost" onPress={() => { setSecret(1 + Math.floor(Math.random() * 100)); setLo(1); setHi(100); setTries(0); setDone(false); }} /></View></Screen>;
 }
 
-const CARD: Record<string, string> = { music: '#5B6CFF', camera: '#0E7490', star: '#E0A100', heart: '#E5484D', bolt: '#C2410C', gift: '#30A46C', book: '#8E4EC6', globe: '#2B8CFF' };   // a shape and a colour each
+const CARD: Record<string, string> = { music: '#5B6CFF', camera: '#0E7490', star: '#E0A100', heart: '#E5484D', bolt: '#C2410C', gift: noGreen('#30A46C'), book: '#8E4EC6', globe: '#2B8CFF' };   // a shape and a colour each
 export function GameMemory() {
   const on = useOn(); const [seed, setSeed] = useState(() => Date.now() % 100000); const deck = useMemo(() => memoryDeck(seed), [seed]);
   const [open, setOpen] = useState<number[]>([]); const [found, setFound] = useState<number[]>([]); const [moves, setMoves] = useState(0);

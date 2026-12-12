@@ -26,7 +26,7 @@ export function InviteCard({ id, invite, onClose }: { id: string; invite?: Invit
   return <Card style={{ marginBottom: S.md }}>
     <Text accessibilityRole="header" style={T.h3}>{$t("app.screens.LoopInvite.title", "Invite one person")}</Text>
     {ok ? <>
-      <Text selectable accessibilityLabel={[...invite.code].join(' ')} style={{ fontSize: 24, fontWeight: '800', letterSpacing: 3, color: C.ink, marginVertical: 8 }}>{invite.code}</Text>
+      <Text selectable accessibilityLabel={[...invite.code].join(' ')} style={[T.h2, { letterSpacing: 3, color: C.ink, marginVertical: 8 }]}>{invite.code}</Text>
       <Text style={T.small}>{$t("app.screens.LoopInvite.until", "Works once, until")} {dateTime(invite.expiresAt)}</Text>
     </> : invite?.used ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LoopInvite.used", "This code was used.")}</Text> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: 6 }]}>{err}</Text> : null}

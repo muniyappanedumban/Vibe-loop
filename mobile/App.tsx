@@ -21,6 +21,9 @@ import { C } from './src/theme/tokens';
 import { CC } from './src/chat/theme';
 import { TabBar } from './src/navigation/TabBar';
 import { ChatTabBar } from './src/chat/ChatTabBar';
+import { HushTabBar } from './src/chat/HushTabBar';
+import { GlowBar } from './src/navigation/GlowBar';
+import { GLOW_TABS } from './src/navigation/glowTabs';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
 import { ShareInbox } from './src/components/ShareInbox';
@@ -32,7 +35,8 @@ import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { KindNudge } from './src/components/KindNudge';
 import { BlockedPost } from './src/components/BlockedPost';
-import { useConfig, loadConfig, navItems, limit, t as $t } from './src/lib/config';
+import { useConfig, loadConfig, navItems, limit, feature, t as $t } from './src/lib/config';
+import { pickTab, restoredTab, rememberTab, startRecovery, bootOk, READY_MS } from './src/lib/recovery';
 import { REFRESH_MIN, startConfigRefresh } from './src/lib/configRefresh';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
@@ -68,7 +72,9 @@ import { Explore } from './src/screens/Discover';
 import { Notifications, Settings } from './src/screens/System';
 import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/screens/Security';
 import AccountHub from './src/screens/AccountHub';
+import { PublishPreview } from './src/screens/PublishPreview';
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
+import { IdCheck } from './src/screens/IdCheck';
 import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Personal';
 import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
@@ -90,8 +96,12 @@ import { BoostCreate, Boosts, BoostDetail } from './src/screens/Boost';
 import { GuardianConsent, Nominee } from './src/screens/Dpdp';
 import { Emoji, Growth, Trust, SettingsHub } from './src/screens/Extras';
 import { adsScreens } from './src/ads/adsScreens';
+import { LearnRouteHome, LearnRouteList, LearnRouteDetail } from './src/learn/LearnRoute';
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { startImportantDigest } from './src/chat/importantDigest';
+import { PostQr } from './src/screens/PostQr';
+import { SendToDevices } from './src/screens/SendToDevices';
+import { QrPairApprove } from './src/screens/QrPairApprove';
 import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions } from './src/chat/screens/Chats';
 import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
@@ -122,6 +132,10 @@ import { VibeFlow } from './src/screens/VibeFlow';
 import { Connections } from './src/screens/Connections';
 import { MakeCamera } from './src/screens/MakeCamera';
 import { ForgeTeam } from './src/screens/ForgeTeam';
+import { CreatorTeam } from './src/screens/CreatorTeam';
+import { ScriptTogether } from './src/screens/ScriptTogether';   // L1257 (scriptTogether, OFF)   // L1557 (creatorTeams, OFF)
+import { StickerStore } from './src/screens/StickerStore';   // L199 (stickerStore, OFF)
+import { DropSeries } from './src/screens/DropSeries';   // L850 (dropSeries, OFF)
 import { GreenScreen } from './src/screens/GreenScreen';
 import { SlowMagic } from './src/screens/SlowMagic';
 import { FaceTints } from './src/screens/FaceTints';
@@ -158,11 +172,15 @@ const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, F
 // (tabAlias lives in src/lib/tabs.ts so screens can use it too)
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
 const STACK: Record<string, React.ComponentType<any>> = {
+  HushFriendsPage: gate('Friends', Friends), HushVibesPage: gate('Vibes', Vibes),      // a Friends/Vibes link when they aren't bottom tabs (appLayoutV2): open the page, not Chats
+  LearnRouteHome, LearnRouteList, LearnRouteDetail,      // R186 Learn Route (learnRoute + learnRouteMobile, OFF; the server decides)
   AdsMore: adsScreens.AdsMore, AdsCreatives: adsScreens.AdsCreatives, AdsReports: adsScreens.AdsReports, AdsLibrary: adsScreens.AdsLibrary, AdsAi: adsScreens.AdsAi, AdsLearn: adsScreens.AdsLearn, AdsNotifications: adsScreens.AdsNotifications,
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
-  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
+  PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
+  PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
+  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
-  Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
+  CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
   Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
@@ -184,7 +202,8 @@ function GateOverlay() {
   const moMaint = useMotion('both.maintenance_screen'); const moUpd = useMotion('both.update_required');
   // Suspended: send them to Account standing (appeal + sign out) instead of a dead end
   useEffect(() => { if (net.kind === 'suspended' && navRef.isReady() && navRef.getCurrentRoute()?.name !== 'AccountStanding') navRef.reset({ index: 0, routes: [{ name: 'AccountStanding' }] }); }, [net.kind]);
-  if (net.kind === 'suspended') return null;
+  useEffect(() => { if (net.kind === 'id_pending' && navRef.isReady() && !['IdCheck', 'MyTrustDoc'].includes(navRef.getCurrentRoute()?.name ?? '')) navRef.reset({ index: 0, routes: [{ name: 'IdCheck' }] }); }, [net.kind]);   // R193
+  if (net.kind === 'suspended' || net.kind === 'id_pending') return null;
   const g = net.kind ? net : acc?.maintenance ? { kind: 'maintenance' as const, message: acc.maintenanceMessage || 'Down for maintenance' }
     : acc?.forceUpdate && acc.minAppVersion && versionLt(APP_VERSION, acc.minAppVersion) ? { kind: 'update' as const, message: `Update required — version ${acc.minAppVersion} or newer.` } : net;
   if (!g.kind) return null;
@@ -206,13 +225,17 @@ import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
 /** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */
-const deepTab = (items: { key: string }[]) => { const q0 = allowedWebTarget(qs()?.get('s')); const w = q0 ? (allowedWebTab(tabAlias(q0)) ?? q0) : q0; return w && items.some(i => i.key === w) ? w : undefined; };
+const deepTab = (items: { key: string }[], side: string) => { const q0 = allowedWebTarget(qs()?.get('s')); const w = q0 ? (allowedWebTab(tabAlias(q0)) ?? q0) : q0; return pickTab(w || undefined, restoredTab(side), items.map(i => i.key), true); };   // L1776: else the last tab (recovery OFF: none)
 function SocialTabs() {
   const moTab = useMotion('both.tab_change');
-  const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]);
+  const cfg = useConfig(s => s.cfg);
+  const appLayoutOnGlow = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): Glow's five-tab bar
+  // appLayoutV2: the tabs are the bar's own routes (Home/Motion/Create/Profile), whatever navV2 or the Nav Builder lists, so every tab in the bar opens
+  const listed = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]).map(i => ({ key: i.key }));      // the bar's routes first; the listed ones (e.g. Explore) stay reachable
+  const items = appLayoutOnGlow ? [...GLOW_TABS.filter(t => t.space === 'social' && SOCIAL_TABS[t.route]).map(t => ({ key: t.route })), ...listed].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listed;
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
       {cfg.modules.chat && cfg.features.chatBubble !== false ? <ChatBubble /> : null}
@@ -223,10 +246,11 @@ const ChatTabs = () => <HushLock><ChatTabsOpen /></HushLock>;   // the person's 
 function ChatTabsOpen() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
+  const appLayoutOn = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): five Hush tabs
   useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );
@@ -244,17 +268,21 @@ export default function App() {
   useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
-    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
+    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => startRecovery(() => feature('recovery'))).then(() => {
+      setTimeout(bootOk, READY_MS);   // L1776: a start that lives READY_MS was good
       const space = qs()?.get('space');   // HGV2-30: /app/?space=hush|glow opens the web app in that side (website "Log in to Hush/Glow")
       if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
-      setReady(true); refresh(); loadConfig(); import('./src/lib/pinning').then(m => m.startPinning(useSession.getState().apiUrl)).catch(() => {});      // certificate pinning: only with a signed answer (app_packages.py)
+      setReady(true); refresh(); loadConfig(); if (Platform.OS !== 'web') import('./src/lib/pinning').then(m => m.startPinning(useSession.getState().apiUrl)).catch(() => {});      // certificate pinning: only with a signed answer (app_packages.py)
     });
     startWellbeingNudges();   // R4 reminders the person set themselves
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
+    // After sign-in, token restore or an account switch, fetch the signed-in config at once (the profile's language,
+    // per-person switches): otherwise the pre-login config stays until the next refresh or a reload.
+    const stopAuth = useSession.subscribe((n, p) => { if (n.token && (n.token !== p.token || n.activeId !== p.activeId)) loadConfig(); });
     const stopConfig = startConfigRefresh({ minutes: () => limit('configRefreshMin', REFRESH_MIN), open: () => AppState.currentState === 'active', ageMs: () => Date.now() - (useConfig.getState().loadedAt ?? 0), load: loadConfig });
     const pulse = setInterval(() => { if (online() && AppState.currentState !== 'background') chat.pulse().catch(() => {}); }, 15000);
-    return () => { sub.remove(); stopConfig(); clearInterval(pulse); };
+    return () => { sub.remove(); stopAuth(); stopConfig(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
@@ -272,7 +300,11 @@ export default function App() {
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
-    else if (Object.keys(CHAT_TABS).includes(target)) navRef.navigate('ChatMain', { screen: target });
+    else if (Object.keys(CHAT_TABS).includes(target)) {
+      const asPage: Record<string, string> = { Friends: 'HushFriendsPage', Vibes: 'HushVibesPage' };
+      if (asPage[target] && !navItems(useConfig.getState().cfg, 'chat').some(i => i.key === target)) navRef.navigate(asPage[target] as never);
+      else navRef.navigate('ChatMain', { screen: target });
+    }
     else { const params = webParams(target, k => q?.get(k) ?? null); if (params && Object.keys(STACK).includes(target)) navRef.navigate(target, params); }
   };
   return (

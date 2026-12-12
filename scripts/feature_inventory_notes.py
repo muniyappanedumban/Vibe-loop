@@ -472,6 +472,12 @@ emojiSuggest|Emoji suggestions|While typing
 mojiFavs|Favourite BubbleMojis|Kept on the phone
 emojiKeyboard|Emoji keyboard|Type our own drawn emojis into chats, comments and posts; older apps see the normal emoji
 landingHelpAsk|Help box on the website|Answers questions on the website from our published help articles only
+landingContact|Website contact form|The contact page and its form; off: the page is gone and the site refuses messages (shows within a minute)
+landingLogin|Website sign-in|Log in on the website; off: the page is gone and web sign-in is refused, the app is not affected (shows within a minute)
+landingSignup|Website sign-up|Join on the website; off: the page is gone and web sign-up is refused, the app is not affected (shows within a minute)
+landingTour|Website screen tour|The moving app screens on Home and Features (shows within a minute)
+landingFaq|Website questions|The FAQ sections on Home, Features, audience pages and Help (shows within a minute)
+landingOtherApps|Website other apps|The Nxa Ride cards on About and Products and the footer column (shows within a minute)
 motionLibrary|Motion library|Ready-made movements to add to a video in Studio
 partnerships|Business and creator partnerships|Businesses offer paid work to creators and agree terms inside VibeLoop
 publicSite.views|Website view counts|Count how often a public Drop is opened on the website, shown to its creator
@@ -611,6 +617,18 @@ learnRouteGlow|Learn Route in Glow|Learn Route integration in Glow
 learnRouteNotify|Learn Route notifications|Learning notifications
 learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
+trustAutoDecide|Automatic proof check|A genuine proof is accepted by itself; a wrong number is asked again
+invoiceRegister|Invoice register|One list of every invoice and receipt for finance, with CSV export
+invoiceNotice|Receipt notice|An in-app notice when a payment's receipt is ready
+shopShipping|Shop delivery|Physical goods from a chat order: address, shipped with tracking, received; shop needs a verified PAN/GSTIN
+earlyAccess|Creator early access|Fans pay the admin-set price to see a creator's Drop before everyone else
+taxRules|Tax rules|TDS/TCS rates, SAC per category and promo credit booking, set by finance
+invoicePdf|Invoice PDF|Download a receipt or tax invoice as an A4 PDF
+adsPrepayFull|Pay before the ad starts|A campaign starts only when the ad wallet covers its whole budget
+adworks.ctaByGoal|Buttons by goal|An ad's button must fit its campaign goal
+rootedWarning|Rooted phone warning|A warning in Login & security when the phone looks rooted or jailbroken
+adworks.qrConnect|Campaign QR codes|A QR code for an approved ad that opens its own website, app, group or lead form
+experimentLog|Experiment log|A permanent staff record of experiments and what was learnt
 adsManagerApp|Ads Manager in the app|The Ads Manager section inside the main app, for advertisers (R180)
 adsDelivery|Ad delivery|Why an ad did or did not show
 adsOutcomeBilling|Pay per result|Pay for a lead, install or download

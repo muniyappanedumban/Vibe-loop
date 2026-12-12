@@ -1,0 +1,39 @@
+// appLayoutV2: the Glow bottom bar (Home / Videos / Create / Messages / Library). Drawn only while features.appLayoutV2 is ON.
+// Colours and type come from the theme tokens; each tab opens an existing screen (see glowTabs.ts).
+import React from 'react';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { GLOW_TABS, glowTabFor } from './glowTabs';
+import { pressTab } from './tabPress';
+import { SkylineTabBar } from './SkylineTabBar';
+import { useSkyline } from '../theme/skylineHooks';
+import type { IconName } from '../components/Icon';
+
+const SKY_ICON: Record<string, IconName> = { home: 'home', videos: 'play', create: 'plus', messages: 'chat', library: 'library' };
+
+export function GlowBar({ state, navigation }: { state: any; navigation: any }) {
+  const current = glowTabFor(state?.routes?.[state?.index]?.name);
+  const sky = useSkyline('glow');
+  // R190 full rebuild: while Skyline is ON the five-tab layout draws the same floating bar as the classic one (icons, raised Create).
+  if (sky) return <SkylineTabBar sky={sky} items={GLOW_TABS.map(t => ({ key: t.key, name: t.route, label: t.label, icon: SKY_ICON[t.key], focused: t.key === current.key, centre: t.key === 'create',
+    onPress: () => pressTab(state, navigation, t.route, () => navigation.navigate(t.route)) }))} />;
+  return (
+    <View style={st.bar} accessibilityRole="tablist">
+      {GLOW_TABS.map(t => {
+        const on = t.key === current.key;
+        return (
+          <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }}
+            onPress={() => pressTab(state, navigation, t.route, () => navigation.navigate(t.route))} style={st.item}>
+            <Text style={[st.label, { color: on ? C.violet : C.inkSoft, fontWeight: on ? '800' : '600' }]}>{t.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  bar: { flexDirection: 'row', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, paddingBottom: S.md },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  label: { ...T.small },
+});

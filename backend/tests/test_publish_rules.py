@@ -54,3 +54,32 @@ def test_over_http_a_drop_takes_photos_or_one_video_and_the_rule_refuses_a_mix(c
         assert mixed.status_code == 422 and "not both" in mixed.text, mixed.text
     finally:
         set_features(client, admin, publishRules=False)
+
+
+def test_flick_takes_one_video_and_no_photos():
+    assert problem("flick", 0, 1) is None
+    assert problem("flick", 1, 0) == "Flicks take one video and no photos."
+    assert problem("flick", 1, 1) == "Flicks take one video and no photos."
+
+
+def test_over_http_a_flick_with_a_photo_is_refused(client, riya, admin):
+    from tests.test_v4 import upload
+    from tests.test_v5 import set_features
+    a = upload(client, riya, "f.png", PNG)["url"]
+    set_features(client, admin, publishRules=True)
+    try:
+        r = client.post("/posts", headers=riya, json={"kind": "flick", "text": "pic", "mediaUrl": a})
+        assert r.status_code == 422 and "one video and no photos" in r.text, r.text
+    finally:
+        set_features(client, admin, publishRules=False)
+
+
+def test_over_http_a_flick_whose_media_has_no_stored_row_still_passes(client, riya, admin):
+    """vibeloop8 LOW: an address without a MediaFile row (older media) isn't refused by the Flick rule."""
+    from tests.test_v5 import set_features
+    set_features(client, admin, publishRules=True)
+    try:
+        r = client.post("/posts", headers=riya, json={"kind": "flick", "text": "old clip", "mediaUrl": "/media/notstored123.mp4"})
+        assert "one video and no photos" not in r.text, r.text
+    finally:
+        set_features(client, admin, publishRules=False)

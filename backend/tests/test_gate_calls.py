@@ -126,6 +126,15 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.put("/admin/features/where/polls/emergency", headers=admin, json={"off": True, "reason": "gate calls", "version": rule["stopVersion"]}).status_code == 202
     ev = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
     assert client.put("/admin/features/where-emergency", headers=admin, json={"off": True, "reason": "gate calls", "version": ev}).status_code == 202
+    evv = client.get("/admin/features/where-events", headers=admin).json()["version"]      # L1533 a safety event, and ending one early
+    ev = {"name": "Gate calls", "endsAt": now_ms() + 3_600_000, "keys": ["polls"], "place": {"state": {"KA": "off"}}, "reason": "gate calls", "version": evv}
+    assert client.put("/admin/features/where-events", headers=admin, json=ev).status_code == 202
+    with SessionLocal() as db:
+        from app import location_rules as _LR
+        from types import SimpleNamespace as _NS
+        _LR.add_event(db, {"event": {**_LR._event_in(db, ev), "id": "ev_gatecalls"}, "reason": "gate calls", "base": None}, _NS(handle="owner"))
+    evv = client.get("/admin/features/where-events", headers=admin).json()["version"]
+    assert client.request("DELETE", "/admin/features/where-events/ev_gatecalls", headers=admin, json={"reason": "gate calls", "version": evv}).status_code == 202
     from tests.test_campaign_budget import _active      # a running campaign's budget raise: a second person when it is big
     monkeypatch.setitem(BASE["features"], "adsBudgetChange", True); cache.clear()
     cp = _active(client, admin, riya)

@@ -1,0 +1,138 @@
+"""RJI super agent (R192, owner 12 Dec): ONE entry point for help — chat, account questions, enquiries — routed inside. features.rjiSuperAgent OFF.
+
+People and RJI work the same desk. Nothing new is invented here: the answer is rji_support's (help pages), the hours are help_center.availability
+(the admin's support hours), the case is support_desk's real ticket. This module only decides WHO takes a question:
+  1. a topic the admin marked "always a person" (humanOnly), or words that call for a person  → a ticket for the team, always;
+  2. a question about the asker's OWN account ("my plan", "my payment"; not one with refund/safety words) → the person's own account summary (rji_support.account), if their accountChecks switch is on;
+  3. a topic with an admin playbook → that saved reply, word for word;   4. otherwise RJI's help-page answer.
+When no answer is found: a ticket. The reply says honestly whether the team is in its hours now ("online") or the case waits in the queue.
+Payments and account deletion are never done here; they keep their own confirmations.
+  POST /rji/agent {text, lang?, module?}   ·   POST /rji/agent/voice {url, module?}   ·   admin GET/PUT /admin/rji/agent {humanOnly, playbooks, tone, langs, autoQueue}
+Two layers of on/off: the admin's switches (rji, rjiSupport, rjiSuperAgent; place and plan rules apply through feature()/gate()) and the person's own
+(the "support" switch for the whole thing, "accountChecks" for part 2). A person's OFF wins."""
+import logging
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .kvutil import kv_put
+from .perms import perm
+from .ratelimit import write_limit
+from .realtime import feature
+from .rji_lang import LANGS
+from .rji_support import CATS, _ask, _category, account
+from .security import audit
+
+BASE["features"].setdefault("rjiSuperAgent", False)
+META["rjiSuperAgent"] = ("core", "vibeloop-rji", "low", ["rji", "rjiSupport"])
+router = APIRouter(tags=["rji"])
+log = logging.getLogger("rji.agent")
+NS = "rji"
+TONES = ("plain", "friendly", "formal", "short")
+DEFAULTS = {"humanOnly": ["payment", "ads_billing", "privacy_help"], "playbooks": {}, "tone": "plain", "langs": [], "autoQueue": True}
+ACCOUNT_WORDS = ("my plan", "my account", "my payment", "my order", "my ticket", "my subscription", "mera plan", "mera account", "meri payment", "मेरा प्लान", "मेरा खाता")
+
+def config(db: Session) -> dict:
+    row = db.get(M.KV, {"ns": NS, "key": "agent"}); return {**DEFAULTS, **(dict(row.value or {}) if row else {})}
+
+def _team(db: Session, u: M.User, lang: str) -> dict:
+    """Is the support team inside its hours right now? From the admin's own support hours; never guessed."""
+    from .help_center import availability
+    a = availability(db, None, lang, getattr(u, "state", None))
+    return {"online": a["status"] in ("available", "limited"), "status": a["status"], "nextOpen": a.get("nextOpen"), "estimatedResponseHours": a.get("estimatedResponseHours")}
+
+def _queue(db: Session, req: Request, u: M.User, module: str | None, cat: str, q: str) -> dict | None:
+    """The real support ticket, as the person would file it. None when it could not be filed (the reply then says so)."""
+    from .support_desk import NewIn, create
+    try:
+        t = create(NewIn(module=module or "glow", category=cat, subject=q[:120] if len(q) >= 4 else "Help needed", details=f"[asked RJI AI first] {q}".ljust(10, ".")), req, u, db)
+        return {"code": t.get("ticket"), "id": t.get("id")}
+    except HTTPException as e: db.rollback(); log.info("rji agent could not queue: %s", e.detail); return None
+
+class AgentIn(BaseModel):
+    text: str = Field(min_length=2, max_length=500); lang: str | None = Field(default=None, max_length=10); module: Literal["glow", "hush"] | None = None
+
+def _route(db: Session, req: Request, u: M.User, q: str, lang: str | None, module: str | None, heard: str | None = None) -> dict:
+    if feature(db, u, "rjiSuperAgent") is not True: raise HTTPException(404, "Not available")
+    from .rji_ai import settings_of
+    cfg = config(db); cat = _category(q); s = settings_of(db, u)
+    lang_asked = lang if (not cfg["langs"] or lang in cfg["langs"]) else "en"
+    base = _ask(db, u, q, lang_asked, module, False, heard)       # gate "support": admin switch, plan, the person's own switch, the limit
+    if cfg["langs"] and base["lang"] not in cfg["langs"]: base = _ask(db, u, q, "en", module, False)
+    team = _team(db, u, base["lang"]); out = {"category": cat, "lang": base["lang"], "team": team, "tier": base["tier"], "tone": cfg["tone"]}
+    mine = any(w in q.lower() for w in ACCOUNT_WORDS)             # "what is my plan": a read of the asker's own records, not a payment case
+    human = base["escalate"] or (cat in cfg["humanOnly"] and not mine)
+    if not human and mine:
+        if s["switches"].get("accountChecks", True) is False:
+            return {**out, "handledBy": "rji", "kind": "answer", "say": "Account checks are off in your RJI AI settings. Turn them on there and ask again."}
+        return {**out, "handledBy": "rji", "kind": "account", "account": account(u, db), "say": "Here is your own account, from the records named below."}
+    if not human and cfg["playbooks"].get(cat):
+        return {**out, "handledBy": "rji", "kind": "playbook", "say": cfg["playbooks"][cat], "source": "Saved reply from the VibeLoop team"}
+    if not human and base.get("answer"):
+        say, toned = base["say"], False
+        if cfg["tone"] != "plain":                                   # the admin's tone: a model only rewords; with no model the help text goes out as it is
+            from . import rji_models
+            try:
+                r = rji_models.generate(db, u, base["tier"], [{"from": "system", "text": f"Reword this VibeLoop help text in a {cfg['tone']} tone, same language, same meaning, add nothing."}, {"from": "user", "text": say}])
+                if r and r.get("text"): say, toned = r["text"], True
+            except Exception: pass
+        return {**out, "handledBy": "rji", "kind": "answer", "say": say, "toned": toned, "article": base.get("article"), "translated": base.get("translated")}
+    t = _queue(db, req, u, module, cat, q) if cfg["autoQueue"] else None
+    if t: audit(db, u.handle, "rji.agent.queue", f"{t['code']} {cat}"); db.commit()
+    wait = "The team is in its hours now and will answer in the app." if team["online"] else "The team is away now; your case waits in the queue and they answer when they are back."
+    say = (f"This needs a person from our team. I opened ticket {t['code']} for you. {wait}" if t else
+           "This needs a person from our team. I could not open the ticket myself; please send it from Help.")
+    if not human and not team["online"] and base.get("say") and base.get("answer"): say = f"{base['say']} {say}"
+    return {**out, "handledBy": "person", "kind": "ticket", "ticket": t, "say": say, "next": base.get("next"), "contacts": base.get("contacts")}
+
+@router.post("/rji/agent")
+def agent(b: AgentIn, req: Request, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    return _route(db, req, u, b.text.strip(), b.lang, b.module)
+
+class VoiceIn(BaseModel): url: str = Field(max_length=300); module: Literal["glow", "hush"] | None = None
+
+@router.post("/rji/agent/voice")
+def agent_voice(b: VoiceIn, req: Request, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
+    """The same desk by voice: the clip becomes text (speech.clip_to_text), is routed like a typed question, and the answer is read back
+    when the person's voice replies are on. Needs the person's microphone switch."""
+    if feature(db, u, "rjiSuperAgent") is not True: raise HTTPException(404, "Not available")
+    from .rji_ai import settings_of
+    from .rji_voice import config as vcfg, speech_for
+    from .speech import clip_to_text
+    s = settings_of(db, u)
+    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RJI AI settings")
+    text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
+    if not text: return {"heard": "", "handledBy": "rji", "kind": "answer", "say": "I did not catch that. Please try again or type."}
+    out = _route(db, req, u, text[:500], None, b.module, heard)
+    if s["switches"].get("voiceReplies", True): out["speak"] = speech_for(db, u, out["say"][:1500], out["lang"], min(float(s.get("speechRate") or 1.0), 0.85) if s.get("elderMode") else float(s.get("speechRate") or 1.0))
+    return {"heard": text[:500], **out}
+
+class CfgIn(BaseModel):
+    humanOnly: list[Literal[CATS]] | None = Field(default=None, max_length=len(CATS))  # type: ignore[valid-type]
+    playbooks: dict[str, str] | None = None; tone: Literal[TONES] | None = None  # type: ignore[valid-type]
+    langs: list[str] | None = Field(default=None, max_length=40); autoQueue: bool | None = None
+
+@router.get("/admin/rji/agent")
+def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
+    return {**config(db), "categories": CATS, "tones": TONES, "languages": sorted(LANGS),
+            "note": "Agent hours are your Support hours (Help Centre). humanOnly topics always go to a person. A playbook is sent word for word. Payments and deletions are never done by RJI."}
+
+@router.put("/admin/rji/agent")
+def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
+    v = config(db)
+    if b.humanOnly is not None: v["humanOnly"] = sorted(set(b.humanOnly))
+    if b.playbooks is not None:
+        bad = [k for k in b.playbooks if k not in CATS]
+        if bad: raise HTTPException(422, f"Unknown topic: {bad[0]}")
+        v["playbooks"] = {k: t.strip()[:1000] for k, t in b.playbooks.items() if t.strip()}
+    if b.tone is not None: v["tone"] = b.tone
+    if b.langs is not None:
+        bad = [x for x in b.langs if x not in LANGS]
+        if bad: raise HTTPException(422, f"Unknown language: {bad[0]}")
+        v["langs"] = sorted(set(b.langs))
+    if b.autoQueue is not None: v["autoQueue"] = b.autoQueue
+    kv_put(db, NS, "agent", v); audit(db, staff.handle, "rji.agent.config", ",".join(sorted(v["humanOnly"]))); db.commit(); return v

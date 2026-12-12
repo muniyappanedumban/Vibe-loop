@@ -1,5 +1,6 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
+import { useStyles } from '../theme/useStyles';
 import { picture } from '../lib/picture';
 import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
@@ -39,6 +40,7 @@ function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: ()
 
 /** Inline photo/video in a chat bubble. Pending (outbox) items show the local file with an upload overlay. */
 export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken, round }: { round?: boolean; onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
+  const st = useStyles(make_st, 'chat.media.st');
   const uri = absUrl(att.url); const kind = mediaKind(att); const h = 220; const [bad, setBad] = useState(false); const tried = React.useRef(false);
   React.useEffect(() => { setBad(false); }, [uri]);   // a fresh link: try again
   const broke = () => { if (pending) return; if (tried.current || !onBroken) return setBad(true); tried.current = true; Promise.resolve(onBroken()).catch(() => {}).finally(() => setBad(true)); };
@@ -81,7 +83,7 @@ function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
     look(); try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; safePlay(player); } catch {} }); } catch {}
     return () => { clearTimeout(h); try { sub?.remove(); } catch {} };
   }, [player, tr?.a, tr?.b, edit?.speed]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
+  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: false }} />;   // stays in the chat viewer, no system fullscreen hand-off (owner bug 12 Dec)
 }
 /** Pinch to zoom (1×–4×), drag while zoomed, double tap toggles 2× — core PanResponder, no extra native module. */
 export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
@@ -121,6 +123,7 @@ function SwipeDown({ onClose, children }: { onClose: () => void; children: React
   return <Animated.View {...(on ? pan.panHandlers : {})} style={{ flex: 1, backgroundColor: '#000', transform: on ? [{ translateY: dy }, { scale }] : [] }}>{children}</Animated.View>;
 }
 export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMedia | null; onClose: () => void; theme?: 'hush' | 'glow' }) {
+  const st = useStyles(make_st, 'chat.media.st');
   const covered = useCovered(); const shared = useViewerOn();
   // #685: with the admin's mediaViewer switch on, chat uses the app's one viewer (rotate, pinch, double tap). Off = the simple viewer below.
   // Hush media closes when the app leaves the screen, and never shows over a cover.
@@ -149,11 +152,12 @@ export function MoodVideo({ uri, h }: { uri: string; h: number }) {
   return <VideoView player={player} style={{ width: '100%', height: h, borderRadius: 22 }} contentFit="contain" nativeControls={false} />;
 }
 export function MoodThumb({ uri, kind }: { uri: string; kind: 'image' | 'video' }) {
+  const st = useStyles(make_st, 'chat.media.st');
   if (kind === 'image') return <Image source={{ uri: absUrl(uri) }} style={StyleSheet.absoluteFill} resizeMode="cover" />;
   return <View style={StyleSheet.absoluteFill}><InlineVideo uri={absUrl(uri)} h={200} /><View style={st.center}><View style={st.play}><Icon name="play" size={18} color="#fff" /></View></View></View>;
 }
 
-const st = StyleSheet.create({
+const make_st = () => StyleSheet.create({
   frame: { width: '100%', height: 220, borderRadius: 16, overflow: 'hidden', backgroundColor: '#0B1F24' },
   center: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
   play: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center' },

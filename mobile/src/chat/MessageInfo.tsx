@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
+import { Ev } from '../lib/motionEvent';
 import { same, scope } from '../lib/accountScope';
 import { dateTime } from '../lib/locale';
 import { CBtn, ct } from './ui';
@@ -17,7 +18,7 @@ export function MessageInfo({ m, onClose }: { m: Msg; onClose: () => void }) {
       .catch(e => { if (live && same(mine)) setErr(e?.message ?? $t("app.chat.MessageInfo.failed", "This couldn't be loaded.")); });
     return () => { live = false; }; }, [m.id, m.status, again]);
   const says = (p: Person) => p.readAt ? `${$t("app.chat.MessageInfo.read", "Read")} · ${dateTime(p.readAt)}` : p.deliveredAt ? `${$t("app.chat.MessageInfo.delivered", "Delivered")} · ${dateTime(p.deliveredAt)}` : $t("app.chat.MessageInfo.waiting", "Not delivered yet");
-  return <>
+  return <Ev motionKey="hush.message_info" kind="rise">
     <Text accessibilityRole="header" style={ct.h3}>{$t("app.chat.MessageInfo.title", "Message info")}</Text>
     <Text style={[ct.small, { marginTop: 4 }]}>{$t("app.chat.MessageInfo.sent", "Sent")} · {dateTime(m.at)}</Text>
     {err ? <><Text accessibilityRole="alert" style={[ct.small, { marginVertical: 8 }]}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.MessageInfo.again", "Try again")} onPress={() => setAgain(n => n + 1)} /></>
@@ -27,5 +28,5 @@ export function MessageInfo({ m, onClose }: { m: Msg; onClose: () => void }) {
         <ScrollView style={{ maxHeight: 260, marginVertical: 8 }}>{a.items.map(p => <View key={p.userId} accessible style={{ paddingVertical: 6 }}><Text style={[ct.h3, { fontSize: 14 }]} numberOfLines={1}>{p.name}</Text><Text style={ct.small}>{says(p)}</Text></View>)}</ScrollView>
       </>}
     <CBtn small kind="ghost" title={$t("app.chat.MessageInfo.close", "Close")} onPress={onClose} />
-  </>;
+  </Ev>;
 }

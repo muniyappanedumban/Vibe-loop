@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { Lx } from '../lib/lexicon';
 import { spotlightOn } from './Spotlight';
 import { vibeIdOn } from './VibeId';
 import { constellationOn } from './Constellation';
@@ -30,8 +31,12 @@ import { LanguagePulse } from '../components/LanguagePulse';
 import { NammaVoice } from '../components/NammaVoice';
 import { MatchVibes } from '../components/MatchVibes';
 import { useMotion } from '../lib/motion';
+import { SearchEntry } from '../components/SearchEntry';
+import { useSkyline } from '../theme/skylineHooks';
+import { searchLook } from '../lib/searchSkyline';
 
 export function Explore({ navigation }: any) {
+  const sk = searchLook(useSkyline('glow'));   // R190 Skyline (OFF = today's look)
   useLiveSync(); const spot = useConfig(s => spotlightOn(s.cfg.features));   // R164 (OFF)
   const vid = useConfig(s => vibeIdOn(s.cfg.features)); const stars = useConfig(s => constellationOn(s.cfg.features));   // R167-01, R167-04 (OFF)
   const trace = useConfig(s => vibeTraceOn(s.cfg.features)); const caps = useConfig(s => vibeCapsuleOn(s.cfg.features)); const arch = useConfig(s => vibeArchiveOn(s.cfg.features)); const flowOn = useConfig(s => vibeFlowOn(s.cfg.features));   // R167-07/08/10/15 (OFF)
@@ -65,19 +70,20 @@ export function Explore({ navigation }: any) {
   const grid = (paged ? pg.items as typeof so.posts : so.posts).filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (paged || !tag || (p.tags ?? []).includes(tag) || '#' + (p.interest ?? '').toLowerCase() === tag));
   return (
     <Screen onScrollY={tiltOn ? (y => { const b = Math.floor(y / 400); if (b !== tiltAt.current) { tiltAt.current = b; setTilt(n => n + 1); } }) : undefined} onEndReached={() => { if (exploreHasMore && !pg.err) loadPage(); }} onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null, loadPage(true)])}>
-      <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
-      <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>{$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")}</Text></Pressable>
+      <Text style={[T.h1, { marginBottom: S.md }, sk ? { fontFamily: sk.title.fontFamily, color: sk.title.color } : null]}><Lx s={tr('nav.Explore', 'Drift')} /></Text>
+      {sk ? null : <View style={{ alignItems: 'flex-end', marginTop: -S.md }}><SearchEntry navigation={navigation} from="explore" /></View>}{/* Skyline: the search bar below is the one search control */}
+      <Pressable onPress={() => navigation.navigate('Search')} style={sk ? sk.bar : s.search} accessibilityRole="search"><Icon name="search" size={18} color={sk ? sk.icon : C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}><Lx s={$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")} /></Text></Pressable>
       <GlowFinds navigation={navigation} />
       {spot ? <Row icon="star" title={$t("app.screens.Spotlight.title", "Stage")} sub={$t("app.screens.Spotlight.sub", "Most-watched short videos")} onPress={() => navigation.navigate('Spotlight')} /> : null}
       {vid ? <Row icon="user" title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} onPress={() => navigation.navigate('VibeId')} /> : null}
-      {stars ? <Row icon="search" title={$t("app.screens.Constellation.title", "Constellation")} sub={$t("app.screens.Constellation.sub", "People who share your interests")} onPress={() => navigation.navigate('Constellation')} /> : null}
-      {trace ? <Row icon="library" title={$t("app.screens.VibeTrace.title", "Trace")} sub={$t("app.screens.VibeTrace.sub", "Your moments, only for you")} onPress={() => navigation.navigate('VibeTrace')} /> : null}
-      {caps ? <Row icon="library" title={$t("app.screens.VibeCapsules.title", "Capsules")} sub={$t("app.screens.VibeCapsules.sub", "Words for your future self")} onPress={() => navigation.navigate('VibeCapsules')} /> : null}
-      {arch ? <Row icon="library" title={$t("app.screens.VibeArchive.title", "Archive")} sub={$t("app.screens.VibeArchive.sub", "Everything you keep, together")} onPress={() => navigation.navigate('VibeArchive')} /> : null}
-      {flowOn ? <Row icon="search" title={$t("app.screens.VibeFlow.title", "Flow")} sub={$t("app.screens.VibeFlow.sub", "A journey through your interests")} onPress={() => navigation.navigate('VibeFlow')} /> : null}
+      {stars ? <Row icon="users" title={$t("app.screens.Constellation.title", "Constellation")} sub={$t("app.screens.Constellation.sub", "People who share your interests")} onPress={() => navigation.navigate('Constellation')} /> : null}
+      {trace ? <Row icon="fingerprint" title={$t("app.screens.VibeTrace.title", "Trace")} sub={$t("app.screens.VibeTrace.sub", "Your moments, only for you")} onPress={() => navigation.navigate('VibeTrace')} /> : null}
+      {caps ? <Row icon="clock" title={$t("app.screens.VibeCapsules.title", "Capsules")} sub={$t("app.screens.VibeCapsules.sub", "Words for your future self")} onPress={() => navigation.navigate('VibeCapsules')} /> : null}
+      {arch ? <Row icon="archive" title={$t("app.screens.VibeArchive.title", "Archive")} sub={$t("app.screens.VibeArchive.sub", "Everything you keep, together")} onPress={() => navigation.navigate('VibeArchive')} /> : null}
+      {flowOn ? <Row icon="compass" title={$t("app.screens.VibeFlow.title", "Flow")} sub={$t("app.screens.VibeFlow.sub", "A journey through your interests")} onPress={() => navigation.navigate('VibeFlow')} /> : null}
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
-      <Mo motionKey="glow.r72_discover_search_category_rail_bounce" trigger={railSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }} onScrollEndDrag={() => setRailSwipes(n => n + 1)}>
-        <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
+      <Mo motionKey="glow.r72_discover_search_category_rail_bounce" trigger={railSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: S.sm, marginBottom: S.md }} onScrollEndDrag={() => setRailSwipes(n => n + 1)}>
+        <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : sk ? t.replace(/^#/, '') : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
       </ScrollView></Mo>
       <WorldWindow navigation={navigation} home={reg?.state} />
       <LanguagePulse navigation={navigation} />

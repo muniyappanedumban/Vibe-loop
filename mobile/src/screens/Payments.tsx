@@ -1,4 +1,6 @@
-import { t as $t } from '../lib/config';
+import { noGreen } from '../theme/skylineTheme';
+import { SkyGlyph } from '../components/SkyGlyph';
+import { t as $t, useSwitch } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { ListSkeleton } from '../lib/motion';
 // EM-17-110/111/113 · My payments: history, the result after checkout (pending / paid / failed + retry) and receipt.
@@ -17,7 +19,7 @@ type Order = { id: string; kind: string; label: string; amount: number; currency
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const when = (ms?: number | null) => ms ? new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST' : '—';
-const TONE: Record<Order['status'], string> = { pending: C.inkSoft, paid: '#127a46', failed: C.danger, refunded: C.inkSoft, cancelled: C.inkSoft, expired: C.inkSoft };
+const TONE: Record<Order['status'], string> = { pending: C.inkSoft, get paid() { return noGreen('#127a46'); }, failed: C.danger, refunded: C.inkSoft, cancelled: C.inkSoft, expired: C.inkSoft };
 const WORD: Record<Order['status'], string> = { pending: 'Waiting', paid: 'Paid', failed: 'Failed', refunded: 'Refunded', cancelled: 'Cancelled', expired: 'Expired' };
 
 /** Opens the checkout for a just-created order and shows its live status. Used by checkout() in Money2. */
@@ -45,6 +47,7 @@ export function Payments({ navigation }: any) {
 }
 
 export function PaymentResult({ route, navigation }: any) {
+  const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const id: string = route?.params?.orderId; const { toast, show } = useToast();
   const [o, setO] = useState<Order | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const tries = useRef(0);
@@ -78,9 +81,9 @@ export function PaymentResult({ route, navigation }: any) {
       <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 24 }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
           {o.status === 'pending' && !unsure ? <RupeeSpinner motionKey="both.paying" /> : null}
-          {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: 34, color: TONE.paid }} accessibilityElementsHidden>₹✓</Text></Stamp> : null}
+          {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: 34, color: TONE.paid }} accessibilityElementsHidden>₹<SkyGlyph name="check" off="✓" size={34} /></Text></Stamp> : null}
           <Shake motionKey="both.payment_failed" trigger={o.status === 'failed' || o.status === 'expired' ? o.status : null}>
-          <Text style={[T.h2, { color: TONE[o.status] }]} accessibilityRole="header">{title}</Text></Shake>
+          <Text style={[T.h2, { color: skyOn && o.status === 'paid' ? C.money : TONE[o.status] }]} accessibilityRole="header">{title}</Text></Shake>
           <Text style={T.h1}>{inr(o.amount)}</Text>
           <Text style={T.small}>{o.label}{o.testMode ? ' · test mode, no real money' : ''}</Text>
         </View>

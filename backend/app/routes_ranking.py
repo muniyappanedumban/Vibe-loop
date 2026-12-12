@@ -94,6 +94,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         page, nxt = keyset_page(db, u, q, c, size, ctx)
         items = posts_json(db, page, u)
         from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
+        from .adult_posts import hidden_for; hide = hidden_for(db, u, [i.get("id") for i in items])   # R193 18+ block
+        items = [i for i in items if i.get("id") not in hide]
         return {"mode": mode, "items": items, "next": nxt, "rankVersion": None}
 
     t0 = int(c.get("t0") or M.now_ms()); off = int(c.get("off") or 0)
@@ -135,6 +137,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             it.update(SB.label(boosts[p.id], u, SB.kind_of(p), seen))
         db.commit()
     from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
+    from .adult_posts import hidden_for; hide = hidden_for(db, u, [i.get("id") for i in items])   # R193 18+ block
+    items = [i for i in items if i.get("id") not in hide]
     return {"mode": mode, "items": items, "next": nxt, "rankVersion": cfg["version"]}
 
 

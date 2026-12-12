@@ -32,14 +32,22 @@ from . import models as M
 from .security import current_user
 
 BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
+# R187 §2: the search tabs, each the kinds it shows, each with its own switch (released kinds ON, a new kind OFF); a tab switched off is
+# refused when asked and its kinds leave "All" too, on the server.
+TABS = {"people": ("people", "creators"), "posts": ("posts",), "videos": ("flicks",), "hashtags": ("hashtags",), "places": ("places",),
+        "audio": ("audio",), "businesses": ("businesses",)}
+TAB_SWITCH = {t: "searchTab" + t.capitalize() for t in TABS}
+for _t, _k in TAB_SWITCH.items():
+    BASE["features"].setdefault(_k, _t != "audio"); META[_k] = ("core", "vibeloop9", "normal", ["unifiedSearch"])
+BASE["features"].setdefault("searchPaging", False); META["searchPaging"] = ("core", "vibeloop9", "normal", ["unifiedSearch"])   # R187: page=N on one category, no repeats
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
-        "businesses", "products", "services", "offers", "partnerships")      # R169 s10: business search is part of this one search, not a second one
+        "businesses", "products", "services", "offers", "partnerships", "audio")      # R169 s10: business search is part of this one search, not a second one
 MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
           ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
           ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"), ("businesses", "BUSINESS_OPPORTUNITIES"), ("services", "BUSINESS_OPPORTUNITIES"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
 EMPTY = "VL_STATE_EMPTY_SEARCH_RESULTS"
-REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post", "hoods": "hood"}      # speakup target types that exist
+REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post", "audio": "post", "hoods": "hood"}      # speakup target types that exist
 
 
 def _on(db: Session, u: M.User, k: str) -> bool:
@@ -81,12 +89,14 @@ def _people(db, u, q, n, creators=False):
     return [person_json(x) for x in rows[:n]]
 
 
-def _posts(db, u, q, n, video=False):
+def _posts(db, u, q, n, video=False, audio=False, author: str = ""):
     from .routes_search2 import text_posts
-    from .serial import post_json
-    rows = text_posts(db, u, q, n * 4 if video else n)
-    if video: rows = [p for p in rows if p.media_kind == "video" or p.kind == "motion"]
-    return [post_json(db, p, u) for p in rows[:n]]
+    from .serial import posts_json
+    where = ((or_(M.Post.media_kind == "video", M.Post.kind == "motion"),) if video else
+             (or_(M.Post.kind == "audio", M.Post.media_kind == "audio"),) if audio else ())
+    if author: where += (M.Post.author_id == author,)      # search inside one person's posts (their profile); the same visibility as any search
+    rows = text_posts(db, u, q, n, where)
+    return posts_json(db, rows[:n], u)      # one batched load for the page (as the feed), not a few queries per post
 
 
 def _blinks(db, u, q, n):
@@ -95,6 +105,7 @@ def _blinks(db, u, q, n):
     from .blink_rule import alive, for_some, removed
     rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), M.Spark.author_id.in_(open_to(u)), has(func.lower(M.Spark.text), q))
                       .order_by(M.Spark.at.desc()).limit(n * 4)).all()
+    from .reposts import drop_orphans; rows = drop_orphans(db, u, rows)   # a repost Blink never stays without its original (R187 s21)
     out = []; ok = _authors_ok(db, u, {s.author_id for s in rows})
     for s in rows:
         a = db.get(M.User, s.author_id)
@@ -241,7 +252,7 @@ def _places(db, u, q, n):
 def finders():
     from .travel import KINDS
     food, stays = tuple(KINDS.get("travelFood") or ()), tuple(KINDS.get("travelStays") or ())
-    return {"people": _people, "creators": lambda db, u, q, n: _people(db, u, q, n, True), "posts": _posts, "flicks": lambda db, u, q, n: _posts(db, u, q, n, True),
+    return {"people": _people, "creators": lambda db, u, q, n: _people(db, u, q, n, True), "posts": _posts, "flicks": lambda db, u, q, n: _posts(db, u, q, n, True), "audio": lambda db, u, q, n: _posts(db, u, q, n, audio=True),
             "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
             "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
             "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
@@ -250,7 +261,8 @@ def finders():
 
 @router.get("/search/all")
 def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
-               businessCategory: str = Query("", max_length=40),
+               businessCategory: str = Query("", max_length=40), page: int = Query(0, ge=0, le=9), tab: str = Query("", max_length=20),
+               author: str = Query("", max_length=40),
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
     if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
@@ -259,19 +271,86 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     from .routes_search2 import norm
     qq = norm(q).lstrip("#@")
     if not qq: return {"q": q, "results": {}, "failed": []}
-    want = [c for c in (cats.split(",") if cats else CATS) if c in CATS]
-    out, failed, F = {}, [], finders()
+    if tab and tab != "all":
+        if tab not in TABS or not _on(db, u, TAB_SWITCH[tab]): raise HTTPException(404, "Not available")
+        cats = ",".join(TABS[tab])
+    off = {c for t, cs in TABS.items() if not _on(db, u, TAB_SWITCH[t]) for c in cs}
+    want = [c for c in (cats.split(",") if cats else CATS) if c in CATS and c not in off]
+    if author: want = [c for c in want if c in POST_CATS]      # R187 §3: from a profile, only that person's posts, Videos and Audio
+    paging = _on(db, u, "searchPaging")
+    if page:      # R187: more of ONE category (searchPaging, OFF); the same order every time, so a page never repeats an earlier one
+        if not paging: raise HTTPException(404, "Not available")
+        if len(want) != 1: raise HTTPException(400, "Ask for one category to see more")
+        enforce_write("search_page", u.id, "", db, u)      # a late page reads up to ten times the rows of the first
+    out, failed, F, more = {}, [], finders(), {}
+    alts = _indic_alts(db, u, qq)
     for c in want:
         sp = db.begin_nested()
         try:
-            items = (_businesses(db, u, qq, limit, businessCategory) if c == "businesses" else F[c](db, u, qq, limit)); sp.commit()
+            n = limit * (page + 1) + 1 if paging else limit      # OFF: exactly the query as before
+            def find(text: str, c=c, n=n) -> list:
+                if c == "businesses": return _businesses(db, u, text, n, businessCategory)
+                if author: return _posts(db, u, text, n, video=c == "flicks", audio=c == "audio", author=author)
+                return F[c](db, u, text, n)
+            items = find(qq)
+            if alts and c in INDIC_CATS and len(items) < n: items = _with_alts(items, (find(a) for a in alts), n)
+            if c in POST_CATS and items:      # R193: adult-marked posts this viewer may not see (empty set while adultBlock is OFF)
+                from .adult_posts import hidden_for
+                if hide := hidden_for(db, u, [x["id"] for x in items if isinstance(x, dict) and x.get("id")]): items = [x for x in items if not (isinstance(x, dict) and x.get("id") in hide)]
+            sp.commit()
+            if paging: items, more[c] = _page_of(items, page, limit, n)
             out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
         except Exception:
             sp.rollback(); failed.append(c)
-            import logging; logging.getLogger("vibeloop.search_all").exception("search category %s failed", c)
+            import logging; from .log_safe import one_line; logging.getLogger("vibeloop.search_all").exception("search category %s failed", one_line(c))
     from . import search_ux
     if not private and any(out.values()) and not search_ux.prefs(u)["historyPaused"]:
         from .routes_search2 import save_history
         save_history(db, u, qq, "glow")
     db.commit()
-    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY}
+    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
+
+
+INDIC_CATS = ("posts", "flicks", "audio", "hashtags")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
+POST_CATS = ("posts", "flicks", "audio")      # R187 §3: what a search inside one person's profile shows
+
+
+def _indic_alts(db, u, q: str) -> list[str]:
+    """The query's Latin spellings (indic_search.more: features.indicSearch, OFF), never through a word that can't be typed (as search_v3)."""
+    from .indic_search import more
+    from .safe_search import active, sensitive_terms
+    from .search_v3 import restricted
+    no = [w for w in restricted(db, "glow") + (sensitive_terms(db) if active(db, u) else []) if w]
+    return more(db, u, q, no)
+
+
+def _key(x) -> str | None:
+    """What makes a result the same result: its id, or a hashtag's tag (hashtag rows carry a tag, not an id)."""
+    if not isinstance(x, dict): return None
+    if x.get("id") is not None: return f"id:{x['id']}"
+    return f"tag:{str(x['tag']).lstrip('#').lower()}" if x.get("tag") else None
+
+
+def _with_alts(items: list, extra, n: int) -> list:
+    """What the query found, then what its other spellings found, each id once, at most n."""
+    out = list(items); seen = {k for k in map(_key, out) if k}
+    for found in extra:
+        for x in found:
+            k = _key(x)
+            if k is not None and k in seen: continue
+            seen.add(k); out.append(x)
+            if len(out) >= n: return out
+    return out
+
+
+def _page_of(items: list, page: int, limit: int, asked: int) -> tuple[list, bool]:
+    """The page asked, each id once (a finder that lists one row twice never shows it twice), and whether more follow:
+    more when the finder filled what was asked, counted before the ids are made unique, so dropping a repeat never hides a page."""
+    seen, uniq = set(), []
+    for x in items:
+        k = _key(x)
+        if k is not None and k in seen: continue
+        if k is not None: seen.add(k)
+        uniq.append(x)
+    start = page * limit
+    return uniq[start:start + limit], len(items) >= asked

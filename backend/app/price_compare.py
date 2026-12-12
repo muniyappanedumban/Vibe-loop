@@ -188,7 +188,8 @@ def feed(req: Request, raw: bytes = Depends(_body), db: Session = Depends(get_db
             if _not_sold_here(i): raise ValueError("this kind of product isn't shown")
             good[i.code] = (i, url)
         except ValidationError as e: refused.append({"n": n, "why": f"{e.errors()[0]['loc'][0] if e.errors()[0]['loc'] else 'item'}: {e.errors()[0]['msg']}"[:200]})
-        except (ValueError, HTTPException) as e: refused.append({"n": n, "why": str(getattr(e, "detail", None) or e)[:200]})
+        except HTTPException as e: refused.append({"n": n, "why": str(e.detail)[:200]})      # our own messages
+        except ValueError: refused.append({"n": n, "why": "This row isn't valid"})      # CodeQL stack-trace: no exception text
     at = int(ts) * 1000; P, O = PartnerProduct, PartnerOffer; on = [k for k, v in partners(db).items() if v.get("enabled") is True]
     for code in sorted(good):      # always in the same order: two partners sending the same products never wait for each other in a ring
         i, url = good[code]; d = {"title": clean(i.title), "brand": clean(i.brand), "category": clean(i.category).lower(), "specs": {clean(k)[:40]: clean(v)[:120] for k, v in i.specs.items()}, "at": at}

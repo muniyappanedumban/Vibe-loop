@@ -2,17 +2,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import AffiliateCard from './AffiliateCard';
 
 type Month = { month: string; bills: { service: string; amount: number }[]; total: number; budget: number | null; over: boolean; v: number };
 type Data = { now: string; months: Month[]; measured: { service: string; spend: number; cap: number | null; callsToday: number }[] };
 type Row = { service: string; rupees: string };
+type Margin = { month: string; streams: { key: string; label: string; income: number; directCost: number; margin: number; marginPct: number | null }[]; services: { service: string; amount: number; stream: string }[]; shared: { bills: number; gatewayFees: number }; totals: { income: number; directCost: number; contribution: number; afterShared: number }; billsEntered: boolean; note: string };
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const name = (m: string) => new Date(`${m}-15T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 export function Costs() {
   const { Card, Pill } = KIT;
   const [d, setD] = useState<Data | null>(null); const [month, setMonth] = useState(''); const [rows, setRows] = useState<Row[]>([]); const [budget, setBudget] = useState(''); const [v, setV] = useState(0);
-  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [mg, setMg] = useState<Margin | null>(null);
+  // L1498: margin per income stream for the open month. The server answers 404 while features.streamMargin is off: the card is then not shown.
+  const loadMargin = useCallback(async (key: string) => { try { setMg(await api<Margin>(`/admin/finance/margin?month=${key}`)); } catch { setMg(null); } }, []);
+  useEffect(() => { if (month) loadMargin(month); }, [month, loadMargin]);
+  const give = async (service: string, stream: string) => { setBusy(true); try { await api('/admin/finance/margin/allocation', { method: 'PUT', body: { allocation: { [service]: stream } } }); await loadMargin(month); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const open = (x: Data, key: string) => { const m = x.months.find(i => i.month === key); setMonth(key); setV(m?.v ?? 0); setBudget(m?.budget ? String(m.budget / 100) : '');
     setRows(m?.bills.length ? m.bills.map(b => ({ service: b.service, rupees: String(b.amount / 100) })) : [{ service: '', rupees: '' }]); };
   const load = useCallback(async (key?: string) => { try { const x = await api<Data>('/admin/costs'); setD(x); open(x, key || x.now); } catch (e) { setMsg((e as Error).message); } }, []);
@@ -21,7 +27,7 @@ export function Costs() {
   const set = (i: number, r: Partial<Row>) => setRows(rows.map((x, n) => n === i ? { ...x, ...r } : x));
   const save = async () => { setBusy(true); setMsg(null); try {
     await api(`/admin/costs/${month}`, { method: 'PUT', body: { v, budget: budget ? Math.round(Number(budget) * 100) : null, bills: rows.filter(r => r.service.trim()).map(r => ({ service: r.service, amount: Math.round(Number(r.rupees || 0) * 100) })) } });
-    setMsg('Saved'); await load(month); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+    setMsg('Saved'); await load(month); await loadMargin(month); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <>
     <Card title="Bills of a month">
       <p className="muted small">Type in what each supplier charged. Nothing is read from a supplier’s account and nothing is paid from here.</p>
@@ -35,6 +41,16 @@ export function Costs() {
         <div className="row"><button type="button" className="btn sm" disabled={rows.length >= 50} onClick={() => setRows([...rows, { service: '', rupees: '' }])}>Add a service</button><button className="btn sm prism" disabled={busy}>Save</button></div>
       </form>
     </Card>
+    {mg ? <Card title={`Cost and margin per income stream, ${name(mg.month)}`}>
+      <p className="muted small">{mg.note}</p>
+      <table><thead><tr><th>Income stream</th><th className="num">Income</th><th className="num">Its own costs</th><th className="num">Margin</th><th className="num">%</th></tr></thead>
+        <tbody>{mg.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="num">{inr(x.income)}</td><td className="num">{inr(x.directCost)}</td><td className="num">{inr(x.margin)}</td><td className="num">{x.marginPct === null ? 'No income' : `${x.marginPct}%`}</td></tr>)}
+          <tr><td><b>All streams</b></td><td className="num">{inr(mg.totals.income)}</td><td className="num">{inr(mg.totals.directCost)}</td><td className="num">{inr(mg.totals.contribution)}</td><td></td></tr>
+          <tr><td>Shared bills (not split) · payment gateway fees</td><td></td><td className="num">{inr(mg.shared.bills)} · {inr(mg.shared.gatewayFees)}</td><td className="num">{inr(mg.totals.afterShared)}</td><td className="muted small">after shared</td></tr></tbody></table>
+      {mg.services.length ? <table><thead><tr><th>Bill</th><th className="num">Amount</th><th>Belongs to</th></tr></thead>
+        <tbody>{mg.services.map(sv => <tr key={sv.service}><td>{sv.service}</td><td className="num">{inr(sv.amount)}</td><td><select aria-label={`${sv.service} belongs to`} value={sv.stream} disabled={busy} onChange={e => give(sv.service, e.target.value)}><option value="shared">Shared (all streams)</option>{mg.streams.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}</select></td></tr>)}</tbody></table> : <p className="muted">No bills typed for this month yet, so there is no cost to set against income.</p>}
+    </Card> : null}
+    <AffiliateCard />
     <Card title="Months">{!d.months.length ? <p className="muted">No bills yet.</p> : <table><thead><tr><th>Month</th><th className="num">Bills</th><th className="num">Budget</th><th></th><th></th></tr></thead>
       <tbody>{d.months.map(m => <tr key={m.month}><td>{name(m.month)}</td><td className="num">{inr(m.total)}</td><td className="num">{m.budget ? inr(m.budget) : 'None'}</td>
         <td>{m.over ? <Pill tone="red">Over budget</Pill> : null}</td><td><button className="btn sm" onClick={() => open(d, m.month)}>Open</button></td></tr>)}</tbody></table>}</Card>

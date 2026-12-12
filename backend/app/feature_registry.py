@@ -87,8 +87,8 @@ META.update({"autoLook": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTim
 META.update({"autoDub": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R49/R125 dubbing (dubbing.py): our own speech-to-text, translation and voices, OFF
 # Admin audit (tab vibeloop7, ADMIN_SWITCH_GAPS): the AI switches had no META line. Owner lane from each file's own header or first commit;
 # no dependsOn, so nothing that is on today can be closed by a parent, and no default changes.
-META.update({k: ("core" if k in ("ai_saathi", "ai_signup", "ai_abuse") else "glow", "vibeloop2", "normal", [])
-             for k in ("ai_abuse", "ai_feed", "ai_saathi", "ai_search", "ai_signup", "ai_suggest")})       # R71 models (ai.py: features.ai_<name>), OFF
+META.update({k: ("core" if k in ("ai_saathi", "ai_signup", "ai_abuse", "ai_spam", "ai_fraud") else "glow", "vibeloop2", "normal", [])
+             for k in ("ai_abuse", "ai_feed", "ai_saathi", "ai_search", "ai_signup", "ai_suggest", "ai_spam", "ai_fraud")})       # R71 models (ai.py: features.ai_<name>), OFF
 META.update({"aiLabels": ("glow", "vibeloop3", "normal", []),            # ONE LIST 1507 "made with AI" label; studioWrite (vibeloop3) depends on it
              "linkPreviews": ("core", "vibeloop5", "normal", []),        # ONE LIST 191; the server fetches pages, so its owner is the security lane
              "emojiSuggest": ("hush", "vibeloop2", "normal", []),        # emoji suggestions while typing (app SuggestBar), ON in the app by default
@@ -177,6 +177,11 @@ META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
 META["audioSlides"] = ("glow", "vibeloop2", "normal", ["audioPosts"])
+META["signupId"] = ("glow", "vibeloop3", "high", ["trust", "trustVault"])  # R193 sign-up ID proof
+META["recovery"] = ("core", "vibeloop3", "normal", [])  # L1776 recovery: last tab, safe mode, troubleshooting details
+META["adultBlock"] = ("glow", "vibeloop3", "high", [])  # R193 18+ block
+META["sectionAge"] = ("glow", "vibeloop3", "high", [])  # R193 section ages
+META["teenSignup"] = ("core", "vibeloop3", "high", [])  # R193 16-17 sign-up with guardian consent
 META["relatedPosts"] = ("glow", "vibeloop2", "normal", ["safeSearch"])
 META["safetySignals"] = ("core", "vibeloop4", "normal", [])
 META["contactMatch"] = ("core", "vibeloop2", "normal", [])
@@ -220,6 +225,16 @@ META["learnRouteGlow"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # 
 META["learnRouteNotify"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteAds"] = ("glow", "vibeloop4", "normal", ["learnRoute", "adsManager"])      # R186 Learn Route, OFF
 META.update({"partnerHubRoles": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R169 §9, OFF
+META["trustAutoDecide"] = ("core", "vibeloop4", "normal", ["trust"])      # owner 12 Dec, OFF
+META["invoiceRegister"] = ("money", "vibeloop4", "money", [])      # R193 register, OFF
+META["invoiceNotice"] = ("money", "vibeloop4", "money", [])      # R193 receipt notice, OFF
+META["shopShipping"] = ("money", "vibeloop4", "normal", ["bizCatalog"])      # owner decision 5, OFF
+META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
+META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
+META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
+META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF
+META["adworks.ctaByGoal"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R191 buttons by goal, OFF
+META["rootedWarning"] = ("core", "vibeloop4", "normal", [])      # L1528 rooted-phone warning, OFF
 META["adsManagerApp"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R180 Ads Manager section in the app, OFF
 # vibeloop7's switch audit: Ads keys that had no META. Owner and module only; no dependencies are added, so nothing changes what is on or off
 # (adworks.ai and adworks.learn are R112_ON and must not start following adsManager).
@@ -243,6 +258,7 @@ META.update({
 })
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.leadsInbox", "adworks.placeRadius")})   # released pages, ON
+META.update({k: ("glow", "vibeloop5", "normal", ["adsManager"]) for k in ("adworks.newCampaigns", "adworks.walletTopup")})   # 12 Dec coverage sweep, ON
 META["adworks.hushLanding"] = ("hush", "vibeloop3", "normal", [])      # the Hush business landing sits outside the Ads Manager
 META["leadForms"] = ("glow", "vibeloop3", "normal", [])      # HGV2-13; no dependsOn, so nothing that is on today changes
 META["adworks.planner"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # L1044 Campaign Planner, OFF
@@ -264,7 +280,8 @@ META["meetingPages"] = ("glow", "vibeloop8", "normal", [])   # OFF
 META["filterCatalog"] = ("glow", "vibeloop6", "normal", [])   # filter_catalog.py, OFF
 META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
 META.update({"emojiKeyboard": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
-META.update({"landingHelpAsk": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
+META.update({"landingHelpAsk": ("core", "vibeloop3", "normal", [])})
+META.update({k: ("core", "vibeloop5", "normal", []) for k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps")})   # landing parts, released: ON   # owner 4 Dec, OFF
 META.update({"mineSearch": ("glow", "vibeloop4", "normal", [])})   # E/085, OFF
 META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans, OFF
 META.update({"viewOnceMark": ("hush", "vibeloop4", "normal", ["snaps"])})   # the viewer's name across view-once media, OFF
@@ -324,6 +341,8 @@ META.update({"profileSong": ("glow", "vibeloop6", "normal", [])})   # audit A/P4
 META.update({"profileThemes": ("glow", "vibeloop6", "normal", [])})   # audit A/P2 profile looks
 META.update({"homeLayout": ("glow", "vibeloop6", "normal", [])})   # audit A/W9 own home page layout
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
+META.update({"skyline": ("core", "vibeloop5", "normal", [])})   # R190 Skyline design: who gets it (person, group, place, rollout) through the usual engine
+META.update({"landingSkyline": ("core", "vibeloop2", "normal", ["skyline"])})   # R190: the public website in the Skyline design (owner 12 Dec); OFF by default
 META.update({"quizTimer": ("glow", "vibeloop4", "normal", []), "wanderVisited": ("glow", "vibeloop4", "normal", []), "loopStagePill": ("glow", "vibeloop4", "normal", []), "hubTabs": ("core", "vibeloop4", "normal", []), "motionPreview": ("core", "vibeloop4", "normal", []), "settingsReset": ("core", "vibeloop4", "normal", []), "permissionExplain": ("core", "vibeloop4", "normal", []), "saathiSources": ("core", "vibeloop4", "normal", []), "saathiSuggest": ("core", "vibeloop4", "normal", []), "speakUpVoice": ("core", "vibeloop4", "normal", []), "fanTally": ("glow", "vibeloop4", "normal", []), "musicSticker": ("glow", "vibeloop4", "normal", []), "wordCards": ("glow", "vibeloop4", "normal", [])})   # R72 slice 4 parts, OFF
 META.update({"viewerSwipeDown": ("hush", "vibeloop4", "normal", []), "searchJump": ("hush", "vibeloop4", "normal", []), "draftLabel": ("hush", "vibeloop4", "normal", [])})   # R72 slice 1 parts, OFF
 META.update({"transparencyReport": ("core", "vibeloop6", "normal", [])})   # audit A/L3 public transparency report
@@ -350,6 +369,8 @@ META.update({"prefsBackup": ("core", "vibeloop4", "normal", [])})   # curated 02
 META.update({"supportRules": ("core", "vibeloop6", "normal", [])})   # R67 support ticket rules (staff)
 META.update({"personBilling": ("money", "vibeloop6", "normal", [])})   # R67 one person's billing (staff)
 META.update({"creatorFees": ("money", "vibeloop6", "money", ["money"])})   # R137 creator fees card in Earn
+META.update({"creatorTaxDocs": ("money", "vibeloop3", "normal", ["money"])})   # L1417 a creator's yearly (April-March) earnings summary, OFF
+META.update({"liveTickets": ("money", "vibeloop3", "money", ["money", "scheduledLive"])})   # L1659/L1497 tickets for a scheduled live, OFF
 META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
 META.update({k: ("money", "vibeloop6", "money", ["money"]) for k in ("creatorBooks", "creatorSales")})   # creator's costs and profit / shop links, sessions, shared sales
 META.update({"partnerships": ("reach", "vibeloop3", "money", ["adsManager"])})   # paid work between businesses and creators
@@ -357,6 +378,8 @@ META.update({"settingsHealth": ("core", "vibeloop6", "normal", [])})   # R67 set
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
 META.update({"smartReplyChoice": ("hush", "vibeloop6", "normal", [])})   # curated 089
 META.update({"catchUp": ("glow", "vibeloop7", "normal", [])})   # audit-A G9 catch-up line in Circle
+META.update({"tagMemory": ("glow", "vibeloop9", "normal", [])})   # L1633 hashtag memory on the make screen
+META.update({"publishBiometric": ("core", "vibeloop9", "security", ["loops"])})   # L1558 biometric before a Loop release
 META.update({"commentThreads": ("glow", "vibeloop7", "normal", [])})   # R95 collapsible comment threads
 META.update({"mentionSuggest": ("glow", "vibeloop7", "normal", [])})   # R95 @mention suggestions in comments
 META.update({"shareProfileCard": ("glow", "vibeloop7", "normal", [])})   # R95 share-profile card
@@ -544,6 +567,11 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         if f[k] and k not in PROTECTED and k in (ctx.get("rules") or {}):
             d = LR.decide(ctx["rules"][k], ctx.get("place"))
             if d and not d[0]: f[k] = False; why[k] = f"where:{d[1]}"
+    for ev in ctx.get("events") or []:      # L1533 a running safety event: off for a person whose place it names
+        d = LR.decide(ev["rule"], ctx.get("place"))
+        if d and not d[0]:
+            for k in (list(f) if ev["keys"] == ["*"] else ev["keys"]):
+                if f.get(k) and k not in PROTECTED and not LR.never_off(k): f[k] = False; why[k] = f"event:{ev['name']}"
     changed = True
     while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
         changed = False
@@ -667,7 +695,7 @@ def where_for(db: Session, u, rolls: dict, raw: dict | None = None) -> dict:
     if u is not None and (names or LR.any_rules(ld)):
         from .geo_india import where_of
         place = where_of(db, u)
-    ctx = {"place": place, "rules": ld["rules"], "emergencyOff": ld["emergencyOff"]}
+    ctx = {"place": place, "rules": ld["rules"], "emergencyOff": ld["emergencyOff"], "events": ld["events"]}
     if u is not None: u._where_ctx = ctx
     return ctx
 

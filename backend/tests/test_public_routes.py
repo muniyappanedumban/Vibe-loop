@@ -5,6 +5,9 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "POST /auth/qr-pair",      # owner 12 Dec (e) QR sign-in (qrPair OFF): the computer asking to be signed in has no session yet; otp_request limit by IP; answers only a random id + secret
+    "POST /auth/qr-pair/poll",      # same: needs the secret from the ask (hash compared), otp_verify limit; a session only after the phone approved
+    "GET /q/{code}",      # ad QR scan (routes_ad_qr): a printed code opened by anyone's camera; only a redirect to the campaign destination, or 404
     "POST /bot/send",      # R164 group bots (groupBots OFF): a bot token instead of a sign-in (HMAC compared in constant time), only to groups that added the bot, owner must still be here, limits.botPerMinute per bot
     "GET /app/pinning",      # owner decision 5 (vl4-packages): the signed list of certificate pins, read at launch before sign-in; limited per network address (NET_LIMITS "pinning") and cached for a minute
     "POST /auth/phone/ask",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); the same answer for any account typed
@@ -70,7 +73,9 @@ PUBLIC = {
     "GET /errors/catalog",
     "GET /f/{code}",
     "GET /geo/pin/{pin}",
+    "GET /geo/districts/{did}/pins",      # 84a3b6ee9: the PIN codes of one district for the place picker; public reference data, no person
     "GET /geo/states",
+    "GET /geo/districts/{did}/pins",      # public India Post PIN list of one district, paged; same IP limit "geo" as its siblings, no person data
     "GET /geo/states/{code}/districts",
     "GET /geo/zones-of",
     "GET /glow/brand-drops",

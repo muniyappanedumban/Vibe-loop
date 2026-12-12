@@ -20,7 +20,7 @@ from . import models as M
 
 PRODUCTS = ("tip", "membership", "gift", "digital", "subscription", "campaign", "any")
 SCOPES = ("global", "product", "creator", "campaign")
-ORDER_PRODUCT = {"tip": "tip", "product": "digital", "coaching": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift", "brief": "partnership", "shop": "digital"}      # shop: a business's chat order paid through the gateway (R163)
+ORDER_PRODUCT = {"tip": "tip", "product": "digital", "coaching": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift", "brief": "partnership", "shop": "digital", "ticket": "digital"}      # shop: a business's chat order paid through the gateway (R163)
 BRIEF_DEFAULTS = {"tip": 9000, "membership": 8500, "gift": 8000, "digital": 9000}  # creator share in basis points
 DAY = 86_400_000
 
@@ -104,6 +104,11 @@ def resolve_rule(db: Session, product: str, creator_id: str | None = None, campa
 def split(db: Session, amount: int, product: str, creator_id: str | None, campaign_id: str | None = None, at: int | None = None) -> dict:
     """Commission for a creator sale. Integer math; the platform takes the rounding remainder (never the creator)."""
     r = resolve_rule(db, product, creator_id, campaign_id, at)
+    if r is None or r.scope in ("product", "global"):      # owner #35: the creator's state has its own share (features.placePayouts, OFF); a creator's or campaign's own rule still wins
+        from . import place_rules
+        if (ps := place_rules.share_for(db, creator_id)):
+            creator = amount * ps[0] // 10000
+            return {"gross": amount, "creatorShare": creator, "commission": amount - creator, "creatorShareBps": ps[0], "ruleId": None, "source": f"place:{ps[1]}"}
     if r: bps = r.creator_share_bps
     else:
         s = money_settings(db); bps = 10000 - (round(float(s["feePercent"]) * 100) if s.get("platformFees") else 0)

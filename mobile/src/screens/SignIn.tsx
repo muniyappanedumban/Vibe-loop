@@ -1,4 +1,5 @@
 import { refusedByServer } from '../lib/retryId';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { authLook, authLayout, authPanel } from '../theme/authLook';
 import { isDark } from '../theme/appearance';
 import { design } from '../theme/designs';
@@ -21,12 +22,15 @@ import { BubbleMoji } from '../chat/BubbleMojiView';
 import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
 import { passkeysHere } from '../lib/passkeys';
 import { passkeyError } from '../lib/passkeyWire';
-import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove } from '../lib/sync';
+import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove, startQrPair, pollQrPair } from '../lib/sync';
+import QRCode from 'react-native-qrcode-svg';
 import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { ChooseAccount } from '../components/ChooseAccount';
 import { useStore } from '../store/useStore';
 import { useConfig, useLimit, useAccess } from '../lib/config';
 import { ApiError } from '../lib/api';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkyGlassGround } from '../components/SkyGlassGround';
 
 const HANDLE_RE = /^[a-z0-9._]{3,20}$/;
 export const handleProblem = (h: string) => {
@@ -39,16 +43,18 @@ export const handleProblem = (h: string) => {
 export function SignInLegacy({ navigation, route }: any) {
   const moBoxes = useMotion('both.sign_in_otp_boxes'); const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
   const sess = useSession(); const adding = !!route?.params?.add;
-  const [mfaPin, setMfaPin] = useState(false);   // R163: the second step is the two-step PIN, not an authenticator
+  const sky = useSkyline('glow'); const [hov, setHov] = useState<string | null>(null); const drift = useMotion('both.signin_floats');   // R190: Skyline look on the full sign-in and sign-up
+  const [mfaPin, setMfaPin] = useState(!!route?.params?.handoff?.pin);   // R163: the second step is the two-step PIN, not an authenticator
   // the new sign-in's "Create an account" opens the full sign-up here (tab 'up')
-  const [tab, setTab] = useState<'in' | 'up'>(route?.params?.tab === 'up' ? 'up' : 'in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password' | 'account'>('id'); const [phoneTicket, setPhoneTicket] = useState(''); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
+  const [tab, setTab] = useState<'in' | 'up'>(route?.params?.tab === 'up' ? 'up' : 'in'); const hand = route?.params?.handoff as { ident?: string; phoneTicket?: string; mfaTicket?: string; pin?: boolean } | undefined;   // R190: the new sign-in passes its verified step here, so the code is never asked twice
+  const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password' | 'account'>(hand?.phoneTicket ? 'account' : hand?.mfaTicket ? 'mfa' : 'id'); const [phoneTicket, setPhoneTicket] = useState(hand?.phoneTicket ?? ''); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(hand?.mfaTicket ?? ''); const [mfaCode, setMfaCode] = useState('');
   const [avail, setAvail] = useState<{ h: string; available: boolean; reason: string | null } | null>(null);
-  const [ident, setIdent] = useState(''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
+  const [ident, setIdent] = useState<string>(route?.params?.handoff?.ident ?? ''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
   // EM-17-008: ask the server whether the @ID is free (debounced; format errors are caught locally first)
   useEffect(() => { const h = handle.replace(/^@/, ''); if (!h || handleProblem(handle)) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(r => setAvail({ h: handle, ...r })).catch(() => setAvail(null)), 400); return () => clearTimeout(t); }, [handle]);
   // #137 sign-up verifies both: separate codes, tickets and resend timers for email and SMS
   // device sign-in: code from a signed-in device, or approve there (no SMS/email)
-  const [dMode, setDMode] = useState<'code' | 'approve'>('code'); const [dHandle, setDHandle] = useState(''); const [dCode, setDCode] = useState(''); const [approve, setApprove] = useState<{ requestId: string; secret: string; until: number; state: string } | null>(null);
+  const [dMode, setDMode] = useState<'code' | 'approve' | 'qr'>('code'); const qrOn = useConfig(x => (x.cfg.features as any).qrPair === true); /* owner 12 Dec (e): QR from your phone (OFF) */ const [dHandle, setDHandle] = useState(''); const [dCode, setDCode] = useState(''); const [approve, setApprove] = useState<{ requestId: string; secret: string; until: number; state: string; qr?: string } | null>(null);
   const [two, setTwo] = useState<{ email: any; phone: any } | null>(null); const [eCode, setECode] = useState(''); const [pCode, setPCode] = useState(''); const [done2, setDone2] = useState({ email: false, phone: false }); const [eWait, setEWait] = useState(0); const [pWait, setPWait] = useState(0);
   const [ticket, setTicket] = useState<OtpTicket | null>(null); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const [refused, setRefused] = useState<string | null>(null);
   const [url, setUrl] = useState(sess.apiUrl); const [showUrl, setShowUrl] = useState(false); const [ping, setPing] = useState<string | null>(null);
@@ -127,11 +133,16 @@ export function SignInLegacy({ navigation, route }: any) {
     try { const a = await startDeviceApprove(dHandle.startsWith('@') ? dHandle : '@' + dHandle); setApprove({ requestId: a.requestId, secret: a.secret, until: Date.now() + a.expiresIn * 1000, state: 'pending' }); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const startQr = async () => {
+    setBusy(true);
+    try { const a = await startQrPair(); setApprove({ requestId: a.requestId, secret: a.secret, until: Date.now() + a.expiresIn * 1000, state: 'pending', qr: a.qr }); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
   useEffect(() => {
     if (!approve || approve.state !== 'pending') return;
     const t = setInterval(async () => {
       if (Date.now() > approve.until) { setApprove(a => a && { ...a, state: 'expired' }); return; }
-      try { const r: any = await pollDeviceApprove(approve.requestId, approve.secret);
+      try { const r: any = await (approve.qr ? pollQrPair : pollDeviceApprove)(approve.requestId, approve.secret);
         if (r.user || r.mfaTicket) { clearInterval(t); setApprove(null); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); } else goHome(r); }
         else if (r.status && r.status !== 'pending') setApprove(a => a && { ...a, state: r.status });
       } catch (e: any) { setApprove(a => a && { ...a, state: 'error' }); show(e.message, 'err'); }
@@ -159,9 +170,11 @@ export function SignInLegacy({ navigation, route }: any) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen>
+      <Screen background={sky?.glass ? <SkyGlassGround glass={sky.glass} base={sky.c.bg} drift={drift} /> : undefined}>
+        {sky && tab === 'up' ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }} accessibilityLabel={`${$t("app.screens.SignIn.step", "Step")} ${step === 'id' ? 1 : step === 'account' ? 3 : 2} ${$t("app.screens.SignIn.of", "of")} 3`}>
+          {[0, 1, 2].map(k => <View key={k} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k <= (step === 'id' ? 0 : step === 'account' ? 2 : 1) ? sky.c.accent : sky.c.surface2 }} />)}</View> : null}
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
-        <Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={authLook(design()).hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null]}>
+        <Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null]}>
           {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>VIBELOOP</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></View> : null}
           <Ev key={step} motionKey="both.signin_title_rise" kind="rise"><Text style={[s.h, { textAlign: authLook(design()).align }]}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text></Ev>
           <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
@@ -175,7 +188,7 @@ export function SignInLegacy({ navigation, route }: any) {
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.lost_your_phone_and_your_recovery_codes_", "Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.")}</Text>
         </>) : step === 'id' ? (<>
           <Ev motionKey="both.signin_tabs_slide" kind="slide" trigger={tab}><View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, authLayout(design()).seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
+            {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} onHoverIn={() => setHov(m)} onHoverOut={() => setHov(h => (h === m ? null : h))} style={[s.seg, authLayout(design()).seg, tab === m && s.segOn, sky && hov === m ? { transform: [{ translateY: -2 }], borderColor: sky.c.accent } : null]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
           </View></Ev>
           <Ev key={tab} motionKey="both.signin_fields_rise" kind="rise">{tab === 'in' ? (
             <Field label={$t("app.screens.SignIn.phone_number_email_or_id", "Phone number, email or @ID")} value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
@@ -201,10 +214,18 @@ export function SignInLegacy({ navigation, route }: any) {
           <Pressable onPress={() => { setPw(''); setStep('id'); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
         </>) : step === 'device' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, authLayout(design()).seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
+            {(qrOn ? ['code', 'approve', 'qr'] as const : ['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, authLayout(design()).seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : m === 'qr' ? 'Scan a QR' : 'Approve there'}</Text></Pressable>)}
           </View>
-          <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@name" />
-          {dMode === 'code' ? (<>
+          {dMode !== 'qr' ? <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@name" /> : null}
+          {dMode === 'qr' ? (!approve ? (<>
+            <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.qr_how", "Show a code here, then scan it with VibeLoop on your signed-in phone (Scan to join) and approve.")}</Text>
+            <Btn title={busy ? 'Making a code…' : 'Show a QR code'} icon="camera" disabled={busy} onPress={startQr} />
+          </>) : (
+            <Card style={{ marginTop: 4, alignItems: 'center' }}>
+              {approve.state === 'pending' && approve.qr ? <View style={{ padding: 12, backgroundColor: '#FFFFFF', borderRadius: 16 }} accessible accessibilityLabel={$t("app.screens.SignIn.qr_label", "Sign-in QR code")}><QRCode value={approve.qr} size={200} color="#0E1838" backgroundColor="#FFFFFF" /></View> : null}
+              <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]}>{approve.state === 'pending' ? `Scan with your signed-in phone, then tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : approve.state === 'denied' ? 'Denied on your phone.' : 'This code has expired.'}</Text>
+              {approve.state !== 'pending' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.new_qr", "Show a new code")} style={{ marginTop: 8 }} onPress={() => { setApprove(null); startQr(); }} /> : null}
+            </Card>)) : dMode === 'code' ? (<>
             <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.on_a_phone_where_you_re_signed_in_securi", "On a phone where you're signed in: Security → Sign in another device. Type the 6-digit code shown there (it changes every minute).")}</Text>
             <TextInput value={dCode} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setDCode(c); }} keyboardType="number-pad" maxLength={6} accessibilityLabel={$t("app.screens.SignIn.code_from_your_other_device", "Code from your other device")} placeholder="••••••" placeholderTextColor={C.inkSoft}
               style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
@@ -242,12 +263,12 @@ export function SignInLegacy({ navigation, route }: any) {
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.codes_expire_in_5_minutes_and_lock_after", "Codes expire in 5 minutes and lock after 5 wrong tries. Your account turns on when both are verified.")}</Text>
           <Pressable onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.change_details", "Change details")}</Text></Pressable>
         </>) : (<>
-          <Ev motionKey="both.signin_send_code" kind="rise"><Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.enter_the_6_digit_code_sent_to", "Enter the 6-digit code sent to")} <Text style={{ fontWeight: '700', color: C.ink }}>{ticket?.to}</Text> {$t("app.screens.SignIn.for", "for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text>.</Text></Ev>
+          <Ev motionKey="both.signin_send_code" kind="rise"><Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.enter_the_6_digit_code_sent_to", "Enter the 6-digit code sent to")} <Text style={{ fontWeight: '700', color: C.ink }}>{ticket?.to}</Text>{identifier.trim().startsWith('@') ? <> {$t("app.screens.SignIn.for", "for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text></> : null}.</Text></Ev>
           {ticket?.demoCode ? (
             <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.SignIn.demo_mode", "Demo mode —")} {ticket.channel === 'sms' ? 'SMS' : 'email'} {$t("app.screens.SignIn.isn_t_connected", "isn't connected")}</Text><Text style={T.small}>{$t("app.screens.SignIn.your_code_is", "Your code is")} <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title={$t("app.screens.SignIn.use", "Use")} onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
           <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel={$t("app.screens.SignIn.one_time_code", "One-time code")}>
-            {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, authLayout(design()).panel && { flexShrink: 1, marginHorizontal: 2 }, code.length === i && s.boxOn]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
+            {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, authLayout(design()).panel && { flexShrink: 1, marginHorizontal: 2 }, code.length === i && s.boxOn, sky ? skyBox(sky, code.length === i, !!code[i]) : null]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
           </Pressable>
           <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")} autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
           {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><View accessible accessibilityLabel={$t("app.screens.SignIn.verified_2", "Verified")}><Icon name="check" size={34} color={C.violet} /></View></Fx> : null}
@@ -266,7 +287,7 @@ export function SignInLegacy({ navigation, route }: any) {
         {__DEV__ && showUrl ? (
           <Card style={{ marginTop: 10 }}>
             <Field label={$t("app.screens.SignIn.api_server_url", "API server URL")} value={url} onChangeText={setUrl} autoCapitalize="none" />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title={$t("app.screens.SignIn.test_connection", "Test connection")} onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#0D795C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title={$t("app.screens.SignIn.test_connection", "Test connection")} onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? noGreen('#0D795C') : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
           </Card>) : null}
         <MadeBy style={{ marginTop: 8 }} />
       </Screen>
@@ -274,6 +295,11 @@ export function SignInLegacy({ navigation, route }: any) {
     </View>
   );
 }
+// R190 (owner 12 Dec): Skyline code boxes: the box being typed lifts and glows, filled boxes keep the accent edge.
+const skyBox = (sky: NonNullable<ReturnType<typeof useSkyline>>, active: boolean, filled: boolean) => ({
+  borderRadius: sky.radius.input, backgroundColor: sky.c.surface, borderColor: active || filled ? sky.c.accent : sky.c.line, borderWidth: active ? 2 : 1,
+  transform: [{ translateY: active ? -3 : 0 }], ...(active ? { shadowColor: sky.c.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null),
+});
 const s = StyleSheet.create({
   hero: { borderRadius: 30, padding: 22, marginTop: 6 }, h: { color: '#fff', fontSize: 28, fontWeight: '700', letterSpacing: -1, marginTop: 14 }, p: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', marginTop: 4 },
   seg: { flex: 1, minHeight: 46, paddingVertical: 4, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }, segOn: { backgroundColor: C.night, borderColor: C.ink },
@@ -288,7 +314,7 @@ const s = StyleSheet.create({
 // Owner order (7 Dec): the redesigned sign-in is behind features.newAuthUI (OFF by default). Everything else (sign-up, codes for
 // two accounts, MFA, passkeys, device sign-in) stays in the existing screen until the owner says yes to more.
 export default function SignIn(props: any) {
-  const on = useConfig(c => (c.cfg.features as any)?.newAuthUI === true);
+  const on = useConfig(c => (c.cfg.features as any)?.newAuthUI === true);   // the flow stays under newAuthUI; Skyline only changes its look
   // adding a second account (route.params.add) stays on the legacy screen: the new screen signs in as a plain sign-in and would replace the session
   // adding an account, or opening sign-up (tab 'up'), stays on the full legacy screen; the new screen only signs in
   return on && !props.route?.params?.add && props.route?.params?.tab !== 'up' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;

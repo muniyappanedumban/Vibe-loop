@@ -22,3 +22,8 @@ def test_config_save_takes_a_reason_and_audits_it():
     src = (APP / "routes_config.py").read_text()
     assert re.search(r"why: str \| None = Query\(None, max_length=300\)", src)
     assert "reason: {why}" in src
+
+
+def test_numbered_sidebar_is_off_by_default_and_registered():
+    assert BASE["features"]["adminNav20"] is False
+    assert META["adminNav20"][0] == "core"

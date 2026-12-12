@@ -1,6 +1,7 @@
 import { LightStatusBar } from '../../components/LightStatusBar';
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
+import { useStyles } from '../../theme/useStyles';
 import { SwipeToAnswer } from '../../components/SwipeToAnswer';
 import { useMotion } from '../../lib/motion';
 import { SwipeReveal } from '../../components/SwipeReveal';
@@ -23,6 +24,7 @@ import { shownCalls } from '../../lib/vaultRules';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession, online } from '../../lib/api';
+import { BlinkActions } from '../BlinkActions';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { useConfig, useFeature, useLooksOn, feature } from '../../lib/config';
 import { chat, useChat } from '../useChat';
@@ -59,7 +61,7 @@ async function capBitrate(sender: any, maxBitrate: number) {
   try { const prm = sender?.getParameters?.(); if (!prm) return; if (!prm.encodings?.length) prm.encodings = [{}]; prm.encodings.forEach((e: any) => { e.maxBitrate = maxBitrate; }); await sender.setParameters(prm); } catch { /* not supported on this platform */ }
 }
 type CallState = 'idle' | 'calling' | 'ringing' | 'incoming' | 'connected' | 'reconnecting' | 'ended';
-type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; sharing?: boolean; held?: boolean; ask?: boolean };
+type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; sharing?: boolean; held?: boolean; ask?: boolean; video?: boolean };
 const GIVE_UP_MS = 30_000;  // network gone this long → the call ends
 /** Speaker vs earpiece (Android routes through expo-audio; iOS follows the system route). */
 async function routeAudio(speaker: boolean) {
@@ -77,9 +79,12 @@ function CallWaking({ navigation, route }: any) {
 }
 export function CallScreen(p: any) { const r = p.route?.params ?? {}; return <><LightStatusBar />{r.incoming || r.peer ? <CallRoom key={r.incoming?.callId ?? 'out'} {...p} /> : <CallWaking {...p} />}</>; }   // L1794: calls are dark: light clock and icons
 function CallRoom({ navigation, route }: any) {
+  const cs = useStyles(make_cs, 'chat.Parity.cs');
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
-  const { peer, media: m0, incoming } = route?.params ?? {}; const media: 'audio' | 'video' = incoming?.media ?? m0 ?? 'audio';
+  const { peer, media: m0, incoming } = route?.params ?? {};
+  // L673 (features.callVideoUpgrade, OFF): a voice call can turn into a video call, so what the call is lives in state
+  const [media, setMedia] = useState<'audio' | 'video'>(incoming?.media ?? m0 ?? 'audio');
   const who = incoming?.from ?? peer; const rt = useRealtime(s => s.status); const isCaller = !incoming;
   const peerBlocked = useSocial(s => !!who?.id && s.blocked.includes(who.id)); useEffect(() => { if (peerBlocked) end(); }, [peerBlocked]);   // a confirmed block hangs up like the button
   const v2 = useFeature('callsV2'); const v2Ref = useRef(v2); v2Ref.current = v2;  // Calls v2: reconnect, speaker, in-call status (admin switch)
@@ -90,7 +95,7 @@ function CallRoom({ navigation, route }: any) {
   useEffect(() => (onCall ? takeCall(callId.current) : undefined), [onCall]); const answering = useRef(false), gone = useRef(false), closing = useRef<any>(null);
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({}); const [held, setHeld] = useState(false); const heldRef = useRef(false); heldRef.current = held; const canHold = useConfig(c => (c.cfg.features as any).callHold === true) && v2;
-  const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
+  const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null); const [remoteN, setRemoteN] = useState(0); const [localN, setLocalN] = useState(0);
   const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const myIce = useRef(holdUntilAnswered<any>(c => rtSend({ type: 'call.ice', callId: callId.current, candidate: c }), !isCaller)); const stream = useRef<any>(null);
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
   const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
@@ -127,7 +132,7 @@ function CallRoom({ navigation, route }: any) {
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
     if (v2Ref.current) routeAudio(media === 'video');
     p.onicecandidate = (e: any) => e.candidate && myIce.current.add(e.candidate.toJSON ? e.candidate.toJSON() : e.candidate);
-    p.ontrack = (e: any) => setRemote(e.streams?.[0] ?? null);
+    p.ontrack = (e: any) => { setRemote(e.streams?.[0] ?? null); setRemoteN(n => n + 1); };   // a camera added later arrives here too
     p.onconnectionstatechange = () => {
       const cs = p.connectionState;
       if (cs === 'connected') { const was = stateRef.current === 'reconnecting'; clearTimers(); setErr(null); setState('connected'); if (was) tell({ reconnecting: false }); }
@@ -205,6 +210,23 @@ function CallRoom({ navigation, route }: any) {
   const toggleHold = () => { setHeld(!held); tell({ held: !held }); };
   const toggleMute = () => { setMuted(!muted); if (v2) tell({ muted: !muted }); };
   const toggleCam = () => { setCamOff(!camOff); if (v2 && !screen.current) tell({ camOff: !camOff }); };
+  // L673: add the camera to the live call and renegotiate through the same reoffer path as a network restart; the other side is told
+  // (call.state video) and shows the video view too. Their own camera stays off until they choose "Switch to video" as well.
+  const upOn = useConfig(s => (s.cfg.features as any).callVideoUpgrade === true) && v2;
+  const camAdded = useRef(false);
+  const upgrade = async () => {
+    if (camAdded.current || !pc.current) return; camAdded.current = true;
+    try {
+      const s = await RTC.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); const t = s.getVideoTracks()[0];
+      if (!pc.current || stateRef.current === 'ended') { t.stop(); return; }
+      const into = stream.current ?? s; if (into !== s) into.addTrack?.(t);
+      pc.current.addTrack(t, into); setLocal(into); setLocalN(n => n + 1);
+      const o = await pc.current.createOffer({}); await pc.current.setLocalDescription(o);
+      rtSend({ type: 'call.reoffer', callId: callId.current, sdp: { type: o.type, sdp: o.sdp } });
+      setMedia('video'); tell({ video: true }); if (v2) { routeAudio(true); setSpeaker(true); }
+    } catch { camAdded.current = false; setErr($t("app.chat.screens.Parity.camera_failed", "Couldn't turn on the camera")); }
+  };
+  useEffect(() => { if (peerSt.video && media !== 'video') { setMedia('video'); if (v2) { routeAudio(true); setSpeaker(true); } } }, [peerSt.video]);
   // H19 (features.callScreenShare, strict OFF): the screen takes the camera's place in the call. In a browser only: a phone needs a permission the app doesn't ask for.
   const mayShare = useConfig(s => (s.cfg.features as any).callScreenShare === true) && v2 && Platform.OS === 'web' && !!RTC?.mediaDevices?.getDisplayMedia;
   const sendVideo = (t: any) => Promise.all((pc.current?.getSenders?.() ?? []).filter((x: any) => x.track?.kind === 'video').map((x: any) => x.replaceTrack(t)));
@@ -235,8 +257,8 @@ function CallRoom({ navigation, route }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0B1F24' }} onTouchStart={wake}>
       <CallSound stream={remote} />
-      {seen && !onHold ? <CallVideo stream={remote} style={StyleSheet.absoluteFill} fit={peerSt.sharing ? 'contain' : 'cover'} /> : null}
-      {media === 'video' && local && callVideoWorks && !camOff && !onHold ? <CallVideo stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
+      {seen && !onHold ? <CallVideo key={`r${remoteN}`} stream={remote} style={StyleSheet.absoluteFill} fit={peerSt.sharing ? 'contain' : 'cover'} /> : null}
+      {media === 'video' && local && callVideoWorks && !camOff && !onHold ? <CallVideo key={`l${localN}`} stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
       <View style={{ alignItems: 'center', marginTop: 120, gap: 12 }}>
         {seen ? null : <Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} /></Mo>}
         <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text></Ev>
@@ -244,6 +266,8 @@ function CallRoom({ navigation, route }: any) {
         {quality ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text></Ev> : null}
         {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
+        {state === 'incoming' && incoming?.shield ? <Text accessibilityLabel="RJI Shield" style={{ color: incoming.shield.verdict === 'trusted' ? '#CFF5DD' : incoming.shield.verdict === 'caution' ? '#FFD6A5' : '#E8E8FF', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden', textAlign: 'center', marginTop: 6 }}>
+          {`RJI Shield · ${incoming.shield.verdict === 'trusted' ? 'friend' : incoming.shield.verdict}${incoming.shield.why?.length ? ' · ' + incoming.shield.why.slice(0, 2).join(' · ') : ''}`}</Text> : null}{/* R192: the server's caller summary, only when the person's Shield is on */}
       </View>
       <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: 60, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
         {state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer label={$t("app.chat.screens.Parity.slide_to_answer", "Slide to answer")} onAnswer={answer} /> : null}
@@ -252,6 +276,7 @@ function CallRoom({ navigation, route }: any) {
         {live && (canHold || held) ? <Btn on={held} icon={held ? 'play' : 'pause'} label={held ? $t("app.chat.screens.Parity.resume", "Resume call") : $t("app.chat.screens.Parity.hold", "Hold call")} onPress={toggleHold} /> : null}
         {live && v2 && Platform.OS !== 'web' ? <Mo motionKey="hush.r72_hush_calls_speaker_toggle_wave" trigger={speaker}><Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /></Mo> : null}
         {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
+        {live && media === 'audio' && upOn ? <Btn icon="video" label={$t("app.chat.screens.Parity.switch_to_video", "Switch to video")} onPress={upgrade} /> : null}
         {live && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
         {live && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
         {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
@@ -259,7 +284,7 @@ function CallRoom({ navigation, route }: any) {
     </View>
   );
 }
-const cs = StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' } });
+const make_cs = () => StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' } });
 
 /** Call log (GET /calls). Filters and older calls: features.callFilters (row 670, OFF). */
 export function CallLog({ navigation }: any) {
@@ -293,6 +318,7 @@ export function CallLog({ navigation }: any) {
 
 // ---------- Live camera + lenses → Snap (Hush) or Drop (Glow) ----------
 function LiveCameraScreen({ navigation, route }: any) {
+  const lc = useStyles(make_lc, 'chat.Parity.lc');
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
   const Cam = Platform.OS === 'web' ? (webCameraAvailable() ? WebCam : null) : (() => { try { return require('expo-camera'); } catch { return null; } })();  // web: browser camera (getUserMedia)
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
@@ -389,7 +415,7 @@ function LiveCameraScreen({ navigation, route }: any) {
   );
 }
 export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
-const lc = StyleSheet.create({ field: { minWidth: 0, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
+const make_lc = () => StyleSheet.create({ field: { minWidth: 0, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
 function SnapViewScreen({ navigation, route }: any) {
@@ -444,14 +470,16 @@ export function SparkExtras({ id, to, mine, bottom, onSent, onTyping }: { id: st
   const rich = useFeature('blinkRichReplies');  // vlq #372
   const on = useFeature('storyViewers'); const [viewers, setViewers] = useState<any[] | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState('');
   useEffect(() => { if (on && online() && !mine) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
-  if (!on || !online()) return null;
+  if (!on || !online()) return <View style={{ position: 'absolute', left: 16, right: 16, bottom }}><BlinkActions id={id} mine={mine} /></View>;   // Save / Repost don't need viewers on
   if (mine) return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
+      <BlinkActions id={id} mine />
       <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers?.length ?? 0}</Text></Pressable>
       {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
     </View>);
   return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
+      <BlinkActions id={id} mine={false} />
       {rich ? <BlinkReplyBar id={id} to={to} text={txt} onBusy={b => onTyping?.(b)} onSent={m => { setTxt(''); onSent?.(m); }} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <TextInput onFocus={() => onTyping?.(true)} onBlur={() => onTyping?.(false)} value={txt} onChangeText={setTxt} placeholder={$t("app.chat.screens.Parity.reply_privately", "Reply privately…")} placeholderTextColor="rgba(255,255,255,.7)" style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.7)', color: '#fff', paddingHorizontal: 16, fontWeight: '700' }} accessibilityLabel={$t("app.chat.screens.Parity.reply_to_story", "Reply to Blink")} />

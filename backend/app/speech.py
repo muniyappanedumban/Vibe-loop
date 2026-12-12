@@ -35,27 +35,26 @@ def _drop(db: Session, m: M.MediaFile, path: str | None):
     except Exception: pass
     db.delete(m); db.commit()
 
-@router.post("/speech/transcribe")
-def transcribe(b: SpeechIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
-    from .realtime import feature
+def clip_to_text(db: Session, u: M.User, url: str, lang: str = "auto", max_sec: int = MAX_SEC) -> tuple[str, str | None]:
+    """The caller's own short clip → (text, language whisper heard or None). The clip is deleted as soon as it is read. Raises HTTPException with a plain sentence."""
     from .render import FFMPEG, path_of, media_dir
-    if not feature(db, u, "speechInput"): raise HTTPException(404, "Not available")
-    mid = b.url.split("/")[-1].split("?")[0].split(".")[0]
+    mid = url.split("/")[-1].split("?")[0].split(".")[0]
     m = db.get(M.MediaFile, mid) if mid.isalnum() else None
     if not m or m.owner_id != u.id or m.kind not in ("audio", "video"): raise HTTPException(404, "Voice clip not found")
-    if m.duration_sec and m.duration_sec > MAX_SEC: raise HTTPException(400, f"Keep it under {MAX_SEC} seconds")
+    if m.duration_sec and m.duration_sec > max_sec: raise HTTPException(400, f"Keep it under {max_sec} seconds")
     from .ai_stop import spend; spend(db, u, "voice")      # L1560 cost cap
     from .ai_stop import WORDS, stopped
     if why := WORDS if stopped(db) else None if FFMPEG and captions.capable() else "Voice typing isn't available on this server yet — please type instead.":
         _drop(db, m, None); raise HTTPException(503, why)      # what somebody said isn't kept because we couldn't read it
     db.commit()      # nothing is held while S3 and whisper work
-    src = path_of(b.url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
+    src = path_of(url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
         if not src: raise HTTPException(404, "Voice clip not found")
-        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", str(MAX_SEC), "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
-        subprocess.run([captions.whisper_bin(), "-m", captions.whisper_model(), "-f", wav, "-oj", "-of", base, "-l", b.lang, "-t", str(captions.THREADS), "-np"],
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", str(max_sec), "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
+        subprocess.run([captions.whisper_bin(), "-m", captions.whisper_model(), "-f", wav, "-oj", "-of", base, "-l", lang, "-t", str(captions.THREADS), "-np"],
                        check=True, timeout=120, capture_output=True)
-        with open(base + ".json", encoding="utf-8") as fh: segs = captions.parse_whisper_json(json.load(fh))
+        with open(base + ".json", encoding="utf-8") as fh: data = json.load(fh)
+        segs = captions.parse_whisper_json(data); heard = ((data.get("result") or {}).get("language") or None) if isinstance(data.get("result"), dict) else None
     except subprocess.TimeoutExpired: raise HTTPException(503, "That took too long — please type instead.")
     except subprocess.CalledProcessError: raise HTTPException(422, "Couldn't hear that clearly — try again or type.")
     finally:
@@ -63,7 +62,13 @@ def transcribe(b: SpeechIn, u: M.User = Depends(write_limit("assistant")), db: S
             try: os.remove(f)
             except FileNotFoundError: pass
         _drop(db, m, src)
-    text = " ".join(s["text"] for s in segs).strip()
+    return " ".join(s["text"] for s in segs).strip(), heard
+
+@router.post("/speech/transcribe")
+def transcribe(b: SpeechIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "speechInput"): raise HTTPException(404, "Not available")
+    text, _ = clip_to_text(db, u, b.url, b.lang)
     return {"text": text[:500]}
 
 

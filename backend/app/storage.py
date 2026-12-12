@@ -21,6 +21,7 @@ publishing public copies there (plus invalidation on takedown) is a follow-up. R
 import json, logging, os, secrets, shutil, threading, time
 
 log = logging.getLogger("vibeloop.storage")
+from .log_safe import one_line
 
 BACKENDS = ("local", "s3")
 DELETE_NS = "s3_delete"         # kv ns: objects still to delete (S3 refused, or an upload was in flight during erasure)
@@ -54,6 +55,11 @@ def _bucket() -> str:
 def _media_dir() -> str:
     from .routes_media import MEDIA_DIR
     return MEDIA_DIR
+
+def inside(base: str, name: str) -> str | None:
+    """base/name only when it stays inside base (CodeQL path-injection: realpath + base check); None for '..', '/x', links out."""
+    root = os.path.realpath(base); p = os.path.realpath(os.path.join(root, name))
+    return p if p.startswith(root + os.sep) else None
 
 def _name_re():
     from .routes_media import NAME_RE
@@ -266,7 +272,8 @@ def erase(names: list[str], db=None) -> None:
     d, busy = _media_dir(), set()
     from .media_sizes import forget
     for n in names:
-        forget(n); p = os.path.join(d, n)
+        forget(n); p = inside(d, n)
+        if p is None: continue
         try: fd = os.open(p, os.O_RDONLY)
         except OSError: continue
         try:
@@ -317,6 +324,11 @@ def exists(name: str) -> bool:
     try: return _remote_size(_key(name)) is not None
     except Exception: return False
 
+def present(name: str) -> bool:
+    """The file is stored: in the bucket (s3 mode) or at the top of the media folder (local mode)."""
+    if is_s3(): return exists(name)
+    return bool(_name_re().match(name)) and os.path.isfile(os.path.join(_media_dir(), name))
+
 def url(name: str, *, public: bool, content_type: str | None = None, disposition: str | None = None, cache_control: str | None = None,
         ttl: int | None = None) -> str:
     """Presigned GET for one object (s3 mode). The response type, disposition and cache policy are pinned in the signature,
@@ -336,7 +348,7 @@ def open_stream(name: str):
     """(byte chunks, length) to stream an object through the API, or None if it isn't in the bucket."""
     try: o = client().get_object(Bucket=_bucket(), Key=_key(name))
     except Exception as e:
-        log.warning("s3 read %s failed (%s)", name, type(e).__name__); return None
+        log.warning("s3 read %s failed (%s)", one_line(name), type(e).__name__); return None
     body = o["Body"]
     def chunks():
         try: yield from body.iter_chunks(1 << 16)
@@ -348,7 +360,7 @@ def open_range(name: str, rng: str):
     try: o = client().get_object(Bucket=_bucket(), Key=_key(name), Range=rng)
     except Exception as e:
         if str(((getattr(e, "response", None) or {}).get("Error") or {}).get("Code")) == "InvalidRange": return "beyond"
-        log.warning("s3 read %s failed (%s)", name, type(e).__name__); return None
+        log.warning("s3 read %s failed (%s)", one_line(name), type(e).__name__); return None
     body = o["Body"]
     def chunks():
         try: yield from body.iter_chunks(1 << 16)
@@ -387,7 +399,8 @@ def fetch_temp(name: str) -> str | None:
         try:
             if now - os.stat(p).st_ctime > TEMP_MAX_AGE_SEC: os.remove(p)   # ctime: a hard link keeps the original's mtime
         except OSError: pass
-    tmp, src = os.path.join(d, f"{secrets.token_hex(6)}-{name}"), os.path.join(_media_dir(), name)
+    tmp, src = inside(d, f"{secrets.token_hex(6)}-{name}"), inside(_media_dir(), name)
+    if tmp is None or src is None: return None
     try: os.link(src, tmp); return tmp
     except FileNotFoundError: pass
     except OSError:   # filesystem without hard links
@@ -397,7 +410,7 @@ def fetch_temp(name: str) -> str | None:
         except OSError: _quiet_remove(tmp)
     try: client().download_file(_bucket(), _key(name), tmp); return tmp
     except Exception as e:
-        log.warning("s3 fetch %s failed (%s)", name, type(e).__name__); _quiet_remove(tmp); return None
+        log.warning("s3 fetch %s failed (%s)", one_line(name), type(e).__name__); _quiet_remove(tmp); return None
 
 def release_temp(path: str | None) -> None:
     """Remove a fetch_temp() copy. Anything outside the temp folder (a real MEDIA_DIR file) is left alone."""

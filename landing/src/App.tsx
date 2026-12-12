@@ -32,16 +32,16 @@ export function AppRoutes() {
         <Route path="child-safety" element={<ChildSafety />} />
         <Route path="about" element={<Hideable page="about"><About /></Hideable>} />
         <Route path="help" element={<Help />} />
-        <Route path="contact" element={<Contact />} />
+        <Route path="contact" element={<Hideable page="contact"><Contact /></Hideable>} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="cookies" element={<Cookies />} />
         <Route path="refund" element={<Refunds />} />
         <Route path="shipping" element={<Delivery />} />
-        <Route path="login" element={<Login />} />
-        <Route path="login/hush" element={<SpaceLogin space="hush" />} />
-        <Route path="login/glow" element={<SpaceLogin space="glow" />} />
-        <Route path="signup" element={<Signup />} />
+        <Route path="login" element={<Hideable page="login"><Login /></Hideable>} />
+        <Route path="login/hush" element={<Hideable page="login"><SpaceLogin space="hush" /></Hideable>} />
+        <Route path="login/glow" element={<Hideable page="login"><SpaceLogin space="glow" /></Hideable>} />
+        <Route path="signup" element={<Hideable page="signup"><Signup /></Hideable>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

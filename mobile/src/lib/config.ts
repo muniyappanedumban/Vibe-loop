@@ -66,13 +66,14 @@ export async function loadConfig() {
     // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
     // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
     const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
-    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); await syncTheme(cfg.theme); }
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); await syncTheme(cfg.theme); /* R190: a changed Skyline switch reloads once */ require('../theme/skylineTheme').syncSkyline((cfg.features as any)?.skyline === true).catch(() => {}); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
 /** R100 (owner, 2 Dec): English only until a native reviewer signs off each language. Packs apply only with features.languagePacks === true
  *  (OFF by default); until then the picker offers English alone and no pack text is shown, even to someone whose profile says another language. */
 export const langPacksOn = (features: Record<string, unknown> | undefined | null) => features?.languagePacks === true;
 export const offeredLangs = (cfg: Pick<AppConfig, 'features' | 'languages'>): string[] => (langPacksOn(cfg.features as any) ? cfg.languages.available : ['en']);
+export { langsFirst } from './langsFirst';
 export const shownLang = (cfg: Pick<AppConfig, 'features' | 'resolvedFor'>): string => (langPacksOn(cfg.features as any) ? cfg.resolvedFor?.lang ?? 'en' : 'en');
 const packText = (cfg: AppConfig, key: string): string | undefined => (langPacksOn(cfg.features as any) ? cfg.languages.strings[key] : undefined);
 const NO_STRINGS: Record<string, string> = {};

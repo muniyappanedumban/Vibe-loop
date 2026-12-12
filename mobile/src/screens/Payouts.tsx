@@ -1,5 +1,6 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
-import { t as $t, useFeature } from '../lib/config';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
+import { t as $t, useFeature, useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { FlipIn, Slide, Drop } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
@@ -16,7 +17,7 @@ import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
 import { online, call, useSession } from '../lib/api';
-import { mayCashOut } from '../lib/askPerson';
+import { mayCashOut, mayPublish } from '../lib/askPerson';
 import { thisPhone } from '../lib/thisPhone';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
@@ -25,10 +26,11 @@ import { publishOnline, payoutOnline } from '../lib/sync';
 
 /** Hold-to-sign: the explicit human approval step that mints a one-time token. */
 function SignButton({ title, onSigned, disabled }: { title: string; onSigned: () => void; disabled?: boolean }) {
+  const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const [holding, setHolding] = useState(false);
   return (
     <Pressable disabled={disabled} delayLongPress={900} onPressIn={() => setHolding(true)} onPressOut={() => setHolding(false)} onLongPress={() => { setHolding(false); onSigned(); }} accessibilityRole="button" accessibilityLabel={title} style={{ opacity: disabled ? 0.4 : 1 }}>
-      <LinearGradient colors={holding ? ['#2FB67C', '#2FB67C'] : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
+      <LinearGradient colors={holding ? (skyOn ? [C.money, C.money] : ['#2FB67C', '#2FB67C']) : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
         <Icon name="fingerprint" color={holding ? C.ink : '#fff'} size={22} />
         <Text style={{ color: holding ? C.ink : '#fff', fontWeight: '700', fontSize: 15 }}>{holding ? 'Keep holding…' : title}</Text>
       </LinearGradient>
@@ -37,17 +39,20 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
 }
 
 export function ReleaseGate({ navigation, route }: any) {
+  const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const st = useStore();
   const l = st.loops.find(x => x.id === (route?.params?.id ?? 'l1'));
   const [taking, setTaking] = useState(false);   // every hook stands before the return: a Loop may arrive while this is open
   const [checks, setChecks] = useState({ rights: false, music: false, consent: false, synthetic: false });
   const { toast, show } = useToast(); const loopsOn = useFeature('loops');
+  const bioPublish = useSwitch('publishBiometric');
   if (!loopsOn) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><NotReady always feature={$t("app.screens.Payouts.release_gate", "Release gate")} why={$t("app.screens.Payouts.loops_off", "Loops are turned off right now.")} /></Screen>;   // features.loops (ON, admin)
   if (!l) return null;
   const sc = loopScore(l); const passes = sc !== null && sc >= l.minScore;
   const synth = l.drafts.some(d => d.synthetic);
   const allChecked = checks.rights && checks.music && checks.consent && (!synth || checks.synthetic);
   const sign = async () => {
+    const may = await mayPublish(thisPhone, bioPublish, useStore.getState().settings.biometric !== false); if (!may.ok) return show(may.say!, 'err');   // L1558 (publishBiometric, OFF)
     if (online()) { try { await publishOnline(l.id, RELEASE_AS, checks); show('Released'); } catch (e: any) { show(e.message, 'err'); } return; }
     const tok = st.issueToken('publish', `publish:${l.id}:${RELEASE_AS}`);
     const r = st.publish(l.id, RELEASE_AS, tok.id);
@@ -71,7 +76,7 @@ export function ReleaseGate({ navigation, route }: any) {
         </Section>
         <Section title={$t("app.screens.Payouts.rights_checklist", "Rights checklist")}>
           <Card>{items.filter(([k]) => k !== 'synthetic' || synth || true).map(([k, t]) => (
-            <Mo key={k} motionKey="glow.r72_loops_lifereel_gate_checks_tick" trigger={checks[k]}><Row icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#0D795C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} /></Mo>
+            <Mo key={k} motionKey="glow.r72_loops_lifereel_gate_checks_tick" trigger={checks[k]}><Row icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? (skyOn ? C.money : noGreen('#0D795C')) : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} /></Mo>
           ))}</Card>
         </Section>
         <View style={{ marginTop: S.xl }}>
@@ -93,6 +98,7 @@ export function ReleaseGate({ navigation, route }: any) {
 }
 
 export function Earnings({ navigation }: any) {
+  const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const st = useStore();
   const gross = st.txns.reduce((a, t) => a + t.gross, 0), fees = st.txns.reduce((a, t) => a + t.fee, 0);
   const days = Array.from({ length: 7 }, (_, i) => st.txns.filter(t => Math.floor((Date.now() - t.at) / DAY) === 6 - i).reduce((a, t) => a + t.gross, 0));
@@ -108,7 +114,7 @@ export function Earnings({ navigation }: any) {
         <FlipIn motionKey="glow.earnings"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text></FlipIn>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{$t("app.screens.Payouts.gross", "Gross")} {money(gross)} · platform fee {money(fees)}</Text>
         <Svg width="100%" height={70} viewBox="0 0 280 70" style={{ marginTop: 12 }}>
-          {days.map((d, i) => <Rect key={i} x={i * 40 + 6} y={66 - (d / mx) * 60} width={26} height={Math.max(4, (d / mx) * 60)} rx={8} fill={i === 6 ? '#2FB67C' : 'rgba(255,255,255,0.35)'} />)}
+          {days.map((d, i) => <Rect key={i} x={i * 40 + 6} y={66 - (d / mx) * 60} width={26} height={Math.max(4, (d / mx) * 60)} rx={8} fill={i === 6 ? (skyOn ? C.money : '#2FB67C') : 'rgba(255,255,255,0.35)'} />)}
         </Svg>
         <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '700' }}>{$t("app.screens.Payouts.last_7_days_actual_transactions_only_no_", "Last 7 days · actual transactions only (no estimates)")}</Text>
       </LinearGradient>
@@ -117,7 +123,7 @@ export function Earnings({ navigation }: any) {
         <Card>{Object.entries(by).map(([k, v]) => <Row key={k} icon={k === 'tip' ? 'star' : k === 'product' ? 'download' : k === 'ticket' ? 'calendar' : k === 'membership' ? 'user' : 'loops'} title={k.replace('_', ' ').replace(/^./, c => c.toUpperCase())} right={<Text style={{ fontWeight: '700', color: C.ink }}>{money(v)}</Text>} />)}</Card>
       </Section>
       <Section title={$t("app.screens.Payouts.transactions", "Transactions")}>
-        {st.txns.map(t => <Row key={t.id} icon="cash" tint="#0D795C" title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: '#0D795C' }}>+{money(t.gross - t.fee)}</Text>} />)}
+        {st.txns.map(t => <Row key={t.id} icon="cash" tint={skyOn ? C.money : noGreen('#0D795C')} title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: skyOn ? C.money : noGreen('#0D795C') }}>+{money(t.gross - t.fee)}</Text>} />)}
       </Section>
       <Section title={$t("app.screens.Payouts.payout_requests", "Payout requests")}>
         {st.payouts.length ? st.payouts.map(p => p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${money(p.amount)} → bank`} sub={`paid · ${ago(p.at)}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}`} />) : <Text style={T.small}>{$t("app.screens.Payouts.no_payouts_yet", "No payouts yet.")}</Text>}

@@ -3,6 +3,7 @@ import { useSwitch } from '../lib/config';
 import { InviteCard } from './LoopInvite';
 import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
+import { Ev } from '../lib/motionEvent';
 import { ReleaseNotes } from '../components/LoopRelease';
 import { LoopOffers, useLoopExtras } from '../components/LoopOffers';
 import React, { useEffect, useState } from 'react';
@@ -11,6 +12,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T, INK_ON_LIGHT } from '../theme/tokens';
+import { skyHero, noGreen } from '../theme/skylineTheme';   // R190: no green, Skyline hero while on
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
@@ -26,7 +28,7 @@ import { LoopRulesLink } from './GlowCreator';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
-  released: { label: 'RELEASED', color: '#0D795C', bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
+  released: { label: 'RELEASED', color: noGreen('#0D795C'), bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
 };
 
 export function LoopsScreen({ navigation }: any) {
@@ -139,9 +141,9 @@ export function LoopDetail({ navigation, route }: any) {
         <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label={$t("app.screens.Loops.invite_link", "Invite link")} onPress={() => { if (online()) return setInviting(x => !x); const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
         {inviting ? <InviteCard id={l.id} invite={l.invite} onClose={() => setInviting(false)} /> : null}
         <LoopWhyCard lid={l.id} />
-        <LoopVsPrevious lid={l.id} />      {/* L1617: the creator only (server) */}      {/* the server answers only the Loop's creator */}
+        <LoopVsPrevious lid={l.id} />{/* L1617: the creator only (server) */}{/* the server answers only the Loop's creator */}
         {stagesOn ? <Mo motionKey="glow.r72_loops_lifereel_loop_stage_advance" trigger={l.status} style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{LOOP_STAGES.map(([k, label]) => <Tag key={k} label={label} color={l.status === k ? C.ink : C.inkSoft} bg={l.status === k ? C.lime : C.track} />)}</Mo> : null}
-        <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
+        <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
             <View style={{ flex: 1, gap: 8 }}>
@@ -159,7 +161,7 @@ export function LoopDetail({ navigation, route }: any) {
             <View style={s.pill}><Icon name="star" size={14} color={C.lime} /><Text style={s.pillT}>{$t("app.screens.Loops.health", "Health")} {h ?? '—'}</Text></View>
           </View>
         </LinearGradient>
-        <ReleaseNotes loopId={l.id} />
+        <Ev motionKey="glow.release_notes" kind="rise"><ReleaseNotes loopId={l.id} /></Ev>
         {extras && !l.demo ? <Btn kind="ghost" icon="users" title={$t("app.screens.Loops.loop_tools", "Report, questions and members")} style={{ marginTop: S.lg }} onPress={() => navigation.navigate('LoopTools', { id: l.id })} /> : null}
         {!l.demo ? <LoopRulesLink loopId={l.id} mine navigation={navigation} /> : null}
 
@@ -185,7 +187,7 @@ export function LoopDetail({ navigation, route }: any) {
           <Card>
             <Text style={T.small}>{$t("app.screens.Loops.on_device_keyword_summary_of", "On-device keyword summary of")} {counted(l).length} {$t("app.screens.Loops.counted_reactions", "counted reactions")}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#0D795C' }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.posTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: noGreen('#0D795C') }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.posTop.join(', ') || '—'}</Text></View>
               <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>{$t("app.screens.Loops.concerns", "concerns")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.negTop.join(', ') || '—'}</Text></View>
             </View>
           </Card>

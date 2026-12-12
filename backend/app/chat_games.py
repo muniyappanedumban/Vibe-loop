@@ -510,3 +510,6 @@ def my_game(game: str, b: MineIn, u: M.User = Depends(current_user), db: Session
     if not b.on: off.append(game)
     s["gamesOff"] = off; u.settings = s; db.commit()
     return {"game": game, "mine": b.on, "open": game_open(db, u, game)}
+# Admin-switch audit (vibeloop7, 5 Dec): each game's own switch gets a registry row (owner, module) so the Switch Desk shows it. Defaults unchanged (OFF);
+# no dependsOn on purpose: a parent that is OFF would switch these OFF in resolve, which would change what people get today.
+__import__("app.feature_registry", fromlist=["META"]).META.update({f"game_{_g['id']}": ("hush", "vibeloop6", "normal", []) for _g in REGISTRY})

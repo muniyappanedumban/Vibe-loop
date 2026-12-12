@@ -15,11 +15,11 @@ test('player: load, ready, play/pause, seek ±10 s clamped to the clip', () => {
   assert.equal(P.reduce(P.initial, { t: 'play' }).status, 'idle');                     // nothing loaded: nothing plays
 });
 
-test('player: one player reused; sound and speed stay, the old video does not', () => {
+test('player: one player reused; sound stays, speed goes back to 1x, the old video does not', () => {
   let s = go({ t: 'load', source: src }, { t: 'ready', duration: 25 }, { t: 'mute' }, { t: 'speed', to: 1.5 }, { t: 'time', position: 12 }, { t: 'captions' });
   s = P.reduce(s, { t: 'load', source: { uri: '/media/b.mp4' } });
   assert.equal(s.source?.uri, '/media/b.mp4'); assert.equal(s.position, 0); assert.equal(s.captions, false);   // b has no captions
-  assert.equal(s.muted, true); assert.equal(s.speed, 1.5); assert.equal(s.status, 'loading');
+  assert.equal(s.muted, true); assert.equal(s.speed, 1); assert.equal(s.status, 'loading');   // owner bug 12 Dec: a pick is for one video
 });
 
 test('player: speeds only from the list; captions only when the video has them', () => {

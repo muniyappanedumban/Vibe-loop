@@ -12,6 +12,7 @@ WORDS = r"Instagram|WhatsApp|Snapchat|TikTok|YouTube|Facebook|Messenger|Telegram
 STR = re.compile(r"""(['"`])((?:(?!\1).){0,400}?\b(?:""" + WORDS + r""")\b(?:(?!\1).){0,400}?)\1""", re.I)
 SKIP_FILES = {"mobile/src/lib/lexicon.ts"}     # the map FROM borrowed words TO ours
 ALLOWED = {                                     # file → why a provider must be named there
+    "backend/app/rji_shield.py": "RJI Shield scam patterns quote the apps scammers name (e.g. 'pay on WhatsApp'); never shown as a feature",
     "admin/src/store.ts": "admin integrations list (real providers staff connect)",
     "admin/src/App.tsx": "admin integrations / keys",
     "backend/app/routes_keys.py": "provider key slots",

@@ -1,3 +1,4 @@
+import { noGreen, noGreenSoft } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
@@ -16,7 +17,7 @@ export function OutboxScreen() {
   const had = React.useRef(false); if (mine.length) had.current = true;   // "all sent" moves only when something was waiting here
   return (
     <Screen>
-      <Header title={$t("app.screens.OutboxScreen.outbox", "Outbox")} sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? '#0D795C' : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
+      <Header title={$t("app.screens.OutboxScreen.outbox", "Outbox")} sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? noGreen('#0D795C') : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
       {mine.map(i => (
         <Card key={i.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -30,7 +31,7 @@ export function OutboxScreen() {
             <Btn small kind="ghost" title={$t("app.screens.OutboxScreen.discard", "Discard")} icon="trash" onPress={() => discard(i.id)} style={{ flex: 1 }} />
           </View>
         </Card>))}
-      {!mine.length ? <Ev motionKey="both.r72_shared_outbox_cleared_fade" kind="rise" when={had.current}><Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color="#0D795C" /><Text style={T.h3}>{$t("app.screens.OutboxScreen.all_sent", "All sent")}</Text><Text style={T.small}>{$t("app.screens.OutboxScreen.anything_you_create_offline_waits_here_a", "Anything you create offline waits here and sends itself.")}</Text></Card></Ev> : null}
+      {!mine.length ? <Ev motionKey="both.r72_shared_outbox_cleared_fade" kind="rise" when={had.current}><Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color={noGreen('#0D795C')} /><Text style={T.h3}>{$t("app.screens.OutboxScreen.all_sent", "All sent")}</Text><Text style={T.small}>{$t("app.screens.OutboxScreen.anything_you_create_offline_waits_here_a", "Anything you create offline waits here and sends itself.")}</Text></Card></Ev> : null}
       <Btn kind="ghost" title={$t("app.screens.OutboxScreen.try_sending_now", "Try sending now")} icon="send" style={{ marginTop: 12 }} onPress={() => flush()} />
     </Screen>
   );
@@ -41,7 +42,7 @@ export function OutboxBanner({ onPress }: { onPress: () => void }) {
   const moOff = useMotion('both.offline_banner'); const moBack = useMotion('both.back_online');
   const was = React.useRef(online); const [back, setBack] = React.useState(false);
   React.useEffect(() => { if (online && !was.current) { setBack(true); const t = setTimeout(() => setBack(false), 1800); was.current = online; return () => clearTimeout(t); } was.current = online; }, [online]);
-  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#E7F8EE', marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.OutboxScreen.back_online", "Back online")}</Text></Fx>;
+  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: noGreenSoft('#E7F8EE'), marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.OutboxScreen.back_online", "Back online")}</Text></Fx>;
   if (!n && online) return null;
   return (
     <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: online ? C.violetSoft : '#FFF1E6', marginBottom: 12 }} accessibilityRole="button">

@@ -1,9 +1,10 @@
+import { OffNote } from '../components/OffNote';
 // R51 batch 2: Pallanguzhi, This or That, Emoji Mystery, Riddle Battle, Quick Quiz Duel — plain Views, pass-the-phone/solo,
 // each OFF unless the admin turned it on (chatGames AND game_<id> exactly true). Our own questions only.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Screen, Header, Btn, Field } from '../components/UI';
+import { Screen, Header, Btn, Field, Card } from '../components/UI';
 import { C, T, S, INK_ON_LIGHT } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { gamesOn } from '../lib/games';
@@ -16,7 +17,7 @@ export function pickChoices(items: { a: string }[], i: number): string[] {
   const others = items.map(x => x.a).filter(a => a !== items[i].a); const two = [others[(i * 7 + 3) % others.length], others[(i * 11 + 5) % others.length]].filter((v, k, a) => v && a.indexOf(v) === k);
   const all = [items[i].a, ...two]; const k = i % all.length; return [...all.slice(k), ...all.slice(0, k)];
 }
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Games5b.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5b.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
 const pit = { width: 40, height: 40, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 1, borderColor: C.line };
 
 export function GamePallanguzhi() {

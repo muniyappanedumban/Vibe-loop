@@ -1,5 +1,6 @@
 // Places and travel (R154, off): what is around the place of a Drop or a Place Drop, a private travel list, and the person's own switches.
 // Real places only (OpenStreetMap). What the list doesn't say isn't shown: no prices, free rooms or ratings are made up.
+import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -13,7 +14,7 @@ import { openLinkSafely } from '../lib/linkSafety';
 import { Mine, Side, TravelItem, TravelView, far, mapLink, spread, streetLink, useTravel, useTravelOn } from '../lib/travel';
 
 export const ICON: Record<string, IconName> = { travelSights: 'camera', travelStays: 'home', travelFood: 'heart', travelWays: 'compass', travelHelp: 'shield' };
-export const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: '#0D795C', travelHelp: C.danger };
+export const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: noGreen('#0D795C'), travelHelp: C.danger };
 export const TextLink = ({ on, children, style, lines }: { on: () => void; children: React.ReactNode; style?: any; lines?: number }) => <Text onPress={on} {...linkKey(on)} accessibilityRole="link" style={style} numberOfLines={lines}>{children}</Text>;
 export const word = (k = '') => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 
@@ -27,7 +28,8 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
 }
 
 export function TravelPlace({ navigation, route }: any) {
-  const q = route?.params ?? {}; const side: Side = q.post ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side);
+  // a place from Glow search (params.side 'glow') opens on the Glow side
+  const q = route?.params ?? {}; const side: Side = q.post || q.side === 'glow' ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side);
   const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast();
   const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? 'Could not load this place')); };
   useEffect(load, [q.post, q.name]);

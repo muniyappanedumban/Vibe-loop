@@ -23,6 +23,10 @@ SAYS = {"purchases": "New purchases are paused right now. Nothing was charged. P
         "renewals": "Renewals are paused right now. Nothing was charged. Please try again later.",
         "refundRequests": "Refund requests are paused right now. Please write to support if it can't wait.",
         "receipts": "Receipts can't be opened right now. Please try again later."}
+# R193 owner spec §13: one stop per kind of payment. It stops NEW payments of that kind only: what was already paid keeps its
+# receipt / tax invoice and stays downloadable (a paid sale without its invoice would break GST rules).
+KINDS = ("subscription", "membership", "product", "shop", "tip", "gift", "ad_topup", "coaching", "service", "ticket")
+for _k in KINDS: SAYS[f"buy.{_k}"] = "This kind of payment is paused right now. Nothing was charged. Please try again later."
 
 
 def paused(db: Session) -> dict:
@@ -34,10 +38,11 @@ def check(db: Session, what: str):
 def check_order(db: Session, kind: str, note: str | None):
     """The kind as well: the note of a tip is typed by the person."""
     check(db, "renewals" if kind == "subscription" and (note or "").startswith("renewal:") else "purchases")
+    if kind in KINDS: check(db, f"buy.{kind}")
 
 
 class PauseIn(BaseModel):
-    what: Literal["purchases", "renewals", "refundRequests", "receipts"]; paused: bool; reason: str = Field(min_length=5, max_length=300)
+    what: str = Field(pattern=r"^(purchases|renewals|refundRequests|receipts|buy\.(" + "|".join(KINDS) + r"))$"); paused: bool; reason: str = Field(min_length=5, max_length=300)
 
 @router.get("/admin/money/pauses")
 def get_pauses(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -51,3 +56,13 @@ def put_pause(b: PauseIn, a: M.User = Depends(FIN), db: Session = Depends(get_db
     else: v.pop(b.what, None)
     r.value = v; audit(db, a.handle, "money.pause" if b.paused else "money.unpause", f"{b.what}: {b.reason.strip()}"[:300]); db.commit()
     return get_pauses(a, db)
+
+
+# ---------- currency (owner row 557 and 12 Dec #3: India only, rupees only) ----------
+# There is no second currency to switch on: every order is INR, integer paise. Admin sees the rule; create_order asks check_currency.
+def check_currency(db: Session, currency: str | None):
+    if (currency or "").upper() != "INR": raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
+
+@router.get("/admin/money/currencies")
+def get_currencies(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    return {"indiaOnly": True, "taken": ["INR"], "country": "IN"}

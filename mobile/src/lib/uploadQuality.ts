@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { mediaLimitsMB } from './uploadLoop';
+import { repaired, oneOf } from './prefsRepair';
 
 export type UploadQuality = '720p' | '1080p' | 'original';
 export const UPLOAD_QUALITY: { key: UploadQuality; label: string; sub: string }[] = [
@@ -17,7 +18,7 @@ export const UPLOAD_QUALITY: { key: UploadQuality; label: string; sub: string }[
 ];
 export const qualitySub = (q: UploadQuality, limits?: any) => { const o = UPLOAD_QUALITY.find(x => x.key === q); if (!o) return ''; if (q !== 'original') return o.sub; const m = mediaLimitsMB(limits); return `${o.sub} (${m.photo} MB photo / ${m.video} MB video limit)`; };
 export const useUploadQuality = create<{ q: UploadQuality; set: (q: UploadQuality) => void }>()(persist(set => ({ q: '1080p', set: q => set({ q }) }),
-  { name: 'vibeloop-upload-quality', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ q: s.q }) as any }));
+  { name: 'vibeloop-upload-quality', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ q: s.q }) as any, ...repaired<any>({ q: oneOf(UPLOAD_QUALITY.map(o => o.key)) }) }));
 
 /** Picker options for the current choice. */
 export function pickerQuality(): Pick<ImagePicker.ImagePickerOptions, 'quality' | 'videoExportPreset'> {

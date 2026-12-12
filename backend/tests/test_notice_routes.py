@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
     "AccountActivity", "AccountMode", "AccountRecovery", "AccountStanding", "Accounts", "AdPreferences", "AddPhone", "Archive", "AskBox", "AskOrShare", "Asks",
     "AudienceGrowth", "Audio", "BackstagePass", "Badges", "BirthdayBuddy", "BlinkArchive", "BlinkChain", "BlinkStickersEdit", "Blog", "BookNook",
@@ -47,6 +48,7 @@ APP_ROUTES = {
     "Trust", "TwoFactor", "TwoTruthsGame", "TwoTruthsRound", "Vault", "VaultTab", "VibeMeter", "VibeSafe", "VibeSwap", "Vibes", "VideoTimeline",
     "VoteToPin", "WakeUpBuddy", "WanderList", "WanderListEdit", "WanderLists", "WatchParty", "WatchQueue", "Wellbeing", "WishShelf", "Work", "WorkWithMe",
     "WorkoutPair", "BusinessHome", "CreatorPlan", "Trip", "Trips", "Applicants", "MyApplications", "MyMeetings", "OrgEnquiries", "ProProfile", "ProVerify",      # hiring, meetings and companies (screens/Jobs.tsx, screens/pro)
+    "RjiAi", "RjiInbox", "RjiTasks", "RjiShield", "RjiStudio", "RjiSupport", "RjiRules", "RjiIntegrations", "RjiPlans", "RjiSettings",      # R192 RJI AI screens (mobile/src/navigation/routes.ts; registered behind features.rji)
 }
 
 # Routes the server writes that the app has no screen for at R114. The d6db847e6 port does not touch them (outside its scope);
@@ -54,8 +56,11 @@ APP_ROUTES = {
 KNOWN_MISSING = {
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "Notes", "Planner",                  # opened as MyPlans
+    "RjiAds",      # vibeloop10 RJI AI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
+    "AdminLawful",      # lawful_requests.py: a staff-only security notice (owner, security_admin); staff work in the web admin
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
+    "AdminLawful", "RjiAds",   # R192: pushOpen.ts ROUTE_ALIAS opens AdminLawful as Notifications (staff/web) and RjiAds as BusinessCampaign (the advertiser's own campaign)
 }
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"

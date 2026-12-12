@@ -124,3 +124,67 @@ def test_turning_private_on_is_never_refused():
     import pytest
     from fastapi import HTTPException
     with pytest.raises(HTTPException): R.check_write(D(), type("V", (), {"settings": {}, "social": {}, "profile": {"social_private": True}, "handle": "y"})(), {"profile.social_private": False})
+
+
+@pytest.fixture()
+def keep_riya():
+    """The save tests change riya's own settings; put every column back afterwards."""
+    import copy
+    from sqlalchemy import inspect
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); cols = [c.key for c in inspect(M.User).column_attrs]; was = {c: copy.deepcopy(getattr(u, c)) for c in cols}
+    yield
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        for c, v in was.items(): setattr(u, c, v)
+        db.commit()
+
+
+def test_hush_switches_save_and_survive_a_new_session(client, riya, on, keep_riya):
+    """R185 §9: every plain on/off row saved through /me/hush-settings reads back changed in a new sign-in (stored on the server, not the app)."""
+    from tests.conftest import login
+    rows = [x for x in SR.ROWS if x["change"] == "/me/hush-settings" and x["kind"] == "bool" and not x["gate"] and x["store"].startswith("settings.hush.")]
+    assert rows
+    for x in rows:
+        key = x["store"].rsplit(".", 1)[1]; want = not x["default"]
+        r = client.patch("/me/hush-settings", headers=riya, json={key: want})
+        if r.status_code == 403: continue      # offered only while an admin switch is on (e.g. screenshot protection); refusal is the right answer
+        assert r.status_code == 200, (x["id"], r.text)
+        again = login(client, "riya@vibeloop.app")
+        d = client.get("/me/vibecontrol", headers=again).json()
+        got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == x["id"])
+        assert got["value"] is want, (x["id"], got)
+
+
+@pytest.mark.parametrize("rid,route,body,want", [
+    ("hush.photoVisibility", "/me/hush-settings", {"photoVisibility": "friends"}, "friends"),
+    ("talk.whoCanCall", "/me/hush-settings", {"whoCanCall": "nobody"}, "nobody"),
+    ("talk.allowUrgent", "/me/hush-settings", {"allowUrgent": "friends"}, "friends"),
+    ("talk.defaultFade", "/me/hush-settings", {"defaultFadeSec": 86400}, 86400),
+    ("talk.whoCanMessage", "/me/profile", {"who_can_message": "friends"}, "friends"),
+    ("talk.readReceipts", "/me/profile", {"chat_read_receipts": False}, False),
+    ("shield.lastSeen", "/me/profile", {"last_seen_visible": False}, False),
+    ("shield.private", "/me/profile", {"social_private": True}, True),
+    ("shield.hideLikes", "/social-prefs", {"privacy": {"hideLikes": True}}, True),
+    ("shield.commentGuard", "/social-prefs", {"privacy": {"commentGuard": False}}, False),
+    ("shield.guardWords", "/social-prefs", {"privacy": {"guardWords": ["spoiler"]}}, ["spoiler"]),
+    ("hush.moodAudience", "/me/hush-settings", {"mood": {"audience": "close"}}, "close"),
+])
+def test_choice_rows_save_and_survive_a_new_session(client, riya, on, keep_riya, rid, route, body, want):
+    """R185 §9: choice and profile rows saved through their own route read back changed in a new sign-in."""
+    from tests.conftest import login
+    r = (client.put if route == "/social-prefs" else client.patch)(route, headers=riya, json=body)
+    assert r.status_code == 200, (rid, r.text)
+    d = client.get("/me/vibecontrol", headers=login(client, "riya@vibeloop.app")).json()
+    got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == rid)
+    assert got["value"] == want, (rid, got)
+
+
+def test_photo_hide_list_saves_while_offered(client, riya, on, keep_riya, monkeypatch):
+    """The gated list row (photoExcept): saved and read back while the admin offers it."""
+    from tests.conftest import login
+    monkeypatch.setitem(BASE["features"], "photoExcept", True); cache.clear()
+    assert client.patch("/me/hush-settings", headers=riya, json={"photoHideFrom": ["u1"]}).status_code == 200
+    d = client.get("/me/vibecontrol", headers=login(client, "riya@vibeloop.app")).json()
+    got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == "hush.photoHideFrom")
+    assert got["value"] == ["u1"], got

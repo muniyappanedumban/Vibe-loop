@@ -1,3 +1,4 @@
+import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
 import { Ev } from '../../lib/motionEvent';
@@ -66,7 +67,7 @@ function ExpenseCardsScreen({ route, navigation }: any) {
         </View>
         {!c.mine ? <><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B15.check_before_paying", "Check with the person before you pay. VibeLoop doesn’t check UPI IDs.")}</Text><Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B15.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'paycard', id: c.id } })} style={{ marginTop: 8 }} /></> : null}
         {settledOn ? (c.settled ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-          <Ev motionKey="hush.r72_squad_moods_hoods_settle_up_stamp" kind="pop" trigger={c.settled.at}><Tag label={$t("app.screens.extras.B15.settled", "SETTLED")} color="#0D795C" /></Ev>
+          <Ev motionKey="hush.r72_squad_moods_hoods_settle_up_stamp" kind="pop" trigger={c.settled.at}><Tag label={$t("app.screens.extras.B15.settled", "SETTLED")} color={noGreen("#0D795C")} /></Ev>
           <Text style={[T.small, { flex: 1 }]}>{c.settled.by?.name ?? 'Someone'} · {ago(c.settled.at)}</Text>
           <Btn small kind="ghost" title={$t("app.screens.extras.B15.undo", "Undo")} disabled={busy} onPress={() => act('POST', `/addons/b15/convs/${cid}/cards/${c.id}/settled`, { settled: false }, 'Mark taken back')} /></View>
           : <Btn small kind="ghost" icon="check" title={$t("app.screens.extras.B15.mark_settled", "Mark as settled")} disabled={busy} onPress={() => act('POST', `/addons/b15/convs/${cid}/cards/${c.id}/settled`, { settled: true }, 'Marked as settled')} style={{ marginTop: 8 }} />) : null}
@@ -110,7 +111,7 @@ function HouseRulesScreen({ route }: any) {
         {d.version ? <>
           {d.rules.map((r, i) => <Text key={i} style={[T.body, { marginTop: i ? 8 : 0 }]}>{i + 1}. {r}</Text>)}
           <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.extras.B15.version", "Version")} {d.version}{d.updatedBy ? ` · by ${d.updatedBy.name}` : ''}{d.updatedAt ? ` · ${ago(d.updatedAt)}` : ''}</Text>
-          {d.acked ? <Ev motionKey="hush.r72_squad_moods_hoods_rule_agree_tick" kind="rise" trigger={d.version} style={{ marginTop: 10, alignSelf: 'flex-start' }}><Tag label={$t("app.screens.extras.B15.you_ve_acknowledged", "YOU'VE ACKNOWLEDGED")} color="#0D795C" /></Ev>
+          {d.acked ? <Ev motionKey="hush.r72_squad_moods_hoods_rule_agree_tick" kind="rise" trigger={d.version} style={{ marginTop: 10, alignSelf: 'flex-start' }}><Tag label={$t("app.screens.extras.B15.you_ve_acknowledged", "YOU'VE ACKNOWLEDGED")} color={noGreen("#0D795C")} /></Ev>
             : <Btn title={$t("app.screens.extras.B15.got_it_i_agree", "Got it — I agree")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/convs/${cid}/rules/ack`, undefined, 'Acknowledged')} style={{ marginTop: 10 }} />}
         </> : <Text style={T.body}>{d.isKeeper ? 'No rules yet. Write the first few below.' : 'No rules yet — a rule-keeper can add them.'}</Text>}
       </Card>

@@ -104,6 +104,42 @@
   color-scheme: dark;
 }
 
+/* R190 Skyline on the website (admin: features.skyline + features.landingSkyline; off by default, then nothing here applies).
+   The Glow tokens of mobile/src/theme/skyline.ts: sky blue to indigo, no green. Light by default; dark follows the site's theme switch. */
+:root[data-skyline] {
+  --vl-violet: #2f6bff; --vl-violet-2: #7c5cff; --vl-violet-deep: #1f4fd6; --vl-lavender: #a58bff;
+  --vl-lime: #6fa8ff; --vl-mint: #6fa8ff; --vl-glow: #2f6bff; --vl-hush: #5a55e0;
+  --vl-prism: linear-gradient(135deg, #2f6bff 0%, #7c5cff 100%);
+  --c-success: #1f4fd6; --c-info: #2f6bff;
+  --bg: #eaf2ff; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #dce8ff;
+  --ink: #0e1c44; --ink-2: #24356b; --ink-soft: #46557f; --line: #cbdaf6; --line-strong: #a9c0ee;
+  --accent: #2f6bff; --accent-ink: #ffffff; --accent-soft: #dce8ff; --focus: #2f6bff;
+  --night: #0c1638; --night-2: #16245a; --night-ink: #eef3ff; --night-soft: #aebde8;
+  --font: "Plus Jakarta Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --track-tight: -0.01em; --lh-tight: 1.2;
+  --r-sm: 11px; --r-md: 16px; --r-lg: 22px; --r-xl: 26px;
+  --shadow-md: 0 6px 18px rgb(20 40 110 / 0.08); --shadow-lg: 0 10px 24px rgb(47 107 255 / 0.28);
+}
+:root[data-skyline][data-theme="dark"] {
+  --bg: #0c1638; --bg-elev: #16245a; --surface: #16245a; --surface-2: #1f2f6e;
+  --ink: #eef3ff; --ink-2: #d5def8; --ink-soft: #aebde8; --line: #2b3f84; --line-strong: #3b52a3;
+  --accent: #6fa8ff; --accent-ink: #0c1638; --accent-soft: #1f2f6e; --focus: #6fa8ff;
+  --c-success: #6fa8ff; --c-info: #6fa8ff;
+  --vl-prism: linear-gradient(135deg, #6fa8ff 0%, #a58bff 100%);
+  --shadow-md: none; --shadow-lg: none;
+}
+/* No green under Skyline: the lime and mint that are written straight into the hero, the drawings and the feature tiles. */
+:root[data-skyline] .hero h1 .prism-text { background-image: linear-gradient(90deg, #6fa8ff 0%, #6fa8ff 40%, #e6efff 50%, #a58bff 60%, #a58bff 100%); }
+:root[data-skyline] .pg-runner { filter: drop-shadow(0 0 6px #6fa8ff); }
+:root[data-skyline] .pg-chip-t { fill: #6fa8ff; }
+:root[data-skyline] [fill="#d4ff3f" i], :root[data-skyline] [fill="#2bd9a8" i] { fill: #6fa8ff; }
+:root[data-skyline] [stroke="#d4ff3f" i], :root[data-skyline] [stroke="#2bd9a8" i] { stroke: #6fa8ff; }
+:root[data-skyline] [stop-color="#d4ff3f" i], :root[data-skyline] [stop-color="#2bd9a8" i] { stop-color: #6fa8ff; }
+:root[data-skyline] [style*="#2bd9a8" i], :root[data-skyline] [style*="#d4ff3f" i] { --tile: #2f6bff !important; --tile-ink: #ffffff !important; }
+:root[data-skyline] [style*="43 217 168"], :root[data-skyline] [style*="15 95 110"], :root[data-skyline] [style*="34 185 140"] { --spot-tint: rgb(47 107 255 / 0.22) !important; }
+:root[data-skyline] [stroke*="43 217 168"] { stroke: rgb(111 168 255 / 0.35); }
+:root[data-skyline] h1, :root[data-skyline] h2, :root[data-skyline] h3 { font-family: Manrope, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; font-weight: 800; }
+
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; }
 }

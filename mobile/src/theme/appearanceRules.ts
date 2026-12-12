@@ -1,8 +1,8 @@
 // APPEAR-2 rules (row 534: per-module light/dark/system/schedule, every combination, admin control). Pure, tested in
 // test/appearanceRules.test.ts; appearance.ts keeps the device storage and the reload.
-export type Mode = 'light' | 'dark' | 'system' | 'schedule' | 'black';   // R90 Black (AMOLED) is a dark mode
+export type Mode = 'light' | 'dark' | 'system' | 'schedule' | 'black' | 'glass';   // R90 Black (AMOLED) is a dark mode; R190 glass (Skyline only: the server lists it in appearance.modes only then)
 export type Mod = 'social' | 'chat';
-export const isMode = (v: unknown): v is Mode => v === 'light' || v === 'dark' || v === 'system' || v === 'schedule' || v === 'black';
+export const isMode = (v: unknown): v is Mode => v === 'light' || v === 'dark' || v === 'system' || v === 'schedule' || v === 'glass' || v === 'black';
 const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 /** Inside the dark-hours window (phone time); windows may cross midnight. from === to means never. */
 export function inWindow(nowMin: number, from: string, to: string) { const f = mins(from), t = mins(to); return f === t ? false : f < t ? nowMin >= f && nowMin < t : nowMin >= f || nowMin < t; }
@@ -11,7 +11,7 @@ export function startMode(mod: Mod, own: unknown, legacy: unknown, adminDefault:
   return isMode(own) ? own : isMode(legacy) ? legacy : isMode(adminDefault) ? adminDefault : mod === 'chat' ? 'system' : 'light';
 }
 /** Whether a module is dark right now, for every mode. */
-export const darkNow = (mode: Mode, systemDark: boolean, inDarkHours: boolean) => mode === 'dark' || mode === 'black' || (mode === 'system' && systemDark) || (mode === 'schedule' && inDarkHours);
+export const darkNow = (mode: Mode, systemDark: boolean, inDarkHours: boolean) => mode === 'dark' || mode === 'black' || mode === 'glass' || (mode === 'system' && systemDark) || (mode === 'schedule' && inDarkHours);
 /** A choice the admin no longer allows for that module falls back (to the default on next start). Missing list = all allowed. */
 export const stillAllowed = (mode: Mode, allowed?: Mode[] | null) => !allowed || allowed.includes(mode);
 /** A saved choice counts only while the admin allows it; it stays saved, so it is back when the admin allows it again. Black has its own switch. */

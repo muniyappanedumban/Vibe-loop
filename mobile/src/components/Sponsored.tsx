@@ -32,7 +32,7 @@ import { joinResult } from '../lib/publicGroups';
 import { useMoney } from '../screens/Money2';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
-export type Place = 'feed' | 'explore' | 'settings' | 'flicks' | 'blinks' | HushPlace;
+export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | HushPlace;
 const isHush = (p: Place) => p.startsWith('hush_');
 type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string };
 const SESSION = Math.random().toString(36).slice(2, 14);
@@ -151,7 +151,7 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 }
 
 /** Feed / Explore / Control Room card. Renders nothing without an ad (or in Hush). */
-export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings' }) {
+export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' | 'settings' }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
   const cards = useConfig(s => (s.cfg.features as any).adCards === true);
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
@@ -169,7 +169,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
       {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /> : null}
-      {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}   {/* plays only on tap: AudioPlayer never autoplays */}
+      {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}{/* plays only on tap: AudioPlayer never autoplays */}
       <View style={[{ padding: 12 }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}

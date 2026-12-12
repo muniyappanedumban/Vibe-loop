@@ -119,8 +119,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
     from . import money_pauses; money_pauses.check_order(db, kind, note)
-    if (currency or "").upper() != "INR":  # India-only (V2 §0.7 / spec §02): every new order is INR, integer paise
-        raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
+    money_pauses.check_currency(db, currency)  # India only: every new order is INR, integer paise (owner row 557)
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
     from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
     from .providers.adapters import ADAPTERS
@@ -222,6 +221,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     earlier = None if o.kind == "product" else began_again(db, o)
     if earlier: alert(db, o, f"paid, but {earlier}, started earlier for the same, was paid after this one was started: check whether one must be refunded")
     o.status, o.paid_at = "paid", M.now_ms()
+    from .realtime import feature
+    if not o.test_mode and feature(db, None, "invoiceNotice") is True:   # R193: once per order (only the first caller gets here)
+        db.add(M.Notice(user_id=o.user_id, kind="account", title="Your receipt is ready", body="View or download it in My receipts.", route="MyReceipts"))
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
         from .routes_subs import on_renewal_paid, period_ms
@@ -246,6 +248,10 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         from .routes_creator_money import on_coaching_paid; on_coaching_paid(db, o)
     if o.kind == "shop":
         from .biz_tools import on_shop_paid; on_shop_paid(db, o)
+    if o.kind == "ticket":
+        from .live_tickets import on_ticket_paid; on_ticket_paid(db, o)
+    if o.kind == "rji":
+        from .rji_plans import on_paid as _rji_paid; _rji_paid(db, o)  # RJI AI plan period starts or extends (separate from the VibeLoop plan)
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")
     return o
 

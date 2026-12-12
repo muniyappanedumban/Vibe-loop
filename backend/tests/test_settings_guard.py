@@ -57,7 +57,7 @@ def test_config_staff_cannot_make_paid_things_free_but_can_stop_them(client, adm
     assert put(client, h, {**b, "entitlements": {"off": ["hd_export"]}}).status_code == 200
     assert put(client, admin, {**b, "entitlements": {"free": ["hd_export"]}}).status_code == 200
 
-FINANCE_KEYS = ["money", "subscriptions", "store", "tips", "ads", "platformFees", "adAutoTopup", "payouts", "paidLoops", "earn", "wallet", "creatorFees", "personBilling", "creatorBooks", "creatorSales", "storeRevoke", "bizPay", "financeClose", "rewardCash", "rewardCoupon", "rewardGift", "productReviews", "areaPlans"]      # rewards with cash value, product reviews, area plans: money-section META (admin-switch audit 5 Dec). financeClose: closing the books is a money switch (META section money), locked like the rest. bizPay: paying a shop in a chat (R163)
+FINANCE_KEYS = ["creatorTaxDocs", "liveTickets", "money", "subscriptions", "store", "tips", "ads", "platformFees", "adAutoTopup", "payouts", "paidLoops", "earn", "wallet", "creatorFees", "personBilling", "creatorBooks", "creatorSales", "storeRevoke", "bizPay", "financeClose", "rewardCash", "rewardCoupon", "rewardGift", "productReviews", "areaPlans"]      # rewards with cash value, product reviews, area plans: money-section META (admin-switch audit 5 Dec). financeClose: closing the books is a money switch (META section money), locked like the rest. bizPay: paying a shop in a chat (R163)
 @pytest.mark.parametrize("key", FINANCE_KEYS)
 def test_each_money_switch_is_locked(client, admin, key):
     from app.settings_guard import money_switches

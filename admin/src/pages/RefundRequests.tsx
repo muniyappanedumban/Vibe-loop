@@ -41,7 +41,10 @@ export function RefundRequests({ changed }: { changed: () => void }) {
 }
 
 const NAMES: Record<string, [string, string]> = { purchases: ['New purchases', 'Nothing new can be ordered, and advertisers can’t top up their wallets. Renewals go on.'], renewals: ['Renewals', 'Plans can’t be renewed. People keep what they paid for until it ends.'],
-  refundRequests: ['Refund requests in the app', 'People are sent to support. You can still refund here.'], receipts: ['Opening receipts and invoices', 'The list stays, but none can be opened.'] };
+  refundRequests: ['Refund requests in the app', 'People are sent to support. You can still refund here.'], receipts: ['Opening receipts and invoices', 'The list stays, but none can be opened.'],
+  // R193: one stop per kind of payment. Only new payments stop; paid ones keep their receipts and tax invoices.
+  ...Object.fromEntries(([['subscription', 'Backstage Pass'], ['membership', 'Memberships'], ['product', 'Kiosk purchases'], ['shop', 'Shop orders'], ['tip', 'Props (tips)'], ['gift', 'Gifts'], ['ad_topup', 'Ad wallet top-ups'], ['coaching', 'Coaching sessions'], ['service', 'VibeLoop services'], ['ticket', 'Live tickets']] as const)
+    .map(([k, n]) => [`buy.${k}`, [`New payments: ${n}`, 'Only new payments of this kind stop. Paid ones keep their receipts and invoices.']])) };
 export function MoneyPauses() {
   const { Card, Gate, Toggle } = KIT; const r = useApi<Pause[]>('/admin/money/pauses'); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const set = async (x: Pause) => { setBusy(true); setErr(''); try { await api('/admin/money/pauses', { method: 'PUT', body: { what: x.what, paused: !x.paused, reason: why.trim() } }); setWhy(''); r.reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
@@ -50,4 +53,10 @@ export function MoneyPauses() {
     <Gate rs={[r]}>{() => <>{r.data!.map(x => <div key={x.what} className="row mt"><Toggle on={!x.paused} disabled={busy || why.trim().length < 5} label={NAMES[x.what]?.[0] ?? x.what} onClick={() => set(x)} />
       <span><b>{NAMES[x.what]?.[0] ?? x.what}</b> <span className="small muted">{x.paused ? `Paused by ${x.by}, ${when(x.at!)}: ${x.reason}. ${NAMES[x.what]?.[1] ?? ''}` : 'Working'}</span></span></div>)}</>}</Gate>
     {err ? <p className="small" role="alert">{err}</p> : null}</Card>;
+}
+
+/* Owner row 557 and 12 Dec (#3): India only, rupees only. GET /admin/money/currencies. Nothing to switch: the card states the rule. */
+export function MoneyCurrencies() {
+  const { Card, Gate } = KIT; const r = useApi<{ indiaOnly: boolean; taken: string[] }>('/admin/money/currencies');
+  return <Card title="Currency"><Gate rs={[r]}>{() => <p className="small muted">India only: every payment, payout and invoice is in Indian Rupees ({r.data!.taken.join(', ')}). No other currency can be turned on.</p>}</Gate></Card>;
 }

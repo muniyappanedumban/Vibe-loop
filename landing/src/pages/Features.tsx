@@ -1,4 +1,5 @@
 import { Linked } from '../components/Linked';
+import { On } from '../lib/siteLook';
 import { Navigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, FeatureCard, Visual, useSeo } from '../components/ui';
@@ -22,10 +23,12 @@ export function FeaturesIndex() {
         <h1>{say(look, "features.title", "Everything you can do on VibeLoop.")}</h1>
         <p className="lead">{say(look, "features.lead", "Share in Glow, talk in Hush, make things in Vibeworks and Loops, and gather in Hoods \u2014 with privacy and wellbeing tools built into every part.")}</p>
       </section>
+      <On part="tour">
       <section className="section section--alt section--tight" aria-labelledby="ftour">
         <div className="container"><h2 id="ftour" style={{ fontSize: '1.5rem', marginBottom: 'var(--s-3)' }}>Take a quick tour</h2><p className="muted">Real screens from the app — tap any one to jump to that feature.</p></div>
         <ScreenTour />
       </section>
+      </On>
       {GROUPS.map(g => (
         <section key={g.title} className="section section--tight" aria-labelledby={`g-${g.title}`}>
           <div className="container">
@@ -93,12 +96,14 @@ export function FeatureDetail() {
       )}
 
       {f.faq && (
+        <On part="faq">
         <section className="section" aria-labelledby="ffaq">
           <div className="container container--narrow">
             <h2 id="ffaq" style={{ fontSize: '1.6rem', marginBottom: 'var(--s-5)' }}>Questions about {f.name}</h2>
             <Faq items={f.faq.map(x => ({ q: x.q, a: <p>{x.a}</p> }))} />
           </div>
         </section>
+        </On>
       )}
 
       <section className="section section--alt" aria-labelledby="related">

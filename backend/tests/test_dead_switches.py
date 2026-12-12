@@ -90,3 +90,12 @@ def test_a_parent_of_a_read_key_is_read():
 def test_a_default_line_is_not_a_reader():
     assert dead_features({"zzOwn"}, "") == ["zzOwn"]
     assert not DEFINING.search('x = feature(db, u, "zzOwn")') and DEFINING.search('BASE["features"].setdefault("zzOwn", False)')
+
+
+def test_planned_switches_are_not_already_on_the_server():
+    """L1792: a name the server registry knows is a real switch; it must leave PLANNED_SWITCHES (it was shown NOT CONNECTED by mistake)."""
+    import app.main  # noqa: F401
+    from app.feature_registry import registry
+    src = open(os.path.join(ROOT, "admin/src/deadSwitches.ts")).read()
+    planned = set(re.findall(r"^  (\w+): '", src.split("PLANNED_SWITCHES", 1)[1], re.M))
+    assert planned and not planned & {r["key"] for r in registry()}

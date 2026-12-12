@@ -24,6 +24,7 @@ SETTINGS = [
     _s("defaults.glow.privateProfile", "glow", "New profiles are private", "bool", False, help="Default for new accounts; users can change it."),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
+    _s("limits.chatUpiMaxRupees", "hush", "UPI in chat: most one request may ask (₹)", "int", 2000, True, "features.chatUpi. The payer's own UPI app also applies its bank limits.", min=1, max=100000),
     _s("limits.orgDefaultSeats", "global", "Seats a new organisation workspace starts with", "int", 5, True, "Also counts for an organisation that has never saved anything in its workspace.", min=1, max=10000),
     _s("limits.postVideoMaxSec", "glow", "Full video max length (s)", "int", 60, True, "vlq #378: longest 'Full video' Drop after trimming (also the cap for videos in carousels).", min=5, max=3600),
     _s("limits.spotlightDays", "glow", "Stage: days counted", "int", 7, True, "R164: how far back Stage looks for the most-watched short videos.", min=1, max=30),
@@ -151,6 +152,7 @@ SETTINGS = [
     _s("limits.adLocationDays", "global", "Days the place kept for ads targeting is used before it is deleted", "int", 30, True, "R144: one coarse point per person, overwritten, never a history.", min=1, max=90),
     _s("privacy.pushPreview", "global", "Push previews on Glow (names and words in the notification)", "bool", False, True, "R125: OFF = Glow pushes say only what happened ('New comment'); Hush never shows words. Expo's servers are outside India: turning this on is the owner's decision."),
     _s("fees.companyReviewFee", "global", "Charge for the company verification review", "bool", False, True, "On: a paid review order is needed before an organisation asks to be verified. The fee is asked back when no review happens. Payment never buys approval."),
+    _s("fees.companyReviewRefundText", "global", "Company review fee: words shown before paying", "str", "Pay the company review fee first. If we close your request without reviewing it, the fee is refunded to where you paid from.", True, "Owner decision 1: shown on the verify screen when the fee is asked. The amount is the price in Admin > Prices (Verification).", maxLen=300),
     _s("fees.jobPostingFee", "global", "Charge for posting a job", "bool", False, True, "R149: on, a paid job-posting order (Admin > Prices, Jobs) is needed to post a job; one order, one posting. Payment never buys approval; candidates never pay."),
     _s("fees.meetingFee", "global", "Charge for hosting an official meeting", "bool", False, True, "R149: on, a paid meeting order (Admin > Prices, Meetings) is needed to host one; one order, one meeting. Invited people and candidates never pay."),
     _s("security.twoFactor", "global", "Two-factor sign-in (authenticator app)", "bool", True, True, "Off: users can't turn it on and sign-in skips the 2FA step (existing setups are kept)."),
@@ -176,6 +178,16 @@ SETTINGS = [
     _s("privacy.guardNewDays", "global", "How many days an account counts as new for \"hold comments from new accounts\" (B8)", "int", 7, True, min=1, max=90),
     _s("safety.ageGate", "global", "Ask birth date at sign-up", "bool", True, True, "Always on: sign-up asks for a date and 18+ whatever is set here. Keep it on, older apps hide the field when it is off."),
     _s("safety.minAge", "global", "Minimum age to sign up", "int", 18, True, min=18, max=21),
+    _s("safety.signupIdKinds", "global", "ID proofs that open a new account", "multi", ["aadhaar", "pan", "voter_id", "driving_licence", "passport"], True,
+       "Used only while the switch signupId is on (R193). Aadhaar is the masked one only. At least one stays ticked.", options=["aadhaar", "pan", "voter_id", "driving_licence", "passport"]),
+    _s("safety.ageContentAllowed", "global", "Age-marked content that may be shown at all", "multi", ["adult", "alcohol", "gambling", "violence", "dating"], True,
+       "Used while the switch adultBlock is on (R193). An unticked kind is hidden from everyone; a ticked one only from people under the age below.", options=["adult", "alcohol", "gambling", "violence", "dating"]),
+    _s("safety.ageContentMinAge", "global", "Age to see age-marked content", "int", 18, True, min=18, max=21),
+    _s("safety.minAgeGlow", "glow", "Age to use Glow", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.minAgeHush", "hush", "Age to use Hush", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.minAgeBlink", "glow", "Age to use Blink", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.minAgeDrift", "glow", "Age to use Drift (discovery and search)", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.teenSignupAge", "global", "Youngest age to sign up with a guardian's consent", "int", 16, True, min=16, max=18, help="Used only while the switch teenSignup AND guardian consent are both on (R193). Under 18 can't post or message until a parent approves."),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
     _s("safety.moderatorsSpeakUp", "global", "Moderators may decide Speak Up reports", "bool", False, True, "Off: only support staff and the owner decide them. On: moderators can also warn, remove and suspend there, but not answer payment or account tickets."),
@@ -308,6 +320,11 @@ def validate(override: dict) -> str | None:
                 if top == "limits" and isinstance(v, (int, float)) and not isinstance(v, bool): continue  # other agents' numeric limits
                 return f"Unknown setting: {p}"
             if err := check_value(BY_PATH[p], v): return err
+    sf = override.get("safety") if isinstance(override.get("safety"), dict) else {}
+    young = [k for k in ("teenSignupAge", "minAgeGlow", "minAgeHush", "minAgeBlink", "minAgeDrift")
+             if isinstance(sf.get(k), int) and not isinstance(sf.get(k), bool) and sf[k] < 18]
+    if young and sf.get("parentalConsent") is not True:   # owner 12 Dec: under 18 only with verifiable parental consent switched on
+        return f"Ages under 18 ({', '.join('safety.' + k for k in young)}) need safety.parentalConsent switched on"
     return None
 
 def get(cfg: dict, path: str):

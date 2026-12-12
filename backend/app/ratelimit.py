@@ -121,6 +121,7 @@ WRITE_LIMITS = {
     "message":        (60, 600, 60),     # chat messages / town messages
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
+    "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)
     "post":           (30, 300, 600),
     "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
     "comment":        (30, 300, 600),
@@ -134,6 +135,7 @@ WRITE_LIMITS = {
     "report":         (20, 200, 3600),
     "ad_estimate":    (10, 100, 600),     # R113: a reach estimate can count many accounts (vibeloop2 MED); cached 10 min per targeting
     "assistant":      (60, 600, 3600),
+    "rji_voice":      (40, 400, 3600),      # R192: each call runs whisper or Piper on our CPU (per hour, per person and per address)
     "studio_write":   (20, 200, 3600),   # R132 writing help: each one keeps the text model busy for seconds
     "insights":       (120, 600, 3600),   # creator insights / growth / audience reads (R53)   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)
     "friend_request": (30, 300, 3600),
@@ -142,6 +144,11 @@ WRITE_LIMITS = {
     "ping":           (60, 600, 3600),
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
+    "search_page":    (60, 1500, 60),      # R187: "show more" pages of one search kind per minute (a late page reads more rows)
+    "private_link":   (30, 300, 60),       # L744: making or opening a private share link, per minute
+    "lead_reveal":    (30, 300, 60),       # L1452: revealing a lead's masked phone/email, per minute
+    "handoff":        (30, 300, 60),       # owner 12 Dec (e): sending text/files to your own devices, per minute
+    "reelsuggest":    (30, 300, 60),       # owner 12 Dec (c): reel hashtag/caption suggestions, per minute
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
     "promo_event":    (300, 30000, 3600),
     "coupon":         (20, 400, 3600),    # trying coupon codes

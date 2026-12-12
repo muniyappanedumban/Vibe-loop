@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 // Spark Boost (#97): pay to show your own public Drop or Blink to more people, always disclosed as "Boosted".
 // Paid from your VibeLoop Business ad wallet; adults only; capped by the admin settings. My Boosts shows paid reach and
 // organic reach separately so nobody confuses the two.
@@ -43,7 +44,7 @@ export function BoostCreate({ navigation, route }: any) {
       <Header title={$t("app.screens.Boost.boost_this", "Boost this")} sub={targetKind === 'blink' ? 'Your Blink' : 'Your Drop'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       {preview ? <Card><Text style={T.small}>“{preview.slice(0, 140)}”</Text></Card> : null}
-      {q && !q.enabled ? <Card style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Boost.spark_boost_is_switched_off_right_now", "Spark Boost is switched off right now.")}</Text></Card>
+      {q && !q.enabled ? <OffNote text={$t("app.screens.Boost.spark_boost_is_switched_off_right_now", "Spark Boost is switched off right now.")} />
         : q && !q.canBuy ? <Card style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Boost.boosts_are_for_adults_18", "Boosts are for adults (18+).")}</Text></Card> : (<>
         <Field label={`Budget (₹${q ? `, minimum ₹${(q.minBudget / 100).toLocaleString('en-IN')}` : ''})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.days", "DAYS")}</Text>

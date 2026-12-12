@@ -154,6 +154,8 @@ def admin_patch(slug: str, b: PagePatch, a: M.User = Depends(STAFF), db: Session
 class PublishIn(BaseModel): published: bool
 @router.post("/admin/pages/{slug}/publish")
 def admin_publish(slug: str, b: PublishIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .legal_versions import policy_slugs
+    if b.published and slug in policy_slugs(): raise HTTPException(409, "A legal policy is published by a second person: request, then approve")
     p = db.get(M.Page, slug)
     if not p: raise HTTPException(404, "Page not found")
     apply_patch(db, p, {"published": b.published}, a.handle, "published" if b.published else "unpublished", "page.publish"); db.commit(); return page_json(p, True)

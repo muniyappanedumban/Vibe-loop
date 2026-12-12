@@ -18,6 +18,7 @@ class Theme(BaseModel):
     colour: Literal["", "sunset", "ocean", "forest", "berry", "night", "gold"] = ""
     font: Literal["", "serif", "mono"] = ""
     layout: Literal["", "grid", "list", "mosaic"] = ""
+    frame: Literal["", "circle", "soft", "square"] = ""   # M14 the shape of the profile photo's frame
 
 
 def on(db: Session, u: M.User) -> bool:

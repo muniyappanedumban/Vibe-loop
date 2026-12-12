@@ -1,13 +1,18 @@
+import { useConfig } from '../../lib/config';
 // Modern chat list (owner order, 7 Dec): one clean list of your Hush chats. Shown only while features.appLayoutV2 is ON
 // (ChatList wrapper). It reuses the same data (useChat, the Vault view, the chat-list rules) and the same ChatRoom route.
 // Folders, requests, the long-press menu and archive stay on the classic list, reached from "Classic view".
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { useChat, Conv } from '../useChat';
 import { useShown } from '../vault';
-import { CScreen, CTop, CAvatar } from '../ui';
+import { CScreen, CTop, CAvatar, CCard, CInput } from '../ui';
+import { useSkyline } from '../../theme/skylineHooks';
 import { C, R, S, T } from '../../theme/tokens';
-import { t as $t } from '../../lib/config';
+import { t as $t, useFeature } from '../../lib/config';
+import { call, online } from '../../lib/api';
+import { Icon } from '../../components/Icon';
+import { flameOf } from '../flameBadge';   // L1567 friend badges (flameBadges, OFF)
 import { date, dateTime } from '../../lib/locale';
 
 // India time, as the classic list shows it (lib/locale pins IST): today shows the time, other days the date.
@@ -17,14 +22,38 @@ const when = (at?: number) => {
   return day(at) === day(Date.now()) ? dateTime(at, { hour: '2-digit', minute: '2-digit' }) : date(at, { day: 'numeric', month: 'short' });
 };
 
+
 export default function ChatListV2({ navigation, onClassic }: { navigation: any; onClassic: () => void }) {
   const st = useChat(); const shown = useShown();
+  const fbOn = useFeature('flameBadges'), csOn = useConfig(c => (c.cfg as any).addons?.hush?.chatStreak !== false); const badgesOn = fbOn && csOn;   // both hooks every render
+  const [flames, setFlames] = useState<{ convId: string; current: number }[] | null>(null);
+  useEffect(() => { setFlames(null); if (badgesOn && online()) call<any[]>('GET', `/addons/b14/streaks?tz=330&badges=1`).then(setFlames).catch(() => setFlames(null)); }, [badgesOn]);
   const [q, setQ] = useState('');
   const rows = st.convs
     .filter(c => shown(c.id) && !c.archived && !c.request)
     .filter(c => !q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
   const open = (c: Conv) => navigation.navigate('ChatRoom', { id: c.id, title: c.title });
+  const sky = useSkyline('hush');
+  // R190 full rebuild: the preview's list. Search is the kit's soft pill field; all chats sit in one rounded card with hairlines;
+  // the pinned mark and unread count take the accent; "Classic view" is a quiet link.
+  if (sky) return (
+    <CScreen>
+      <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
+      <CInput value={q} onChangeText={setQ} placeholder={$t('app.chat.screens.ChatListV2.search', 'Search chats')} style={{ borderRadius: sky.radius.pill }} />
+      {rows.length === 0 ? <Text style={[sky.type.body, { color: sky.c.inkSoft, textAlign: 'center', marginTop: sky.space.xl, fontFamily: sky.font.body }]}>{$t('app.chat.screens.ChatListV2.empty', 'No chats yet. Start one from New chat.')}</Text>
+        : <CCard style={{ paddingVertical: sky.space.xs, paddingHorizontal: sky.space.l }}>{rows.map((c, i) => (
+        <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 64, paddingVertical: sky.space.md, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: sky.c.line }, pressed && { opacity: 0.85 }]}>
+          <CAvatar name={c.title} size={46} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={st_.line}>{c.pinned ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sky.c.accent }} accessibilityLabel={$t('app.chat.screens.ChatListV2.pinned', 'Pinned')} /> : null}<Text style={[sky.type.body, { color: sky.c.ink, fontWeight: '700', flex: 1, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{c.title}</Text><Text style={[sky.type.small, { color: c.unread > 0 ? sky.c.accent : sky.c.inkSoft, fontFamily: sky.font.body }]}>{when(c.last?.at)}</Text></View>
+            <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{c.last?.text ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
+          </View>
+          {c.unread > 0 ? <View style={[st_.badge, { backgroundColor: sky.c.accent }]}><Text style={[st_.badgeT, { color: sky.c.onAccent }]}>{c.unread > 99 ? '99+' : c.unread}</Text></View> : null}
+        </Pressable>))}</CCard>}
+      <Pressable onPress={onClassic} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: sky.space.md, paddingHorizontal: sky.space.l, marginTop: sky.space.sm }}><Text style={[sky.type.label, { color: sky.c.accent, fontWeight: '700', fontFamily: sky.font.body }]}>{$t('app.chat.screens.ChatListV2.classic', 'Classic view (folders, requests, archive)')}</Text></Pressable>
+    </CScreen>
+  );
   return (
     <CScreen>
       <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
@@ -34,7 +63,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [st_.row, pressed && { opacity: 0.85 }]}>
           <CAvatar name={c.title} size={48} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={st_.line}><Text style={st_.title} numberOfLines={1}>{c.pinned ? '● ' : ''}{c.title}</Text><Text style={st_.time}>{when(c.last?.at)}</Text></View>
+            <View style={st_.line}><Text style={st_.title} numberOfLines={1}>{c.pinned ? '● ' : ''}{c.title}</Text>{flameOf(flames, c.id) ? <View style={st_.flame} accessibilityLabel={`${flameOf(flames, c.id)} ${$t('app.chat.screens.ChatListV2.flame_days', 'day Flame')}`}><Icon name="flame" size={13} color={C.lime} /><Text style={st_.flameT}>{flameOf(flames, c.id)}</Text></View> : null}<Text style={st_.time}>{when(c.last?.at)}</Text></View>
             <Text style={st_.preview} numberOfLines={1}>{c.last?.text ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
           </View>
           {c.unread > 0 ? <View style={st_.badge}><Text style={st_.badgeT}>{c.unread > 99 ? '99+' : c.unread}</Text></View> : null}
@@ -46,6 +75,8 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
 }
 
 const st_ = StyleSheet.create({
+  flame: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: S.xs },
+  flameT: { ...T.small, color: C.ink, fontWeight: '700' } as any,
   search: { marginHorizontal: S.md, marginTop: S.sm, borderWidth: 1, borderColor: C.line, borderRadius: R.pill, backgroundColor: C.surface, color: C.ink, paddingHorizontal: S.md, paddingVertical: 10, fontSize: 15 },
   row: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.md, paddingVertical: S.md, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.line, minHeight: 64 },
   line: { flexDirection: 'row', alignItems: 'center', gap: S.sm },

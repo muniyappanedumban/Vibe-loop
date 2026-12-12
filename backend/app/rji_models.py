@@ -1,0 +1,164 @@
+"""RJI AI models: where an answer comes from, in this order, each step only when it is switched on for the person and reachable:
+  1 the person's own API key or VibeLoop's external provider (claude_ai; needs rjiExternalModels, the plug, and a tier that has it)
+  2 the VibeLoop server model: an Ollama server (open models, CPU; OLLAMA_URL, default http://127.0.0.1:11434), with a daily quota per tier
+  3 the rule path (rji_chat answers from help articles and the person's own data; never invents).
+On the phone the app runs its own model (Qwen 2.5 1.5B, GGUF in /models) and asks the server only when it cannot; that is the app's side.
+Nothing here is cached across people; what is sent out is scrubbed as claude_ai.scrub does. A model that fails answers None and the next is tried.
+  GET/PUT /admin/rji/models        serverUrl, serverModel, serverOn, externalOn, timeoutSec, byTier (config perm, audited)
+  GET     /admin/rji/models/health  pings the server model and lists what it has"""
+import logging, os
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .kvutil import kv_lock
+from .perms import perm
+from .security import audit, current_user
+
+router = APIRouter(tags=["rji-ai"])
+log = logging.getLogger("vibeloop.rji")
+NS = "rji"
+DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"), "serverModel": "qwen2.5:1.5b-instruct", "serverOn": True, "externalOn": False,
+            "externalModel": "", "serverDevice": "cpu", "hfAccount": "",
+            # the model a phone may download and run by itself (owner go, 12 Dec): OFF until the admin enters a file and turns it on
+            "phoneOn": False, "phoneModelName": "", "phoneModelUrl": "", "phoneModelMb": 0, "phoneModelMd5": "", "phoneMinRamGb": 4, "phoneWifiOnly": True, "timeoutSec": 20, "maxTokens": 400,
+            "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
+# Owner decision 7 (12 Dec): the admin picks the free on-device model and where it runs; the Hugging Face account that pulls models is the owner's.
+# Every model here is open-weight and free to run locally (Ollama); no outside AI spend. Sizes are honest, for the model-transparency screen.
+MODELS = {
+    "qwen2.5:1.5b-instruct": {"size": "1.0 GB", "ram": "~2.5 GB", "offline": True, "note": "Default free model — fast, multilingual, runs on most phones and small servers."},
+    "qwen2.5:3b-instruct":   {"size": "1.9 GB", "ram": "~4 GB",   "offline": True, "note": "Sharper replies; a bit more RAM."},
+    "llama3.2:1b":           {"size": "1.3 GB", "ram": "~2.5 GB", "offline": True, "note": "Very light; good for low-end phones."},
+    "llama3.2:3b":           {"size": "2.0 GB", "ram": "~4 GB",   "offline": True, "note": "Balanced quality and size."},
+    "gemma2:2b":             {"size": "1.6 GB", "ram": "~3 GB",   "offline": True, "note": "Strong small model."},
+}
+DEVICES = ("cpu", "gpu", "phone")
+SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Answer in the language the person writes in "
+          "(Tamil, Hindi, Hinglish and Tanglish are fine), in 1-4 short sentences. You never send, publish, pay or change anything yourself: "
+          "when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
+
+
+def config(db: Session) -> dict:
+    r = db.get(M.KV, (NS, "models")); v = (r.value if r else None) or {}
+    out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS}}; out["serverPerDay"] = {**DEFAULTS["serverPerDay"], **(v.get("serverPerDay") or {})}; return out
+
+def _scrub(text: str) -> str:
+    from .claude_ai import scrub
+    return scrub(text)
+
+def server_reply(cfg: dict, messages: list[dict]) -> str | None:
+    """One call to the Ollama chat API. None when it is off, unreachable, has no such model, or times out."""
+    if not cfg["serverOn"] or not cfg["serverModel"]: return None
+    try:
+        import httpx
+        body = {"model": cfg["serverModel"], "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
+                "messages": [{"role": "system", "content": SYSTEM}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:]]]}
+        r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))
+        if r.status_code != 200: log.info("server model answered %s", r.status_code); return None
+        t = ((r.json().get("message") or {}).get("content") or "").strip()
+        return t[:2000] or None
+    except Exception as e:
+        log.info("server model not used: %s", type(e).__name__); return None
+
+def external_reply(db: Session, u: M.User, cfg: dict, messages: list[dict]) -> str | None:
+    """The external provider through claude_ai (one place that calls out). Only with the engine on, the plug configured and a tier that has it."""
+    from .realtime import feature
+    from .rji_ai import value_for
+    if not cfg["externalOn"] or feature(db, u, "rjiExternalModels") is not True: return None
+    if value_for(db, u, "externalModels")[1] == "off": return None
+    try:
+        from . import claude_ai
+        if not claude_ai.config(db): return None
+        last = next((m["text"] for m in reversed(messages) if m["from"] == "user"), "")
+        return claude_ai.help_reply(db, last, [], "en")
+    except Exception as e:
+        log.info("external model not used: %s", type(e).__name__); return None
+
+def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: str = "auto") -> dict | None:
+    """{text, model, source} or None when no model answered (the caller falls back to rules). Counts a server use against the tier's quota."""
+    cfg = config(db)
+    if prefer in ("auto", "external") and (t := external_reply(db, u, cfg, messages)): return {"text": t, "model": cfg["externalModel"] or "external", "source": "external"}
+    if prefer in ("auto", "server"):
+        from .rji_ai import usage, count_use
+        quota = int(cfg["serverPerDay"].get(tier) or 0)
+        if int(usage(db, u.id).get("server") or 0) < quota and (t := server_reply(cfg, messages)):
+            count_use(db, u.id, "server"); return {"text": t, "model": cfg["serverModel"], "source": "server"}
+    return None
+
+
+STAFF = perm("config")
+class ModelsIn(BaseModel):
+    serverUrl: str | None = Field(default=None, max_length=200, pattern=r"^https?://"); serverModel: str | None = Field(default=None, max_length=80)
+    serverOn: bool | None = None; externalOn: bool | None = None; externalModel: str | None = Field(default=None, max_length=80)
+    serverDevice: Literal["cpu", "gpu", "phone"] | None = None; hfAccount: str | None = Field(default=None, max_length=120)
+    phoneOn: bool | None = None; phoneModelName: str | None = Field(default=None, max_length=80); phoneModelUrl: str | None = Field(default=None, max_length=300, pattern=r"^(https://\S+\.gguf)?$")
+    phoneModelMb: int | None = Field(default=None, ge=0, le=8000); phoneModelMd5: str | None = Field(default=None, pattern=r"^([0-9a-f]{32})?$"); phoneMinRamGb: int | None = Field(default=None, ge=2, le=32); phoneWifiOnly: bool | None = None
+    timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
+
+@router.get("/admin/rji/models")
+def get_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return {**config(db), "catalogue": MODELS, "devices": list(DEVICES),
+            "note": "Free on-device models (open-weight, no cost). The advanced cloud model is optional, OFF by default, and billed only through a paid plan. The Hugging Face account that downloads models is the owner's; its token lives on the server, never in the app or repo."}
+
+@router.put("/admin/rji/models")
+def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .rji_plans import TIERS
+    if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
+    row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
+    if "serverPerDay" in d: d["serverPerDay"] = {**(v.get("serverPerDay") or {}), **d["serverPerDay"]}
+    nv = {**v, **d}
+    if nv.get("phoneOn") and not (nv.get("phoneModelUrl") and nv.get("phoneModelMd5") and nv.get("phoneModelMb")): raise HTTPException(409, "Enter the phone model's file address, size and MD5 before turning it on")
+    row.value = nv; audit(db, a.handle, "rji.models", ",".join(sorted(d))); db.commit(); return config(db)
+
+@router.get("/rji/model/phone")
+def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What the app needs to fetch and run the model on the phone itself: one file, its size and checksum, and RJI's rules. 404 while the admin has
+    it off. The server sends nothing to the phone by itself: the app downloads only after the person says yes, and they can delete it any time."""
+    from .rji_ai import on_for, settings_of
+    cfg = config(db)
+    if not on_for(db, u) or not cfg["phoneOn"]: raise HTTPException(404, "Not available")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "AI Chat is off in your RJI AI settings")
+    return {"name": cfg["phoneModelName"] or "RJI AI on this phone", "url": cfg["phoneModelUrl"], "sizeMb": cfg["phoneModelMb"], "md5": cfg["phoneModelMd5"],
+            "minRamGb": cfg["phoneMinRamGb"], "wifiOnly": cfg["phoneWifiOnly"], "system": SYSTEM, "maxTokens": min(int(cfg["maxTokens"]), 400),
+            "note": "Free. Runs on this phone, works with no internet, and what you ask it never leaves the phone. It can chat; it cannot send, post or pay."}
+
+@router.get("/admin/rji/models/health")
+def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    cfg = config(db); out = {"serverUrl": cfg["serverUrl"], "serverModel": cfg["serverModel"], "reachable": False, "models": [], "hasModel": False}
+    try:
+        import httpx
+        r = httpx.get(cfg["serverUrl"].rstrip("/") + "/api/tags", timeout=3.0)
+        if r.status_code == 200:
+            out["reachable"] = True; out["models"] = [m.get("name") for m in r.json().get("models") or []]
+            out["hasModel"] = any((m or "").split(":")[0] == cfg["serverModel"].split(":")[0] for m in out["models"])
+    except Exception as e: out["error"] = type(e).__name__
+    try:
+        from . import claude_ai
+        out["external"] = {"on": cfg["externalOn"], "configured": bool(claude_ai.config(db))}
+    except Exception: out["external"] = {"on": cfg["externalOn"], "configured": False}
+    return out
+
+
+@router.get("/rji/model")
+def my_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person's model transparency screen (preview #8): the free on-device model, honest size/RAM/offline,
+    and the optional advanced model's fee — which is simply the admin-set plan price. Free is always included."""
+    from .rji_ai import entitlements, on_for, value_for
+    from .rji_plans import TIERS, plans, tier_of
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    cfg = config(db); meta = MODELS.get(cfg["serverModel"], {})
+    ent = entitlements(db).get("externalModels", {}); p = plans(db)
+    unlock = next(((t, p[t].get("month") or 0) for t in TIERS if t not in ("free", "enterprise")
+                   and ent.get(t, "off") != "off" and p[t].get("on") and (p[t].get("month") or 0) > 0), None)
+    mine_adv = value_for(db, u, "externalModels")[1]
+    return {
+        "free": {"model": cfg["serverModel"], "device": cfg["serverDevice"], "size": meta.get("size"),
+                 "ram": meta.get("ram"), "offline": meta.get("offline", True), "active": bool(cfg["serverOn"]),
+                 "cost": "Free forever — runs on your device, no card"},
+        "advanced": {"adminEnabled": bool(cfg["externalOn"]), "availableToYou": bool(cfg["externalOn"]) and mine_adv != "off",
+                     "yourTier": tier_of(db, u), "unlockTier": unlock[0] if unlock else None,
+                     "feeMonthPaise": unlock[1] if unlock else None,
+                     "note": "The on-device model is always included at no cost. The advanced cloud model is optional, needs a paid plan, and nothing is ever charged without your consent."},
+    }

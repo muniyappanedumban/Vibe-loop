@@ -167,7 +167,9 @@ class JoinIn(BaseModel): viewers: int | None = Field(default=None, ge=0, le=10_0
 def join(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); v = _get(db, lid)
     if v.status != "live": raise HTTPException(410, "This live has ended")
-    _may_watch(db, v, u); cfg = _server(db)
+    _may_watch(db, v, u)
+    from .live_tickets import need_ticket; need_ticket(db, v, u, _mod(db, v.id).get("guests", []))      # L1659 a ticketed live
+    cfg = _server(db)
     return {**_live_json(v, db.get(M.User, v.author_id)), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=(u.id == v.author_id or u.id in _mod(db, v.id).get("guests", []))),
             "guest": u.id in _mod(db, v.id).get("guests", [])}
 

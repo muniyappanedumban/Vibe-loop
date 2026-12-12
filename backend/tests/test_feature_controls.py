@@ -61,7 +61,10 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"passwordLogin", "codeLogin",   # sign-in method switches are admin-only by design (vibeloop1): the word scan sees "login"/"password"
+FINE = {"sealedSender",   # vibeloop7 L1514: an extra privacy layer on top of sealed chats; OFF only means the server sees the sender again, as today
+        "landingLogin", "privateShareLinks", "adultBlock",   # adultBlock: R193 18+ filter, admin-set (vibeloop8 at the fold)
+          # vibeloop8 at the fold, 12 Dec: the website's sign-in button (admin-only, like the sign-in methods); a share-by-link feature ("priv" only; off = links refused)
+        "passwordLogin", "codeLogin",   # sign-in method switches are admin-only by design (vibeloop1): the word scan sees "login"/"password"
         "greenScreen", "sealedViewOnce",   # bg vibeloop9, 6 Dec: a video effect ("screen" only); view-once in an encrypted chat (off = the option is refused)
         "addons.glow.timeLockPolls", "adworks.audienceReport", "adworks.trustedSeal", "callScreenShare", "resumeScreen", "sealsGlow", "sealsHush", "supportReportFile", "transparencyReport", "trustVault", "vibeSafe"}      # vibeSafe: the scam-help page (EM-14-019, OFF), information only
 

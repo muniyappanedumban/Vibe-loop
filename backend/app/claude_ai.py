@@ -46,7 +46,13 @@ def _client(key: str):
     return anthropic.Anthropic(api_key=key, timeout=20.0, max_retries=1)
 
 
-def help_reply(db: Session, text: str, titles: list[str], lang: str = "en") -> str | None:
+# L1621 regional conversation modes (features.regionalTalkModes, OFF): how Saathi talks, picked by the person (settings.talkMode).
+TALK_MODES = {"english": "Reply in simple English.", "hinglish": "Reply in casual Hinglish (Hindi in Latin letters mixed with English).",
+              "tanglish": "Reply in casual Tanglish (Tamil in Latin letters mixed with English).",
+              "script": "Reply in the app language, written in its own script, in an easy everyday tone."}
+
+
+def help_reply(db: Session, text: str, titles: list[str], lang: str = "en", mode: str = "auto") -> str | None:
     """One short help answer, or None when the plug is off, the call fails or the model declines."""
     c = config(db)
     if not c: return None
@@ -60,7 +66,7 @@ def help_reply(db: Session, text: str, titles: list[str], lang: str = "en") -> s
     try:
         r = client.messages.create(model=c["model"], max_tokens=1024, output_config={"effort": "low"},
                                    system=[{"type": "text", "text": HELP_SYSTEM, "cache_control": {"type": "ephemeral"}}],
-                                   messages=[{"role": "user", "content": f"{ctx}\nApp language: {lang}\nQuestion: {scrub(text)[:1000]}"}])
+                                   messages=[{"role": "user", "content": f"{ctx}\nApp language: {lang}\n{TALK_MODES.get(mode, '')}\nQuestion: {scrub(text)[:1000]}".replace("\n\n", "\n")}])
     except failed as e:      # status errors (bad key, rate limit after the SDK's retry, server) and connection errors: no answer
         log.warning("claude help: %s %s", type(e).__name__, getattr(e, "status_code", "")); return None
     if r.stop_reason == "refusal": return None

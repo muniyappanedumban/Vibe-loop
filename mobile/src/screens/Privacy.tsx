@@ -1,5 +1,6 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { noGreen } from '../theme/skylineTheme';
 import { DetailsForm } from './Winners';
 import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
@@ -15,7 +16,7 @@ import { signOut } from '../lib/sync';
 import { forgetSealed } from '../chat/sealGate';
 import { ago } from '../lib/util';
 import { canServer } from '../lib/capabilities';
-import { useConfig } from '../lib/config';
+import { useConfig, useFeature } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
@@ -129,6 +130,12 @@ export function MyData() {
       if (!saved) await Share.share({ title: 'My VibeLoop data', message: json.length > 90000 ? json.slice(0, 90000) + '\n…(truncated — save to a folder for the full file)' : json });
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const graphOn = useFeature('graphExport');   // L1650 (OFF)
+  const graph = async () => {
+    setBusy(true);
+    try { const d = await call<any>('GET', '/me/graph', undefined, 60000); await Share.share({ title: 'vibeloop-graph.csv', message: d.csv }); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
@@ -138,6 +145,10 @@ export function MyData() {
           <Btn title={busy ? 'Preparing…' : 'Download my data'} icon="download" disabled={busy} onPress={run} style={{ marginTop: 12 }} />
           {sum ? <Mo motionKey="both.r72_shared_export_ready_tick" now><Text style={[T.small, { marginTop: 10 }]}>{sum}</Text></Mo> : null}
         </Card>
+        {graphOn ? <Card style={{ marginTop: 12 }}>
+          <Text style={T.small}>{$t('app.screens.Privacy.graph_sub', 'A spreadsheet (CSV) of your followers and the people you follow: handle and name only.')}</Text>
+          <Btn kind="ghost" title={$t('app.screens.Privacy.graph_btn', 'Download who I follow')} icon="download" disabled={busy} onPress={graph} style={{ marginTop: 12 }} />
+        </Card> : null}
         <DetailsForm savedOnly />
       </Screen>
       {toast}
@@ -159,7 +170,7 @@ export function AccountStanding({ navigation }: any) {
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const AppealBtn = ({ kind, target = '' }: { kind: string; target?: string }) => !d?.appealsOn ? null : pending(kind, target)
-    ? <Tag label={$t("app.screens.Privacy.appeal_open", "APPEAL OPEN")} color={C.tangerine} bg="#FFF4D6" />
+    ? <Tag label={$t("app.screens.Privacy.appeal_open", "APPEAL OPEN")} color={C.tangerine} bg={C.warnSoft} />
     : <Btn small kind="ghost" title={$t("app.screens.Privacy.appeal", "Appeal")} onPress={() => { setOpen({ kind, target }); setReason(''); }} />;
   return (
     <View style={{ flex: 1 }}>
@@ -169,7 +180,7 @@ export function AccountStanding({ navigation }: any) {
           {signedIn ? <Btn small kind="ghost" title={$t("app.screens.Privacy.try_again", "Try again")} style={{ marginTop: S.sm }} onPress={reload} />
             : <Btn title={$t("app.screens.Privacy.sign_in_with_a_code", "Sign in with a code to appeal")} style={{ marginTop: S.sm }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />}</Card> : <ActivityIndicator color={C.violet} />) : (<>
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
-            <Ev motionKey="both.r72_shared_standing_status_settle" kind="rise" when={!d.suspended && !d.restrictedUntil}><Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
+            <Ev motionKey="both.r72_shared_standing_status_settle" kind="rise" when={!d.suspended && !d.restrictedUntil}><Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : noGreen('#0D795C')}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}
               sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
               right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} /></Ev>
@@ -183,7 +194,7 @@ export function AccountStanding({ navigation }: any) {
               <Field label={$t("app.screens.Privacy.tell_us_why_we_should_look_again_10_char", "Tell us why we should look again (10+ characters)")} value={reason} onChangeText={setReason} multiline placeholder={$t("app.screens.Privacy.what_happened_and_why_it_follows_the_rul", "What happened, and why it follows the rules")} />
               <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ghost" title={$t("app.screens.Privacy.cancel", "Cancel")} onPress={() => setOpen(null)} style={{ flex: 1 }} /><Btn small title={busy ? 'Sending…' : 'Send appeal'} disabled={busy || reason.trim().length < 10} onPress={send} style={{ flex: 1 }} /></View>
             </Card>) : null}
-          {d.appeals.length ? <Section title={$t("app.screens.Privacy.your_appeals", "Your appeals")}><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? '#0D795C' : a.status === 'open' ? C.tangerine : C.inkSoft}
+          {d.appeals.length ? <Section title={$t("app.screens.Privacy.your_appeals", "Your appeals")}><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? noGreen('#0D795C') : a.status === 'open' ? C.tangerine : C.inkSoft}
             title={`${KIND[a.kind] ?? a.kind} · ${a.status === 'open' ? 'under review' : a.status === 'reversed' ? 'reversed' : 'decision kept'}`} sub={[a.note, ago(a.at)].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
           {!d.suspended && !navigation.canGoBack() ? <Btn title={$t("app.screens.Privacy.continue_to_vibeloop", "Continue to VibeLoop")} style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
           {d.suspended ? <Btn kind="ghost" title={$t("app.screens.Privacy.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} /> : null}

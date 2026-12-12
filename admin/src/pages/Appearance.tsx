@@ -1,18 +1,22 @@
 /* APPEAR-2 Appearance control: which light/dark/system modes Glow and Hush offer, whether they may differ,
    defaults, Hush chat wallpapers (kinds + curated presets) and the keyboard-look option — per config layer.
-   Reads GET /admin/config/layers, writes PUT /admin/config/{layer} with the layer's other keys kept. */
+   Reads GET /admin/config/layers, writes PUT /admin/config/{layer} with the layer's other keys kept.
+   R190 Admin · Appearance: the Skyline design (features.skyline; one person or a group through Access grants), its glass mode,
+   keeping or retiring the older designs for Skyline people, and the master motion switch. The server enforces all of it
+   (appearance_cfg.for_person): without Skyline nobody is sent glass. The phone's reduce-motion is always respected. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { With } from './SmallCards';
 import { api, useApi } from '../api';
+import { LABELS as L, SKY, previewGround, type SkyMod, type SkyMode } from '../skylineAdmin';
 
-type Mode = 'light' | 'dark' | 'system' | 'schedule';
+type Mode = 'light' | 'dark' | 'system' | 'schedule' | 'glass';
 type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
 type Ap = { modes?: Partial<Record<'social' | 'chat', Mode[]>>; split?: boolean; defaults?: Partial<Record<'social' | 'chat', Mode>>;
   wallpapers?: { enabled?: boolean; kinds?: Record<string, boolean>; presets?: Preset[] }; keyboard?: { enabled?: boolean };
   amoled?: { enabled?: boolean }; schedule?: { from?: string; to?: string };
-  colorStudio?: { enabled?: boolean }; sharedThemes?: { enabled?: boolean; maxPublished?: number } };
-const MODES: Mode[] = ['light', 'dark', 'system', 'schedule'];
+  colorStudio?: { enabled?: boolean }; sharedThemes?: { enabled?: boolean; maxPublished?: number }; skyline?: { legacyDesigns?: boolean } };
+const MODES: Mode[] = ['light', 'dark', 'system', 'schedule', 'glass'];
 const KINDS = ['plain', 'color', 'gradient', 'photo', 'personal', 'dark', 'filter'];
 const MOD = { social: 'Glow', chat: 'Hush' } as const;
 
@@ -22,14 +26,18 @@ export function AppearancePage() {
   const eff = useApi<{ appearance: Ap }>('/admin/config/preview');
   const [layer, setLayer] = useState('base');
   const [ap, setAp] = useState<Ap>({}); const [json, setJson] = useState(''); const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { const a = layers.data?.layers?.[layer]?.appearance ?? {}; setAp(a); setJson(JSON.stringify(a.wallpapers?.presets ?? eff.data?.appearance?.wallpapers?.presets ?? [], null, 2)); }, [layers.data, layer, eff.data]);
+  const [sky, setSky] = useState<boolean | undefined>(); const [motion, setMotion] = useState<boolean | undefined>();
+  useEffect(() => { const L = layers.data?.layers?.[layer] ?? {}; const a = L.appearance ?? {}; setAp(a); setSky(L.features?.skyline); setMotion(L.motion?.master); setJson(JSON.stringify(a.wallpapers?.presets ?? eff.data?.appearance?.wallpapers?.presets ?? [], null, 2)); }, [layers.data, layer, eff.data]);
   const base = eff.data?.appearance ?? {};
   const val = <K extends keyof Ap>(k: K): Ap[K] => (ap[k] ?? (base as any)[k]);
   const save = async () => {
     try {
       let presets: Preset[] | undefined; try { presets = JSON.parse(json); } catch { setMsg('Presets must be valid JSON'); return; }
       const next = { ...ap, wallpapers: { ...(ap.wallpapers ?? {}), presets } };
-      await api(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: { ...(layers.data?.layers?.[layer] ?? {}), appearance: next } });
+      const L = layers.data?.layers?.[layer] ?? {};
+      const features = sky === undefined ? L.features : { ...(L.features ?? {}), skyline: sky };
+      const mo = motion === undefined ? L.motion : { ...(L.motion ?? {}), master: motion };
+      await api(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: { ...L, appearance: next, ...(features ? { features } : {}), ...(mo ? { motion: mo } : {}) } });
       layers.reload(); eff.reload(); setMsg('Saved — apps pick it up on their next config refresh');
     } catch (e) { setMsg((e as Error).message); }
   };
@@ -46,7 +54,20 @@ export function AppearancePage() {
         <p className="muted small">Country / zone / tier layers override base. Language layers can't change appearance.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
-      <Card title="Light / dark / system">
+      <Card title={`${L.design} design`}>
+        <label><input type="checkbox" checked={sky === true} onChange={e => setSky(e.target.checked)} /> {L.design} for everyone this layer covers</label>
+        <p className="muted small">Off by default. For one person or a group first, use Access grants (feature "skyline"); place rules and rollout work as for any switch.</p>
+        <p className="muted small">The {L.glass.toLowerCase()} mode below is sent only to people who have {L.design}. Previews below use the real {L.design} colours; a dimmed one is a mode people can't pick.</p>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+          {(['glow', 'hush'] as const).flatMap(m => (['light', 'dark', 'glass'] as const).map(md => <SkyPreview key={m + md} mod={m} mode={md} off={!(val('modes')?.[m === 'glow' ? 'social' : 'chat'] ?? MODES).includes(md)} />))}
+        </div>
+      </Card>
+      <Card title="Motion">
+        <label><input type="checkbox" checked={motion !== false} onChange={e => setMotion(e.target.checked)} /> Animations on (master switch: off stops every motion, games included)</label><br />
+        <label><input type="checkbox" checked disabled /> Respect the phone's reduce-motion setting</label>
+        <p className="muted small">Always on: a person's accessibility setting can't be overridden from here. Areas and single places are in Motion &amp; graphics.</p>
+      </Card>
+      <Card title="Light / dark / system / glass">
         {(['social', 'chat'] as const).map(mod => (
           <div key={mod} style={{ marginBottom: 10 }}>
             <b>{MOD[mod]}</b>{' '}
@@ -90,5 +111,20 @@ function ReportedThemes() {
         </tbody></table>)}
       <p className="muted small">Each report is also a Speak Up ticket (target: theme). Hide/unhide is audited.</p>
     </Card>
+  );
+}
+
+/** A live preview with the real Skyline tokens: a card, a line of text, a button and a link, in one module and mode. */
+function SkyPreview({ mod, mode, off }: { mod: SkyMod; mode: SkyMode; off: boolean }) {
+  const t = SKY[mod][mode];
+  return (
+    <div title={`${L[mod]} · ${L[mode]}${off ? ' (off: people can\'t pick it)' : ''}`} style={{ opacity: off ? 0.45 : 1, width: 168, borderRadius: 14, padding: 10, background: previewGround(mod, mode), border: '1px solid var(--line)' }}>
+      <div style={{ background: t.surface, border: `1px solid ${t.line}`, borderRadius: 12, padding: 10, backdropFilter: mode === 'glass' ? 'blur(20px)' : undefined }}>
+        <div style={{ color: t.ink, fontWeight: 800, fontSize: 13 }}>{L[mod]} · {L[mode]}{off ? ' · off' : ''}</div>
+        <div style={{ color: t.inkSoft, fontSize: 11, margin: '4px 0 8px' }}>{mod === 'hush' ? 'Ananya sent you a message' : 'Ananya posted a new Glow'}</div>
+        <div style={{ borderRadius: 999, padding: '5px 0', textAlign: 'center', fontSize: 11, fontWeight: 700, color: mode === 'light' ? '#FFFFFF' : SKY[mod].dark.bg, background: `linear-gradient(135deg, ${t.grad[0]}, ${t.grad[1]})` }}>Follow</div>
+        <div style={{ color: t.accent, fontSize: 11, marginTop: 6, fontWeight: 600 }}>See profile</div>
+      </div>
+    </div>
   );
 }

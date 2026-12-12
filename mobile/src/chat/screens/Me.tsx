@@ -1,4 +1,8 @@
+import { useShown } from '../vault';
 import { useMyBusiness } from '../../screens/BusinessPage';
+import { useStyles } from '../../theme/useStyles';
+import { SkylineProfileCard } from '../../components/SkylineProfileCard';
+import { useSkyline } from '../../theme/skylineHooks';
 import { Mo } from '../../lib/motionKit';
 import { maySignOut } from '../../lib/maySignOut';
 import { dropPhoneKey } from '../../lib/phoneKeys';
@@ -30,7 +34,7 @@ import { forgetSealed } from '../sealGate';
 import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
 import { useLimit } from '../../lib/config';
 import { switchAccount, signOut, signOutEverywhere } from '../../lib/sync';
-import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT, offeredLangs, shownLang, langPacksOn } from '../../lib/config';
+import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT, offeredLangs, langsFirst, shownLang, langPacksOn } from '../../lib/config';
 import { call } from '../../lib/api';
 import { savePrivate } from '../../lib/privateAccount';
 import { privateDeps } from '../../lib/privateDeps';
@@ -38,9 +42,12 @@ import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function ChatMe({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.Me.s');
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
   const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
+  const sky = useSkyline('hush');      // R190 Skyline choice 1; null (switch OFF) = today's ID card
+  const shown = useShown();
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');
   useEffect(() => { setChatBio(p?.chat_bio ?? ''); setSocialBio(p?.social_bio ?? ''); }, [p?.chat_bio, p?.social_bio]);
   if (!online()) return <SignInNeeded navigation={navigation} />;
@@ -50,11 +57,19 @@ export function ChatMe({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.ChatMe', 'Me')} right={feats.hushSettings !== false ? <CIconBtn name="gear" label={$t("app.chat.screens.Me.hush_settings", "Hush settings")} onPress={() => navigation.navigate('HushSettings')} /> : undefined} />
       <CollapsibleSection hush screen="ChatMe" id="profile" index={0} title={$t("app.chat.screens.Me.profile", "Profile")}>
+      {sky ? <SkylineProfileCard sky={sky} name={p?.name ?? me?.name ?? ''} handle={p?.handle ?? me?.handle ?? ''} bio={p?.chat_bio ?? undefined} hue={me?.hue ?? 180}
+        avatar={(p as any)?.avatar_chat ?? (p as any)?.avatar_social} onAvatar={() => navigation.navigate('EditProfile', { module: 'chat' })}
+        stats={[{ label: lexName('Squad'), value: st.friends.length }, { label: 'Groups', value: st.convs.filter(c => shown(c.id) && c.group).length },      // a hidden-vault chat isn't counted
+                { label: lexName('Hoods'), value: st.towns.length }]}
+        primary={$t("app.chat.screens.Me.edit", "Edit")} onPrimary={() => navigation.navigate('EditProfile', { module: 'chat' })}
+        secondary={$t("app.chat.screens.Me.share", "Share")} onSecondary={() => navigation.navigate('MyCode')} />
+      : <>
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel={$t("app.chat.screens.Me.edit_profile", "Edit profile")}><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>{$t("app.chat.screens.Me.no_phone_number_linked_ever", "No phone number linked · ever")}</Text></View>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color="#0B1F24" /></Pressable>
       </LinearGradient>
+      </>}
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatMe" id="accounts" index={1} title={$t("app.chat.screens.Me.accounts", "Accounts")} summary={`${sess.accounts.length}/${maxAcc}`}>
       <CCard>
@@ -100,6 +115,7 @@ export function ChatMe({ navigation }: any) {
 }
 
 export function ChangeHandle({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.Me.s');
   const p = useChat(s => s.profile); const [h, setH] = useState(''); const { toast, show } = useCToast();
   const [avail, setAvail] = useState<{ available: boolean; reason: string | null } | null>(null);  // EM-12-008 live check
   useEffect(() => { setAvail(null); if (h.replace('@', '').length < 3) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(setAvail).catch(() => {}), 400); return () => clearTimeout(t); }, [h]);
@@ -116,6 +132,7 @@ export function ChangeHandle({ navigation }: any) {
 }
 
 export function ChatSecurity({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.Me.s');
   const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee'); const said = deviceWords(e2eeFlag, useMyKey(e2eeFlag));
   return (
@@ -140,6 +157,7 @@ export function ChatSecurity({ navigation }: any) {
 }
 
 export function LanguageRegion() {
+  const s = useStyles(make_s, 'chat.Me.s');
   const cfg = useConfig(s => s.cfg); const [busy, setBusy] = useState(false); const { toast, show } = useCToast();
   const [pin, setPin] = useState(''); const [myState, setMyState] = useState<string | null>(null);
   const apply = async (body: any, ok: string) => {
@@ -147,12 +165,15 @@ export function LanguageRegion() {
     try { if (online()) await call('PATCH', '/me/profile', body); else useConfig.setState(s => ({ cfg: { ...s.cfg, resolvedFor: { ...s.cfg.resolvedFor, ...body } } })); await loadConfig(); show(ok); }
     catch (e: any) { show(e.message, true); } finally { setBusy(false); }
   };
+  // Owner #35 (features.placeLanguages, OFF): the state's languages first
+  const [placeLangs, setPlaceLangs] = useState<string[]>([]); const placeOn = !!(cfg.features as any)?.placeLanguages; const placeState = (cfg.resolvedFor as any)?.state;
+  useEffect(() => { if (!placeOn || !online()) { setPlaceLangs([]); return; } let live = true; call('GET', '/languages/suggested').then((r: any) => { if (live) setPlaceLangs(r?.first ?? []); }).catch(() => {}); return () => { live = false; }; }, [placeOn, placeState]);
   return (
     <View style={{ flex: 1 }}><CScreen>
       <Ev motionKey="both.r132_screen_language_enter" kind="rise"><CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} /></Ev>
       <CCard>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{offeredLangs(cfg).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{langsFirst(offeredLangs(cfg), placeLangs).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
         {langPacksOn(cfg.features as any) ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text> : <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.english_only_for_now", "English only for now. More languages arrive once a native speaker has checked each one.")}</Text>}
         <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only, so there is nothing to choose here.")}</Text>
       </CCard>
@@ -174,6 +195,7 @@ export function LanguageRegion() {
 }
 
 export function BubbleMojiGallery() {
+  const s = useStyles(make_s, 'chat.Me.s');
   const ins = useSafeAreaInsets();
   const [cat, setCat] = useState('All'); const list = useMemo(() => BUBBLEMOJI.filter(b => cat === 'All' || b.category === cat), [cat]); const [sel, setSel] = useState<number | null>(null);
   return (
@@ -188,7 +210,7 @@ export function BubbleMojiGallery() {
     </View>
   );
 }
-const s = StyleSheet.create({
+const make_s = () => StyleSheet.create({
   idCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 26 }, qrBtn: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   x: { width: 38, height: 38, borderRadius: 12, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
   cell: { flex: 1, maxWidth: '20%', aspectRatio: 1, borderRadius: R.md, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center' },

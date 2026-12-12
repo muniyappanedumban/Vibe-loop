@@ -2,7 +2,7 @@
 // test/appScreens.test.ts keeps this list equal to the app's. ESSENTIAL: account, safety, law and money-owed screens; the server
 // refuses to switch them off (backend/app/screen_rules.py) and the app keeps them reachable.
 export const APP_SCREENS: string[] = [
-  'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'Archive', 'AskBox', 'Assessments', 'AudienceGrowth', 'Audio',
+  'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AffiliateLinks', 'AppPin', 'Archive', 'AskBox', 'Assessments', 'AudienceGrowth', 'Audio',
   'BackstagePass', 'BirthdayBuddy', 'BlinkArchive', 'Blog', 'BookNook', 'Boosts', 'BubbleMojiGallery', 'BucketBoard', 'Business', 'BusinessBilling',
   'BusinessCampaignNew', 'BusinessLeads', 'Call', 'CallLog', 'Capsules', 'CashFlow', 'ChangeHandle', 'ChangePassword', 'ChatGamesList', 'ChatMe',
   'ChatMedia', 'ChatRoom', 'ChatSearch', 'ChatSecurity', 'ChatThread', 'Chats', 'CheckInCircle', 'ChoreRotation', 'CollabCanvas', 'Comments',
@@ -26,7 +26,7 @@ export const APP_SCREENS: string[] = [
   'NightQuestion', 'Nominee', 'Notifications', 'OfficeHours', 'Onboarding', 'Orbit', 'OrgInvites', 'Outbox', 'PackingKits', 'Pacts', 'PageView',
   'Passkeys', 'Payout', 'PayoutDetails', 'Personas', 'PetCorner', 'PhotoPrompt', 'PlaceBlinks', 'PlaceNoteDrop', 'PlanBoard', 'PlaylistPins',
   'PollOfPlans', 'PrivacyDashboard', 'ProductView', 'Profile', 'Props', 'PublicGroups', 'QuietReply', 'ReachWindows', 'ReadLaterShelf', 'RecipeBox',
-  'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
+  'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'RjiAds', 'RjiAi', 'RjiInbox', 'RjiIntegrations', 'RjiOutreach', 'RjiPlans', 'RjiRules', 'RjiSettings', 'RjiShield', 'RjiStudio', 'RjiSupport', 'RjiTasks', 'RjiWrite', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
   'SecretSanta', 'SecurityCenter', 'Settings', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShoutoutSwap', 'SignIn',
   'SilentCheck', 'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'Constellation', 'VibeArchive', 'VibeCapsules', 'VibeFlow', 'VibeId', 'VibeTrace', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView',
   'StreakGarden', 'StudioTools', 'StudyNotesExchange', 'StudySprint', 'SunriseNotes', 'ThankYouStories', 'ThrowbackThursday', 'TimeLockPolls',

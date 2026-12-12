@@ -1,4 +1,5 @@
 import { ModuleLinks } from './LoopPosts';
+import { noGreen } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
@@ -85,7 +86,7 @@ export function DailySpark() {
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>
         <Field label={d.answered ? 'Edit your answer' : 'Your answer (others’ answers unlock after you post)'} value={txt} onChangeText={setTxt} multiline maxLength={280} placeholder={$t("app.screens.Addons.keep_it_real", "Keep it real…")} />
         <Btn title={busy ? 'Posting…' : d.answered ? 'Save' : 'Post answer'} disabled={busy || !txt.trim()} onPress={send} />
-      </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Addons.you_answered", "You answered")} sub={d.mine?.text} right={<Btn small kind="ghost" title={$t("app.screens.Addons.edit", "Edit")} onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
+      </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint={noGreen("#0D795C")} title={$t("app.screens.Addons.you_answered", "You answered")} sub={d.mine?.text} right={<Btn small kind="ghost" title={$t("app.screens.Addons.edit", "Edit")} onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
       {d.answered ? <Section title={$t("app.screens.Addons.everyone_s_answers", "Everyone’s answers")}><Card>
         {d.answers.filter(a => !a.mine).map(a => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
           right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel={$t("app.screens.Addons.cheer", "Cheer")}><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />)}
@@ -200,7 +201,7 @@ function HushTabScreen({ route }: any) {
       <View style={{ flexDirection: 'row' }}><Text style={[T.h3, { flex: 1 }]}>{t.title}</Text><Text style={T.h3}>{money(t.amount, t.currency)}</Text></View>
       <Text style={T.small}>{$t("app.screens.Addons.paid_by", "Paid by")} {t.paidBy?.name} · {ago(t.at)}</Text>
       {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? C.money : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
-        right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color="#0D795C" bg={C.mintSoft} />} />)}
+        right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color={noGreen('#0D795C')} bg={C.mintSoft} />} />)}
       {t.mine && t.split.some(s => !s.settled) ? <RemindButton tabId={t.id} show={show} /> : null}
     </Card>)}
     {d ? <ShareTabs rows={d.tabs.map(t => { const s = t.split.find(x => x.user?.id === me); return { title: t.title, total: money(t.amount, t.currency), mine: s ? money(s.share, t.currency) : '', settled: !!s?.settled }; })} /> : null}

@@ -525,7 +525,7 @@ function PausePings() {
 const TONE_FILE: Record<Tone, number> = { move: require('../../../assets/sounds/move.wav'), hit: require('../../../assets/sounds/hit.wav'), dice: require('../../../assets/sounds/dice.wav'), point: require('../../../assets/sounds/point.wav'), win: require('../../../assets/sounds/win.wav'), out: require('../../../assets/sounds/out.wav') };
 /** R72: hear the tones the admin offers (features.tonePreview, OFF). A preview only. */
 function TonePreview() {
-  const on = useConfig(x => (x.cfg.features as any).tonePreview === true); const tones = useConfig(x => offeredTones((x.cfg as any).defaults?.hush?.tones));
+  const on = useConfig(x => (x.cfg.features as any).tonePreview === true); const raw = useConfig(x => (x.cfg as any).defaults?.hush?.tones); const tones = React.useMemo(() => offeredTones(raw), [raw]);   // the store gets the raw value: a new array from the selector each read loops forever (React #185)
   const [playing, setPlaying] = useState<Tone | null>(null); const [no, setNo] = useState(false); const player = useRef<any>(null);
   useEffect(() => () => { try { player.current?.remove(); } catch {} player.current = null; }, []);
   if (!on || !tones.length) return null;

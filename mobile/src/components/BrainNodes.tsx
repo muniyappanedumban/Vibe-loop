@@ -1,4 +1,5 @@
 // Under the Brain Map: the person's own best Loops, Drops and closest fans. Each one opens, and can hold a private note (creatorTools, OFF).
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { C, S } from '../theme/tokens';
@@ -8,7 +9,7 @@ import { call, online } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { brainNodes, type BrainNode } from '../lib/brainNodes';
 
-const COLOR = { loop: C.violet, drop: '#14B88D', fan: C.pink } as const, ICON = { loop: 'loops', drop: 'image', fan: 'user' } as const;
+const COLOR = { loop: C.violet, drop: noGreen('#14B88D'), fan: C.pink } as const, ICON = { loop: 'loops', drop: 'image', fan: 'user' } as const;
 
 export function BrainNodes({ loops, navigation }: { loops: Parameters<typeof brainNodes>[0]; navigation: any }) {
   const live = online(); const tools = useConfig(s => s.cfg.features.creatorTools === true) && live; const [open, setOpen] = useState<string | null>(null);

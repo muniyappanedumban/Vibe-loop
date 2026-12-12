@@ -1,3 +1,4 @@
+import { OffNote } from '../../components/OffNote';
 // R77/R79 first playable: Cricket batting, behind-the-batter 2.5D view drawn in code (stadium, pitch in perspective, stumps, bowler,
 // ball with bounce and shadow). Tap anywhere as the ball arrives. Always the hardest level, no difficulty UI. Two innings, 2 overs, 3 wickets.
 // The moving ball IS the game, so it moves even with Reduce Motion; the shot's flight and celebrations are skipped. Switch: chatGames AND game_cricket (OFF).
@@ -6,7 +7,7 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Polygon, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
-import { Screen, Btn } from '../../components/UI';
+import { Screen, Header, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
@@ -52,7 +53,7 @@ export function GameCricket({ route, navigation }: any = {}) {
     seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
   const canBat = !matchId || myTurn;
   const moBowl = useMotion('glow.game_cricket_bowl'); const moHit = useMotion('glow.game_cricket_hit'); const moBoundary = useMotion('glow.game_cricket_four_six'); const moWicket = useMotion('glow.game_cricket_wicket'); const moOver = useMotion('glow.game_cricket_over_done'); const moWin = useMotion('glow.game_cricket_win');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Cricket.title", "Cricket")} /><OffNote text={$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
   function finish(s: Shot) {
     if (matchId) { setShot(s); setT(0); setPhase('shot'); seen.current = m.inn[0].balls + m.inn[1].balls + 1; match.send({ tap: tapped.current }).then(ok => { if (!ok) { seen.current = null; setShot(null); setPhase('ready'); } }); return; }
     const n = record(m, s); setShot(s); setM(n); setT(0); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }

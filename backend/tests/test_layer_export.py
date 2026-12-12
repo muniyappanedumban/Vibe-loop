@@ -133,6 +133,13 @@ def test_a_simple_lens_is_in_the_saved_photo_at_its_strength():
 
 
 
+def test_a_special_lens_at_a_strength_is_named_not_half_applied():
+    """vibeloop9's read of the intensity chips: only simple lenses take a strength; a special one is named, never drawn at full strength."""
+    from app.layer_export import apply_edit
+    out, left = apply_edit(Image.new("RGB", (10, 10), (255, 255, 255)), {"filter": "warm@0.5"})
+    assert left == ["filter"] and at(out, 0.5, 0.5) == (255, 255, 255)
+
+
 def test_the_light_veil_sits_above_the_lens_as_in_the_preview():
     """tab vibeloop6's read of 5cd31baaf: EditedMedia draws the lens, then the light veil over it."""
     from app.layer_export import apply_edit

@@ -14,14 +14,54 @@ export function CompliancePage() {
   const { Card, Gate, Pill } = KIT;
   const r = useApi<any>('/admin/compliance/overview');
   return <Gate rs={[r]}>{() => { const d = r.data; return <div className="grid">
+    <OwnerSetup />
     <Card title="Needs attention">{d.attention.length ? <ul>{d.attention.map((x: string) => <li key={x}>{x}</li>)}</ul> : <p className="muted">Nothing outstanding.</p>}</Card>
     <Card title="Privacy (DPDP)"><p>{d.privacy.pending} pending data requests · <b>{d.privacy.overdue}</b> older than 30 days · last retention run {d.privacy.retentionLastRun ?? 'never'}</p><p className="note">{d.privacy.act}</p></Card>
     <Card title="Grievances (IT Rules 2021)"><p>{d.grievance.open} open · ack overdue {d.grievance.ackOverdue} · resolve overdue {d.grievance.resolveOverdue} · officer page {d.grievance.officerPublished ? <Pill tone="mint">published</Pill> : <Pill tone="red">not published</Pill>}</p><p className="note">{d.grievance.act}</p></Card>
     <Card title="Consent"><table className="tbl"><tbody>{Object.entries(d.consent.documents).map(([k, v]: any) => <tr key={k}><td>{k}</td><td>v{v.version}</td><td>{v.accepted} accepted</td></tr>)}</tbody></table></Card>
     <Card title="Money"><p>{d.money.lastRecon ? <>Last reconciliation: {d.money.lastRecon.errors ?? 0} errors · journal {d.money.lastRecon.journalBalanced ? 'balanced' : 'NOT balanced'}</> : 'No reconciliation run yet'} · GST {d.money.gstOn ? 'on' : 'off'}</p></Card>
     <Card title="Security"><p>{d.security.staffWith2fa}/{d.security.staff} staff with two-factor · staff MFA required {d.security.staffMfaRequired ? 'yes' : 'no'} · step-up {d.security.stepUp ? 'on' : 'off'}</p></Card>
+    <LegalRulesCard />
     <Card title="Legal pages"><table className="tbl"><tbody>{Object.entries(d.legal).filter(([k]) => k !== 'act').map(([k, v]: any) => <tr key={k}><td>{k}</td><td>{v.published ? <Pill tone="mint">published</Pill> : v.exists ? <Pill tone="amber">draft</Pill> : <Pill tone="red">missing</Pill>}</td></tr>)}</tbody></table><p className="note">{d.legal.act}</p></Card>
   </div>; }}</Gate>;
+}
+
+// Owner decision 39: the six legal rules and the legal approval register (server switch legalRules, OFF by default).
+function LegalRulesCard() {
+  const { Card, Gate, Pill } = KIT;
+  const r = useApi<{ on: boolean; rules: Record<string, boolean>; notes: Record<string, string> }>('/admin/legal/rules');
+  const reg = useApi<any[]>('/admin/legal/approvals');
+  const [msg, setMsg] = useState('');
+  const flip = async (k: string, v: boolean) => {
+    const reason = v ? '' : (await ask(`Why turn off "${k}"? (10+ characters)`)) ?? '';
+    if (!v && reason.trim().length < 10) return;
+    try { await api('/admin/legal/rules', { method: 'PUT', body: JSON.stringify({ rules: { [k]: v }, reason }) }); setMsg('Saved.'); r.reload?.(); }
+    catch (e: any) { setMsg(String(e?.message ?? e)); }
+  };
+  const add = async () => {
+    const item = await ask('Item (module or rule key)'); if (!item) return;
+    const counsel = await ask('Counsel name'); if (!counsel) return;
+    const decision = await ask('Decision: approved, rejected or pending'); if (!decision) return;
+    try { await api('/admin/legal/approvals', { method: 'POST', body: JSON.stringify({ item, counsel, decision: decision.trim().toLowerCase() }) }); setMsg('Added.'); reg.reload?.(); }
+    catch (e: any) { setMsg(String(e?.message ?? e)); }
+  };
+  return <Card title="Legal rules" extra={r.data && <Pill tone={r.data.on ? 'mint' : 'grey'}>{r.data.on ? 'switch on' : 'switch off (legalRules)'}</Pill>}>
+    <Gate rs={[r]}>{() => <table className="tbl"><tbody>{Object.entries(r.data!.rules).map(([k, v]) => <tr key={k}>
+      <td>{r.data!.notes[k]}</td>
+      <td style={{ textAlign: 'right' }}><label><input type="checkbox" checked={v} disabled={!r.data!.on} onChange={e => flip(k, e.target.checked)} aria-label={k} /> {v ? 'on' : 'off'}</label></td></tr>)}</tbody></table>}</Gate>
+    <h4>Legal approval register</h4>
+    <Gate rs={[reg]}>{() => reg.data!.length ? <table className="tbl"><thead><tr><th>Item</th><th>Decision</th><th>Counsel</th><th>When</th></tr></thead><tbody>
+      {reg.data!.map((e, i) => <tr key={i}><td>{e.item}</td><td>{e.decision}</td><td>{e.counsel}</td><td>{new Date(e.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table> : <p className="muted">No entries yet.</p>}</Gate>
+    <button disabled={!r.data?.on} onClick={add}>Add register entry</button>{msg && <p className="note">{msg}</p>}
+  </Card>;
+}
+
+/* Owner #18-23: what only the owner can enter, set or not set (GET /admin/owner-setup). Read-only; no value is ever shown. */
+export function OwnerSetup() {
+  const { Card, Gate, Pill } = KIT; const r = useApi<{ items: { key: string; title: string; done: boolean; where: string; outside: string; note: string }[]; done: number; total: number }>('/admin/owner-setup');
+  return <Card title="Owner setup"><Gate rs={[r]}>{() => <><p className="small muted">{r.data!.done} of {r.data!.total} entered. Only you can enter these. Keys are typed in Plugs and kept encrypted; nothing here shows a value.</p>
+    <table className="tbl"><tbody>{r.data!.items.map(x => <tr key={x.key}><td><b>{x.title}</b><div className="small muted">{x.note}</div>{x.outside ? <div className="small muted">{x.outside}</div> : null}</td>
+      <td>{x.where === 'Outside the admin panel' ? <Pill tone="amber">by hand</Pill> : x.done ? <Pill tone="mint">entered</Pill> : <Pill tone="red">missing</Pill>}</td><td className="small">{x.where}</td></tr>)}</tbody></table></>}</Gate></Card>;
 }
 
 export function PulsePage() {

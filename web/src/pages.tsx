@@ -79,7 +79,7 @@ export function SignIn() {
   const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
-      <div className="auth__glow" aria-hidden /><LookPicker />
+      <div className="auth__glow" aria-hidden />
       <form data-mscreen="SignIn" className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
         <p className="brand brand--lg"><Logo size={36} /> <span>VibeLoop <b>Adforge</b></span></p>
         <h1 id="auth-h">{title}</h1>
@@ -806,6 +806,18 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
 }
 
 // ================= leads =================
+// RJI Outreach leads (replied / waiting / stopped). GET /rji/outreach/leads answers 404 while rjiOutreach is OFF: then nothing shows.
+type OutreachLead = { id: string; name: string; handle: string; sentAt: number; stage: 'replied' | 'waiting' | 'stopped' };
+const OUTREACH_STAGE: Record<string, string> = { replied: 'Replied', waiting: 'Waiting', stopped: 'Stopped offers' };
+export function OutreachLeads() {
+  const q = useLoad(() => api<{ items: OutreachLead[] }>('/rji/outreach/leads').catch(() => null), []);
+  const items = q.data?.items; if (!items) return null;
+  return <div className="card" data-outreach-leads>
+    <h2>RJI Outreach</h2>
+    {!items.length ? <p className="muted small">Nobody reached yet.</p> : <table className="table"><thead><tr><th>Business</th><th>Sent</th><th>Stage</th></tr></thead>
+      <tbody>{items.map(l => <tr key={l.id}><td>{l.name} <span className="muted">{l.handle}</span></td><td>{new Date(l.sentAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{OUTREACH_STAGE[l.stage] ?? l.stage}</td></tr>)}</tbody></table>}
+  </div>;
+}
 export function Leads() {
   const q = useLoad(() => api<{ leads: Lead[]; retentionDays: number }>('/business/leads'), []);
   // R113 batch 4: stages. Owners change them (PATCH, owner only on the server too); team members see the pill read-only.
@@ -850,6 +862,7 @@ export function Leads() {
               {stErr?.id === l.id && <p className="form-err small" role="alert">{stErr.text}</p>}</td>}
             <td>{Object.entries(l.fields).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td></tr>; })}</tbody></table></div>
       </>) : <Empty title="No leads yet">Add a lead-form creative to a campaign to collect consented enquiries.</Empty>}</Gate>
+      <OutreachLeads />
     </section>
   );
 }
@@ -859,6 +872,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   const b = useLoad(() => api<Billing>('/business/billing'), []);
   const [amt, setAmt] = useState(String((adv.policy?.minTopup ?? 50000) / 100));
   const top = useAction(); const save = useAction();
+  const topupOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.walletTopup')).catch(() => true), []).data !== false;   // 12 Dec sweep
   const [gstin, setGstin] = useState<string | null>(null);
   // L1485 (vibeloop9): a promo code gives ad credit; the box shows only while VibeLoop has adCoupons on. Owner only on the server (biz_access).
   const promoOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => c?.features?.adCoupons === true).catch(() => false), []);
@@ -885,10 +899,11 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <div className="card">
         <h2>Add funds</h2>
         <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until VibeLoop enables live payments.</p>
-        <div className="row">
-          <Field label="Amount (₹)" hint={adv.policy ? `Minimum ${rupees(adv.policy.minTopup)}` : undefined}><input type="number" min={1} step="1" value={amt} onChange={e => setAmt(e.target.value)} /></Field>
-          <button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>
+        <div className="row row--field">
+          <Field label="Amount (₹)"><input type="number" min={1} step="1" value={amt} onChange={e => setAmt(e.target.value)} /></Field>
+          {topupOn && <button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>}
         </div>
+        {adv.policy && <p className="muted small">Minimum {rupees(adv.policy.minTopup)}</p>}
         {adv.status !== 'verified' && <p className="small">Available once your business is verified.</p>}
         {promoOn.data && <form className="row" onSubmit={e => { e.preventDefault(); redeem(); }}>
           <Field label="Promo code" hint="Ad credit from VibeLoop. It pays for ads only and can’t be refunded or cashed out."><input value={code} onChange={e => setCode(e.target.value)} maxLength={40} autoComplete="off" /></Field>

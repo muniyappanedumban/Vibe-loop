@@ -18,6 +18,8 @@ import { Btn, Thumb } from '../components/UI';
 import { Vibe } from '../components/Vibe';
 import { Icon } from '../components/Icon';
 import { Mo } from '../lib/motionKit';
+import { useSkyline } from '../theme/skylineHooks';
+import { skyName } from '../lib/lexicon';
 
 function Logo({ size = 32 }: { size?: number }) {
   return <View style={[s.logo, { width: size, height: size, borderRadius: size * 0.34 }]}><Icon name="loops" size={size * 0.56} color={C.ink} stroke={2.6} /></View>;
@@ -51,6 +53,7 @@ const SLIDES = [
 ] as const;
 
 function Art({ k, on }: { k: string; on: boolean }) {
+  const sky = useSkyline('hush');   // R190: Skyline's sent bubble is the Hush accent (no green), ticks are icons
   if (k === 'glow') return (
     <View style={s.collage}>
       <View style={[s.tile, { transform: [{ rotate: '-8deg' }], left: 8, top: 30 }]}><Thumb hue={265} w={112} h={170} label={$t("app.screens.Onboarding.golden_hour", "Golden hour")} /></View>
@@ -62,7 +65,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
   if (k === 'hush') return (
     <View style={[s.collage, { justifyContent: 'center', gap: 10, paddingHorizontal: 6 }]}>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.saturday_8am", "Saturday 8am?")}</Text></View>
-      <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#0D795C' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.in_bringing_the_camera", "In. Bringing the camera")}</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text></View>
+      <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: sky ? sky.c.accent : '#0D795C' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.in_bringing_the_camera", "In. Bringing the camera")}</Text>{sky ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end' }}><Icon name="check" size={12} color="#fff" /><Icon name="check" size={12} color="#fff" /></View> : <Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text>}</View>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 }]}><Icon name="mic" size={16} color="#fff" /><View style={{ width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} /><Text style={s.bubT}>0:12</Text></View>
       <Ev motionKey="both.intro_typing" kind="shimmer" when={on}><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '700', marginLeft: 4 }}>{$t("app.screens.Onboarding.typing", "typing…")}</Text></Ev>
     </View>);
@@ -83,30 +86,31 @@ function OnboardingInner({ navigation }: any) {
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
   const explainOn = useConfig(c => (c.cfg.features as any).permissionExplain === true);   // features.permissionExplain (OFF)
   const rm = useStillFor('both.onboarding_splash');      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
+  const [pageH, setPageH] = useState(0); const sky = useSkyline('glow');   // R190 full rebuild: the preview's intro (heading face, left edge, no green)
   if (loading) return <Splash />;
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
-      <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[1] ?? (i === 1 ? '#0D795C' : C.pink), top: 60, right: -60 }]} />
+      <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[1] ?? (i === 1 ? (sky ? sky.c.accent2 : '#0D795C') : C.pink), top: 60, right: -60 }]} />
       <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[0] ?? C.violet, top: 240, left: -80 }]} />
       <View style={{ paddingTop: ins.top + 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
         <View style={{ flex: 1 }} />
         {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button"><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.skip", "Skip")}</Text></Pressable> : null}
       </View>
-      <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} style={{ flex: 1 }}>
+      <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} onLayout={e => setPageH(e.nativeEvent.layout.height)} style={{ flex: 1 }}>
         {SLIDES.map((sl, n) => { const art = <Ev motionKey="both.intro_tiles_fan" kind="pop" when={n === i && sl.key === 'glow'}><Ev motionKey="both.intro_bubbles" kind="pop" when={n === i && sl.key === 'hush'}><Art k={sl.key} on={n === i} /></Ev></Ev>; return (
-          <ScrollView key={sl.key} style={{ width }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 20 }}>
+          <ScrollView key={sl.key} style={[{ width }, pageH ? { height: pageH } : null]} contentContainerStyle={{ paddingHorizontal: Math.max(22, (width - 720) / 2), paddingBottom: 20 }}>{/* a fixed page height so the text scrolls on small screens (web too); a centred column of at most 720 on tablets: side padding, which web honours */}
             <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
             {lay.copyFirst ? null : art}
             <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>
-            <Ev motionKey="both.intro_title_wipe" kind="pop" when={n === i}><Text style={[s.h, mid]}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : bright }}>{sl.accent}</Text></Text></Ev>
-            <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid]}>{sl.body}</Text></Ev>
+            <Ev motionKey="both.intro_title_wipe" kind="pop" when={n === i}><Text style={[s.h, mid, sky && { fontSize: 32, lineHeight: 46, letterSpacing: 0, fontWeight: '800', fontFamily: sky.font.heading, textAlign: 'left' }]}>{sl.title}{'\n'}<Text style={{ color: sky ? '#fff' : sl.key === 'hush' ? '#5EE2B8' : bright, opacity: sky ? 0.78 : 1 }}>{sl.accent}</Text></Text></Ev>
+            <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid, sky && { fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(sl.body) : sl.body}</Text></Ev>
             {lay.copyFirst ? art : null}
             {sl.points.map(([ic, t]) => (
-              <View key={t} style={[s.point, lay.points]}><View style={s.pointIcon}><Icon name={ic as any} size={18} color={bright} /></View><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t}</Text></View>))}
+              <View key={t} style={[s.point, lay.points]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip, width: 40, height: 40 }]}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{t}</Text></View>))}
           </ScrollView>); })}
       </ScrollView>
       <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>
@@ -126,7 +130,7 @@ function OnboardingInner({ navigation }: any) {
 const s = StyleSheet.create({
   blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.3 },
   logo: { backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
-  collage: { height: 260, marginTop: 22, marginBottom: 8 },
+  collage: { height: 260, width: 340, maxWidth: '100%', alignSelf: 'center', marginTop: 22, marginBottom: 8 },   // the tiles span 340: centred on wide screens
   tile: { position: 'absolute', borderRadius: 22, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 20 },
   vibe: { position: 'absolute' },
   bub: { maxWidth: 260, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },

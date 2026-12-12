@@ -3,7 +3,7 @@
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Platform, TextInput } from 'react-native';
-import { C, S, T } from '../theme/tokens';
+import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, useToast } from '../components/UI';
 import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { call } from '../lib/api';
@@ -38,7 +38,7 @@ export function AddPhone({ navigation, route }: any) {
         {ticket.demoCode ? <Card style={{ marginBottom: 10 }}><Text style={T.small}>{$t("app.screens.AddPhone.demo_mode_sms_isn_t_connected_your_code_", "Demo mode — SMS isn't connected. Your code is")} <Text style={{ fontWeight: '700', letterSpacing: 2, color: C.ink }}>{ticket.demoCode}</Text></Text><Btn small kind="ink" title={$t("app.screens.AddPhone.use", "Use")} style={{ marginTop: 6, alignSelf: 'flex-start' }} onPress={() => { setCode(ticket.demoCode); confirm(ticket.demoCode); }} /></Card> : null}
         <TextInput value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) confirm(c); }} keyboardType="number-pad" maxLength={6}
           autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" accessibilityLabel={$t("app.screens.AddPhone.sms_code", "SMS code")} placeholder="••••••" placeholderTextColor={C.inkSoft}
-          style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.violet, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
+          style={{ height: 56, borderRadius: R.md, borderWidth: 1.5, borderColor: C.violet, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
         {Platform.OS === 'android' ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.AddPhone.android_may_offer_to_fill_the_code_from_", "Android may offer to fill the code from the SMS for you.")}</Text> : null}
         <Btn title={busy ? 'Checking…' : 'Verify'} icon="check" disabled={busy || code.length !== 6} style={{ marginTop: S.md }} onPress={() => confirm()} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>

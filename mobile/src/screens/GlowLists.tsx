@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { T, S } from '../theme/tokens';
+import { date } from '../lib/locale';
 import { Screen, Header, Card, Chip, Field, Btn } from '../components/UI';
 import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
@@ -52,13 +53,29 @@ function useStateList(path: string, on: boolean) {
 }
 
 export function FestivalFlow() {
-  const on = useSwitch('festivalFlow'); const { st, setSt, d, err } = useStateList('/glow/festival', on);
+  const on = useSwitch('festivalFlow'); const calOn = useSwitch('regionalCalendar'); const { st, setSt, d, err } = useStateList('/glow/festival', on);
   return <Screen><Header title={$t("app.screens.GlowLists.festival_flow", "Festival Flow")} sub={$t("app.screens.GlowLists.festival_sub", "Drops for the festival in the state you pick")} />
     {!on ? <Off /> : <>
       <StatePicker value={st} onPick={setSt} />
       {err ? <Text style={T.small}>{err}</Text> : d?.festival ? <Text style={[T.h3, { marginBottom: S.sm }]}>{d.festival.name}</Text> : d ? <Text style={T.small}>{$t("app.screens.GlowLists.no_festival", "No festival in this state right now.")}</Text> : null}
       {d?.festival ? <Drops items={d.items} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} /> : null}
+      {calOn && st ? <ComingUp st={st} /> : null}
     </>}</Screen>;
+}
+
+/** L304 regional calendar (features.regionalCalendar, OFF): festivals coming up in the picked state, from the admin's schedule. */
+function ComingUp({ st }: { st: string }) {
+  const [rows, setRows] = useState<any[] | null>(null);
+  useEffect(() => { setRows(null); call<any>('GET', `/glow/calendar?state=${st}`).then(r => setRows(r.items ?? [])).catch(() => setRows([])); }, [st]);
+  const day = (ms: number) => date(ms, { day: 'numeric', month: 'short' });   // India time (lib/locale)
+  if (!rows) return null;
+  return <View style={{ marginTop: S.lg }}>
+    <Text accessibilityRole="header" style={[T.h3, { marginBottom: S.sm }]}>{$t("app.screens.GlowLists.coming_up", "Coming up")}</Text>
+    {rows.length ? rows.map(r => <View key={r.key} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
+      <Text style={T.body}>{r.name}</Text>
+      <Text style={T.small}>{r.now ? $t("app.screens.GlowLists.on_now", "On now") : `${day(r.startAt)} – ${day(r.endAt)}`}</Text></View>)
+      : <Text style={T.small}>{$t("app.screens.GlowLists.no_festivals_coming", "No festivals in the next 90 days.")}</Text>}
+  </View>;
 }
 
 export function FoodieStreets() {

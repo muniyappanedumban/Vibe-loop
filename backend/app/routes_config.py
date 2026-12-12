@@ -258,6 +258,7 @@ def get_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 @router.put("/admin/slabs")
 def put_slabs(s: list = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not s or any(not isinstance(x, dict) or not isinstance(x.get("key"), str) or not isinstance(x.get("minFollowers", 0), int) for x in s): raise HTTPException(400, "Each slab needs key and minFollowers")
+    from .legal_rules import check_price_keys; check_price_keys(db, [k for x in s for k in (x["key"], *x.keys())])  # L1446
     db.merge(M.KV(ns="appcfg", key="slabs", value={"items": s})); bump(db); audit(db, a.handle, "config.slabs", ",".join(x["key"] for x in s)); db.commit(); return s
 
 @router.get("/admin/languages")

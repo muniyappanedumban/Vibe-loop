@@ -1,3 +1,4 @@
+import { OffNote } from '../../components/OffNote';
 // R77 first playable: Carrom, drawn in code (wooden board, corner pockets with nets, base lines, centre rose; real physics from lib/games16/carrom).
 // Pass-the-phone for 2. Place the striker, aim, set power, shoot. Reduce Motion: the shot is worked out at once. Switch: chatGames AND game_carrom (OFF).
 import { Icon } from '../../components/Icon';
@@ -57,7 +58,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
   }, [g?.version]);
   const bot = vs && !matchId && s.turn === 1 && s.winner == null; const turnOf = useRef(async (_live: () => boolean) => {});   // the computer plays black
   useEffect(() => { if (!on || !bot || busy) return; let live = true; const h = setTimeout(() => { void turnOf.current(() => live); }, 600); return () => { live = false; clearTimeout(h); }; }, [on, bot, busy, s]);
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><Text style={T.small}>{$t("app.screens.games16.Carrom.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><OffNote text={$t("app.screens.games16.Carrom.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
   if (matchId && !v) return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><Text style={T.small}>{msg ?? (g?.state?.players ? $t("app.screens.games16.Carrom.older_version", "This game began on an older version. Please start a new one.") : g ? 'Waiting for the other player.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Carrom.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const mine = !matchId || (g?.status === 'open' && v?.turn === myId && !sending); const over = s.winner != null || (!!matchId && g?.status !== 'open');
   const fire = () => {

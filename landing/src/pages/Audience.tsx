@@ -1,4 +1,6 @@
 import { Icon } from '../components/Icon';
+import { On, useSiteLook } from '../lib/siteLook';
+import { skyShot } from '../lib/skyShots';
 import { config } from '../config';
 import { Link } from 'react-router-dom';
 import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual } from '../components/ui';
@@ -65,6 +67,7 @@ export function Creators() {
           <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, Fans or income — how a post does depends on your audience, not on a guarantee from us.</p>
         </div>
       </section>
+      <On part="faq">
       <section className="section" aria-labelledby="cfaq">
         <div className="container container--narrow">
           <H2 id="cfaq">Creator questions</H2>
@@ -75,6 +78,7 @@ export function Creators() {
           ]} />
         </div>
       </section>
+      </On>
       <CtaBand title="Start making on VibeLoop." body="Create your account, then open Looplab." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
     </>
   );
@@ -130,6 +134,7 @@ export function Business() {
 }
 
 export function Advertisers() {
+  const sky = useSiteLook()?.skyline === true;   // R190: the Skyline desktop pictures while the website's Skyline is on
   return (
     <>
       <Crumbs trail={[{ label: 'Advertisers' }]} />
@@ -162,7 +167,7 @@ export function Advertisers() {
               ['adforge-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices'],
             ].map(([f, cap]) => (
               <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
-                <picture><source srcSet={`/screens/${f}.webp`} type="image/webp" /><img src={`/screens/${f}.jpg`} alt={`Adforge on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
+                <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Adforge on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
                 <figcaption className="muted" style={{ padding: 'var(--s-3) var(--s-4)' }}>{cap}</figcaption>
               </figure>))}
           </div>

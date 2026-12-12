@@ -85,6 +85,6 @@ export async function syncTheme(t: Theme | undefined) {
   if (!cur) { applyTheme(dressed(t)); require('./appearance').applyAppearance(); return false; }
   reloading = true;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
-  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }
+  try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }
   return true;
 }

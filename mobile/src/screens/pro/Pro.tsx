@@ -24,10 +24,10 @@ const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const ROUTE: Record<string, string> = { Meetings: 'MyMeetings', HiringNewJob: 'PostJob' };   // server nextSteps → app routes
 function useLoad<T>(path: string | null, deps: any[] = []) {
-  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!path) return; setErr(null); call<T>('GET', path).then(setData).catch(e => setErr(e.message)); };
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const [status, setStatus] = useState<number | null>(null);
+  const load = () => { if (!path) return; setErr(null); setStatus(null); call<T>('GET', path).then(setData).catch(e => { setErr(e.message); setStatus(typeof e?.status === 'number' ? e.status : null); }); };
   useEffect(load, [path, ...deps]);
-  return { data, err, load, setData };
+  return { data, err, status, load, setData };
 }
 async function pickEvidence(): Promise<string | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'application/pdf'], copyToCacheDirectory: true });
@@ -97,9 +97,10 @@ export function ProVerify({ route }: any) {
   const org = route?.params?.org === true; const { toast, show } = useToast();
   const [kind, setKind] = useState<'work_email' | 'document' | 'portfolio'>('document'); const [note, setNote] = useState(''); const [files, setFiles] = useState<string[]>([]); const [busy, setBusy] = useState(false);
   const add = async () => { try { const u = await pickEvidence(); if (u) setFiles([...files, u]); } catch (e: any) { show(e.message, 'err'); } };
-  const send = () => { setBusy(true);
-    (org ? call('POST', '/org/verify', { evidence: files, note }) : call('POST', '/me/pro-profile/verify', { kind, note, evidence: files }))
-      .then(() => show('Sent — our team reviews it and you\'ll get a notice')).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const [fee, setFee] = useState<string | false>(false);   // owner decision 1 (the server's words are the admin's: fees.companyReviewRefundText): the ₹49 company review (fees.companyReviewFee) is paid first, refunded if not reviewed
+  const send = (orderId?: string) => { setBusy(true);
+    (org ? call('POST', '/org/verify', { evidence: files, note, ...(orderId ? { orderId } : {}) }) : call('POST', '/me/pro-profile/verify', { kind, note, evidence: files }))
+      .then(() => { setFee(false); show('Sent — our team reviews it and you\'ll get a notice'); }).catch(e => { if (org && e?.status === 402) setFee(String(e.message || '')); show(e.message, 'err'); }).finally(() => setBusy(false)); };
   return <Screen>
     <Header title={org ? 'Verify your organisation' : 'Get verified'} sub="Reviewed by people, never bought" />
     {!org ? <Segmented options={[{ key: 'document', label: 'Document' }, { key: 'work_email', label: 'Work email' }, { key: 'portfolio', label: 'Portfolio' }]} value={kind} onChange={setKind as any} /> : null}
@@ -107,7 +108,9 @@ export function ProVerify({ route }: any) {
     <Text style={T.small}>{org ? 'Any proof helps: a photo of your shop, a bill, your website or a certificate (images or PDF, up to 8). GST, CIN and Udyam papers are never required.' : 'Upload proof (up to 5). Files stay private — only reviewers see them.'}</Text>
     {files.map((f, i) => <Tag key={f} label={`File ${i + 1}`} />)}
     <Btn kind="ghost" small title="Add a file" onPress={add} disabled={files.length >= (org ? 8 : 5)} style={{ marginVertical: 8 }} />
-    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (note.trim().length < 10 && !(org && files.length))} onPress={send} />
+    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (note.trim().length < 10 && !(org && files.length))} onPress={() => send()} />
+    {fee ? <><WorkFee sections={['verification']} title={$t('app.components.WorkFee.review_title', 'Company review fee')} onPaid={id => send(id)} />
+      {fee ? <Text style={[T.small, { marginTop: 6 }]}>{fee}</Text> : null}</> : null}
     {toast}
   </Screen>;
 }
@@ -230,7 +233,9 @@ export function Companies({ navigation }: any) {
 
 /** EM-15-005 company page */
 export function CompanyPage({ route, navigation }: any) {
-  const id = route?.params?.id; const { data: c, err, load } = useLoad<any>(`/companies/${id}`, [id]);
+  const id = route?.params?.id; const { data: c, err, status, load } = useLoad<any>(`/companies/${id}`, [id]);
+  // a page hidden since it was found (search, a link): said plainly, not as an error with a retry
+  if (status === 404) return <Screen><Header title="Company" /><Card><Text style={T.body}>{$t('app.screens.CompanyPage.not_available', "This page isn't available.")}</Text></Card></Screen>;
   if (err || !c) return <Screen><Header title="Company" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   return <Screen>
     <Header title={c.name} sub={[c.page?.handle, c.verified ? 'Verified' : $t('app.screens.BusinessPage.not_verified', 'Not verified'), c.category].filter(Boolean).join(' · ')} />
