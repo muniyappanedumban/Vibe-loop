@@ -25,7 +25,7 @@ const when = (at?: number) => {
 
 export default function ChatListV2({ navigation, onClassic }: { navigation: any; onClassic: () => void }) {
   const st = useChat(); const shown = useShown();
-  const fbOn = useFeature('flameBadges'), csOn = useConfig(st => (st.cfg as any).addons?.hush?.chatStreak !== false);   // add-ons come in cfg.addons, not features const badgesOn = fbOn && csOn;   // both hooks every render
+  const fbOn = useFeature('flameBadges'), csOn = useConfig(c => (c.cfg as any).addons?.hush?.chatStreak !== false); const badgesOn = fbOn && csOn;   // both hooks every render
   const [flames, setFlames] = useState<{ convId: string; current: number }[] | null>(null);
   useEffect(() => { setFlames(null); if (badgesOn && online()) call<any[]>('GET', `/addons/b14/streaks?tz=330&badges=1`).then(setFlames).catch(() => setFlames(null)); }, [badgesOn]);
   const [q, setQ] = useState('');
