@@ -1,4 +1,5 @@
 import { SessionsLink } from '../LoopSessions';
+import { SkyGlyph } from '../../components/SkyGlyph';
 import { t as $t, useConfig } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -209,7 +210,7 @@ export function WanderListEdit({ route, navigation }: any) {
     </Card>
     <CollapsibleSection screen="WanderListEdit" id="stops" index={0} title={`Stops (${stops.length})`}><Card>
       {stops.map((x, i) => <View key={`${i}-${x.name}`} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
-        <Text style={T.body}>{i + 1}. {x.name}{x.gemId ? ' ★' : ''}</Text>
+        <Text style={T.body}>{i + 1}. {x.name}{x.gemId ? <> <SkyGlyph name="star" off="★" tone="accent" /></> : ''}</Text>
         {x.area || x.note ? <Text style={T.small}>{[x.area, x.note].filter(Boolean).join(' · ')}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
           <Pill label="↑ Up" a11y={`Move ${x.name} up`} onPress={() => move(i, -1)} />

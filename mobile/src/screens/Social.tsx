@@ -1,4 +1,5 @@
 import { FlickSound, SwipeHint, useSwipeHint } from '../components/FlickParts';
+import { SkyGlyph } from '../components/SkyGlyph';
 import { useSkyline } from '../theme/skylineHooks';
 import { confirm } from '../lib/dialog';
 import { pageAt } from '../lib/flickPage';
@@ -278,7 +279,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {why.feedDial?.text ? <Text style={[T.small, { marginTop: S.sm }]}>{why.feedDial.text}</Text> : null}
           {why.boost ? <View style={{ marginTop: S.sm, backgroundColor: '#FDE7F1', borderRadius: R.sm, padding: S.sm }}><Text style={[T.small, { color: C.ink }]}>{why.boost.note}</Text>
             <Pressable onPress={() => apiCall<any>('GET', '/me/feed-dial').then(d => apiCall('PUT', '/me/feed-dial', { friends: d.friends, hype: d.hype, boosts: false })).then(() => setBoostsOff(true)).catch((e: any) => setNo(`Boosted posts are still on. ${e?.message ?? 'Please try again.'}`))} disabled={boostsOff} accessibilityRole="button" style={{ marginTop: 6 }}>
-              <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? 'Boosted posts turned off ✓' : 'Turn off boosted posts'}</Text></Pressable></View> : null}
+              <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? <>Boosted posts turned off <SkyGlyph name="check" off="✓" size={14} tone="accent" /></> : 'Turn off boosted posts'}</Text></Pressable></View> : null}
           <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Social.tune_your_streamdial_on_home", "Tune your Streamdial on Home →")}</Text></Pressable></View> : null}
       </View> : null}
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : p.kind === 'thought' ? (
@@ -324,7 +325,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
             <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null, selected: (p as any).poll.myVote === i }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, minHeight: 44, paddingVertical: S.xs, borderRadius: R.sm, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}, ${o.votes || 0}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
-              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text></Fx>
+              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? <><SkyGlyph name="check" off="✓" size={14} /> </> : ''}{o.text} · {o.votes || 0}</Text></Fx>
             </Pressable>); })}
         </View>) : null}
       {pick ? (
@@ -689,7 +690,7 @@ function SparksScreen({ navigation, start }: any) {
             {(['a', 'b'] as const).map(k => { const n = k === 'a' ? sp.poll!.va : sp.poll!.vb; const tot = sp.poll!.va + sp.poll!.vb; return (
               <Pressable accessibilityRole="button" key={k} onPress={() => st.vote(sp.id, k)} style={s.pollOpt} accessibilityState={{ selected: vote === k }} accessibilityLabel={`Vote ${k === 'a' ? sp.poll!.a : sp.poll!.b}${vote ? `, ${Math.round((n / tot) * 100)}%` : ''}`}>
                 {vote ? <View style={[s.pollFill, { width: `${(n / tot) * 100}%`, backgroundColor: vote === k ? C.lime : C.violetSoft }]} /> : null}
-                <Text style={{ fontWeight: '700', flex: 1, color: C.ink }}>{vote === k ? '✓ ' : ''}{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
+                <Text style={{ fontWeight: '700', flex: 1, color: C.ink }}>{vote === k ? <><SkyGlyph name="check" off="✓" size={14} /> </> : ''}{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
                 {vote ? <Text style={{ fontWeight: '700', color: C.ink }}>{Math.round((n / tot) * 100)}%</Text> : null}
               </Pressable>); })}
           </Ev>

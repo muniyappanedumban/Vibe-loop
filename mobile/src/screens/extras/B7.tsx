@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { SkyGlyph } from '../../components/SkyGlyph';
 import { Ev } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -69,7 +70,7 @@ export const ChoreRotation = withVault('ChoreRotation', ChoreRotationScreen);
 // ---------------- Watch Queue ----------------
 type W = { id: string; title: string; kind: string; addedBy: U; votes: number; voted: boolean; watched: boolean; avg: number | null; ratings: number; myRating: number | null; mine: boolean };
 const Stars = ({ v, onPick }: { v: number | null; onPick: (n: number) => void }) => <View style={{ flexDirection: 'row', gap: 2 }}>
-  {[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => onPick(n)} accessibilityRole="button" accessibilityLabel={`${n} stars`} hitSlop={4}><Text style={{ fontSize: 20, color: (v ?? 0) >= n ? C.violet : C.inkSoft }}>{(v ?? 0) >= n ? '★' : '☆'}</Text></Pressable>)}</View>;
+  {[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => onPick(n)} accessibilityRole="button" accessibilityLabel={`${n} stars`} hitSlop={4}><Text style={{ fontSize: 20, color: (v ?? 0) >= n ? C.violet : C.inkSoft }}><SkyGlyph name="star" off={(v ?? 0) >= n ? '★' : '☆'} size={20} tone={(v ?? 0) >= n ? 'accent' : 'dim'} /></Text></Pressable>)}</View>;
 function WatchQueueScreen({ route }: any) {
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<{ queue: W[]; watched: W[] }>(cid ? `/addons/b7/convs/${cid}/watch` : null);
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [kind, setKind] = useState('movie'); const [rate, setRate] = useState<string | null>(null);
@@ -175,7 +176,7 @@ export function HabitBuddies() {
       {h.status === 'active' ? <>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.sm }}>{h.week.map(w => <View key={w.day} style={{ alignItems: 'center' }}>
           <Text style={T.tiny}>{w.day.slice(8)}</Text><View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, backgroundColor: w.me && w.buddy ? C.violet : w.me || w.buddy ? C.violetSoft : C.track }} /></View>)}</View>
-        <Ev motionKey="hush.r72_squad_moods_hoods_habit_pair_tick" kind="rise" when={!!(h.meToday && h.buddyToday)} trigger={!!(h.meToday && h.buddyToday)}><Text style={T.small}>{$t("app.screens.extras.B7.you", "You")} {h.meToday ? '✓' : '·'}  {h.buddy?.name} {h.buddyToday ? '✓' : '·'} {$t("app.screens.extras.B7.today", "today ·")} {h.bothDays} {$t("app.screens.extras.B7.days_together", "days together")}</Text></Ev>
+        <Ev motionKey="hush.r72_squad_moods_hoods_habit_pair_tick" kind="rise" when={!!(h.meToday && h.buddyToday)} trigger={!!(h.meToday && h.buddyToday)}><Text style={T.small}>{$t("app.screens.extras.B7.you", "You")} {h.meToday ? <SkyGlyph name="check" off="✓" /> : '·'}  {h.buddy?.name} {h.buddyToday ? <SkyGlyph name="check" off="✓" /> : '·'} {$t("app.screens.extras.B7.today", "today ·")} {h.bothDays} {$t("app.screens.extras.B7.days_together", "days together")}</Text></Ev>
         {!h.meToday ? <Btn small title={$t("app.screens.extras.B7.check_in_today", "Check in today")} icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/habits/${h.id}/checkin`, undefined, 'Checked in')} style={{ marginTop: S.sm }} /> : null}
       </> : h.invitedMe ? <Btn small title={$t("app.screens.extras.B7.accept", "Accept")} disabled={busy} onPress={() => run('POST', `/addons/b7/habits/${h.id}/accept`, undefined, 'Let’s go')} style={{ marginTop: S.sm }} /> : null}
       <Btn small kind="ghost" title={h.status === 'pending' && !h.invitedMe ? 'Cancel invite' : h.invitedMe ? 'Decline' : 'End habit'} disabled={busy} onPress={() => run('DELETE', `/addons/b7/habits/${h.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} />

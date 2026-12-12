@@ -1,4 +1,5 @@
 import { noGreen } from '../theme/skylineTheme';
+import { SkyGlyph } from '../components/SkyGlyph';
 import { t as $t, useSwitch } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { ListSkeleton } from '../lib/motion';
@@ -80,7 +81,7 @@ export function PaymentResult({ route, navigation }: any) {
       <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 24 }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
           {o.status === 'pending' && !unsure ? <RupeeSpinner motionKey="both.paying" /> : null}
-          {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: 34, color: TONE.paid }} accessibilityElementsHidden>₹✓</Text></Stamp> : null}
+          {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: 34, color: TONE.paid }} accessibilityElementsHidden>₹<SkyGlyph name="check" off="✓" size={34} /></Text></Stamp> : null}
           <Shake motionKey="both.payment_failed" trigger={o.status === 'failed' || o.status === 'expired' ? o.status : null}>
           <Text style={[T.h2, { color: skyOn && o.status === 'paid' ? C.money : TONE[o.status] }]} accessibilityRole="header">{title}</Text></Shake>
           <Text style={T.h1}>{inr(o.amount)}</Text>

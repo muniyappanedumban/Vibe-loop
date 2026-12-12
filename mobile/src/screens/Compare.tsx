@@ -1,5 +1,6 @@
 // R143 price compare + partner reviews (shapes from vibeloop8). Partner prices only, as-of time shown, sponsored/earning links labelled.
 // Strict OFF: features.oneTap === true && priceCompare === true; reviews also need reviews === true and partnerReviews === true.
+import { SkyStars } from '../components/SkyGlyph';
 import React, { useEffect, useRef, useState } from 'react';
 import { usePulled } from '../lib/usePulled';
 import { Linking, Text, View } from 'react-native';
@@ -65,7 +66,7 @@ function Reviews({ id, show }: { id: string; show: (m: string, k?: any) => void 
   return <Card style={{ marginTop: S.sm }}>
     <Text style={T.h3}>Reviews</Text><Text style={T.small}>{d ? avgWords(d.avg, d.count) : 'Loading…'}</Text>
     {(d?.items ?? []).map(r => <View key={r.id} style={{ marginTop: S.sm }}>
-      <Text style={{ fontWeight: '700', color: C.ink }}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)} · {r.author.name}</Text>
+      <Text style={{ fontWeight: '700', color: C.ink }}><SkyStars n={r.rating} /> · {r.author.name}</Text>
       {r.text ? <Text style={T.body}>{r.text}</Text> : null}
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><Text style={T.small}>{ago(r.at)}{r.verifiedPurchase ? ' · bought it' : ''}</Text><Chip label={sure === r.id ? 'Tap again to report' : 'Report'} icon="flag" onPress={() => report(r.id)} /></View>
     </View>)}
