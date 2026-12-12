@@ -72,6 +72,7 @@ type W = { id: string; title: string; kind: string; addedBy: U; votes: number; v
 const Stars = ({ v, onPick }: { v: number | null; onPick: (n: number) => void }) => <View style={{ flexDirection: 'row', gap: 2 }}>
   {[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => onPick(n)} accessibilityRole="button" accessibilityLabel={`${n} stars`} hitSlop={4}><Text style={{ fontSize: 20, color: (v ?? 0) >= n ? C.violet : C.inkSoft }}><SkyGlyph name="star" off={(v ?? 0) >= n ? '★' : '☆'} size={20} tone={(v ?? 0) >= n ? 'accent' : 'dim'} /></Text></Pressable>)}</View>;
 function WatchQueueScreen({ route }: any) {
+  const skyOn = useConfig(c => (c.cfg.features as any).skyline === true);   // R190: no glyphs under Skyline
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<{ queue: W[]; watched: W[] }>(cid ? `/addons/b7/convs/${cid}/watch` : null);
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [kind, setKind] = useState('movie'); const [rate, setRate] = useState<string | null>(null);
   if (!isOn('watchQueue')) return <Off title={$t("app.screens.extras.B7.watch_queue", "Watch Queue")} />;
@@ -92,7 +93,7 @@ function WatchQueueScreen({ route }: any) {
         {rate === w.id ? <Stars v={null} onPick={n => { setRate(null); run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rated — moved to Watched'); }} /> : null}
       </View></Ev>)}</Card>}</CollapsibleSection>
       <CollapsibleSection screen="WatchQueue" id="watched" index={1} title={$t("app.screens.extras.B7.watched", "Watched")}>{!d.watched.length ? <Empty text="Nothing watched yet." /> : <Card>{d.watched.map(w => <View key={w.id}>
-        <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}★ average · ${w.ratings} rating${w.ratings === 1 ? '' : 's'}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
+        <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}${skyOn ? ' stars' : '★'} average · ${w.ratings} rating${w.ratings === 1 ? '' : 's'}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
       </View>)}</Card>}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
