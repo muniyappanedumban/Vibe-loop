@@ -18,7 +18,7 @@ const ADS = process.env.EXPO_PUBLIC_APP_VARIANT === 'ads';
 function Boot() {
   const [App, setApp] = useState<React.ComponentType | null>(null);
   useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y(), loadDesign(), loadFont(), loadSkyline().then(async on => { if (on) await loadSkyFonts(); return on; })]).then(([t, m, a, , , sky]) => {   // R190: Skyline's fonts load before the first screen
-    if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); skylineType(T, SKY_TYPE as any); wearSkyFonts(T, require('./src/chat/ui').ct); }   // R190 Skyline (switch ON): its colours for every screen
+    if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); wearSkyFonts(T, require('./src/chat/ui').ct); skylineType(T, SKY_TYPE as any); }   // R190 Skyline (switch ON): its colours for every screen
     else { applyTheme(dressed(t)); applyAppearance(m); }
     applyA11y(a); setApp(() => (ADS ? require('./src/ads/AdsRoot') : require('./App')).default);
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
