@@ -44,3 +44,13 @@ test('glass: body text, muted text and links keep 4.5:1 on a frosted panel over 
     assert.ok(ratio(W, panel) >= 4.5, 'text'); assert.ok(ratio(mix(panel, W, muted), panel) >= 4.5, 'muted'); assert.ok(ratio(link, panel) >= 4.5, 'link');
   }
 });
+
+test('Skyline success colour is blue in light, dark, auto and glass (owner: no green)', () => {
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  const sky = css.split('\n').filter(l => l.includes(':root[data-skyline'));
+  for (const sel of [':root[data-skyline]{', ':root[data-skyline="dark"]{', ':root[data-skyline="auto"]{', ':root[data-skyline="glass"]{']) {
+    const l = sky.find(x => x.includes(sel)); assert.ok(l, sel);
+    const ok = /--ok:(#[0-9A-Fa-f]{6})/.exec(l.slice(l.indexOf(sel)))?.[1]; assert.ok(ok, sel + ' sets --ok');
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(ok.slice(i, i + 2), 16)); assert.ok(b > g && b > r, `${sel} --ok ${ok} is blue`);
+  }
+});
