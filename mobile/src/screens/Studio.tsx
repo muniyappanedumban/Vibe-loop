@@ -341,7 +341,9 @@ export function NewPost({ navigation, route }: any) {
     } finally { release(); setBusy(false); setProg(null); }
   };
 
-  const footBtns = <>{rulesOn ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} /></Ev></>;
+  const wrapFoot = (btns: React.ReactNode) => swipeOn ? <View style={{ flex: 1, gap: S.sm }}>
+    <Segmented options={MODES.map(m => ({ key: m, label: m === 'post' ? lxDrop : m === 'story' ? lxBlink : lxThought }))} value={mode as any} onChange={k => setMode(k as any)} />
+    <View style={{ flexDirection: 'row', gap: S.sm }}>{btns}</View></View> : btns;
   return (
     <FooterHost>
       <Screen bottom={200} noTop>
@@ -568,9 +570,7 @@ export function NewPost({ navigation, route }: any) {
           <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-      </Screen><FixedFooter>{swipeOn ? <View style={{ flex: 1, gap: S.sm }}>
-        <Segmented options={MODES.map(m => ({ key: m, label: m === 'post' ? lxDrop : m === 'story' ? lxBlink : lxThought }))} value={mode as any} onChange={k => setMode(k as any)} />
-        <View style={{ flexDirection: 'row', gap: S.sm }}>{footBtns}</View></View> : footBtns}</FixedFooter>
+      </Screen><FixedFooter>{wrapFoot(<>{rulesOn ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} /></Ev></>)}</FixedFooter>
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}
     </FooterHost>
