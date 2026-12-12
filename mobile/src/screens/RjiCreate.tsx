@@ -5,7 +5,8 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Card, Btn, Field, Row, Section, Segmented, useToast } from '../components/UI';
-import { T } from '../theme/tokens';
+import { C, T } from '../theme/tokens';
+import { useSkyline } from '../theme/skylineHooks';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
 
@@ -16,6 +17,7 @@ type Tab = 'write' | 'video' | 'tools';
 const KINDS = ['caption', 'hashtags', 'title', 'script', 'description', 'promo', 'announcement'] as const;
 
 export function RjiCreate() {
+  const sky = useSkyline('glow'); const ink = sky?.c.ink ?? C.ink, soft = sky?.c.inkSoft ?? C.inkSoft;      // Skyline light / dark / glass text colours
   const f = useConfig(x => x.cfg.features as any); const social = f.rjiSocial === true, video = f.rjiVideo === true, editor = f.rjiEditor === true; const { toast, show } = useToast();
   const tabs = ([social && { key: 'write', label: $t('app.screens.RjiCreate.tab_write', 'Write') }, video && { key: 'video', label: $t('app.screens.RjiCreate.tab_video', 'Video plan') }, editor && { key: 'tools', label: $t('app.screens.RjiCreate.tab_tools', 'Editing tools') }].filter(Boolean)) as { key: Tab; label: string }[];
   const [tab, setTab] = useState<Tab>('write'); const cur = tabs.some(x => x.key === tab) ? tab : tabs[0]?.key;
@@ -23,7 +25,7 @@ export function RjiCreate() {
   const [draft, setDraft] = useState<Draft | null>(null); const [text, setText] = useState(''); const [plan, setPlan] = useState<Plan | null>(null); const [sec, setSec] = useState('30'); const [tools, setTools] = useState<Tool[] | null>(null);
   useEffect(() => { if (cur === 'tools' && !tools) call<{ items: Tool[] }>('GET', '/rji/studio/edits').then(r => setTools(r.items)).catch(() => setTools([])); }, [cur, tools]);
   const title = $t('app.screens.RjiCreate.title', 'Create with RJI AI');
-  if (!cur) return <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.RjiCreate.off', 'Create is not available right now.')}</Text></Screen>;
+  if (!cur) return <Screen><Header title={title} /><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.off', 'Create is not available right now.')}</Text></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.RjiCreate.not_done', 'Not done'));
   const run = (p: Promise<any>) => { setBusy(true); return p.catch(fail).finally(() => setBusy(false)); };
   const copy = (s: string) => Clipboard.setStringAsync(s).then(() => show($t('app.screens.RjiCreate.copied', 'Copied')));
@@ -44,18 +46,18 @@ export function RjiCreate() {
     </Card> : null}
     {cur === 'write' && draft ? <Section title={$t('app.screens.RjiCreate.draft', 'Your draft')}><Card>
       <Field value={text} onChangeText={setText} multiline maxLength={10000} />
-      <Text style={T.small}>{draft.source === 'rules' ? $t('app.screens.RjiCreate.by_rules', 'No model answered: built from your own words only.') : $t('app.screens.RjiCreate.by_model', 'Written by RJI AI. Edit it before you post.')}</Text>
+      <Text style={[T.small, { color: soft }]}>{draft.source === 'rules' ? $t('app.screens.RjiCreate.by_rules', 'No model answered: built from your own words only.') : $t('app.screens.RjiCreate.by_model', 'Written by RJI AI. Edit it before you post.')}</Text>
       <Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy', 'Copy')} onPress={() => copy(text)} />
       {draft.kind === 'caption' || draft.kind === 'promo' || draft.kind === 'announcement' ? <Btn small title={$t('app.screens.RjiCreate.post', 'Post this now')} disabled={busy || !text.trim()} onPress={post} /> : null}
     </Card></Section> : null}
     {cur === 'video' && plan ? <Section title={plan.title || $t('app.screens.RjiCreate.plan_title', 'Video plan')}>
-      <Card><Text style={T.body}>{plan.script}</Text><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_script', 'Copy script')} onPress={() => copy(plan.script)} /></Card>
+      <Card><Text style={[T.body, { color: ink }]}>{plan.script}</Text><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_script', 'Copy script')} onPress={() => copy(plan.script)} /></Card>
       <Card>{plan.storyboard.map((s, i) => <Row key={i} icon="link" title={`${i + 1}. ${s.show ?? ''}`} sub={`${s.sec ?? ''}s · ${s.say ?? ''}`} />)}</Card>
-      {plan.thumbnailTexts.length ? <Card><Text style={T.small}>{$t('app.screens.RjiCreate.thumbs', 'Thumbnail text ideas')}</Text>{plan.thumbnailTexts.map((x, i) => <Text key={i} style={T.body}>{x}</Text>)}</Card> : null}
-      <Card><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_srt', 'Copy subtitles (SRT)')} onPress={() => copy(plan.subtitlesSrt)} /><Text style={T.small}>{plan.note}</Text></Card>
+      {plan.thumbnailTexts.length ? <Card><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.thumbs', 'Thumbnail text ideas')}</Text>{plan.thumbnailTexts.map((x, i) => <Text key={i} style={[T.body, { color: ink }]}>{x}</Text>)}</Card> : null}
+      <Card><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_srt', 'Copy subtitles (SRT)')} onPress={() => copy(plan.subtitlesSrt)} /><Text style={[T.small, { color: soft }]}>{plan.note}</Text></Card>
     </Section> : null}
     {cur === 'tools' ? <Section title={$t('app.screens.RjiCreate.tools', 'Editing tools')}>
-      {tools === null ? <Text style={T.small}>{$t('app.screens.RjiCreate.loading', 'Loading')}</Text> : tools.length === 0 ? <Text style={T.small}>{$t('app.screens.RjiCreate.no_tools', 'No tools to show.')}</Text> :
+      {tools === null ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.loading', 'Loading')}</Text> : tools.length === 0 ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.no_tools', 'No tools to show.')}</Text> :
         <Card>{tools.map(x => <Row key={x.id} icon="link" title={`${x.name} · ${x.how}`} sub={x.ready && x.allowed ? x.where : !x.allowed ? `${$t('app.screens.RjiCreate.needs_plan', 'Needs plan')}: ${x.tier}` : `${$t('app.screens.RjiCreate.waiting', 'Not ready')}: ${x.why}`} />)}</Card>}
     </Section> : null}
     {toast}
