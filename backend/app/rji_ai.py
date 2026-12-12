@@ -53,6 +53,7 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
     "memory":        ("AI memory items",              "rjiMemory",      "low",    (50, 500, 5000, 50000, 500000)),
     "documents":     ("Document understanding",       "rjiChat",        "low",    (3, 30, 200, 1000, 10000)),
     "autoReply":     ("Automatic replies",            "rjiMessaging",   "medium", ("basic", "advanced", "advanced", "advanced", "advanced")),
+    "autoSend":      ("Replies sent without asking",  "rjiMessaging",   "medium", ("advanced", "advanced", "advanced", "advanced", "advanced")),   # the ADMIN's limit per plan: off = drafts only · basic = only in chats the person picked · advanced = wherever the person's own mode allows
     "autoPost":      ("Automatic posting",            "rjiSocial",      "medium", ("basic", "advanced", "advanced", "advanced", "advanced")),
     "comments":      ("Comment replies",              "rjiSocial",      "medium", ("basic", "advanced", "advanced", "advanced", "advanced")),
     "automations":   ("Automation rules",             "rjiAutomation",  "medium", (3, 15, 50, 200, 2000)),
@@ -176,7 +177,7 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class SettingsIn(BaseModel):
     switches: dict[str, bool] | None = None
-    approval: Literal["suggest", "approve", "auto"] | None = None
+    approval: Literal["suggest", "approve", "chat", "auto"] | None = None      # chat: by itself only in the 1:1 chats I picked (rji_auto autochat)
     lang: str | None = Field(default=None, max_length=10); voice: str | None = Field(default=None, max_length=40); model: str | None = Field(default=None, max_length=40)
     autoDetect: bool | None = None; saveVoiceTranscripts: bool | None = None; speechRate: float | None = Field(default=None, ge=0.5, le=2.0)
     elderMode: bool | None = None      # preview #6: bigger text + slower voice + double-confirm (the app reads this; RJI also slows the spoken voice)
