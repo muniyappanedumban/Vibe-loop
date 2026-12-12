@@ -60,7 +60,7 @@ def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Sessi
         from .rji_auto import parse_when
         now = M.now_ms(); found = []
         for line in [x.strip() for x in b.text.replace("\n", ". ").split(". ") if x.strip()][:40]:
-            if (at := parse_when(line, now)): found.append({"text": line[:200], "dueAt": at})
+            if (at := parse_when(line[:80], now)): found.append({"text": line[:200], "when": line[:80], "dueAt": at})     # "when" is what POST /rji/tasks takes
         r["found"] = found; r["foundBy"] = "time words in the text (no model)"
     return r
 

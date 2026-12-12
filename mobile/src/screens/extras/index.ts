@@ -196,8 +196,8 @@ Object.assign(ADDON_SCREENS, { GameConsole, GameGrid, GameGuess, GameMemory, Gam
 import { Saathi } from '../Saathi';
 Object.assign(ADDON_SCREENS, { Saathi });
 // RJI AI (owner GO 12 Dec): chat, settings, plans (features.rji + rjiChat, OFF)
-import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds } from '../RjiAi';
-Object.assign(ADDON_SCREENS, { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds });
+import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
+Object.assign(ADDON_SCREENS, { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 
 // R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
 import { ScreenProtection } from '../ScreenProtection';

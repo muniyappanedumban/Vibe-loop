@@ -14,6 +14,7 @@ import * as Speech from 'expo-speech';
 import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
 import { pickMedia } from '../lib/media';
+import * as Clipboard from 'expo-clipboard';
 import { AudioPlayer } from '../components/AudioPlayer';
 
 type Reply = { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null }[] };
@@ -117,6 +118,7 @@ export function RjiSettings({ navigation }: any) {
         <Row title={$t('app.screens.RjiSettings.support', 'Help by RJI AI')} sub={$t('app.screens.RjiSettings.supportsub', 'Ask by text or voice; a ticket to our team when RJI cannot answer')} onPress={() => navigation.navigate('RjiSupport')} />
         <Row title={$t('app.screens.RjiSettings.studio', 'RJI AI Studio')} sub={$t('app.screens.RjiSettings.studiosub', 'Avatar clips from your photo; your voice sample')} onPress={() => navigation.navigate('RjiStudio')} />
         <Row title={$t('app.screens.RjiSettings.shield', 'RJI Shield')} sub={$t('app.screens.RjiSettings.shieldsub', 'Scam warnings, caller check, "is this real?"')} onPress={() => navigation.navigate('RjiShield')} />
+        <Row title={$t('app.screens.RjiSettings.write', 'Writing help')} sub={$t('app.screens.RjiSettings.writesub', 'Summary, reply, polish, tone, reminders from text you paste')} onPress={() => navigation.navigate('RjiWrite')} />
         <Row title={$t('app.screens.RjiSettings.ads', 'Advertising assistant')} sub={$t('app.screens.RjiSettings.adssub', 'Draft campaigns, read verified ad numbers; free for life')} onPress={() => navigation.navigate('RjiAds')} />
         <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'VibeLoop messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} />
         <Row title="Plans and billing" sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
@@ -155,7 +157,7 @@ export function RjiPlans({ navigation }: any) {
 }
 
 // ---------------------------------------------------------------- phase 3: inbox, rules, tasks, integrations (R192)
-type InboxItem = { id: string; kind: 'dm' | 'comment'; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
+type InboxItem = { id: string; kind: 'dm' | 'comment'; convId?: string; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
 type Rule = { id: string; kind: 'dm' | 'comment'; mode: 'suggest' | 'approve' | 'auto'; when: 'always' | 'away' | 'keywords'; keywords: string[]; text: string; on: boolean };
 type Task = { id: string; action: string; trigger: string; dueAt: number; status: string; payload: { text?: string }; result?: string | null; error?: string | null };
 type Integration = { id: string; name: string; status: 'connected' | 'off' | 'unavailable'; features: string[]; permissions: string[]; error?: string | null; canDisconnect: boolean };
@@ -163,8 +165,8 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'A
 
 export function RjiInbox({ navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
-  const [items, setItems] = useState<InboxItem[] | null>(null); const [err, setErr] = useState<string | null>(null); const [edit, setEdit] = useState<Record<string, string>>({});
-  const load = () => call<{ items: InboxItem[] }>('GET', '/rji/inbox').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load'));
+  const [items, setItems] = useState<InboxItem[] | null>(null); const [err, setErr] = useState<string | null>(null); const [edit, setEdit] = useState<Record<string, string>>({}); const [autoIds, setAutoIds] = useState<string[]>([]);
+  const load = () => { call<{ convIds: string[] }>('GET', '/rji/autochat').then(r => setAutoIds(r.convIds)).catch(() => {}); return call<{ items: InboxItem[] }>('GET', '/rji/inbox').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title="RJI AI Inbox" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
   const act = (p: Promise<unknown>, done: string) => p.then(() => { show(done); load(); }).catch(e => setErr(e?.message ?? 'Not done'));
@@ -178,7 +180,10 @@ export function RjiInbox({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         <Btn small title={$t('app.screens.RjiInbox.send', 'Send')} style={{ flex: 1 }} onPress={() => act((edit[it.id] && edit[it.id] !== it.draft ? call('PUT', `/rji/inbox/${it.id}`, { draft: edit[it.id] }) : Promise.resolve()).then(() => call('POST', `/rji/inbox/${it.id}/send`)), 'Sent')} />
         <Btn small kind="ghost" title={$t('app.screens.RjiInbox.drop', 'Drop')} onPress={() => act(call('DELETE', `/rji/inbox/${it.id}`), 'Dropped')} />
-      </View></Card>)}
+      </View>
+      {it.kind === 'dm' && it.convId ? <ToggleRow label={$t('app.screens.RjiInbox.autochat', 'Send by itself in this chat (Auto rules only; still labelled RJI AI)')} value={autoIds.includes(it.convId)} onChange={v => act(call('PUT', `/rji/autochat/${it.convId}`, { on: v }), v ? 'Auto-send on for this chat' : 'Auto-send off for this chat')} /> : null}</Card>)}
+    {autoIds.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.autolist', 'CHATS WHERE RJI AI SENDS BY ITSELF')} · {autoIds.length}</Text>
+      {autoIds.map(id => <Row key={id} title={id} right={<Chip label={$t('app.screens.RjiInbox.autooff', 'Turn off')} color={k.accent} onPress={() => act(call('PUT', `/rji/autochat/${id}`, { on: false }), 'Auto-send off for this chat')} />} />)}</Card> : null}
   </Screen>{toast}</View>;
 }
 
@@ -270,15 +275,15 @@ export function RjiShield() {
 }
 
 
-type AgentAnswer = { handledBy: 'rji' | 'person'; kind: string; say: string; lang: string; team: { online: boolean }; ticket?: { code: string } | null; next?: SupportAnswer['next']; contacts?: any };
+type AgentAnswer = { handledBy: 'rji' | 'person'; kind: string; say: string; lang: string; heard?: string; speak?: Speak | null; team?: { online: boolean }; ticket?: { code: string } | null; next?: SupportAnswer['next']; contacts?: any };
 type SupportAnswer = { answer: string | null; say: string; label: string; lang: string; escalate?: boolean; source?: { slug: string; title: string }; more?: { slug: string; title: string }[]; next?: { ticket: boolean; category: string; subject: string }; contacts?: any; speak?: Speak | null; heard?: string };
 export function RjiSupport() {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiSupport === true); const k = useSky(); const { toast, show } = useToast();
   const [q, setQ] = useState(''); const [a, setA] = useState<SupportAnswer | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [details, setDetails] = useState(''); const [url, setUrl] = useState<string | null>(null);
   const superOn = useConfig(x => (x.cfg.features as any).rjiSuperAgent === true);
   const ask = (text: string, voiceUrl?: string) => { setBusy(true); setErr(null);
-    if (superOn && !voiceUrl) { call<AgentAnswer>('POST', '/rji/agent', { text }).then(r => setA({ answer: r.kind === 'ticket' ? null : r.say, say: r.say, lang: r.lang, contacts: r.contacts,
-      label: r.handledBy === 'person' ? (r.team.online ? 'RJI AI · our team is online' : 'RJI AI · our team is away, your case is queued') : 'RJI AI', next: r.ticket ? undefined : r.kind === 'ticket' ? r.next : undefined }))
+    if (superOn) { (voiceUrl ? call<AgentAnswer>('POST', '/rji/agent/voice', { url: voiceUrl }) : call<AgentAnswer>('POST', '/rji/agent', { text })).then(r => { if (r.heard) setQ(r.heard); if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 }); else if (r.speak?.engine === 'server' && r.speak.url) setUrl(r.speak.url); setA({ answer: r.kind === 'ticket' ? null : r.say, say: r.say, lang: r.lang, contacts: r.contacts,
+      label: r.handledBy === 'person' ? (r.team?.online ? 'RJI AI · our team is online' : 'RJI AI · our team is away, your case is queued') : 'RJI AI', next: r.ticket ? undefined : r.kind === 'ticket' ? r.next : undefined }); })
       .catch(e => setErr(e?.message ?? 'Not answered')).finally(() => setBusy(false)); return; }
     (voiceUrl ? call<SupportAnswer>('POST', '/rji/support/voice', { url: voiceUrl }) : call<SupportAnswer>('POST', '/rji/support/ask', { question: text, voice: true }))
       .then(r => { setA(r); if (r.heard) setQ(r.heard); if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 }); else if (r.speak?.engine === 'server' && r.speak.url) setUrl(r.speak.url); })
@@ -391,5 +396,30 @@ export function RjiAds({ navigation }: any) {
           <Btn small kind={confirmCid === c.id ? 'ink' : 'ghost'} title={confirmCid === c.id ? $t('app.screens.RjiAds.confirm', 'Confirm') : $t('app.screens.RjiAds.change', 'Change')} onPress={() => changeBudget(c)} /></View> : null}
       </Card>)}
     </> : null}
+  </Screen>{toast}</View>;
+}
+
+type Assist = { kind: string; available: boolean; text: string | null; items: string[]; note: string | null; found?: { text: string; when: string; dueAt: number }[] };
+const ASSIST_KINDS: [string, string][] = [['summary', 'Summary'], ['reply', 'Suggest a reply'], ['polish', 'Polish'], ['tone', 'Change tone'], ['reminders', 'Find reminders'], ['actions', 'Action items']];
+const ASSIST_TONES = ['friendly', 'formal', 'short', 'polite', 'confident'];
+
+export function RjiWrite() {
+  const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiAssist === true); const k = useSky(); const { toast, show } = useToast();
+  const [text, setText] = useState(''); const [kind, setKind] = useState('summary'); const [tone, setTone] = useState('friendly'); const [out, setOut] = useState<Assist | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  if (!on) return <Screen><Header title="Writing help" /><Text style={T.small}>{$t('app.screens.RjiWrite.off', 'Writing help by RJI AI is not available right now.')}</Text></Screen>;
+  const go = () => { setBusy(true); setErr(null); setOut(null);
+    call<Assist>('POST', '/rji/assist', { kind, text: text.trim(), ...(kind === 'tone' ? { tone } : {}) }).then(setOut).catch(e => setErr(e?.message ?? 'Not done')).finally(() => setBusy(false)); };
+  const remind = (f: { text: string; when: string; dueAt: number }) => call('POST', '/rji/tasks', { action: 'remind', when: f.when, text: f.text, trigger: 'at' }).then(() => show('Reminder set')).catch(e => setErr(e?.message ?? 'Not set'));
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Writing help" sub={$t('app.screens.RjiWrite.sub', 'Paste text; RJI AI works only on what you paste and keeps none of it. Free for life.')} />
+    <Card><Field placeholder={$t('app.screens.RjiWrite.ph', 'Paste or type the text')} value={text} onChangeText={setText} multiline />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{ASSIST_KINDS.map(([id, lbl]) => <Chip key={id} label={lbl} active={kind === id} color={k.accent} onPress={() => setKind(id)} />)}</View>
+      {kind === 'tone' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{ASSIST_TONES.map(x => <Chip key={x} label={x} active={tone === x} color={k.accent} onPress={() => setTone(x)} />)}</View> : null}
+      <Btn small title={busy ? '…' : $t('app.screens.RjiWrite.go', 'Go')} disabled={busy || text.trim().length < 2} style={{ marginTop: 8 }} onPress={go} /></Card>
+    {out ? <Card><Text style={[T.tiny, { color: k.soft }]}>RJI AI</Text>
+      {out.available && out.text ? <><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{out.text}</Text>
+        <Btn small kind="ghost" title={$t('app.screens.RjiWrite.copy', 'Copy')} style={{ marginTop: 8 }} onPress={() => Clipboard.setStringAsync(out.text ?? '').then(() => show('Copied'))} /></> : <Text style={[T.small, { color: k.ink, marginTop: 4 }]}>{out.note}</Text>}
+      {(out.found ?? []).map((f, i) => <Row key={i} title={f.text} sub={when(f.dueAt)} right={<Chip label={$t('app.screens.RjiWrite.remind', 'Remind me')} color={k.accent} onPress={() => remind(f)} />} />)}</Card> : null}
+    {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
   </Screen>{toast}</View>;
 }

@@ -7,7 +7,7 @@ People and RJI work the same desk. Nothing new is invented here: the answer is r
   3. a topic with an admin playbook → that saved reply, word for word;   4. otherwise RJI's help-page answer.
 When no answer is found: a ticket. The reply says honestly whether the team is in its hours now ("online") or the case waits in the queue.
 Payments and account deletion are never done here; they keep their own confirmations.
-  POST /rji/agent {text, lang?, module?}   ·   admin GET/PUT /admin/rji/agent {humanOnly, playbooks, tone, langs, autoQueue}
+  POST /rji/agent {text, lang?, module?}   ·   POST /rji/agent/voice {url, module?}   ·   admin GET/PUT /admin/rji/agent {humanOnly, playbooks, tone, langs, autoQueue}
 Two layers of on/off: the admin's switches (rji, rjiSupport, rjiSuperAgent; place and plan rules apply through feature()/gate()) and the person's own
 (the "support" switch for the whole thing, "accountChecks" for part 2). A person's OFF wins."""
 import logging
@@ -56,14 +56,13 @@ def _queue(db: Session, req: Request, u: M.User, module: str | None, cat: str, q
 class AgentIn(BaseModel):
     text: str = Field(min_length=2, max_length=500); lang: str | None = Field(default=None, max_length=10); module: Literal["glow", "hush"] | None = None
 
-@router.post("/rji/agent")
-def agent(b: AgentIn, req: Request, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+def _route(db: Session, req: Request, u: M.User, q: str, lang: str | None, module: str | None, heard: str | None = None) -> dict:
     if feature(db, u, "rjiSuperAgent") is not True: raise HTTPException(404, "Not available")
     from .rji_ai import settings_of
-    q = b.text.strip(); cfg = config(db); cat = _category(q); s = settings_of(db, u)
-    lang_asked = b.lang if (not cfg["langs"] or b.lang in cfg["langs"]) else "en"
-    base = _ask(db, u, q, lang_asked, b.module, False)            # gate "support": admin switch, plan, the person's own switch, the limit
-    if cfg["langs"] and base["lang"] not in cfg["langs"]: base = _ask(db, u, q, "en", b.module, False)
+    cfg = config(db); cat = _category(q); s = settings_of(db, u)
+    lang_asked = lang if (not cfg["langs"] or lang in cfg["langs"]) else "en"
+    base = _ask(db, u, q, lang_asked, module, False, heard)       # gate "support": admin switch, plan, the person's own switch, the limit
+    if cfg["langs"] and base["lang"] not in cfg["langs"]: base = _ask(db, u, q, "en", module, False)
     team = _team(db, u, base["lang"]); out = {"category": cat, "lang": base["lang"], "team": team, "tier": base["tier"], "tone": cfg["tone"]}
     mine = any(w in q.lower() for w in ACCOUNT_WORDS)             # "what is my plan": a read of the asker's own records, not a payment case
     human = base["escalate"] or (cat in cfg["humanOnly"] and not mine)
@@ -82,13 +81,35 @@ def agent(b: AgentIn, req: Request, u: M.User = Depends(write_limit("assistant")
                 if r and r.get("text"): say, toned = r["text"], True
             except Exception: pass
         return {**out, "handledBy": "rji", "kind": "answer", "say": say, "toned": toned, "article": base.get("article"), "translated": base.get("translated")}
-    t = _queue(db, req, u, b.module, cat, q) if cfg["autoQueue"] else None
+    t = _queue(db, req, u, module, cat, q) if cfg["autoQueue"] else None
     if t: audit(db, u.handle, "rji.agent.queue", f"{t['code']} {cat}"); db.commit()
     wait = "The team is in its hours now and will answer in the app." if team["online"] else "The team is away now; your case waits in the queue and they answer when they are back."
     say = (f"This needs a person from our team. I opened ticket {t['code']} for you. {wait}" if t else
            "This needs a person from our team. I could not open the ticket myself; please send it from Help.")
     if not human and not team["online"] and base.get("say") and base.get("answer"): say = f"{base['say']} {say}"
     return {**out, "handledBy": "person", "kind": "ticket", "ticket": t, "say": say, "next": base.get("next"), "contacts": base.get("contacts")}
+
+@router.post("/rji/agent")
+def agent(b: AgentIn, req: Request, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    return _route(db, req, u, b.text.strip(), b.lang, b.module)
+
+class VoiceIn(BaseModel): url: str = Field(max_length=300); module: Literal["glow", "hush"] | None = None
+
+@router.post("/rji/agent/voice")
+def agent_voice(b: VoiceIn, req: Request, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
+    """The same desk by voice: the clip becomes text (speech.clip_to_text), is routed like a typed question, and the answer is read back
+    when the person's voice replies are on. Needs the person's microphone switch."""
+    if feature(db, u, "rjiSuperAgent") is not True: raise HTTPException(404, "Not available")
+    from .rji_ai import settings_of
+    from .rji_voice import config as vcfg, speech_for
+    from .speech import clip_to_text
+    s = settings_of(db, u)
+    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RJI AI settings")
+    text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
+    if not text: return {"heard": "", "handledBy": "rji", "kind": "answer", "say": "I did not catch that. Please try again or type."}
+    out = _route(db, req, u, text[:500], None, b.module, heard)
+    if s["switches"].get("voiceReplies", True): out["speak"] = speech_for(db, u, out["say"][:1500], out["lang"], min(float(s.get("speechRate") or 1.0), 0.85) if s.get("elderMode") else float(s.get("speechRate") or 1.0))
+    return {"heard": text[:500], **out}
 
 class CfgIn(BaseModel):
     humanOnly: list[Literal[CATS]] | None = Field(default=None, max_length=len(CATS))  # type: ignore[valid-type]

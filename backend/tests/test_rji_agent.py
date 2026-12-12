@@ -56,3 +56,15 @@ def test_playbook_goes_out_word_for_word_and_admin_input_is_checked(client, riya
     j = _ask(client, riya, "my otp is not coming at login").json()
     assert j["handledBy"] == "rji" and j["kind"] == "playbook" and j["say"] == "Tap Forgot password on the sign-in screen."
     assert client.put("/admin/rji/agent", headers=riya, json={"tone": "short"}).status_code in (401, 403)
+
+
+def test_voice_goes_through_the_same_desk(client, riya, on, monkeypatch):
+    from app import speech
+    on(); monkeypatch.setattr(speech, "clip_to_text", lambda db, u, url, lang, max_sec: ("what is my plan", "en"))
+    client.put("/rji/settings", headers=riya, json={"switches": {"microphone": False}})
+    assert client.post("/rji/agent/voice", headers=riya, json={"url": "/media/a.m4a"}).status_code == 403           # the person's microphone OFF wins
+    client.put("/rji/settings", headers=riya, json={"switches": {"microphone": True}})
+    r = client.post("/rji/agent/voice", headers=riya, json={"url": "/media/a.m4a"}); assert r.status_code == 200, r.text; j = r.json()
+    assert j["heard"] == "what is my plan" and j["kind"] == "account" and j["handledBy"] == "rji" and "speak" in j
+    monkeypatch.setattr(speech, "clip_to_text", lambda db, u, url, lang, max_sec: ("", None))
+    assert "did not catch" in client.post("/rji/agent/voice", headers=riya, json={"url": "/media/a.m4a"}).json()["say"]
