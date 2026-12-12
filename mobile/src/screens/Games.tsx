@@ -12,7 +12,7 @@ import { GAMES, gamesOn, gridPlay, gridWinner, hunch, memoryDeck, isPair, QUIZ, 
 import { Mo } from '../lib/motionKit';
 
 const useOn = () => useConfig(x => gamesOn(x.cfg.features));
-const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><Text style={T.small}>{$t("app.screens.Games.games_are_turned_off", "Games are turned off.")}</Text></Screen>;
+const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><Card><Text style={T.body}>{$t("app.screens.Games.games_are_turned_off", "Games are turned off.")}</Text></Card></Screen>;
 const cell = { width: 84, height: 84, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const };
 
 export function GameConsole({ navigation }: any) {

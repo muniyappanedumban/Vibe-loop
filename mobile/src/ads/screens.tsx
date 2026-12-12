@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Card, Header, Screen, Tag } from '../components/UI';
 import { useSkyline } from '../theme/skylineHooks';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SkylinePills } from '../components/SkylinePills';
 import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
@@ -29,16 +30,16 @@ function useLoad<T>(fn: () => Promise<T>) {
 // filter pills, the wallet as the hero. Switch OFF (sky null): the screens below are unchanged.
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 function Kpi({ sky, label, value, sub }: { sky: Sky; label: string; value: string; sub?: string }) {
-  return <View style={{ flexBasis: '47%', flexGrow: 1, minWidth: 140, backgroundColor: sky.c.surface, borderRadius: sky.radius.card, borderWidth: 1, borderColor: sky.c.line, padding: sky.space.l, gap: 2 }}>
+  return <View style={{ flexBasis: '47%', flexGrow: 1, minWidth: 140, alignSelf: 'stretch', backgroundColor: sky.c.surface, borderRadius: sky.radius.card, borderWidth: 1, borderColor: sky.c.line, padding: sky.space.l, gap: 2 }}>
     <Text style={[sky.type.small, { color: sky.c.inkSoft }]} numberOfLines={1}>{label}</Text>
     <Text style={[sky.type.title, { color: sky.c.ink }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]} numberOfLines={2}>{sub}</Text> : null}</View>;
 }
 function Hero({ sky, label, value, sub }: { sky: Sky; label: string; value: string; sub?: string }) {
-  return <View style={{ backgroundColor: sky.c.accent, borderRadius: sky.radius.card, padding: sky.space.l, gap: 2, marginBottom: sky.space.md }}>
+  return <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.card, padding: sky.space.l, gap: 2, marginBottom: sky.space.md }}>
     <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{label}</Text>
     <Text style={[sky.type.title, { color: sky.c.onAccent, fontSize: 30 }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-    {sub ? <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{sub}</Text> : null}</View>;
+    {sub ? <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{sub}</Text> : null}</LinearGradient>;
 }
 function SpendBar({ sky, spent, budget }: { sky: Sky; spent: number; budget: number }) {
   const f = budget > 0 ? Math.min(1, Math.max(0, spent / budget)) : 0;
@@ -65,9 +66,9 @@ export function DashboardScreen() {
       {campaigns.err ? <Notice text={campaigns.err} /> : null}
       {s ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sky.space.md }}>
         <Kpi sky={sky} label="Running" value={String(s.active)} sub={`of ${s.total} campaigns`} />
-        <Kpi sky={sky} label="Needs a look" value={String(s.needsAttention)} sub="waiting for review or changes" />
+        <Kpi sky={sky} label="Needs a look" value={String(s.needsAttention)} sub="in review or to change" />
         <Kpi sky={sky} label="Spent" value={rupees(s.spent)} sub={`${rupees(s.remaining)} left in budgets`} />
-        <Kpi sky={sky} label="Turned down" value={String(s.rejected)} sub="see the note on each" />
+        <Kpi sky={sky} label="Turned down" value={String(s.rejected)} sub="see each note" />
       </View> : null}
     </Screen>
   );
