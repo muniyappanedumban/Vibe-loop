@@ -142,6 +142,21 @@ from fastapi import Depends as _Dep  # noqa: E402
 from .review_account import guard as _review_guard  # noqa: E402  what Google's review account may change
 from .stepup import admin_delete_guard as _del_guard  # noqa: E402  EM-02-032 step-up before any admin permanent delete
 app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_review_guard), _Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
+# Startup depth: FastAPI wraps the app's lifespan once more for every include_router, so 400+ routers nested ~830 frames and startup work
+# overflowed Python's recursion limit (RecursionError in mapper setup). A router with no lifespan and no handlers adds nothing: keep the root one.
+from fastapi.routing import _DefaultLifespan as _NoLifespan  # noqa: E402
+_root_lifespan, _plain_include = app.router.lifespan_context, app.include_router
+def _no_lifespan(router) -> bool:
+    """True when the router (and every router it includes) has no lifespan and no startup or shutdown handlers."""
+    if router.on_startup or router.on_shutdown: return False
+    lc = router.lifespan_context
+    if isinstance(lc, _NoLifespan): return True
+    subs = [r.original_router for r in router.routes if hasattr(r, "original_router")]
+    return getattr(lc, "__name__", "") == "merged_lifespan" and bool(subs) and all(_no_lifespan(x) for x in subs)
+def _include_router(router, *a, **k):
+    _plain_include(router, *a, **k)
+    if _no_lifespan(router): app.router.lifespan_context = _root_lifespan
+app.include_router = _include_router
 
 from sqlalchemy.exc import TimeoutError as _PoolTimeout  # noqa: E402
 @app.exception_handler(_PoolTimeout)
