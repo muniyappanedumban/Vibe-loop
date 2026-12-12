@@ -1,5 +1,6 @@
 // Hush privacy checkup (EM-12-059 / Vibe Shield): one pass through the settings that matter, each with its current value
 // and a one-tap fix. Reads and writes only the existing APIs (/me/hush-settings, /me/2fa, /me/sessions, /me/blocked).
+import { ChatIcon } from '../ChatIcon';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { inTurn, saver } from '../../lib/saver';
@@ -36,7 +37,7 @@ export function PrivacyCheckup({ navigation }: any) {
   const step = (n: number, title: string, good: boolean, body: React.ReactNode) => (
     <CCard key={title} style={{ marginBottom: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <Text style={[ct.tiny, { color: good ? CC.teal : CC.coral }]}>{good ? '✓ LOOKS GOOD' : '• WORTH A LOOK'}</Text><Text style={ct.tiny}>{$t("app.chat.screens.PrivacyCheckup.step", "STEP")} {n}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{good ? <ChatIcon name="check" size={12} color={CC.teal} /> : null}<Text style={[ct.tiny, { color: good ? CC.teal : CC.coral }]}>{good ? 'LOOKS GOOD' : 'WORTH A LOOK'}</Text></View><Text style={ct.tiny}>{$t("app.chat.screens.PrivacyCheckup.step", "STEP")} {n}</Text>
       </View>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{title}</Text>{body}
     </CCard>);
@@ -45,7 +46,7 @@ export function PrivacyCheckup({ navigation }: any) {
       <CHeader title={$t("app.chat.screens.PrivacyCheckup.privacy_safety_checkup", "Privacy & safety checkup")} sub={`Score ${shield.score}/100 · Glow and Hush`} />
       {[...shield.items].sort((a, b) => ({ risk: 0, warn: 1, ok: 2 }[a.status] - { risk: 0, warn: 1, ok: 2 }[b.status])).filter(i => !i.dismissed || i.status === 'risk').map(i => (
         <CCard key={i.id} style={{ marginBottom: 10 }}>
-          <Text style={[ct.tiny, { color: i.status === 'ok' ? CC.teal : CC.coral }]}>{i.status === 'ok' ? '✓ LOOKS GOOD' : i.status === 'warn' ? '• WORTH A LOOK' : '! FIX THIS'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{i.status === 'ok' ? <ChatIcon name="check" size={12} color={CC.teal} /> : null}<Text style={[ct.tiny, { color: i.status === 'ok' ? CC.teal : CC.coral }]}>{i.status === 'ok' ? 'LOOKS GOOD' : i.status === 'warn' ? 'WORTH A LOOK' : 'FIX THIS'}</Text></View>
           <Text style={[ct.h3, { marginVertical: 4 }]}>{i.title}</Text>
           <Text style={ct.small}>{i.why}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>

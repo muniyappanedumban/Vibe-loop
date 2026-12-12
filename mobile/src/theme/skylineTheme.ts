@@ -6,6 +6,7 @@ import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { skyColors } from './skyline';
 import type { Theme, ModTheme } from './applyTheme';
+import { BUBBLE_THEMES } from '../chat/theme';
 
 const KEY = 'vl.skyline';
 
@@ -41,7 +42,9 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
   const lg = skyColors('glow', 'light').gradient; skyGrad = [lg[0], lg[1]];      // white text sits on heroes: the light gradient keeps 4.5:1 in dark mode too
   if ('money' in CC) CC.money = h.accent;
   if ('moneySoft' in CC) CC.moneySoft = h.surface2;
-  if ('sunSoft' in CC) CC.sunSoft = h.surface2;      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
+  if ('sunSoft' in CC) CC.sunSoft = h.surface2;
+  // Hush bubble/wallpaper gradients: 'night' and 'lime' were sea-green; 'lime' takes the Hush brand pair, 'night' a deep indigo.
+  BUBBLE_THEMES.lime = [h.gradient[0], h.gradient[1]]; { const n = skyColors('hush', 'dark'); BUBBLE_THEMES.night = [n.bg, n.surface2]; } BUBBLE_THEMES.aqua = [h.gradient[0], h.gradient[1]];      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
 }
 
 /** Nothing saved yet (a new install, a new browser): assume the server's own default, which is ON since 12 Dec (owner). So a new
