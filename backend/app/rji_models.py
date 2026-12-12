@@ -7,6 +7,7 @@ Nothing here is cached across people; what is sent out is scrubbed as claude_ai.
   GET/PUT /admin/rji/models        serverUrl, serverModel, serverOn, externalOn, timeoutSec, byTier (config perm, audited)
   GET     /admin/rji/models/health  pings the server model and lists what it has"""
 import logging, os
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -14,13 +15,24 @@ from . import models as M
 from .db import get_db
 from .kvutil import kv_lock
 from .perms import perm
-from .security import audit
+from .security import audit, current_user
 
 router = APIRouter(tags=["rji-ai"])
 log = logging.getLogger("vibeloop.rji")
 NS = "rji"
 DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"), "serverModel": "qwen2.5:1.5b-instruct", "serverOn": True, "externalOn": False,
-            "externalModel": "", "timeoutSec": 20, "maxTokens": 400, "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
+            "externalModel": "", "serverDevice": "cpu", "hfAccount": "", "timeoutSec": 20, "maxTokens": 400,
+            "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
+# Owner decision 7 (12 Dec): the admin picks the free on-device model and where it runs; the Hugging Face account that pulls models is the owner's.
+# Every model here is open-weight and free to run locally (Ollama); no outside AI spend. Sizes are honest, for the model-transparency screen.
+MODELS = {
+    "qwen2.5:1.5b-instruct": {"size": "1.0 GB", "ram": "~2.5 GB", "offline": True, "note": "Default free model — fast, multilingual, runs on most phones and small servers."},
+    "qwen2.5:3b-instruct":   {"size": "1.9 GB", "ram": "~4 GB",   "offline": True, "note": "Sharper replies; a bit more RAM."},
+    "llama3.2:1b":           {"size": "1.3 GB", "ram": "~2.5 GB", "offline": True, "note": "Very light; good for low-end phones."},
+    "llama3.2:3b":           {"size": "2.0 GB", "ram": "~4 GB",   "offline": True, "note": "Balanced quality and size."},
+    "gemma2:2b":             {"size": "1.6 GB", "ram": "~3 GB",   "offline": True, "note": "Strong small model."},
+}
+DEVICES = ("cpu", "gpu", "phone")
 SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Answer in the language the person writes in "
           "(Tamil, Hindi, Hinglish and Tanglish are fine), in 1-4 short sentences. You never send, publish, pay or change anything yourself: "
           "when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
@@ -78,10 +90,13 @@ STAFF = perm("config")
 class ModelsIn(BaseModel):
     serverUrl: str | None = Field(default=None, max_length=200, pattern=r"^https?://"); serverModel: str | None = Field(default=None, max_length=80)
     serverOn: bool | None = None; externalOn: bool | None = None; externalModel: str | None = Field(default=None, max_length=80)
+    serverDevice: Literal["cpu", "gpu", "phone"] | None = None; hfAccount: str | None = Field(default=None, max_length=120)
     timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
 
 @router.get("/admin/rji/models")
-def get_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return config(db)
+def get_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return {**config(db), "catalogue": MODELS, "devices": list(DEVICES),
+            "note": "Free on-device models (open-weight, no cost). The advanced cloud model is optional, OFF by default, and billed only through a paid plan. The Hugging Face account that downloads models is the owner's; its token lives on the server, never in the app or repo."}
 
 @router.put("/admin/rji/models")
 def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -106,3 +121,26 @@ def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
         out["external"] = {"on": cfg["externalOn"], "configured": bool(claude_ai.config(db))}
     except Exception: out["external"] = {"on": cfg["externalOn"], "configured": False}
     return out
+
+
+@router.get("/rji/model")
+def my_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person's model transparency screen (preview #8): the free on-device model, honest size/RAM/offline,
+    and the optional advanced model's fee — which is simply the admin-set plan price. Free is always included."""
+    from .rji_ai import entitlements, on_for, value_for
+    from .rji_plans import TIERS, plans, tier_of
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    cfg = config(db); meta = MODELS.get(cfg["serverModel"], {})
+    ent = entitlements(db).get("externalModels", {}); p = plans(db)
+    unlock = next(((t, p[t].get("month") or 0) for t in TIERS if t not in ("free", "enterprise")
+                   and ent.get(t, "off") != "off" and p[t].get("on") and (p[t].get("month") or 0) > 0), None)
+    mine_adv = value_for(db, u, "externalModels")[1]
+    return {
+        "free": {"model": cfg["serverModel"], "device": cfg["serverDevice"], "size": meta.get("size"),
+                 "ram": meta.get("ram"), "offline": meta.get("offline", True), "active": bool(cfg["serverOn"]),
+                 "cost": "Free forever — runs on your device, no card"},
+        "advanced": {"adminEnabled": bool(cfg["externalOn"]), "availableToYou": bool(cfg["externalOn"]) and mine_adv != "off",
+                     "yourTier": tier_of(db, u), "unlockTier": unlock[0] if unlock else None,
+                     "feeMonthPaise": unlock[1] if unlock else None,
+                     "note": "The on-device model is always included at no cost. The advanced cloud model is optional, needs a paid plan, and nothing is ever charged without your consent."},
+    }
