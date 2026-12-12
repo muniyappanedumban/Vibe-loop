@@ -36,3 +36,10 @@ test('Skyline switch: in dark and glass the knob of an ON switch is the dark on-
   const body = s.slice(s.indexOf('export function Toggle('), s.indexOf('export function ToggleRow('));
   assert.match(body, /backgroundColor: value && sky\.mode !== 'light' \? sky\.c\.onAccent : '#fff'/);
 });
+
+test('an error in a list is the Skyline danger colour (readable in dark and glass), and Settings in glass keeps the glass ground', () => {
+  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
+  assert.equal(ui.split('color: sky ? sky.c.danger : C.danger').length, 3);
+  const vc = readFileSync(new URL('../src/screens/VibeControl.tsx', import.meta.url), 'utf8');
+  assert.ok(vc.includes('background={sky.glass ? undefined : '));
+});
