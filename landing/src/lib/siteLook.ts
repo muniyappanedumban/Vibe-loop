@@ -14,7 +14,7 @@ const SECTION_PAGES = ['contact', 'login', 'signup'];
 export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
 export type LookLink = { text: string; link: string };
 export type FeatureText = { tagline: string; summary: string };
-export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[] };
+export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
@@ -25,7 +25,8 @@ const links = (v: unknown, max: number): LookLink[] => (Array.isArray(v) ? v : [
 export function readLook(answer: unknown, site: string, now: number): SiteLook | null {
   const p = Array.isArray(answer) ? answer.find(x => x?.key === site) : null;
   const off = (Array.isArray(p?.off) ? p.off : []).filter((x: unknown): x is string => typeof x === 'string' && SECTIONS.includes(x));
-  const l = p?.look && typeof p.look === 'object' ? p.look : off.length ? {} : null;
+  const sky = p?.skyline === true;
+  const l = p?.look && typeof p.look === 'object' ? p.look : off.length || sky ? {} : null;
   if (!l) return null;
   const text = words(l.banner?.text, 160); const until = l.banner?.until;
   return { banner: text && !(typeof until === 'number' && until > 0 && until <= now) ? { text, link: safeLink(l.banner?.link) } : null, header: links(l.header, 4), footer: links(l.footer, 8),
@@ -33,7 +34,7 @@ export function readLook(answer: unknown, site: string, now: number): SiteLook |
     hidePages: (Array.isArray(l.hidePages) ? l.hidePages : []).filter((x: unknown): x is string => typeof x === 'string' && HIDEABLE.includes(x)),
     ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
     ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
-    ...(Array.isArray(l.hideFeatures) ? { hideFeatures: l.hideFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}), off };
+    ...(Array.isArray(l.hideFeatures) ? { hideFeatures: l.hideFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}), off, ...(sky ? { skyline: true } : {}) };
 }
 
 let pending: Promise<SiteLook | null> | null = null;
@@ -41,9 +42,14 @@ function load(): Promise<SiteLook | null> {
   if (!config.apiBaseUrl) return Promise.resolve(null);
   return pending ??= fetch(`${config.apiBaseUrl}/web-properties`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => readLook(j, 'landing', Date.now())).catch(() => null);
 }
+/** R190: <html data-skyline> while the admin has the website's Skyline design on; removed otherwise (tokens.css reads it). */
+export function applySkyline(look: SiteLook | null, root: { dataset: Record<string, string | undefined> } | undefined = typeof document === 'undefined' ? undefined : document.documentElement): void {
+  if (!root) return;
+  if (look?.skyline) root.dataset.skyline = 'on'; else delete root.dataset.skyline;
+}
 export function useSiteLook(): SiteLook | null {
   const [look, setLook] = useState<SiteLook | null>(null);
-  useEffect(() => { let live = true; load().then(l => { if (live) setLook(l); }); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; load().then(l => { if (live) { applySkyline(l); setLook(l); } }); return () => { live = false; }; }, []);
   return look;
 }
 

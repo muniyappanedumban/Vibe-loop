@@ -25,3 +25,21 @@ def test_switched_off_parts_are_named(client, monkeypatch):
     got = {p["key"]: p for p in client.get("/web-properties").json()}
     assert got["landing"]["off"] == ["contact", "signup"] and "off" not in got["web"]
     cache.clear()
+
+
+def test_landing_skyline_is_off_by_default_and_needs_both_switches(client, monkeypatch):
+    """R190: the website wears Skyline only while skyline AND landingSkyline are ON; default OFF, registered with its dependency."""
+    from app.db import SessionLocal
+    from app import feature_registry as FR
+    assert BASE["features"]["landingSkyline"] is False and FR.META["landingSkyline"][3] == ["skyline"]
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    monkeypatch.setattr(W, "state", lambda db: {"landing": {"key": "landing", "label": "Website", "url": "https://vibeloop.example", "enabled": True},
+                                               "web": {"key": "web", "label": "Web app", "url": "https://app.vibeloop.example", "enabled": True}})
+    monkeypatch.setitem(BASE["features"], "skyline", True)
+    assert all("skyline" not in p for p in client.get("/web-properties").json())
+    monkeypatch.setitem(BASE["features"], "landingSkyline", True); cache.clear()
+    got = {p["key"]: p for p in client.get("/web-properties").json()}
+    assert got["landing"]["skyline"] is True and "skyline" not in got["web"]
+    monkeypatch.setitem(BASE["features"], "skyline", False); cache.clear()
+    with SessionLocal() as db: assert W.landing_skyline(db) is False
+    cache.clear()

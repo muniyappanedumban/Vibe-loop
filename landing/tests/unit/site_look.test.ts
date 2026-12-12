@@ -36,3 +36,11 @@ test('parts switched off on the Switch Desk: contact, login and signup are hidde
   EQ(sectionOff(l, 'faq'), true); EQ(sectionOff(l, 'tour'), false); EQ(sectionOff(null, 'faq'), false);
   EQ(readLook([{ key: 'landing' }], 'landing', 1), null);      // nothing set and nothing off: the site as built
 });
+
+test('R190: the website wears Skyline only when the server says so', async () => {
+  const { applySkyline } = await import('../../src/lib/siteLook');
+  const on = readLook([{ key: 'landing', skyline: true }], 'landing', 1)!; const off = readLook([{ key: 'landing', look: {} }], 'landing', 1)!;
+  expect(on.skyline).toBe(true); expect(off.skyline).toBeUndefined(); expect(readLook([{ key: 'web', skyline: true }], 'landing', 1)).toBeNull();
+  const root = { dataset: {} as Record<string, string | undefined> };
+  applySkyline(on, root); expect(root.dataset.skyline).toBe('on'); applySkyline(off, root); expect('skyline' in root.dataset).toBe(false); applySkyline(null, root);
+});

@@ -3622,6 +3622,12 @@
     "category": "core",
     "place": "Website"
   },
+  "landingSkyline": {
+    "name": "Website in Skyline design",
+    "purpose": "The public website in the Skyline colours, type and shapes (needs Skyline on); shows within a minute",
+    "category": "core",
+    "place": "Website"
+  },
   "landingOtherApps": {
     "name": "Website other apps",
     "purpose": "The Nxa Ride cards and footer column; shows within a minute",
