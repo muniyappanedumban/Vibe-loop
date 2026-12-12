@@ -3,6 +3,7 @@
    limits.shortVideoMaxSec). What you take goes back to Make (route param `captured`), into the same media tray as the Gallery.
    The looks carousel is tab vibeloop5's ONE filter catalog (features.filterCatalog): drawn live with LensOverlay, the pick goes back as `lens`.
    Reduce Motion: no animation here. Needs a development build (expo-camera). */
+import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -90,7 +91,7 @@ export function MakeCamera({ navigation }: any) {
       {!recording ? <LooksCarousel kind={mode} value={look} onPick={setLook} /> : null}
       <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={recording ? $t("app.screens.MakeCamera.stop", "Stop recording") : mode === 'photo' ? $t("app.screens.MakeCamera.take", "Take photo") : $t("app.screens.MakeCamera.record", "Record video")}
         style={{ width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: recording ? 28 : 60, height: recording ? 28 : 60, borderRadius: recording ? 6 : 30, backgroundColor: mode === 'video' ? '#E5484D' : '#fff' }} />
+        <Ev motionKey="glow.camera_shutter" kind="pop" trigger={recording}><View style={{ width: recording ? 28 : 60, height: recording ? 28 : 60, borderRadius: recording ? 6 : 30, backgroundColor: mode === 'video' ? '#E5484D' : '#fff' }} /></Ev>
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Chip label={$t("app.screens.MakeCamera.photo", "Photo")} active={mode === 'photo'} onPress={() => !recording && setMode('photo')} />

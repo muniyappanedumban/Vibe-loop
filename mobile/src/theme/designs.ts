@@ -34,7 +34,7 @@ export async function setDesign(n: DesignName | 'current', restart = true) { if 
 function reload() {
   const { Platform, DevSettings } = require('react-native');
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
-  (async () => { try { await require('expo-updates').reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } })();
+  (async () => { try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { await require('expo-updates').reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } })();
 }
 
 /** Safe fallback (owner, 8 Dec): when a screen crashes while a design is on, the next start uses the default look (today's). */

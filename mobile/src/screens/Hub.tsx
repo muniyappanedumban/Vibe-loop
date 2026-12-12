@@ -1,5 +1,6 @@
 import { SkylineButton } from '../components/SkylineButtons';
 import { SkyGlyph, SkyStars } from '../components/SkyGlyph';
+import { CreatorCards } from '../components/CreatorCards';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
 import { FeeLine } from '../components/FeeLine';
@@ -296,6 +297,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {online() && !srv?.locked ? <JoinTiers creatorId={id} show={show} /> : null}
       {online() && !srv?.locked ? <Support creatorId={id} name={shown.name} show={show} /> : null}
       {online() && !srv?.locked ? <CreatorShelf creatorId={id} show={show} navigation={navigation} /> : null}
+      <CreatorCards handle={c?.handle} navigation={navigation} />
       {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches" index={1} title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}><SkyStars n={x.rating} /> · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>{$t("app.screens.Hub.vouch_for", "VOUCH FOR")} {c.name.split(' ')[0].toUpperCase()}</Text>

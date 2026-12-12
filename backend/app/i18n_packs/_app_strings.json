@@ -7419,5 +7419,13 @@
   "app.components.CreatorBridge.add": "Add creators by @ID (up to 5)",
   "app.components.CreatorBridge.ask": "Ask them",
   "app.components.CreatorBridge.clear": "Remove everyone",
-  "app.screens.Studio.preview": "Preview"
+  "app.screens.Studio.preview": "Preview",
+  "app.components.CreatorCards.trust": "Trust card",
+  "app.components.CreatorCards.verified": "Verified creator",
+  "app.components.CreatorCards.not_verified": "Not verified yet",
+  "app.components.CreatorCards.joined": "Joined",
+  "app.components.CreatorCards.drops": "public Drops",
+  "app.components.CreatorCards.collabs": "collaborations",
+  "app.components.CreatorCards.map": "Made together",
+  "app.components.CreatorCards.together": "together"
 }

@@ -3,6 +3,7 @@ import { useSwitch } from '../lib/config';
 import { InviteCard } from './LoopInvite';
 import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
+import { Ev } from '../lib/motionEvent';
 import { ReleaseNotes } from '../components/LoopRelease';
 import { LoopOffers, useLoopExtras } from '../components/LoopOffers';
 import React, { useEffect, useState } from 'react';
@@ -160,7 +161,7 @@ export function LoopDetail({ navigation, route }: any) {
             <View style={s.pill}><Icon name="star" size={14} color={C.lime} /><Text style={s.pillT}>{$t("app.screens.Loops.health", "Health")} {h ?? '—'}</Text></View>
           </View>
         </LinearGradient>
-        <ReleaseNotes loopId={l.id} />
+        <Ev motionKey="glow.release_notes" kind="rise"><ReleaseNotes loopId={l.id} /></Ev>
         {extras && !l.demo ? <Btn kind="ghost" icon="users" title={$t("app.screens.Loops.loop_tools", "Report, questions and members")} style={{ marginTop: S.lg }} onPress={() => navigation.navigate('LoopTools', { id: l.id })} /> : null}
         {!l.demo ? <LoopRulesLink loopId={l.id} mine navigation={navigation} /> : null}
 
