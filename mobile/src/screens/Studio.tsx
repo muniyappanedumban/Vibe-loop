@@ -138,9 +138,11 @@ export function NewPost({ navigation, route }: any) {
   const swipeOn = useConfig(c => (c.cfg.features as any).makeSwipe === true);   // owner 13 Dec: swipe between Drop, Thought and Blink; quieter header (OFF = today)
   const narrow = useWindowDimensions().width < 400 || swipeOn;   // R187: header actions icon-only on small phones (and always with the swipe layout)
   const modeRef = React.useRef(mode); modeRef.current = mode;
+  useEffect(() => { if (swipeOn) navigation.setOptions?.({ gestureEnabled: false, fullScreenGestureEnabled: false }); }, [swipeOn]);   // vl9 sim 13 Dec: the stack's back swipe beat the right swipe and closed Make; the back button still closes it
   const lxDrop = useLexLabel($t('app.screens.Studio.drop', 'Drop')), lxThought = useLexLabel($t('app.screens.Studio.thought', 'Thought')), lxBlink = useLexLabel($t('app.screens.Studio.blink', 'Blink')), lxTints = useLexLabel('Tints');   // plain names under Skyline (Blink → Today, Tints → Looks)
   const swipe = React.useMemo(() => PanResponder.create({   // a clear sideways swipe on the canvas moves to the next / previous kind; taps and vertical scrolls pass through
     onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+    onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_, g) => { const n = nextMode(modeRef.current, g.dx); if (n !== modeRef.current) setMode(n); },
   }), []);
   const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, draftLoad === 'idle' && !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show('This draft was edited on another device — showing the newer copy', 'err'); });
