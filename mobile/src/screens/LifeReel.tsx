@@ -1,4 +1,5 @@
 import { noGreen } from '../theme/skylineTheme';
+import { SkyGlyph } from '../components/SkyGlyph';
 import { t as $t } from '../lib/config';
 import { downloadPdf } from '../lib/downloadPdf';
 import { DUR } from '../theme/motionTokens';
@@ -86,7 +87,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   if (bk && bk.total) cards.push({ key: 'bucket', colors: [noGreen('#2FB67C'), '#1E4C80'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.bucket_list", "BUCKET LIST")}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={bk.done ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.of", "of")} {fmt(bk.total)} {$t("app.screens.LifeReel.dreams_done", "dreams done")}</Text></View>
-    {(bk.recentDone ?? []).slice(0, 3).map((x: any) => <Text key={x.text + x.at} style={[st.sub, { marginTop: 8 }]} numberOfLines={1}>✓ {x.text}</Text>)}
+    {(bk.recentDone ?? []).slice(0, 3).map((x: any) => <Text key={x.text + x.at} style={[st.sub, { marginTop: 8 }]} numberOfLines={1}><SkyGlyph name="check" off="✓" size={13} /> {x.text}</Text>)}
   </> });
   if (hush && h.messagesSent != null) cards.push({ key: 'hush', colors: ['#173B66', '#0B1F24'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.hush_only_because_you_chose_to_show_it", "HUSH (ONLY BECAUSE YOU CHOSE TO SHOW IT)")}</Text>

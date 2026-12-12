@@ -1,5 +1,6 @@
 // Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
+import { SkyGlyph } from '../components/SkyGlyph';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { T } from '../theme/tokens';
@@ -22,7 +23,7 @@ const WHEN = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric'
 function JobRow({ j, onPress }: { j: any; onPress: () => void }) {
   return <Card style={{ marginBottom: 8 }} onPress={onPress}>
     <Text style={T.h3}>{j.title}</Text>
-    <Text style={T.small}>{j.employer?.name ?? ''}{j.employer?.verified ? ' ✓' : ''} · {MODES[j.workMode] ?? j.workMode}{j.location ? ` · ${j.location}` : ''}</Text>
+    <Text style={T.small}>{j.employer?.name ?? ''}{j.employer?.verified ? <> <SkyGlyph name="check" off="✓" size={13} /></> : ''} · {MODES[j.workMode] ?? j.workMode}{j.location ? ` · ${j.location}` : ''}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
       <Tag label={TYPES[j.jobType] ?? j.jobType} />{j.durationMonths ? <Tag label={`${j.durationMonths} mo`} /> : null}<Tag label={pay(j)} />
     </View>

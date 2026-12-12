@@ -1,6 +1,7 @@
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 17 (Hush) — Silent Check · Shared Notes Pad · Group Anniversary · Poll of Plans.
 // Every screen talks to /addons/b17/* — the server enforces each switch (addons.hush.*), membership, friendship and every rule.
+import { SkyGlyph } from '../../components/SkyGlyph';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
@@ -223,7 +224,7 @@ function PollOfPlansScreen({ route }: any) {
         return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }} aria-checked={mine}
           style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: final || best ? 2 : 1, borderColor: final ? C.money : best ? C.violet : C.line, opacity: p.closed && !final ? 0.5 : 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? '✓ ' : '☐ '}{when(s.startsAt)}</Text>
+            <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? <><SkyGlyph name="check" off="✓" /> </> : '☐ '}{when(s.startsAt)}</Text>
             {best ? <Tag label={$t("app.screens.extras.B17.best", "BEST")} /> : null}{final ? <Tag label={$t("app.screens.extras.B17.chosen", "CHOSEN")} color={noGreen("#0D795C")} /> : null}
             <Text style={[T.small, { marginLeft: 8 }]}>{s.count}</Text>
           </View>

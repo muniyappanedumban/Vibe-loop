@@ -1,6 +1,7 @@
 // Vibe Desk app side (EM-07, vibeloop3's #337 /support/tickets): ask for help (Hush or Glow, topic, subject, details,
 // screenshots/documents you uploaded), see the conversation, reply, reopen within 7 days, escalate after 48 h, rate.
 // Reports about people or content stay in Speak Up; this is for help with your account, payments, bugs and feedback.
+import { SkyStars } from '../components/SkyGlyph';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -73,7 +74,7 @@ export function SupportTicket({ navigation, route }: any) {
         <Btn title={busy ? 'Sending…' : 'Send reply'} disabled={busy || !msg.trim()} onPress={() => act('reply', { text: msg.trim() }, 'Sent').then(() => setMsg(''))} />
         {t.status !== 'escalated' ? <Btn small kind="ghost" title={$t("app.screens.SupportTickets.escalate_no_reply_after_48_h", "Escalate (no reply after 48 h)")} style={{ marginTop: 8 }} disabled={busy} onPress={() => act('escalate', undefined, 'Escalated')} /> : null}</> : null}
       {done ? <Card style={{ marginTop: 8 }}>
-        {t.rating ? <Text style={T.small}>{$t("app.screens.SupportTickets.you_rated_this", "You rated this")} {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
+        {t.rating ? <Text style={T.small}>{$t("app.screens.SupportTickets.you_rated_this", "You rated this")} <SkyStars n={t.rating.stars} /></Text>
           : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}><Text style={T.small}>{$t("app.screens.SupportTickets.how_did_we_do", "How did we do?")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} onPress={() => rate(n)} />)}</View>}
         <Btn small kind="ghost" title={$t("app.screens.SupportTickets.not_fixed_reopen", "Not fixed? Reopen")} style={{ marginTop: 8 }} disabled={busy} onPress={() => act('reopen', undefined, 'Reopened')} />
       </Card> : null}
