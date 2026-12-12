@@ -33,10 +33,10 @@ export const DEFAULT_MATRIX: Record<Role, string[]> = {
 };
 
 export const DEFAULT_FLAGS: Flag[] = [
-    { key: 'publishing', label: 'Stop all publishing', desc: 'Emergency stop — the API rejects every new post/Loop release', on: false, kill: true },
-    { key: 'payouts', label: 'Stop payouts', desc: 'Emergency stop: no new payout requests, approvals or sends. Rejecting, recording as paid or failed, and provider notices go on; what a provider already has is not stopped', on: false, kill: true },
-    { key: 'ai_generation', label: 'Stop AI generation', desc: 'Emergency stop — disables all AI/render jobs', on: false, kill: true },
-    { key: 'signups', label: 'Stop sign-ups', desc: 'Emergency stop — pauses new account registration', on: false, kill: true },
+    { key: 'publishing', label: 'Stop all publishing', desc: 'The server refuses every new post and Loop.', on: false, kill: true },
+    { key: 'payouts', label: 'Stop payouts', desc: 'No new payout requests, approvals or sends. Rejecting, recording as paid or failed, and provider notices go on; what a provider already has is not stopped', on: false, kill: true },
+    { key: 'ai_generation', label: 'Stop AI generation', desc: 'All AI and video-making jobs stop.', on: false, kill: true },
+    { key: 'signups', label: 'Stop sign-ups', desc: 'Nobody new can create an account.', on: false, kill: true },
 ];
 
 export const defaultSettings: Settings = {

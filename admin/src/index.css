@@ -602,3 +602,6 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .festform { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px 16px; align-items: center; max-width: 720px; }
 .festform .lbl { margin: 0; } .festwhere { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 @media (max-width: 640px) { .festform { grid-template-columns: 1fr; gap: 6px; } }
+
+/* worded switches: the state is never colour alone */
+.tgw { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; } .tgw em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .04em; min-width: 26px; text-align: right; color: var(--muted, #6B6B7B); }
