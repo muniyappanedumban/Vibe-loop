@@ -1,0 +1,73 @@
+"""RJI writing help (R192, owner decision 10 / roadmap L1723 "AI assistance"): summary, suggested reply, polish, tone, reminders and action items
+from text the person chooses to send. features.rjiAssist OFF; admin + the person's RJI switch gate it.
+
+Runs on the free model layer (rji_models.generate, server first): no outside AI spend. With no model it says so (available: false) and guesses
+nothing. One part needs no model: "reminders" also returns the times found by the plain-words parser (rji_auto.parse_when), marked as such.
+The server never reads a chat for this: Hush chats are end-to-end encrypted, so the app sends only the text the person picked, and nothing
+here is stored. Translation is rji_translate; voice to text is speech; documents are RJI chat's. Not repeated here.
+  POST /rji/assist {kind: summary|reply|polish|tone|reminders|actions, text, tone?, lang?}   ·   GET /rji/assist/capabilities"""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .ratelimit import write_limit
+from .rji_lang import LANGS, base
+from .security import current_user
+
+BASE["features"].setdefault("rjiAssist", False); META["rjiAssist"] = ("core", "vibeloop-rji", "low", ["rji"])
+router = APIRouter(tags=["rji"])
+TONES = ("friendly", "formal", "short", "polite", "confident")
+KEEP = "Reply in the same language and script as the text. Keep names, numbers, dates and @handles exactly. Add no facts."
+PROMPTS = {"summary": "Summarise the text in at most 4 short lines. " + KEEP,
+           "reply": "Write one short reply the reader could send to the last message in the text. Only the reply. " + KEEP,
+           "polish": "Fix spelling and grammar and make the text clearer. Same meaning, same length or shorter. Only the rewritten text. " + KEEP,
+           "tone": "Rewrite the text in a {tone} tone. Same meaning. Only the rewritten text. " + KEEP,
+           "reminders": "List each thing in the text that must be done at a time, one per line as: what - when. If there is none, reply NONE. " + KEEP,
+           "actions": "List the action items in the text, one per line, each starting with a verb. If there is none, reply NONE. " + KEEP}
+
+def _gate(db: Session, u: M.User):
+    from .realtime import feature
+    from .rji_ai import on_for, settings_of
+    if not on_for(db, u) or feature(db, u, "rjiAssist") is not True: raise HTTPException(404, "Not available")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "AI Chat is off in your RJI AI settings")
+
+class AssistIn(BaseModel):
+    kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions"]; text: str = Field(min_length=2, max_length=4000)
+    tone: Literal[TONES] | None = None; lang: str | None = Field(default=None, max_length=10)  # type: ignore[valid-type]
+
+@router.post("/rji/assist")
+def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    _gate(db, u)
+    if b.kind == "tone" and not b.tone: raise HTTPException(422, "Pick a tone")
+    if b.lang and b.lang.split("-")[0].lower() not in LANGS: raise HTTPException(422, "Unknown language")
+    from . import rji_models
+    from .assistant import mask
+    from .rji_plans import tier_of
+    text, _ = mask(b.text.strip())                                   # card numbers, OTPs and the like never reach a model
+    system = PROMPTS[b.kind].format(tone=b.tone or "")
+    if b.lang: system = system.replace("Reply in the same language and script as the text.", f"Reply in {LANGS[base(b.lang)][0]}.")
+    out = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": system}, {"from": "user", "text": text}], prefer="server")
+    r = {"kind": b.kind, "available": bool(out), "text": None, "items": [], "model": out.get("model") if out else None,
+         "note": None if out else "No language model is switched on yet, so RJI AI cannot write this. Nothing is guessed."}
+    if out:
+        t = out["text"].strip()[:3000]; r["text"] = t
+        if b.kind in ("reminders", "actions"): r["items"] = [] if t.upper().startswith("NONE") else [x.lstrip("-•* ").strip() for x in t.splitlines() if x.strip()][:20]
+    if b.kind == "reminders":                                        # times read by rule, with or without a model
+        from .rji_auto import parse_when
+        now = M.now_ms(); found = []
+        for line in [x.strip() for x in b.text.replace("\n", ". ").split(". ") if x.strip()][:40]:
+            if (at := parse_when(line, now)): found.append({"text": line[:200], "dueAt": at})
+        r["found"] = found; r["foundBy"] = "time words in the text (no model)"
+    return r
+
+@router.get("/rji/assist/capabilities")
+def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _gate(db, u)
+    from . import rji_models
+    cfg = rji_models.config(db)
+    return {"kinds": sorted(PROMPTS), "tones": TONES, "modelOn": bool(cfg.get("serverOn") or cfg.get("externalOn")),
+            "limits": ["Works on the text you send; RJI AI does not read your chats.", "Nothing you send here is stored.", "With no model switched on, only reminder times are found, by rule."]}
