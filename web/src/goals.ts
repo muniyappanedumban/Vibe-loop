@@ -13,6 +13,13 @@ export const GOALS = [
   ['enquiries', 'Business enquiries', 'Get people to message you or send a lead form. Counts chats opened from the ad and forms sent.'],
   ['creator_promo', 'Creator promotion', 'Grow your creator account. Counts people who followed after seeing the ad.'],
   ['subscriptions', 'Subscriptions', 'Needs your measurement key, so subscriptions can be counted.'],
+  // R191 (server ads_goals NEW_GOALS): each is hidden until the admin offers it (goals_off → goalsOffered)
+  ['sales', 'Sales', 'Needs your measurement key, so purchases can be counted.'],
+  ['conversions', 'Conversions', 'Needs your measurement key. Counts the actions your site or app reports after the ad.'],
+  ['products', 'Product views', 'Get people to look at your items. Counts taps that open them.'],
+  ['app_engagement', 'App engagement', 'Needs your measurement key, so app opens can be counted.'],
+  ['store_visits', 'Store visits', "VibeLoop can't count store visits yet. The campaign still runs; results show as not measured."],
+  ['local', 'Local reach', 'Reach people near your business. Counts people reached in the places you choose.'],
 ] as const;
 export type Goal = typeof GOALS[number][0];
 export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? String(g ?? '').replace(/_/g, ' ');
