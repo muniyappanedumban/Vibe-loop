@@ -8,6 +8,7 @@ import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
+import { OutreachLeads } from './outreachLeads';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
@@ -151,6 +152,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
   return <Screen>
     <Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} back={false} />
     <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <OutreachLeads />
     {q.err ? <Note text={q.err} /> : null}
     {q.data && !q.data.leads.length ? <Note text="No leads yet." /> : null}
     {q.data?.leads.map(l => <Card key={l.id}>
