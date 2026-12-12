@@ -231,9 +231,11 @@ export const SKY_NAMES: Record<string, string> = {
   Bagcheck: 'Earnings', 'Bag Check': 'Earnings', Levelup: 'Learn', 'Level Up': 'Learn', Trendcheck: 'Features', "What's In": 'Features', Cashout: 'Withdraw', Payinfo: 'Payout Details',
   IconKit: 'Icons', Locker: 'Library', Ideaforge: 'Ideas', 'Idea Engine': 'Ideas', Livelane: 'Live', 'Live Lane': 'Live', Livegate: 'Go Live Check', 'Sound Booth': 'Record Sound',
   'New Loop': 'New Post', 'Loop Score': 'Post Score', 'LIVE LOOP': 'LIVE POST',
+  // seen on the simulator (13 Dec): the Make area's coined names
+  Vibeworks: 'Create', Memeforge: 'Meme Maker', Kiosk: 'Shop', Soundlab: 'Sounds', Cutroom: 'Video Editor',
 };
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
-const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate'];
+const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom'];
 const SKY_RX = new RegExp(`\\b(${SKY_IN_TEXT.join('|')})\\b`, 'g');
 export const skyName = (s: string) => typeof s !== 'string' ? s : SKY_NAMES[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
 function useSkyNames() { const { useSwitch } = require('./config') as typeof import('./config'); return useSwitch('skyline'); }
