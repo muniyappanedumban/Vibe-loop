@@ -31,3 +31,9 @@ test('the Make area reads in plain words', async () => {
   assert.equal(skyName('Vibeworks'), 'Create'); assert.equal(skyName('Memeforge'), 'Meme Maker'); assert.equal(skyName('Kiosk item'), 'Shop item');
   assert.equal(skyName('Soundlab'), 'Sounds'); assert.equal(skyName('Cutroom · several clips'), 'Video Editor · several clips');
 });
+
+test('the account area reads in plain words', async () => {
+  const { skyName } = await import('../src/lib/lexicon.ts');
+  assert.equal(skyName('Footprint'), 'Account Activity'); assert.equal(skyName('Knocks'), 'Follow Requests'); assert.equal(skyName('Guardrail'), 'Security');
+  assert.equal(skyName('Lingo'), 'Language & Region'); assert.equal(skyName('Speak Up'), 'Report');
+});

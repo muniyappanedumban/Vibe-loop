@@ -7791,5 +7791,6 @@
   "app.screens.RjiLeads.save": "Save my line",
   "app.screens.RjiLeads.today": "drafts today",
   "app.screens.RjiCreate.ready": "Ready",
-  "app.screens.RjiCreate.off_admin": "Switched off"
+  "app.screens.RjiCreate.off_admin": "Switched off",
+  "app.screens.Social.daily_spark_plain": "Daily Spark ·"
 }
