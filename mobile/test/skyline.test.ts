@@ -66,3 +66,8 @@ test('glass reads: soft text and the glass accent on the frosted panel stay at 4
     }
   }
 });
+test('nothing saved yet = the server default (ON), so a new person is not reloaded on the sign-in page', () => {
+  const s = readFileSync(new URL('../src/theme/skylineTheme.ts', import.meta.url), 'utf8');
+  assert.match(s, /export const SKYLINE_UNSAVED = true;/); assert.match(s, /v === null \? SKYLINE_UNSAVED : v === '1'/);
+  assert.match(readFileSync(new URL('../../backend/app/config_resolver.py', import.meta.url), 'utf8'), /BASE\["features"\]\["skyline"\] = True/);   // the two defaults move together
+});

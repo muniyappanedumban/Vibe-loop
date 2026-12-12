@@ -37,7 +37,7 @@ try {
   await pg.getByRole('button', { name: 'Use', exact: true }).click();
   // First sign-in: the optional phone prompt, and over it the DPDP consent gate (accept each item, as a person would). Whether the gate is up before or
   // after "Skip for now" could be pressed depends on which answer comes first, so do whatever is on top, until the tab bar is the top thing.
-  const skip = pg.getByRole('button', { name: 'Skip for now', exact: true }).first(), gate = pg.getByRole('button', { name: 'Accept and continue', exact: true }).first(), hub = pg.getByText('Hub', { exact: true }).first();
+  const skip = pg.getByRole('button', { name: 'Skip for now', exact: true }).first(), gate = pg.getByRole('button', { name: 'Accept and continue', exact: true }).first(), hub = pg.getByText(/^(Hub|Home)$/).first();
   const consentsMissing = async () => ((await api('GET', '/me/consents', null, T)).needsConsent || []).length > 0;
   const up = l => l.isVisible().catch(() => false); let skipped = false, accepted = false, calm = 0;
   for (const end = Date.now() + 40000; calm < 6 && Date.now() < end; await pg.waitForTimeout(400)) {
@@ -57,7 +57,7 @@ try {
   const cdp = await ctx.newCDPSession(pg);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 50 * 1024, uploadThroughput: 20 * 1024 });
-  const t0 = Date.now(); await pg.goto(`${base}/?s=Home`, { timeout: 180000 }); await pg.getByText('Hub', { exact: true }).first().waitFor({ timeout: 180000 });
+  const t0 = Date.now(); await pg.goto(`${base}/?s=Home`, { timeout: 180000 }); await pg.getByText(/^(Hub|Home)$/).first().waitFor({ timeout: 180000 });
   const firstLoad = Math.round((Date.now() - t0) / 1000);
   ok(true, `Home loads on a slow (2G-like) network — full reload incl. the app bundle took ${firstLoad} s`);
   await pg.goto(`${base}/?space=hush&s=Chats`, { timeout: 180000 }); await pg.waitForFunction(() => /Friends|Requests|Groups/.test(document.body.innerText), null, { timeout: 180000 });
