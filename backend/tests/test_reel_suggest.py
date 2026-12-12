@@ -11,7 +11,7 @@ def _post(pid, text, **kw):
 
 
 def test_off_by_default(client, riya):
-    assert client.post("/reels/suggest", headers=riya, json={"text": "chai"}).status_code == 403
+    assert client.post("/studio/suggest", headers=riya, json={"text": "chai"}).status_code == 403
 
 
 def test_hashtags_and_captions(client, riya, admin):
@@ -21,7 +21,7 @@ def test_hashtags_and_captions(client, riya, admin):
     _post("p_rs4", "chai friends only #friendstag", audience="friends")
     set_features(client, admin, reelSuggest=True)
     try:
-        r = client.post("/reels/suggest", headers=riya, json={"text": "chai time #monsoon"}); assert r.status_code == 200, r.text
+        r = client.post("/studio/suggest", headers=riya, json={"text": "chai time #monsoon"}); assert r.status_code == 200, r.text
         tags = r.json()["hashtags"]
         assert tags[0] == "#chailover" and "#monsoon" not in tags and "#hiddentag" not in tags and "#friendstag" not in tags
         assert "POV: chai time" in r.json()["captions"]

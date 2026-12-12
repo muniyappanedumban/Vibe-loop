@@ -182,7 +182,7 @@ export function NewPost({ navigation, route }: any) {
   const faceNudgeOn = useSwitch('faceTagNudge') && mentOn; const [faces, setFaces] = useState<number | null>(null);
   useEffect(() => { setFaces(faceNudgeOn && local?.kind === 'image' && local.uri ? countFaces(local.uri) : null); }, [faceNudgeOn, local?.uri, local?.kind]);
   const sugOn = useSwitch('reelSuggest'); const [sug, setSug] = useState<{ hashtags: string[]; captions: string[] } | null>(null);
-  const askSug = () => { call<{ hashtags: string[]; captions: string[] }>('POST', '/reels/suggest', { text }).then(setSug).catch(() => setSug({ hashtags: [], captions: [] })); };
+  const askSug = () => { call<{ hashtags: string[]; captions: string[] }>('POST', '/studio/suggest', { text }).then(setSug).catch(() => setSug({ hashtags: [], captions: [] })); };
 
   // A cinema look, and a campaign's saved style (StyleLocks, features.creatorTools OFF)
   const looksNow = LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)); const [styleColor, setStyleColor] = useState('');
