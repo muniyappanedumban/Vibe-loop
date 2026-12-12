@@ -20,7 +20,7 @@ import { CAvatar } from '../ui';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
-import { feature } from '../../lib/config';
+import { feature, useConfig } from '../../lib/config';
 import { useSocial } from '../../store/useSocial';
 import { callIsReal, callRang, callShown } from '../../lib/vaultState';
 import { joinSfu, SfuHandle, SfuPeer } from '../sfuCall';
@@ -176,6 +176,9 @@ function GroupRoom({ navigation, route }: any) {
   const tell = (st: any) => callId.current && rtSend({ type: 'call.group.status', callId: callId.current, state: st });
   // Screen share (only when the host allows it): swap the camera track for the screen track on every peer, no renegotiation.
   const [sharing, setSharing] = useState(false); const screen = useRef<any>(null);
+  const bgOn = useConfig(c => (c.cfg.features as any)?.callBackground === true); const [bgWorks, setBgWorks] = useState(false); const [blur, setBlur] = useState(false);   // decision 12 (OFF)
+  useEffect(() => { if (bgOn) require('../sfuCall').backgroundWorks().then(setBgWorks); }, [bgOn]);
+  const toggleBlur = () => { const on = !blur; sfu.current?.setBackground(on ? 'blur' : 'none').then(() => setBlur(on)).catch((e: any) => setErr(e.message)); };
   const swapVideo = (track: any) => peers.current.forEach(p => p.pc.getSenders?.().filter((x: any) => x.track?.kind === 'video' || (!x.track && track)).forEach((x: any) => x.replaceTrack?.(track)));
   const stopShare = () => { try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; swapVideo(local.current?.getVideoTracks()[0] ?? null); setSharing(false); };
   const toggleShare = async () => {
@@ -268,6 +271,7 @@ function GroupRoom({ navigation, route }: any) {
           <Btn on={chatOpen} icon="chats" label={$t("app.chat.screens.GroupCall.call_chat", "Call chat")} onPress={() => setChatOpen(!chatOpen)} />
           {media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
           {rooms && shareWorks && (onSfu || (media === 'video' && RTC?.mediaDevices?.getDisplayMedia)) && (may.screen || sharing) ? <Ev motionKey="hush.screen_share" kind="pop" trigger={sharing}><Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /></Ev> : null}
+          {bgOn && bgWorks && onSfu && media === 'video' && !camOff ? <Btn on={blur} icon="eye" label={blur ? 'Show my background' : 'Blur my background'} onPress={toggleBlur} /> : null}
           {room?.host ? <Btn on={hostOpen} icon="gear" label={`Host controls${room.waiting?.length ? `, ${room.waiting.length} waiting` : ''}`} onPress={() => setHostOpen(!hostOpen)} /> : null}
           <Btn icon="close" label={$t("app.chat.screens.GroupCall.leave_call", "Leave call")} onPress={() => leave()} bg="#E5484D" />
         </>}

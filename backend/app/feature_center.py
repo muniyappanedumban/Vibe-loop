@@ -623,3 +623,11 @@ BASE["features"].setdefault("regionalTalkModes", False); META.setdefault("region
 BASE["features"].setdefault("contactsPicker", False); META.setdefault("contactsPicker", ("core", "vibeloop2", "normal", ["contactMatch"]))
 # Owner OK 12 Dec (expo-media-library): copy one's own post to the phone gallery after upload, when the person turns it on. OFF.
 BASE["features"].setdefault("autoSaveOwnPosts", False); META.setdefault("autoSaveOwnPosts", ("glow", "vibeloop2", "normal", ["mediaDownloads"]))
+# Owner decision 14 (12 Dec, expo-battery): low-battery mode, at limits.lowBatteryPct or the phone's power saver: no video autoplay, motion still. OFF.
+BASE["features"].setdefault("lowBatteryMode", False); META.setdefault("lowBatteryMode", ("core", "vibeloop7", "normal", []))
+# Owner decision 13 (12 Dec, expo-speech-recognition): voice-note transcript made on the phone, on-device only; server transcript as fallback. OFF.
+BASE["features"].setdefault("phoneTranscripts", False); META.setdefault("phoneTranscripts", ("hush", "vibeloop7", "normal", []))
+# Owner decision 12 (12 Dec, @livekit/track-processors): blur or replace the background on video calls (web group calls for now). OFF.
+BASE["features"].setdefault("callBackground", False); META.setdefault("callBackground", ("hush", "vibeloop7", "normal", []))
+# Owner decision 11 (12 Dec, expo-gl): beauty looks on photos (smooth skin, portrait blur, face light), baked on the phone. OFF.
+BASE["features"].setdefault("beautyFilters", False); META.setdefault("beautyFilters", ("glow", "vibeloop7", "normal", []))

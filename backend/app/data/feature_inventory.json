@@ -2230,6 +2230,30 @@
     "category": "core",
     "place": "Posts and video"
   },
+  "lowBatteryMode": {
+    "name": "Low-battery mode",
+    "purpose": "Saves battery: no autoplay, still animations",
+    "category": "utility",
+    "place": "Settings"
+  },
+  "phoneTranscripts": {
+    "name": "Voice note to text on the phone",
+    "purpose": "Transcribes voice notes on the phone",
+    "category": "utility",
+    "place": "Chats"
+  },
+  "callBackground": {
+    "name": "Call background blur",
+    "purpose": "Blurs what is behind you on video calls",
+    "category": "utility",
+    "place": "Calls"
+  },
+  "beautyFilters": {
+    "name": "Beauty looks",
+    "purpose": "Smooth skin, portrait blur, face light",
+    "category": "social",
+    "place": "Photo editor"
+  },
   "mediaViewer": {
     "name": "Photo and video viewer",
     "purpose": "Swipe and zoom through a set",
