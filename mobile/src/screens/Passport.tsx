@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 // Creator Passport (features.creatorPassport, OFF; port of 0eaca4566): a card to share one's profile, Glow, Hush or both. Never looks like an ID: the card says so.
 import { noGreen } from '../theme/skylineTheme';
 import React, { useEffect, useState } from 'react';
@@ -31,7 +32,7 @@ export function Passport() {
   const picture = async (png: string) => { setImage(false); try { if (!png) throw new Error($t("app.screens.Passport.no_picture", "The picture couldn’t be made. Use the PDF.")); if (await savePng(png, 'vibeloop-card')) show($t("app.screens.Passport.saved", "Picture ready")); } catch (e: any) { show(e.message, 'err'); } };
   return <Screen>
     <Header title={$t("app.screens.Passport.title", "Creator Passport")} sub={$t("app.screens.Passport.sub", "A card to share your profile")} />
-    {!on || !online() ? <Text style={T.small}>{$t("app.screens.Passport.off", "This isn’t available right now.")}</Text> : <>
+    {!on || !online() ? <OffNote text={$t("app.screens.Passport.off", "This isn’t available right now.")} /> : <>
       <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />
       {!d ? <LoadState loading={!err} err={err} onRetry={() => setN(x => x + 1)} /> : <>
         <View style={[s.card, { borderTopColor: ACCENT[v] }]}>
