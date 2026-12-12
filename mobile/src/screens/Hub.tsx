@@ -391,7 +391,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
   return (
     <View>
       {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
-      <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.Hub.search_help_e_g_reset_password_refund", "Search help (e.g. reset password, refund)")} />
+      <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.Hub.search_help_short", "Search help")} />
       {q.trim().length >= 2 && !res ? <Fx on={moHelp} kind="nudge" style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={{ color: C.inkSoft, fontWeight: '900', letterSpacing: 2 }} accessibilityLabel={$t("app.screens.Hub.searching", "Searching")}>•••</Text></Fx> : null}
       {res ? <Card style={{ marginBottom: 12 }}>{res.items.length ? res.items.map(i => <Row key={i.slug} icon="book" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)
         : <Text style={T.small}>{$t("app.screens.Hub.no_articles_matched", "No articles matched.")}</Text>}

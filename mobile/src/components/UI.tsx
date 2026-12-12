@@ -51,7 +51,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   } : undefined;
   const sh = useScrollHost(extra);
   const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, sky ? { width: '100%', maxWidth: 720, alignSelf: 'center' } : null, style]}>{children}</View>;   /* R190: Skyline pages keep a readable width on tablets */
+  const inner = <View ref={sh.inner} collapsable={false} style={[sky && { width: '100%', maxWidth: 640, alignSelf: 'center' }, { paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, sky ? { width: '100%', maxWidth: 720, alignSelf: 'center' } : null, style]}>{children}</View>;   /* R190: Skyline pages keep a readable width on tablets */
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
