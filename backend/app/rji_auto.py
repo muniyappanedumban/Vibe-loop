@@ -26,6 +26,8 @@ from . import models as M
 from .db import get_db, SessionLocal
 from .kvutil import kv_lock, kv_put
 from .perms import perm
+from .config_resolver import BASE
+from .feature_registry import META
 from .rji_lang import base, detect, disclosure
 from .security import audit, current_user
 
@@ -135,6 +137,32 @@ def _matching(rules: list, kind: str, text: str, now: int) -> dict | None:
         if r["when"] == "always" or (r["when"] == "away" and not _in_hours(r.get("hours"), now)) or (r["when"] == "keywords" and any(k in low for k in r.get("keywords") or [])): return r
     return None
 
+BASE["features"].setdefault("rjiBusinessFacts", False)      # owner 12 Dec: replies may use the owner's own public business page and product list
+META["rjiBusinessFacts"] = ("rji", "vibeloop10", "medium", [])
+
+def business_facts(db: Session, owner: M.User) -> str:
+    """The owner's OWN public facts, for their own replies: live business page (about, opening hours, website) and active products with prices.
+    Nothing private, nothing of anybody else's, nothing made up: an empty string when the switch is off or there is nothing public."""
+    if BASE["features"].get("rjiBusinessFacts") is not True: return ""
+    try:
+        from . import models_ads as A
+        from .business_page import visible
+        out = []
+        for adv in db.scalars(select(A.Advertiser).where(A.Advertiser.owner_id == owner.id).limit(3)):
+            p = visible(db, adv, owner)
+            if not p: continue
+            out.append(f"Business: {adv.business_name}")
+            if p.get("about"): out.append("About: " + p["about"][:300])
+            if (adv.website or "").strip(): out.append("Website: " + adv.website.strip()[:120])
+            h = p.get("hours")
+            if h and any(h): out.append("Hours: " + ", ".join(f"{d} {x['open']}-{x['close']}" if x else f"{d} closed" for d, x in zip(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), h)))
+        for pr in db.scalars(select(M.Product).where(M.Product.creator_id == owner.id, M.Product.active.is_(True), M.Product.demo.is_(False)).order_by(M.Product.at.desc()).limit(15)):
+            stock = "" if pr.stock is None else (" (sold out)" if pr.stock <= 0 else "")
+            out.append(f"Product: {pr.title[:80]}, {pr.currency} {pr.price / 100:g}{stock}")
+        return " · ".join(out)[:2000]
+    except Exception:
+        log.exception("rji business facts failed"); return ""
+
 def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, first: bool) -> tuple[str, str]:
     """(text, lang): the rule's template, or the model with the owner's memory as knowledge; the plain line when neither. Disclosure first the first time."""
     from .rji_ai import settings_of
@@ -144,7 +172,7 @@ def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, fir
         try:
             from . import rji_models
             from .rji_chat import memory_items
-            know = " · ".join(x["text"] for x in memory_items(db, owner)[-20:])
+            know = " · ".join(x for x in (" · ".join(x["text"] for x in memory_items(db, owner)[-20:]), business_facts(db, owner)) if x)
             steer = {"from": "system", "text": f"You answer messages on behalf of {name} as RJI AI, an AI assistant. Reply in {lang}. Be short and polite. Use only this knowledge, never invent prices, times or promises: {know or 'none'}. If unsure, say {name} will reply."}
             ans = rji_models.generate(db, owner, tier, [steer, {"from": "user", "text": heard}], s.get("model") or "auto")
             if ans: text = ans["text"].strip()[:600]
