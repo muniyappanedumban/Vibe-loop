@@ -7688,5 +7688,7 @@
   "app.chat.screens.Chats.see_the_chain": "See the chain",
   "app.chat.screens.Chats.chain_photo": "Chain photo",
   "app.chat.screens.Chats.no_photos_yet": "No photos yet. Be the first.",
-  "app.chat.screens.Chats.no_forward": "Don’t let others forward"
+  "app.chat.screens.Chats.no_forward": "Don’t let others forward",
+  "app.chat.screens.Me.talk_mode": "CONVERSATION STYLE",
+  "app.chat.screens.Me.talk_mode_help": "How RJI AI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language."
 }

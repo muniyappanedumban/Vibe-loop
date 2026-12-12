@@ -1,4 +1,5 @@
 import { useShown } from '../vault';
+import { useStore } from '../../store/useStore';
 import { useMyBusiness } from '../../screens/BusinessPage';
 import { useStyles } from '../../theme/useStyles';
 import { SkylineProfileCard } from '../../components/SkylineProfileCard';
@@ -156,9 +157,12 @@ export function ChatSecurity({ navigation }: any) {
   );
 }
 
+export const TALK_MODES: [string, string][] = [['auto', 'Auto'], ['english', 'Simple English'], ['hinglish', 'Hinglish'], ['tanglish', 'Tanglish'], ['script', 'My language, own script']];
 export function LanguageRegion() {
   const s = useStyles(make_s, 'chat.Me.s');
   const cfg = useConfig(s => s.cfg); const [busy, setBusy] = useState(false); const { toast, show } = useCToast();
+  // L1621 (features.regionalTalkModes, OFF): the person's conversation style, kept in settings.talkMode (the server's list)
+  const talkOn = (cfg.features as any)?.regionalTalkModes === true; const talkMode = useStore(st => (st.settings as any)?.talkMode ?? 'auto');
   const [pin, setPin] = useState(''); const [myState, setMyState] = useState<string | null>(null);
   const apply = async (body: any, ok: string) => {
     setBusy(true);
@@ -177,6 +181,11 @@ export function LanguageRegion() {
         {langPacksOn(cfg.features as any) ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text> : <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.english_only_for_now", "English only for now. More languages arrive once a native speaker has checked each one.")}</Text>}
         <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only, so there is nothing to choose here.")}</Text>
       </CCard>
+      {talkOn ? <CCard style={{ marginTop: S.md }}>
+        <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode", "CONVERSATION STYLE")}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{TALK_MODES.map(([k, label]) => <CChip key={k} label={label} active={talkMode === k} onPress={() => { useStore.getState().setSetting('talkMode' as any, k as any); show(`${label} saved`); }} />)}</View>
+        <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode_help", "How RJI AI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.")}</Text>
+      </CCard> : null}
       {true ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>
         <CInput label={$t("app.chat.screens.Me.pin_code_fills_the_state_for_you", "PIN code (fills the state for you)")} value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
