@@ -1,3 +1,4 @@
+import { useSkyline } from '../../theme/skylineHooks';
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 6 (Hush) — Check-in Circle · Plan Board · Birthday Buddy · Ride Rota · Decision Dice · Gift Pool.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b6/* and respects addons.hush.* switches (server returns 403 when off).
@@ -37,19 +38,21 @@ const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 
 // ---------------- Check-in Circle ----------------
 const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
+const MOOD_WORDS = ['Low', 'Meh', 'Okay', 'Good', 'Great'];   // R190: words, not emoji, under Skyline (owner: icons, no emoji)
 const MOOD = ['#E5484D', '#F76B15', '#C9A400', '#30A46C', C.money]; const moodC = (i: number) => i === 3 ? noGreen(MOOD[3]) : MOOD[i];   // R190: no green under Skyline
 type Circle = { prompt: string; day: string; days: string[]; answered: boolean; todayCount: number; members: { user: U; strip: { id?: string | null; day: string; mood: number | null; note: string }[] }[] };
 function CheckInCircleScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Circle>(cid ? `/addons/b6/convs/${cid}/checkins` : null);
   const [mood, setMood] = useState(0); const [note, setNote] = useState(''); const act = useAct(reload, show);
+  const sky = useSkyline('hush');
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B6.check_in_circle", "Check-in Circle")} sub={$t("app.screens.extras.B6.a_daily_how_are_you_for_this_group", "A daily ‘how are you?’ for this group")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
         <Text style={T.h3}>{d.prompt}</Text>
         <Ev motionKey="hush.r72_squad_moods_hoods_check_in_ring" kind="pop" when={!!d.answered} trigger={d.answered}><Text style={[T.small, { marginTop: 4 }]}>{d.answered ? 'You checked in today — tap to update.' : `${d.todayCount} checked in so far`}</Text></Ev>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.md }}>
-          {MOODS.map((m, i) => <Pressable accessibilityRole="button" key={i} onPress={() => setMood(i + 1)} accessibilityLabel={`Mood ${i + 1} of 5`}
+        <View style={{ flexDirection: 'row', justifyContent: sky ? 'flex-start' : 'space-between', flexWrap: sky ? 'wrap' : 'nowrap', gap: sky ? 8 : 0, marginVertical: S.md }}>
+          {sky ? MOOD_WORDS.map((w, i) => <Chip key={i} label={w} active={mood === i + 1} onPress={() => setMood(i + 1)} />) : MOODS.map((m, i) => <Pressable accessibilityRole="button" key={i} onPress={() => setMood(i + 1)} accessibilityLabel={`Mood ${i + 1} of 5`}
             style={{ padding: 8, borderRadius: 14, borderWidth: 2, borderColor: mood === i + 1 ? moodC(i) : 'transparent' }}><Text style={{ fontSize: 30 }}>{m}</Text></Pressable>)}
         </View>
         <Field value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B6.add_a_note_optional", "Add a note (optional)")} />
