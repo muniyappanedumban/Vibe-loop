@@ -43,7 +43,7 @@ export function LearnRouteDesk() {
 
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    <p className="muted small">Learn Route is OFF until the owner turns on learnRoute and the surface switches (app, website) in All Switches. Only verified listings ever show.</p>
+    <p className="muted small">Learn Route is OFF until the owner turns on learnRoute and the surface switches (app, website) in All switches. Only verified listings ever show.</p>
     <Card title="Categories" extra={<button className="btn sm ghost" disabled={busy} onClick={addStarter}>Add the 20 starter categories</button>}>
       {cats.error ? <p className="muted">{cats.error}</p> : !cats.data ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No categories yet.</p> :
         <table className="tbl"><tbody>{rows.map((c, i) => <tr key={c.id || `new${i}`}>

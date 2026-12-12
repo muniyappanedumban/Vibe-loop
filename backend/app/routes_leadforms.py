@@ -533,3 +533,18 @@ def reveal(fid: str, rid: str, u: M.User = Depends(write_limit("lead_reveal")), 
     audit(db, u.handle, "leadform.reveal", f"{f.id} {rid}"); db.commit()
     a = json.loads(decrypt(r.answers) or "{}")
     return {"id": rid, "contact": {k: a.get(k) for k in CONTACT if a.get(k)}}
+
+
+@router.get("/admin/leads/reveals")
+def reveal_log(limit: int = Query(100, ge=1, le=500), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    """L1452 for staff: whether masking is on (base switch) and who showed which lead's contact, newest first. Never the contact itself."""
+    rows = sorted(db.scalars(select(M.KV).where(M.KV.ns == REVEAL).limit(5000)), key=lambda r: -int((r.value or {}).get("at") or 0))[:limit]
+    ids = {(r.value or {}).get("by") for r in rows} - {None}
+    who = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
+    forms = {(r.value or {}).get("form") for r in rows} - {None}
+    names = {f.id: f.name for f in db.scalars(select(LeadForm).where(LeadForm.id.in_(forms)))} if forms else {}
+    from .config_resolver import layers, deep_merge
+    base = deep_merge({"features": dict(BASE["features"])}, layers(db).get("base") or {})   # the code default plus the admin's base layer
+    return {"on": (base.get("features") or {}).get("maskedContact") is True,
+            "items": [{"response": r.key, "form": (r.value or {}).get("form"), "formName": names.get((r.value or {}).get("form")),
+                       "by": who.get((r.value or {}).get("by")), "at": (r.value or {}).get("at")} for r in rows]}

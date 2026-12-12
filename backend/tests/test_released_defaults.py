@@ -19,7 +19,7 @@ NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages", "o
                   "scheduledPosts", "profileBadges", "vibeMoji", "brainMap", "loveTrail", "saveStack", "moodDrop", "bubbleMojiGallery", "hushCatchUp",
                   "adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius",
                   "landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps",
-                  "adworks.newCampaigns", "adworks.walletTopup", "skyline"}   # 12 Dec: two released Ads Manager actions got their own switch; Skyline ON by the owner   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
+                  "adworks.newCampaigns", "adworks.walletTopup", "skyline", "adminNav20"}   # adminNav20: numbered admin sidebar, ON by the owner 12 Dec (redesign preview)     # 12 Dec: two released Ads Manager actions got their own switch; Skyline ON by the owner   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
 RELEASED_MOTIONS = set("""
     admin.badge_artwork admin.empty_state_art admin.milestone_art both.new_lead both.paying both.payment_confirmed both.payment_failed both.payout_sent
     both.receipt both.refund_status both.subscription_badge both.tab_change both.theme_toggle both.ticket_sent glow.add_to_cart glow.buy_unlock
@@ -43,7 +43,7 @@ def test_released_features_stay_on_and_nothing_else_starts_on():
 def test_released_looks_stay_on():
     for a in (AP.DEFAULT, CR.BASE["appearance"]):
         assert a["split"] is a["amoled"]["enabled"] is a["wallpapers"]["enabled"] is a["keyboard"]["enabled"] is True
-        assert all("schedule" in a["modes"][m] for m in ("social", "chat"))
+        assert all(a["modes"][m] == ["light", "dark", "glass"] for m in ("social", "chat"))   # owner order 11 Dec: light / dark / glass only; schedule is the admin's to add
 
 
 def test_released_motions_stay_on():

@@ -25,5 +25,5 @@ def test_config_save_takes_a_reason_and_audits_it():
 
 
 def test_numbered_sidebar_is_off_by_default_and_registered():
-    assert BASE["features"]["adminNav20"] is False
+    assert BASE["features"]["adminNav20"] is True   # owner approved 12 Dec
     assert META["adminNav20"][0] == "core"

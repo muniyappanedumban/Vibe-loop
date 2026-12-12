@@ -2,7 +2,7 @@
    ships), never from a list in this page. For each game: its own switch (features.game_<id>, OFF until set exactly true here), and a
    mode: on, read only, maintenance or off (feature modes: the server answers 503 with a notice in maintenance). Above them all, the
    chats master (features.chatGames). Players and minutes are each game's own rules (shown); a person can also turn a game off for
-   themselves in the app. Switch changes live in the base layer (versioned, audited, put back on All Switches); mode changes need a reason
+   themselves in the app. Switch changes live in the base layer (versioned, audited, put back on All switches); mode changes need a reason
    and are audited by the server. Voice rooms are a separate R51 item; anonymous rooms stay adults-only and OFF. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
@@ -79,7 +79,7 @@ export function GamesDesk() {
               </div>}</td></tr> : null];
           })}</tbody></table>
         <p className="muted small">Difficulty needs the same reason; it is audited, and people never see a level. A game being played takes it up the next time it is opened. Mode needs a reason above. Maintenance shows the game as under maintenance; read only lets running games be seen but not played.
-          Each switch's full history (and put back) is on All Switches.</p>
+          Each switch's full history (and put back) is on All switches.</p>
       </Card>
     </div>
   );

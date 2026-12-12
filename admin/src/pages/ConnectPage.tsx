@@ -14,7 +14,7 @@ type Overview = { global: any; routes: Record<string, any>; capabilities: Record
 type Usage = { day: string; month: string; totalMonthSpendPaise: number; note?: string; items: { plug: string; enabled: boolean; today: { calls: number; failures: number; spendPaise: number }; monthSpendPaise: number; dailySpendCapPaise: number | null; monthlySpendCapPaise: number | null; monthCapUsed: number | null; p95Ms: number | null; scope?: string }[] };
 
 const inr = (p?: number | null) => p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const why = async (what: string) => { const r = await ask(`Reason for ${what} (saved in Paper Trail)`); return r && r.trim().length >= 3 ? r.trim() : null; };
+const why = async (what: string) => { const r = await ask(`Reason for ${what} (saved in Change history)`); return r && r.trim().length >= 3 ? r.trim() : null; };
 
 export function ConnectPage() {
   const { Gate, Card, Pill } = KIT;

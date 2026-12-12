@@ -35,3 +35,15 @@ def test_mask_shapes():
     from app.routes_leadforms import _mask
     assert _mask("email", "asha@mail.in") == "a•••@mail.in"
     assert _mask("phone", "12") == "••••"
+
+
+def test_admin_reveal_log(client, admin, riya):
+    assert client.get("/admin/leads/reveals", headers=admin).json() == {"on": False, "items": []}
+    assert client.get("/admin/leads/reveals", headers=riya).status_code == 403
+    f, code = setup(client, admin, riya)
+    client.post(f"/f/{code['web']}", json={"values": {"name": "Asha", "phone": "98765 43210", "guests": "40"}, "consent": True}, headers=person("mc2"))
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"leadForms": True, "maskedContact": True}}).status_code == 200
+    rid = _ans(client, f, riya)["id"]; client.post(f"/lead-forms/{f['id']}/responses/{rid}/reveal", headers=riya)
+    log = client.get("/admin/leads/reveals", headers=admin).json()
+    assert log["on"] is True and len(log["items"]) == 1 and log["items"][0]["response"] == rid and log["items"][0]["by"]
+    assert "9876" not in str(log)                                     # staff never see the contact

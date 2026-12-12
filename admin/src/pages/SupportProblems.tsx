@@ -25,7 +25,7 @@ export function SupportProblems() {
     }
     await api('/admin/support/problems', { method: 'POST', body: { title: x.title.trim(), tickets: x.g.tickets.map(t => t.id), assignee: x.who.trim() || null, article: draft.current } });
   }, x.article ? 'Draft saved. Publish it in Page Studio.' : 'Task saved');
-  return <Gate rs={[r]}>{() => !r.data!.on ? <Card title="Repeated problems"><p className="muted">This is off. Switch on “supportProblems” in All Switches.</p></Card> : <>
+  return <Gate rs={[r]}>{() => !r.data!.on ? <Card title="Repeated problems"><p className="muted">This is off. Switch on “supportProblems” in All switches.</p></Card> : <>
     <Card title="Repeated problems" extra={<select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>}>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       {r.data!.groups.length ? <table><thead><tr><th>Problem</th><th>People</th><th>Still open</th><th /></tr></thead><tbody>{r.data!.groups.map(g => <tr key={g.tickets[0].id}>

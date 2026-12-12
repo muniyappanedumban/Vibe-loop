@@ -127,7 +127,8 @@ import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
-import { SECTIONS as NAV20, sectionOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, OFF by default)   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { wireTableCards } from './tableCards';
+import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, OFF by default)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
@@ -160,31 +161,31 @@ import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm vie
 
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
-  ['dashboard', 'Mission Control'],
-  ['users', 'Members'],
-  ['moderation', 'Mod Queue'],
+  ['dashboard', 'Main dashboard'],
+  ['users', 'People'],
+  ['moderation', 'Reports to review'],
   ['connections', 'Friends & Connections'],
-  ['payouts', 'Cashouts'],
-  ['health', 'Vitals'],
+  ['payouts', 'Payouts'],
+  ['health', 'System health'],
   ['costs', 'What VibeLoop costs'],
-  ['flags', 'Switchboard'],
+  ['flags', 'Emergency stops'],
   ['pinning', 'Certificate pinning'],
-  ['audit', 'Paper Trail'],
+  ['audit', 'Change history'],
   ['privacy', 'Privacy Desk'],
   ['retention', 'Retention'],
-  ['abuse', 'Spam Shield'],
+  ['abuse', 'Spam control'],
   ['appeals', 'Appeals'],
-  ['scan', 'Scan Queue'],
+  ['scan', 'Safety scan queue'],
   ['incidents', 'Incidents'],
   ['extras', 'Extras'],
   ['addondesk', 'Add-ons desk'],
   ['ideas', 'Ideas'],
   ['legaldesk', 'Business name & documents'],
   ['companylegal', 'Company & legal details'],
-  ['revenue', 'Revenue Pulse'],
-  ['analytics', 'Pulse Analytics'],
-  ['bi', 'Business Intel'],
-  ['trends', 'Regional Trends'],
+  ['revenue', 'Revenue'],
+  ['analytics', 'Analytics'],
+  ['bi', 'Business reports'],
+  ['trends', 'Trends by region'],
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
   ['wordcards', 'Word cards'],
@@ -194,22 +195,22 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['obart', 'Onboarding Art'],
   ['gifs', 'GIF Review'],
   ['connect', 'Vibe Connect'],
-  ['statusnotices', 'Status Page'],
+  ['statusnotices', 'Status page'],
   ['appfeedback', 'App Feedback'],
-  ['location', 'Maps & Location'],
-  ['travel', 'Places & Travel'],
-  ['announcements', 'Megaphone'],
+  ['location', 'Map and location'],
+  ['travel', 'Places and travel'],
+  ['announcements', 'Announcements'],
   ['campaigns', 'Campaigns'],
-  ['roles', 'Role Matrix'],
+  ['roles', 'Roles and permissions'],
   ['staffaccess', 'Staff Access Limits'],
-  ['navigation', 'Nav Builder'],
+  ['navigation', 'App navigation'],
   ['blueprint', 'Blueprint'],
   ['appearance', 'Appearance'],
   ['presets', 'Filter Presets'],
-  ['catalog10k', 'Feature Catalogue (10k)'],
-  ['userapp', 'User App Settings'],
-  ['switches', 'All Switches'],
-  ['schedules', 'Scheduled Switches'],
+  ['catalog10k', 'Feature catalogue'],
+  ['userapp', 'App settings for people'],
+  ['switches', 'All switches'],
+  ['schedules', 'Scheduled switches'],
   ['discovery', 'Glow Discovery Limits'],
   ['moods', 'Moods'],
   ['workdesk', 'Work Desk'],
@@ -224,7 +225,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['openwork', 'Open Work'],
   ['accounttools', 'Account Tools'],
   ['commission', 'Creator Shares'],
-  ['systemcheck', 'App Quality & Switch Check'],
+  ['systemcheck', 'App quality check'],
   ['breaches', 'Personal-Data Breaches'],
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
@@ -240,7 +241,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['personbilling', "One person's billing"],
   ['settingshealth', 'Settings health'],
   ['studioadmin', 'Studio Tools'],
-  ['controltower', 'VibeReach ControlTower'],
+  ['controltower', 'Reach control'],
   ['postdesk', 'Post desk'],
   ['settingsregistry', 'Settings registry'],
   ['onetap', 'OneTap Orders'],
@@ -248,32 +249,32 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['gamesdesk', 'Games'],
   ['smartfilters', 'Smart Filters'],
   ['filtermanager', 'Filter Manager'],
-  ['switchdesk', 'Switch Desk'],
+  ['switchdesk', 'Switch desk'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
   ['internships', 'Internships'],
   ['privacyctl', 'Privacy Controls'],
-  ['sections', 'Screen Sections'],
-  ['screens', 'Screen Switches'],
-  ['limits', 'Feature Dials'],
+  ['sections', 'Screen sections'],
+  ['screens', 'Screen switches'],
+  ['limits', 'Limits and layers'],
   ['zones', 'Zones'],
   ['websites', 'Websites'],
   ['compare', 'Price Comparison'],
   ['mktplans', 'Marketing Plans'],
-  ['geo', 'India Locations'],
-  ['slabs', 'Tiers'],
-  ['languages', 'Lingo'],
+  ['geo', 'India locations'],
+  ['slabs', 'Creator tiers'],
+  ['languages', 'Languages'],
   ['i18n', 'Translations'],
-  ['preview', 'Preview Room'],
-  ['otp', 'Login Watch'],
-  ['identity', 'ID Desk'],
+  ['preview', 'Preview as a person'],
+  ['otp', 'Sign-in codes log'],
+  ['identity', 'Identity checks'],
   ['chat', 'Hush & Hoods'],
   ['channels', 'Channels'],
-  ['realtime', 'Realtime Monitor'],
-  ['render', 'Render Queue'],
-  ['calls', 'Call Log'],
-  ['push', 'Push Center'],
-  ['e2ee', 'E2EE & Keys'],
+  ['realtime', 'Live connections'],
+  ['render', 'Video processing queue'],
+  ['calls', 'Call log'],
+  ['push', 'Push notifications'],
+  ['e2ee', 'Chat encryption'],
   ['finance', 'Finance Centre'],
   ['workpricing', 'Work Pricing'],
   ['adspricing', 'Ads Pricing'],
@@ -290,23 +291,23 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['settingsapprovals', 'Settings Approvals'],
-  ['txmon', 'Tx Monitor'],
+  ['txmon', 'Payment monitor'],
   ['taxdesk', 'GST & invoices'],
-  ['kyc', 'KYC Desk'],
+  ['kyc', 'Payout identity checks (KYC)'],
   ['cashflow', 'Cashflow'],
-  ['refunds', 'Refund Desk'],
+  ['refunds', 'Refunds'],
   ['disputes', 'Disputes'],
-  ['recon', 'Reconcile'],
+  ['recon', 'Match payments'],
   ['earn', 'Earn & Books'],
   ['money', 'Money switches'],
-  ['paymethods', 'Payment Methods'],
+  ['paymethods', 'Payment methods'],
   ['badges', 'Badge Desk'],
   ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
   ['vibemarks', 'Vibe Marks'],
   ['stickerpacks', 'Sticker packs'],
   ['hooks', 'Hook Templates'],
-  ['plans', 'Backstage Pass'],
+  ['plans', 'Plans (Backstage Pass)'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
   ['stash', 'Stash'],
@@ -321,7 +322,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['speakup', 'Speak Up Desk'],
   ['grievance', 'Grievance Desk'],
   ['helpcentre', 'Help Centre'],
-  ['supportdesk', 'Vibe Desk'],
+  ['supportdesk', 'Support desk'],
   ['compliance', 'Compliance'],
   ['pulse', 'Vibe Pulse'],
   ['creators', 'Creator Desk'],
@@ -330,11 +331,11 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['rights', 'Rights Registry'],
   ['uploadrights', 'Upload Rights'],
   ['stickers', 'Sticker Watch'],
-  ['settings', 'Cockpit'],
+  ['settings', 'General settings'],
   ['emoji', 'VibeMoji Vault'],
   ['features', 'Trendcheck'],
-  ['search', 'Seek'],
-  ['learn', 'Admin Academy'],
+  ['search', 'Search'],
+  ['learn', 'Admin help'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
@@ -547,7 +548,7 @@ function useAct() {
 
 /* ---------- primitives ---------- */
 const Demo = () => <span className="demo">Demo data</span>;
-const LivePill = () => <Pill tone="mint">Live API</Pill>;
+const LivePill = () => <Pill tone="violet">Live data</Pill>;
 function Card({ title, extra, children, className = '' }: { title?: string; extra?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={'card ' + className}>{title && <header className="card-h"><h3>{title}</h3>{extra}</header>}{children}</section>;
 }
@@ -556,7 +557,7 @@ function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: 
 }
 const Pill = ({ tone, children }: { tone: string; children: ReactNode }) => <span className={'pill ' + tone}>{children}</span>;
 const Toggle = ({ on, onClick, danger, label, disabled }: { on: boolean; onClick: () => void; danger?: boolean; label: string; disabled?: boolean }) =>
-  <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={'tg' + (on ? ' on' : '') + (danger ? ' danger' : '')} onClick={onClick}><i /></button>;
+  <span className="tgw"><em aria-hidden="true">{on ? 'ON' : 'OFF'}</em><button role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={'tg' + (on ? ' on' : '') + (danger ? ' danger' : '')} onClick={onClick}><i /></button></span>;
 const statusTone: Record<string, string> = { pending: 'amber', pending_review: 'amber', open: 'amber', review: 'amber', approved: 'mint', completed: 'mint', fulfilled: 'mint', paid: 'mint', cleared: 'mint', removed: 'red', rejected: 'red', suspended: 'red', escalated: 'violet' };
 const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.replace('_', ' ')}</Pill>;
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
@@ -651,14 +652,14 @@ function Dashboard() {
     const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
     return <>
       <div className="hero">
-        <div><span className="eyebrow">Staff console</span><h2>Good morning — here’s the state of the Loop.</h2><p>Counts and queues below are live from the VibeLoop API ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
+        <div><h2>Today on VibeLoop</h2><p>Counts and queues below come from the server ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
       <div className="kpis">
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
-        <Kpi label="Loops" value={o.loops.toLocaleString('en-IN')} sub={`${o.posts} posts`} />
-        <Kpi label="Fan reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
-        {kill.data ? <Kpi label="Kill switches engaged" value={String(kills)} sub={kills ? 'Check flags page' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
+        <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} />
+        <Kpi label="Reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
+        {kill.data ? <Kpi label="Emergency stops on" value={String(kills)} sub={kills ? 'Open Emergency stops' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
       {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
@@ -799,16 +800,38 @@ function Payouts() {
   }}</Gate>;
 }
 
+/* Maintenance and read-only mode: the real switches (access.maintenance / access.readOnly in the base layer, enforced by the server's
+   access gate: non-staff calls get 503 and the app shows the message). Saved like every base-layer change: audited, with the stale check. */
+function MaintenanceCard() {
+  const lr = useApi<LayersRes>('/admin/config/layers'); const { run, busy } = useAct();
+  const [arm, setArm] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  return <Card title="Maintenance mode" className="ink"><Gate rs={[lr]}>{() => {
+    const base = (lr.data!.layers.base ?? {}) as J; const acc = (base.access ?? {}) as { maintenance?: boolean; readOnly?: boolean; maintenanceMessage?: string };
+    const text = msg ?? acc.maintenanceMessage ?? '';
+    const save = (patch: object, done: string) => run(() => api(`/admin/config/base`, { method: 'PUT', body: tagLike({ ...base, access: { ...acc, ...patch } }, base) }), done, () => { setArm(null); setMsg(null); lr.reload(); });
+    const row = (k: 'maintenance' | 'readOnly', label: string, hint: string) => { const on = acc[k] === true; return <div className="frow"><div className="grow"><b>{label}</b><small>{hint}</small>
+      {arm === k && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => save({ [k]: true }, `${label} ON`)}>Confirm: turn on</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
+      <Toggle danger disabled={busy} label={label} on={on} onClick={() => on ? save({ [k]: false }, `${label} off`) : setArm(k)} /></div>; };
+    return <>
+      {row('maintenance', 'Maintenance mode', 'People see the message below and cannot use the app. Staff can still sign in.')}
+      {row('readOnly', 'Read-only mode', 'People can browse and sign in. Posting, messaging and payments wait.')}
+      <label className="lbl">Message people see during maintenance</label>
+      <div className="row"><input className="wide" maxLength={200} value={text} placeholder="We're tuning things up. Back soon." onChange={e => setMsg(e.target.value)} />
+        <button className="btn sm" disabled={busy || msg === null || msg.trim() === (acc.maintenanceMessage ?? '')} onClick={() => save({ maintenanceMessage: text.trim() }, 'Maintenance message saved')}>Save message</button></div>
+      <p className="note">Turning either on asks you to confirm. Every change is written to Change history.</p>
+    </>; }}</Gate></Card>;
+}
+
 function Flags() {
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
   return <Gate rs={[kill]}>{() => {
     const isOn = (k: string) => kill.data![k]?.on ?? false;
-    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Kill switch ${k} ${on ? 'ENGAGED' : 'off'}`, () => { setArm(null); kill.reload(); });
+    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Emergency stop ${k} ${on ? 'ON' : 'off'}`, () => { setArm(null); kill.reload(); });
     return <div className="grid g2">
-      <Card title="Feature switches"><p className="small">Features are switched on and off on <a className="link" href="#/switches">All switches</a>.</p></Card>
-      <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
+      <MaintenanceCard />
+      <Card title="Emergency stops" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small>
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
         <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The server enforces all of them; every change is written to the audit log.</p></Card>
@@ -952,7 +975,7 @@ function ScanQueue() {
   return <>
     <p className="note">With <a className="link" href="#/userapp">safety.scanUploads</a> on, new uploads are held until the <a className="link" href="#/plugs">Scanner plug</a> clears them or a moderator does here. Files on the hash blocklist are always refused, and an incident is opened.</p>
     <div className="grid g2-1">
-      <Card title={r.data ? `${r.data.length} ${status}` : 'Scan Queue'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
+      <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
@@ -965,7 +988,7 @@ function ScanQueue() {
       <Card title={`Hash blocklist${hl.data ? ` · ${hl.data.length}` : ''}`}>
         <div className="row"><input placeholder="SHA-256 (64 hex)" value={hash} onChange={e => setHash(e.target.value.trim())} className="mono" /><input placeholder="Label" value={label} onChange={e => setLabel(e.target.value)} />
           <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) tell(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
-        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={async () => { const why = (await ask('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in the Paper Trail)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
+        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={async () => { const why = (await ask('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in Change history)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
       </Card>
     </div>
   </>;
@@ -1130,7 +1153,7 @@ function Roles() {
 
 /* ---------- settings ---------- */
 /* R151: only what something reads. The other sections (their views stay below) saved values that nothing on the server ever asked for. */
-const SET_SECTIONS: [SettingsSection, string, string][] = [['moderation', 'Moderation', 'Reason codes staff choose from in the Mod Queue'],
+const SET_SECTIONS: [SettingsSection, string, string][] = [['moderation', 'Moderation', 'Reason codes staff choose from in Reports to review'],
 ];
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <div className="frow"><div className="grow"><b>{label}</b>{hint && <small>{hint}</small>}</div><div className="fctl">{children}</div></div>;
@@ -1148,10 +1171,9 @@ function SGeneral({ v, set }: Sec<'general'>) {
     <label className="lbl">Platform name</label><input className="wide" value={v.name} onChange={e => set({ name: e.target.value })} />
     <label className="lbl">Tagline</label><input className="wide" value={v.tagline} onChange={e => set({ tagline: e.target.value })} />
     <label className="lbl">Default language</label>
-    <select value={v.language} onChange={e => set({ language: e.target.value })}>{['English (India)', 'English (US)', 'हिन्दी (Hindi)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'বাংলা (Bengali)', 'मराठी (Marathi)', 'ಕನ್ನಡ (Kannada)'].map(l => <option key={l}>{l}</option>)}</select>
+    <select value={v.language} onChange={e => set({ language: e.target.value })}>{['English (India)', 'हिन्दी (Hindi)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'বাংলা (Bengali)', 'मराठी (Marathi)', 'ಕನ್ನಡ (Kannada)'].map(l => <option key={l}>{l}</option>)}</select>
     <div className="mt" />
-    <Field label="Maintenance mode" hint="Shows a maintenance screen to every non-staff user and pauses publishing.">
-      {v.maintenance && <Pill tone="red">on</Pill>}<Toggle danger label="Maintenance mode" on={v.maintenance} onClick={() => set({ maintenance: !v.maintenance })} /></Field>
+    <p className="note">Maintenance mode and read-only mode are on <a className="link" href="#/flags">Emergency stops</a>.</p>
     <div className="preview-brand"><Logo /><div><b>{v.name || '—'}</b><small>{v.tagline}</small></div></div>
   </>;
 }
@@ -1527,27 +1549,30 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
   const zs = Object.keys(e.zones.data!); const ss = e.slabs.data!.map(s => s.key); const ls = e.langs.data!.available.filter(l => l !== 'en');
   const first: Record<string, string> = { base: 'base', country: 'country:IN', zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
   const go = (k: string) => setHp('layer', k === 'base' ? null : k);
-  return <Card className="layerbar" title="Config layer" extra={<div className="row"><LivePill /><Pill tone="violet">config v{e.lr.data!.version}</Pill>
+  return <Card className="layerbar" title="Who this applies to" extra={<div className="row"><LivePill /><Pill tone="violet">config v{e.lr.data!.version}</Pill>
     {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New layer · not saved</Pill>}</div>}>
-    <p className="note">Layers merge <b>base → country → zone → slab → lang</b>; a later layer overrides an earlier one. {note}</p>
+    <p className="note">Settings apply in this order: <b>all India → zone → creator tier → language</b>. A later one wins over an earlier one. {note}</p>
     <div className="row">
-      <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{k}</button>)}</div>
+      <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{LAYER_KIND[k]}</button>)}</div>
       {kind === 'zone' && <select aria-label="Zone" value={val} onChange={ev => go('zone:' + ev.target.value)}>{zs.map(z => <option key={z} value={z}>{z} · {e.zones.data![z].name}</option>)}</select>}
       {kind === 'slab' && <select aria-label="Slab" value={val} onChange={ev => go('slab:' + ev.target.value)}>{e.slabs.data!.map(s => <option key={s.key} value={s.key}>{s.key} · {s.name}</option>)}</select>}
       {kind === 'lang' && <select aria-label="Language" value={val} onChange={ev => go('lang:' + ev.target.value)}>{ls.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>}
-      <span className="editing">Editing <code>{e.layer}</code></span>
+      <span className="editing">Editing <code>{layerName(e.layer)}</code></span>
     </div>
-    <div className="row mt small muted">Saved layers:{Object.keys(e.lr.data!.layers).sort().map(k => <button key={k} className={'chip lchip' + (k === e.layer ? ' on' : '')} onClick={() => go(k)}>{k}</button>)}</div>
+    <div className="row mt small muted">Saved for:{Object.keys(e.lr.data!.layers).sort().map(k => <button key={k} className={'chip lchip' + (k === e.layer ? ' on' : '')} onClick={() => go(k)}>{layerName(k)}</button>)}</div>
     {e.err && <div className="errbox" role="alert">Server rejected the save: {e.err}</div>}
     <div className={'savebar' + (e.dirty ? ' dirty' : '')}>
-      <span>{e.dirty ? `Unsaved changes to ${e.layer}.` : 'Saves go to the API, bump the config version and are written to the audit log.'}</span>
+      <span>{e.dirty ? `Unsaved changes for ${layerName(e.layer)}.` : 'Saving applies at once and is written to Change history.'}</span>
       <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={async () => { if (await sure(`Delete the settings of ${e.layer}? People there get the wider settings at once. The history can put them back.`)) e.remove(); }}>Delete layer</button>}
         <button className="btn sm ghost" disabled={!e.dirty || e.busy} onClick={e.discard}>Discard</button>
-        <button className="btn sm prism" disabled={!e.dirty || e.busy || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={e.save}>Save to {e.layer}</button></div>
+        <button className="btn sm prism" disabled={!e.dirty || e.busy || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={e.save}>Save for {layerName(e.layer)}</button></div>
     </div>
   </Card>;
 }
 /** Small tri-state marker: whether this layer sets the value or inherits it. */
+const LAYER_KIND = { base: 'Everyone', country: 'India', zone: 'Zone', slab: 'Creator tier', lang: 'Language' } as const;
+/** Plain name for a stored layer key: "zone:IN-SOUTH" reads "Zone IN-SOUTH", "base" reads "Everyone". */
+const layerName = (k: string) => { const [kind, id] = k.split(':'); const n = LAYER_KIND[kind as keyof typeof LAYER_KIND]; return !n ? k : kind === 'base' || kind === 'country' ? n : `${n} ${id ?? ''}`.trim(); };
 const Src = ({ set }: { set: boolean }) => set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>;
 
 function NavigationPage() {
@@ -1768,11 +1793,9 @@ const PREVIEW_DEVICES = [  // CSS px of common Indian phones, shown at half size
 ];
 function PreviewPage() {
   useContext(RouteCtx);
-  const country = (hp('country') || 'IN').toUpperCase(); const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
+  const country = 'IN';   /* India-only (owner 13 Dec) */ const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
   const zone = hp('zone') || ''; const plat = hp('platform') || ''; const ver = hp('version') || ''; const [vv, setVv] = useState(ver); useEffect(() => setVv(ver), [ver]);
   const zn = useApi<Record<string, { name?: string }>>('/admin/zones');
-  const [cc, setCc] = useState(country);
-  useEffect(() => setCc(country), [country]);
   const lg = useApi<Langs>('/admin/languages'); const sl = useApi<Slab[]>('/admin/slabs');
   const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}${zone ? '&zone=' + encodeURIComponent(zone) : ''}${plat ? '&platform=' + plat : ''}${/^\d+(\.\d+){0,2}$/.test(ver) ? '&version=' + ver : ''}`);
   const dev = PREVIEW_DEVICES.find(d => d.key === (hp('device') || 'regular')) ?? PREVIEW_DEVICES[1];  // EM-04-039: several phone sizes
@@ -1783,7 +1806,7 @@ function PreviewPage() {
     return <>
       <Card title="Context" extra={<div className="row"><LivePill /><Pill tone="violet">config v{c.version}</Pill></div>}>
         <div className="row">
-          <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Z]{2}$/.test(cc)) setHp('country', cc); }}><span className="small muted">Country</span><input className="cc" aria-label="Country" maxLength={2} value={cc} onChange={ev => setCc(ev.target.value.toUpperCase())} /><button className="btn sm ghost">Apply</button></form>
+          <span className="small muted">Country: India</span>
           <span className="small muted">Slab</span><select aria-label="Slab" value={slab} onChange={ev => setHp('slab', ev.target.value || null)}><option value="">auto (new user → {sl.data![0]?.key})</option>{sl.data!.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}</select>
           <span className="small muted">Zone</span><select aria-label="Zone" value={zone} onChange={ev => setHp('zone', ev.target.value || null)}><option value="">auto (from the country)</option>{Object.entries(zn.data ?? {}).map(([k, z]) => <option key={k} value={k}>{z?.name ?? k}</option>)}</select>
           <span className="small muted">App</span><select aria-label="App" value={plat} onChange={ev => setHp('platform', ev.target.value || null)}><option value="">any</option><option value="android">Android</option><option value="ios">iPhone</option><option value="web">Web</option></select>
@@ -2027,7 +2050,7 @@ function PlansPage() {
     const cs = Object.entries(cp.data!); const dirty = JSON.stringify(d) !== JSON.stringify(pl.data);
     const set = (i: number, p: Partial<PlanRow>) => setD(d.map((x, j) => j === i ? { ...x, ...p } : x));
     return <Card title={`Backstage Pass plans · ${d.length}`} extra={<div className="row"><LivePill />{dirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
-      <p className="note">Prices are in each country’s currency (from Country pricing). A fan sees their country’s price, else the India (₹) price. Plans removed here are deactivated, not deleted. A price, length, free trial, new plan or plan coming on sale waits for a second person; the rest saves at once.</p>
+      <p className="note">Prices are in rupees (₹). Plans removed here are deactivated, not deleted. A price, length, free trial, new plan or plan coming on sale waits for a second person; the rest saves at once.</p>
       <PendingPlans onChanged={() => { pl.reload(); }} />
       {d.map((p, i) => <div key={p.id ?? i} className="card fsec">
         <div className="row"><input aria-label="Plan name" value={p.name} onChange={e => set(i, { name: e.target.value })} />{p.demo && <Demo />}
@@ -2425,11 +2448,11 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
 
 /* ===================== Live & reach ===================== */
 const LIVE_PAGES: [string, string, string][] = [
-  ['realtime', 'Realtime Monitor', 'WebSocket connections, online users, events per minute, redis'],
-  ['render', 'Render Queue', 'FFmpeg video renders: trim/speed, faststart, poster frames; retry failed jobs'],
-  ['calls', 'Call Log', 'Voice and video calls: ringing, answered, missed, rejected'],
-  ['push', 'Push Center', 'Push tokens, Expo sends, failures, test push'],
-  ['e2ee', 'E2EE & Keys', 'End-to-end encryption: device keys, encrypted chats'],
+  ['realtime', 'Live connections', 'WebSocket connections, online users, events per minute, redis'],
+  ['render', 'Video processing queue', 'FFmpeg video renders: trim/speed, faststart, poster frames; retry failed jobs'],
+  ['calls', 'Call log', 'Voice and video calls: ringing, answered, missed, rejected'],
+  ['push', 'Push notifications', 'Push tokens, Expo sends, failures, test push'],
+  ['e2ee', 'Chat encryption', 'End-to-end encryption: device keys, encrypted chats'],
 ];
 type RealtimeStats = { connections: number; users: number; eventsLastMinute: number; eventsPerMinute: { minute: number | string; count: number }[]; byType: Record<string, number>; redis: boolean; note?: string };
 type CallParty = { id: string; handle: string; name: string } | null;
@@ -2704,7 +2727,7 @@ function FinancePage() {
           {d.settlements.staleDays != null && d.settlements.staleDays > 7 && <p className="note">Last ledger check was {d.settlements.staleDays} days ago — run one in Reconcile.</p>}
         </Card>
       </div>
-      <Card title="Creator liabilities" extra={<a className="btn sm ghost" href="#/payouts">Cashouts →</a>}>
+      <Card title="Creator liabilities" extra={<a className="btn sm ghost" href="#/payouts">Payouts →</a>}>
         {d.liabilities.overpaidCreators > 0 && <div className="banner bad">{d.liabilities.overpaidCreators} creator(s) have been paid more than they earned from live orders — review before approving more payouts.</div>}
         {d.liabilities.top.length ? <table><thead><tr><th>Creator</th><th className="num">Earned</th><th className="num">Paid out</th><th className="num">In review</th><th className="num">Owed</th></tr></thead><tbody>
           {d.liabilities.top.map(c => <tr key={c.creatorId}><td><b>{c.name || c.handle}</b><br /><small className="muted">{c.handle}</small></td><td className="num">{paise(c.earned)}</td><td className="num">{paise(c.paidOut)}</td><td className="num">{paise(c.pendingPayout)}</td>
@@ -2789,7 +2812,7 @@ function E2eePage() {
             <li>Each message is sealed with <b>NaCl box</b> (X25519 + XSalsa20-Poly1305) to the recipient’s device public key.</li>
             <li><b>No forward secrecy yet</b> — a leaked device private key could decrypt that device’s past messages. A ratchet (Signal-style) is not built.</li>
             <li>Keys live on devices; a new device without the old key can’t read old encrypted history.</li>
-            <li>Turn the whole thing off with <code>features.e2ee</code> in <a className="link" href="#/limits">Feature Dials</a>.</li>
+            <li>Turn the whole thing off with <code>features.e2ee</code> in <a className="link" href="#/limits">Limits and layers</a>.</li>
           </ul></Card>
       </div>
       {d.note && <p className="note">{d.note}</p>}
@@ -2805,7 +2828,7 @@ const GUIDES: { t: string; icon: string; href: string; link: string; steps: Reac
     <>Every save bumps the config version; apps refetch when it changes. Check the result in Config preview before shipping.</>] },
   { t: 'Turn a nav item or screen off for one zone', icon: 'navigation', href: '#/navigation?layer=zone:IN-SOUTH', link: 'Open Navigation · India South', steps: [
     <>Go to Navigation (tabs) or Screens (any screen), pick the <b>zone</b> layer and choose the zone.</>,
-    <>Flip the switch; the row is marked <i>this layer</i>. Save to that zone.</>,
+    <>Flip the switch; the row is marked <i>Set here</i>. Save to that zone.</>,
     <>The server refuses a save that leaves an enabled module with no tabs — the reason appears in red and as a toast.</>,
     <>Undo by clearing the override, or delete the whole layer.</>] },
   { t: 'OTP rate limits & kill switches', icon: 'otp', href: '#/otp', link: 'Open OTP & login', steps: [
@@ -2853,26 +2876,30 @@ GUIDES.push(
     <>Calls work on STUN alone for most networks; strict NATs (offices, some mobile carriers) need a TURN relay.</>,
     <>Install <b>coturn</b> on a server with a public IP. In <code>turnserver.conf</code> set <code>use-auth-secret</code>, <code>static-auth-secret=&lt;long random string&gt;</code>, <code>realm=yourdomain</code>, and open UDP/TCP 3478 (+ 5349 for TLS) and the relay port range.</>,
     <>In Plugs → TURN paste URLs like <code>turn:turn.yourdomain:3478, turns:turn.yourdomain:5349</code> and the same value as <b>Shared secret</b>. Save, then Test connection.</>,
-    <>Apps get short-lived credentials (1 h) from <code>/rtc/ice</code>; the secret never leaves the server. Make sure <code>features.calls</code> is on in Feature Dials, then watch Call Log.</>] },
-  { t: 'Set up push notifications', icon: 'push', href: '#/push', link: 'Open Push Center', steps: [
-    <>The app registers an <b>Expo push token</b> after the member allows notifications; tokens show in Push Center by platform.</>,
+    <>Apps get short-lived credentials (1 h) from <code>/rtc/ice</code>; the secret never leaves the server. Make sure <code>features.calls</code> is on in Limits and layers, then watch Call log.</>] },
+  { t: 'Set up push notifications', icon: 'push', href: '#/push', link: 'Open Push notifications', steps: [
+    <>The app registers an <b>Expo push token</b> after the member allows notifications; tokens show in Push notifications by platform.</>,
     <>No key is needed for Expo by default. If you turned on Enhanced Push Security in your Expo project, create an access token and paste it in Plugs → Expo push.</>,
-    <>Keep <code>features.push</code> on in Feature Dials. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
-    <>In Push Center enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
+    <>Keep <code>features.push</code> on in Limits and layers. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
+    <>In Push notifications enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
 /** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
 function SideNav({ pages, slug, badge, v2 = false, n20 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean; n20?: boolean }) {
   const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
   const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
   const ql = f.trim().toLowerCase();
+  const [open, setOpen] = useState<string>(() => sectionOf(slug)); useEffect(() => { setOpen(sectionOf(slug)); }, [slug]);
   const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
   const link = ([k, l]: readonly [string, string]) => <span key={k} className="sidenavrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
     <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}><Icon name="star" size={14} filled={favs.includes(k)} /></button></span>;
   const fav = shown.filter(([k]) => favs.includes(k));
   return <nav>
-    <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
+    {n20 ? null : <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />}   {/* numbered sidebar: the header search finds pages, so there is one search box */}
     {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
-    {(n20 ? [...NAV20, 'Other' as const] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? sectionOf(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
+    {(n20 ? [...NAV20, 'Other' as const] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? sectionOf(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); if (!items.length) return null;
+      if (!n20) return <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment>;
+      const isOpen = !!ql || open === g;   // numbered sidebar: one section open at a time; a search opens every section with a match
+      return <Fragment key={g}><h6 className="navh navsec"><button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : g)}><span>{g}</span><em>{items.length}</em></button></h6>{isOpen ? subsOf(g).map(sb => { const its = items.filter(([k]) => subOf(k) === sb).sort((a, b) => byTreeOrder(a[0], b[0])); return its.length ? <Fragment key={sb}><div className="navsub">{sb}</div>{its.map(link)}</Fragment> : null; }) : null}</Fragment>; })}
   </nav>;
 }
 
@@ -2882,7 +2909,7 @@ function LearnPage() {
   const hits = (qq.trim() ? shown.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
   if (sub && shown.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
     <p>{HELP[sub] ?? 'No guide written for this page yet.'}</p>
-    <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
+    <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview as a person to check what a user sees.</p>
     <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
     <AcademyLessons />
@@ -2904,15 +2931,17 @@ function useCfgSearch(t: string) {
   const tp = useApi<Record<string, Preset[]>>(on ? '/admin/theme/presets' : null);
   const ot = useApi<OtpRow[]>(on ? '/admin/otp' : null);
   const rg = useApi<RegRow[]>(on ? '/admin/features/registry' : null); const mine = useContext(PermCtx)?.perms ?? [];
+  const sreg = useApi<{ sections: { id: string; name: string }[]; rows: { id: string; section: string; name: string; default: unknown; rule?: { enabled?: boolean } }[] }>(on && mine.includes('config.read') ? '/admin/settings-registry' : null);
+  const ads = useApi<{ id: string; name: string; advertiser: string; status: string }[]>(on && mine.some(x => x.startsWith('adreview')) ? '/admin/ad-campaigns' : null);
   const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
   if (!on) return [];
   const strings = new Map<string, string>();
   for (const [k, l] of Object.entries(lr.data?.layers ?? {})) for (const s of Object.keys(l.languages?.strings ?? {})) if (!strings.has(s)) strings.set(s, k.split(':')[1] ?? '');
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
-    ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => mine.includes(x))) && has(title, HELP[k] ?? '', groupOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: `${groupOf(k)} · ${HELP[k] ?? ''}`, href: '#/' + k }))],
+    ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => mine.includes(x))) && has(title, HELP[k] ?? '', sectionOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: [sectionOf(k), HELP[k]].filter(Boolean).join(' · '), href: '#/' + k }))],
     ['Config layers', 'navigation', Object.keys(lr.data?.layers ?? {}).filter(k => has(k, Object.keys(lr.data!.layers[k]).join(' '))).map(k => ({ k, title: <code>{k}</code>, sub: Object.keys(lr.data!.layers[k]).join(', ') || 'empty', href: k.startsWith('lang:') ? '#/languages?lang=' + k.slice(5) : '#/navigation' + (k === 'base' ? '' : '?layer=' + k) }))],
-    ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'appearance', title: 'Themes & design', sub: 'Social and Chat colours, presets, nav style, radius, density', href: '#/themes' }] : []),
+    ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'appearance', title: 'Appearance', sub: 'Light, dark and glass, colours and wallpapers for Glow and Hush', href: '#/appearance' }] : []),
       ...Object.entries(tp.data ?? {}).flatMap(([m, ps]) => ps.filter(p => has(p.key, m + ' theme', p.primary)).map(p => ({ k: m + p.key, title: <span className="row"><span className="sw">{[p.primary, p.secondary, p.accent].map(x => <i key={x} style={{ background: x }} />)}</span>{cap(p.key)}</span>, sub: `${cap(m)} preset · ${p.navStyle} · ${p.primary}`, href: '#/themes' }))),
       ...Object.entries(lr.data?.layers ?? {}).filter(([, l]) => l.theme && has('theme')).map(([k, l]) => ({ k: 'tl' + k, title: <code>{k}</code>, sub: 'theme: ' + Object.entries(l.theme as Record<string, ThemeMod>).map(([m, v]) => `${m} ${v.preset ?? 'custom'}`).join(', '), href: '#/themes' + (k === 'base' ? '' : '?layer=' + k) }))]],
     ['User App Settings', 'userapp', has('user app', 'settings', 'defaults', 'limits', 'maintenance', 'sign-up', 'signup', 'min version', 'force update', 'otp', 'group size', 'file size', 'voice note', 'blink', 'privacy', 'edit window', 'unsend', 'reports', 'lenses', 'reactions', 'hashtags', 'mentions', 'read receipts', 'last seen', 'typing', 'fade', 'calls', 'mood') ? [{ k: 'userapp', title: 'User App Settings', sub: 'Glow, Hush & global defaults and limits per layer — limits.*, defaults.*, access.*', href: '#/userapp' }] : []],
@@ -2920,7 +2949,9 @@ function useCfgSearch(t: string) {
     ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow / Hush per layer — moduleNames, module.social, module.chat', href: '#/navigation' }] : []],
     ['Screens', 'screens', SCREEN_KEYS.filter(k => has(k, SCREEN_DESC[k] ?? '')).slice(0, 10).map(k => ({ k, title: k, sub: `screens.${k}${SCREEN_DESC[k] ? ' · ' + SCREEN_DESC[k] : ''}`, href: '#/screens' }))],
     ['Live & reach', 'realtime', LIVE_PAGES.filter(x => has(...x)).map(([slug, title, sub]) => ({ k: slug, title, sub, href: '#/' + slug }))],
-    ['Feature switches', 'switchdesk', (rg.data ?? []).filter(x => has(x.key, FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? '')).slice(0, 20).map(x => ({ k: x.key, title: <code>{x.key}</code>, sub: FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? 'Feature switch', href: '#/switchdesk?q=' + encodeURIComponent(x.key) }))],
+    ['Settings', 'switchdesk', (rg.data ?? []).filter(x => has(x.key, FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? '')).slice(0, 20).map(x => { const on = featureOn(lr.data?.layers.base?.features?.[x.key], x.key, rg.data); return { k: x.key, title: FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? x.key, sub: <>{sectionOf('switchdesk')} · <code>{x.key}</code></>, tag: <Pill tone={on ? 'violet' : 'gray'}>{on ? 'ON' : 'OFF'}</Pill>, href: '#/switchdesk?q=' + encodeURIComponent(x.key) }; })],
+    ['People\'s settings', 'settingsregistry', (sreg.data?.rows ?? []).filter(x => has(x.name, x.id)).slice(0, 12).map(x => { const off = x.rule?.enabled === false; return { k: 'sr' + x.id, title: x.name, sub: `${sectionOf('settingsregistry')} · ${sreg.data!.sections.find(s => s.id === x.section)?.name ?? x.section}`, tag: <Pill tone={off ? 'gray' : 'violet'}>{off ? 'Hidden from people' : 'Shown to people'}</Pill>, href: '#/settingsregistry?q=' + encodeURIComponent(x.id) }; })],
+    ['Ads', 'adsdesk', (ads.data ?? []).filter(c => has(c.name, c.advertiser, c.id)).slice(0, 10).map(c => ({ k: 'ad' + c.id, title: c.name, sub: `${c.advertiser} · ${sectionOf('adsdesk')}`, tag: <Pill tone={c.status === 'active' ? 'violet' : 'gray'}>{c.status}</Pill>, href: '#/adsdesk' }))],
     ['Zones', 'zones', Object.entries(zs.data ?? {}).filter(([k, z]) => has(k, z.name, z.countries.join(' '))).map(([k, z]) => ({ k, title: `${k} · ${z.name}`, sub: z.countries.join(', ') || 'no countries', href: '#/zones' }))],
     ['Slabs', 'slabs', (sl.data ?? []).filter(s => has(s.key, s.name)).map(s => ({ k: s.key, title: s.name, sub: `slab:${s.key} · ${s.minFollowers}+ followers`, href: '#/slabs' }))],
     ['Language strings', 'languages', [...strings].filter(([s, l]) => has(s) || t === l).slice(0, 10).map(([s, l]) => ({ k: s, title: <code>{s}</code>, sub: `English: ${enFor(s)}`, href: '#/languages?lang=' + (t.length <= 3 && t === l ? l : l || 'ta') }))],
@@ -3143,7 +3174,8 @@ function Console() {
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
   const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
   const n20 = layers.data?.layers.base?.features?.adminNav20 === true;
-  useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);   // admin-panel-web motions (all OFF by default)
+  useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);
+  useEffect(() => { wireTableCards(); }, []);   // phone: tables become cards   // admin-panel-web motions (all OFF by default)
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
@@ -3161,13 +3193,13 @@ function Console() {
       <main id="main-content" tabIndex={-1}>
         <header className="top">
           <button className="iconbtn menubtn" onClick={() => setNavOpen(o => !o)} aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={18} /></button>
-          <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title={HELP[slug] ?? 'Help for this page'} aria-label={`Help for ${title}`}>? Help</a> : null}</h1></div>
-          <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search everything…" aria-label="Global search" /></form>
-            <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Live API · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
+          <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {n20 ? sectionOf(slug) : groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title={HELP[slug] ?? 'Help for this page'} aria-label={`Help for ${title}`}>? Help</a> : null}</h1></div>
+          <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search settings, pages, people, ads" aria-label="Search settings, pages, people and ads" /></form>
+            <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Server connected · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
+          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>

@@ -50,7 +50,7 @@ export function AdsDesk() {
           <Kpi label="eCPM" value={totals.imp ? inr((totals.spend * 1000) / totals.imp) : '—'} />
           <Kpi label="Live / waiting" value={`${totals.live} / ${totals.pending}`} />
         </div>
-        <p className="muted small">Spend is recognised as revenue when delivered (not at top-up). Monthly invoices: Finance → Refund Desk / invoices run.</p>
+        <p className="muted small">Spend is recognised as revenue when delivered (not at top-up). Monthly invoices: Finance → Refunds / invoices run.</p>
       </Card> : null}
       <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).filter(t => fin || t !== 'advertisers').map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}

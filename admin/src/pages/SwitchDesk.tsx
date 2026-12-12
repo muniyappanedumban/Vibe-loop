@@ -1,4 +1,4 @@
-/* R44 Switch Desk: one page per switch. It lists EVERY key the server knows (GET /admin/features/registry), so a new switch has an
+/* R44 Switch desk: one page per switch. It lists EVERY key the server knows (GET /admin/features/registry), so a new switch has an
    admin control the moment it exists (#375), and shows for the chosen one:
    - its master default and its Hush / Glow sides,
    - mode (on, off, read only, maintenance) with platforms and minimum app version where that is allowed,
@@ -87,7 +87,7 @@ export function SwitchDesk() {
           <Pill tone={v.mode.mode === 'on' ? 'mint' : 'amber'}>{v.mode.mode.replace('_', ' ')}</Pill>
           {v.hold ? <Pill tone="coral">held: {v.hold.kind}</Pill> : null}
           {v.protected ? <Pill tone="gray">protected</Pill> : null}</span>}>
-          <p className="muted">Default (base layer): <b>{v.default ? 'ON' : 'OFF'}</b>. Change the default per layer on All Switches; this page narrows it.
+          <p className="muted">Default (base layer): <b>{v.default ? 'ON' : 'OFF'}</b>. Change the default per layer on All switches; this page narrows it.
             {v.registry.dependsOn?.length ? ` Needs: ${v.registry.dependsOn.join(', ')}.` : ''}{v.rollout?.state ? ` Rollout: ${v.rollout.state} ${v.rollout.pct ?? ''}%.` : ''}</p>
           {ON_NOTE[v.key] ? <p className="small" role="alert"><b>Before you turn it on:</b> {ON_NOTE[v.key]}</p> : null}
           {v.needsOff?.length ? <p className="small" role="status"><b>Doesn’t work now:</b> it needs {v.needsOff.join(', ')}, and that is off.</p> : null}

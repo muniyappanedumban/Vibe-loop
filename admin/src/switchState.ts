@@ -1,4 +1,4 @@
-// All Switches (R94 J3 F1/F2): what a switch really is when no layer sets it, and which feature keys are listed.
+// All switches (R94 J3 F1/F2): what a switch really is when no layer sets it, and which feature keys are listed.
 // The server's registry (/admin/features/registry) is the truth: an unset feature is its code default (almost always OFF), never "ON".
 export type RegRow = { key: string; default: boolean; sensitivity?: 'normal' | 'money' | 'protected' };   // sensitivity: the server's registry (feature_registry)
 

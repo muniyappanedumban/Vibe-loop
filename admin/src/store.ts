@@ -33,10 +33,10 @@ export const DEFAULT_MATRIX: Record<Role, string[]> = {
 };
 
 export const DEFAULT_FLAGS: Flag[] = [
-    { key: 'publishing', label: 'Kill: all publishing', desc: 'Emergency stop — the API rejects every new post/Loop release', on: false, kill: true },
-    { key: 'payouts', label: 'Kill: payouts', desc: 'Emergency stop: no new payout requests, approvals or sends. Rejecting, recording as paid or failed, and provider notices go on; what a provider already has is not stopped', on: false, kill: true },
-    { key: 'ai_generation', label: 'Kill: AI generation', desc: 'Emergency stop — disables all AI/render jobs', on: false, kill: true },
-    { key: 'signups', label: 'Kill: signups', desc: 'Emergency stop — pauses new account registration', on: false, kill: true },
+    { key: 'publishing', label: 'Stop all publishing', desc: 'The server refuses every new post and Loop.', on: false, kill: true },
+    { key: 'payouts', label: 'Stop payouts', desc: 'No new payout requests, approvals or sends. Rejecting, recording as paid or failed, and provider notices go on; what a provider already has is not stopped', on: false, kill: true },
+    { key: 'ai_generation', label: 'Stop AI generation', desc: 'All AI and video-making jobs stop.', on: false, kill: true },
+    { key: 'signups', label: 'Stop sign-ups', desc: 'Nobody new can create an account.', on: false, kill: true },
 ];
 
 export const defaultSettings: Settings = {
@@ -52,8 +52,7 @@ export const defaultSettings: Settings = {
     privacy: { retentionDays: 90, teenDmOff: true, teenPrivateDefault: true, teenNoLocation: true, dsarSlaDays: 30 },
     integrations: { providers: [
       { key: 'google', label: 'Google', enabled: true, connected: false }, { key: 'apple', label: 'Sign in with Apple', enabled: true, connected: false },
-      { key: 'phone', label: 'Phone OTP (SMS)', enabled: true, connected: false }, { key: 'meta', label: 'Meta / Instagram import', enabled: false, connected: false },
-      { key: 'x', label: 'X (Twitter)', enabled: false, connected: false }, { key: 'spotify', label: 'Spotify (music)', enabled: false, connected: false }] },
-    branding: { violet: '#6C3BFF', pink: '#FF3D9A', tangerine: '#FF8A3D', lime: '#C8F45A', mint: '#2BD9A8' },
+      { key: 'phone', label: 'Phone OTP (SMS)', enabled: true, connected: false }] },   // only sign-in methods that exist; each needs the owner's keys
+    branding: { violet: '#2F6BFF', pink: '#7C5CFF', tangerine: '#FF8A3D', lime: '#8DB8FF', mint: '#1F56D6' },   // Skyline; no green (owner)
     admins: { staff: [] },
   };

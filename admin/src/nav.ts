@@ -242,7 +242,7 @@ export const HELP: Record<string, string> = {  // one page per line
   leads: 'What a business pays for each valid lead, the limits of lead forms, and leads a business disputes: refund it or keep the charge.',
   workdesk: 'Review queues: job posts (waiting or reported), organisations (verify, seats), professional profiles (verify the badge) and held lead forms (approve or refuse, while Lead form review is ON). Every decision needs a note, is audited and tells the person; nobody decides their own.',
   moods: 'What people can do with Moods in Hush and Glow, file and time limits, reported Moods, and stopping one account. Every change needs a reason.',
-  discovery: 'Limits for Glow discovery: TimeBox, Discovery Reset, Daily Digest, Moment Cards, Loop Pulse, Focus Viewing and Mood Discovery. Their on/off switches are on All Switches.',
+  discovery: 'Limits for Glow discovery: TimeBox, Discovery Reset, Daily Digest, Moment Cards, Loop Pulse, Focus Viewing and Mood Discovery. Their on/off switches are on All switches.',
   schedules: 'Turn a feature on or off between two times (India time), for everyone or some zones; it returns to normal when the time ends.',
   gamesdesk: 'The 30 chat games: master, one switch and a mode per game, rules, players and minutes.',
   smartfilters: 'Smart text, time, location, mood, weather, date and festival overlays: switches per mode, templates, versions.',
@@ -269,7 +269,7 @@ export const HELP: Record<string, string> = {  // one page per line
   stickers: 'Sticker reports and blocks.',
   moments: 'Zaps and Sparks: viewer filters and moments shown on Glow, with their switches.',
   sections: 'Which sections each screen shows, per mode (Hush/Glow), with the server switch behind each.',
-  compare: 'Price comparison: which shops may send prices, and hiding a product or one shop’s offer. The switches are on All Switches.',
+  compare: 'Price comparison: which shops may send prices, and hiding a product or one shop’s offer. The switches are on All switches.',
   websites: 'Public websites and their properties: pages, SEO and what each site shows.',
   badges: 'Creator and member badges: who has one, award or remove with a reason (audited).',
   sounds: 'Licensed sound library for posts.',
@@ -357,7 +357,7 @@ export const HELP: Record<string, string> = {  // one page per line
   bi: 'Business intelligence reports.',
   pulse: 'Vibe Pulse health score.',
   audit: 'Every staff action with who, when and why.',
-  settings: 'Reason codes staff choose from in the Mod Queue.',
+  settings: 'Reason codes staff choose from in Reports to review.',
   learn: 'Admin Academy: this guide.',
   search: 'Search across all admin data.',
   gifs: 'Review GIFs people offer to the shared pack. Nothing appears for others until it is approved here.',
@@ -387,4 +387,4 @@ export const loadFavs = (): string[] => { try { return JSON.parse(localStorage.g
 export const saveFavs = (f: string[]) => localStorage.setItem(FAV, JSON.stringify(f.slice(0, 20)));
 
 /** Not in the menu, the guides or the search, and not opened by their address: nothing on the server reads what this page saves. The code stays. */
-export const HIDDEN_PAGES: readonly string[] = ['features'];
+export const HIDDEN_PAGES: readonly string[] = ['features', 'countries'];   // countries: VibeLoop is India-only (owner 13 Dec); the one country is IN and the one currency is ₹, so there is nothing to edit

@@ -3,7 +3,7 @@ import jwt, json, hashlib, re
 from typing import Literal
 from fastapi.responses import Response
 from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request, Query
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -223,6 +223,27 @@ def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db:
 def zones_tag(z: dict) -> str: return hashlib.sha256(json.dumps(list(z.items())).encode()).hexdigest()[:16]
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
+@router.get("/admin/zones/at")
+def zone_at(lat: float, lng: float, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Which zone a point on the map falls in, and whether drawn areas are switched on. For the admin map only: no person is looked up."""
+    from . import map_shapes as _MS
+    if not _MS.in_india(lat, lng): raise HTTPException(400, "The point must be inside India")
+    zs = R.zones(db); k = _MS.pick(zs, lat, lng)
+    return {"zone": k, "name": (zs.get(k) or {}).get("name") if k else None, "on": _MS.is_on(R.layers(db))}
+@router.get("/admin/zones/reach")
+def zone_reach(zone: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """How many PIN codes with a known location lie inside a zone's drawn areas (a count; people are not counted or listed)."""
+    from . import map_shapes as _MS
+    from .geo_india import GeoPin
+    z = R.zones(db).get(zone)
+    if not z: raise HTTPException(404, "No such zone")
+    shapes = [s_ for s_ in (z.get("shapes") or []) if _MS.validate(s_) is None]
+    located = db.scalar(select(func.count()).select_from(GeoPin).where(GeoPin.lat.isnot(None))) or 0
+    if not shapes or not located: return {"zone": zone, "pins": 0, "located": located, "on": _MS.is_on(R.layers(db))}
+    lats = [p[0] for s_ in shapes for p in ([[s_["lat"] - s_["km"] / 100, 0], [s_["lat"] + s_["km"] / 100, 0]] if s_["type"] == "circle" else _MS.points_of(s_))]
+    rows = db.execute(select(GeoPin.lat, GeoPin.lng).where(GeoPin.lat.between(min(lats), max(lats))).limit(200000)).all()
+    n = sum(1 for la, ln in rows if ln is not None and any(_MS.contains(s_, la, ln) for s_ in shapes))
+    return {"zone": zone, "pins": n, "located": located, "on": _MS.is_on(R.layers(db))}
 @router.put("/admin/zones")
 def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     import re as _re
@@ -232,6 +253,11 @@ def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(S
         # EM-11 hierarchy: level region|zone|city|town|local_area, parent zone, and states / districts / PIN codes it covers
         if v.get("level", "region") not in R.ZONE_LEVELS: raise HTTPException(400, f"Zone {k}: level is one of {', '.join(R.ZONE_LEVELS)}")
         if v.get("parent") and (v["parent"] not in z or v["parent"] == k): raise HTTPException(400, f"Zone {k}: parent must be another zone in this list")
+        from . import map_shapes as _MS      # drawn map areas: circle, hexagon, polygon (features.mapZones)
+        sh = v.get("shapes", [])
+        if not isinstance(sh, list) or len(sh) > _MS.MAX_SHAPES: raise HTTPException(400, f"Zone {k}: at most {_MS.MAX_SHAPES} map areas")
+        for s_ in sh:
+            if (why := _MS.validate(s_)): raise HTTPException(400, f"Zone {k}: {why}")
         for f in ("states", "districts", "pins"):
             if not isinstance(v.get(f, []), list) or len(v.get(f, [])) > 5000: raise HTTPException(400, f"Zone {k}: {f} must be a list (≤ 5000)")
         if any(not _re.match(r"^[1-9][0-9]{5}$", str(p)) for p in v.get("pins", [])): raise HTTPException(400, f"Zone {k}: PIN codes are 6 digits")

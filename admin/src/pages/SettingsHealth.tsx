@@ -9,7 +9,7 @@ type Health = { at: number; problems: number; warnings: number; items: Row[] };
 
 export function SettingsHealth() {
   const { Card, Pill } = KIT; const r = useApi<Health>('/admin/settings/health'); const d = r.data;
-  if (!d) return <Card title="Settings health"><p className="muted" role={r.error ? 'alert' : undefined}>{r.error === 'Not available' ? 'This page is switched off. Turn on "settingsHealth" in Switch Desk to use it.' : r.error ?? 'Checking…'}</p></Card>;
+  if (!d) return <Card title="Settings health"><p className="muted" role={r.error ? 'alert' : undefined}>{r.error === 'Not available' ? 'This page is switched off. Turn on "settingsHealth" in Switch desk to use it.' : r.error ?? 'Checking…'}</p></Card>;
   return <>
     <Card title="Settings health" extra={<button className="btn sm ghost" onClick={r.reload}>Check again</button>}>
       <p className="small">{d.problems} to fix · {d.warnings} to know about · checked {new Date(d.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}. Nothing is changed from here.</p>

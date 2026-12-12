@@ -1,8 +1,8 @@
-// Owner decision 34: every admin page sits in one of the 20 numbered sections; behind adminNav20, OFF by default.
+// Owner decision 34 and the approved redesign (12 Dec): every admin page sits once, in a sub-section of one of the 20 numbered sections.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SECTION_OF, SECTIONS, sectionOf } from '../src/adminSections.ts';
+import { SECTION_OF, SECTIONS, SUB_OF, TREE, sectionOf, subsOf } from '../src/adminSections.ts';
 
 const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const a = app.indexOf('export const PAGES = [');
@@ -16,6 +16,14 @@ test('every admin page has a numbered section, and the sections run 01 to 20', (
   assert.equal(sectionOf('nope'), 'Other');
 });
 
-test('the numbered sidebar is behind a strict switch, OFF by default', () => {
+test('no section is empty, every page has a sub-section, and nothing in the tree is a page that does not exist', () => {
+  for (let n = 1; n <= 20; n++) assert.ok(TREE[n].length && TREE[n].every(([sub, keys]) => sub && keys.trim()), 'section ' + n);
+  assert.deepEqual(pages.filter(k => !SUB_OF[k]), []);
+  assert.deepEqual(Object.keys(SECTION_OF).filter(k => !pages.includes(k)), []);
+  assert.deepEqual(subsOf('10 Locations'), ['Map and places', 'Zones', 'Languages', 'Trends by region']);
+  assert.ok(subsOf('11 Subscription and money').includes('Pricing'));
+});
+
+test('the numbered sidebar is behind a strict switch', () => {
   assert.match(app, /features\?\.adminNav20 === true/);
 });

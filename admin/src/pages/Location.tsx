@@ -1,5 +1,5 @@
 /* Maps & Location operations (v7 §6K / §12). Read-only overview; changes happen in the existing editors so there is
-   one source of truth: switches and limits in Feature Dials (#/limits), the Maps key in Plugs (#/plugs).
+   one source of truth: switches and limits in Limits and layers (#/limits), the Maps key in Plugs (#/plugs).
    Privacy: this page shows aggregate counts only. There is no map of users, no list of who shares with whom, and no
    coordinates. GET /admin/orbit/stats (privacy.read), /admin/config/preview + /admin/integrations (config.read). */
 import { KIT } from '../App';
@@ -31,7 +31,7 @@ export function LocationPage() {
           <tr><td>Nearby radius</td><td>1 – {n(Math.min(25, Number(L.nearbyMaxKm ?? 25)))} km <span className="muted small">(limits.nearbyMaxKm, hard cap 25)</span></td></tr>
           <tr><td>Precision shown</td><td>Own position rounded to ~1.1 km before any use. Nearby shows whole-km distances, never coordinates.</td></tr>
         </tbody></table>
-        <p className="note">Change the switch in <a className="link" href="#/limits">Feature Dials → features.places</a>, the radius in <a className="link" href="#/limits">Feature Dials → limits.nearbyMaxKm</a>, and the key in <a className="link" href="#/plugs">Plugs → Maps</a>.</p>
+        <p className="note">Change the switch in <a className="link" href="#/limits">Limits and layers → features.places</a>, the radius in <a className="link" href="#/limits">Limits and layers → limits.nearbyMaxKm</a>, and the key in <a className="link" href="#/plugs">Plugs → Maps</a>.</p>
       </Card>
       <Card title="Orbit Map (friend location sharing)" extra={cfg.data ? <Pill tone={on('orbit') ? 'mint' : 'red'}>{on('orbit') ? 'on' : 'off'}</Pill> : null}>
         <table><tbody>
@@ -40,7 +40,7 @@ export function LocationPage() {
           <tr><td>Friends per share</td><td>up to {n(L.orbitMaxViewers ?? 20)} <span className="muted small">(limits.orbitMaxViewers)</span></td></tr>
           <tr><td>Kept</td><td>Last position only, deleted when sharing ends. Share metadata (no coordinates) kept {n(st.data?.retentionDays ?? 30)} days.</td></tr>
         </tbody></table>
-        <p className="note">Off by default until privacy/safety sign-off. When off: no new shares or updates and no positions served; members can still stop sharing. Switch: <a className="link" href="#/limits">Feature Dials → features.orbit</a>.</p>
+        <p className="note">Off by default until privacy/safety sign-off. When off: no new shares or updates and no positions served; members can still stop sharing. Switch: <a className="link" href="#/limits">Limits and layers → features.orbit</a>.</p>
       </Card>
     </div>
     <Card title="Orbit activity (totals only)">

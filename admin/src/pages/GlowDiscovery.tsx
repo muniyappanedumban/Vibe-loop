@@ -1,4 +1,4 @@
-/* R114 port (from bb4708775, V2 #349): limits for the Glow discovery features. The ON/OFF switches stay on All Switches (features.timeBox,
+/* R114 port (from bb4708775, V2 #349): limits for the Glow discovery features. The ON/OFF switches stay on All switches (features.timeBox,
    discoveryReset, moodDiscovery, dailyDigest, momentCards, loopPulse, focusViewing; OFF unless turned on); this page sets what people may choose.
    GET/PUT /admin/glow/discovery (config perm; the server checks every range and keeps what isn't sent). */
 import { useCallback, useEffect, useState } from 'react';

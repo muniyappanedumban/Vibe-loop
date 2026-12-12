@@ -196,7 +196,7 @@ input[type=range] { accent-color: var(--pink); flex: 1; }
 .errbox { background: #FFE6E9; color: #c21f33; border: 1px solid #ffc9d0; padding: 12px 16px; border-radius: var(--r1); font-size: 13px; font-weight: 600; margin-top: 12px; line-height: 1.45; }
 .apierr { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .apierr b { font-size: 16px; }
-.env.live { background: #E3FBF3; color: #11865f; border-color: #B5F0DC; }
+.env.live { background: #E3ECFF; color: #1F56D6; border-color: #CBDAF6; }
 .env.down { background: #FFE6E9; color: #c21f33; border-color: #ffc9d0; }
 .loading { color: #8a84a8; font-size: 13px; padding: 10px 0; }
 @media (max-width: 860px) { .login { grid-template-columns: 1fr; } .login-art { display: none; } }
@@ -522,7 +522,7 @@ nav em { background: var(--vivid); }
 .btn.prism { background: var(--prism); border-color: transparent; box-shadow: 0 6px 16px -8px rgba(27,42,122,.55); }
 .btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
 .pill { border-radius: 999px; }
-.pill.green, .pill.mint { background: var(--moneySoft); color: var(--money); }
+.pill.green, .pill.mint { background: #E3ECFF; color: #1F56D6; }   /* owner: no green; a good state is blue */
 .pill.violet { background: var(--accentSoft); color: var(--accentInk); }
 .tabs { background: #E8EAF1; border-radius: 999px; padding: 4px; } .tabs button { border-radius: 999px; }
 .tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(14,24,56,.08); }
@@ -591,3 +591,40 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
   html.mo-admin-error-field .errbox, html.mo-admin-error-field [aria-invalid="true"] { animation: amo-nudge 240ms ease-in-out; }
   html.mo-admin-upload-artwork input[type=file]:hover, html.mo-admin-upload-artwork input[type=file]:focus-visible { outline: 2px dashed var(--violet, #6d5cff); outline-offset: 3px; transition: outline-offset 160ms; }
 }
+/* Numbered sidebar (adminNav20): each section is a button that opens its pages; the count says how many pages it holds. */
+.navsec { padding: 0; margin: 2px 0; }
+.navsec button { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; cursor: pointer; font: inherit; letter-spacing: 0; text-transform: none; font-size: 13.5px; font-weight: 700; color: inherit; }
+.navsec button:hover { background: rgba(47,107,255,.08); } .navsec button:focus-visible { outline: 2px solid #2F6BFF; outline-offset: 1px; }
+.navsec button[aria-expanded="true"] { color: #1F56D6; } nav .navsec em { margin-left: 0; background: none; color: inherit; padding: 0; font-style: normal; font-size: 11px; font-weight: 600; opacity: .6; font-variant-numeric: tabular-nums; }
+.navsub { padding: 8px 12px 3px 14px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
+.catgroup td { background: #F1F5FF; }
+/* Festival themes: a label column and a field column, one row per field. */
+.festform { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px 16px; align-items: center; max-width: 720px; }
+.festform .lbl { margin: 0; } .festwhere { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+@media (max-width: 640px) { .festform { grid-template-columns: 1fr; gap: 6px; } }
+
+/* worded switches: the state is never colour alone */
+.tgw { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; } .tgw em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .04em; min-width: 26px; text-align: right; color: var(--muted, #6B6B7B); }
+
+/* phone: a table with a header becomes cards, one per row, each cell with its column name (tableCards.ts labels the cells) */
+@media (max-width: 640px) {
+  table.cards { display: block; overflow: visible; white-space: normal; background: none; }
+  table.cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.cards tbody { display: block; }
+  table.cards tbody tr { display: block; border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px; margin: 0 0 10px; background: var(--surface); }
+  table.cards td, table.cards td:first-child { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; padding: 7px 0; border-bottom: 1px solid var(--line); text-align: right; overflow-wrap: anywhere; }
+  table.cards tr td:last-child { border-bottom: 0; }
+  table.cards td[data-label]::before { content: attr(data-label); flex: 0 0 38%; text-align: left; font-size: 11px; font-weight: 650; letter-spacing: .3px; text-transform: uppercase; color: var(--inkSoft); padding-top: 2px; }
+  table.cards td:not([data-label]) { justify-content: flex-start; text-align: left; flex-wrap: wrap; }
+  table.cards td:empty { display: none; }
+  table.cards tr.spanrow { border: 0; padding: 0; background: none; }
+}
+
+/* Zones: draw areas on the map */
+.zmbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; } .zmbar label { display: flex; flex-direction: column; gap: 4px; } .zmbar label.grow { flex: 1 1 220px; }
+.zmwrap { position: relative; margin-top: 8px; max-width: 860px; } .zmap { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; touch-action: none; cursor: crosshair; display: block; user-select: none; }
+.zmbg { fill: #F4F7FD; } .zmgrid { stroke: #DCE3F2; stroke-width: 1; } .zmtick { font-size: 9px; fill: #8A93AD; } .zmcity { fill: #69718C; } .zmname { font-size: 10px; fill: #3B4466; }
+.zmmine { fill: rgba(31, 86, 214, .22); stroke: #1F56D6; stroke-width: 2; } .zmother { fill: rgba(105, 113, 140, .12); stroke: #8A93AD; stroke-width: 1; stroke-dasharray: 4 3; }
+.zmdraft { fill: none; stroke: #1F56D6; stroke-width: 2; stroke-dasharray: 5 4; } .zmcorner { fill: #fff; stroke: #1F56D6; stroke-width: 2; }
+.zmhit { fill: none; stroke: #0E1838; stroke-width: 2; } .zmhittext { font-size: 11px; font-weight: 650; fill: #0E1838; paint-order: stroke; stroke: #fff; stroke-width: 3; }
+.zmzoom { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; } .zmh { margin: 16px 0 6px; font-size: 13px; }
