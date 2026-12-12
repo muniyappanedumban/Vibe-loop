@@ -122,13 +122,14 @@ function Workspace() {
         <span className="brand">{looks && <Logo />}<span>Glow <b>Adworks</b></span></span>
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}{(() => { const id = advertiserId(cfg.data?.features, me.data?.shortId); return id ? <> · <span className="mono" aria-label={`Advertiser ID ${id.split('').join(' ')}`}>ID {id}</span></> : null; })()}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
-        {me.data && <AccountSwitcher current={me.data.handle} />}
+        {me.data && <span className="top-switch"><AccountSwitcher current={me.data.handle} /></span>}
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
         {[...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.filter(([p]) => (forms || p !== '/forms') && (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {me.data && <div className="nav-switch"><AccountSwitcher current={me.data.handle} /></div>}   {/* phones: the business switch lives in the menu (vibeloop3 360 check) */}
         <SiteMenu look={site} />
       </nav>
       <main id="main" tabIndex={-1}>{body}<Grievance /></main>
