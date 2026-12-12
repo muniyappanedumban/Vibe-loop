@@ -34,7 +34,7 @@ import { forgetSealed } from '../sealGate';
 import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
 import { useLimit } from '../../lib/config';
 import { switchAccount, signOut, signOutEverywhere } from '../../lib/sync';
-import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT, offeredLangs, shownLang, langPacksOn } from '../../lib/config';
+import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT, offeredLangs, langsFirst, shownLang, langPacksOn } from '../../lib/config';
 import { call } from '../../lib/api';
 import { savePrivate } from '../../lib/privateAccount';
 import { privateDeps } from '../../lib/privateDeps';
@@ -165,12 +165,15 @@ export function LanguageRegion() {
     try { if (online()) await call('PATCH', '/me/profile', body); else useConfig.setState(s => ({ cfg: { ...s.cfg, resolvedFor: { ...s.cfg.resolvedFor, ...body } } })); await loadConfig(); show(ok); }
     catch (e: any) { show(e.message, true); } finally { setBusy(false); }
   };
+  // Owner #35 (features.placeLanguages, OFF): the state's languages first
+  const [placeLangs, setPlaceLangs] = useState<string[]>([]); const placeOn = !!(cfg.features as any)?.placeLanguages; const placeState = (cfg.resolvedFor as any)?.state;
+  useEffect(() => { if (!placeOn || !online()) { setPlaceLangs([]); return; } let live = true; call('GET', '/languages/suggested').then((r: any) => { if (live) setPlaceLangs(r?.first ?? []); }).catch(() => {}); return () => { live = false; }; }, [placeOn, placeState]);
   return (
     <View style={{ flex: 1 }}><CScreen>
       <Ev motionKey="both.r132_screen_language_enter" kind="rise"><CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} /></Ev>
       <CCard>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{offeredLangs(cfg).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{langsFirst(offeredLangs(cfg), placeLangs).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
         {langPacksOn(cfg.features as any) ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text> : <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.english_only_for_now", "English only for now. More languages arrive once a native speaker has checked each one.")}</Text>}
         <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only, so there is nothing to choose here.")}</Text>
       </CCard>

@@ -94,7 +94,8 @@ import { MotionGraphics } from './pages/MotionGraphics';
 import { VibeMarks } from './pages/VibeMarks';
 import { StickerPacks } from './pages/StickerPacks';
 import { HookTemplatesPage } from './pages/HookTemplates';
-import { MoneyPauses, RefundRequests } from './pages/RefundRequests';
+import { MoneyCurrencies, MoneyPauses, RefundRequests } from './pages/RefundRequests';
+import { PlaceLanguages, PlacePayoutShares } from './pages/PlaceRules';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
 import { AppearancePage } from './pages/Appearance';
@@ -1713,7 +1714,7 @@ function LanguagesPage() {
   const [err, setErr] = useState<string | null>(null);
   const [nk, setNk] = useState(''); const [q, setQ] = useState('');
   useEffect(() => { setSd(JSON.parse(savedStr)); setErr(null); }, [savedStr, code]);
-  return <Gate rs={[lg, lr]}>{() => {
+  return <><Gate rs={[lg, lr]}>{() => {
     if (!ld) return null;
     const ldDirty = JSON.stringify(ld) !== JSON.stringify(lg.data);
     const keys = [...new Set([...MODS.flatMap(m => CFG_DEFAULTS.nav[m].map((i: J) => 'nav.' + i.key)), ...Object.values(lr.data!.layers).flatMap(l => Object.keys(l.languages?.strings ?? {})), ...Object.keys(sd)])].sort();
@@ -1747,7 +1748,7 @@ function LanguagesPage() {
               undefined, r => { setErr(null); toast(`Saved lang:${code} · config v${r.version}`); lr.reload(); })}>Save strings</button></div></div>
       </Card>
     </>;
-  }}</Gate>;
+  }}</Gate><PlaceLanguages /></>;
 }
 
 const PREVIEW_DEVICES = [  // CSS px of common Indian phones, shown at half size
@@ -2492,6 +2493,8 @@ function RefundsPage() {
       </tbody></table> : <p className="empty">No refunds yet.</p>}
     </Card>}</Gate>
     <MoneyPauses />
+    <MoneyCurrencies />
+    <PlacePayoutShares />
   </>;
 }
 

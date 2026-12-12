@@ -119,8 +119,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
     from . import money_pauses; money_pauses.check_order(db, kind, note)
-    if (currency or "").upper() != "INR":  # India-only (V2 §0.7 / spec §02): every new order is INR, integer paise
-        raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
+    money_pauses.check_currency(db, currency)  # India only: every new order is INR, integer paise (owner row 557)
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
     from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
     from .providers.adapters import ADAPTERS

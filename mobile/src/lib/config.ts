@@ -73,6 +73,7 @@ export async function loadConfig() {
  *  (OFF by default); until then the picker offers English alone and no pack text is shown, even to someone whose profile says another language. */
 export const langPacksOn = (features: Record<string, unknown> | undefined | null) => features?.languagePacks === true;
 export const offeredLangs = (cfg: Pick<AppConfig, 'features' | 'languages'>): string[] => (langPacksOn(cfg.features as any) ? cfg.languages.available : ['en']);
+export { langsFirst } from './langsFirst';
 export const shownLang = (cfg: Pick<AppConfig, 'features' | 'resolvedFor'>): string => (langPacksOn(cfg.features as any) ? cfg.resolvedFor?.lang ?? 'en' : 'en');
 const packText = (cfg: AppConfig, key: string): string | undefined => (langPacksOn(cfg.features as any) ? cfg.languages.strings[key] : undefined);
 const NO_STRINGS: Record<string, string> = {};
