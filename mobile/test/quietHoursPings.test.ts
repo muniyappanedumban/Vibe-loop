@@ -7,6 +7,6 @@ test('the window reads as 22:00–07:00, or Off', () => {
   assert.equal(quietWords({ on: true, from: 22, to: 7 }), '22:00–07:00'); assert.equal(quietWords({ on: false, from: 22, to: 7 }), 'Off'); assert.equal(quietWords(null), '');
 });
 test('reads and writes the existing Hush setting, sends only {on}, and the moon Mo stays mounted', () => {
-  assert.match(s, /call<any>\('GET', '\/me\/hush-settings'\)/); assert.match(s, /call<any>\('PATCH', '\/me\/hush-settings', \{ quietHours: \{ on: v \} \}\)/);
+  assert.match(s, /hushSettings<any>\(\)/); assert.match(s, /patchHush<any>\(\{ quietHours: \{ on: v \} \}\)/);   // GET/PATCH /me/hush-settings via the shared getter
   assert.match(s, /<Mo motionKey="both\.r72_shared_quiet_hours_moon" trigger=\{n\}><Toggle/); assert.match(s, /<QuietHoursRow show=\{show\} \/>/);
 });

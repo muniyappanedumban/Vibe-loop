@@ -1,4 +1,5 @@
 import { SkylinePills } from '../components/SkylinePills';
+import { hushSettings, patchHush } from '../chat/hushPrefs';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { useSkyline } from '../theme/skylineHooks';
 import { useSwitch } from '../lib/config';
@@ -46,9 +47,9 @@ const KIND = new Proxy({} as Record<string, { icon: any; tint: string }>, { get:
 export const quietWords = (q: { on: boolean; from: number; to: number } | null | undefined) => (!q ? '' : q.on ? `${String(q.from).padStart(2, '0')}:00–${String(q.to).padStart(2, '0')}:00` : 'Off');
 function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
   const [q, setQ] = useState<{ on: boolean; from: number; to: number } | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (online()) call<any>('GET', '/me/hush-settings').then(r => r?.quietHours && setQ(r.quietHours)).catch(() => {}); }, []);
+  useEffect(() => { if (online()) hushSettings<any>().then(r => r?.quietHours && setQ(r.quietHours)).catch(() => {}); }, []);
   if (!q) return null;
-  const flip = (v: boolean) => { setBusy(true); call<any>('PATCH', '/me/hush-settings', { quietHours: { on: v } }).then(r => { setQ(r?.quietHours ?? { ...q, on: v }); setN(x => x + 1); }).catch(e => show(e?.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
+  const flip = (v: boolean) => { setBusy(true); patchHush<any>({ quietHours: { on: v } }).then(r => { setQ(r?.quietHours ?? { ...q, on: v }); setN(x => x + 1); }).catch(e => show(e?.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
   return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)}
     right={<Mo motionKey="both.r72_shared_quiet_hours_moon" trigger={n}><Toggle value={q.on} onChange={v => !busy && flip(v)} label={$t("app.screens.System.quiet_hours", "Quiet hours")} /></Mo>} /></Card>;
 }

@@ -1,5 +1,6 @@
 // Hush privacy checkup (EM-12-059 / Vibe Shield): one pass through the settings that matter, each with its current value
 // and a one-tap fix. Reads and writes only the existing APIs (/me/hush-settings, /me/2fa, /me/sessions, /me/blocked).
+import { hushSettings, patchHush } from '../hushPrefs';
 import { ChatIcon } from '../ChatIcon';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -25,15 +26,15 @@ export function PrivacyCheckup({ navigation }: any) {
   const load = () => {
     if (!online()) return setErr('The checkup needs a connection.');
     setErr(null);
-    call<any>('GET', '/me/hush-settings').then(r => setS(r.settings)).catch(e => setErr(e.message));
+    hushSettings<any>().then(r => setS(r.settings)).catch(e => setErr(e.message));
     call<any>('GET', '/me/2fa').then(setMfa).catch(() => {});
     call<any>('GET', '/me/sessions').then(r => setSess((r.sessions ?? r ?? []).length)).catch(() => {});
     call<any[]>('GET', '/me/blocked').then(r => setBlocked(r.length)).catch(() => {});
   };
   usePulled(() => load());
   useEffect(load, []);
-  const keep = useRef(inTurn(saver<any>({ set: setS, load: () => call<any>('GET', '/me/hush-settings').then(r => r.settings), fail: e => show(e.message, true) }))).current;
-  const set = (k: string, v: any) => keep(() => call<any>('PATCH', '/me/hush-settings', { [k]: v }).then(r => r.settings));
+  const keep = useRef(inTurn(saver<any>({ set: setS, load: () => hushSettings<any>().then(r => r.settings), fail: e => show(e.message, true) }))).current;
+  const set = (k: string, v: any) => keep(() => patchHush<any>({ [k]: v }).then(r => r.settings));
   const step = (n: number, title: string, good: boolean, body: React.ReactNode) => (
     <CCard key={title} style={{ marginBottom: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>

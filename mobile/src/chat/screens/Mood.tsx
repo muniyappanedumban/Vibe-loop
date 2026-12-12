@@ -1,5 +1,6 @@
 import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
+import { patchHush } from '../hushPrefs';
 import { inkOn } from '../../lib/contrast';
 import { useSkyline } from '../../theme/skylineHooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -190,7 +191,7 @@ export function MoodSettings({ navigation }: any) {
   if (!r) return <CScreen><CHeader title={title} />{err ? <Note icon="globe" title={$t("app.chat.screens.Mood.settings_didn_t_load", "Your settings didn’t load")} text={$t("app.chat.screens.Mood.check_your_connection", "Check your connection and try again.")} btn={$t("app.chat.screens.Mood.try_again", "Try again")} onPress={load} /> : <Text style={ct.small}>{$t("app.chat.screens.Mood.loading", "Loading…")}</Text>}</CScreen>;
   const m = r.mood;
   const save = (p: Partial<MoodChoices>) => { if (busy.current) return; busy.current = true; setPick(null);      // what is shown is always what is saved
-    call<any>('PATCH', '/me/hush-settings', { mood: p }).then(x => { setRules({ ...r, mood: x.settings.mood }); show($t("app.chat.screens.Mood.saved", "Saved")); }).catch(e => show(e.message, true)).finally(() => { busy.current = false; }); };
+    patchHush<any>({ mood: p }).then(x => { setRules({ ...r, mood: x.settings.mood }); show($t("app.chat.screens.Mood.saved", "Saved")); }).catch(e => show(e.message, true)).finally(() => { busy.current = false; }); };
   const whoName = (w: string) => w === 'friends' ? $t("app.chat.screens.Mood.my_squad", "My Squad") : w === 'nobody' ? $t("app.chat.screens.Mood.nobody", "Nobody") : $t("app.chat.screens.Mood.everyone_who_sees_it", "Everyone who sees it");
   const pill = (s: string) => <View style={{ backgroundColor: CC.tealSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '55%' }}><Text style={{ color: CC.ink, fontWeight: '700' }} numberOfLines={1}>{s}</Text></View>;
   const hours = Math.min(m.hours || r.maxHours, r.maxHours);

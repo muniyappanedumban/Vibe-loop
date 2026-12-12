@@ -25,7 +25,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import { CC, BUBBLE_THEMES } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { CScreen, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CToggle, useCToast, ct, CNotReady, CInput } from '../ui';
-import { useChat, chat } from '../useChat';
+import { useChat, chat, type Profile } from '../useChat';
+import { scope, same } from '../../lib/accountScope';
+import { sharedGet } from '../../lib/sharedGet';
 import { call, useSession, online } from '../../lib/api';
 import { signOutEverywhere } from '../../lib/sync';
 import { useFeature, useConfig } from '../../lib/config';
@@ -37,7 +39,7 @@ import { SignInNeeded } from './Chats';
 import { GhostHours } from '../GhostHours';
 import { QuietNights } from '../QuietNights'; import type { Nights } from '../quietRules';
 
-import { useHushPrefs, HushPrefs } from '../hushPrefs';
+import { useHushPrefs, HushPrefs, hushSettings, patchHush, dropHush } from '../hushPrefs';
 import { useShown } from '../vault';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
@@ -48,20 +50,22 @@ type HushState = { settings: HushPrefs; quietHours: Quiet; storage: { uploads: n
 function useHush() {
   const [saved, setSaved] = useState(0);   // successful changes: the tick (R72)
   const [st, setSt] = useState<HushState | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
-  const load = useCallback(() => { if (online()) call<HushState>('GET', '/me/hush-settings').then(r => { setSt(r); setErr(null); useHushPrefs.getState().set(r.settings); }).catch(e => setErr(e.message)); }, []);
-  usePulled(load);
+  const load = useCallback(() => { if (online()) hushSettings<HushState>().then(r => { setSt(r); setErr(null); useHushPrefs.getState().set(r.settings); }).catch(e => setErr(e.message)); }, []);
+  usePulled(useCallback(() => { dropHush(); load(); }, [load]));   // a pull is always fresh
   useFocusEffect(load);
   const latest = useRef<HushState | null>(null); latest.current = st;
   const keep = (r: HushState) => { latest.current = r; setSt(r); useHushPrefs.getState().set(r.settings); };
-  const save = useRef(inTurn(saver<HushState>({ set: keep, load: () => call<HushState>('GET', '/me/hush-settings'), fail: () => {} }))).current;
+  const save = useRef(inTurn(saver<HushState>({ set: keep, load: () => hushSettings<HushState>(), fail: () => {} }))).current;
   /** A body made by a function is made when its turn comes, from what is saved by then: the server replaces a part like the weekend times as a whole. */
-  const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => call<HushState>('PATCH', '/me/hush-settings', typeof body === 'function' ? body(latest.current) : body).catch(e => { no = e; throw e; }))) { show(ok); setSaved(n => n + 1); } else if (no) show(no.message, true); };
+  const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => patchHush<HushState>(typeof body === 'function' ? body(latest.current) : body).catch(e => { no = e; throw e; }))) { show(ok); setSaved(n => n + 1); } else if (no) show(no.message, true); };
   return { st, err, patch, toast, show, reload: load, saved };
 }
+/** GET /me/profile alone into the chat store (shared: two screens at once make one call). */
+const loadProfile = async () => { if (!online()) return; const mine = scope(); const r = await sharedGet<Profile>('profile:' + (mine.account ?? ''), () => call<Profile>('GET', '/me/profile'), 2000); if (same(mine)) useChat.setState({ profile: r }); };
 function useProfileSave() {
   const p = useChat(s => s.profile); const { toast, show } = useCToast(); const [saved, setSaved] = useState(0);
-  useEffect(() => { if (!p && online()) chat.loadAll().catch(() => {}); }, [p]);
-  const run = useRef(inTurn(saver<void>({ set: () => {}, load: () => chat.loadAll(), fail: () => {} }))).current;
+  useEffect(() => { if (!p) loadProfile().catch(() => {}); }, [p]);   // only the profile: loadAll was 6 calls (the whole inbox) behind one screen
+  const run = useRef(inTurn(saver<void>({ set: () => {}, load: loadProfile, fail: () => {} }))).current;
   const save = async (b: any, ok = 'Saved') => { let no: any = null; if (await run(() => chat.saveProfile(b).then(() => {}, e => { no = e; throw e; }))) { show(ok); setSaved(n => n + 1); } else if (no) show(no.message, true); };
   return { p, save, toast, show, saved };
 }
@@ -156,7 +160,7 @@ export function HushPrivacy({ navigation }: any) {
   const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
   useEffect(() => { if (moodCircleOn && online()) call<any[]>('GET', '/me/mood-mutes').then(setMuted).catch(() => {}); }, [moodCircleOn]); const vaultOn = useFeature('hiddenVault');
   const perr = useChat(c => c.error);
-  if (!st || !p) return <Loading err={err ?? (p ? null : perr)} title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} onRetry={() => { reload(); chat.loadAll().catch(() => {}); }} />;   // never a default in the place of what is set
+  if (!st) return <Loading err={err ?? (p ? null : perr)} title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} onRetry={() => { reload(); loadProfile().catch(() => {}); }} />;   // renders on the Hush settings alone; the profile rows fill in when it comes   // never a default in the place of what is set
   const s = st.settings;
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -174,21 +178,21 @@ export function HushPrivacy({ navigation }: any) {
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3}>{$t("app.chat.screens.HushSettings.hidden_vault", "Hidden Vault")}</Text><Text style={ct.small}>{$t("app.chat.screens.HushSettings.pin_locked_chats_decoy_pin_tip_long_pres", "PIN-locked chats, decoy PIN. Tip: long-press the Hush title to open it.")}</Text></View></CCard> : null}
       <CCard>
-        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_can_whisper_me", "Who can Whisper me")}</Text>
-        <Chips opts={WHO} value={(p?.who_can_message ?? 'everyone') as Who} onPick={v => save({ who_can_message: v })} />
+        {p ? <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_can_whisper_me", "Who can Whisper me")}</Text> : null}
+        {p ? <Chips opts={WHO} value={(p?.who_can_message ?? 'everyone') as Who} onPick={v => save({ who_can_message: v })} /> : null}
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_sees_my_hush_photo", "Who sees my Hush photo")}</Text>
         <Chips opts={WHO} value={s.photoVisibility} onPick={v => patch({ photoVisibility: v })} />
         <PhotoExcept hidden={(s as any).photoHideFrom ?? []} onChange={ids => patch({ photoHideFrom: ids })} />
       </CCard>
       <CCard style={{ marginTop: 12 }}>
-        <CRow icon="clock" title={$t("app.chat.screens.HushSettings.last_seen", "Last seen")} sub={$t("app.chat.screens.HushSettings.off_you_won_t_see_others_last_seen_eithe", "Off = you won't see others' last seen either")} right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label={$t("app.chat.screens.HushSettings.last_seen", "Last seen")} />} />
-        <CRow icon="moon" title={$t("app.chat.screens.HushSettings.ghost_hours", "Ghost hours")} sub={$t("app.chat.screens.HushSettings.hide_online_status_typing", "Hide online status & typing")} right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label={$t("app.chat.screens.HushSettings.ghost_hours", "Ghost hours")} />} />
-        <GhostHours at={p.ghost_at} save={b => save(b)} />
-        {fRR ? <CRow icon="check" title={$t("app.chat.screens.HushSettings.read_receipts", "Read receipts")} sub={$t("app.chat.screens.HushSettings.off_no_seen_ticks_both_ways", "Off = no seen ticks both ways")} right={<CToggle value={p?.chat_read_receipts !== false} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.HushSettings.read_receipts", "Read receipts")} />} /> : null}
+        {p ? <CRow icon="clock" title={$t("app.chat.screens.HushSettings.last_seen", "Last seen")} sub={$t("app.chat.screens.HushSettings.off_you_won_t_see_others_last_seen_eithe", "Off = you won't see others' last seen either")} right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label={$t("app.chat.screens.HushSettings.last_seen", "Last seen")} />} /> : null}
+        {p ? <CRow icon="moon" title={$t("app.chat.screens.HushSettings.ghost_hours", "Ghost hours")} sub={$t("app.chat.screens.HushSettings.hide_online_status_typing", "Hide online status & typing")} right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label={$t("app.chat.screens.HushSettings.ghost_hours", "Ghost hours")} />} /> : null}
+        {p ? <GhostHours at={p.ghost_at} save={b => save(b)} /> : null}
+        {fRR && p ? <CRow icon="check" title={$t("app.chat.screens.HushSettings.read_receipts", "Read receipts")} sub={$t("app.chat.screens.HushSettings.off_no_seen_ticks_both_ways", "Off = no seen ticks both ways")} right={<CToggle value={p?.chat_read_receipts !== false} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.HushSettings.read_receipts", "Read receipts")} />} /> : null}
         <CRow icon="bell" title={$t("app.chat.screens.HushSettings.let_friends_mark_urgent", "Let friends mark urgent")} sub={$t("app.chat.screens.HushSettings.a_friend_can_mark_up_to_3_messages_a_day", "A friend can mark up to 3 messages a day as urgent; those still reach you in quiet hours or a pause. Mutes still apply.")} right={<CToggle value={s.allowUrgent === 'friends'} onChange={v => patch({ allowUrgent: v ? 'friends' : 'nobody' })} label={$t("app.chat.screens.HushSettings.let_friends_mark_urgent", "Let friends mark urgent")} />} />
         <CRow icon="heart" title={$t("app.chat.screens.HushSettings.private_reactions", "Private reactions")} sub={$t("app.chat.screens.HushSettings.others_see_the_reaction_not_that_it_was_", "Others see the reaction, not that it was you (applies to new reactions)")} right={<CToggle value={!!s.privateReactions} onChange={v => patch({ privateReactions: v })} label={$t("app.chat.screens.HushSettings.private_reactions", "Private reactions")} />} />
         {fTyping ? <CRow icon="edit" title={$t("app.chat.screens.HushSettings.show_when_i_m_typing", "Show when I'm typing")} sub={$t("app.chat.screens.HushSettings.let_people_see_the_typing_dots", "Let people see the typing dots")} right={<CToggle value={s.typingVisible} onChange={v => patch({ typingVisible: v })} label={$t("app.chat.screens.HushSettings.typing_indicator", "Typing indicator")} />} /> : null}
-        <CRow icon="ghost" title={$t("app.chat.screens.HushSettings.hidden_identity", "Hidden identity")} sub={$t("app.chat.screens.HushSettings.only_friends_with_your_exact_id_find_you", "Only friends with your exact @ID find you")} right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label={$t("app.chat.screens.HushSettings.hidden_identity", "Hidden identity")} />} />
+        {p ? <CRow icon="ghost" title={$t("app.chat.screens.HushSettings.hidden_identity", "Hidden identity")} sub={$t("app.chat.screens.HushSettings.only_friends_with_your_exact_id_find_you", "Only friends with your exact @ID find you")} right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label={$t("app.chat.screens.HushSettings.hidden_identity", "Hidden identity")} />} /> : null}
       </CCard>
       {growthOn ? <CCard style={{ marginTop: 12 }}><CRow icon="star" title={$t("app.chat.screens.HushSettings.creator_tools", "Creator tools")} sub={$t("app.chat.screens.HushSettings.guides_and_channel_analytics_the_admin_t", "Guides and channel analytics the admin turned on for Hush")} onPress={() => navigation.navigate('CreatorGrowth', { mode: 'hush' })} /></CCard> : null}
       <CCard style={{ marginTop: 12 }}><CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={`${st.blocked} blocked`} onPress={() => navigation.navigate('HushBlocked')} /></CCard>

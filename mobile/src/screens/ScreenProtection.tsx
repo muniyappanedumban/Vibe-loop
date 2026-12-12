@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { patchHush } from '../chat/hushPrefs';
 import { forgetScreenProtection } from '../lib/useScreenGuard';
 // R44 #3: screenshot protection settings for Hush chats and Glow private posts. Honest: says what each phone can and can't do.
 import React, { useEffect, useState } from 'react';
@@ -13,7 +14,7 @@ export function ScreenProtection() {
   const load = () => call<Protection>('GET', '/me/screen-protection').then(x => { setP(x); setErr(null); }).catch(e => setErr(e?.message ?? 'Not available right now'));
   useEffect(() => { load(); }, []);
   const set = (side: 'hush' | 'glow', on: boolean) => { setBusy(true);
-    (side === 'hush' ? call('PATCH', '/me/hush-settings', { blockScreenshots: on }) : call('PUT', '/me/screen-protection', { glow: on }))
+    (side === 'hush' ? patchHush({ blockScreenshots: on }) : call('PUT', '/me/screen-protection', { glow: on }))
       .then(() => { forgetScreenProtection(); return load(); }).catch(e => setErr(e?.message ?? 'Not changed')).finally(() => setBusy(false)); };
   // Owner spec 21:20: the person's switch shows only when the admin allows a choice; otherwise a clear state set by VibeLoop.
   const row = (side: 'hush' | 'glow', title: string, sub: string) => !p ? null : <Row icon="lock" title={title}
