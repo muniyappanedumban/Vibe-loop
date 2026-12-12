@@ -7393,5 +7393,14 @@
   "app.chat.People.paid_none": "Open a membership tier in Earn to make this Hood members-only.",
   "app.chat.People.paid_anyone": "Anyone",
   "app.screens.Privacy.graph_sub": "A spreadsheet (CSV) of your followers and the people you follow: handle and name only.",
-  "app.screens.Privacy.graph_btn": "Download who I follow"
+  "app.screens.Privacy.graph_btn": "Download who I follow",
+  "app.screens.PostMedia.tracks_title": "Captions in other languages",
+  "app.screens.PostMedia.tracks_sub": "People whose app is in that language see your line with the original under it. Check every line, then save.",
+  "app.screens.PostMedia.tracks_machine": "Made by a machine. Not shown to anyone until you save it.",
+  "app.screens.PostMedia.tracks_translate": "Translate my captions",
+  "app.screens.PostMedia.tracks_made": "Translated. Check the lines, then save.",
+  "app.screens.PostMedia.tracks_save": "Save",
+  "app.screens.PostMedia.tracks_saved": "Saved",
+  "app.screens.PostMedia.tracks_remove": "Remove",
+  "app.screens.PostMedia.tracks_removed": "Removed"
 }

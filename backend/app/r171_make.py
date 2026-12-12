@@ -8,6 +8,6 @@ The filter and preset list is NOT here: tab vibeloop5's one catalog (features.fi
 from .config_resolver import BASE
 from .feature_registry import META
 
-for _k in ("makeOneTap", "makeCamera", "makeCuts", "videoTools", "delight", "paidHoods", "graphExport"):
+for _k in ("makeOneTap", "makeCamera", "makeCuts", "videoTools", "delight", "paidHoods", "graphExport", "captionTracks"):
     BASE["features"].setdefault(_k, False)
     META[_k] = ("glow", "vibeloop6", "normal", [])
