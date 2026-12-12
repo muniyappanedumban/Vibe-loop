@@ -5,6 +5,8 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /sealed-sender/key",      # L1514 sealed sender (sealedSender OFF): the server's public verify key, the same for everyone; nothing private in it
+    "POST /sealed-sender/deliver/{uid}",      # L1514: no sign-in BY DESIGN (the server must not learn the sender); needs the recipient's access key (hash compared), IP rate limit, the same 401 for every failure, inbox capped
     "POST /auth/qr-pair",      # owner 12 Dec (e) QR sign-in (qrPair OFF): the computer asking to be signed in has no session yet; otp_request limit by IP; answers only a random id + secret
     "POST /auth/qr-pair/poll",      # same: needs the secret from the ask (hash compared), otp_verify limit; a session only after the phone approved
     "GET /q/{code}",      # ad QR scan (routes_ad_qr): a printed code opened by anyone's camera; only a redirect to the campaign destination, or 404
