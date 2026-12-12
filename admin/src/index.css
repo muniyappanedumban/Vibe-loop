@@ -577,3 +577,17 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
   .mitem > .row { flex: 1 1 100%; flex-wrap: wrap; }
   .mitem > .row select { flex: 1 1 100%; min-width: 0; }
 }
+/* Admin panel motions (motion catalogue area admin-panel-web): each only behind its own class on <html>, set from the config base (all OFF by default), never with reduced motion. */
+@keyframes amo-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes amo-pop { 0% { transform: scale(1); } 40% { transform: scale(.96); } 100% { transform: scale(1); } }
+@keyframes amo-nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: no-preference) {
+  html.mo-admin-dashboard-numbers .kpis > * { animation: amo-rise 320ms ease-out both; }
+  html.mo-admin-dashboard-numbers .kpis > :nth-child(2) { animation-delay: 40ms; } html.mo-admin-dashboard-numbers .kpis > :nth-child(3) { animation-delay: 80ms; } html.mo-admin-dashboard-numbers .kpis > :nth-child(n+4) { animation-delay: 120ms; }
+  html.mo-admin-save .toast { animation: amo-rise 240ms ease-out both; }
+  html.mo-admin-publish button.mo-moment, html.mo-admin-rollback button.mo-moment { animation: amo-pop 300ms ease-out; }
+  html.mo-admin-preview-frame .bpreview { animation: amo-rise 280ms ease-out both; }
+  html.mo-admin-approval-queue .queues > * { animation: amo-rise 260ms ease-out both; }
+  html.mo-admin-error-field .errbox, html.mo-admin-error-field [aria-invalid="true"] { animation: amo-nudge 240ms ease-in-out; }
+  html.mo-admin-upload-artwork input[type=file]:hover, html.mo-admin-upload-artwork input[type=file]:focus-visible { outline: 2px dashed var(--violet, #6d5cff); outline-offset: 3px; transition: outline-offset 160ms; }
+}

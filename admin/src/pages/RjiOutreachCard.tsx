@@ -38,6 +38,6 @@ export default function RjiOutreachCard() {
       <button type="button" className="btn sm" disabled={!uid.trim()} onClick={savePerson}>Save for this person</button></div>
     {msg ? <p>{msg}</p> : null}
     {log.length ? <table className="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Detail</th></tr></thead>
-      <tbody>{log.map((l, i) => <tr key={i}><td>{l.at ? new Date(l.at).toLocaleString('en-IN') : ''}</td><td>{l.actor}</td><td>{l.action.replace('rji.outreach.', '')}</td><td>{l.detail}</td></tr>)}</tbody></table> : <p className="muted">Nothing in the log yet.</p>}
+      <tbody>{log.map((l, i) => <tr key={i}><td>{l.at ? new Date(l.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : ''}</td><td>{l.actor}</td><td>{l.action.replace('rji.outreach.', '')}</td><td>{l.detail}</td></tr>)}</tbody></table> : <p className="muted">Nothing in the log yet.</p>}
   </Card>;
 }
