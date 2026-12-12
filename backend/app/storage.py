@@ -55,6 +55,11 @@ def _media_dir() -> str:
     from .routes_media import MEDIA_DIR
     return MEDIA_DIR
 
+def inside(base: str, name: str) -> str | None:
+    """base/name only when it stays inside base (CodeQL path-injection: realpath + base check); None for '..', '/x', links out."""
+    root = os.path.realpath(base); p = os.path.realpath(os.path.join(root, name))
+    return p if p.startswith(root + os.sep) else None
+
 def _name_re():
     from .routes_media import NAME_RE
     return NAME_RE
@@ -266,7 +271,8 @@ def erase(names: list[str], db=None) -> None:
     d, busy = _media_dir(), set()
     from .media_sizes import forget
     for n in names:
-        forget(n); p = os.path.join(d, n)
+        forget(n); p = inside(d, n)
+        if p is None: continue
         try: fd = os.open(p, os.O_RDONLY)
         except OSError: continue
         try:
@@ -392,7 +398,8 @@ def fetch_temp(name: str) -> str | None:
         try:
             if now - os.stat(p).st_ctime > TEMP_MAX_AGE_SEC: os.remove(p)   # ctime: a hard link keeps the original's mtime
         except OSError: pass
-    tmp, src = os.path.join(d, f"{secrets.token_hex(6)}-{name}"), os.path.join(_media_dir(), name)
+    tmp, src = inside(d, f"{secrets.token_hex(6)}-{name}"), inside(_media_dir(), name)
+    if tmp is None or src is None: return None
     try: os.link(src, tmp); return tmp
     except FileNotFoundError: pass
     except OSError:   # filesystem without hard links

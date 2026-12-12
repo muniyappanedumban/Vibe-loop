@@ -19,7 +19,10 @@ _on = [0.0, False]
 def names(name: str) -> list[str]:
     m = NAME.fullmatch(name); return [f"{m[1]}_{w}.{m[2]}" for w in SIZES] if m else []
 
-def path(copy: str) -> str: return os.path.join(storage._media_dir(), ".sizes", copy)
+def path(copy: str) -> str:
+    p = storage.inside(os.path.join(storage._media_dir(), ".sizes"), copy)
+    if p is None: raise ValueError("bad size name")
+    return p
 
 def forget(name: str) -> None:
     for c in names(name): storage._quiet_remove(path(c)); _known.pop(c, None)
