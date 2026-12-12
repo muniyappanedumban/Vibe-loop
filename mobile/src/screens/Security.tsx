@@ -1,6 +1,7 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
-import { noGreen } from '../theme/skylineTheme';
+import { noGreen, noGreenSoft } from '../theme/skylineTheme';
+import { useSkyline } from '../theme/skylineHooks';
 import { Mo } from '../lib/motionKit';
 import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
@@ -37,6 +38,7 @@ const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => e
 
 export function SecurityCenter({ navigation }: any) {
   const moTick = useMotion('both.r132_settings_security_tick'); const moEnter = useMotion('both.r132_screen_login_security_enter');   // R132 (OFF until the admin)
+  const sky = useSkyline('glow');
   const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true); const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   const pinOn = useConfig(s => (s.cfg.features as any).duressPin === true), hasPin = useAppPin(s => !!s.pins); const shared = usePhoneAccounts();
   const rootOn = useConfig(s => (s.cfg.features as any).rootedWarning === true); const [rooted, setRooted] = React.useState<boolean | null>(null);      // L1528
@@ -47,7 +49,7 @@ export function SecurityCenter({ navigation }: any) {
       {rootOn && rooted ? <Card style={{ marginBottom: 12 }}><Row icon="shield" title={$t("app.screens.Security.rooted_title", "This phone looks rooted or jailbroken")} sub={$t("app.screens.Security.rooted_sub", "Apps on it can read more than usual. Keep two-factor sign-in on and avoid unknown apps.")} /></Card> : null}
       <Card>
         {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
-          right={mfa ? <Fx on={moTick} kind="pop" changesOnly trigger={mfa.enabled}><Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? noGreen('#0D795C') : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /></Fx> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
+          right={mfa ? <Fx on={moTick} kind="pop" changesOnly trigger={mfa.enabled}><Tag label={sky ? (mfa.enabled ? 'On' : 'Off') : mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? noGreen('#0D795C') : C.inkSoft} bg={mfa.enabled ? noGreenSoft(C.mintSoft) : C.line} /></Fx> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
         {sec.sessionList !== false ? <Row icon="layers" title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.see_where_you_re_signed_in_and_sign_devi", "See where you're signed in and sign devices out")} onPress={() => navigation.navigate('Devices')} /> : null}
         <Row icon="clock" title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.sign_ins_new_devices_and_security_change", "Sign-ins, new devices and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
         <Row icon="link" title={$t("app.screens.Security.sign_in_email", "Sign-in email")} sub={$t("app.screens.Security.change_the_email_you_sign_in_with_codes_", "Change the email you sign in with (codes to old + new inbox)")} onPress={() => navigation.navigate('ChangeEmail')} />
@@ -209,12 +211,14 @@ const EV: Record<string, { label: string; icon: any; tint: string }> = {
 };
 export function AccountActivity() {
   const [d, err, reload] = useLoad<{ items: { id: number; at: number; kind: string; detail: string; ip: string }[] }>('/me/security-events');
+  const sky = useSkyline('glow');   // Skyline ON: the warm tint is a Skyline warm tone (the old tangerine went dark on the navy tile)
+  const tintOf = (t: string) => (sky ? (t === C.tangerine ? sky.c.warm[0] : t === C.inkSoft ? sky.c.inkSoft : t === C.danger ? sky.c.danger : t === C.violet ? sky.c.accent : t) : t);
   return (
     <Screen>
       <Header title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.last_50_security_events", "Last 50 security events")} />
       {!d ? <Loading err={err} retry={reload} /> : (
         <Card>
-          <Mo motionKey="both.r72_shared_activity_timeline_dots">{d.items.map(e => { const k = EV[e.kind] ?? { label: e.kind, icon: 'clock', tint: C.inkSoft }; return <Row key={e.id} icon={k.icon} tint={k.tint} title={k.label} sub={[e.detail, e.ip, ago(e.at)].filter(Boolean).join(' · ')} />; })}</Mo>
+          <Mo motionKey="both.r72_shared_activity_timeline_dots">{d.items.map(e => { const k = EV[e.kind] ?? { label: e.kind, icon: 'clock', tint: C.inkSoft }; return <Row key={e.id} icon={k.icon} tint={tintOf(k.tint)} title={k.label} sub={[e.detail, e.ip, ago(e.at)].filter(Boolean).join(' · ')} />; })}</Mo>
           {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.nothing_yet", "Nothing yet.")}</Text> : null}
         </Card>)}
     </Screen>

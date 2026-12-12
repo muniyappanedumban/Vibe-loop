@@ -5,6 +5,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
+import { useSkyline } from '../theme/skylineHooks';
 import { Screen, Header, Card, Btn, Field, Row, Segmented, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
@@ -18,6 +19,7 @@ export const KYC_LABEL: Record<Kyc['status'], { t: string; tone: string; bg: str
 
 /** Small status card for Cashout / Bag Check: tells the creator where their payout details stand. */
 export function KycStatusCard({ navigation }: { navigation: any }) {
+  const sky = useSkyline('glow');   // Skyline ON: the status pill in sentence case
   const [k, setK] = useState<Kyc | null>(null);
   useEffect(() => { if (online()) call<Kyc>('GET', '/me/kyc').then(setK).catch(() => setK(null)); }, []);
   if (!k) return null;
@@ -25,12 +27,13 @@ export function KycStatusCard({ navigation }: { navigation: any }) {
   return (
     <Card style={{ marginBottom: S.md }} onPress={() => navigation.navigate('PayoutDetails')}>
       <Row icon="shield" title={$t("app.screens.PayoutDetails.payout_details", "Payout details")} sub={k.status === 'verified' ? `${k.bank ? `Bank ${k.bank.account}` : `UPI ${k.vpa}`}` : k.status === 'rejected' ? (k.note || 'Please fix and resubmit') : k.status === 'pending' ? 'Finance is checking your details' : k.required ? 'Add them before your first cashout' : 'Add where your earnings should go'}
-        right={<Tag label={l.t.toUpperCase()} color={l.tone} bg={l.bg} />} />
+        right={<Tag label={sky ? l.t : l.t.toUpperCase()} color={l.tone} bg={l.bg} />} />
     </Card>
   );
 }
 
 export function PayoutDetails({ navigation }: any) {
+  const sky = useSkyline('glow');   // Skyline ON: the status pill in sentence case
   const { toast, show } = useToast(); const [k, setK] = useState<Kyc | null>(null); const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState(false); const [busy, setBusy] = useState(false);
   const [name, setName] = useState(''); const [pan, setPan] = useState(''); const [how, setHow] = useState<'bank' | 'upi'>('bank');
@@ -62,7 +65,7 @@ export function PayoutDetails({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !k ? <SkeletonCard media={false} /> : (<>
         <Card>
           <Row icon="shield" title={l!.t} sub={k.status === 'verified' ? 'Cashouts go to the account below' : k.status === 'pending' ? 'Finance usually checks within 2 working days' : k.status === 'rejected' ? (k.note || 'Please fix the details and send again') : k.required ? 'Needed before your first cashout' : 'Optional for now'}
-            right={<Ev motionKey="both.r72_shared_bank_verified_tick" kind="pop" when={k.status === 'verified'} trigger={k.status}><Tag label={l!.t.toUpperCase()} color={l!.tone} bg={l!.bg} /></Ev>} />
+            right={<Ev motionKey="both.r72_shared_bank_verified_tick" kind="pop" when={k.status === 'verified'} trigger={k.status}><Tag label={sky ? l!.t : l!.t.toUpperCase()} color={l!.tone} bg={l!.bg} /></Ev>} />
           {k.status !== 'none' ? (<>
             <Row icon="user" title={k.legalName ?? ''} sub={`PAN ${k.pan ?? ''}`} />
             {k.bank ? <Row icon="wallet" title={`Bank ${k.bank.account}`} sub={`IFSC ${k.bank.ifsc}`} /> : null}
