@@ -139,3 +139,12 @@ def test_the_switch_is_off_by_default(client, monkeypatch):
     assert META["phoneFirstSignup"][1] == "vibeloop2"
     assert client.post("/auth/phone/start", json={"phone": "98111 22334"}).status_code == 404
     assert client.post("/auth/phone/verify", json={"phone": "98111 22334", "code": "123456"}).status_code == 404
+
+
+def test_the_demo_code_shown_for_a_new_number_is_the_one_that_verifies(client, monkeypatch):
+    monkeypatch.setattr(AO, "DEMO_OTP", True, raising=False)
+    import app.config as C; monkeypatch.setattr(C, "DEMO_OTP", True)
+    r = client.post("/auth/phone/start", json={"phone": "98111 77665"}, headers=DEV); assert r.status_code == 200, r.text
+    assert r.json().get("demoCode") == SENT[-1][2]
+    v = client.post("/auth/phone/verify", json={"phone": "98111 77665", "code": r.json()["demoCode"]}, headers=DEV)
+    assert v.status_code == 200 and v.json().get("phoneProof"), v.text
