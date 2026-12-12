@@ -7793,5 +7793,6 @@
   "app.screens.RjiLeads.today": "drafts today",
   "app.screens.RjiCreate.ready": "Ready",
   "app.screens.RjiCreate.off_admin": "Switched off",
-  "app.screens.Social.daily_spark_plain": "Daily Spark ·"
+  "app.screens.Social.daily_spark_plain": "Daily Spark ·",
+  "app.components.UI.ai_generated_plain": "AI-generated"
 }

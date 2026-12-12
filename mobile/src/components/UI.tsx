@@ -167,7 +167,7 @@ export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: str
   return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View>;
 }
 export const DemoTag = () => <Tag label={$t("app.components.UI.demo_data", "DEMO DATA")} color={C.inkSoft} bg="#ECE9F5" />;
-export const SyntheticTag = () => <Tag label={$t("app.components.UI.ai_generated", "AI-GENERATED")} color={C.pink} bg={C.pinkSoft} />;
+export const SyntheticTag = () => { const sky = useSkyline('glow'); return <Tag label={sky ? $t("app.components.UI.ai_generated_plain", "AI-generated") : $t("app.components.UI.ai_generated", "AI-GENERATED")} color={C.pink} bg={C.pinkSoft} />; };
 
 /** A load that failed (network/server): the message plus a way to try again. Not the "not ready" notice. */
 export function LoadError({ msg, onRetry, style }: { msg: string; onRetry?: () => void; style?: ViewStyle }) {
@@ -415,8 +415,8 @@ export function StatStrip({ items, style, motionKey, wrap }: { items: { label: s
   return (
     <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style]}>
       {items.map((it, i) => (
-        <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
-          <Text style={seg.statL} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{lexText(it.label)}</Text>
+        <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: 6 }]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
+          <Text style={[seg.statL, items.length > 3 && { fontSize: 12 }, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{/* four in a row at 360: a word is never split ("Reques/ted") */}{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
             ? (motionKey ? <CountText motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
               : <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)

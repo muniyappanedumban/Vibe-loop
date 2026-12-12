@@ -48,3 +48,8 @@ test('the intro under Skyline: no face stickers, plain names in the points and t
   const ob = readFileSync('src/screens/Onboarding.tsx', 'utf8');
   assert.match(ob, /\{sky \? null : <><View style=\{\[s\.vibe/); assert.match(ob, /\{sky \? skyName\(t\) : t\}/); assert.match(ob, /replace\(\/\\btints\\b\/, 'looks'\)/);
 });
+
+test('StatStrip never splits a word and the AI tag is sentence case under Skyline', () => {
+  const ui = readFileSync('src/components/UI.tsx', 'utf8');
+  assert.match(ui, /seg\.statL, items\.length > 3 && \{ fontSize: 12 \}, Platform\.OS === 'web' \? \(\{ overflowWrap: 'normal'/); assert.match(ui, /"AI-generated"/);
+});
