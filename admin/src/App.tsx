@@ -1530,7 +1530,7 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New layer · not saved</Pill>}</div>}>
     <p className="note">Layers merge <b>base → country → zone → slab → lang</b>; a later layer overrides an earlier one. {note}</p>
     <div className="row">
-      <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{k}</button>)}</div>
+      <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{k === 'country' ? 'India' : k}</button>)}</div>
       {kind === 'zone' && <select aria-label="Zone" value={val} onChange={ev => go('zone:' + ev.target.value)}>{zs.map(z => <option key={z} value={z}>{z} · {e.zones.data![z].name}</option>)}</select>}
       {kind === 'slab' && <select aria-label="Slab" value={val} onChange={ev => go('slab:' + ev.target.value)}>{e.slabs.data!.map(s => <option key={s.key} value={s.key}>{s.key} · {s.name}</option>)}</select>}
       {kind === 'lang' && <select aria-label="Language" value={val} onChange={ev => go('lang:' + ev.target.value)}>{ls.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>}
@@ -1767,11 +1767,9 @@ const PREVIEW_DEVICES = [  // CSS px of common Indian phones, shown at half size
 ];
 function PreviewPage() {
   useContext(RouteCtx);
-  const country = (hp('country') || 'IN').toUpperCase(); const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
+  const country = 'IN';   /* India-only (owner 13 Dec) */ const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
   const zone = hp('zone') || ''; const plat = hp('platform') || ''; const ver = hp('version') || ''; const [vv, setVv] = useState(ver); useEffect(() => setVv(ver), [ver]);
   const zn = useApi<Record<string, { name?: string }>>('/admin/zones');
-  const [cc, setCc] = useState(country);
-  useEffect(() => setCc(country), [country]);
   const lg = useApi<Langs>('/admin/languages'); const sl = useApi<Slab[]>('/admin/slabs');
   const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}${zone ? '&zone=' + encodeURIComponent(zone) : ''}${plat ? '&platform=' + plat : ''}${/^\d+(\.\d+){0,2}$/.test(ver) ? '&version=' + ver : ''}`);
   const dev = PREVIEW_DEVICES.find(d => d.key === (hp('device') || 'regular')) ?? PREVIEW_DEVICES[1];  // EM-04-039: several phone sizes
@@ -1782,7 +1780,7 @@ function PreviewPage() {
     return <>
       <Card title="Context" extra={<div className="row"><LivePill /><Pill tone="violet">config v{c.version}</Pill></div>}>
         <div className="row">
-          <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Z]{2}$/.test(cc)) setHp('country', cc); }}><span className="small muted">Country</span><input className="cc" aria-label="Country" maxLength={2} value={cc} onChange={ev => setCc(ev.target.value.toUpperCase())} /><button className="btn sm ghost">Apply</button></form>
+          <span className="small muted">Country: India</span>
           <span className="small muted">Slab</span><select aria-label="Slab" value={slab} onChange={ev => setHp('slab', ev.target.value || null)}><option value="">auto (new user → {sl.data![0]?.key})</option>{sl.data!.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}</select>
           <span className="small muted">Zone</span><select aria-label="Zone" value={zone} onChange={ev => setHp('zone', ev.target.value || null)}><option value="">auto (from the country)</option>{Object.entries(zn.data ?? {}).map(([k, z]) => <option key={k} value={k}>{z?.name ?? k}</option>)}</select>
           <span className="small muted">App</span><select aria-label="App" value={plat} onChange={ev => setHp('platform', ev.target.value || null)}><option value="">any</option><option value="android">Android</option><option value="ios">iPhone</option><option value="web">Web</option></select>
@@ -2026,7 +2024,7 @@ function PlansPage() {
     const cs = Object.entries(cp.data!); const dirty = JSON.stringify(d) !== JSON.stringify(pl.data);
     const set = (i: number, p: Partial<PlanRow>) => setD(d.map((x, j) => j === i ? { ...x, ...p } : x));
     return <Card title={`Backstage Pass plans · ${d.length}`} extra={<div className="row"><LivePill />{dirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
-      <p className="note">Prices are in each country’s currency (from Country pricing). A fan sees their country’s price, else the India (₹) price. Plans removed here are deactivated, not deleted. A price, length, free trial, new plan or plan coming on sale waits for a second person; the rest saves at once.</p>
+      <p className="note">Prices are in rupees (₹). Plans removed here are deactivated, not deleted. A price, length, free trial, new plan or plan coming on sale waits for a second person; the rest saves at once.</p>
       <PendingPlans onChanged={() => { pl.reload(); }} />
       {d.map((p, i) => <div key={p.id ?? i} className="card fsec">
         <div className="row"><input aria-label="Plan name" value={p.name} onChange={e => set(i, { name: e.target.value })} />{p.demo && <Demo />}

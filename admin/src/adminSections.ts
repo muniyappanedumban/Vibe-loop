@@ -24,7 +24,7 @@ export const TREE: Record<number, [string, string][]> = {
       ['Filters, stickers and emoji', 'presets smartfilters filtermanager stickerpacks stickers emoji vibemarks hooks badges'],
       ['Studio and games', 'studioadmin gamesdesk gamerewards'], ['Calls and live', 'callsdesk calls realtime']],
   9: [['People', 'users accounttools identity kyc otp'], ['Roles and access', 'roles staffaccess accessdesk'], ['Trust', 'trustdesk professioncerts appeals']],
-  10: [['Map and places', 'location travel geo'], ['Zones and countries', 'zones countries'], ['Languages', 'languages i18n'], ['Trends by region', 'trends']],
+  10: [['Map and places', 'location travel geo'], ['Zones', 'zones countries'], ['Languages', 'languages i18n'], ['Trends by region', 'trends']],
   11: [['Pricing', 'adspricing workpricing compare coupons commission slabs'], ['Plans and subscriptions', 'plans subsdesk monetization'],
        ['Payments', 'paymethods money finance cashflow txmon recon'], ['Payouts, refunds and disputes', 'payouts refunds disputes'],
        ['Tax and books', 'taxdesk earn revenue'], ['Store and creators', 'stash plugs shopdelivery promos creators']],

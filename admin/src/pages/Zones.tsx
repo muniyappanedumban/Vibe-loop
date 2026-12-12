@@ -38,8 +38,8 @@ export function Zones() {
           <button className="btn sm ghost" disabled={!i} aria-label={`Move ${k} up`} onClick={() => up(i)}>Up</button>
           <a className="link small" href={'#/navigation?layer=zone:' + k}>Settings</a>
           <button className="btn sm danger" aria-label={`Remove ${k}`} onClick={() => setZs(zs.filter((_, j) => j !== i))}>Remove</button></div>
-        {(['countries', 'states', 'districts', 'pins'] as const).map(f => <label key={f} className="small" style={{ display: 'block' }}>{{ countries: 'Countries (IN, or * for everywhere else)', states: 'States (codes)', districts: 'Districts (TN:salem)', pins: 'PIN codes' }[f]}
-          <input key={JSON.stringify(z[f] ?? [])} defaultValue={(z[f] ?? []).join(', ')} onBlur={e => { const v = list(e.target.value); const n = f === 'countries' || f === 'states' ? v.map(x => x.toUpperCase()) : v; if (n.join() !== (z[f] ?? []).join()) set(i, { [f]: n }); }} /></label>)}
+        {(['states', 'districts', 'pins'] as const).map(f => <label key={f} className="small" style={{ display: 'block' }}>{{ states: 'States (codes)', districts: 'Districts (TN:salem)', pins: 'PIN codes' }[f]}
+          <input key={JSON.stringify(z[f] ?? [])} defaultValue={(z[f] ?? []).join(', ')} onBlur={e => { const v = list(e.target.value); const n = f === 'states' ? v.map(x => x.toUpperCase()) : v; if (n.join() !== (z[f] ?? []).join()) set(i, { [f]: n }); }} /></label>)}
       </div>)}
       <form className="row mt" onSubmit={e => { e.preventDefault(); const k = nk.trim().toUpperCase(); if (/^[A-Z0-9_-]{1,30}$/.test(k) && !zs.some(x => x[0] === k)) { setZs([[k, { name: k, countries: [] }], ...zs]); setNk(''); } else setMsg('A new zone needs its own short name: letters, digits, - or _'); }}>
         <input aria-label="New zone" placeholder="NEW-ZONE" value={nk} onChange={e => setNk(e.target.value)} maxLength={30} /><button className="btn sm ghost" disabled={!nk.trim()}>Add zone</button></form>

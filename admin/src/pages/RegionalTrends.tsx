@@ -11,7 +11,7 @@ type Cur = { pinned: { tag: string; states?: string[]; until?: number }[]; block
 
 export function RegionalTrends() {
   const { Card, Pill } = KIT;
-  const [state, setState] = useState('TN'); const [country, setCountry] = useState(''); const [hours, setHours] = useState(24); const [msg, setMsg] = useState<string | null>(null);
+  const [state, setState] = useState('TN'); const country = ''; /* India-only: no country filter */ const [hours, setHours] = useState(24); const [msg, setMsg] = useState<string | null>(null);
   const qs = new URLSearchParams({ hours: String(hours), ...(state.trim() && { state: state.trim().toUpperCase() }), ...(country.trim() && { country: country.trim().toUpperCase() }) });
   const r = useApi<Res>(`/admin/trends/regional?${qs}`);
   const cur = useApi<Cur>('/admin/trends/curation');
@@ -21,7 +21,7 @@ export function RegionalTrends() {
   return (
     <div className="grid">
       <Card title="Region" extra={<div className="row">{[6, 24, 168].map(h => <button key={h} className={'btn sm ' + (hours === h ? 'prism' : 'ghost')} onClick={() => setHours(h)}>{h === 168 ? '7d' : `${h}h`}</button>)}</div>}>
-        <div className="row"><input placeholder="State (TN)" value={state} onChange={e => setState(e.target.value)} /><input placeholder="Country (IN)" value={country} onChange={e => setCountry(e.target.value)} /></div>
+        <div className="row"><input placeholder="State (TN)" value={state} onChange={e => setState(e.target.value)} /></div>
         {r.data ? <p className="small muted">{r.data.viewers} people viewed posts in this window · items need ≥{r.data.minViewers} people</p> : <p className="muted">{r.error ?? 'Loading…'}</p>}
       </Card>
       <Card title="What users see (curated)">{list(r.data?.curated)}</Card>

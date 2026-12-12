@@ -20,7 +20,7 @@ test('no section is empty, every page has a sub-section, and nothing in the tree
   for (let n = 1; n <= 20; n++) assert.ok(TREE[n].length && TREE[n].every(([sub, keys]) => sub && keys.trim()), 'section ' + n);
   assert.deepEqual(pages.filter(k => !SUB_OF[k]), []);
   assert.deepEqual(Object.keys(SECTION_OF).filter(k => !pages.includes(k)), []);
-  assert.deepEqual(subsOf('10 Locations'), ['Map and places', 'Zones and countries', 'Languages', 'Trends by region']);
+  assert.deepEqual(subsOf('10 Locations'), ['Map and places', 'Zones', 'Languages', 'Trends by region']);
   assert.ok(subsOf('11 Subscription and money').includes('Pricing'));
 });
 
