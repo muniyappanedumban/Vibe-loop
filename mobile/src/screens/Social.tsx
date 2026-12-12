@@ -128,9 +128,10 @@ import { SearchEntry } from '../components/SearchEntry';
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
+  const sky = useSwitch('skyline');   // R190: under Skyline the top bar's search is the only one
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
-      <SearchEntry navigation={navigation} from="stories" />
+      {sky ? null : <SearchEntry navigation={navigation} from="stories" />}
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a Blink")}>
         <View><Avatar name={me.name} hue={280} size={62} /><Ev motionKey="glow.add_blink" kind="pop" style={s.addSpark}><Icon name="plus" size={14} color={C.ink} stroke={3} /></Ev></View>
         <Text style={s.sparkName}>{$t("app.screens.Social.your_blink", "Your Blink")}</Text>
@@ -468,6 +469,7 @@ export function Home({ navigation }: any) {
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => glowUnread(x.notices as any));
+  const skyHome = useSwitch('skyline');   // R190: Skyline keeps one search, the top menu's
   const plain = usePlain();   // curated #048: no stat strip or Daily Spark card on the home page (both stay in Control Room and Extras)
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
@@ -505,7 +507,7 @@ export function Home({ navigation }: any) {
         <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.your_profile", "Your profile")}><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
         <OurAppsTopButton />
-        <SearchEntry navigation={navigation} from="home" />
+        {skyHome ? null : <SearchEntry navigation={navigation} from="home" />}
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} />
       </View>
       <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
