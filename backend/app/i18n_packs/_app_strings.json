@@ -7392,5 +7392,21 @@
   "app.components.VideoClip.show_whole": "Show the whole video",
   "app.components.VideoClip.fill_screen": "Fill the screen",
   "app.components.VideoClip.fit": "Fit",
-  "app.components.VideoClip.fill": "Fill"
+  "app.components.VideoClip.fill": "Fill",
+  "app.screens.ScriptTogether.gone": "That script isn’t available.",
+  "app.screens.ScriptTogether.saved": "Saved",
+  "app.screens.ScriptTogether.not_saved": "Not saved. Try again.",
+  "app.screens.ScriptTogether.edit_sub": "Everyone on your team with the editor role can write here.",
+  "app.screens.ScriptTogether.script": "Script",
+  "app.screens.ScriptTogether.clash": "Someone saved a newer version. Keep yours or take theirs.",
+  "app.screens.ScriptTogether.keep_mine": "Keep mine",
+  "app.screens.ScriptTogether.take_theirs": "Take theirs",
+  "app.screens.ScriptTogether.save": "Save",
+  "app.screens.ScriptTogether.back": "All scripts",
+  "app.screens.ScriptTogether.title": "Script Together",
+  "app.screens.ScriptTogether.sub": "Write video scripts with your creator team.",
+  "app.screens.ScriptTogether.new": "New script title",
+  "app.screens.ScriptTogether.create": "Create",
+  "app.screens.ScriptTogether.mine": "My scripts",
+  "app.screens.ScriptTogether.shared": "Scripts I help write"
 }
