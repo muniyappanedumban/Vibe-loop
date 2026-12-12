@@ -13,6 +13,7 @@ import { useVaultForCounts, vaultNow } from '../chat/vault';
 import { spotHidden } from '../lib/vaultRules';
 import { chatOfMessage } from './VaultGate';
 import { glowUnread, hushBadge } from '../lib/counts';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline (Hush badge took the module's blue)
 import { Icon } from './Icon';
 import { ChatIcon } from '../chat/ChatIcon';
 import { C, VIVID } from '../theme/tokens';

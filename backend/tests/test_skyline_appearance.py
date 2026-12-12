@@ -76,3 +76,10 @@ def test_glass_switched_on_then_off_in_admin_reaches_the_phone(client, riya, adm
     put_base(client, admin, modes={"social": ["light", "dark"], "chat": ["dark"]})
     a = cfg(client, riya)["appearance"]["modes"]
     assert a == {"social": ["light", "dark"], "chat": ["dark"]}
+
+
+def test_glass_is_offered_by_default_with_skyline_on():
+    """vibeloop1 12 Dec: with Skyline ON by default, both modules offer glass (else Hush drew light glass)."""
+    from app.appearance_cfg import DEFAULT
+    m = DEFAULT["modes"]
+    assert "glass" in m["social"] and "glass" in m["chat"]
