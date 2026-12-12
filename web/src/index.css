@@ -95,6 +95,8 @@ input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disab
 .top{min-width:0}.top .btn--link,.top a{white-space:nowrap}
 .brand{white-space:nowrap}
 @media (max-width:560px){.top{gap:6px;padding:0 10px}.top .btn--link{padding:8px 2px;font-size:14px}}
+/* 12 Dec (SKYLINE_ON_CHECK #9): at 360 the brand, account switcher and Sign out came to 374 px. The brand and the switcher give way; Sign out always fits. */
+@media (max-width:560px){.top>.brand,.top>.switcher{min-width:0;flex-shrink:1;overflow:hidden}.top>.brand>span:last-child,.top>.switcher button,.top>.switcher select{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top>.btn--link{flex-shrink:0}}
 .state--empty p{max-width:46ch;margin:0}
 .plain{list-style:none;padding:0;margin:6px 0;display:grid;gap:4px}
 
@@ -242,3 +244,5 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 :root[data-skyline="glass"] .card{backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 :root[data-skyline] .card{border-radius:var(--radius)}
 :root[data-skyline] .btn--primary{background:var(--sky-grad);color:var(--brand-ink);border-color:transparent}
+/* 12 Dec (SKYLINE_ON_CHECK #15): a table wider than the phone shows that it scrolls: a thin bar and a soft shadow at the edge that has more */
+.table-wrap{scrollbar-width:thin;background:linear-gradient(to right,var(--surface) 30%,transparent) left/32px 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right/32px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.16),transparent) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.16),transparent) right/12px 100% no-repeat scroll,var(--surface)}
