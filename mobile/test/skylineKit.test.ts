@@ -13,3 +13,10 @@ test('no screen or component declares its own SkyScreen/SkyHeader/SkyCard/SkyRow
   const bad = walk(new URL('../src/', import.meta.url)).filter(f => /export (function|const) Sky(Screen|Header|Card|Row|Section|Field|Btn)\b/.test(readFileSync(f, 'utf8')));
   assert.deepEqual(bad, []);
 });
+test('Skyline sets the preview text scale on T.* at start-up', async () => {
+  const { skylineType, SKY_TYPE } = await import('../src/theme/skyline.ts');
+  const T: any = { h1: { fontSize: 28, color: 'x' }, h2: { fontSize: 21 }, h3: { fontSize: 16 }, body: { fontSize: 15 }, small: { fontSize: 13 }, tiny: { fontSize: 11, letterSpacing: 0.4 } };
+  skylineType(T, SKY_TYPE as any);
+  assert.equal(T.h2.fontSize, 22); assert.equal(T.h2.lineHeight, 32); assert.equal(T.h1.color, 'x'); assert.equal(T.small.fontSize, 13); assert.equal(T.small.fontWeight, '500'); assert.equal(T.tiny.letterSpacing, 0);
+  assert.match(readFileSync(new URL('../index.ts', import.meta.url), 'utf8'), /skylineType\(T, SKY_TYPE as any\); \}/);
+});

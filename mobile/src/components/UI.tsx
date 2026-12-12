@@ -1,5 +1,6 @@
 import { picture } from '../lib/picture';
 import { useSkyline } from '../theme/skylineHooks';
+import { skyHue } from '../theme/skylineTheme';
 import { SkyGlassGround } from './SkyGlassGround';
 import { inkOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
@@ -213,7 +214,7 @@ export function Avatar({ name, hue = 260, size = 36, ring, uri, radius }: { name
   if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
   return (
     <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}>
-      <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
+      <LinearGradient colors={[hsl(skyHue(hue), 45, 62), hsl(skyHue(hue + 30), 40, 46)]} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
         <Text aria-hidden style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{name.slice(0, 1)}</Text>
       </LinearGradient>
     </View>

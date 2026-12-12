@@ -108,3 +108,10 @@ export function allSkyColors(): string[] {
   }
   return out.filter(x => x.startsWith('#'));
 }
+
+/** R190 full rebuild: the preview's text scale for every screen that writes with T.* (sizes, line heights and weights; colours stay as set).
+ *  Line heights keep Indian scripts unclipped. Called once at start-up, only while Skyline is ON. */
+export function skylineType(T: Record<string, any>, type: Record<string, { fontSize: number; lineHeight: number; fontWeight: string }>) {
+  const map: Record<string, string> = { h1: 'display', h2: 'title', h3: 'h3', body: 'body', small: 'label', tiny: 'tiny' };
+  for (const k of Object.keys(map)) if (T[k] && type[map[k]]) Object.assign(T[k], type[map[k]], k === 'small' ? { fontWeight: '500' } : null, { letterSpacing: 0 });
+}
