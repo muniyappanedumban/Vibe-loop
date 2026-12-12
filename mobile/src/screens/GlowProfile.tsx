@@ -32,7 +32,7 @@ export function ProfilePreview() {
   useEffect(() => { if (!on) return; setItems(null); setErr(null); call<any>('GET', as === 'grid' ? '/me/grid-preview' : '/me/preview').then(r => setItems(r.items ?? r.posts ?? [])).catch(e => setErr(e?.message ?? 'Error')); }, [as, on]);
   return <Screen><Header title={$t("app.screens.GlowProfile.preview_title", "Preview my profile")} sub={$t("app.screens.GlowProfile.preview_sub", "See what others see, and how your grid will look")} />
     {!on ? <Off /> : <>
-      <View style={{ flexDirection: 'row', marginBottom: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: S.md }}>
         <Chip label={$t("app.screens.GlowProfile.as_others", "As others see it")} active={as === 'stranger'} onPress={() => setAs('stranger')} />
         <Chip label={$t("app.screens.GlowProfile.my_grid", "My grid with scheduled")} active={as === 'grid'} onPress={() => setAs('grid')} />
       </View>
@@ -61,7 +61,7 @@ export function ProfileOptions() {
     {!layoutOn && !metricsOn ? <Off /> : null}
     {layoutOn ? <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{$t("app.screens.GlowProfile.layout", "Layout")}</Text>
-      <View style={{ flexDirection: 'row', marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: S.sm }}>
         <Chip label={$t("app.screens.GlowProfile.layout_grid", "Grid")} active={layout === 'grid'} onPress={() => pick('grid')} />
         <Chip label={$t("app.screens.GlowProfile.layout_list", "List")} active={layout === 'list'} onPress={() => pick('list')} />
         <Chip label={$t("app.screens.GlowProfile.layout_featured", "Pinned first")} active={layout === 'featured'} onPress={() => pick('featured')} />
