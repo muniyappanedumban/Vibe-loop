@@ -144,14 +144,14 @@ def test_integration_centre_is_honest(client, riya, admin, on):
     on()
     r = client.get("/rji/integrations", headers=riya).json()
     by = {x["id"]: x for x in r["items"]}
-    assert by["vibeloop_dm"]["status"] == "connected" and by["whatsapp"]["status"] == "unavailable" and "No provider is configured" in by["whatsapp"]["error"] and by["whatsapp"]["features"] == []
-    assert client.put("/rji/integrations/whatsapp", headers=riya, json={"on": True}).status_code == 409
+    assert by["vibeloop_dm"]["status"] == "connected" and by["email"]["status"] == "unavailable" and "No provider is configured" in by["email"]["error"] and by["email"]["features"] == []
+    assert client.put("/rji/integrations/email", headers=riya, json={"on": True}).status_code == 409
     assert client.put("/rji/integrations/vibeloop_dm", headers=riya, json={"on": False}).json()["status"] == "off"
-    r = client.put("/admin/rji/integrations/telegram", headers=admin, json={"available": True}); assert r.status_code == 200, r.text      # available, still not configured: no keys
-    assert client.put("/rji/integrations/telegram", headers=riya, json={"on": True}).status_code == 409
+    r = client.put("/admin/rji/integrations/sms", headers=admin, json={"available": True}); assert r.status_code == 200, r.text      # available, still not configured: no keys
+    assert client.put("/rji/integrations/sms", headers=riya, json={"on": True}).status_code == 409
     assert client.put("/admin/rji/integrations/vibeloop_dm", headers=admin, json={"available": False}).status_code == 409      # VibeLoop's own rows stay
-    assert client.put("/admin/rji/integrations/telegram", headers=admin, json={"configured": True}).json()["items"][2]["configured"] is False   # nothing here marks one configured
-    a = client.get("/admin/rji/integrations", headers=admin).json(); assert "cannot set keys" in a["note"] and len(a["items"]) == 6
+    assert {x["id"]: x for x in client.put("/admin/rji/integrations/sms", headers=admin, json={"configured": True}).json()["items"]}["sms"]["configured"] is False   # nothing here marks one configured
+    a = client.get("/admin/rji/integrations", headers=admin).json(); assert "cannot set keys" in a["note"] and len(a["items"]) == 4
     assert client.get("/admin/rji/integrations", headers=riya).status_code in (401, 403)
 
 

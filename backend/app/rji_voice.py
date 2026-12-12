@@ -38,6 +38,8 @@ def config(db: Session) -> dict:
 def _piper(db: Session, u: M.User, text: str, lang: str) -> str | None:
     """A wav spoken by Piper on our server, as a signed media link; None when no voice for the language is installed here."""
     from . import local_ai
+    from .ai_stop import stopped
+    if stopped(db): return None      # emergency STOP ALL silences server voice (device/none fallback)
     v, exe = local_ai.voice(base(lang)), local_ai.piper_bin()
     if not (v and exe): return None
     from .render import media_dir

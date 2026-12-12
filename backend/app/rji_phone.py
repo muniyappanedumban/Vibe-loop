@@ -5,7 +5,7 @@ What is real here, and what is not:
     It is heard ONLY while the RJI AI screen is open and the person holds or taps the mic. No background or always-on listening is
     claimed or built (iOS forbids it; Android would need a foreground service and the owner's yes).
   * A spoken request becomes a DEVICE INTENT the app opens with the person's tap: set alarm (Android AlarmClock intent; iOS has no
-    alarm API, so RJI offers its own reminder), open an app (deep link), start a call (tel:), compose a message (sms: / whatsapp://),
+    alarm API, so RJI offers its own reminder), open an app (deep link), start a call (tel:), compose a message (sms:),
     pay by UPI (upi://pay with payee and amount pre-filled; the UPI app the person picks asks THEIR PIN or biometric).
   * RJI never pays by itself, never sees a PIN, has no wallet (no real money without the owner). Amounts above the admin cap are refused.
   * Languages: English, Hindi (Devanagari and Hinglish), plus number words; other Indian languages work through the model's
@@ -27,10 +27,10 @@ from .security import audit, current_user
 router = APIRouter(tags=["rji"])
 NS = "rji"
 DEFAULTS = {"wakeWords": ["hello rji", "hey rji", "ok rji", "rji", "rj", "rjj", "rrjj", "r j", "आर जे आई", "आरजेआई"],
-            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "whatsapp": False, "upiPay": False},   # money and WhatsApp: admin opts in (owner: VibeLoop first)
+            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "upiPay": False},   # money: admin opts in (owner: VibeLoop first)
             "upiMaxRupees": 2000,
-            "apps": {"whatsapp": "whatsapp://send", "gpay": "tez://upi/pay", "google pay": "tez://upi/pay", "phonepe": "phonepe://pay", "paytm": "paytmmp://pay",
-                     "maps": "geo:0,0?q=", "google maps": "geo:0,0?q=", "youtube": "vnd.youtube://", "instagram": "instagram://app", "camera": "vibeloop://camera",
+            "apps": {"gpay": "tez://upi/pay", "google pay": "tez://upi/pay", "phonepe": "phonepe://pay", "paytm": "paytmmp://pay",
+                     "maps": "geo:0,0?q=", "google maps": "geo:0,0?q=", "camera": "vibeloop://camera",
                      "settings": "vibeloop://settings", "glow": "vibeloop://glow", "hush": "vibeloop://hush", "gmail": "googlegmail://", "chrome": "googlechrome://"}}
 
 def config(db: Session) -> dict:
@@ -53,7 +53,7 @@ TOMORROW = re.compile(r"\b(tomorrow|kal|कल)\b", re.I)
 OPEN = re.compile(r"\b(?:open|launch|start|kholo|खोलो|खोल|chalu karo|चालू करो)\s+(?:the\s+)?([a-z][a-z ]{1,24}?)(?:\s+(?:app|application|एप|ऐप))?\s*$", re.I)
 OPEN_HI = re.compile(r"^([a-z][a-z ]{1,24}?)\s+(?:app\s+)?(?:kholo|खोलो|खोल|chalu karo|चालू करो)\s*$", re.I)
 CALL = re.compile(r"\b(?:call|phone|dial|ring)\s+(?:to\s+)?(\+?\d[\d\s-]{6,14}\d|[a-z][a-z .']{1,40}?)\s*(?:ko)?\s*(?:karo|lagao|कॉल|करो)?\s*$|^(\+?\d[\d\s-]{6,14}\d|[a-z][a-z .']{1,40}?)\s+(?:ko\s+)?(?:call|phone)\s+(?:karo|lagao|करो|लगाओ)\s*$", re.I)
-MSG = re.compile(r"\b(?:message|msg|text|whatsapp|sms)\s+(?:to\s+)?([a-z][a-z .']{1,40}?|\+?\d[\d\s-]{6,14}\d)\s*(?:[:,-]|that|ki|कि|bolo|saying|likho)\s*(.+)$", re.I)
+MSG = re.compile(r"\b(?:message|msg|text|sms)\s+(?:to\s+)?([a-z][a-z .']{1,40}?|\+?\d[\d\s-]{6,14}\d)\s*(?:[:,-]|that|ki|कि|bolo|saying|likho)\s*(.+)$", re.I)
 PAY = re.compile(r"\b(?:pay|send|transfer|bhejo|भेजो|de do|दे दो|pay karo)\s+(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s+(?:to|ko|को)\s+([a-z0-9._@-]{2,60}(?:@[a-z]{2,20})?|[a-z][a-z .']{1,40}?)(?:\s+(?:by|via|se|से|using|through|on)\s+([a-z ]{2,20}))?\s*$", re.I)
 PAY_HI = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]+@[a-z]{2,20})\s+(?:ko|को)\s+(?:₹|rs\.?)?\s*(\d[\d,]*)\s*(?:rupaye|rupees|₹|रुपये)?\s+(?:bhejo|bhej do|de do|pay karo|भेजो|दे दो)\s*$", re.I)
 BAD_SCHEMES = ("javascript", "data", "file", "content", "intent", "vbscript")   # intent: can start any Android component; the alarm intent is built by the server, not stored
@@ -78,7 +78,6 @@ def parse(text: str, cfg: dict) -> dict | None:
                 "ios": None, "iosNote": "iPhone has no alarm API for apps. I can set an RJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
     if a.get("openApp") and ((m := OPEN.search(t)) or (m := OPEN_HI.match(t))):
         name = m.group(1).strip().lower(); url = cfg["apps"].get(name)
-        if name == "whatsapp" and not a.get("whatsapp"): return {"kind": "openApp", "app": name, "say": "WhatsApp actions are off here. Use VibeLoop Hush, or open WhatsApp from your home screen.", "android": None, "ios": None}
         if url: return {"kind": "openApp", "app": name, "say": f"Open {name.title()}?", "android": url, "ios": url}
         return {"kind": "openApp", "app": name, "say": f"I do not have a link for “{name}”. Ask the admin to add it, or open it from your home screen.", "android": None, "ios": None}
     if a.get("upiPay") and ((m := PAY.search(t)) or (m := PAY_HI.match(t))):
@@ -94,9 +93,8 @@ def parse(text: str, cfg: dict) -> dict | None:
         return {"kind": "upiPay", "to": to, "upiId": pa, "rupees": rupees, "via": via or None, "say": say, "android": url if pa else (cfg["apps"].get(via) or "upi://pay"), "ios": url if pa else (cfg["apps"].get(via) or "upi://pay"), "pinInApp": True}
     if a.get("message") and (m := MSG.search(t)):
         to, body = m.group(1).strip(), m.group(2).strip(); num = re.sub(r"[\s-]", "", to) if re.match(r"^\+?\d", to) else None
-        wa = "whatsapp" in t.lower() and bool(a.get("whatsapp"))
-        url = (f"whatsapp://send?phone={num.lstrip('+')}&text=" if wa and num else "whatsapp://send?text=" if wa else f"sms:{num}?body=" if num else "sms:?body=") + _q(body)
-        return {"kind": "message", "to": to, "text": body, "via": "whatsapp" if wa else "sms", "say": f"Open {'WhatsApp' if wa else 'Messages'} with “{body}” for {to}? You press send.", "android": url, "ios": url}
+        url = (f"sms:{num}?body=" if num else "sms:?body=") + _q(body)
+        return {"kind": "message", "to": to, "text": body, "via": "sms", "say": f"Open Messages with “{body}” for {to}? You press send.", "android": url, "ios": url}
     if a.get("call") and (m := CALL.search(t)):
         to = (m.group(1) or m.group(2) or "").strip(); num = re.sub(r"[\s-]", "", to) if re.match(r"^\+?\d", to) else None
         return {"kind": "call", "to": to, "say": f"Call {to}? Your phone's dialler opens; you press call.", "android": f"tel:{num}" if num else "vibeloop://contacts?q=" + _q(to), "ios": f"tel:{num}" if num else "vibeloop://contacts?q=" + _q(to)}
@@ -123,7 +121,7 @@ def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends
     g = gate(db, u, "phone", risk="medium"); s = settings_of(db, u)
     if not s["switches"].get("phone"): raise HTTPException(403, "Phone actions are off in your RJI AI settings")
     cfg = config(db); text, woke = strip_wake(b.text, cfg); it = parse(text, cfg)
-    if not it: return {"intent": None, "woke": woke, "say": "I did not find a phone action in that. Try: “set alarm 6 am tomorrow”, “open WhatsApp”, “call Amma”, “pay 200 to name@upi”."}
+    if not it: return {"intent": None, "woke": woke, "say": "I did not find a phone action in that. Try: “set alarm 6 am tomorrow”, “open Maps”, “call Amma”, “pay 200 to name@upi”."}
     return {"intent": it, "woke": woke, "confirmRequired": True, "tier": g["tier"]}
 
 class CfgIn(BaseModel):

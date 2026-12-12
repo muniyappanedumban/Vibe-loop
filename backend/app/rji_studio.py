@@ -150,8 +150,9 @@ def _work(db: Session, r: M.KV) -> None:
     r.value = dict(j); db.commit()      # a new dict each time: SQLAlchemy sees no change in a JSON column mutated in place
 
 def run_studio(db: Session, limit: int = 3) -> int:
+    from .ai_stop import stopped
     from .realtime import feature
-    if feature(db, None, "rjiStudio") is not True: return 0
+    if feature(db, None, "rjiStudio") is not True or stopped(db): return 0   # emergency STOP ALL halts the render batch
     rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), M.KV.value["status"].as_string() == "queued").limit(limit)).all()
     for r in rows: _work(db, r)
     return len(rows)

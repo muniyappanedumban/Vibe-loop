@@ -12,28 +12,27 @@ def on(monkeypatch):
 
 def test_wake_and_parse_rules():
     assert strip_wake("Hello RJI, set alarm 6 am tomorrow") == ("set alarm 6 am tomorrow", True)
-    assert strip_wake("RRJJ open whatsapp")[0] == "open whatsapp" and strip_wake("set alarm")[1] is False
+    assert strip_wake("RRJJ open maps")[0] == "open maps" and strip_wake("set alarm")[1] is False
     a = parse("put tomorrow 6am alarm", DEFAULTS); assert a["kind"] == "alarm" and (a["hour"], a["minute"], a["tomorrow"]) == (6, 0, True) and "SET_ALARM" in a["android"] and a["ios"] is None and a["fallback"]
     assert parse("kal subah saat baje alarm lagao", DEFAULTS)["hour"] == 7 and parse("alarm 9 pm", DEFAULTS)["hour"] == 21
-    assert parse("open whatsapp", DEFAULTS)["android"] is None                                          # WhatsApp off until the admin opts in
-    WA = {**DEFAULTS, "actions": {**DEFAULTS["actions"], "whatsapp": True, "upiPay": True}}
-    o = parse("open whatsapp", WA); assert o["kind"] == "openApp" and o["android"] == "whatsapp://send"
+    assert parse("open maps", DEFAULTS)["android"].startswith("geo:")                                    # VibeLoop-only: no third-party messaging apps
+    assert parse("open notes", DEFAULTS)["android"] is None                                              # unknown app: no link
+    WA = {**DEFAULTS, "actions": {**DEFAULTS["actions"], "upiPay": True}}
     assert parse("gpay kholo", DEFAULTS)["android"].startswith("tez://")
     c = parse("call 98765 43210", DEFAULTS); assert c["kind"] == "call" and c["android"] == "tel:9876543210"
-    assert parse("whatsapp Amma that I am reaching by 8", DEFAULTS)["via"] == "sms"                      # falls back to Messages
-    m = parse("whatsapp Amma that I am reaching by 8", WA); assert m["kind"] == "message" and m["via"] == "whatsapp" and "reaching" in m["android"]
+    m = parse("message Amma that I am reaching by 8", DEFAULTS); assert m["kind"] == "message" and m["via"] == "sms" and "reaching" in m["android"]
     assert parse("pay 200 to ravi@okaxis", DEFAULTS) is None and DEFAULTS["actions"]["upiPay"] is False  # money: OFF until the admin opts in
     p = parse("pay 200 to ravi@okaxis by gpay", WA); assert p["kind"] == "upiPay" and p["android"].startswith("tez://upi/pay?pa=ravi@okaxis&") and "am=200.00" in p["android"] and p["pinInApp"]
     assert parse("pay 5000 to ravi@okaxis", WA)["refused"] is True                          # over the admin cap
     assert parse("ravi ko 50 rupaye bhejo", WA)["upiId"] is None                              # a name is not a UPI id: UPI app opens with no payee
     assert parse("what is the weather", DEFAULTS) is None
-    assert parse("open whatsapp", {**DEFAULTS, "actions": {**DEFAULTS["actions"], "openApp": False}}) is None
+    assert parse("open maps", {**DEFAULTS, "actions": {**DEFAULTS["actions"], "openApp": False}}) is None
 
 def test_routes_need_switch_and_admin_controls(client, riya, admin, on):
-    assert client.post("/rji/phone/intent", headers=riya, json={"text": "open whatsapp"}).status_code == 403          # the person's switch is off by default
+    assert client.post("/rji/phone/intent", headers=riya, json={"text": "open maps"}).status_code == 403          # the person's switch is off by default
     client.put("/rji/settings", headers=riya, json={"switches": {"phone": True}})
     assert client.put("/admin/rji/phone", headers=admin, json={"actions": {"upiPay": True}}).status_code == 200
-    r = client.post("/rji/phone/intent", headers=riya, json={"text": "hey rji open whatsapp"}); assert r.status_code == 200, r.text; r = r.json(); assert r["woke"] and r["intent"]["kind"] == "openApp" and r["confirmRequired"]
+    r = client.post("/rji/phone/intent", headers=riya, json={"text": "hey rji open maps"}); assert r.status_code == 200, r.text; r = r.json(); assert r["woke"] and r["intent"]["kind"] == "openApp" and r["confirmRequired"]
     c = client.post("/rji/chat", headers=riya, json={"text": "Hello RJI, pay 100 to ravi@okaxis"}).json()["reply"]
     assert c["intent"] == "phone" and c["actions"][0]["url"].startswith("upi://pay?pa=ravi@okaxis") and "PIN" in c["text"]
     assert client.put("/admin/rji/phone", headers=admin, json={"actions": {"upiPay": False}, "upiMaxRupees": 500}).status_code == 200
