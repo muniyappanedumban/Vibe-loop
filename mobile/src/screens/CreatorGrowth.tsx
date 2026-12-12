@@ -10,7 +10,8 @@ import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { visibleSections, sectionOn, WINDOWS, showCount, type WinRow, type Win } from '../lib/creatorGrowth';
 const useMode = (route: any): 'hush' | 'glow' => (route?.params?.mode === 'hush' ? 'hush' : 'glow');
-const useCfg = () => useConfig(x => ({ features: x.cfg.features as Record<string, unknown>, defaults: (x.cfg as any).defaults }));
+// Two plain selectors: a selector that builds a new object each time re-renders forever (React #185 on Creator Growth and Guides).
+const useCfg = () => { const features = useConfig(x => x.cfg.features as Record<string, unknown>); const defaults = useConfig(x => (x.cfg as any).defaults); return { features, defaults }; };
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.CreatorGrowth.this_is_turned_off_by_vibeloop", "This is turned off by VibeLoop.")}</Text></Screen>;
 
 export function CreatorGrowth({ navigation, route }: any) {
