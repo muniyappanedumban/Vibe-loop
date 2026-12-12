@@ -18,6 +18,7 @@ import { C, R, S, T } from '../theme/tokens';
 import { Screen, Btn, Field, Card, useToast, Tag, IconBtn } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
+import { CinemaLayer, CinemaBob, CinemaTabs } from '../components/SignInCinema';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
 import { passkeysHere } from '../lib/passkeys';
@@ -43,7 +44,7 @@ export const handleProblem = (h: string) => {
 export function SignInLegacy({ navigation, route }: any) {
   const moBoxes = useMotion('both.sign_in_otp_boxes'); const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
   const sess = useSession(); const adding = !!route?.params?.add;
-  const sky = useSkyline('glow'); const [hov, setHov] = useState<string | null>(null); const drift = useMotion('both.signin_floats');   // R190: Skyline look on the full sign-in and sign-up
+  const sky = useSkyline('glow'); const [hov, setHov] = useState<string | null>(null); const cinema = useConfig(c => (c.cfg.features as any).signinCinema === true); const [heroHot, setHeroHot] = useState(false); const drift = useMotion('both.signin_floats');   // R190: Skyline look on the full sign-in and sign-up
   const [mfaPin, setMfaPin] = useState(!!route?.params?.handoff?.pin);   // R163: the second step is the two-step PIN, not an authenticator
   // the new sign-in's "Create an account" opens the full sign-up here (tab 'up')
   const [tab, setTab] = useState<'in' | 'up'>(route?.params?.tab === 'up' ? 'up' : 'in'); const hand = route?.params?.handoff as { ident?: string; phoneTicket?: string; mfaTicket?: string; pin?: boolean } | undefined;   // R190: the new sign-in passes its verified step here, so the code is never asked twice
@@ -174,11 +175,13 @@ export function SignInLegacy({ navigation, route }: any) {
         {sky && tab === 'up' ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }} accessibilityLabel={`${$t("app.screens.SignIn.step", "Step")} ${step === 'id' ? 1 : step === 'account' ? 3 : 2} ${$t("app.screens.SignIn.of", "of")} 3`}>
           {[0, 1, 2].map(k => <View key={k} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k <= (step === 'id' ? 0 : step === 'account' ? 2 : 1) ? sky.c.accent : sky.c.surface2 }} />)}</View> : null}
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
-        <Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null]}>
-          {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>VIBELOOP</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></View> : null}
+        <Ev motionKey="both.signin_bg" kind="rise"><Pressable disabled={!cinema} accessible={false} onHoverIn={() => setHeroHot(true)} onHoverOut={() => setHeroHot(false)} style={{ cursor: 'auto' } as any}><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null, cinema ? { overflow: 'hidden' } : null]}>
+          {cinema ? <CinemaLayer hot={heroHot} /> : null}
+          {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>VIBELOOP</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}>{cinema ? <><CinemaBob i={0} hot={heroHot}><VibeMoji id={7} size={42} /></CinemaBob><CinemaBob i={1} hot={heroHot}><BubbleMoji id={17} size={42} /></CinemaBob><CinemaBob i={2} hot={heroHot}><VibeMoji id={311} size={42} /></CinemaBob><CinemaBob i={3} hot={heroHot}><BubbleMoji id={88} size={42} /></CinemaBob></> : <><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></>}</View> : null}
           <Ev key={step} motionKey="both.signin_title_rise" kind="rise"><Text style={[s.h, { textAlign: authLook(design()).align }]}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text></Ev>
           <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
-        </LinearGradient></Ev>
+          {cinema && step === 'id' ? <CinemaTabs tab={tab} signupOpen={signupOpen} onTab={setTab} /> : null}
+        </LinearGradient></Pressable></Ev>
         <View style={authPanel(design(), isDark(), C.surface)}>
         {full ? <Card style={{ marginTop: S.lg }}><Text style={T.h3}>{maxAcc} {$t("app.screens.SignIn.of", "of")} {maxAcc} {$t("app.screens.SignIn.accounts_used", "accounts used")}</Text><Text style={T.small}>{$t("app.screens.SignIn.remove_an_account_from_me_accounts_befor", "Remove an account from Me → Accounts before adding another.")}</Text></Card> : step === 'account' ? <ChooseAccount ticket={phoneTicket} say={show} onEnd={() => { setPhoneTicket(''); setCode(''); setStep('id'); }} onIn={r => { if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setMfaCode(''); setStep('mfa'); } else goHome(r); }} /> : step === 'mfa' ? (<>
           <Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.two_factor_is_on_for", "Two-factor is on for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text>. {mfaPin ? $t("app.screens.SignIn.enter_two_step_pin", "Enter your six-digit two-step PIN.") : 'Enter the 6-digit code from your authenticator app, or one of your recovery codes.'}</Text>
@@ -187,9 +190,9 @@ export function SignInLegacy({ navigation, route }: any) {
           <Pressable onPress={() => setStep('id')} style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.start_over", "Start over")}</Text></Pressable>
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.lost_your_phone_and_your_recovery_codes_", "Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.")}</Text>
         </>) : step === 'id' ? (<>
-          <Ev motionKey="both.signin_tabs_slide" kind="slide" trigger={tab}><View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
+          {cinema ? <View style={{ height: S.lg }} /> : <Ev motionKey="both.signin_tabs_slide" kind="slide" trigger={tab}><View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
             {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} onHoverIn={() => setHov(m)} onHoverOut={() => setHov(h => (h === m ? null : h))} style={[s.seg, authLayout(design()).seg, tab === m && s.segOn, sky && hov === m ? { transform: [{ translateY: -2 }], borderColor: sky.c.accent } : null]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
-          </View></Ev>
+          </View></Ev>}
           <Ev key={tab} motionKey="both.signin_fields_rise" kind="rise">{tab === 'in' ? (
             <Field label={$t("app.screens.SignIn.phone_number_email_or_id", "Phone number, email or @ID")} value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
           ) : (<>

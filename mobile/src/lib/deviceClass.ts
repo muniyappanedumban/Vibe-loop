@@ -11,4 +11,5 @@ export function isLowEnd(): boolean {
   return cached;
 }
 /** Low-end matters only while the Skyline design is on (features.skyline). */
-export const lowEndNow = (cfg: any): boolean => cfg?.features?.skyline === true && isLowEnd();
+export const lowEndNow = (cfg: any): boolean => (cfg?.features?.skyline === true && isLowEnd()) || lowBatteryNow(cfg);   // + low-battery mode (features.lowBatteryMode)
+import { lowBatteryNow } from './lowBattery';

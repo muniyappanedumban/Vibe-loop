@@ -7,12 +7,17 @@ import { call } from '../lib/api';
 
 export const sfuSupported = () => Platform.OS === 'web' && typeof (globalThis as any).RTCPeerConnection === 'function';
 
+export type CallBackground = 'none' | 'blur' | { image: string };
+/** Only browsers that can process camera frames (insertable streams or OffscreenCanvas) can blur. */
+export async function backgroundWorks(): Promise<boolean> { if (!sfuSupported()) return false; try { const P: any = await import('@livekit/track-processors'); return !!P.supportsBackgroundProcessors?.(); } catch { return false; } }
 export type SfuPeer = { id: string; video: MediaStream | null; screen: MediaStream | null; muted: boolean };
 export type SfuHandle = {
   leave: () => Promise<void>;
   setMic: (on: boolean) => Promise<void>;
   setCam: (on: boolean) => Promise<void>;
   setScreen: (on: boolean) => Promise<void>;
+  /** Decision 12 (features.callBackground, OFF): blur or replace what's behind me, in this browser (@livekit/track-processors). */
+  setBackground: (b: CallBackground) => Promise<void>;
 };
 
 /** Join the call's SFU room. onPeers is called with the current remote people whenever tracks come and go. */
@@ -57,5 +62,11 @@ export async function joinSfu(callId: string, media: 'audio' | 'video', onPeers:
     setMic: async on => { if (on && !can('microphone')) throw new Error('The host turned your mic off'); await room.localParticipant.setMicrophoneEnabled(on); },
     setCam: async on => { if (on && !can('camera')) throw new Error('The host turned your camera off'); await room.localParticipant.setCameraEnabled(on); },
     setScreen: async on => { if (on && !can('screen_share')) throw new Error('Ask the host to allow screen share'); await room.localParticipant.setScreenShareEnabled(on); },
+    setBackground: async b => {
+      const track: any = room.localParticipant.getTrackPublication?.(LK.Track.Source.Camera)?.track; if (!track) throw new Error('Turn your camera on first');
+      if (b === 'none') { await track.stopProcessor?.(); return; }
+      const P: any = await import('@livekit/track-processors'); if (!P.supportsBackgroundProcessors?.()) throw new Error('This browser can\'t change the background');
+      await track.setProcessor(b === 'blur' ? P.BackgroundBlur(12) : P.VirtualBackground(b.image));      // frames are changed here, in this browser; nothing extra is sent
+    },
   };
 }

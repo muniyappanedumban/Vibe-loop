@@ -183,6 +183,8 @@ BASE["features"].setdefault("moodTimeline", False); META.setdefault("moodTimelin
 # L1531 (register): proven reports of sealed Hush messages (message franking). OFF until approved.
 # L1514 (register): sealed sender: the server delivers sealed Hush messages without learning who sent them. OFF until approved.
 # Owner item 12 Dec (register): pinch zoom and fit/fill while a video plays in the media viewer. OFF until approved.
+# Owner 12 Dec (register): cinematic sign-in hero (moving light, bobbing moji, Sign in / Create account inside the hero). OFF until approved.
+BASE["features"].setdefault("signinCinema", False); META.setdefault("signinCinema", ("both", "vibeloop3", "normal", []))
 BASE["features"].setdefault("viewerVideoZoom", False); META.setdefault("viewerVideoZoom", ("glow", "vibeloop7", "normal", ["mediaViewer"]))
 BASE["features"].setdefault("sealedSender", False); META.setdefault("sealedSender", ("hush", "vibeloop7", "high", ["e2ee"]))
 BASE["features"].setdefault("messageFranking", False); META.setdefault("messageFranking", ("hush", "vibeloop7", "high", ["e2ee"]))
@@ -655,3 +657,11 @@ BASE["features"].setdefault("autoSaveOwnPosts", False); META.setdefault("autoSav
 # Owner 12 Dec (#35): per state. OFF = all India. place_rules.py
 BASE["features"].setdefault("placeLanguages", False); META.setdefault("placeLanguages", ("core", "vibeloop2", "normal", []))
 BASE["features"].setdefault("placePayouts", False); META.setdefault("placePayouts", ("money", "vibeloop2", "high", ["earn"]))
+# Owner decision 14 (12 Dec, expo-battery): low-battery mode, at limits.lowBatteryPct or the phone's power saver: no video autoplay, motion still. OFF.
+BASE["features"].setdefault("lowBatteryMode", False); META.setdefault("lowBatteryMode", ("core", "vibeloop7", "normal", []))
+# Owner decision 13 (12 Dec, expo-speech-recognition): voice-note transcript made on the phone, on-device only; server transcript as fallback. OFF.
+BASE["features"].setdefault("phoneTranscripts", False); META.setdefault("phoneTranscripts", ("hush", "vibeloop7", "normal", []))
+# Owner decision 12 (12 Dec, @livekit/track-processors): blur or replace the background on video calls (web group calls for now). OFF.
+BASE["features"].setdefault("callBackground", False); META.setdefault("callBackground", ("hush", "vibeloop7", "normal", []))
+# Owner decision 11 (12 Dec, expo-gl): beauty looks on photos (smooth skin, portrait blur, face light), baked on the phone. OFF.
+BASE["features"].setdefault("beautyFilters", False); META.setdefault("beautyFilters", ("glow", "vibeloop7", "normal", []))
