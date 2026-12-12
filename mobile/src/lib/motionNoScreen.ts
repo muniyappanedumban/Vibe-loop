@@ -1,4 +1,4 @@
-// Catalogue keys that have no screen moment yet (R72 reconcile, 12 Dec).
+// R72 reconcile, 12 Dec: catalogue keys NOT YET MATCHED to a screen moment (a keyword search found none; not proof that none exists). Wire them as their screens are confirmed.
 export const MOTION_NO_SCREEN: string[] = [
   'glow.blink_countdown',
   'glow.blink_posted',
