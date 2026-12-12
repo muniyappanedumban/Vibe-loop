@@ -7411,5 +7411,6 @@
   "app.components.CreatorBridge.leave": "Take my name off",
   "app.components.CreatorBridge.add": "Add creators by @ID (up to 5)",
   "app.components.CreatorBridge.ask": "Ask them",
-  "app.components.CreatorBridge.clear": "Remove everyone"
+  "app.components.CreatorBridge.clear": "Remove everyone",
+  "app.screens.Studio.preview": "Preview"
 }
