@@ -60,3 +60,12 @@ def test_no_card_number_columns_anywhere():
 
 def _approved():
     with SessionLocal() as db: return L.approved(db, "rjiMatchedAudience")
+
+
+def test_admin_billing_and_content_areas_open_real_pages():
+    """Owner decision 33: each M068/M069 area names an admin page that exists (no second copy)."""
+    from app.catalog10k import AREA_PAGE, modules
+    app = (APP.parents[1] / "admin" / "src" / "App.tsx").read_text()
+    pages = set(re.findall(r"^\s*\['([a-z0-9]+)',\s*'", app[app.index("export const PAGES = ["):], re.M))
+    names = {a["key"] for m in modules() if m["key"] in ("M068", "M069") for a in m["areas"]}
+    assert set(AREA_PAGE) == names and set(AREA_PAGE.values()) <= pages

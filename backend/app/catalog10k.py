@@ -77,10 +77,19 @@ def set_switch(st: dict, key: str, app: str, on: bool | None):
     else: s[app] = False
     st[key] = s
 
+# Owner decision 33 (12 Dec): the "Admin billing" (M068) and "Admin content" (M069) areas are switches over pages that already
+# exist; each area names the admin page that does the work, so the catalogue opens it instead of a second copy.
+AREA_PAGE = {
+    "M068.A01": "plans", "M068.A02": "subsdesk", "M068.A03": "subsdesk", "M068.A04": "noticewords", "M068.A05": "taxdesk",
+    "M068.A06": "refunds", "M068.A07": "paymethods", "M068.A08": "audit", "M068.A09": "countries", "M068.A10": "supportdesk",
+    "M069.A01": "safetyrules", "M069.A02": "safetyrules", "M069.A03": "wordrules", "M069.A04": "abuse", "M069.A05": "uploads",
+    "M069.A06": "uploads", "M069.A07": "limits", "M069.A08": "appeals", "M069.A09": "compliance", "M069.A10": "audit",
+}
+
 def summary(db: Session) -> dict:
     st = state(db); mods = []
     for m in modules():
-        secs = [{"key": a["key"], "name": a["name"], "switch": st.get(a["key"], {}),
+        secs = [{"key": a["key"], "name": a["name"], "switch": st.get(a["key"], {}), "page": AREA_PAGE.get(a["key"]),
                  "itemsOff": {app: sum(not enabled(st, item_id(int(m["key"][1:]), j, p), app) for p in range(1, 11)) for app in ("hush", "glow")}}
                 for j, a in enumerate(m["areas"], 1)]
         mods.append({"key": m["key"], "name": m["name"], "switch": st.get(m["key"], {}), "sections": secs,
