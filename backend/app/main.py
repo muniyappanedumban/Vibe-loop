@@ -1480,6 +1480,7 @@ from . import staff_security; app.include_router(staff_security.router)  # EM-19
 from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20-006 refresh-token rotation + reuse detection
 from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg effects: audiogram, image-to-motion, freeze, lower third, counter, EDL export (features.videoRender)
 from . import layer_export; app.include_router(layer_export.router)  # R187 layers burned into exported photos (features.exportLayers, OFF)
+from . import chat_markup; app.include_router(chat_markup.router)  # L1706 draw on a photo before sending it in a chat (features.chatMarkup, OFF)
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
 from . import routes_live; app.include_router(routes_live.router)  # #97 Glow Live on the self-hosted SFU (screens.Live)
