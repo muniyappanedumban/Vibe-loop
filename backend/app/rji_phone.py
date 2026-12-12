@@ -27,8 +27,8 @@ from .security import audit, current_user
 router = APIRouter(tags=["rji"])
 NS = "rji"
 DEFAULTS = {"wakeWords": ["hello rji", "hey rji", "ok rji", "rji", "rj", "rjj", "rrjj", "r j", "आर जे आई", "आरजेआई"],
-            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "upiPay": False},   # money: admin opts in (owner: VibeLoop first)
-            "upiMaxRupees": 2000,
+            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "upiPay": False, "sos": True},   # money: admin opts in (owner: VibeLoop first)
+            "upiMaxRupees": 2000, "emergencyNumber": "112",        # India's single emergency number; the admin may change it
             "apps": {"gpay": "tez://upi/pay", "google pay": "tez://upi/pay", "phonepe": "phonepe://pay", "paytm": "paytmmp://pay",
                      "maps": "geo:0,0?q=", "google maps": "geo:0,0?q=", "camera": "vibeloop://camera",
                      "settings": "vibeloop://settings", "glow": "vibeloop://glow", "hush": "vibeloop://hush", "gmail": "googlegmail://", "chrome": "googlechrome://"}}
@@ -47,6 +47,7 @@ def strip_wake(text: str, cfg: dict | None = None) -> tuple[str, bool]:
 NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
        "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5, "panch": 5, "chhe": 6, "che": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10, "gyarah": 11, "baarah": 12,
        "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "ग्यारह": 11, "बारह": 12}
+SOS = re.compile(r"\b(sos|emergency|bachao|bachaao|save me|i am in danger|i'm in danger|call (?:the )?police|police ko (?:call|bulao)|call (?:an? )?ambulance|ambulance bulao)\b|बचाओ|आपातकाल|पुलिस को", re.I)
 ALARM = re.compile(r"\b(alarm|alaram|अलार्म|wake me|utha|uthana|जगा)", re.I)
 TIME = re.compile(r"\b(\d{1,2}|" + "|".join(NUM) + r")(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|baje|बजे|o'?clock)?\b(?:\s*(?:ko|को|at|in the)?\s*(morning|subah|सुबह|evening|shaam|शाम|night|raat|रात|afternoon|dopahar|दोपहर))?", re.I)
 TOMORROW = re.compile(r"\b(tomorrow|kal|कल)\b", re.I)
@@ -71,6 +72,10 @@ def _hour(m) -> tuple[int, int] | None:
 def parse(text: str, cfg: dict) -> dict | None:
     """The device intent in a sentence, or None. Each has `kind`, `say` (what RJI confirms), `android` / `ios` URLs (None when the platform has none)."""
     t = text.strip().rstrip(".!?"); a = cfg["actions"]
+    if a.get("sos", True) and SOS.search(t):                         # first, before anything else: the dialler opens with the emergency number; the person presses call
+        n = str(cfg.get("emergencyNumber") or "112")
+        return {"kind": "sos", "number": n, "say": f"Call {n} now? Your phone's dialler opens; you press call. RJI AI cannot call for you or send your location.",
+                "android": f"tel:{n}", "ios": f"tel:{n}", "route": "EmergencyInfo"}
     if a.get("alarm") and ALARM.search(t) and (m := TIME.search(t)) and (hm := _hour(m)):
         h, mi = hm; tomorrow = bool(TOMORROW.search(t)); when = f"{h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}" + (" tomorrow" if tomorrow else "")
         return {"kind": "alarm", "hour": h, "minute": mi, "tomorrow": tomorrow, "say": f"Set an alarm for {when}?",
@@ -127,6 +132,7 @@ def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends
 class CfgIn(BaseModel):
     wakeWords: list[str] | None = Field(default=None, max_length=30); actions: dict[str, bool] | None = None
     upiMaxRupees: int | None = Field(default=None, ge=1, le=100000); apps: dict[str, str] | None = None
+    emergencyNumber: str | None = Field(default=None, pattern=r"^\d{3,5}$")
 
 @router.get("/admin/rji/phone")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))): return {**config(db), "note": "Device intents the person taps to confirm. No background listening, no server-side payment, no wallet."}
@@ -137,6 +143,7 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
     if b.wakeWords is not None: v["wakeWords"] = [w.strip().lower()[:30] for w in b.wakeWords if w.strip()][:30] or DEFAULTS["wakeWords"]
     if b.actions is not None: v["actions"] = {k: bool(x) for k, x in b.actions.items() if k in DEFAULTS["actions"]}
     if b.upiMaxRupees is not None: v["upiMaxRupees"] = b.upiMaxRupees
+    if b.emergencyNumber is not None: v["emergencyNumber"] = b.emergencyNumber
     if b.apps is not None:
         if len(b.apps) > 40: raise HTTPException(422, "At most 40 app links")
         bad = [k for k, x in b.apps.items() if not re.match(r"^[a-z][a-z0-9+.-]{1,30}:", x) or x.split(":")[0].lower() in BAD_SCHEMES]

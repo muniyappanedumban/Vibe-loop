@@ -81,6 +81,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'RjiShield', folder: '61j-rji-shield' },
   { name: 'RjiSupport', folder: '61k-rji-support' },
   { name: 'RjiStudio', folder: '61l-rji-studio' },
+  { name: 'RjiAds', folder: '61m-rji-ads' },
+  { name: 'RjiWrite', folder: '61n-rji-writing-help' },
   { name: 'ScreenProtection', folder: '61b-screen-protection' },
   { name: 'CreatorProfile', folder: '62-creator-profile-vouches', query: 'id=u1' },
   { name: 'ProductView', folder: '63-product-real-talk', query: 'id=prod_u1_presets' },

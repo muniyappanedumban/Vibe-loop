@@ -24,6 +24,22 @@ REMIND = re.compile(r"^\s*(?:rji ai[,:]?\s*)?remind me\s*(?:to\s+)?(.+?)(?:\s+(?
 LIST_REM = re.compile(r"\b(my reminders|reminders\??|what did i ask|todo|tasks?)\b", re.I)
 LIST_MEM = re.compile(r"\b(my memory|what do you (?:know|remember))\b", re.I)
 HELP = re.compile(r"\b(how do i|how to|help|where is|kaise|eppadi|settings?|payout|password)\b", re.I)
+# "Take me there" (owner 12 Dec): plain words to a screen of the app, by rule, so it works with no model. A link the person taps; nothing opens by itself.
+FIND = re.compile(r"^\s*(?:search(?:\s+for)?|find|look\s+for)\s+(.{2,80}?)\s*$|^\s*(.{2,80}?)\s+(?:dhundo|dhoondo|khojo|ढूंढो|खोजो)\s*$", re.I)
+GOTO = re.compile(r"^\s*(?:open|go to|show(?: me)?|take me to)\s+(?:my\s+|the\s+)?(.{2,40}?)\s*$|^\s*(?:mera\s+|meri\s+)?(.{2,40}?)\s+(?:kholo|dikhao|खोलो|दिखाओ)\s*$", re.I)
+NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip planner": ("TripPlanner", "the trip planner"), "travel": ("TravelList", "your travel list"), "travel list": ("TravelList", "your travel list"),
+       "towns": ("Towns", "Towns"), "ads manager": ("Business", "Ads Manager"), "ads": ("RjiAds", "your ads with RJI AI"), "campaigns": ("RjiAds", "your ads with RJI AI"),
+       "notifications": ("Notifications", "your notifications"), "earnings": ("Earnings", "your earnings"), "explore": ("Explore", "Explore"), "safe arrival": ("SafeArrival", "Safe Arrival"),
+       "plans": ("RjiPlans", "RJI AI plans"), "inbox": ("RjiInbox", "your RJI AI inbox"), "reminders": ("RjiTasks", "your reminders"), "tasks": ("RjiTasks", "your tasks"), "support": ("RjiSupport", "Help by RJI AI")}
+
+def take_me(text: str) -> dict | None:
+    """{label, route, params?, say} for a search or a named screen; None for anything else."""
+    if (m := FIND.match(text)):
+        q = (m.group(1) or m.group(2)).strip(" \"'“”"); return {"label": f"Search “{q}”", "route": "Search", "params": {"q": q}, "say": f"Search VibeLoop for “{q}”?"}
+    if (m := GOTO.match(text)) and (hit := NAV.get((m.group(1) or m.group(2)).strip().lower())):
+        return {"label": f"Open {hit[1]}", "route": hit[0], "say": f"Open {hit[1]}?"}
+    return None
+
 STOP = re.compile(r"\b(stop (?:all|everything)|pause (?:all|everything)|stop all automations)\b", re.I)
 from .rji_lang import LABEL, detect as detect_lang
 
@@ -125,6 +141,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     elif (m := REMIND.match(text)):
         it = add_reminder(db, u, m.group(1), m.group(2)); reply["intent"] = "remind"
         parts.append(f"Reminder set: {it['text']}" + (f" ({it['when']})" if it["when"] else "") + "."); reply["actions"].append({"label": "My reminders", "route": "RjiTasks"})
+    elif (nav := take_me(text)):
+        reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({k: nav[k] for k in ("label", "route", "params") if k in nav})
     elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.parse(text, rji_phone.config(db))):
         reply["intent"] = "phone"; reply["phone"] = it; parts.append(it["say"])
         if it.get("android") or it.get("ios"): reply["actions"].append({"label": "Yes, open it", "url": it.get("android") or it.get("ios"), "ios": it.get("ios"), "android": it.get("android")})

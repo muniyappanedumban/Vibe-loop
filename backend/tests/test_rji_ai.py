@@ -234,3 +234,13 @@ def test_account_erasure_takes_rji_data_and_keeps_the_plan_record(client, riya, 
         gone = [k for k in db.scalars(select(M.KV.key).where(M.KV.ns == "rji")) if uid in k.split(":") or k == f"conv:{cid}"]
         assert gone == []
         assert len(db.scalars(select(RjiSub).where(RjiSub.user_id == uid)).all()) == 1      # the plan period stays: a money record, like orders
+
+
+def test_take_me_there_is_a_link_by_rule_and_sos_still_comes_first(client, riya, on, no_model):
+    from app.rji_chat import take_me
+    assert take_me("search for chai recipes")["params"] == {"q": "chai recipes"} and take_me("biryani dhundo")["params"] == {"q": "biryani"}
+    assert take_me("open my trips")["route"] == "Trips" and take_me("ads manager kholo")["route"] == "Business" and take_me("take me to the trip planner")["route"] == "TripPlanner"
+    assert take_me("open maps") is None and take_me("what is the weather") is None and take_me("find") is None      # not a screen of the app: left to the phone action or the model
+    on(); r = client.post("/rji/chat", headers=riya, json={"text": "find chai shops"}).json()["reply"]
+    assert r["intent"] == "navigate" and r["source"] == "rules" and r["actions"] == [{"label": "Search “chai shops”", "route": "Search", "params": {"q": "chai shops"}}]
+    r = client.post("/rji/chat", headers=riya, json={"text": "show my earnings"}).json()["reply"]; assert r["actions"][0]["route"] == "Earnings"

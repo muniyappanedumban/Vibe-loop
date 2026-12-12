@@ -53,6 +53,7 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
     "memory":        ("AI memory items",              "rjiMemory",      "low",    (50, 500, 5000, 50000, 500000)),
     "documents":     ("Document understanding",       "rjiChat",        "low",    (3, 30, 200, 1000, 10000)),
     "autoReply":     ("Automatic replies",            "rjiMessaging",   "medium", ("basic", "advanced", "advanced", "advanced", "advanced")),
+    "autoSend":      ("Replies sent without asking",  "rjiMessaging",   "medium", ("advanced", "advanced", "advanced", "advanced", "advanced")),   # the ADMIN's limit per plan: off = drafts only · basic = only in chats the person picked · advanced = wherever the person's own mode allows
     "autoPost":      ("Automatic posting",            "rjiSocial",      "medium", ("basic", "advanced", "advanced", "advanced", "advanced")),
     "comments":      ("Comment replies",              "rjiSocial",      "medium", ("basic", "advanced", "advanced", "advanced", "advanced")),
     "automations":   ("Automation rules",             "rjiAutomation",  "medium", (3, 15, 50, 200, 2000)),
@@ -74,16 +75,16 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
 LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # lifetime-free core: never "off" on Free
 USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "autoComments", "autoPost", "scheduling", "video", "messaging",
                  "email", "sms", "phone", "calls", "memory", "notifications", "ads", "social", "externalApps", "background",
-                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield")
+                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks")
 # what each user switch guards, by catalogue id
 GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("autoReply",), "autoComments": ("comments",), "autoPost": ("autoPost",),
          "scheduling": ("scheduling",), "video": ("video",), "messaging": ("autoReply",), "phone": ("phone",), "calls": ("autoAnswer",),
          "memory": ("memory",), "ads": ("ads", "adSpend"), "social": ("autoPost", "comments"), "background": ("automations",),
          "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops
-DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield")) for k in USER_SWITCHES},
+DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks")) for k in USER_SWITCHES},
                     "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto", "awayText": "",
-                    "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
+                    "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0, "elderMode": False}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
 NS = "rji"
 
 
@@ -176,9 +177,10 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class SettingsIn(BaseModel):
     switches: dict[str, bool] | None = None
-    approval: Literal["suggest", "approve", "auto"] | None = None
+    approval: Literal["suggest", "approve", "chat", "auto"] | None = None      # chat: by itself only in the 1:1 chats I picked (rji_auto autochat)
     lang: str | None = Field(default=None, max_length=10); voice: str | None = Field(default=None, max_length=40); model: str | None = Field(default=None, max_length=40)
     autoDetect: bool | None = None; saveVoiceTranscripts: bool | None = None; speechRate: float | None = Field(default=None, ge=0.5, le=2.0)
+    elderMode: bool | None = None      # preview #6: bigger text + slower voice + double-confirm (the app reads this; RJI also slows the spoken voice)
     awayText: str | None = Field(default=None, max_length=300)      # what RJI says for a missed call (autoAnswer); empty = the default in the caller's language
 
 @router.get("/rji/settings")
@@ -195,7 +197,7 @@ def put_settings(b: SettingsIn, u: M.User = Depends(current_user), db: Session =
         bad = [k for k in b.switches if k not in USER_SWITCHES]
         if bad: raise HTTPException(422, f"unknown switch {bad[0]}")
         v["switches"] = {**(v.get("switches") or {}), **b.switches}
-    for k in ("approval", "lang", "voice", "model", "autoDetect", "saveVoiceTranscripts", "speechRate", "awayText"):
+    for k in ("approval", "lang", "voice", "model", "autoDetect", "saveVoiceTranscripts", "speechRate", "awayText", "elderMode"):
         if getattr(b, k) is not None: v[k] = getattr(b, k)
     row.value = v; audit(db, u.handle, "rji.settings", ",".join(sorted(b.switches or {})) or "prefs"); db.commit()
     return settings_of(db, u)
