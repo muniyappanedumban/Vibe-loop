@@ -100,10 +100,15 @@ def test_fading_starts_when_it_is_delivered(client, riya, u1):
     direct(lambda db: setattr(db.get(M.Conv, "cv_u1"), "fade_sec", 600)); m = plan(client, riya); assert row(m["id"]).expires_at is None
     due(m["id"], 3 * HOUR); run(); assert abs(row(m["id"]).expires_at - M.now_ms() - 600_000) < 10_000
 
-def test_a_request_still_allows_only_one(client, riya, u1):
+def test_a_request_allows_the_admin_number_and_a_vibe_reply_is_free(client, riya, u1):
+    # owner 12 Dec "message anyone": limits.requestMessages (default 3) before the request is accepted; a Vibe reply doesn't count
     def req(db): c = db.get(M.Conv, "cv_u1"); c.state = {**(c.state or {}), "u1": {"request": True}}; [db.delete(x) for x in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == "cv_u1"))]
-    direct(req); m = plan(client, riya); due(m["id"]); assert run()["sent"] == 1
-    assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": "second"}).status_code == 409
+    direct(req)
+    from app.routes_chat import VIBE_REPLY
+    direct(lambda db: db.add(M.ChatMsg(id=M.nid("m"), conv_id="cv_u1", sender="usr_riya", kind="text", text=VIBE_REPLY + "“chai”: hi", at=M.now_ms())))
+    m = plan(client, riya); due(m["id"]); assert run()["sent"] == 1
+    assert [client.post("/conv/cv_u1/messages", headers=riya, json={"text": t}).status_code for t in ("two", "three")] == [200, 200]
+    r = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "four"}); assert r.status_code == 409 and "up to 3 messages" in r.json()["detail"]
 
 def test_two_workers_deliver_once(client, riya, u1, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
