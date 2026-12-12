@@ -314,10 +314,6 @@ KEPT = {
     'live_spark asks the Blink rule': [
         "POST /sparks/{sid}/reply",
     ],
-    "L1538 creator cards: _person/_people leave out blocked, suspended, hidden and leaving people; only Drops the viewer may see count": [
-        "GET /people/{handle}/collab-map",
-        "GET /people/{handle}/trust-card",
-    ],
     "paid Hood: only the Hood owner's own tier name and price, never a person; the Hood itself is already shown": [
         "GET /towns/{tid}/paid",
         "PUT /towns/{tid}/paid",
