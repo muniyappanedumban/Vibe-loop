@@ -374,11 +374,11 @@ export function LoadState({ loading, err, onRetry, empty, offline, mark }: { loa
       </View>
     : <>{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text></>) : null;
   if (loading && moSkel) return <View accessibilityLabel={$t("app.components.UI.loading", "Loading")}><SkeletonCard media={false} /><SkeletonCard media={false} /></View>;
-  if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
+  if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
   if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise">{emptyBody}</Fx>;
   if (offline) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_STATE_NO_INTERNET_CONNECTION" /><Text style={T.small}>{$t("app.components.UI.you_re_offline_connect_to_load_this", "You're offline — connect to load this.")}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
   if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel={$t("app.components.UI.loading", "Loading")}><ActivityIndicator color={C.violet} /></View>;
-  if (err) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
+  if (err) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
   return emptyBody;
 }
 

@@ -105,7 +105,7 @@ export function VibeControl({ navigation }: any) {
 function SkySettings({ sky, groups, q, setQ, open, setOpen, navigation, onRefresh }: { sky: NonNullable<ReturnType<typeof useSkyline>>; groups: ReturnType<typeof grouped>; q: string; setQ: (v: string) => void; open: string | null; setOpen: (v: string | null) => void; navigation: any; onRefresh: () => void }) {
   const { c, type, radius, space } = sky;
   return (
-    <Screen onRefresh={onRefresh} background={<View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />}>
+    <Screen onRefresh={onRefresh} background={sky.glass ? undefined : <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />}>
       <Text style={[type.display, { color: c.ink, fontFamily: sky.font.heading, marginTop: space.sm, marginBottom: space.md }]} accessibilityRole="header">{$t('app.screens.VibeControl.title', 'VibeControl')}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 46, borderRadius: radius.pill, paddingHorizontal: space.l, backgroundColor: c.surface, borderWidth: sky.glass ? 1 : 0, borderColor: c.line, marginBottom: space.md }}>
         <Icon name="search" size={18} color={c.inkSoft} />
