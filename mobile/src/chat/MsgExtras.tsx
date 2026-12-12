@@ -14,14 +14,18 @@ import * as Clipboard from 'expo-clipboard';
 const tone = (me: boolean) => (me ? 'rgba(255,255,255,.85)' : CC.teal);
 
 /** 046/074: text of a voice note, made on our own server (whisper) when someone in the chat taps it. */
-export function VoiceTranscript({ msgId, me }: { msgId: string; me: boolean }) {
-  const on = useConfig(s => s.cfg.features?.voiceTranscripts === true);
+export function VoiceTranscript({ msgId, me, uri }: { msgId: string; me: boolean; uri?: string }) {
+  const server = useConfig(s => s.cfg.features?.voiceTranscripts === true); const phone = useConfig(s => (s.cfg.features as any)?.phoneTranscripts === true) && !!uri;
+  const on = server || phone;   // decision 13: on the phone first (audio stays here), the server transcript where the phone can't
   const [t, setT] = useState<{ text: string; confidence: number | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on) return null;
   if (t) return <View style={{ marginTop: 6 }}><Text style={{ color: me ? '#fff' : CC.ink }}>{t.text || '(no speech found)'}</Text>
     <Text style={{ fontSize: 10, color: tone(me) }}>Automatic transcript{t.confidence != null ? ` · ${t.confidence >= 0.8 ? 'clear' : t.confidence >= 0.6 ? 'mostly clear' : 'unclear — listen to be sure'}` : ''}</Text>
     {!me && t.text ? <RjiReplyIdea heard={t.text} /> : null}</View>;
-  return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); call<any>('POST', `/messages/${msgId}/transcript`).then(setT).catch(e => setErr(e.message)).finally(() => setBusy(false)); }}>
+  return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); const viaServer = () => server ? call<any>('POST', `/messages/${msgId}/transcript`) : Promise.reject(new Error('This phone can\'t transcribe this language on its own'));
+    const { canOnPhone, transcribeOnPhone } = require('../lib/phoneTranscript');
+    const lang = `${(useConfig.getState().cfg as any)?.resolvedFor?.lang || 'en'}-IN`;   // the person's app language, Indian variant (hi-IN, ta-IN, en-IN…)
+    (phone ? canOnPhone(lang).then((ok: boolean) => ok ? transcribeOnPhone(uri!, lang) : viaServer()) : viaServer()).then(setT).catch((e: any) => setErr(e.message)).finally(() => setBusy(false)); }}>
     <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
 

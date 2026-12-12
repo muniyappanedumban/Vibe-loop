@@ -655,3 +655,11 @@ BASE["features"].setdefault("autoSaveOwnPosts", False); META.setdefault("autoSav
 # Owner 12 Dec (#35): per state. OFF = all India. place_rules.py
 BASE["features"].setdefault("placeLanguages", False); META.setdefault("placeLanguages", ("core", "vibeloop2", "normal", []))
 BASE["features"].setdefault("placePayouts", False); META.setdefault("placePayouts", ("money", "vibeloop2", "high", ["earn"]))
+# Owner decision 14 (12 Dec, expo-battery): low-battery mode, at limits.lowBatteryPct or the phone's power saver: no video autoplay, motion still. OFF.
+BASE["features"].setdefault("lowBatteryMode", False); META.setdefault("lowBatteryMode", ("core", "vibeloop7", "normal", []))
+# Owner decision 13 (12 Dec, expo-speech-recognition): voice-note transcript made on the phone, on-device only; server transcript as fallback. OFF.
+BASE["features"].setdefault("phoneTranscripts", False); META.setdefault("phoneTranscripts", ("hush", "vibeloop7", "normal", []))
+# Owner decision 12 (12 Dec, @livekit/track-processors): blur or replace the background on video calls (web group calls for now). OFF.
+BASE["features"].setdefault("callBackground", False); META.setdefault("callBackground", ("hush", "vibeloop7", "normal", []))
+# Owner decision 11 (12 Dec, expo-gl): beauty looks on photos (smooth skin, portrait blur, face light), baked on the phone. OFF.
+BASE["features"].setdefault("beautyFilters", False); META.setdefault("beautyFilters", ("glow", "vibeloop7", "normal", []))

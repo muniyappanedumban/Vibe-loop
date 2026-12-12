@@ -1,6 +1,6 @@
 // Darkroom editor for picked (or already-posted) photos and videos: size presets, drag-to-position crop, zoom,
 // rotate, flip, 47 Vibe Lens filters (incl. India festival presets), my saved presets and light. Edit one item, or "Apply to all". Replace or delete from here too.
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useMemo, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
@@ -14,17 +14,22 @@ import { offeredFor } from '../lib/lensFx';
 import { usePresets, useAdminPresets, MAX_PRESETS } from '../lib/presets';
 import { EditedMedia } from './EditedMedia';
 import { Chip, Segmented } from './UI';
+import { BEAUTY_LOOKS } from '../lib/beautyCore';
+import { bakeBeauty } from '../lib/beautyBake';
 import { useSkyline } from '../theme/skylineHooks';   // R190 Skyline tokens
 import { ASPECTS, MediaEdit, NO_EDIT, TrayItem, toApiEdit, rotatedAr, cropOf } from '../lib/media';
 import { useCovered } from './VaultGate';
 
 type Tab = 'size' | 'filter' | 'light';
 
-export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAll, onReplace, onRemove, tone = 'glow', allowedFilters }: {
+export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAll, onReplace, onRemove, onBaked, tone = 'glow', allowedFilters }: {
   items: TrayItem[]; startId?: string; visible: boolean; onClose: () => void;
   onSave: (id: string, e: MediaEdit) => void; onSaveAll?: (e: MediaEdit) => void; onReplace?: (id: string) => void; onRemove?: (id: string) => void;
+  /** decision 11 (features.beautyFilters, OFF): a beauty look was baked into a new photo on this phone; the tray swaps it in */
+  onBaked?: (id: string, f: { uri: string; w: number; h: number }) => void;
   tone?: 'glow' | 'hush'; allowedFilters?: string[] | null;
 }) {  const covered = useCovered();
+  const beautyOn = useConfig(c => (c.cfg.features as any)?.beautyFilters === true) && !!onBaked; const [baking, setBaking] = useState<string | null>(null); const [bakeErr, setBakeErr] = useState<string | null>(null);
 
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
   // R190 Skyline (features.skyline, OFF = today's look): the accent and the tools panel take the Skyline tokens; the photo canvas itself
@@ -112,6 +117,11 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
               {tool('plus', 'Zoom +', () => set({ zoom: Math.min(3, Math.round((e.zoom + 0.25) * 100) / 100) }))}
             </View>
           </>) : tab === 'filter' ? (<>
+            {beautyOn && it?.file.kind === 'image' && it.file.width && it.file.height ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
+              {BEAUTY_LOOKS.map(b => <Chip key={b.key} label={baking === b.key ? 'Applying…' : b.name} active={baking === b.key} onPress={() => { if (baking) return; setBaking(b.key); setBakeErr(null);
+                bakeBeauty(it.file.uri, it.file.width!, it.file.height!, b.key).then(f => onBaked!(it.id, f)).catch((x: any) => setBakeErr(x?.message ?? 'That look did not work on this phone')).finally(() => setBaking(null)); }} />)}
+              {bakeErr ? <Text style={{ color: '#E5484D', fontSize: 12, width: '100%' }}>{bakeErr}</Text> : null}
+            </View> : null}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.md, flexGrow: 0 }}>
               {filters.map(l => (
                 <Pressable key={l.key} onPress={() => set({ filter: l.key })} accessibilityRole="button" accessibilityLabel={`Filter ${l.name}`} accessibilityState={{ selected: (e.filter ?? '').split('@')[0] === l.key }} style={{ alignItems: 'center', width: 66 }}>
