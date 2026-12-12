@@ -1312,6 +1312,7 @@ from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes f
 from . import costs as _costs; app.include_router(_costs.router)  # E/099 what VibeLoop itself costs
 from . import stream_margin as _stream_margin; app.include_router(_stream_margin.router)  # L1498 cost and margin per income stream (OFF)
 from . import creator_affiliate as _creator_affiliate; app.include_router(_creator_affiliate.router)  # L1495 creator affiliate links (OFF, statement only, no payouts)
+from . import rji_outreach as _rji_outreach; app.include_router(_rji_outreach.router)  # RJI Outreach (OFF): drafts for businesses with a page gap, sent only on approval
 from . import module_stats as _mst; app.include_router(_mst.router)  # item 34: use of each part of the app
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)

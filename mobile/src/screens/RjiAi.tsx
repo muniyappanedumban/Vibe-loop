@@ -1,6 +1,7 @@
 // RJI AI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { RjiOutreachEntry } from './RjiOutreach';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
@@ -130,6 +131,7 @@ export function RjiSettings({ navigation }: any) {
         <Row title={$t('app.screens.RjiSettings.write', 'Writing help')} sub={$t('app.screens.RjiSettings.writesub', 'Summary, reply, polish, tone, reminders from text you paste')} onPress={() => navigation.navigate('RjiWrite')} />
         <Row title={$t('app.screens.RjiSettings.ads', 'Advertising assistant')} sub={$t('app.screens.RjiSettings.adssub', 'Draft campaigns, read verified ad numbers; free for life')} onPress={() => navigation.navigate('RjiAds')} />
         <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'VibeLoop messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} />
+        <RjiOutreachEntry navigation={navigation} />
         <Row title={$t("app.screens.RjiAi.plans_and_billing", "Plans and billing")} sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
         <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiAi')} /></Card>
       <Btn title={s.paused ? $t('app.screens.RjiSettings.resume', 'Resume automations') : $t('app.screens.RjiSettings.pause', 'Pause all automations')} kind="ghost" onPress={() => pause(!s.paused)} disabled={busy} />

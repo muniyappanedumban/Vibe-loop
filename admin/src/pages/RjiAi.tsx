@@ -1,6 +1,7 @@
 /* RJI AI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All Switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RJI AI subscription, one person's overrides, and the models. Every change is a
    server call that is audited; nothing here is decorative. Everything of RJI AI is OFF until the owner turns features.rji on. */
+import RjiOutreachCard from './RjiOutreachCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { KIT } from '../App';
@@ -22,7 +23,7 @@ type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; renderer:
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision'] as const;
+const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach'] as const;
 type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
 type SupportCfg = { autoTicket: boolean; escalateWords: string[]; note: string };
 type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
@@ -275,5 +276,6 @@ export function RjiAi() {
         <td><Pill tone={f.status === 'ready' ? 'mint' : f.status === 'waiting_model' ? 'amber' : 'gray'}>{f.status === 'waiting_model' ? 'waiting for a model' : f.status}</Pill></td>
         <td><Toggle on={vision.features[key] === true} label={f.name} disabled={busy} onClick={() => saveVision({ features: { [key]: !(vision.features[key] === true) } })} /></td></tr>)}</tbody></table>
     </Card>}
+    {tab === 'Outreach' && <RjiOutreachCard />}
   </>;
 }
