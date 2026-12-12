@@ -23,7 +23,7 @@ export function ForgeTeam({ route }: any) {
   const a = d ? forgeActions(me, d.author, d.editors) : null;
   return <Screen>
     <Header title={$t("app.screens.ForgeTeam.title", "Create together")} sub={$t("app.screens.ForgeTeam.sub", "People who may edit this Drop with you")} />
-    {!on ? <Text style={T.small}>{$t("app.screens.ForgeTeam.off", "Creating together isn't available right now.")}</Text> : <>
+    {!on ? <Card><Text style={T.body}>{$t("app.screens.ForgeTeam.off", "Creating together isn't available right now.")}</Text></Card> : <>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Mark id="VL_MODULE_VIBEFORGE" size={22} /><Text style={T.h3}>{$t("app.screens.ForgeTeam.team", "Team")}</Text></View>
         {loadErr ? <View style={{ marginTop: S.sm }}><Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{loadErr}</Text><Btn small kind="ghost" title={$t("app.screens.ForgeTeam.retry", "Try again")} onPress={load} style={{ marginTop: S.sm }} /></View>
