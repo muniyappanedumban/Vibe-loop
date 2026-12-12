@@ -30,6 +30,7 @@ import { lensOf } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
 import { WhatNext } from '../components/WhatNext';
 import { LoopsFirst, useHomeLook } from '../components/HomeLayoutCard';
+import { AddEmailCard } from '../components/AddEmailCard';
 import { refresh, useLiveSync } from '../lib/sync';
 import { Wallpaper } from '../chat/Wallpaper';
 import { useHomeWallpaper } from '../theme/homeWallpaper';
@@ -527,6 +528,7 @@ export function Home({ navigation }: any) {
       <PromoSlot placement="home_banner" /></>
         : <>{bits.quick}{bits.hello}{bits.stats}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />{bits.blinks}{bits.tabs}{bits.spark}{rest}</>}</Mo>
+      <AddEmailCard navigation={navigation} />
       {look.loops ? <LoopsFirst navigation={navigation} /> : null}
       <View style={{ height: S.lg }} />
       {isEleven(eleven) ? <ElevenFeed key={key} d={eleven} mid={<View style={{ gap: S.lg, marginBottom: S.xl }}>{(Object.keys(bits) as HomePart[]).filter(k => !home!.before.includes(k)).map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}{rest}</View>} posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} play={!watch} full={p => <PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} />} promo={<PromoSlot placement="feed" />} ad={<SponsoredCard place="feed" />} /> : <>{tileFeed ? <TileGrid posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : list.map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => near.box(p.id, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}><FadeInUp index={i}><Placed near={near} id={p.id}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></Placed></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}</>}
