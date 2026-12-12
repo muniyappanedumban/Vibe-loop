@@ -9,6 +9,7 @@ import { confirm } from '../lib/dialog';
 import { call, useSession } from '../lib/api';
 import { useConfig, useShownLang, t as $t } from '../lib/config';
 import { onLeave } from '../lib/accountScope';
+import * as Clipboard from 'expo-clipboard';
 
 const tone = (me: boolean) => (me ? 'rgba(255,255,255,.85)' : CC.teal);
 
@@ -18,9 +19,24 @@ export function VoiceTranscript({ msgId, me }: { msgId: string; me: boolean }) {
   const [t, setT] = useState<{ text: string; confidence: number | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on) return null;
   if (t) return <View style={{ marginTop: 6 }}><Text style={{ color: me ? '#fff' : CC.ink }}>{t.text || '(no speech found)'}</Text>
-    <Text style={{ fontSize: 10, color: tone(me) }}>Automatic transcript{t.confidence != null ? ` · ${t.confidence >= 0.8 ? 'clear' : t.confidence >= 0.6 ? 'mostly clear' : 'unclear — listen to be sure'}` : ''}</Text></View>;
+    <Text style={{ fontSize: 10, color: tone(me) }}>Automatic transcript{t.confidence != null ? ` · ${t.confidence >= 0.8 ? 'clear' : t.confidence >= 0.6 ? 'mostly clear' : 'unclear — listen to be sure'}` : ''}</Text>
+    {!me && t.text ? <RjiReplyIdea heard={t.text} /> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); call<any>('POST', `/messages/${msgId}/transcript`).then(setT).catch(e => setErr(e.message)).finally(() => setBusy(false)); }}>
     <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
+}
+
+/** R192: a reply idea from RJI AI for a voice note someone sent me. Only after I asked for the transcript, only when I tap, and only the transcript
+ *  text is used (POST /rji/assist, nothing stored). RJI AI never sends it: I copy it and send it myself. Off unless features.rji + rjiAssist. */
+function RjiReplyIdea({ heard }: { heard: string }) {
+  const on = useConfig(s => (s.cfg.features as any)?.rji === true && (s.cfg.features as any)?.rjiAssist === true);
+  const [idea, setIdea] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
+  if (!on) return null;
+  if (idea) return <View style={{ marginTop: 6 }}><Text style={{ fontSize: 10, color: CC.teal }}>RJI AI reply idea</Text><Text style={{ color: CC.ink }}>{idea}</Text>
+    <Pressable hitSlop={8} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 2 }}>Copy</Text></Pressable>
+    {note ? <Text style={{ fontSize: 10, color: CC.teal }}>{note}</Text> : null}</View>;
+  return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setNote(null);
+    call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? 'RJI AI could not write a reply right now.')).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>
+    <Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Thinking…' : 'Ask RJI AI for a reply idea'}</Text>{note ? <Text style={{ fontSize: 10, color: CC.teal }}>{note}</Text> : null}</Pressable>;
 }
 
 /** 087 (owner, 4 Dec): translate one incoming message in place, by VibeLoop's own model; "Show original" is one tap away. Never for a chat
