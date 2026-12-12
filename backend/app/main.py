@@ -651,6 +651,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     from . import ledger
     from .routes_money import settings as money_settings
     paise = round(b.amount * 100); minimum = int(money_settings(db)["minPayout"])
+    if abs(b.amount * 100 - paise) > 1e-6: raise HTTPException(400, "Enter the amount in rupees and whole paise")   # audit 12 Dec: 10.004 was reserved as 1000 paise and stored as 10.004
     if paise < minimum: raise HTTPException(400, f"Minimum payout is ₹{minimum / 100:g}")
     ledger.creator_lock(db, u.id)   # from here to the commit no hold, no second request and no release can come in between
     if ledger.held(db, u.id): raise HTTPException(403, "Payouts are on hold for your account — contact support")
@@ -661,7 +662,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
     tok = consume_approval(db, u, b.approvalToken, "payout", js_num(b.amount))  # same text as the client's `${amount}`
     from .money_settled import may_begin; may_begin(db, u.id, leaving_may=True)   # somebody leaving takes their money out first
-    p = M.Payout(creator_id=u.id, amount=b.amount, token_id=tok.jti); db.add(p); db.flush()
+    p = M.Payout(creator_id=u.id, amount=paise / 100, token_id=tok.jti); db.add(p); db.flush()
     ledger.reserve_payout(db, u.id, p.id, paise)
     audit(db, u.handle, "payout.request", f"{b.amount:g}"); db.commit()
     return {"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id}
@@ -1316,6 +1317,7 @@ from . import costs as _costs; app.include_router(_costs.router)  # E/099 what V
 from . import stream_margin as _stream_margin; app.include_router(_stream_margin.router)  # L1498 cost and margin per income stream (OFF)
 from . import creator_affiliate as _creator_affiliate; app.include_router(_creator_affiliate.router)  # L1495 creator affiliate links (OFF, statement only, no payouts)
 from . import rji_outreach as _rji_outreach; app.include_router(_rji_outreach.router)  # RJI Outreach (OFF): drafts for businesses with a page gap, sent only on approval
+from . import rji_leads as _rji_leads; app.include_router(_rji_leads.router)  # RJI lead replies (OFF): a draft first message to a new lead, sent only on the owner's tap
 from . import module_stats as _mst; app.include_router(_mst.router)  # item 34: use of each part of the app
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)

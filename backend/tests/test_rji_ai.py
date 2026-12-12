@@ -162,7 +162,11 @@ def test_separate_rji_plan_trial_paid_period_bundle_and_admin_grant(client, riya
         assert db.query(M.Order).get(oid).status == "paid"
     assert client.get("/rji/status", headers=riya).json()["tier"] == "pro"
     assert client.post("/rji/cancel", headers=riya).json()["cancelled"] is True
-    assert client.get("/rji/status", headers=riya).json()["tier"] == "plus"                          # the trial still runs; nothing renews by itself
+    assert client.get("/rji/status", headers=riya).json()["tier"] == "pro"                           # paid time is kept until its end date; nothing renews by itself
+    with SessionLocal() as db:
+        from app.rji_plans import on_money_back
+        assert on_money_back(db, db.get(M.Order, oid)) == 1; db.commit()                               # the money went back: the period ends
+    assert client.get("/rji/status", headers=riya).json()["tier"] == "plus"                          # the trial still runs
     # a VibeLoop plan may bundle a tier
     with SessionLocal() as db:
         from app.kvutil import kv_put

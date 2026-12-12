@@ -7,6 +7,7 @@ is drawn large and fitted to that width, so a word never overflows its box. Then
 import os, tempfile
 from fastapi import APIRouter, Depends, HTTPException, Query
 from PIL import Image, ImageOps, ImageDraw, ImageFont
+from . import image_limits  # noqa: F401  (sets the pixel limit for every picture opened)
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db

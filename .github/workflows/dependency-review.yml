@@ -1,7 +1,7 @@
 name: Dependency review
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, Krishna35250]   # the one working branch (owner, 12 Dec)
 permissions:
   contents: read
   pull-requests: write

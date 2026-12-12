@@ -18,10 +18,21 @@ def _cfg(cfg: dict, name: str) -> dict | None:
     return e if isinstance(e, dict) and e.get("bin") and e.get("model") else None
 
 
+def allowed_path(p: str) -> bool:
+    """Audit 12 Dec: an engine is a program the server runs, so it may only live in the owner's engines folder (RJI_ENGINES_DIR, set at deploy).
+    In production nothing runs without that folder; on a developer's machine without it any path is accepted, as before."""
+    root = os.environ.get("RJI_ENGINES_DIR", "").strip()
+    if not root:
+        from .config import ENV
+        return ENV != "prod"
+    root = os.path.realpath(root); real = os.path.realpath(p or "")
+    return real == root or real.startswith(root + os.sep)
+
+
 def present(cfg: dict, name: str) -> bool:
-    """True only when the owner-installed binary AND its weights are both really on disk."""
+    """True only when the owner-installed binary AND its weights are both really on disk, inside the engines folder."""
     e = _cfg(cfg, name)
-    return bool(e) and os.path.isfile(e["bin"]) and os.path.exists(e["model"])
+    return bool(e) and allowed_path(e["bin"]) and allowed_path(e["model"]) and os.path.isfile(e["bin"]) and os.path.exists(e["model"])
 
 
 def _run(cmd: list[str]) -> None:

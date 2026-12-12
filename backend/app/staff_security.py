@@ -387,7 +387,7 @@ def get_scope(uid: str, u: M.User = Depends(perm("security")), db: Session = Dep
     _owner_or_security(u); s = scope(db, uid); s.pop("set", None); return {"userId": uid, **s, "enforced": scopes_on(db)}
 
 @router.put("/admin/staff/{uid}/scope")
-def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change", always=True))):
     _owner_or_security(u)
     from .perms import STAFF_ROLES
     t = db.get(M.User, uid)
@@ -409,7 +409,7 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
 class BreakGlassIn(BaseModel): reason: str = Field(min_length=10, max_length=500); minutes: int = Field(default=30, ge=5, le=BG_MAX_MIN)
 
 @router.post("/admin/break-glass")
-def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change", always=True))):
     if u.role != "security_admin": raise HTTPException(403, "Emergency access is for security admins")
     if not u.totp_secret: raise HTTPException(403, "Turn on two-factor sign-in first")
     until = M.now_ms() + b.minutes * 60_000

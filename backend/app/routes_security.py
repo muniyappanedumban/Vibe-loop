@@ -27,6 +27,7 @@ STAFF = perm("security")
 MFA_TICKET_SEC = 300
 RECOVERY_COUNT = 10
 
+MFA_WRONG_A_DAY = 20   # audit 12 Dec: wrong second-factor codes per account in a day; the 15-minute limit alone allowed hundreds
 MFA_ALERT_AFTER = 3  # wrong second-factor codes within an hour before the owner is alerted (push + notice)
 
 def ua(db: Session, path: str):
@@ -201,6 +202,8 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     if not u.verified:
         asked = u.email; SP.hold(db, asked, u.id)   # the accounts first, then the code rows; read again: a first proof may have ended what this ticket was made for
         if (u.settings or {}).get("deletedAt") or u.suspended or u.email != asked or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
+    if (db.scalar(select(func.count()).select_from(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id, M.SecurityEvent.kind == "mfa_failed", M.SecurityEvent.at > M.now_ms() - 86_400_000)) or 0) >= MFA_WRONG_A_DAY:
+        raise HTTPException(429, "Too many wrong codes today. Try again tomorrow, or use account recovery.", headers={"Retry-After": "3600"})   # audit 12 Dec
     how = check_second_factor(db, u, b.code) or ("pin" if pin_ok(db, u, b.code) else None)
     if not how:
         event(db, u, "mfa_failed", "", client_ip(req)); db.flush()

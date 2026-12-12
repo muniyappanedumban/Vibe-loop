@@ -56,7 +56,8 @@ def plans(db: Session) -> dict:
 
 def current(db: Session, uid: str) -> RjiSub | None:
     now = M.now_ms()
-    rows = db.scalars(select(RjiSub).where(RjiSub.user_id == uid, RjiSub.status == "active", RjiSub.ends_at > now).order_by(RjiSub.ends_at.desc())).all()
+    # "cancelled" still counts until its end date: the person paid for the period and was told they keep it (audit 12 Dec). "ended" (money went back, staff) does not.
+    rows = db.scalars(select(RjiSub).where(RjiSub.user_id == uid, RjiSub.status.in_(("active", "cancelled")), RjiSub.ends_at > now).order_by(RjiSub.ends_at.desc())).all()
     return max(rows, key=lambda s: RANK[s.tier]) if rows else None
 
 def bundled(db: Session, u: M.User) -> str | None:
@@ -95,6 +96,16 @@ def on_paid(db: Session, o: M.Order) -> bool:
     audit(db, f"order:{o.id}", "rji.plan.paid", f"{o.user_id} {tier} {period}"); return True
 
 
+def on_money_back(db: Session, o: M.Order) -> int:
+    """All of an "rji" order went back (full refund, or a lost chargeback): its plan period ends now. Called by routes_recon and disputes."""
+    if o.kind != "rji": return 0
+    n = 0
+    for s in db.scalars(select(RjiSub).where(RjiSub.order_id == o.id, RjiSub.status.in_(("active", "cancelled")))):
+        s.status = "ended"; n += 1
+    if n: audit(db, f"order:{o.id}", "rji.plan.ended", f"{o.user_id} money went back")
+    return n
+
+
 # ---------------------------------------------------------------- the person
 def _on(db: Session, u: M.User):
     from .rji_ai import on_for
@@ -121,12 +132,13 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     if amount <= 0: raise HTTPException(409, "This plan has no price yet")
     from .routes_money import create_order, gate
     gate(db, u, "subscriptions")
-    note = ""
+    note = ""; used = None
     if b.coupon:
         from . import coupons as CP
         CP.on(db, u); amount, row = CP.price(db, u, b.coupon, f"rji:{b.tier}", amount, hold=True); note = CP.note(row.key)
+        def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}      # the code's use is counted, as for a VibeLoop plan (audit 12 Dec)
     return create_order(db, u, kind="rji", ref_id=f"{b.tier}:{b.period}", creator_id=None, amount=amount, currency="INR", provider=b.provider,
-                        description=f"{p['name']} ({b.period})", note=note)
+                        description=f"{p['name']} ({b.period})", note=note, **({"on_created": used} if used else {}))
 
 class TrialIn(BaseModel): tier: Literal["plus", "pro", "business"]
 
@@ -135,6 +147,7 @@ def trial(b: TrialIn, u: M.User = Depends(current_user), db: Session = Depends(g
     _on(db, u)
     p = plans(db)[b.tier]
     if not p["on"] or not p["trialDays"]: raise HTTPException(404, "No trial for this plan right now")
+    db.get(M.User, u.id, with_for_update=True)      # two taps at once: one trial (audit 12 Dec)
     if db.scalar(select(RjiSub.id).where(RjiSub.user_id == u.id, RjiSub.tier == b.tier, RjiSub.source == "trial").limit(1)): raise HTTPException(409, "You have already had this trial")
     if (c := current(db, u.id)) and RANK[c.tier] >= RANK[b.tier]: raise HTTPException(409, "You already have this plan or a higher one")
     now = M.now_ms(); s = RjiSub(user_id=u.id, tier=b.tier, period="trial", source="trial", starts_at=now, ends_at=now + p["trialDays"] * DAY)
@@ -146,6 +159,7 @@ def cancel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     s = current(db, u.id)
     if not s or s.source == "admin": raise HTTPException(404, "No RJI AI plan to cancel")
+    for later in db.scalars(select(RjiSub).where(RjiSub.user_id == u.id, RjiSub.status == "active", RjiSub.source == "paid", RjiSub.ends_at > M.now_ms())): later.status = "cancelled"
     s.status = "cancelled"; audit(db, u.handle, "rji.plan.cancel", s.id); db.commit()
     return {"cancelled": True, "keepsUntil": s.ends_at, "message": "Your plan is not charged again. You keep it until the end date, then you are on Free Lifetime."}
 

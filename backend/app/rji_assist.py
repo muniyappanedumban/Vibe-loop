@@ -15,7 +15,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .ratelimit import write_limit
-from .rji_lang import LANGS, base
+from .rji_lang import LANGS, WRITE, base, wbase
 from .security import current_user
 
 BASE["features"].setdefault("rjiAssist", False); META["rjiAssist"] = ("core", "vibeloop-rji", "low", ["rji"])
@@ -43,13 +43,13 @@ class AssistIn(BaseModel):
 def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _gate(db, u)
     if b.kind == "tone" and not b.tone: raise HTTPException(422, "Pick a tone")
-    if b.lang and b.lang.split("-")[0].lower() not in LANGS: raise HTTPException(422, "Unknown language")
+    if b.lang and b.lang.split("-")[0].lower() not in WRITE: raise HTTPException(422, "Unknown language")
     from . import rji_models
     from .assistant import mask
     from .rji_plans import tier_of
     text, _ = mask(b.text.strip())                                   # card numbers, OTPs and the like never reach a model
     system = PROMPTS[b.kind].format(tone=b.tone or "")
-    if b.lang: system = system.replace("Reply in the same language and script as the text.", f"Reply in {LANGS[base(b.lang)][0]}.")
+    if b.lang: system = system.replace("Reply in the same language and script as the text.", f"Reply in {WRITE[wbase(b.lang)][0]}.")
     out = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": system}, {"from": "user", "text": text}], prefer="server")
     r = {"kind": b.kind, "available": bool(out), "text": None, "items": [], "model": out.get("model") if out else None,
          "note": None if out else "No language model is switched on yet, so RJI AI cannot write this. Nothing is guessed."}
