@@ -506,7 +506,7 @@ def flame_warn(db: Session, now: int | None = None) -> int:
         today = set(db.scalars(select(M.ChatMsg.sender).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.kind != "system", M.ChatMsg.at >= start)))  # noqa: E712
         if {a.id, b.id} <= today: continue
         for me, other in ((a, b), (b, a)):
-            if me.id in today or gone_for(me, other) or not feature(db, me, "flameExpiryPush") or not feature(db, me, F_CS): continue
+            if me.id in today or gone_for(me, other) or not feature(db, me, "flameExpiryPush") or not on(db, me, F_CS): continue   # an add-on: its setting, not a feature switch (feature() never knew it)
             st = my_state(c, me.id)
             if is_muted(st) or st.get("archived"): continue          # a chat they muted or put away sends no push (vibeloop8 MED)
             if is_minor(me): continue                                # no streak pressure on under-18s, until the owner decides otherwise

@@ -28,7 +28,8 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"adworks.qrConnect", "experimentLog", "sectionAge", "signupId", "teenSignup", "adworks.ctaByGoal", "adsPrepayFull", "invoicePdf", "invoiceRegister", "invoiceNotice", "taxRules",   # vibeloop8 at the fold: R193 middlewares ask before a person is known
+NOBODY = {"landingSkyline", "legalRules", "placeLanguages", "placePayouts", "skyline",   # vibeloop8 fold: asked by the server with no person (landing, legal pages, place rules, Skyline boot)
+          "adworks.qrConnect", "experimentLog", "sectionAge", "signupId", "teenSignup", "adworks.ctaByGoal", "adsPrepayFull", "invoicePdf", "invoiceRegister", "invoiceNotice", "taxRules",   # vibeloop8 at the fold: R193 middlewares ask before a person is known
                # tab vibeloop4: QR scans and the staff experiment log ask with no person
           
     "flameExpiryPush", "codeLogin", "publishRules", "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",

@@ -1,3 +1,4 @@
+import { useConfig } from '../../lib/config';
 // Modern chat list (owner order, 7 Dec): one clean list of your Hush chats. Shown only while features.appLayoutV2 is ON
 // (ChatList wrapper). It reuses the same data (useChat, the Vault view, the chat-list rules) and the same ChatRoom route.
 // Folders, requests, the long-press menu and archive stay on the classic list, reached from "Classic view".
@@ -24,7 +25,7 @@ const when = (at?: number) => {
 
 export default function ChatListV2({ navigation, onClassic }: { navigation: any; onClassic: () => void }) {
   const st = useChat(); const shown = useShown();
-  const fbOn = useFeature('flameBadges'), csOn = useFeature('addons.hush.chatStreak'); const badgesOn = fbOn && csOn;   // both hooks every render
+  const fbOn = useFeature('flameBadges'), csOn = useConfig(st => (st.cfg as any).addons?.hush?.chatStreak !== false);   // add-ons come in cfg.addons, not features const badgesOn = fbOn && csOn;   // both hooks every render
   const [flames, setFlames] = useState<{ convId: string; current: number }[] | null>(null);
   useEffect(() => { setFlames(null); if (badgesOn && online()) call<any[]>('GET', `/addons/b14/streaks?tz=330&badges=1`).then(setFlames).catch(() => setFlames(null)); }, [badgesOn]);
   const [q, setQ] = useState('');
