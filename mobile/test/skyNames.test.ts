@@ -25,3 +25,9 @@ test('owner 13 Dec: the creator area reads in plain words, as a tile label and i
   assert.equal(skyName('Brain Map'), 'What Works'); assert.equal(skyName('Cashout'), 'Withdraw'); assert.equal(skyName('New Loop'), 'New Post');
   assert.equal(skyName('Open Cashout to withdraw'), 'Open Withdraw to withdraw'); assert.equal(skyName('Loop'), 'Post');
 });
+
+test('the Make area reads in plain words', async () => {
+  const { skyName } = await import('../src/lib/lexicon.ts');
+  assert.equal(skyName('Vibeworks'), 'Create'); assert.equal(skyName('Memeforge'), 'Meme Maker'); assert.equal(skyName('Kiosk item'), 'Shop item');
+  assert.equal(skyName('Soundlab'), 'Sounds'); assert.equal(skyName('Cutroom · several clips'), 'Video Editor · several clips');
+});
