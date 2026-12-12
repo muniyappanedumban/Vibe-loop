@@ -115,3 +115,13 @@ export function skylineType(T: Record<string, any>, type: Record<string, { fontS
   const map: Record<string, string> = { h1: 'display', h2: 'title', h3: 'h3', body: 'body', small: 'label', tiny: 'tiny' };
   for (const k of Object.keys(map)) if (T[k] && type[map[k]]) Object.assign(T[k], type[map[k]], k === 'small' ? { fontWeight: '500' } : null, { letterSpacing: 0 });
 }
+
+/** R190 (owner: icons, not text symbols): a label that starts with a tick, cross or star, or ends with an arrow, gives its words
+ *  and the icon to draw instead. Used by the kit only while Skyline is on. A star after a number ("4.5\u2605") is a rating and stays. */
+export function skyWords(s: string): { text: string; icon?: 'check' | 'close' | 'star' } {
+  if (typeof s !== 'string') return { text: s };
+  let text = s.replace(/\s*[\u203A\u00BB\u2192]\s*$/u, ''); let icon: 'check' | 'close' | 'star' | undefined;
+  const m = text.match(/^\s*([\u2713\u2714\u2717\u2715\u2605\u2606])\s*/u);
+  if (m) { icon = '\u2713\u2714'.includes(m[1]) ? 'check' : '\u2717\u2715'.includes(m[1]) ? 'close' : 'star'; text = text.slice(m[0].length); }
+  return text ? { text, icon } : { text: s };
+}
