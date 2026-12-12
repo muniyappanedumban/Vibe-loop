@@ -12,7 +12,8 @@ import { date } from '../../lib/locale';
 import { R, S } from '../../theme/tokens';
 import { Fx, useMotion } from '../../lib/motion';
 import { useFeature } from '../../lib/config';
-import { IN_STATES, stateForPin, stateName } from '../../lib/india';
+import { stateForPin, stateName } from '../../lib/india';
+import { StateDropdown } from '../../components/StateDropdown';
 import { lexName } from '../../lib/lexicon';
 import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -180,8 +181,9 @@ export function LanguageRegion() {
       {true ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>
         <CInput label={$t("app.chat.screens.Me.pin_code_fills_the_state_for_you", "PIN code (fills the state for you)")} value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
-        {pin.length === 6 ? <Text style={[ct.tiny, { marginTop: S.xs }]}>{stateForPin(pin) ? `Looks like ${stateName(stateForPin(pin))} — tap it below to save` : 'We couldn’t match that PIN — pick your state below'}</Text> : null}
-        <Mo motionKey="both.r72_shared_region_flag_slide" trigger={myState}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{IN_STATES.map(st => <CChip key={st.code} label={st.name} active={myState === st.code || (!myState && stateForPin(pin) === st.code)} onPress={() => !busy && apply({ state: st.code }, `${st.name} saved`).then(() => setMyState(st.code))} />)}</View></Mo>
+        {pin.length === 6 ? <Text style={[ct.tiny, { marginTop: S.xs }]}>{stateForPin(pin) ? `Looks like ${stateName(stateForPin(pin))} — choose it below to save` : 'We couldn’t match that PIN — pick your state below'}</Text> : null}
+        <Mo motionKey="both.r72_shared_region_flag_slide" trigger={myState}><StateDropdown value={myState || null} suggested={stateForPin(pin)} disabled={busy}
+          colors={{ ink: CC.ink, soft: CC.inkSoft, line: CC.line, surface: CC.surface, bg: CC.bg }} onChange={code => { apply({ state: code }, `${stateName(code)} saved`).then(() => setMyState(code)); }} /></Mo>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.used_for_regional_features_and_language_", "Used for regional features and language suggestions. Your PIN code isn’t saved.")}</Text>
       </CCard> : null}
       <CCard style={{ marginTop: S.md }}>
