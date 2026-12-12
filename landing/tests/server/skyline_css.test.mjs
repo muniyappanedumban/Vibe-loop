@@ -18,3 +18,10 @@ test('the lime and mint written straight into the hero, drawings and tiles are o
   for (const sel of ['.hero h1 .prism-text', '.pg-runner', '.pg-chip-t', '[fill="#d4ff3f" i]', '[fill="#2bd9a8" i]', '[stop-color="#2bd9a8" i]', '[style*="#2bd9a8" i]', '[style*="43 217 168"]', '[stroke*="43 217 168"]'])
     assert.ok(css.includes(':root[data-skyline] ' + sel), sel);
 });
+
+test('every Skyline phone picture the website lists is on disk as jpg and webp', () => {
+  const src = readFileSync(new URL('../../src/lib/skyShots.ts', import.meta.url), 'utf8');
+  const names = [...src.slice(src.indexOf('new Set(['), src.indexOf('])')).matchAll(/'([a-z0-9-]+)'/g)].map(m => m[1]);
+  assert.ok(names.length >= 7);
+  for (const n of names) for (const ext of ['jpg', 'webp']) assert.doesNotThrow(() => readFileSync(new URL(`../../public/screens/skyline/${n}.${ext}`, import.meta.url)), `${n}.${ext}`);
+});
