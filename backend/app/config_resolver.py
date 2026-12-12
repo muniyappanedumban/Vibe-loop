@@ -87,6 +87,7 @@ BASE["features"].setdefault("audioSlides", False)  # M3 a sound among the photos
 BASE["features"].setdefault("signupId", False)  # R193: a new account opens after one ID proof is accepted (signup_id.py); OFF until the owner and a lawyer say
 BASE["features"].setdefault("adultBlock", False)  # R193 (c): posts marked 18+ are never shown to anyone not known to be 18+ (adult_posts.py)
 BASE["features"].setdefault("sectionAge", False)  # R193: an admin age for Glow, Hush, Blink and Drift (section_age.py)
+BASE["features"].setdefault("teenSignup", False)  # R193: 16-17 may sign up, only while guardian consent (safety.parentalConsent) is on too
 BASE["features"].setdefault("blinkShots", False)  # B5 the author is told about a screenshot of a Blink (routes_v6.py); the app has to report it
 BASE["features"].setdefault("relatedPosts", False)  # G17 "more like this" under a post (related_posts.py)
 BASE["features"].setdefault("safetySignals", False)  # flags for staff: adults writing first to many under-18s, waves of reports (safety_signals.py)

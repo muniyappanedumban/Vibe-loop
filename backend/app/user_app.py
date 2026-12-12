@@ -185,6 +185,7 @@ SETTINGS = [
     _s("safety.minAgeHush", "hush", "Age to use Hush", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
     _s("safety.minAgeBlink", "glow", "Age to use Blink", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
     _s("safety.minAgeDrift", "glow", "Age to use Drift (discovery and search)", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.teenSignupAge", "global", "Youngest age to sign up with a guardian's consent", "int", 16, True, min=16, max=18, help="Used only while the switch teenSignup AND guardian consent are both on (R193). Under 18 can't post or message until a parent approves."),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
     _s("safety.moderatorsSpeakUp", "global", "Moderators may decide Speak Up reports", "bool", False, True, "Off: only support staff and the owner decide them. On: moderators can also warn, remove and suspend there, but not answer payment or account tickets."),

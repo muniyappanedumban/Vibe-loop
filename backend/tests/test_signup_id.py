@@ -85,3 +85,21 @@ def test_checker_reports_what_it_can_check_and_never_approves(client, admin, riy
 def test_same_name():
     assert SI._same_name("RIYA KAPOOR", "Riya Kapoor") and SI._same_name("Riya S. Kapoor", "Riya Kapoor")
     assert not SI._same_name("Amit Shah", "Riya Kapoor") and not SI._same_name("", "Riya")
+
+
+def test_teen_signup_needs_both_switches(client, admin):
+    from app.routes_trust import check_age
+    from datetime import date
+    sixteen = f"{date.today().year - 16}-01-01"
+    with SessionLocal() as db:
+        with pytest.raises(Exception): check_age(db, sixteen)            # default: 18
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"teenSignup": True}}).status_code == 200
+    try:
+        with SessionLocal() as db:
+            with pytest.raises(Exception): check_age(db, sixteen)        # guardian consent still off: 18
+        assert client.put("/admin/config/base", headers=admin, json={"features": {"teenSignup": True}, "safety": {"parentalConsent": True}}).status_code == 200
+        with SessionLocal() as db:
+            assert check_age(db, sixteen) == 16
+            with pytest.raises(Exception): check_age(db, f"{date.today().year - 15}-12-31")
+    finally:
+        assert client.put("/admin/config/base", headers=admin, json={"features": {"teenSignup": False}, "safety": {"parentalConsent": False}}).status_code == 200
