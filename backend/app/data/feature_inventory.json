@@ -937,6 +937,13 @@
   "place": "Business",
   "status": "development"
  },
+ "earlyAccess": {
+  "name": "Creator early access",
+  "purpose": "Fans pay the admin-set price to see a creator's Drop before everyone else",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
  "taxRules": {
   "name": "Tax rules",
   "purpose": "TDS/TCS rates, SAC per category and promo credit booking, set by finance",
