@@ -33,6 +33,8 @@ from .perms import perm
 from .v2common import blocked_between
 
 router = APIRouter()
+from .config_resolver import BASE as _BASE
+_BASE["limits"].setdefault("channelsPerUser", 3); _BASE["limits"].setdefault("channelNotifyMax", 5000)   # platform audit 12 Dec: read here, now shown in Admin > Limits
 PAGE = 30
 EMOJI = {"heart", "fire", "laugh", "wow", "sad", "clap"}
 
