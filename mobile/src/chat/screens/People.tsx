@@ -341,8 +341,8 @@ function HoodPaid({ tid, show }: { tid: string; show: (m: string, err?: boolean)
   if (!st?.on) return null;
   const pick = (tierId: string | null) => call<any>('PUT', `/towns/${tid}/paid`, { tierId }).then(r => { setSt(r); show(tierId ? $t('app.chat.People.paid_set', 'Only members of this tier can join now') : $t('app.chat.People.paid_free', 'Anyone can join again')); }).catch(e => show(e.message, true));
   return (<View style={{ marginVertical: S.sm }}>
-    <Text style={[ct.h3, { marginBottom: 4 }]}>{$t('app.chat.People.paid_title', 'Who can join')}</Text>
-    <Text style={[ct.small, { marginBottom: 8 }]}>{tiers.length ? $t('app.chat.People.paid_sub', 'Tie this Hood to one of your memberships. People who are already in stay.') : $t('app.chat.People.paid_none', 'Open a membership tier in Earn to make this Hood members-only.')}</Text>
+    <Text style={[ct.h3, { marginBottom: S.xs }]}>{$t('app.chat.People.paid_title', 'Who can join')}</Text>
+    <Text style={[ct.small, { marginBottom: S.sm }]}>{tiers.length ? $t('app.chat.People.paid_sub', 'Tie this Hood to one of your memberships. People who are already in stay.') : $t('app.chat.People.paid_none', 'Open a membership tier in Earn to make this Hood members-only.')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       <CChip label={$t('app.chat.People.paid_anyone', 'Anyone')} active={!st.tier} onPress={() => pick(null)} />
       {tiers.map(x => <CChip key={x.id} label={`${x.name} · ₹${(x.price / 100).toLocaleString('en-IN')}`} active={st.tier?.id === x.id} onPress={() => pick(x.id)} />)}

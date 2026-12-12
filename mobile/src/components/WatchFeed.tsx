@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { MediaViewer } from './MediaViewer';
-import { at, type WPost, neighbour, wantsPage, watchItems } from '../lib/watchFeed';
+import { at, type WPost, neighbour, wantsPage, watchItems, withResume } from '../lib/watchFeed';
 import { indexOf, keyOf, postOf } from '../lib/viewerSet';
 import { flushViews, viewEnd, viewStart } from '../lib/views';
 
@@ -20,7 +20,7 @@ export function WatchFeed<T extends WPost>({ posts, start, more, loading, failed
   useEffect(() => { if (!p) return; viewStart(id, 'feed', list); return () => viewEnd(id); }, [id, !p]);
   useEffect(() => () => { flushViews(); }, []);
   const move = (to: string | null) => { if (!to) return AccessibilityInfo.announceForAccessibility?.('That’s all for now'); empty.current = 0; setId(to); };
-  const items = watchItems(p, id, abs).map(it => (it.kind === 'video' ? { ...it, resumeId: id } : it)); const first = id === start.id ? keyOf(id, start.index) : keyOf(id, 0);
+  const items = withResume(watchItems(p, id, abs), id); const first = id === start.id ? keyOf(id, start.index) : keyOf(id, 0);
   return <MediaViewer onClose={onClose} source={{ items, set: id, currentKey: indexOf(items, first) >= 0 ? first : keyOf(id, 0), who: p ? who(p) : undefined,
     vertical: { up: () => move(up), down: () => move(down), hasUp: !!up, hasDown: !!down }, actions: p ? it => onOpen(postOf(it.key)) : undefined }} />;
 }

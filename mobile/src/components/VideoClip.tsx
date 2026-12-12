@@ -17,7 +17,7 @@ import { SeekBar } from './SeekBar';
 import { PlaySample, SeekLink } from '../lib/seek';
 import { trimOf, correct, nextLook, ownEdit, pastEnd } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
-import { useConfig, t as $t } from '../lib/config';
+import { useConfig, shownLang, t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { mmss } from '../lib/captionTrack';
 import { trackLine } from '../lib/captionTrack';
@@ -111,7 +111,7 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
   useEffect(() => { setResumeAt(null); if (!libOn) return; call<any>('GET', `/me/library/resume/${resumeId}`).then(r => setResumeAt(typeof r?.at === 'number' ? r.at : null)).catch(() => {}); }, [resumeId, libOn]);
   useEffect(() => { if (!libOn) return; const save = () => { try { const d = player.duration, at = player.currentTime; if (d >= 60 && at > 0) call('PUT', `/me/library/resume/${resumeId}`, { at, dur: d }).catch(() => {}); } catch { /* released */ } };
     const iv = setInterval(save, 15000); return () => { clearInterval(iv); save(); }; }, [resumeId, libOn, player]);
-  const tracksOn = useConfig(c => (c.cfg.features as any).captionTracks === true); const myLang = useConfig(c => c.cfg.resolvedFor.lang);
+  const tracksOn = useConfig(c => (c.cfg.features as any).captionTracks === true); const myLang = useConfig(c => shownLang(c.cfg));
   const track = tracksOn && myLang !== 'en' ? (edit as any)?.captionTracks?.[myLang] : null;
   // Web: expo-video's play() inside the setup runs before the <video> element mounts (no-op) → start it after mount.
   // Also the single place that applies mute changes and pauses on scroll-away / app background (no audio overlap or leak).
