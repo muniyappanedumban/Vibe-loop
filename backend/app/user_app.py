@@ -144,7 +144,7 @@ SETTINGS = [
     _s("access.emailRequiredAtSignup", "global", "Sign-up asks for an e-mail address and its code (OFF: the mobile number alone opens a new account; the e-mail is asked for later)", "bool", True, True,
        "ON is the behaviour before 12 Dec. OFF: an account made with only a number has no way back if the number is lost until it adds an address."),
     _s("limits.handleChangeCooldownDays", "global", "Days between two @ID changes (0 = any time)", "int", 0, True, "The old @ID stays reserved for 30 days either way.", min=0, max=365),
-    _s("auth.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
+    _s("access.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
     _s("limits.smsPerDayTotal", "global", "Sign-in SMS for the whole service per day (0 = no total)", "int", 0, True, "R162: an SMS costs money; a total stops a flood of new numbers. Reaching it is logged as an error.", min=0, max=1_000_000),
     _s("limits.perAddressPerMinute", "global", "Requests per network address per minute, every route (0 = off)", "int", 0, True, "R162: a coarse cap in front of the per-route limits. Mobile networks put many people behind one address: keep it high (e.g. 3000).", min=0, max=100_000),
     _s("limits.aiPerDay", "global", "AI tools: uses per person per day, all tools together (0 = no cap; the hourly rate limit still applies)", "int", 0, True, "AI-area gap L1560: a cost cap on our own AI servers (captions, voice typing, Saathi, Studio Write).", min=0, max=10000),
@@ -352,7 +352,7 @@ def get(cfg: dict, path: str):
 PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
               "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival", "security.atoDetection",
               "access.emailRequiredAtSignup"}      # unreadable: the e-mail step stays (an account by its number alone has no way back without it)
-KEEP_DEFAULT = {"safety.moderatorsSpeakUp", "safety.pushSandbox", "privacy.pushPreview", "security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
+KEEP_DEFAULT = {"safety.moderatorsSpeakUp", "safety.pushSandbox", "privacy.pushPreview", "security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "access.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
 def unreadable(path: str):
     from .feature_registry import _tell
     _tell("setting can't be read", path)

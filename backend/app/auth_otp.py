@@ -202,8 +202,12 @@ def pending_signups(db: Session, email: str, req: Request, ticket: str | None = 
 
 def login_extras(db: Session, u: M.User) -> dict:
     from .user_app import setting
-    try: req = bool(setting(db, "auth.requirePhone"))
+    # access.requirePhone: was auth.requirePhone, which the config could never save (no "auth" group). A layer that somehow holds the old key is still honoured.
+    try: req = bool(setting(db, "access.requirePhone"))
     except Exception: req = False
+    if not req:
+        try: req = setting(db, "auth.requirePhone") is True
+        except Exception: req = False
     from .phone_accounts import has_mobile
     has = has_mobile(db, u)
     return {"needsPhone": not has, "requirePhone": req and not has, "phone": mask_phone(u.phone) if u.phone_verified else None}
