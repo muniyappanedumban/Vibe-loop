@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { ZoneMap } from './ZoneMap';
 import { PLACE, code, stateZone, zoneWarnings, type Zone, type Zones as List } from '../zones';
 
 type Past = { at: number; by: string; zones: Record<string, Zone> };
@@ -27,7 +28,8 @@ export function Zones() {
   const save = async () => { setBusy(true); setMsg(null); try { await api('/admin/zones?was=' + tag, { method: 'PUT', body: Object.fromEntries(zs) }); await load(); setMsg('Zones saved'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const move = (state: string, key: string) => setZs(zs.map(([k, z]) => { const rest = (z.states ?? []).filter(s => code(s) !== state); return [k, k === key ? { ...z, states: [...rest, state] } : z.states ? { ...z, states: rest } : z]; }));
   const hue = (k: string) => `hsl(${Math.max(0, zs.findIndex(x => x[0] === k)) * 67 % 360} 70% 88%)`;
-  return <div className="grid g2-1">
+  return <><ZoneMap zs={zs} setShapes={(k, sh) => setZs(zs.map(x => (x[0] === k ? [x[0], { ...x[1], shapes: sh.length ? sh : undefined }] : x)))} />
+  <div className="grid g2-1">
     <Card title="Zones" extra={<Pill tone={dirty ? 'amber' : 'gray'}>{dirty ? 'Unsaved' : 'Saved'}</Pill>}>
       <p className="muted small">A PIN code decides first, then the district, the state and the country. If two zones cover the same place, the higher one wins.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
@@ -47,7 +49,7 @@ export function Zones() {
         <div className="row"><button className="btn sm ghost" disabled={!dirty || busy} onClick={() => setZs(JSON.parse(saved))}>Discard</button><button className="btn sm prism" disabled={!dirty || busy} onClick={save}>Save zones</button></div></div>
     </Card>
     <div>
-      <Card title="Map"><p className="muted small">The zone each state gets. Pick a state to move it. A dashed border means no zone lists it.</p>
+      <Card title="States by zone"><p className="muted small">The zone each state gets. Pick a state to move it. A dashed border means no zone lists it.</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, minmax(0, 1fr))', gap: 3 }}>{Object.entries(PLACE).map(([s, [r, c]]) => { const z = stateZone(zs, s); return <button key={s} type="button" aria-pressed={at === s} aria-label={`${names[s] ?? s}: ${z.key}`} title={`${names[s] ?? s}: ${z.key}`} onClick={() => setAt(at === s ? null : s)}
           style={{ gridRow: r + 1, gridColumn: c, background: hue(z.key), color: '#1a1a2e', border: at === s ? '2px solid #1a1a2e' : z.listed ? '1px solid transparent' : '1px dashed #555', borderRadius: 6, padding: '6px 0', fontSize: 11, overflow: 'hidden' }}><b>{s}</b><br /><small>{z.key.slice(0, 6)}</small></button>; })}</div>
         {at ? <label className="small">{names[at] ?? at} belongs to <select value={stateZone(zs, at).listed ? stateZone(zs, at).key : ''} onChange={e => move(at, e.target.value)}><option value="">no zone</option>{zs.map(([k]) => <option key={k} value={k}>{k}</option>)}</select></label> : null}</Card>
@@ -55,5 +57,5 @@ export function Zones() {
       <Card title="Earlier versions">{past.length ? past.map(p => <div key={p.at} className="row small"><span className="grow">Until {when(p.at)}, changed by {p.by}: {Object.keys(p.zones).length} zones</span>
         <button className="btn sm ghost" onClick={() => { setZs(Object.entries(p.zones)); setMsg('Loaded. Check it, then save.'); }}>Use this</button></div>) : <p className="muted">No earlier versions yet.</p>}</Card>
     </div>
-  </div>;
+  </div></>;
 }

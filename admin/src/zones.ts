@@ -1,5 +1,5 @@
 // Zones page: pure helpers, the same rules as the server's config_resolver.zone_for (test/zones.test.ts).
-export type Zone = { name: string; countries: string[]; states?: string[]; districts?: string[]; pins?: string[]; level?: string; parent?: string };
+export type Zone = { name: string; countries: string[]; states?: string[]; districts?: string[]; pins?: string[]; level?: string; parent?: string; shapes?: import('./mapShapes').Shape[] };
 export type Zones = [string, Zone][];
 /** A simple map: [row, column] for each state, roughly where it lies. */
 export const PLACE: Record<string, [number, number]> = {
