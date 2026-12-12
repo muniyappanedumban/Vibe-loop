@@ -467,6 +467,8 @@ def one_to_one_ok(db: Session, u: M.User, other: str, linked: bool = False):
     if blocked_between(db, u.id, other) or gone_for(u, t) or (prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id) and not linked):      # a live VibeLink is the person's own yes
         raise HTTPException(403, "You can't message this person")
 
+VIBE_REPLY = "Replied to your Vibe "      # the start of a Vibe reply; it does not count against limits.requestMessages
+
 def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = "", attachment: bool = False):
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
     if not c.group and "_link" in (c.state or {}):      # R167.13 VibeLink: until its end, and only what the link allows
@@ -484,8 +486,13 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = "", attachment:
         from .realtime import feature
         if not feature(db, u, "selfChat"): raise HTTPException(403, "Message yourself is switched off")
     if any((c.state or {}).get(i, {}).get("request") for i in others):
-        sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.id != but))
-        if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
+        # owner 12 Dec "message anyone": admins set how many messages go before the request is accepted (limits.requestMessages,
+        # default 3). A reply to their Vibe doesn't use it up. Requests folder, block, report, friends-only, teen rules and rate limits stay.
+        from .user_app import setting as ua_setting
+        lim = max(1, min(20, int(ua_setting(db, "limits.requestMessages", u) or 3)))
+        sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.id != but,
+                                                                             ~M.ChatMsg.text.startswith(VIBE_REPLY)))
+        if sent >= lim: raise HTTPException(409, f"Wait until they accept your message request: up to {lim} message{'' if lim == 1 else 's'} go before that")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
     if c.group and any(isinstance(v, dict) and v.get("guestUntil") for v in (c.state or {}).values()):      # R164 Guest Window: ended guests are out before it is sent
@@ -1360,7 +1367,7 @@ def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
     c = open_dm(db, u, db.get(M.User, s.user_id)); check_can_send(db, c, u)
     from .routes_trust import check_message; check_message(db, u, c, b.text)      # a reply is a message
     snippet = s.text[:60] if s.text else {"photo": "photo", "video": "video"}.get(s.kind, "mood")
-    m = add_message(db, c, u, "text", f"Replied to your Vibe “{snippet}”: {b.text.strip()}"); db.commit(); publish_msg(db, c, m)
+    m = add_message(db, c, u, "text", f"{VIBE_REPLY}“{snippet}”: {b.text.strip()}"); db.commit(); publish_msg(db, c, m)
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}
 
 @router.delete("/status/{sid}")

@@ -213,6 +213,7 @@ SETTINGS = [
     _s("limits.postColoursPerMin", "glow", "Photos given a search colour per minute", "int", 20, True, "G16 colour search; raise it if new photos take long to appear", min=1, max=600),
     _s("limits.groupNotifyWindowMin", "hush", "Minutes between two pushes of one unopened group", "int", 10, True, "Group message push (features.groupMessagePush)", min=1, max=1440),
     _s("limits.chatMultiSendMax", "hush", "Files sent at once in a chat", "int", 10, True, "L1203: features.chatMultiSend (POST /conv/{cid}/messages/batch)", min=2, max=50),
+    _s("limits.requestMessages", "hush", "Messages a person may send before their message request is accepted", "int", 3, True, "Owner 12 Dec: message anyone; a Vibe reply does not count", min=1, max=20),
     _s("limits.messageTextMax", "hush", "Chat message length (characters; at most 4000)", "int", 4000, True, "R96: admins may lower it; 4000 stays the hard ceiling", min=100, max=4000),
     _s("limits.nameMax", "global", "Display name length (at most 60)", "int", 60, True, "R96: admins may lower it under the 60 ceiling", min=10, max=60),
     _s("limits.bioMax", "glow", "Glow bio length (at most 300)", "int", 300, True, "R96", min=20, max=300),

@@ -7719,5 +7719,7 @@
   "app.screens.Extras.app_language_state": "App language and state",
   "app.chat.screens.Me.set_by_vibeloop_from_your_state": "Set by VibeLoop from your state",
   "app.components.Gate.zone": "Zone",
-  "app.components.Gate.by_state": "VibeLoop controls what is available in each state; nothing is broken."
+  "app.components.Gate.by_state": "VibeLoop controls what is available in each state; nothing is broken.",
+  "app.chat.screens.Chats.sending": "Sending…",
+  "app.chat.screens.Chats.waiting_accept": "Waiting for them to accept. Sends after."
 }

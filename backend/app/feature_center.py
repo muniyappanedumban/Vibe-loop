@@ -185,6 +185,7 @@ BASE["features"].setdefault("moodTimeline", False); META.setdefault("moodTimelin
 # Owner item 12 Dec (register): pinch zoom and fit/fill while a video plays in the media viewer. OFF until approved.
 # Owner 12 Dec (register): cinematic sign-in hero (moving light, bobbing moji, Sign in / Create account inside the hero). OFF until approved.
 BASE["features"].setdefault("signinCinema", False); META.setdefault("signinCinema", ("both", "vibeloop3", "normal", []))
+BASE["features"].setdefault("chatLayoutV2", False); META.setdefault("chatLayoutV2", ("hush", "vibeloop3", "normal", []))   # owner 12 Dec: messenger layout in Hush chats
 BASE["features"].setdefault("viewerVideoZoom", False); META.setdefault("viewerVideoZoom", ("glow", "vibeloop7", "normal", ["mediaViewer"]))
 BASE["features"].setdefault("sealedSender", False); META.setdefault("sealedSender", ("hush", "vibeloop7", "high", ["e2ee"]))
 BASE["features"].setdefault("messageFranking", False); META.setdefault("messageFranking", ("hush", "vibeloop7", "high", ["e2ee"]))
