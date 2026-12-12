@@ -28,7 +28,7 @@ export function HandlePicker({ value, onChange, onState, look, autoFocus }: { va
       <View style={[s.box, { backgroundColor: look.surface2, borderColor: line, borderWidth: focus || st ? 2 : 1 }]}>
         <Text style={[s.at, { color: look.inkSoft }]}>@</Text>
         <TextInput value={h} onChangeText={t => onChange(bareHandle(t))} autoCapitalize="none" autoCorrect={false} autoFocus={autoFocus} maxLength={20} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-          placeholder={$t('app.components.HandlePicker.placeholder', 'yourname')} placeholderTextColor={look.inkSoft} accessibilityLabel={$t('app.components.HandlePicker.label', 'Your @ID')} style={[s.input, { color: look.ink }]} />
+          placeholder={$t('app.components.HandlePicker.placeholder', 'yourname')} placeholderTextColor={look.inkSoft} accessibilityLabel={$t('app.components.HandlePicker.label', 'Your @ID')} style={[s.input, { color: look.ink }, { outlineStyle: 'none' } as any]} />{/* web: the box already shows focus; no second ring inside it */}
         {st?.available ? <Icon name="check" size={18} color={look.accent} /> : null}
       </View>
       <Text style={[s.small, { color: st?.available ? look.accent : st ? look.danger : look.inkSoft }]} accessibilityLiveRegion="polite">
