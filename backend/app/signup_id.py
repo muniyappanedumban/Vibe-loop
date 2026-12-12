@@ -7,6 +7,7 @@ Only accounts made while the switch is ON wait (profile.idPending, set at sign-u
 While waiting, the account can sign in, read its own data, upload the proof, export, delete itself and ask support. Everything else
 answers 403 code id_pending until a document of an allowed kind is accepted."""
 import time
+from .route_path import route_path
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -46,7 +47,8 @@ def state(db: Session, u: M.User) -> str:
     from .trust_models import TrustDoc
     docs = db.scalars(select(TrustDoc).where(TrustDoc.user_id == u.id, TrustDoc.kind.in_(kinds(db, u)))).all()
     if any(d.status == "accepted" for d in docs):
-        p = dict(p); p.pop("idPending", None); u.profile = p; db.commit()
+        from .private_account import fresh; fresh(db, u)   # profile read anew under the lock before it is written (profile_lock)
+        p = dict(u.profile or {}); p.pop("idPending", None); u.profile = p; db.commit()
         return "open"
     if any(d.status in ("added", "in_review") for d in docs): return "in_review"
     if docs and all(d.status in ("refused", "reupload") for d in docs): return "refused"
@@ -120,7 +122,7 @@ class SignupIdMiddleware:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
-            path = scope.get("path") or ""
+            path = route_path(scope)
             auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
             if auth.lower().startswith("bearer ") and path != "/me" and not path.startswith(OPEN):
                 from starlette.concurrency import run_in_threadpool
