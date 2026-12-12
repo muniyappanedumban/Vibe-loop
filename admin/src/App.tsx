@@ -160,14 +160,14 @@ import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm vie
 
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
-  ['dashboard', 'Mission Control'],
+  ['dashboard', 'Main dashboard'],
   ['users', 'Members'],
   ['moderation', 'Mod Queue'],
   ['connections', 'Friends & Connections'],
   ['payouts', 'Cashouts'],
   ['health', 'Vitals'],
   ['costs', 'What VibeLoop costs'],
-  ['flags', 'Switchboard'],
+  ['flags', 'Emergency stops'],
   ['pinning', 'Certificate pinning'],
   ['audit', 'Paper Trail'],
   ['privacy', 'Privacy Desk'],
@@ -547,7 +547,7 @@ function useAct() {
 
 /* ---------- primitives ---------- */
 const Demo = () => <span className="demo">Demo data</span>;
-const LivePill = () => <Pill tone="mint">Live API</Pill>;
+const LivePill = () => <Pill tone="violet">Live data</Pill>;
 function Card({ title, extra, children, className = '' }: { title?: string; extra?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={'card ' + className}>{title && <header className="card-h"><h3>{title}</h3>{extra}</header>}{children}</section>;
 }
@@ -651,14 +651,14 @@ function Dashboard() {
     const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
     return <>
       <div className="hero">
-        <div><span className="eyebrow">Staff console</span><h2>Good morning — here’s the state of the Loop.</h2><p>Counts and queues below are live from the VibeLoop API ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
+        <div><h2>Today on VibeLoop</h2><p>Counts and queues below come from the server ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
       <div className="kpis">
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
-        <Kpi label="Loops" value={o.loops.toLocaleString('en-IN')} sub={`${o.posts} posts`} />
-        <Kpi label="Fan reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
-        {kill.data ? <Kpi label="Kill switches engaged" value={String(kills)} sub={kills ? 'Check flags page' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
+        <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} />
+        <Kpi label="Reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
+        {kill.data ? <Kpi label="Emergency stops on" value={String(kills)} sub={kills ? 'Open Emergency stops' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
       {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
@@ -805,10 +805,9 @@ function Flags() {
   const [arm, setArm] = useState<string | null>(null);
   return <Gate rs={[kill]}>{() => {
     const isOn = (k: string) => kill.data![k]?.on ?? false;
-    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Kill switch ${k} ${on ? 'ENGAGED' : 'off'}`, () => { setArm(null); kill.reload(); });
+    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Emergency stop ${k} ${on ? 'ON' : 'off'}`, () => { setArm(null); kill.reload(); });
     return <div className="grid g2">
-      <Card title="Feature switches"><p className="small">Features are switched on and off on <a className="link" href="#/switches">All switches</a>.</p></Card>
-      <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
+      <Card title="Emergency stops" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
         <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The server enforces all of them; every change is written to the audit log.</p></Card>
@@ -2865,6 +2864,7 @@ function SideNav({ pages, slug, badge, v2 = false, n20 = false }: { pages: (read
   const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
   const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
   const ql = f.trim().toLowerCase();
+  const [open, setOpen] = useState<string>(() => sectionOf(slug)); useEffect(() => { setOpen(sectionOf(slug)); }, [slug]);
   const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
   const link = ([k, l]: readonly [string, string]) => <span key={k} className="sidenavrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
     <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}><Icon name="star" size={14} filled={favs.includes(k)} /></button></span>;
@@ -2872,7 +2872,10 @@ function SideNav({ pages, slug, badge, v2 = false, n20 = false }: { pages: (read
   return <nav>
     <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
     {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
-    {(n20 ? [...NAV20, 'Other' as const] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? sectionOf(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
+    {(n20 ? [...NAV20, 'Other' as const] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? sectionOf(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); if (!items.length) return null;
+      if (!n20) return <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment>;
+      const isOpen = !!ql || open === g;   // numbered sidebar: one section open at a time; a search opens every section with a match
+      return <Fragment key={g}><h6 className="navh navsec"><button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : g)}><span>{g}</span><em>{items.length}</em></button></h6>{isOpen ? items.map(link) : null}</Fragment>; })}
   </nav>;
 }
 
@@ -3163,7 +3166,7 @@ function Console() {
           <button className="iconbtn menubtn" onClick={() => setNavOpen(o => !o)} aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={18} /></button>
           <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title={HELP[slug] ?? 'Help for this page'} aria-label={`Help for ${title}`}>? Help</a> : null}</h1></div>
           <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search everything…" aria-label="Global search" /></form>
-            <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Live API · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
+            <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Server connected · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>

@@ -3,10 +3,10 @@
    switch adminNav20 is true (OFF by default); otherwise the six V2 groups or the classic groups apply.
    admin/test/adminSections.test.ts fails if a page in PAGES has no section here. */
 export const SECTIONS = [
-  '01 Dashboard & Overview', '02 Platform & Modules', '03 User App', '04 Website', '05 Landing Page',
-  '06 Learn Route', '07 Ads Manager', '08 Shared Services', '09 Users, Roles & Permissions', '10 Locations',
-  '11 Subscriptions & Money', '12 APIs & Integrations', '13 Security & Compliance', '14 System', '15 Content & Moderation',
-  '16 Analytics & Reports', '17 Staff & Operations', '18 Additional Settings', '19 Help, Legal & About', '20 Admin Settings',
+  '01 Dashboard', '02 Platform and modules', '03 User app', '04 Website', '05 Landing page',
+  '06 Learn Route', '07 Ads Manager', '08 Shared services', '09 Users and roles', '10 Locations',
+  '11 Subscription and money', '12 APIs and integrations', '13 Security and compliance', '14 System', '15 Content and moderation',
+  '16 Analytics and reports', '17 Staff and operations', '18 Additional settings', '19 Help, legal and about', '20 Admin settings',
 ] as const;
 export type Section = typeof SECTIONS[number];
 
