@@ -1,6 +1,6 @@
 """Owner 12 Dec (c): suggestions while making a reel (features.reelSuggest, OFF). Rule-based on this server: no paid AI, no face
 recognition, nothing sent anywhere.
-  POST /reels/suggest {text, interest?}  -> {hashtags: [...], captions: [...]}
+  POST /studio/suggest {text, interest?}  -> {hashtags: [...], captions: [...]}
 - hashtags: the tags most used on recent public, visible posts that share a word with the caption (30 days, 800 posts read at most),
   then the most used overall. Restricted search words never come back. The person's own tags already in the caption are left out.
 - captions: short fixed starters filled with the caption's first words or the interest. Plain text, nothing generated.
@@ -34,7 +34,7 @@ def _on(db: Session, u: M.User) -> None:
     if not feature(db, u, "reelSuggest"): raise HTTPException(403, "Suggestions aren't available right now")
 
 
-@router.post("/reels/suggest")
+@router.post("/studio/suggest")
 def suggest(b: SuggestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db), _=Depends(write_limit("reelsuggest"))):
     _on(db, u)
     from .search_v3 import restricted
