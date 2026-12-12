@@ -15,7 +15,7 @@ const put = (n: number, keys: string) => Object.fromEntries(keys.split(' ').map(
 
 export const SECTION_OF: Record<string, Section> = {
   ...put(1, 'dashboard approvals settingsapprovals controltower statusnotices'),
-  ...put(2, 'flags switches switchdesk schedules catalog10k features settingsregistry settingshealth systemcheck emergency explog'),
+  ...put(2, 'flags switches switchdesk schedules catalog10k features settingsregistry settingshealth systemcheck emergency explog earlyaccess'),
   ...put(3, 'userapp navigation blueprint appearance themes screens sections limits preview motion festivals discovery feedsearch chat channels moods matchvibes moments obart connect connections campus wordcards glowtools'),
   ...put(4, 'websites pages blog publicwebsite'),
   ...put(5, 'appfamily'),
@@ -24,7 +24,7 @@ export const SECTION_OF: Record<string, Section> = {
   ...put(8, 'push announcements location travel uploads sounds gifs presets smartfilters filtermanager stickerpacks stickers emoji vibemarks hooks badges studioadmin gamesdesk gamerewards render callsdesk calls realtime'),
   ...put(9, 'users roles staffaccess accessdesk accounttools identity kyc otp trustdesk professioncerts appeals'),
   ...put(10, 'geo zones countries languages i18n trends'),
-  ...put(11, 'finance money paymethods plans subsdesk slabs commission monetization payouts refunds disputes recon cashflow txmon taxdesk earn revenue coupons promos workpricing stash plugs extras addondesk creators'),
+  ...put(11, 'shopdelivery finance money paymethods plans subsdesk slabs commission monetization payouts refunds disputes recon cashflow txmon taxdesk earn revenue coupons promos workpricing stash plugs extras addondesk creators'),
   ...put(12, 'allkeys aimodels rjiai pinning e2ee'),
   ...put(13, 'audit privacy privacyctl retention breaches lawful compliance childsafety safetydesk safetytools'),
   ...put(14, 'health costs incidents settings'),
