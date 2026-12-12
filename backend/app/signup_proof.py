@@ -160,11 +160,17 @@ def may_sign_in(db: Session, u: M.User) -> None:
     from .perms import STAFF_ROLES
     if u.role != "owner" and u.role not in STAFF_ROLES: of_age(db, u)
 
-def done(db: Session, u: M.User) -> None:
+def done(db: Session, u: M.User, by_phone: bool = False) -> None:
     """The sign-up is finished: from here on the phone it began on says nothing. Never without the address proved: a phone proves a phone, and a finished account is the one the
     address's codes go to. Only finishing asks: an account that is finished already (by phone before this rule, given back by staff, seeded) signs in as always, proved address or not."""
     if not u.verified:
-        if not u.email_verified: raise HTTPException(403, "Finish sign-up: confirm your email too")
+        # by_phone (owner, 12 Dec): only while the admin has switched the e-mail step off (access.emailRequiredAtSignup), for a sign-up whose number was proved first and that has
+        # no address at all (auth_otp.NOMAIL). It is then what by_phone_only describes, and adds its address later with both codes (own_email).
+        if by_phone:
+            from .auth_otp import is_nomail
+            from .user_app import setting
+            by_phone = bool(u.phone and u.phone_verified and is_nomail(u.email) and not setting(db, "access.emailRequiredAtSignup"))
+        if not u.email_verified and not by_phone: raise HTTPException(403, "Finish sign-up: confirm your email too")
         of_age(db, u)      # here as well, for every door there is or will be
         u.verified = True
     if k := db.get(M.KV, (NS, u.id)): db.delete(k)

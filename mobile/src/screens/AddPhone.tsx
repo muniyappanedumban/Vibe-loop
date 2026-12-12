@@ -1,5 +1,5 @@
 // Add or change your phone number (#137): SMS code to the NEW number → verified. Shown after sign-in to members who only
-// have an email ("Add and verify your phone" — skippable unless the admin turns on auth.requirePhone), and from settings.
+// have an email ("Add and verify your phone" — skippable unless the admin turns on access.requirePhone), and from settings.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Platform, TextInput } from 'react-native';
