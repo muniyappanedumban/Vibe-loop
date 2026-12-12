@@ -35,6 +35,7 @@ def test_links_count_only_real_paid_orders(client, riya, admin, on):
     assert client.post("/affiliate/links", headers=meera, json={"productId": pid}).status_code == 403      # seller has not allowed it
     assert client.post(f"/affiliate/products/{pid}", headers=meera, json={"on": True}).status_code == 403   # only the seller
     assert client.post(f"/affiliate/products/{pid}", headers=riya, json={"on": True}).status_code == 200
+    assert [(x["id"], x["on"]) for x in client.get("/affiliate/products", headers=riya).json()["items"] if x["id"] == pid] == [(pid, True)]
     assert client.post("/affiliate/links", headers=riya, json={"productId": pid}).status_code == 400         # not on your own product
     r = client.post("/affiliate/links", headers=meera, json={"productId": pid}).json(); code = r["code"]
     assert client.post("/affiliate/links", headers=meera, json={"productId": pid}).json() == {"code": code, "productId": pid, "existing": True}

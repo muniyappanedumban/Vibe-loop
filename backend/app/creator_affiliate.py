@@ -7,7 +7,7 @@ no wallet credit and no change to an order. The statement shows what the admin's
   Fraud control: the seller cannot earn on their own product, a buyer cannot earn on their own purchase, one link per person per
   product, the last link a buyer opened wins, a per-day cap on new links, staff can pause a link, and paused links stop counting.
   Commission % and window days change only with a second finance person (maker-checker, always).
-  POST /affiliate/products/{pid} {on}      seller opts a product in or out
+  GET /affiliate/products (mine)      POST /affiliate/products/{pid} {on}      seller opts a product in or out
   POST /affiliate/links {productId}        GET /affiliate/links (mine, with real numbers)      POST /affiliate/open {code}
   GET/PUT /admin/affiliate/settings        GET /admin/affiliate/links      POST /admin/affiliate/links/{code}/pause {paused, reason}
 KV: "aff_cfg"/"v" settings · "aff_prod"/product id · "aff_link"/code · "aff_by"/user id -> [codes] · "aff_open"/"buyer:product" -> {code, at}."""
@@ -72,6 +72,13 @@ def allow(pid: str, b: OnIn, u: M.User = Depends(current_user), db: Session = De
     if p.creator_id != u.id: raise HTTPException(403, "Only the seller can allow links for this product")
     kv_put(db, "aff_prod", p.id, {"on": b.on, "by": u.id, "at": M.now_ms()}); audit(db, u.handle, "affiliate.product", f"{p.id} on={b.on}"); db.commit()
     return {"productId": p.id, "on": b.on}
+
+
+@router.get("/affiliate/products")
+def my_products(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The seller's own products and whether each may be recommended."""
+    _on(db, u); rows = db.scalars(select(M.Product).where(M.Product.creator_id == u.id, M.Product.active.is_(True), M.Product.demo.is_(False)).order_by(M.Product.at.desc()).limit(100)).all()
+    return {"items": [{"id": p.id, "title": p.title, "price": p.price, "on": bool((r := db.get(M.KV, ("aff_prod", p.id))) and r.value.get("on"))} for p in rows]}
 
 
 class LinkIn(BaseModel):
