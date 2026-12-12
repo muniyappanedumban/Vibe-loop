@@ -226,9 +226,14 @@ export const SKY_NAMES: Record<string, string> = {
   // owner 12 Dec ("go your recommend"): the last coined labels. Drop stays: it is the app's word for a post everywhere.
   Pings: 'Notifications', Seek: 'Search', Stash: 'Saved', 'Save Stack': 'Saved', Streamdial: 'Tuner', Glowplus: 'More in Glow',
   Hushplus: 'More in Hush', Kickoff: 'New campaign',
+  // owner 13 Dec ("easy for anyone, our own simple names"): the creator area's coined names, in both the Lexicon form and the form some screens still write.
+  Makerspace: 'Creator Studio', Looplab: 'Drafts', 'Loop Lab': 'Drafts', Mindmap: 'What Works', 'Brain Map': 'What Works', Flopfiles: 'Lessons', 'Flop Files': 'Lessons',
+  Bagcheck: 'Earnings', 'Bag Check': 'Earnings', Levelup: 'Learn', 'Level Up': 'Learn', Trendcheck: 'Features', "What's In": 'Features', Cashout: 'Withdraw', Payinfo: 'Payout Details',
+  IconKit: 'Icons', Locker: 'Library', Ideaforge: 'Ideas', 'Idea Engine': 'Ideas', Livelane: 'Live', 'Live Lane': 'Live', Livegate: 'Go Live Check', 'Sound Booth': 'Record Sound',
+  'New Loop': 'New Post', 'Loop Score': 'Post Score', 'LIVE LOOP': 'LIVE POST',
 };
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
-const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff'];
+const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate'];
 const SKY_RX = new RegExp(`\\b(${SKY_IN_TEXT.join('|')})\\b`, 'g');
 export const skyName = (s: string) => typeof s !== 'string' ? s : SKY_NAMES[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
 function useSkyNames() { const { useSwitch } = require('./config') as typeof import('./config'); return useSwitch('skyline'); }

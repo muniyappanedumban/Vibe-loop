@@ -1,4 +1,5 @@
 import { skyHero, noGreen } from '../theme/skylineTheme';
+import { Lx } from '../lib/lexicon';
 import { t as $t } from '../lib/config';
 import { greeting } from '../lib/delight';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -100,7 +101,7 @@ export default function CreatorHub({ navigation }: any) {
         {quick.filter(q => on(q.route)).map(q => (
           <Pressable key={q.label} onPress={() => navigation.navigate(q.route)} style={{ flex: 1, alignItems: 'center' }} accessibilityRole="button" accessibilityLabel={q.label}>
             <LinearGradient colors={q.colors} style={s.quick}><Icon name={q.icon} size={24} color="#fff" /></LinearGradient>
-            <Text style={{ fontWeight: '700', fontSize: 12, marginTop: 6, color: C.ink }}>{q.label}</Text>
+            <Text style={{ fontWeight: '700', fontSize: 12, marginTop: 6, color: C.ink }}><Lx s={q.label} /></Text>
           </Pressable>
         ))}
       </View>
@@ -108,7 +109,7 @@ export default function CreatorHub({ navigation }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.lg }}>
         {more.filter(m => on(m.route)).map(m => (
           <Pressable key={m.label} onPress={() => (m.route === '__chat' ? switchModule(navigation, 'chat') : m.route === '__hoods' ? switchModule(navigation, 'chat', { screen: 'ChatMain' }) : navigation.navigate(m.route))} style={s.more} accessibilityRole="button" accessibilityLabel={m.label}>
-            <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: 11, color: C.ink, marginTop: 4 }}>{m.label}</Text>
+            <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: 11, color: C.ink, marginTop: 4 }}><Lx s={m.label} /></Text>
           </Pressable>))}
       </View>
 

@@ -20,3 +20,8 @@ test('owner 12 Dec: the last coined labels are plain too; Drop stays', () => {
   assert.equal(skyName('Seek people, Drops, #tags, Hoods…'), 'Search people, Drops, #tags, Hoods…');
   assert.equal(skyName('Your Blink'), 'Your Today'); assert.equal(skyName('Glowplus'), 'More in Glow'); assert.equal(skyName('New Drop'), 'New Drop');
 });
+test('owner 13 Dec: the creator area reads in plain words, as a tile label and inside a sentence', () => {
+  assert.equal(skyName('Makerspace'), 'Creator Studio'); assert.equal(skyName('Bag Check'), 'Earnings'); assert.equal(skyName('Flop Files'), 'Lessons');
+  assert.equal(skyName('Brain Map'), 'What Works'); assert.equal(skyName('Cashout'), 'Withdraw'); assert.equal(skyName('New Loop'), 'New Post');
+  assert.equal(skyName('Open Cashout to withdraw'), 'Open Withdraw to withdraw'); assert.equal(skyName('Loop'), 'Post');
+});
