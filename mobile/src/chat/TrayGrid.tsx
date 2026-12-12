@@ -8,6 +8,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import { S } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import type { TrayTool } from './trayTools';
+import { skyName } from '../lib/lexicon';
 
 export function TrayGrid({ tiles, picked, hidden, editing, onPick, onToggle, onEdit }: {
   tiles: TrayTool[]; picked: string | null; hidden: ReadonlySet<string>; editing: boolean;
@@ -22,7 +23,7 @@ export function TrayGrid({ tiles, picked, hidden, editing, onPick, onToggle, onE
       <View style={st.grid}>
         {tiles.map(t => {
           const off = hidden.has(t.id); const on = picked === t.id && !editing;
-          const label = $t(`app.chat.TrayGrid.${t.id.replace('-', '_')}`, t.label);
+          const raw = $t(`app.chat.TrayGrid.${t.id.replace('-', '_')}`, t.label); const label = sky ? skyName(raw) : raw;   // plain names under Skyline (Future Drop → Send Later)
           return (
             <Pressable key={t.id} accessibilityRole={editing ? 'switch' : 'button'} accessibilityState={editing ? { checked: !off } : { selected: on }}
               accessibilityLabel={editing ? `${label}: ${off ? $t('app.chat.TrayGrid.hidden', 'hidden') : $t('app.chat.TrayGrid.shown', 'shown')}` : label}
