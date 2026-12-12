@@ -19,7 +19,7 @@ HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 MEDIA = re.compile(r"^/media/[A-Za-z0-9_-]{4,40}\.[a-z0-9]{2,5}$")
 
 DEFAULT = {
-    "modes": {"social": ["light", "dark", "system", "schedule"], "chat": ["light", "dark", "system", "schedule"]},   # as in the released app
+    "modes": {"social": ["light", "dark", "system", "schedule", "glass"], "chat": ["light", "dark", "system", "schedule", "glass"]},   # glass: Skyline is ON by default (R190); for_person drops it for anyone without Skyline
     "amoled": {"enabled": True},                      # pure-black dark variant; the switch people see is features.amoledTheme (R90 Black)
     "schedule": {"from": "19:00", "to": "07:00"},     # when "schedule" mode turns dark
     "split": True,                                    # separate Glow/Hush controls; ON as in the released app
