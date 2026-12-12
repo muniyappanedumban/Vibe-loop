@@ -85,6 +85,7 @@ BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloo
 BASE["features"].setdefault("passwordChange", False)  # change or reset a password (routes_password.py)
 BASE["features"].setdefault("audioSlides", False)  # M3 a sound among the photos and videos of a post (routes_schedule.check_media_list); older apps can't show it
 BASE["features"].setdefault("signupId", False)  # R193: a new account opens after one ID proof is accepted (signup_id.py); OFF until the owner and a lawyer say
+BASE["features"].setdefault("recovery", False)  # L1776: restore last tab, safe mode after 3 failed starts, app details on support tickets (mobile/src/lib/recovery.ts)
 BASE["features"].setdefault("adultBlock", False)  # R193 (c): posts marked 18+ are never shown to anyone not known to be 18+ (adult_posts.py)
 BASE["features"].setdefault("sectionAge", False)  # R193: an admin age for Glow, Hush, Blink and Drift (section_age.py)
 BASE["features"].setdefault("teenSignup", False)  # R193: 16-17 may sign up, only while guardian consent (safety.parentalConsent) is on too

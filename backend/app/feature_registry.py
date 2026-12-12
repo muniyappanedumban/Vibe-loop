@@ -178,6 +178,7 @@ META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
 META["audioSlides"] = ("glow", "vibeloop2", "normal", ["audioPosts"])
 META["signupId"] = ("glow", "vibeloop3", "high", ["trust", "trustVault"])  # R193 sign-up ID proof
+META["recovery"] = ("core", "vibeloop3", "normal", [])  # L1776 recovery: last tab, safe mode, troubleshooting details
 META["adultBlock"] = ("glow", "vibeloop3", "high", [])  # R193 18+ block
 META["sectionAge"] = ("glow", "vibeloop3", "high", [])  # R193 section ages
 META["teenSignup"] = ("core", "vibeloop3", "high", [])  # R193 16-17 sign-up with guardian consent

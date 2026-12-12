@@ -21,7 +21,7 @@ recount(); onPlainChange(recount);
 AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });
 const here = (m: unknown) => (m === 'chat' ? 'chat' as const : 'social' as const);
-export const reduceMotion = () => allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);
+export const reduceMotion = () => safeMode() || allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);   // L1776 safe mode: still
 /** The one setting every motion helper reads (motionRules.allStill). */
 export function useReduceMotion(): boolean {
   const phone = usePhoneStill(); const picks = useMyPicks(); const side = useSession(s => here(s.module));
@@ -149,6 +149,7 @@ export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: M
 import { useConfig } from './config';
 import { myPicks, useMyPicks } from './motionPick';
 import { adminStill } from './motionAllow';
+import { safeMode } from './recovery';
 export function useMotion(key: string): boolean {
   const rm = usePhoneStill(); const picks = useMyPicks();
   return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes
