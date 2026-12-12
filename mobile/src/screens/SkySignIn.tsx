@@ -8,6 +8,8 @@ import { Fx, useMotion } from '../lib/motion';
 import { t as $t } from '../lib/config';
 import type { useSkyline } from '../theme/skylineHooks';
 import { SkyGlassGround } from '../components/SkyGlassGround';
+import { CinemaHero } from '../components/SignInCinema';
+import { useConfig } from '../lib/config';
 import { Icon, IconName } from '../components/Icon';
 
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
@@ -21,6 +23,7 @@ export default function SkySignIn(p: P) {
   const fields = useMotion('both.signin_fields_rise'), shine = useMotion('both.signin_button_shine'), press = useMotion('both.signin_button_press');
   const bg = useMotion('both.signin_bg'), glow = useMotion('both.signin_box_glow'), shake = useMotion('both.signin_error_shake');
   const codeRef = useRef<any>(null);
+  const cine = useConfig(x => (x.cfg.features as any).signinCinema === true) && p.step === 'id';   // owner 12 Dec: the same cinematic hero as the classic sign-in
   const [focus, setFocus] = useState(false); const [down, setDown] = useState(false); const [hover, setHover] = useState<string | null>(null);   // hover: web and pointer devices
   const panel = { backgroundColor: c.surface, borderRadius: radius.sheet, borderWidth: glass ? 1 : 0, borderColor: c.line, ...(glass || p.sky.mode === 'dark' ? null : shadow.card) };
   const ring = focus ? { borderColor: c.accent, borderWidth: 2, ...(glow ? { shadowColor: c.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null) }
@@ -30,6 +33,7 @@ export default function SkySignIn(p: P) {
     <View style={[st.fill, { backgroundColor: c.bg }]}>
       {glass ? <SkyGlassGround glass={glass} base={c.bg} drift={floats} /> : null}
       <View style={[st.body, { padding: space.xxl, gap: space.md }]}>
+        {cine ? <CinemaHero colors={c.gradient as any} title={$t('app.screens.SkySignIn.welcome', 'Welcome back')} sub={$t('app.screens.SkySignIn.sub', 'Glow out loud. Hush in private.')} tab="in" signupOpen onTab={m => { if (m === 'up') p.create(); }} /> : <>
         <View style={st.orbit}>
           <View style={[st.ring, { borderColor: c.line }]} />
           {ORBIT.map((o, k) => <Fx key={o.icon} on={bg} kind={o.kind} style={[st.dot, o.at, { backgroundColor: c.surface, borderColor: c.line }]}><Icon name={o.icon} size={16} color={c.accent} /></Fx>)}
@@ -42,6 +46,7 @@ export default function SkySignIn(p: P) {
           {p.step === 'id' ? <Fx on={bg} kind="fan"><View style={st.chips}>{CHIPS.map(x => <View key={x.k} style={[st.chip, { backgroundColor: c.surface2, borderRadius: radius.pill }]}>
             <Icon name={x.icon} size={14} color={c.accent} /><Text style={[type.small, { color: c.ink, fontWeight: '700' }]}>{$t(`app.screens.SkySignIn.chip_${x.k}`, x.label)}</Text></View>)}</View></Fx> : null}
         </View></Fx>
+        </>}
         <Fx on={fields} kind="rise"><View style={[panel, { padding: space.l, gap: space.md }]}>
           {p.step === 'id' ? (<>
             <Text style={[type.label, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.id_label', 'Phone number or email')}</Text>
@@ -74,7 +79,7 @@ export default function SkySignIn(p: P) {
           </Pressable>
           {p.step === 'code' ? <Pressable onPress={p.back} accessibilityRole="button" style={st.link} {...hv('back')}><Text style={[type.label, { color: c.accent, textDecorationLine: hover === 'back' ? 'underline' : 'none' }]}>{$t('app.screens.SkySignIn.other', 'Use a different number or email')}</Text></Pressable> : null}
         </View></Fx>
-        {p.step === 'id' ? <Pressable onPress={p.create} accessibilityRole="button" style={[st.link, { opacity: hover === 'create' ? 0.8 : 1 }]} {...hv('create')}><Text style={[type.bodySm, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.new', 'New to VibeLoop?')} <Text style={{ color: c.accent, fontWeight: '800' }}>{$t('app.screens.SkySignIn.create', 'Create an account')}</Text></Text></Pressable> : null}
+        {p.step === 'id' && !cine ? <Pressable onPress={p.create} accessibilityRole="button" style={[st.link, { opacity: hover === 'create' ? 0.8 : 1 }]} {...hv('create')}><Text style={[type.bodySm, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.new', 'New to VibeLoop?')} <Text style={{ color: c.accent, fontWeight: '800' }}>{$t('app.screens.SkySignIn.create', 'Create an account')}</Text></Text></Pressable> : null}
         {p.note ? <Fx on={shake} kind="wobble" trigger={p.note}><Text style={[type.small, { color: c.danger }]} accessibilityRole="alert">{p.note}</Text></Fx> : null}
       </View>
       {p.toast}

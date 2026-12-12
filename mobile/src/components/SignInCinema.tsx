@@ -3,6 +3,9 @@
 // Sign in and Create account sit inside the hero with a sliding highlight, hover lift and press squeeze.
 // Everything stands still when reduced motion, safe mode or the motion switches say so.
 import React, { useEffect, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { VibeMoji } from './VibeMoji';
+import { BubbleMoji } from '../chat/BubbleMojiView';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { reduceMotion } from '../lib/motion';
 import { t as $t } from '../lib/config';
@@ -37,7 +40,7 @@ export function CinemaLayer({ hot }: { hot: boolean }) {
       <Animated.View style={[st.orb, { width: 170, height: 170, top: -60, right: -40, backgroundColor: 'rgba(255,255,255,0.16)' }, orb(a, -26, 18)]} />
       <Animated.View style={[st.orb, { width: 120, height: 120, bottom: -50, left: -30, backgroundColor: 'rgba(160,220,255,0.18)' }, orb(b, 30, -14)]} />
       <Animated.View style={[st.orb, { width: 70, height: 70, top: 40, left: '55%', backgroundColor: 'rgba(255,200,240,0.16)' }, orb(c, -18, 22)]} />
-      {[[18, 78], [64, 12], [30, 88], [80, 60], [48, 40]].map(([x, y], i) => <Spark key={i} x={x} y={y} delay={i * DUR.emphasis} />)}
+      {[[18, 30], [64, 10], [86, 36], [78, 8], [48, 22]].map(([x, y], i) => <Spark key={i} x={x} y={y} delay={i * DUR.emphasis} />)}
       <Animated.View style={[st.sweep, { transform: [{ translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [-220, 520] }) }, { rotate: '18deg' }] }]} />
     </View>
   </View>;
@@ -80,7 +83,27 @@ function TabBtn({ on, label, onPress }: { on: boolean; label: string; onPress: (
   </Pressable>;
 }
 
+/** The whole hero, for a screen that has none of its own (the Skyline sign-in): the same look as the classic one. */
+export function CinemaHero({ colors, title, sub, tab, signupOpen, onTab }: { colors: string[]; title: string; sub: string; tab: 'in' | 'up'; signupOpen: boolean; onTab: (t: 'in' | 'up') => void }) {
+  const [hot, setHot] = useState(false);
+  return <Pressable accessible={false} onHoverIn={() => setHot(true)} onHoverOut={() => setHot(false)} style={{ cursor: 'auto' } as any}>
+    <LinearGradient colors={colors as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.hero}>
+      <CinemaLayer hot={hot} />
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        <CinemaBob i={0} hot={hot}><VibeMoji id={7} size={42} /></CinemaBob><CinemaBob i={1} hot={hot}><BubbleMoji id={17} size={42} /></CinemaBob>
+        <CinemaBob i={2} hot={hot}><VibeMoji id={3} size={42} /></CinemaBob><CinemaBob i={3} hot={hot}><BubbleMoji id={88} size={42} /></CinemaBob>
+      </View>
+      <Text style={st.h} accessibilityRole="header">{title}</Text>
+      <Text style={st.p}>{sub}</Text>
+      <CinemaTabs tab={tab} signupOpen={signupOpen} onTab={onTab} />
+    </LinearGradient>
+  </Pressable>;
+}
+
 const st = StyleSheet.create({
+  hero: { borderRadius: 30, padding: 22, overflow: 'hidden' },
+  h: { color: '#fff', fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -1, marginTop: 14 },
+  p: { color: 'rgba(255,255,255,0.78)', fontWeight: '600', marginTop: 4 },
   orb: { position: 'absolute', borderRadius: 999 },
   spark: { position: 'absolute', width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' },
   sweep: { position: 'absolute', top: -60, bottom: -60, width: 70, backgroundColor: 'rgba(255,255,255,0.13)' },
