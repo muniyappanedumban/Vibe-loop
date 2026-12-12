@@ -161,6 +161,13 @@ export const chat = {
     await Promise.all(Array.from({ length: 6 }, work)); return same(mine) ? { rows: out, missed } : { rows: [], missed: 0 };
   },
   /** All my starred messages in one call (GET /me/starred), newest first. Each item is a message plus convId, convTitle and starLabel; next = the cursor for the page after, or null. */
+  // Star Box (vibeloop6's GET /me/starred): one page of every starred message; encrypted ones are opened here, per chat, as the old per-chat path did
+  async starredBox(before?: string): Promise<{ rows: Msg[]; next: string | null }> {
+    const mine = scope(); const r = await chat.starredAll(before, 50); const enc: Record<string, Msg[]> = {};
+    for (const m of r.items) if (m.enc) (enc[m.convId] ??= []).push(m);
+    const w: Record<string, string> = {}; for (const [cid, list] of Object.entries(enc)) { try { Object.assign(w, (await openWords(cid, list)).out); } catch { /* stays locked: shown as before */ } }
+    return same(mine) ? { rows: r.items.map(m => (w[m.id] === undefined ? m : { ...m, plain: w[m.id] })), next: r.next } : { rows: [], next: null };
+  },
   starredAll: (before?: string, limit?: number): Promise<{ items: (Msg & { convId: string; convTitle: string; starLabel: string | null })[]; next: string | null }> => call('GET', starredAllPath(before, limit)),
   /** The Sealed engine is ready: what was loaded before it can be opened now. */
   openSealed: (id: string) => decryptAll(id, (get().msgs[id] ?? []).filter(m => (m.enc as any)?.v === 3 && (m.plain === undefined || m.plain === CANT_OPEN)).map(m => ({ ...m, plain: undefined }))),

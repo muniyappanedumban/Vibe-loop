@@ -711,7 +711,6 @@ const clock = (t: number) => { const d = new Date(t); return `${String(d.getHour
 // dark mode: Skyline's gradient is pale there, so white text needs a deeper fill (vibeloop2 check: contrast)
 const DEEP_SENT = ['#3346D6', '#6236C9'];
 const sameDaySender = (a?: any, b?: any) => !!a && !!b && a.from === b.from && new Date(a.at).toDateString() === new Date(b.at).toDateString();   // the name shows once per run of one sender
-const STAR_FIRST = 8;
 function runOf(list: any[], i: number): 'solo' | 'first' | 'mid' | 'last' { const p = near5(list[i - 1], list[i]), n = near5(list[i], list[i + 1]); return p ? (n ? 'mid' : 'last') : n ? 'first' : 'solo'; }
 function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onSealedOpen, onBroken, fs = 1, hold, onLoadMedia }: any) {
   const s = useStyles(make_s, 'chat.Chats.s'); const skyC = useSkyline('hush')?.c; const skyG = skyC?.gradient;   // Skyline: the share card takes the brand gradient (no olive)
@@ -1023,10 +1022,10 @@ export function Starred({ navigation, topSlot }: any) {
   const lockOn = useFeature('chatLock'); const [again, setAgain] = useState(0);
   const unstarOn = useConfig(x => (x.cfg.features as any).starUnstar === true); const { going, leave } = useLeave('hush.r72_hush_chats_unstar_fade');   // R72 (OFF)
   const unstar = (m: Msg) => { if (going.has(m.id)) return; leave(m.id, () => chat.msgAction(m.convId, m.id, 'star').then(() => setAll(xs => xs.filter(x => x.id !== m.id))).catch(e => show(e.message, true))); };
-  // call budget (vibeloop6/7): the 8 newest chats on first paint, the rest when asked; one page call per chat
-  const [rest, setRest] = useState<string[]>([]); const [moreBusy, setMoreBusy] = useState(false);
-  useEffect(() => { let live = true; chat.ensure().then(() => { const cs = useChat.getState().convs; const ids = cs.filter(c => shownChat(vaultNow(), c.id) && !behindLock(cs, lockOn, c.id)).map(c => c.id); setRest(ids.slice(STAR_FIRST)); return chat.starred(ids.slice(0, STAR_FIRST)); }).then(r => { if (live) { setAll(r.rows); setMissed(r.missed); } }); return () => { live = false; }; }, [lockOn, again]);
-  const loadRest = () => { if (!rest.length || moreBusy) return; setMoreBusy(true); chat.starred(rest).then(r => { setAll(xs => [...xs, ...r.rows.filter(m => !xs.some(x => x.id === m.id))]); setMissed(n => n + r.missed); setRest([]); }).finally(() => setMoreBusy(false)); };
+  // one call (GET /me/starred, vibeloop6): 50 at a time, newest first; "Load more" asks for the next page
+  const [next, setNext] = useState<string | null>(null); const [moreBusy, setMoreBusy] = useState(false);
+  useEffect(() => { let live = true; chat.starredBox().then(r => { if (live) { setAll(r.rows); setNext(r.next); setMissed(0); } }).catch(() => { if (live) setMissed(1); }); return () => { live = false; }; }, [lockOn, again]);
+  const loadRest = () => { if (!next || moreBusy) return; setMoreBusy(true); chat.starredBox(next).then(r => { setAll(xs => [...xs, ...r.rows.filter(m => !xs.some(x => x.id === m.id))]); setNext(r.next); }).catch(() => setMissed(1)).finally(() => setMoreBusy(false)); };
   const [missed, setMissed] = useState(0);
   const visible = starBox(all, st.convs, inView, lockOn, Date.now());   // counts and labels too: a hidden chat's label says something
   const labels = [...new Set(visible.map(m => m.starLabel).filter(Boolean) as string[])].sort();
@@ -1036,7 +1035,6 @@ export function Starred({ navigation, topSlot }: any) {
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Chats.star_box", "Star Box")} sub={`${visible.length} saved messages`} />
       {topSlot}{toast}
-      {rest.length ? <CBtn kind="ghost" small icon="star" title={moreBusy ? $t('app.chat.screens.Chats.star_more_busy', 'Looking…') : `${$t('app.chat.screens.Chats.star_more', 'Look in more chats')} (${rest.length})`} onPress={loadRest} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
       {labels.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>
         <CChip label={$t("app.chat.screens.Chats.all", "All")} active={!label} onPress={() => setLabel(null)} />{labels.map(l => <CChip key={l} label={l} active={label === l} onPress={() => setLabel(l)} />)}</View> : null}
       {shown.map(m => <Leaving key={m.id} going={going.has(m.id)}>
@@ -1049,6 +1047,7 @@ export function Starred({ navigation, topSlot }: any) {
       </Leaving>)}
       {missed ? <><Text style={ct.small} accessibilityRole="alert">{$t("app.chat.screens.Chats.some_not_loaded", "Some chats couldn’t be loaded, so starred messages may be missing.")}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.Chats.try_again", "Try again")} onPress={() => setAgain(n => n + 1)} /></> : null}
       {!visible.length && !missed ? <Text style={ct.small}>{$t("app.chat.screens.Chats.long_press_a_message_and_choose_star", "Long-press a message and choose Star.")}</Text> : null}
+      {next ? <CBtn kind="ghost" small icon="star" title={moreBusy ? $t('app.chat.screens.Chats.star_more_busy', 'Looking…') : $t('app.chat.screens.Chats.star_more', 'Load more')} onPress={loadRest} style={{ alignSelf: 'center', marginTop: S.sm }} /> : null}
     </CScreen>
   );
 }
