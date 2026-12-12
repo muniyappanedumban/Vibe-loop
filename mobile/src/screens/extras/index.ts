@@ -355,3 +355,5 @@ import { BusinessTeam } from '../BusinessTeam';
 Object.assign(ADDON_SCREENS, { BusinessTeam });
 import { TopicPage } from '../TopicPage';      // R187: a hashtag's page (topicPages, OFF)
 Object.assign(ADDON_SCREENS, { TopicPage });
+import { RjiCreate } from '../RjiCreate';
+Object.assign(ADDON_SCREENS, { RjiCreate })      // RJI Create (rjiSocial / rjiVideo / rjiEditor, OFF)
