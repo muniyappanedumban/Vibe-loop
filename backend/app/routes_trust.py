@@ -419,7 +419,12 @@ def check_age(db: Session, birth: str | None) -> int | None:
     if not birth: raise HTTPException(400, "Add your date of birth")
     age = age_of(birth)
     if age is None: raise HTTPException(400, "Enter a real date of birth (YYYY-MM-DD)")
-    if age < (mn := max(FR.MIN_AGE, ua(db, "safety.minAge"))): raise HTTPException(403, f"You need to be at least {mn} to use VibeLoop")   # max: an older, lower saved value doesn't count
+    mn = max(FR.MIN_AGE, ua(db, "safety.minAge"))   # max: an older, lower saved value doesn't count
+    from .feature_registry import asked
+    from .config_resolver import resolve
+    if asked(resolve(db, None)["features"], "teenSignup") and ua(db, "safety.parentalConsent"):   # R193 (owner, 12 Dec): 16-17 may join, only with guardian consent ON (their writes wait for it: consent_block)
+        mn = max(16, int(ua(db, "safety.teenSignupAge") or 18))
+    if age < mn: raise HTTPException(403, f"You need to be at least {mn} to use VibeLoop")
     return age
 
 def apply_age(db: Session, u: M.User, birth: str | None, age: int | None):

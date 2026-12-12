@@ -180,6 +180,7 @@ META["audioSlides"] = ("glow", "vibeloop2", "normal", ["audioPosts"])
 META["signupId"] = ("glow", "vibeloop3", "high", ["trust", "trustVault"])  # R193 sign-up ID proof
 META["adultBlock"] = ("glow", "vibeloop3", "high", [])  # R193 18+ block
 META["sectionAge"] = ("glow", "vibeloop3", "high", [])  # R193 section ages
+META["teenSignup"] = ("core", "vibeloop3", "high", [])  # R193 16-17 sign-up with guardian consent
 META["relatedPosts"] = ("glow", "vibeloop2", "normal", ["safeSearch"])
 META["safetySignals"] = ("core", "vibeloop4", "normal", [])
 META["contactMatch"] = ("core", "vibeloop2", "normal", [])
