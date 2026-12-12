@@ -8,12 +8,17 @@ Nothing is sent without the person's tap ("approve all" is a tap too). The perso
   Draft    the free RJI model on our own server (prefer="server", never an outside provider); when no model answers, a plain template, and
            the item says which it was. The draft is the person's to edit.
   Limits   admin settings: drafts a day, sends a day, office hours (India time) for sending, a business hears from one person once and from anybody at most once per N days.
-  Opt-out  every message ends with how to stop; a business owner's stop (POST /rji/outreach/optout) ends drafts and sends to that business.
+  Opt-in   (owner, 12 Dec) a business hears from Outreach only while its owner switched on "Accept business offers"
+           (POST /rji/outreach/accept); the default is no. Every message ends with how to switch it off, and off ends drafts, sends and follow-ups.
+  Leads    GET /rji/outreach/leads: what was sent and whether the business wrote back (read from the chat itself). One follow-up per lead,
+           a draft like any other, only after the admin's wait and only while there is no reply (module followUps).
+  Admin    modules {drafts, followUps} each with its own switch, limits, states where it is open, a person's own limits or a hold.
   Audit    every scan, send, skip and opt-out is written to the audit log; staff read it at GET /admin/rji/outreach/log.
   GET/PUT /rji/outreach      POST /rji/outreach/scan      PUT /rji/outreach/items/{iid} {draft}      POST /rji/outreach/items/{iid}/skip
-  POST /rji/outreach/approve {ids | all}      POST /rji/outreach/optout {off}      GET/PUT /admin/rji/outreach      GET /admin/rji/outreach/log
+  POST /rji/outreach/approve {ids | all}      POST /rji/outreach/accept {on}      GET /rji/outreach/leads      POST /rji/outreach/items/{iid}/followup
+  PUT /admin/rji/outreach/people/{uid}           GET/PUT /admin/rji/outreach      GET /admin/rji/outreach/log
 KV ns "outreach": "cfg" · "me:<uid>" {on, offer, autoScan} · "q:<uid>" {items} · "seen:<uid>" {ids} · "day:<uid>" {day, drafts, sends};
-ns "outreach_off"/<org id> (the business said stop) · "outreach_got"/<org id> {at} (the last offer it received)."""
+"lim:<uid>" (staff: a person's own limits or hold); ns "outreach_ok"/<org id> (the business owner said yes) · "outreach_got"/<org id> {at} (the last offer it received)."""
 import logging
 from copy import deepcopy
 import secrets
@@ -37,14 +42,23 @@ META["rjiOutreach"] = ("rji", "vibeloop10", "high", [])
 router = APIRouter()
 log = logging.getLogger(__name__)
 IST = timezone(timedelta(hours=5, minutes=30))
-NS, OFF, GOT, DAY = "outreach", "outreach_off", "outreach_got", 86_400_000
-DEFAULTS = {"draftsPerDay": 10, "sendsPerDay": 10, "perBusinessDays": 30, "queueMax": 50, "autoScan": True, "fromHour": 9, "toHour": 19}
+NS, OK, GOT, DAY = "outreach", "outreach_ok", "outreach_got", 86_400_000
+DEFAULTS = {"draftsPerDay": 10, "sendsPerDay": 10, "perBusinessDays": 30, "queueMax": 50, "autoScan": True, "fromHour": 9, "toHour": 19,
+            "modules": {"drafts": True, "followUps": False}, "followUpDays": 3, "regions": []}      # regions: state names; empty = every state
 GAPS = {"hours": "no opening hours", "about": "nothing written about the business", "logo": "no logo", "website": "no website", "form": "no enquiry or booking form"}
-STOP = "Don't want offers like this? Open RJI AI, then Outreach, and switch off offers for your business."
+STOP = "Don't want offers like this? Open RJI AI, then Outreach, and switch off Accept business offers."
 
 
 def cfg(db: Session) -> dict:
-    r = db.get(M.KV, (NS, "cfg")); return {**DEFAULTS, **(r.value if r else {})}
+    r = db.get(M.KV, (NS, "cfg")); v = r.value if r else {}
+    return {**DEFAULTS, **v, "modules": {**DEFAULTS["modules"], **(v.get("modules") or {})}}
+
+def limits_of(db: Session, uid: str, c: dict) -> dict:
+    """The admin's limits, or this person's own where staff set them. hold: staff stopped Outreach for this person."""
+    r = db.get(M.KV, (NS, f"lim:{uid}")); v = r.value if r else {}
+    return {"draftsPerDay": int(v.get("draftsPerDay", c["draftsPerDay"])), "sendsPerDay": int(v.get("sendsPerDay", c["sendsPerDay"])), "hold": v.get("hold") is True}
+
+def accepts(db: Session, oid: str) -> bool: return db.get(M.KV, (OK, oid)) is not None
 
 def me_of(db: Session, uid: str) -> dict:
     r = db.get(M.KV, (NS, f"me:{uid}")); return {"on": False, "offer": "", "autoScan": False, **(r.value if r else {})}
@@ -57,6 +71,9 @@ def _mine_on(db: Session, u: M.User) -> dict:
     _on(db, u); m = me_of(db, u.id)
     if not m["on"]: raise HTTPException(403, "Outreach is off in your RJI AI settings")
     if len(m["offer"].strip()) < 10: raise HTTPException(422, "Say what you offer first, in a sentence or two")
+    c = cfg(db)
+    if limits_of(db, u.id, c)["hold"]: raise HTTPException(403, "Outreach is on hold for your account. Ask support.")
+    if c["regions"] and ((u.profile or {}).get("state") or "").strip().lower() not in [x.lower() for x in c["regions"]]: raise HTTPException(403, "Outreach is not open in your state yet")
     return m
 
 def _hour() -> int: return datetime.now(IST).hour      # office hours are India time
@@ -83,7 +100,7 @@ def find(db: Session, u: M.User, n: int, c: dict) -> list[dict]:
     seen = set((db.get(M.KV, (NS, f"seen:{u.id}")) or M.KV(value={})).value.get("ids") or []); out, since = [], M.now_ms() - int(c["perBusinessDays"]) * DAY
     for adv in db.scalars(select(A.Advertiser).where(A.Advertiser.status.notin_(CLOSED), A.Advertiser.owner_id != u.id).order_by(A.Advertiser.at.desc()).limit(400)):
         if len(out) >= n: break
-        if adv.id in seen or db.get(M.KV, (OFF, adv.id)): continue
+        if adv.id in seen or not accepts(db, adv.id): continue      # opt-in: only a business whose owner said yes
         got = db.get(M.KV, (GOT, adv.id))
         if got and int((got.value or {}).get("at") or 0) > since: continue
         p = visible(db, adv, u)
@@ -107,8 +124,8 @@ def draft_for(db: Session, u: M.User, offer: str, b: dict) -> tuple[str, str]:
     return f"Hello {b['name']}, I noticed your VibeLoop page has {gaps}. {offer.strip()} Would you like to hear more?"[:900], "template"
 
 def scan(db: Session, u: M.User, m: dict) -> list[dict]:
-    c = cfg(db); row, d = _day(db, u.id); q = kv_lock(db, NS, f"q:{u.id}", {"items": []}); items = deepcopy((q.value or {}).get("items") or [])
-    waiting = sum(1 for i in items if i["status"] == "draft"); room = min(int(c["draftsPerDay"]) - d["drafts"], int(c["queueMax"]) - waiting)
+    c = cfg(db); lim = limits_of(db, u.id, c); row, d = _day(db, u.id); q = kv_lock(db, NS, f"q:{u.id}", {"items": []}); items = deepcopy((q.value or {}).get("items") or [])
+    waiting = sum(1 for i in items if i["status"] == "draft"); room = min(lim["draftsPerDay"] - d["drafts"], int(c["queueMax"]) - waiting) if c["modules"]["drafts"] else 0
     new = []
     for b in find(db, u, max(room, 0), c):
         text, src = draft_for(db, u, m["offer"], b)
@@ -125,19 +142,24 @@ def _queue(db: Session, uid: str) -> list[dict]:
 class MeIn(BaseModel): on: bool; offer: str = Field(default="", max_length=300); autoScan: bool = False
 class DraftIn(BaseModel): draft: str = Field(min_length=10, max_length=900)
 class ApproveIn(BaseModel): ids: list[str] = Field(default_factory=list, max_length=50); all: bool = False
-class OptIn(BaseModel): off: bool
+class AcceptIn(BaseModel): on: bool
+class FollowIn(BaseModel): draft: str | None = Field(default=None, min_length=10, max_length=900)
+class PersonIn(BaseModel): draftsPerDay: int | None = Field(default=None, ge=0, le=100); sendsPerDay: int | None = Field(default=None, ge=0, le=100); hold: bool = False
+class ModulesIn(BaseModel): drafts: bool = True; followUps: bool = False
 class CfgIn(BaseModel):
     draftsPerDay: int = Field(ge=0, le=100); sendsPerDay: int = Field(ge=0, le=100); perBusinessDays: int = Field(ge=7, le=365)
     queueMax: int = Field(ge=1, le=200); autoScan: bool = True; fromHour: int = Field(default=9, ge=0, le=23); toHour: int = Field(default=19, ge=1, le=24)
+    modules: ModulesIn = ModulesIn(); followUpDays: int = Field(default=3, ge=2, le=30); regions: list[str] = Field(default_factory=list, max_length=40)
 
 
 @router.get("/rji/outreach")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); c = cfg(db); _, d = _day(db, u.id); db.rollback(); org = _my_org(db, u)
+    _on(db, u); c = cfg(db); lim = limits_of(db, u.id, c); _, d = _day(db, u.id); db.rollback(); org = _my_org(db, u)
     return {"me": me_of(db, u.id), "items": _queue(db, u.id)[::-1], "gapWords": GAPS,
-            "limits": {"draftsPerDay": c["draftsPerDay"], "sendsPerDay": c["sendsPerDay"], "draftsToday": d["drafts"], "sendsToday": d["sends"]},
-            "myBusiness": {"orgId": org.id, "name": org.business_name, "offersOff": db.get(M.KV, (OFF, org.id)) is not None} if org else None,
-            "note": "Only businesses on VibeLoop with a public page. Nothing is sent until you approve it. Every message says how to stop."}
+            "modules": c["modules"], "followUpDays": c["followUpDays"],
+            "limits": {"draftsPerDay": lim["draftsPerDay"], "sendsPerDay": lim["sendsPerDay"], "hold": lim["hold"], "fromHour": c["fromHour"], "toHour": c["toHour"], "draftsToday": d["drafts"], "sendsToday": d["sends"]},
+            "myBusiness": {"orgId": org.id, "name": org.business_name, "accepts": accepts(db, org.id)} if org else None,
+            "note": "Only businesses on VibeLoop that accept business offers. Nothing is sent until you approve it. Every message says how to stop."}
 
 @router.put("/rji/outreach")
 def put_mine(b: MeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -171,24 +193,30 @@ def _send(db: Session, u: M.User, it: dict, c: dict) -> str | None:
     from .routes_chat import MsgIn, open_dm, send_into
     adv = db.get(A.Advertiser, it["orgId"]); t = db.get(M.User, adv.owner_id) if adv else None
     if not adv or not t or not visible(db, adv, u): return "This business page is no longer open"
-    if db.get(M.KV, (OFF, adv.id)): return "This business does not take offers"
+    if not accepts(db, adv.id): return "This business does not take offers"
     got = kv_lock(db, GOT, adv.id, {})
-    if int((got.value or {}).get("at") or 0) > M.now_ms() - int(c["perBusinessDays"]) * DAY: return "This business had an offer recently"
+    if it.get("kind") == "followup":
+        if not c["modules"]["followUps"]: return "Follow-ups are switched off"
+        if _replied(db, it.get("convId"), t.id, int(it.get("after") or 0)): return "They already wrote back: answer in the chat"
+    elif int((got.value or {}).get("at") or 0) > M.now_ms() - int(c["perBusinessDays"]) * DAY: return "This business had an offer recently"
     try:
         with db.begin_nested():
             conv = open_dm(db, u, t); send_into(db, conv, MsgIn(text=f"{it['draft']}\n\n{STOP}"), u, ref={"type": "outreach"}, defer=True)
     except HTTPException as e: return str(e.detail)
-    got.value = {"at": M.now_ms()}; return None
+    it["convId"] = conv.id; got.value = {"at": M.now_ms()}; return None
+
+def _replied(db: Session, conv_id: str | None, owner_id: str, after: int) -> bool:
+    return bool(conv_id and db.scalar(select(M.ChatMsg.id).where(M.ChatMsg.conv_id == conv_id, M.ChatMsg.sender == owner_id, M.ChatMsg.at > after).limit(1)))
 
 @router.post("/rji/outreach/approve")
 def approve(b: ApproveIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _mine_on(db, u); enforce_write("assistant", u.id, client_ip(req)); c = cfg(db)
+    _mine_on(db, u); enforce_write("assistant", u.id, client_ip(req)); c = cfg(db); lim = limits_of(db, u.id, c)
     if not b.all and not b.ids: raise HTTPException(422, "Pick the drafts to send")
     if not int(c["fromHour"]) <= _hour() < int(c["toHour"]): raise HTTPException(409, f"Offers go out between {c['fromHour']}:00 and {c['toHour']}:00 India time. Your drafts are kept.")
     row, d = _day(db, u.id); q = kv_lock(db, NS, f"q:{u.id}", {"items": []}); items = deepcopy((q.value or {}).get("items") or []); sent = failed = left = 0
     for it in items:
         if it["status"] != "draft" or not (b.all or it["id"] in b.ids): continue
-        if d["sends"] >= int(c["sendsPerDay"]): left += 1; continue
+        if d["sends"] >= lim["sendsPerDay"]: left += 1; continue
         why = _send(db, u, it, c)
         if why: it["status"], it["why"] = "failed", why[:200]; failed += 1
         else: it["status"], it["sentAt"] = "sent", M.now_ms(); d["sends"] += 1; sent += 1
@@ -196,15 +224,48 @@ def approve(b: ApproveIn, req: Request, u: M.User = Depends(current_user), db: S
     q.value = {"items": items}; row.value = d; db.commit()
     return {"sent": sent, "failed": failed, "overLimit": left, "items": items[::-1]}
 
-@router.post("/rji/outreach/optout")
-def optout(b: OptIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """The business owner's stop. Works even when their own Outreach is off, and while the module is on at all."""
+@router.post("/rji/outreach/accept")
+def accept(b: AcceptIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The business owner's yes or no to Outreach offers; the default is no. Works even when their own Outreach is off."""
     if feature(db, u, "rjiOutreach") is not True: raise HTTPException(404, "Not available")
     org = _my_org(db, u)
     if not org: raise HTTPException(404, "You have no business here")
-    if b.off: kv_put(db, OFF, org.id, {"by": u.id, "at": M.now_ms()})
-    elif r := db.get(M.KV, (OFF, org.id)): db.delete(r)
-    audit(db, u.handle, "rji.outreach.optout", f"{org.id} {'off' if b.off else 'on'}"); db.commit(); return {"offersOff": b.off}
+    if b.on: kv_put(db, OK, org.id, {"by": u.id, "at": M.now_ms()})
+    elif r := db.get(M.KV, (OK, org.id)): db.delete(r)
+    audit(db, u.handle, "rji.outreach.accept", f"{org.id} {'on' if b.on else 'off'}"); db.commit(); return {"accepts": b.on}
+
+def _stage(db: Session, it: dict) -> str:
+    adv = db.get(A.Advertiser, it["orgId"])
+    if not adv or not accepts(db, adv.id): return "stopped"
+    return "replied" if _replied(db, it.get("convId"), adv.owner_id, int(it.get("sentAt") or 0)) else "waiting"
+
+@router.get("/rji/outreach/leads")
+def leads(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Everybody this person reached, newest first, and where each stands: replied (they wrote in the chat), waiting, or stopped."""
+    _on(db, u); c = cfg(db); out = []; wait = int(c["followUpDays"]) * DAY
+    for it in _queue(db, u.id)[::-1]:
+        if it["status"] != "sent" or it.get("kind") == "followup": continue
+        st = _stage(db, it)
+        out.append({"id": it["id"], "orgId": it["orgId"], "name": it["name"], "handle": it["handle"], "convId": it.get("convId"), "sentAt": it["sentAt"], "stage": st, "followed": it.get("followed") is True,
+                    "canFollowUp": c["modules"]["followUps"] and st == "waiting" and not it.get("followed") and M.now_ms() - it["sentAt"] >= wait})
+    return {"items": out, "followUps": c["modules"]["followUps"], "followUpDays": c["followUpDays"]}
+
+@router.post("/rji/outreach/items/{iid}/followup")
+def followup(iid: str, b: FollowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """One follow-up per lead, as a draft: it still waits for the person's approval and goes through the same send checks."""
+    _mine_on(db, u); c = cfg(db)
+    if not c["modules"]["followUps"]: raise HTTPException(403, "Follow-ups are switched off")
+    q = kv_lock(db, NS, f"q:{u.id}", {"items": []}); items = deepcopy((q.value or {}).get("items") or [])
+    it = next((i for i in items if i["id"] == iid and i["status"] == "sent" and i.get("kind") != "followup"), None)
+    if not it: raise HTTPException(404, "Not found")
+    if it.get("followed"): raise HTTPException(409, "You already followed up once")
+    if M.now_ms() - it["sentAt"] < int(c["followUpDays"]) * DAY: raise HTTPException(409, f"Wait {c['followUpDays']} days before a follow-up")
+    if _stage(db, it) != "waiting": raise HTTPException(409, "No follow-up: they replied or stopped offers")
+    text = (b.draft or f"Hello {it['name']}, I wrote a few days ago about my offer. If it is not for you, no problem. Would you like to hear more?").strip()
+    it["followed"] = True
+    new = {"id": "or_" + secrets.token_hex(6), "kind": "followup", "orgId": it["orgId"], "name": it["name"], "handle": it["handle"], "gaps": [], "convId": it.get("convId"), "after": it["sentAt"],
+           "draft": text, "source": "edited" if b.draft else "template", "status": "draft", "at": M.now_ms()}
+    q.value = {"items": (items + [new])[-200:]}; audit(db, u.handle, "rji.outreach.followup", it["orgId"]); db.commit(); return new
 
 
 def run_auto(db: Session) -> int:
@@ -224,12 +285,19 @@ def run_auto(db: Session) -> int:
 
 @router.get("/admin/rji/outreach")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
-    return {"settings": cfg(db), "on": BASE["features"].get("rjiOutreach") is True, "optedOut": len(list(db.scalars(select(M.KV.key).where(M.KV.ns == OFF)))),
+    return {"settings": cfg(db), "on": BASE["features"].get("rjiOutreach") is True, "accepting": len(list(db.scalars(select(M.KV.key).where(M.KV.ns == OK)))),
             "people": sum(1 for k in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("me:%"))) if (k.value or {}).get("on"))}
 
 @router.put("/admin/rji/outreach")
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
     kv_put(db, NS, "cfg", b.model_dump()); audit(db, staff.handle, "rji.outreach.settings", str(b.model_dump())); db.commit(); return {"settings": cfg(db)}
+
+@router.put("/admin/rji/outreach/people/{uid}")
+def admin_person(uid: str, b: PersonIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
+    """A person's own limits, or a hold. It can only limit: it never switches Outreach on for somebody."""
+    if not db.get(M.User, uid): raise HTTPException(404, "Not found")
+    kv_put(db, NS, f"lim:{uid}", {k: v for k, v in b.model_dump().items() if v is not None})
+    audit(db, staff.handle, "rji.outreach.person", f"{uid} {b.model_dump()}"); db.commit(); return {"limits": limits_of(db, uid, cfg(db))}
 
 @router.get("/admin/rji/outreach/log")
 def admin_log(db: Session = Depends(get_db), _=Depends(perm("config"))):

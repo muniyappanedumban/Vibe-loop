@@ -7609,6 +7609,12 @@
   "app.screens.RjiOutreach.send": "Approve and send",
   "app.screens.RjiOutreach.skip": "Skip",
   "app.screens.RjiOutreach.done": "Earlier",
-  "app.screens.RjiOutreach.stop": "Stop Outreach offers to my business",
-  "app.screens.RjiOutreach.entry": "Offers to businesses, sent only when you approve"
+  "app.screens.RjiOutreach.entry": "Offers to businesses, sent only when you approve",
+  "app.screens.RjiOutreach.replied": "They wrote back",
+  "app.screens.RjiOutreach.stopped": "Stopped offers: RJI will not write again",
+  "app.screens.RjiOutreach.waiting": "Sent, no reply yet",
+  "app.screens.RjiOutreach.leads": "My leads",
+  "app.screens.RjiOutreach.follow": "Write one follow-up draft",
+  "app.screens.RjiOutreach.accept": "Accept business offers for my business",
+  "app.screens.RjiOutreach.accept_note": "Off unless you switch it on. Off stops every offer and follow-up."
 }

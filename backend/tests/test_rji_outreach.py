@@ -26,6 +26,7 @@ def on(client, admin, riya, monkeypatch):
     monkeypatch.setattr(rji_models, "generate", gen)
     biz(client, admin, riya); set_features(client, admin, businessPage=True)
     assert client.put("/org/page", headers=riya, json={"handle": "shopkart.in", "about": "Phones and repairs"}).status_code == 200
+    assert client.post("/rji/outreach/accept", headers=riya, json={"on": True}).json() == {"accepts": True}      # the business said yes
     return seen
 
 
@@ -33,7 +34,7 @@ def test_off_by_default(client, riya):
     assert BASE["features"]["rjiOutreach"] is False
     for m, p in (("get", "/rji/outreach"), ("post", "/rji/outreach/scan"), ("post", "/rji/outreach/approve")):
         assert getattr(client, m)(p, headers=riya, **({} if m == "get" else {"json": {"all": True}})).status_code == 404
-    assert client.post("/rji/outreach/optout", headers=riya, json={"off": True}).status_code == 404
+    assert client.post("/rji/outreach/accept", headers=riya, json={"on": True}).status_code == 404
 
 
 def test_own_switch_then_drafts_wait_for_approval(client, admin, riya, on, monkeypatch):
@@ -59,7 +60,7 @@ def test_own_switch_then_drafts_wait_for_approval(client, admin, riya, on, monke
     monkeypatch.setattr(rji_outreach, "_hour", lambda: 11)
     r = client.post("/rji/outreach/approve", headers=u1, json={"all": True}).json(); assert r["sent"] == 1 and r["failed"] == 0, r
     with SessionLocal() as db:
-        assert db.query(M.ChatMsg).count() == n0 + 1; m = db.query(M.ChatMsg).order_by(M.ChatMsg.at.desc()).first(); assert m.text.startswith("Hello, I can set up") and "switch off offers for your business" in m.text
+        assert db.query(M.ChatMsg).count() == n0 + 1; m = db.query(M.ChatMsg).order_by(M.ChatMsg.at.desc()).first(); assert m.text.startswith("Hello, I can set up") and "switch off Accept business offers" in m.text
         acts = [a.action for a in db.query(M.Audit).filter(M.Audit.action.like("rji.outreach.%"))]
     assert "rji.outreach.scan" in acts and "rji.outreach.send" in acts
     assert client.post("/rji/outreach/approve", headers=u1, json={"ids": [it["id"]]}).json()["sent"] == 0      # sent once
@@ -67,25 +68,50 @@ def test_own_switch_then_drafts_wait_for_approval(client, admin, riya, on, monke
     assert client.get("/admin/rji/outreach/log", headers=u1).status_code in (401, 403)
 
 
-def test_business_stop_and_limits(client, admin, riya, on):
-    u1, u2 = login(client, "u1@demo.vibeloop.app"), login(client, "u2@demo.vibeloop.app")
+def test_opt_in_stop_and_limits(client, admin, riya, on):
+    u1, u2 = login(client, "u1@demo.vibeloop.app"), login(client, "u2@demo.vibeloop.app"); CFG = {"draftsPerDay": 5, "sendsPerDay": 5, "perBusinessDays": 30, "queueMax": 50}
     n0 = msgs()
     for h in (u1, u2): client.put("/rji/outreach", headers=h, json=ME)
-    it = client.post("/rji/outreach/scan", headers=u1).json()["items"][0]
-    assert client.post("/rji/outreach/optout", headers=u1, json={"off": True}).status_code == 404      # no business of their own
-    assert client.post("/rji/outreach/optout", headers=riya, json={"off": True}).json() == {"offersOff": True}
+    client.post("/rji/outreach/accept", headers=riya, json={"on": False})
+    assert client.post("/rji/outreach/scan", headers=u1).json()["added"] == 0      # opt-in: no yes, no draft
+    client.post("/rji/outreach/accept", headers=riya, json={"on": True})
+    assert client.post("/rji/outreach/scan", headers=u1).json()["added"] == 1
+    assert client.post("/rji/outreach/accept", headers=u1, json={"on": True}).status_code == 404      # no business of their own
+    client.post("/rji/outreach/accept", headers=riya, json={"on": False})      # the yes taken back after the draft
     r = client.post("/rji/outreach/approve", headers=u1, json={"all": True}).json()
     assert r["sent"] == 0 and r["failed"] == 1 and r["items"][0]["why"] == "This business does not take offers"
-    assert client.post("/rji/outreach/scan", headers=u2).json()["added"] == 0      # nobody drafts for it any more
-    assert client.get("/rji/outreach", headers=riya).json()["myBusiness"]["offersOff"] is True
-    client.post("/rji/outreach/optout", headers=riya, json={"off": False})
-    assert client.put("/admin/rji/outreach", headers=admin, json={"draftsPerDay": 0, "sendsPerDay": 0, "perBusinessDays": 30, "queueMax": 50}).status_code == 200
-    assert client.post("/rji/outreach/scan", headers=u2).json()["added"] == 0      # the admin's daily cap
-    assert client.put("/admin/rji/outreach", headers=u1, json={"draftsPerDay": 5, "sendsPerDay": 5, "perBusinessDays": 30, "queueMax": 50}).status_code in (401, 403)
-    client.put("/admin/rji/outreach", headers=admin, json={"draftsPerDay": 5, "sendsPerDay": 0, "perBusinessDays": 30, "queueMax": 50})
+    assert client.get("/rji/outreach", headers=riya).json()["myBusiness"]["accepts"] is False
+    client.post("/rji/outreach/accept", headers=riya, json={"on": True})
+    assert client.put("/admin/rji/outreach", headers=admin, json={**CFG, "modules": {"drafts": False}}).status_code == 200
+    assert client.post("/rji/outreach/scan", headers=u2).json()["added"] == 0      # the drafts module is off
+    assert client.put("/admin/rji/outreach", headers=u1, json=CFG).status_code in (401, 403)
+    client.put("/admin/rji/outreach", headers=admin, json={**CFG, "regions": ["Kerala"]})
+    assert client.post("/rji/outreach/scan", headers=u2).status_code == 403      # not open in this person's state
+    client.put("/admin/rji/outreach", headers=admin, json=CFG)
+    uid = client.get("/me", headers=u2).json()["id"]
+    assert client.put(f"/admin/rji/outreach/people/{uid}", headers=admin, json={"hold": True}).json()["limits"]["hold"] is True
+    assert client.post("/rji/outreach/scan", headers=u2).status_code == 403      # staff hold on this person
+    assert client.put(f"/admin/rji/outreach/people/{uid}", headers=admin, json={"sendsPerDay": 0}).status_code == 200
     assert client.post("/rji/outreach/scan", headers=u2).json()["added"] == 1
-    r = client.post("/rji/outreach/approve", headers=u2, json={"all": True}).json(); assert r["sent"] == 0 and r["overLimit"] == 1
+    r = client.post("/rji/outreach/approve", headers=u2, json={"all": True}).json(); assert r["sent"] == 0 and r["overLimit"] == 1      # this person's own cap
     assert msgs() == n0
+
+
+def test_leads_and_one_follow_up(client, admin, riya, on, monkeypatch):
+    u1 = login(client, "u1@demo.vibeloop.app"); client.put("/rji/outreach", headers=u1, json=ME); CFG = {"draftsPerDay": 5, "sendsPerDay": 5, "perBusinessDays": 30, "queueMax": 50}
+    it = client.post("/rji/outreach/scan", headers=u1).json()["items"][0]; client.post("/rji/outreach/approve", headers=u1, json={"all": True})
+    lead = client.get("/rji/outreach/leads", headers=u1).json()["items"][0]; assert lead["stage"] == "waiting" and lead["canFollowUp"] is False and lead["convId"]
+    assert client.post(f"/rji/outreach/items/{it['id']}/followup", headers=u1, json={}).status_code == 403      # module off
+    client.put("/admin/rji/outreach", headers=admin, json={**CFG, "modules": {"drafts": True, "followUps": True}})
+    assert client.post(f"/rji/outreach/items/{it['id']}/followup", headers=u1, json={}).status_code == 409      # too soon
+    real = M.now_ms; monkeypatch.setattr(M, "now_ms", lambda: real() + 4 * 86_400_000)      # four days pass
+    x = client.get("/rji/outreach/leads", headers=u1).json(); assert x["items"][0]["canFollowUp"] is True, x
+    f = client.post(f"/rji/outreach/items/{it['id']}/followup", headers=u1, json={}); assert f.status_code == 200 and f.json()["status"] == "draft", f.text
+    assert client.post(f"/rji/outreach/items/{it['id']}/followup", headers=u1, json={}).status_code == 409      # once only
+    r = client.post(f"/conv/{lead['convId']}/messages", headers=riya, json={"text": "Yes, tell me more"}); assert r.status_code in (200, 201), r.text
+    assert client.get("/rji/outreach/leads", headers=u1).json()["items"][0]["stage"] == "replied"
+    r = client.post("/rji/outreach/approve", headers=u1, json={"all": True}).json()      # they replied meanwhile: the follow-up does not go
+    assert r["sent"] == 0 and r["items"][0]["why"].startswith("They already wrote back")
 
 
 def test_auto_scan_only_drafts(client, admin, riya, on):
