@@ -44,7 +44,7 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
   if ('moneySoft' in CC) CC.moneySoft = h.surface2;
   if ('sunSoft' in CC) CC.sunSoft = h.surface2;
   // Hush bubble/wallpaper gradients: 'night' and 'lime' were sea-green; 'lime' takes the Hush brand pair, 'night' a deep indigo.
-  BUBBLE_THEMES.lime = [h.gradient[0], h.gradient[1]]; { const n = skyColors('hush', 'dark'); BUBBLE_THEMES.night = [n.bg, n.surface2]; } BUBBLE_THEMES.aqua = [h.gradient[0], h.gradient[1]];      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
+  BUBBLE_THEMES.lime = [h.gradient[0], h.gradient[1]]; { const n = skyColors('hush', 'dark'); BUBBLE_THEMES.night = [n.bg, n.surface2]; } BUBBLE_THEMES.aqua = [g.accent, h.accent];   // a different blue pair from lime, so the two choices don't look the same      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
 }
 
 export async function loadSkyline(): Promise<boolean> {
