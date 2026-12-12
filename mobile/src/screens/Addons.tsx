@@ -1,4 +1,5 @@
 import { ModuleLinks } from './LoopPosts';
+import { noGreen } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
@@ -85,7 +86,7 @@ export function DailySpark() {
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>
         <Field label={d.answered ? 'Edit your answer' : 'Your answer (others’ answers unlock after you post)'} value={txt} onChangeText={setTxt} multiline maxLength={280} placeholder={$t("app.screens.Addons.keep_it_real", "Keep it real…")} />
         <Btn title={busy ? 'Posting…' : d.answered ? 'Save' : 'Post answer'} disabled={busy || !txt.trim()} onPress={send} />
-      </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Addons.you_answered", "You answered")} sub={d.mine?.text} right={<Btn small kind="ghost" title={$t("app.screens.Addons.edit", "Edit")} onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
+      </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint={noGreen("#0D795C")} title={$t("app.screens.Addons.you_answered", "You answered")} sub={d.mine?.text} right={<Btn small kind="ghost" title={$t("app.screens.Addons.edit", "Edit")} onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
       {d.answered ? <Section title={$t("app.screens.Addons.everyone_s_answers", "Everyone’s answers")}><Card>
         {d.answers.filter(a => !a.mine).map(a => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
           right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel={$t("app.screens.Addons.cheer", "Cheer")}><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />)}

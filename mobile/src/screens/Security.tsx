@@ -95,7 +95,7 @@ export function TwoFactor({ navigation }: any) {
             </View>
           </Card>
         ) : st.enabled ? (<>
-          <Ev motionKey="hush.r72_hush_safety_privacy_two_step_enabled_shield" kind="rise" when={justOn}><Card><Row icon="check" tint="#0D795C" title={$t("app.screens.Security.two_factor_is_on", "Two-factor is on")} sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card></Ev>
+          <Ev motionKey="hush.r72_hush_safety_privacy_two_step_enabled_shield" kind="rise" when={justOn}><Card><Row icon="check" tint={noGreen("#0D795C")} title={$t("app.screens.Security.two_factor_is_on", "Two-factor is on")} sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card></Ev>
           <Section title={$t("app.screens.Security.change_it", "Change it")}>
             <Card>
               <Field label={$t("app.screens.Security.current_authenticator_or_recovery_code", "Current authenticator or recovery code")} value={code} onChangeText={setCode} autoCapitalize="none" placeholder="123456" />
