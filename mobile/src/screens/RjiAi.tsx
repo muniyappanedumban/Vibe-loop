@@ -51,7 +51,7 @@ export function RjiAi({ navigation }: any) {
   const openAction = (a: Reply['actions'][number]) => {
     const url = Platform.OS === 'ios' ? (a.ios ?? a.url) : (a.android ?? a.url);
     if (url) { Linking.openURL(url).catch(() => setErr('That app is not installed or does not accept this link.')); return; }
-    if (a.route) { const [r, p] = a.route.split(':'); navigation.navigate(r, p ? { slug: p } : undefined); }
+    if (a.route) { const [r, p] = a.route.split(':'); navigation.navigate(r, (a as any).params ?? (p ? { slug: p } : undefined)); }
   };
   useEffect(() => () => { Speech.stop(); }, []);
   if (!on) return <Screen><Header title="RJI AI" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
