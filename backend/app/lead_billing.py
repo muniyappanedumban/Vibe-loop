@@ -11,6 +11,16 @@
     join box is added, up to the admin cap (default 1000, set separately for groups and Towns). Bans and suspension win.
   * Limits (admin): forms per owner, responses per form. Retention purge runs in the background loop "leadforms";
     after a form closes, a response is kept at most leadFormsDays (retention policy, default 90), and never longer than its person was told.
+  * Lead pricing (owner approved, vl6-leadprice; all inside billing, OFF/free by default):
+      leadsFree (default true: nothing is ever charged), chargeWhen "after" (default: per valid lead, as above) |
+      "before" (going live takes a deposit of targetCount x price from the wallet; a short wallet keeps the form from
+      going live; each valid lead draws from the deposit; closing returns the unused part as a reversal entry, never an
+      edit) | "both" (deposit first, then per-lead wallet charges once it is used up). Deposit: KV leadDeposit/<form id>.
+      Go-live points: create (status active) and staff approval of a held form; close points: owner close and Speak Up removal.
+  * Applicant fee: applyFeeOn (default false), applyFeePaise (default 0). Lead-form responses only; NEVER a job
+    application (rule #303, candidates never pay): the hiring module never calls it and a form with template "hiring" is exempt.
+    The public GET shows the fee before anyone answers. TODO: no test-mode-safe server-side verification exists for a
+    respondent's payment, so while the fee is on, POST /f/{code} refuses with 402 until such a path is wired in. No live payments.
 Settings: KV leads/settings, staff with finance (billing) or config (limits) permission, reason required, audited.
 """
 import io, json, time, zipfile
@@ -26,7 +36,9 @@ from .security import audit
 router = APIRouter(tags=["lead-billing"])
 FIN = perm("finance")
 CFG = perm("config")
-DEFAULTS = {"billing": {"enabled": False, "pricePaise": None}, "joinCaps": {"group": 1000, "town": 1000},
+WHEN = ("after", "before", "both")
+DEP = "leadDeposit"
+DEFAULTS = {"billing": {"enabled": False, "pricePaise": None, "leadsFree": True, "chargeWhen": "after", "applyFeeOn": False, "applyFeePaise": 0}, "joinCaps": {"group": 1000, "town": 1000},
             "maxFormsPerOwner": 20, "maxResponsesPerForm": 10000, "notify": True}
 PRICE_SKU = "leads.valid_lead_response"
 
@@ -44,7 +56,52 @@ def price(db: Session) -> int | None:
     except (ImportError, AttributeError): pass
     p = settings(db)["billing"].get("pricePaise"); return int(p) if p else None
 
-def billing_on(db: Session) -> bool: return bool(settings(db)["billing"]["enabled"] and price(db))
+def billing_on(db: Session) -> bool:
+    b = settings(db)["billing"]; return bool(b["enabled"] and not b["leadsFree"] and price(db))
+
+def when(db: Session) -> str: return settings(db)["billing"]["chargeWhen"]
+
+def apply_fee(db: Session, f) -> int:
+    """Paise a respondent would pay to answer this form; 0 = none. Never for hiring (rule #303: candidates never pay)."""
+    b = settings(db)["billing"]
+    if not b["applyFeeOn"] or f.template == "hiring": return 0
+    return int(b["applyFeePaise"] or 0)
+
+def require_fee_paid(db: Session, f) -> None:
+    if apply_fee(db, f): raise HTTPException(402, "This form asks for a fee to apply, and paying it isn't available yet. Please try again later.")
+
+
+# ---------------------------------------------------------------- deposit (chargeWhen before / both)
+def _dep(db: Session, fid: str, lock: bool = False) -> tuple[M.KV | None, dict | None]:
+    r = db.get(M.KV, (DEP, fid), with_for_update=lock, populate_existing=lock)
+    return r, (dict(r.value) if r else None)
+
+def go_live(db: Session, f) -> int:
+    """A form going live under before/both takes its deposit (idempotent). Short wallet → 409, the form stays off."""
+    if not billing_on(db) or when(db) == "after" or _dep(db, f.id)[0]: return 0
+    if not f.target_count: raise HTTPException(409, "Set how many leads you expect (target) so the deposit can be worked out")
+    from .routes_advertisers import wallet_add, wallet
+    from . import journal, models_ads as A
+    amt = f.target_count * price(db)
+    a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == f.owner_id).with_for_update())
+    if not a or a.status != "verified" or wallet(db, a.id) < amt: raise HTTPException(409, f"Your ad wallet needs ₹{amt / 100:g} for this form's deposit before it can go live")
+    if wallet_add(db, a.id, "spend", -amt, idem=f"leaddep:{f.id}", note=f"lead deposit {f.id}"[:200]) is None: return 0
+    journal.post(db, "lead_deposit", [("advertiser_wallet", a.id, amt), ("deferred_revenue", None, -amt)], idem=f"leaddep:{f.id}", ref=f.id, memo="lead deposit")
+    db.add(M.KV(ns=DEP, key=f.id, value={"adv": a.id, "amount": amt, "used": 0, "draws": {}, "closed": False})); db.flush()
+    return amt
+
+def _left(d: dict | None) -> int: return 0 if not d or d.get("closed") else d["amount"] - d["used"]
+
+def refund_deposit(db: Session, f) -> int:
+    """On close: the unused deposit goes back to the wallet as a new (reversal) entry, once."""
+    r, d = _dep(db, f.id, lock=True)
+    if not r or d.get("closed"): return 0
+    from .routes_advertisers import wallet_add
+    from . import journal
+    back = _left(d)
+    if back > 0 and wallet_add(db, d["adv"], "refund", back, idem=f"leaddepback:{f.id}", note=f"unused lead deposit {f.id}"[:200]):
+        journal.post(db, "lead_deposit_back", [("deferred_revenue", None, back), ("advertiser_wallet", d["adv"], -back)], idem=f"leaddepback:{f.id}", ref=f.id, memo="unused lead deposit")
+    r.value = {**d, "closed": True, "refunded": back}; return back
 
 def _advertiser(db: Session, owner_id: str):
     from . import models_ads as A
@@ -62,6 +119,8 @@ def precheck(db: Session, f) -> None:
     from .routes_leadforms import LeadResponse
     n = db.scalar(select(func.count()).select_from(LeadResponse).where(LeadResponse.form_id == f.id)) or 0
     if n >= settings(db)["maxResponsesPerForm"]: raise HTTPException(409, "This form isn't accepting responses right now")
+    if billing_on(db) and when(db) != "after" and _left(_dep(db, f.id)[1]) >= price(db): return   # the deposit pays
+    if billing_on(db) and when(db) == "before": raise HTTPException(409, "This form isn't accepting responses right now")
     if billing_on(db):
         from .routes_advertisers import wallet
         a = _advertiser(db, f.owner_id)
@@ -73,6 +132,14 @@ def charge(db: Session, f, resp) -> int:
     from .routes_advertisers import wallet_add, wallet
     from . import journal, models_ads as A
     amt = price(db)
+    if when(db) != "after":
+        r, d = _dep(db, f.id, lock=True)
+        if _left(d) >= amt:
+            if resp.id in d["draws"]: return 0
+            r.value = {**d, "used": d["used"] + amt, "draws": {**d["draws"], resp.id: amt}}
+            journal.post(db, "lead_spend", [("deferred_revenue", None, amt), ("revenue_ads", None, -amt)], idem=f"lead:{resp.id}", ref=f.id, memo="valid lead (deposit)")
+            return amt
+        if when(db) == "before": raise HTTPException(409, "This form isn't accepting responses right now")
     # Lock the advertiser row so two leads at the same moment can't both pass the balance check (no overspend).
     a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == f.owner_id).with_for_update())
     if not a or a.status != "verified" or wallet(db, a.id) < amt:
@@ -103,6 +170,11 @@ def billing_of(db: Session, rids: list[str]) -> dict[str, dict]:
         if sp and rf: out[r] = {"billed": False, "amount": 0, "reason": "refunded: staff found it invalid"}
         elif sp: out[r] = {"billed": True, "amount": -sp.amount, "reason": "valid lead"}
         else: out[r] = {"billed": False, "amount": 0, "reason": "not charged"}
+    from .routes_leadforms import LeadResponse
+    fids = set(db.scalars(select(LeadResponse.form_id).where(LeadResponse.id.in_([r for r in rids if out[r]["reason"] == "not charged"]))))
+    for k in (db.scalars(select(M.KV).where(M.KV.ns == DEP, M.KV.key.in_(fids))) if fids else []):
+        for r, amt in ((k.value or {}).get("draws") or {}).items():
+            if r in out: out[r] = {"billed": True, "amount": amt, "reason": "valid lead (from the deposit)"}
     return out
 
 
@@ -150,7 +222,9 @@ def retention_days(db: Session) -> int:
     return days(db, "leadFormsDays")
 
 def on_close(db: Session, f) -> None:
-    """Only ever sooner: who answered was told how long it is kept (the receipt), and closing again and again must not add time."""
+    """Only ever sooner: who answered was told how long it is kept (the receipt), and closing again and again must not add time.
+    Also returns an unused lead deposit to the wallet."""
+    refund_deposit(db, f)
     from .routes_leadforms import LeadResponse, DAY
     if n := retention_days(db):      # 0 = no period of its own: each answer keeps the one it was given with
         at = M.now_ms() + n * DAY
@@ -225,7 +299,12 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(CFG), db: Session = De
         from .perms import user_perms
         if a.role != "owner" and "finance.write" not in user_perms(db, a): raise HTTPException(403, "Requires permission: finance.write")
         bl = b["billing"] or {}
-        if set(bl) - {"enabled", "pricePaise"}: raise HTTPException(422, "billing has enabled and pricePaise only")
+        if set(bl) - set(DEFAULTS["billing"]): raise HTTPException(422, "billing has " + ", ".join(DEFAULTS["billing"]) + " only")
+        for k in ("leadsFree", "applyFeeOn"):
+            if k in bl and not isinstance(bl[k], bool): raise HTTPException(422, f"billing.{k} must be true or false")
+        if "chargeWhen" in bl and bl["chargeWhen"] not in WHEN: raise HTTPException(422, "billing.chargeWhen must be after, before or both")
+        if "applyFeePaise" in bl and (not isinstance(bl["applyFeePaise"], int) or isinstance(bl["applyFeePaise"], bool) or not 0 <= bl["applyFeePaise"] <= 10_000_000):
+            raise HTTPException(422, "billing.applyFeePaise must be a whole number of paise, 0 or more")
         if "pricePaise" in bl and bl["pricePaise"] is not None and (not isinstance(bl["pricePaise"], int) or isinstance(bl["pricePaise"], bool) or not 100 <= bl["pricePaise"] <= 900):
             raise HTTPException(422, "pricePaise is ₹1–₹9 (100–900 paise), the approved service-fee range")
         nb = {**s["billing"], **bl}
@@ -280,6 +359,12 @@ def resolve_dispute(rid: str, b: dict = Body(...), a: M.User = Depends(FIN), db:
             journal.post(db, "lead_refund", [("advertiser_wallet", spent.advertiser_id, spent.amount), ("revenue_ads", None, -spent.amount)],
                          idem=f"leadrefund:{r.id}", ref=f.id, memo="invalid lead refund")
             refunded = -spent.amount
+        elif not spent:      # paid from the deposit: back into the deposit, or to the wallet once the form has closed
+            k, dd = _dep(db, f.id, lock=True)
+            if dd and (amt := (dd.get("draws") or {}).get(r.id)):
+                if not dd.get("closed"): k.value = {**dd, "used": dd["used"] - amt, "draws": {x: v for x, v in dd["draws"].items() if x != r.id}}; refunded = amt
+                elif wallet_add(db, dd["adv"], "refund", amt, idem=f"leadrefund:{r.id}", note=f"invalid lead {f.id}"[:200]):
+                    journal.post(db, "lead_refund", [("revenue_ads", None, amt), ("advertiser_wallet", dd["adv"], -amt)], idem=f"leadrefund:{r.id}", ref=f.id, memo="invalid lead refund"); refunded = amt
         r.status = "invalid"
     else: r.status = "new"
     r.note = (r.note + f"\n[staff {d}] {reason}").strip()

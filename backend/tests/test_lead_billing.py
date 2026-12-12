@@ -23,8 +23,8 @@ def wallet(aid: str) -> int:
     from app.routes_advertisers import wallet as w
     with SessionLocal() as db: return w(db, aid)
 
-def billing(client, admin, on=True, price=500):
-    r = client.put("/admin/leads/settings", headers=admin, json={"billing": {"enabled": on, "pricePaise": price}, **WHY}); assert r.status_code == 200, r.text
+def billing(client, admin, on=True, price=500, **kw):
+    r = client.put("/admin/leads/settings", headers=admin, json={"billing": {"enabled": on, "pricePaise": price, "leadsFree": False, **kw}, **WHY}); assert r.status_code == 200, r.text
     return r.json()
 
 def answer(client, code, i, **kw):
@@ -192,3 +192,76 @@ def test_each_lead_says_whether_it_was_billed_and_why(client, admin, riya):
     assert b[r0] == {"billed": False, "amount": 0, "reason": "not charged"}
     assert b[r1] == {"billed": True, "amount": 500, "reason": "valid lead"}
     assert b[r2] == {"billed": False, "amount": 0, "reason": "refunded: staff found it invalid"}
+
+
+# ---------------------------------------------------------------- lead pricing (vl6-leadprice)
+def test_pricing_defaults_free_after_no_fee(client, admin, riya):
+    s = client.get("/admin/leads/settings", headers=admin).json()["billing"]
+    assert s["leadsFree"] is True and s["chargeWhen"] == "after" and s["applyFeeOn"] is False and s["applyFeePaise"] == 0
+    aid = advertiser(1000); f, code = setup(client, admin, riya)
+    assert client.put("/admin/leads/settings", headers=admin, json={"billing": {"enabled": True, "pricePaise": 500}, **WHY}).json()["billingLive"] is False  # still free
+    g = client.get(f"/f/{code['web']}", headers=person("resp_b1")).json(); assert g["applyFeePaise"] is None
+    assert answer(client, code["web"], 1).json()["submitted"] and wallet(aid) == 1000
+
+
+def test_before_deposit_drawdown_and_refund_on_close(client, admin, riya):
+    aid = advertiser(5000); billing(client, admin, chargeWhen="before")
+    f, code = setup(client, admin, riya, targetCount=3); assert wallet(aid) == 3500                    # deposit 3 x 500
+    assert answer(client, code["web"], 1).json()["submitted"] and wallet(aid) == 3500                   # drawn from the deposit
+    assert answer(client, code["web"], 2).json()["submitted"] and wallet(aid) == 3500
+    rows = client.get(f"/lead-forms/{f['id']}/responses", headers=riya).json()
+    assert all(r["billing"]["billed"] and r["billing"]["amount"] == 500 for r in rows)
+    assert client.post(f"/lead-forms/{f['id']}/close", headers=riya).status_code == 200 and wallet(aid) == 4000   # 1 unused lead back
+    client.post(f"/lead-forms/{f['id']}/close", headers=riya); assert wallet(aid) == 4000               # once
+    with SessionLocal() as db:
+        back = db.query(A.AdWalletEntry).filter(A.AdWalletEntry.idem == f"leaddepback:{f['id']}").one(); assert back.amount == 500 and back.kind == "refund"
+        assert db.query(A.AdWalletEntry).filter(A.AdWalletEntry.idem == f"leaddep:{f['id']}").one().amount == -1500   # never edited
+
+
+def test_before_exhausted_deposit_refuses_and_short_wallet_cant_go_live(client, admin, riya):
+    aid = advertiser(1000); billing(client, admin, chargeWhen="before")
+    from tests.test_lead_forms import on, FORM
+    on(client, admin)
+    assert client.post("/lead-forms", json={**FORM, "targetCount": 3}, headers=riya).status_code == 409 and wallet(aid) == 1000   # needs 1500
+    with SessionLocal() as db: assert db.query(A.AdWalletEntry).filter(A.AdWalletEntry.idem.like("leaddep:%")).count() == 0
+    f, code = setup(client, admin, riya, targetCount=2); assert wallet(aid) == 0
+    with SessionLocal() as db: db.add(A.AdWalletEntry(advertiser_id=aid, kind="topup", amount=5000, idem="t2")); db.commit()
+    assert answer(client, code["web"], 1).status_code == 200; billing(client, admin, price=900, chargeWhen="before")   # 500 left < 900
+    assert answer(client, code["web"], 2).status_code == 409 and wallet(aid) == 5000                    # before: never past the deposit
+
+
+def test_both_deposit_then_per_lead(client, admin, riya):
+    aid = advertiser(5000); billing(client, admin, chargeWhen="both")
+    f, code = setup(client, admin, riya, targetCount=2); assert wallet(aid) == 4000
+    assert answer(client, code["web"], 1).status_code == 200 and wallet(aid) == 4000; billing(client, admin, price=900, chargeWhen="both")
+    assert answer(client, code["web"], 2).status_code == 200 and wallet(aid) == 3100                    # deposit short: wallet pays
+    client.post(f"/lead-forms/{f['id']}/close", headers=riya); assert wallet(aid) == 3600                # unused 500 back
+
+
+def test_applicant_fee_shown_and_refused_402(client, admin, riya):
+    f, code = setup(client, admin, riya)
+    assert client.put("/admin/leads/settings", headers=admin, json={"billing": {"applyFeeOn": True, "applyFeePaise": 4900}, **WHY}).status_code == 200
+    assert client.get(f"/f/{code['web']}", headers=person("resp_b1")).json()["applyFeePaise"] == 4900
+    r = answer(client, code["web"], 1); assert r.status_code == 402 and "fee" in r.json()["detail"]
+    with SessionLocal() as db: assert db.query(LeadResponse).filter(LeadResponse.form_id == f["id"]).count() == 0
+
+
+def test_job_applications_never_pay_rule_303(client, admin, riya):
+    import pathlib
+    client.put("/admin/leads/settings", headers=admin, json={"billing": {"applyFeeOn": True, "applyFeePaise": 4900}, **WHY})
+    f, code = setup(client, admin, riya, template="hiring")
+    assert client.get(f"/f/{code['web']}", headers=person("resp_b1")).json()["applyFeePaise"] is None
+    assert answer(client, code["web"], 1).status_code == 200
+    app = pathlib.Path(__file__).resolve().parents[1] / "app"
+    for name in ("routes_hiring.py", "models_hiring.py", "job_board.py", "job_expire.py", "internships.py"):
+        src = (app / name).read_text() if (app / name).exists() else ""
+        assert "lead_billing" not in src and "apply_fee" not in src and "require_fee_paid" not in src, name
+
+
+def test_pricing_settings_validation(client, admin):
+    for bad in ({"chargeWhen": "never"}, {"applyFeePaise": -1}, {"applyFeePaise": 1.5}, {"applyFeePaise": "10"}, {"leadsFree": "no"},
+                {"applyFeeOn": 1}, {"pricePaise": -100}, {"surprise": 1}):
+        assert client.put("/admin/leads/settings", headers=admin, json={"billing": bad, **WHY}).status_code == 422, bad
+    assert client.put("/admin/leads/settings", headers=admin, json={"billing": {"chargeWhen": "both"}}).status_code == 422   # reason
+    r = client.put("/admin/leads/settings", headers=admin, json={"billing": {"chargeWhen": "both", "applyFeePaise": 0}, **WHY}); assert r.status_code == 200
+    assert r.json()["billing"]["chargeWhen"] == "both"
