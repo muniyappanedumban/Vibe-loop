@@ -505,7 +505,7 @@ export function Home({ navigation }: any) {
     spark: <>{sparkOn && !plain ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_daily_spark", "Open Daily Spark")}>
         <LinearGradient colors={[C.violetSoft, C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.oneQ}>
           {skyHome ? <View style={{ width: 44, height: 44, borderRadius: skyHome.radius.input, alignItems: 'center', justifyContent: 'center', backgroundColor: skyHome.c.accent }}><Icon name="spark" size={22} color={skyHome.c.onAccent} /></View> : <VibeMoji id={311} size={44} />}
-          <View style={{ flex: 1 }}><Text style={T.tiny}>{$t("app.screens.Social.daily_spark", "DAILY SPARK ·")} {spark?.answered ? `${spark.total} ANSWERS` : 'ANSWER TO SEE OTHERS'}</Text><Text style={[T.h3, { marginTop: 2 }]}>{spark?.question ?? "What's a small habit that changed your year?"}</Text></View>
+          <View style={{ flex: 1 }}>{skyHome ? <Text style={[skyHome.type.small, { color: skyHome.c.inkSoft, fontFamily: skyHome.font.body }]}>{$t("app.screens.Social.daily_spark_plain", "Daily Spark ·")} {spark?.answered ? `${spark.total} answers` : 'Answer to see others'}</Text> : <Text style={T.tiny}>{$t("app.screens.Social.daily_spark", "DAILY SPARK ·")} {spark?.answered ? `${spark.total} ANSWERS` : 'ANSWER TO SEE OTHERS'}</Text>}<Text style={[T.h3, { marginTop: 2 }]}>{spark?.question ?? "What's a small habit that changed your year?"}</Text></View>
         </LinearGradient>
       </Pressable> : null}</>,
   };
