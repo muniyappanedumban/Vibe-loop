@@ -50,5 +50,20 @@ function Price({ can, money }: { can: boolean; money: boolean }) {
 export function LeadsDesk() {
   const { Gate } = KIT; const me = useApi<{ perms: string[] }>('/admin/me/permissions');
   return <Gate rs={[me]}>{() => { const has = (p: string) => me.data!.perms.includes(p);
-    return <><Disputes can={has('finance.write')} />{has('config.read') ? <Price can={has('config.write')} money={has('finance.write')} /> : null}</>; }}</Gate>;
+    return <><Disputes can={has('finance.write')} />{has('finance.read') ? <Reveals /> : null}{has('config.read') ? <Price can={has('config.write')} money={has('finance.write')} /> : null}</>; }}</Gate>;
+}
+
+/* L1452 masked contact: the switch (features.maskedContact, OFF by default; turned on in Feature centre) and who showed which lead's
+   phone and email, newest first. GET /admin/leads/reveals (finance.read). Staff never see the contact itself. */
+type Reveal = { response: string; form: string | null; formName: string | null; by: string | null; at: number | null };
+function Reveals() {
+  const { Gate } = KIT; const q = useApi<{ on: boolean; items: Reveal[] }>('/admin/leads/reveals?limit=100');
+  return <section className="card"><div className="card-h"><h3>Masked contact</h3></div>
+    <Gate rs={[q]}>{() => <>
+      <p className="muted">{q.data!.on ? 'On: businesses see a lead\'s phone and email only after they choose to show them, and each one is recorded here.'
+        : 'Off: businesses see phone and email as before. Turn on maskedContact in Feature centre to hide them until shown.'}</p>
+      {q.data!.items.length ? <div className="table-wrap"><table><thead><tr><th>When</th><th>Business</th><th>Form</th><th>Lead</th></tr></thead>
+        <tbody>{q.data!.items.map(r => <tr key={r.response}><td>{r.at ? when(r.at) : ''}</td><td>{r.by ? '@' + r.by : ''}</td><td>{r.formName ?? r.form ?? ''}</td><td className="muted">{r.response}</td></tr>)}</tbody></table></div>
+        : <p className="muted">No contact has been shown yet.</p>}
+    </>}</Gate></section>;
 }
