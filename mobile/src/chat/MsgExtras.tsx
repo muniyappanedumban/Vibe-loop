@@ -7,7 +7,7 @@ import { Text, Pressable, Linking, View } from 'react-native';
 import { CC } from './theme';
 import { confirm } from '../lib/dialog';
 import { call, useSession } from '../lib/api';
-import { useConfig, useShownLang, t as $t } from '../lib/config';
+import { useConfig, useShownLang, shownLang, t as $t } from '../lib/config';
 import { onLeave } from '../lib/accountScope';
 import * as Clipboard from 'expo-clipboard';
 
@@ -24,7 +24,7 @@ export function VoiceTranscript({ msgId, me, uri }: { msgId: string; me: boolean
     {!me && t.text ? <RjiReplyIdea heard={t.text} /> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); const viaServer = () => server ? call<any>('POST', `/messages/${msgId}/transcript`) : Promise.reject(new Error('This phone can\'t transcribe this language on its own'));
     const { canOnPhone, transcribeOnPhone } = require('../lib/phoneTranscript');
-    const lang = `${(useConfig.getState().cfg as any)?.resolvedFor?.lang || 'en'}-IN`;   // the person's app language, Indian variant (hi-IN, ta-IN, en-IN…)
+    const lang = `${shownLang(useConfig.getState().cfg)}-IN`;   // the person's app language, Indian variant (hi-IN, ta-IN, en-IN…)
     (phone ? canOnPhone(lang).then((ok: boolean) => ok ? transcribeOnPhone(uri!, lang) : viaServer()) : viaServer()).then(setT).catch((e: any) => setErr(e.message)).finally(() => setBusy(false)); }}>
     <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
