@@ -67,6 +67,7 @@ def fill(path, choice):
     return re.sub(r"\{([^}:]+)(?::[^}]+)?\}", one, path)
 
 
+@pytest.mark.timeout(480)   # walks every GET route as a stranger (~170 s locally); CI default 120 s cut it off
 def test_no_get_route_shows_a_stranger_a_hidden_post(client, seeded):
     hid, ctl, handles = seeded
     stranger = login(client, "u4@demo.vibeloop.app")
