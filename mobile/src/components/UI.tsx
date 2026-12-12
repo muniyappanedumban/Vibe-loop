@@ -265,6 +265,13 @@ export function Bar({ pct, color = C.violet, h = 8, bg = C.line }: { pct: number
 }
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const sky = useSkyline('glow');
+  // R190 full rebuild: the preview's switch: accent track when on, a soft track when off.
+  if (sky) return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { buzz(); onChange(!value); }} hitSlop={8} style={{ width: 48, height: 28, borderRadius: sky.radius.pill, padding: sky.space.xxs, backgroundColor: value ? sky.c.accent : sky.c.line, justifyContent: 'center' }}>
+      <View style={{ width: 22, height: 22, borderRadius: sky.radius.pill, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} />
+    </Pressable>
+  );
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { buzz(); onChange(!value); }} hitSlop={8} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: value ? C.violet : C.line, justifyContent: 'center' }}>
       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }], shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }} />
@@ -274,6 +281,9 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 
 /** A switch with its words on the screen. Toggle alone has them for screen readers only: use it where a Row beside it says what it is. */
 export function ToggleRow({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const sky = useSkyline('glow');
+  if (sky) return <View style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 48 }}>
+    <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={[sky.type.body, { color: sky.c.ink, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{label}</Text></Pressable><Toggle value={value} onChange={onChange} label={label} /></View>;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44, marginVertical: 2 }}>
     <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontWeight: '600' }}>{label}</Text></Pressable><Toggle value={value} onChange={onChange} label={label} /></View>;
 }
@@ -357,6 +367,17 @@ export function LoadState({ loading, err, onRetry, empty, offline, mark }: { loa
 
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */
 export function Segmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
+  const sky = useSkyline('glow');
+  // R190 full rebuild: a quiet pill track; the chosen tab is the brand gradient.
+  if (sky) return (
+    <View style={[seg.track, { borderRadius: sky.radius.pill, backgroundColor: sky.c.surface2, borderWidth: 0, padding: sky.space.xs }, style]} accessibilityRole="tablist">
+      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ flex: 1, minHeight: 40, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
+          {on ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</LinearGradient>
+            : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</View>}
+        </Pressable>); })}
+    </View>
+  );
   return (
     <View style={[seg.track, ctl() && { borderRadius: ctl()!.r }, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; return (
