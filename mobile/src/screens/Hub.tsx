@@ -260,7 +260,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         <ContactNoteRow userId={id} name={shown.name} navigation={navigation} />
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}
-      {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md }}>{shown.bio}</Text> : null}
+      {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md, ...(sky ? { color: sky.c.ink } : null) }}>{shown.bio}</Text> : null}
       {creatorOn && ident!.category ? <Text style={[T.small, { marginTop: 6, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Hub.creator_category", "Creator · {c}").replace('{c}', ident!.category)}</Text> : null}
       {shownLinks.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{shownLinks.filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: C.violet, fontWeight: '700' }} {...linkKey(() => { Linking.openURL(l).catch(() => {}); })} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>{l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.vouched", "Vouched")} {Number(v.avg).toFixed(1)}<SkyGlyph name="star" off="★" size={12} /> by {v.count}</Text> : null}
@@ -359,13 +359,14 @@ const AVAIL_TEXT: Record<string, string> = { available: 'Support is available no
 export function AvailabilityBadge({ department }: { department?: string }) {
   const moHours = useMotion('both.support_hours');
   const [a, setA] = useState<Avail | null>(null);
+  const sky = useSkyline('glow');   // Skyline ON: an ISO nextOpen (2026-12-14T09:00) is shown as a day and time, not raw
   useEffect(() => { call<Avail>('GET', `/support/availability${department ? `?department=${department}` : ''}`).then(setA).catch(() => setA(null)); }, [department]);
   if (!a) return null;
   const on = a.status === 'available';
   return (
     <Card style={{ marginBottom: 12, borderColor: on ? C.mint : C.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moHours} kind="sway"><View accessibilityElementsHidden importantForAccessibility="no"><Icon name="clock" size={18} color={C.ink} /></View></Fx><Text style={[T.h3, { color: C.ink }]}>{on ? '● ' : '○ '}{AVAIL_TEXT[a.status] ?? a.status}</Text></View>
-      <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' ? new Date(a.nextOpen).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
+      <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' || (sky && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(a.nextOpen)) ? new Date(typeof a.nextOpen === 'number' ? a.nextOpen : /(Z|[+-]\d\d:?\d\d)$/.test(a.nextOpen) ? a.nextOpen : a.nextOpen + '+05:30').toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
     </Card>
   );
 }

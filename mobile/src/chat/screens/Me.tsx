@@ -158,6 +158,7 @@ export function ChatSecurity({ navigation }: any) {
 
 export function LanguageRegion() {
   const s = useStyles(make_s, 'chat.Me.s');
+  const sky = useSkyline('hush');   // Skyline ON: sentence-case section labels
   const cfg = useConfig(s => s.cfg); const [busy, setBusy] = useState(false); const { toast, show } = useCToast();
   const [pin, setPin] = useState(''); const [myState, setMyState] = useState<string | null>(null);
   const apply = async (body: any, ok: string) => {
@@ -172,13 +173,13 @@ export function LanguageRegion() {
     <View style={{ flex: 1 }}><CScreen>
       <Ev motionKey="both.r132_screen_language_enter" kind="rise"><CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} /></Ev>
       <CCard>
-        <Text style={ct.tiny}>{$t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
+        <Text style={ct.tiny}>{sky ? $t("app.chat.screens.Me.app_language_sky", "App language") : $t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{langsFirst(offeredLangs(cfg), placeLangs).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
         {langPacksOn(cfg.features as any) ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text> : <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.english_only_for_now", "English only for now. More languages arrive once a native speaker has checked each one.")}</Text>}
         <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only, so there is nothing to choose here.")}</Text>
       </CCard>
       {true ? <CCard style={{ marginTop: S.md }}>
-        <Text style={ct.tiny}>{$t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>
+        <Text style={ct.tiny}>{sky ? $t("app.chat.screens.Me.state_union_territory_optional_sky", "State or union territory (optional)") : $t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>
         <CInput label={$t("app.chat.screens.Me.pin_code_fills_the_state_for_you", "PIN code (fills the state for you)")} value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
         {pin.length === 6 ? <Text style={[ct.tiny, { marginTop: S.xs }]}>{stateForPin(pin) ? `Looks like ${stateName(stateForPin(pin))} — tap it below to save` : 'We couldn’t match that PIN — pick your state below'}</Text> : null}
         <Mo motionKey="both.r72_shared_region_flag_slide" trigger={myState}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{IN_STATES.map(st => <CChip key={st.code} label={st.name} active={myState === st.code || (!myState && stateForPin(pin) === st.code)} onPress={() => !busy && apply({ state: st.code }, `${st.name} saved`).then(() => setMyState(st.code))} />)}</View></Mo>
