@@ -689,7 +689,7 @@ function Bubble({ mood, m, me, theme, name, onLong, onVote, onOpen, onRef, onId,
         {msg.poll.options.map((o, i) => { const tot = msg.poll!.options.reduce((a, x) => a + x.votes, 0) || 1; return (
           <Pressable accessibilityRole="button" key={i} onPress={() => onVote(i)} style={s.pollOpt} accessibilityState={{ selected: msg.poll!.myVote === i }} accessibilityLabel={`Vote ${o.text}, ${o.votes}`}>
             <View style={[s.pollFill, { width: `${(o.votes / tot) * 100}%` }]} />
-            <Text style={{ fontWeight: '700', flex: 1, color: CC.ink }}>{msg.poll!.myVote === i ? '✓ ' : ''}{o.text}</Text><Fx on={moPoll} kind="pop" changesOnly trigger={o.votes}><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}</Text></Fx>
+            {msg.poll!.myVote === i ? <ChatIcon name="check" size={14} color={CC.teal} /> : null}<Text style={{ fontWeight: '700', flex: 1, color: CC.ink }}>{o.text}</Text><Fx on={moPoll} kind="pop" changesOnly trigger={o.votes}><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}</Text></Fx>
           </Pressable>); })}
       </View>)
     : payRef ? (
@@ -883,7 +883,7 @@ function NewChatScreen({ navigation, route }: any) {
       <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder="@exact.id" value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" /></View><CBtn title={$t("app.chat.screens.Chats.find", "Find")} icon="search" onPress={find} style={{ marginTop: 0, height: 50 }} /></View>
       {found ? (
         <CCard style={{ marginBottom: S.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}><CAvatar name={found.name} h={found.hue} size={54} /><View style={{ flex: 1 }}><Text style={ct.h3}>{found.name} {found.verified ? '✓' : ''}</Text><Text style={ct.small}>{found.handle}</Text>{found.bio ? <Text style={[ct.small, { marginTop: 2 }]}>{found.bio}</Text> : null}</View></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}><CAvatar name={found.name} h={found.hue} size={54} /><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Text style={ct.h3}>{found.name}</Text>{found.verified ? <ChatIcon name="check" size={14} color={CC.teal} /> : null}</View><Text style={ct.small}>{found.handle}</Text>{found.bio ? <Text style={[ct.small, { marginTop: 2 }]}>{found.bio}</Text> : null}</View></View>
           <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>
             <CBtn small title={isFriend ? 'Message' : 'Send request message'} icon="chats" style={{ flex: 1 }} onPress={() => open([found.id])} />
             {!isFriend ? <CBtn small kind="ghost" title={$t("app.chat.screens.Chats.add_friend", "Add friend")} icon="friends" style={{ flex: 1 }} onPress={() => chat.friendRequest(found.handle).then(() => show('Friend request sent')).catch(e => show(e.message, true))} /> : null}

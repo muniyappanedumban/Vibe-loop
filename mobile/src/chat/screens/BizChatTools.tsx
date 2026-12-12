@@ -1,4 +1,5 @@
 // R163 business chat tools (server: backend/app/biz_tools.py). Each part shows only while its switch is on for this account.
+import { noGreen } from '../../theme/skylineTheme';
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Switch } from 'react-native';
@@ -45,7 +46,7 @@ export function BizChatTools({ navigation }: any) {
       <CBtn small title={$t('app.chat.BizChatTools.add', 'Add')} disabled={busy || !short || !reply.trim()} onPress={() => { save({ replies: [...t.replies.filter(x => x.short !== short), { short, text: reply.trim() }] }); setShort(''); setReply(''); }} /></CCard> : null}
     {t.parts.bizLabels ? <CCard style={{ marginBottom: 12 }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.labels', 'Chat labels')}</Text>
       <Text style={ct.small}>{$t('app.chat.BizChatTools.labels_hint', 'Only you see them. Put them on a chat from its menu.')}</Text>
-      {t.labels.map(l => <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: l.color }} /><Text style={[ct.small, { flex: 1 }]}>{l.name}</Text>
+      {t.labels.map(l => <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: l.color === '#16A34A' ? noGreen(l.color) : l.color }} /><Text style={[ct.small, { flex: 1 }]}>{l.name}</Text>
         <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.remove', 'Remove')} onPress={() => save({ labels: t.labels.filter(x => x.id !== l.id) })} /></View>)}
       <CInput label={$t('app.chat.BizChatTools.new_label', 'New label, e.g. Paid')} value={label} maxLength={30} onChangeText={setLabel} />
       <CBtn small title={$t('app.chat.BizChatTools.add', 'Add')} disabled={busy || !slug(label)} onPress={() => { save({ labels: [...t.labels, { id: slug(label), name: label.trim(), color: '#16A34A' }] }); setLabel(''); }} /></CCard> : null}
