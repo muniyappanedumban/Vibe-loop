@@ -295,6 +295,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null); const [hist, setHist] = useState<string | null>(null); const infoOn = useConfig(x => (x.cfg.features as any).messageInfo === true && x.cfg.features.readReceipts !== false); const [infoId, setInfoId] = useState<string | null>(null); const infoOf = infoId ? msgs.find(x => x.id === infoId && !x.deleted) : undefined; const histOf = hist ? msgs.find(x => x.id === hist) : undefined;
   const { toast, show } = useCToast(); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const sealedMediaOn = useFlag('e2eeMedia'); const groupCallsOn = useFlag('groupCalls'); const threadsOn = useConfig(x => (x.cfg.features as any).groupThreads === true); /* R164 (OFF) */ const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
+  const skyRoom = !!useSkyline('hush');   // Skyline: at 360 four round buttons squeezed the name, so search moves into the chat menu
   const callTypes = useDefaults()?.hush?.callTypes; const audioOk = !Array.isArray(callTypes) || callTypes.includes('audio'); const videoOk = !Array.isArray(callTypes) || callTypes.includes('video');
   const editMin = useLimit('editWindowMin', 15); const undoMin = useLimit('undoWindowMin', 60); const bigMax = useLimit('uploadMaxBytes', 0); const upMax = currentUploadMax(); const fileMax = useLimit('fileMaxMB', upMax / 1048576); const fileMB = bigMax > 0 ? upMax / 1048576 : Math.min(upMax / 1048576, fileMax);   // R96
   const multiOn = useConfig(x => (x.cfg.features as any).chatMultiSend === true); const multiCap = multiMax(useLimit('chatMultiSendMax', MULTI_DEFAULT_MAX)); const [original, setOriginal] = useState(false);   // L1203/L1204/L1208 several files at once, Original quality (OFF)
@@ -451,7 +452,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {callsOn && groupCallsOn && c.group ? <><CIconBtn name="phone" label={$t("app.chat.screens.Chats.group_voice_call", "Group voice call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'audio', title: c.title })} /><CIconBtn name="video" label={$t("app.chat.screens.Chats.group_video_call", "Group video call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'video', title: c.title })} /></> : null}
             {callsOn && !c.group && !c.request ? <>{audioOk ? <CIconBtn name="phone" label={$t("app.chat.screens.Chats.voice_call", "Voice call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'audio' })} /> : null}{videoOk ? <CIconBtn name="video" label={$t("app.chat.screens.Chats.video_call", "Video call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'video' })} /> : null}</> : null}
             {c.group ? <CIconBtn name="friends" label={$t("app.chat.screens.Chats.group_info", "Group info")} onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
-            <CIconBtn name="search" label={$t("app.chat.screens.Chats.search_this_chat", "Search this chat")} onPress={() => navigation.navigate('ChatSearch', { convId: id })} />
+            {skyRoom ? null : <CIconBtn name="search" label={$t("app.chat.screens.Chats.search_this_chat", "Search this chat")} onPress={() => navigation.navigate('ChatSearch', { convId: id })} />}
             <CIconBtn name="more" label={$t("app.chat.screens.Chats.chat_settings", "Chat settings")} onPress={() => setSettings(!settings)} /></View>} />
       </View>
       <View style={{ flex: 1 }}><Wallpaper value={c.wallpaper} url={c.wallpaperUrl} />
@@ -780,7 +781,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const modules = useChatModules();   // R155
   const convs = useChat(x => x.convs); const shown = useShown(); const sortPrefs = useChatPrefs(); const noSort = !!sortPrefs.noSort?.includes(c.id);
   const sorts = smartOn(useConfig(x => x.cfg.features) as any, sortPrefs.smartFolders); const fell = sorts && !c.folder ? autoFolders(convs.filter(x => shown(x.id)), sortPrefs.noSort)[c.id] : undefined;
-  const safetyNumOn = useFeature('safetyNumbers');
+  const safetyNumOn = useFeature('safetyNumbers'); const skyMenu = !!useSkyline('hush');
   const patch = (b: any, ok?: string) => chat.patchConv(c.id, b).then(() => ok && show(ok)).catch(e => show(e.message, true));
   const nav = useNavigation<any>(); const addons = useConfig(x => (x.cfg as any).addons?.hush); const fadeOn = useFlag('fadeChat');   // admin control (R44 #4)
   const fadeOffered = c.privacy ? c.privacy.offered : fadeOn; const fadeOptions = c.privacy?.options?.length ? c.privacy.options : [3600, 86400, 604800];   // server decides (4e811732); older server: the flag
@@ -790,6 +791,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   return (
     <CCard style={{ marginBottom: S.md }}>
       <SectionsToolbar hush screen="ChatInfo" />
+      {skyMenu ? <CRow icon="search" title={$t("app.chat.screens.Chats.search_this_chat", "Search this chat")} onPress={() => { onDone(); nav.navigate('ChatSearch', { convId: c.id }); }} /> : null}
       {c.group ? null : <TheirSnapScore uid={c.members[0]?.id} />}
       <CollapsibleSection hush screen="ChatInfo" id="shared" index={0} title={$t("app.chat.screens.Chats.shared_in_this_chat", "Shared in this chat")}>
       <CRow icon="folder" title={$t("app.chat.screens.Chats.media_files_links", "Media, files & links")} sub={$t("app.chat.screens.Chats.everything_shared_in_this_chat", "Everything shared in this chat")} onPress={() => { onDone(); nav.navigate('ChatMedia', { id: c.id, title: c.title }); }} />
