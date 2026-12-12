@@ -140,6 +140,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     cp = _active(client, admin, riya)
     assert client.put("/admin/ads/policy", headers=admin, json={"budgetSecondPersonAbove": 100}).status_code == 200
     assert client.put(f"/business/campaigns/{cp['id']}/budget", headers=riya, json={"budget": 400000, "reason": "gate calls"}).status_code == 202
+    assert client.put("/admin/affiliate/settings", headers=admin, json={"percent": 7, "windowDays": 10, "linksPerDay": 20}).status_code == 202      # affiliate commission: always a second person
     assert TARGETS - set(asked) == set()
 
 

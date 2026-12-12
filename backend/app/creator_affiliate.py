@@ -164,4 +164,5 @@ def pause(code: str, b: PauseIn, a: M.User = Depends(perm("finance")), db: Sessi
 def _register():
     from . import makerchecker as MC
     MC.register("affiliate.settings")(lambda db, p, ap: put_settings(CfgIn(**p), ap, db))
+    MC.LOOK["affiliate.settings"] = "Affiliate settings: are the commission percent, the window in days and the links a day the ones asked for?"
 _register()
