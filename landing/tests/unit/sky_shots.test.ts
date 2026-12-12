@@ -10,7 +10,7 @@ describe('skyShot', () => {
     expect(skyShot('/screens/drift.jpg', true)).toBe('/screens/skyline/drift.jpg');
   });
   it('keeps a picture with no Skyline version, and anything outside /screens', () => {
-    expect(skyShot('/screens/new-loop.jpg', true)).toBe('/screens/new-loop.jpg');
+    expect(skyShot('/screens/vibemoji.jpg', true)).toBe('/screens/vibemoji.jpg');
     expect(skyShot('/brands/nexa-ride.png', true)).toBe('/brands/nexa-ride.png');
   });
 });
