@@ -37,7 +37,7 @@ export function PublishPreview({ navigation, route }: any) {
   const why = rulesOn ? refusal(d.kind, photos, videos) : null;
   return (
     <Screen>
-      <Header title={$t('app.screens.PublishPreview.title', 'Preview')} sub={$t('app.screens.PublishPreview.sub', 'How it will look in each place')} />
+      <Header title={$t('app.screens.PublishPreview.title', 'Preview')} sub={$t('app.screens.PublishPreview.sub', 'What each place allows')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
         {DESTS.map(x => <Chip key={x.key} label={x.label} active={x.key === dest} onPress={() => setDest(x.key)} />)}
       </View>
