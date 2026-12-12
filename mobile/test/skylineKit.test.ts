@@ -20,3 +20,7 @@ test('Skyline sets the preview text scale on T.* at start-up', async () => {
   assert.equal(T.h2.fontSize, 22); assert.equal(T.h2.lineHeight, 32); assert.equal(T.h1.color, 'x'); assert.equal(T.small.fontSize, 13); assert.equal(T.small.fontWeight, '500'); assert.equal(T.tiny.letterSpacing, 0);
   assert.match(readFileSync(new URL('../index.ts', import.meta.url), 'utf8'), /skylineType\(T, SKY_TYPE as any\); \}/);
 });
+test('glass ground on the web: gradients only in background-image, the base as background-color', () => {
+  const g = readFileSync(new URL('../src/components/SkyGlassGround.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(g, /\+ `, \$\{base\}`/); assert.match(g, /backgroundColor: base, backgroundImage: bg/);
+});
