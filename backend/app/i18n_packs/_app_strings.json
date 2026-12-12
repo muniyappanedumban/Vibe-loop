@@ -4359,6 +4359,8 @@
   "app.screens.SignIn.send_a_new_request": "Send a new request",
   "app.screens.SignIn.sent_to": "Sent to",
   "app.screens.SignIn.server": "Server:",
+  "app.screens.SignIn.create_account": "Create account",
+  "app.screens.SignIn.sign_in": "Sign in",
   "app.screens.SignIn.sign_in_with_a_password": "Sign in with a password",
   "app.screens.SignIn.start_over": "Start over",
   "app.screens.SignIn.test_connection": "Test connection",
