@@ -41,7 +41,7 @@ export function KycDesk() {
                     <button className="btn sm ghost" disabled={busy === r.creatorId || (notes[r.creatorId] ?? '').trim().length < 3} onClick={() => decide(r, 'rejected')}>Reject</button>
                   </div>) : <span className="small muted">by staff · {when(r.reviewedAt)}</span>}</td>
               </tr>))}</tbody></table>)}
-        <p className="muted small">PAN, account numbers and UPI ids are stored encrypted and only ever shown masked. Every decision is in the Paper Trail.</p>
+        <p className="muted small">PAN, account numbers and UPI ids are stored encrypted and only ever shown masked. Every decision is in Change history.</p>
       </Card>
     </div>
   );

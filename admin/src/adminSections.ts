@@ -1,7 +1,6 @@
-/* Owner decision 34 (12 Dec): the numbered admin sidebar. Source of truth: PAGES in App.tsx stays the one list of pages;
-   this file only says which numbered section each page sits in, so no page is duplicated. Shown only when the server
-   switch adminNav20 is true (OFF by default); otherwise the six V2 groups or the classic groups apply.
-   admin/test/adminSections.test.ts fails if a page in PAGES has no section here. */
+/* Owner decision 34 (12 Dec) and the approved redesign: the numbered admin sidebar. PAGES in App.tsx stays the one list of pages;
+   this file only says which numbered section and which sub-section each page sits in, so no page is listed twice.
+   Server switch adminNav20 (ON, owner 12 Dec). admin/test/adminSections.test.ts fails if a page has no place here or two places. */
 export const SECTIONS = [
   '01 Dashboard', '02 Platform and modules', '03 User app', '04 Website', '05 Landing page',
   '06 Learn Route', '07 Ads Manager', '08 Shared services', '09 Users and roles', '10 Locations',
@@ -10,29 +9,48 @@ export const SECTIONS = [
 ] as const;
 export type Section = typeof SECTIONS[number];
 
-const S = (n: number) => SECTIONS[n - 1];
-const put = (n: number, keys: string) => Object.fromEntries(keys.split(' ').map(k => [k, S(n)]));
-
-export const SECTION_OF: Record<string, Section> = {
-  ...put(1, 'dashboard search approvals settingsapprovals controltower statusnotices'),
-  ...put(2, 'flags switches switchdesk schedules catalog10k features settingsregistry settingshealth systemcheck emergency explog earlyaccess'),
-  ...put(3, 'userapp navigation blueprint appearance themes screens sections limits preview motion festivals discovery feedsearch chat channels moods matchvibes moments obart connect connections campus wordcards glowtools'),
-  ...put(4, 'websites pages blog publicwebsite'),
-  ...put(5, 'appfamily'),
-  ...put(6, 'learnroute assessq internships competitions'),
-  ...put(7, 'adsdesk adspricing campaigns reach promocentre promolinks sparkboost boosts mktplans compare onetap'),
-  ...put(8, 'push announcements location travel uploads sounds gifs presets smartfilters filtermanager stickerpacks stickers emoji vibemarks hooks badges studioadmin gamesdesk gamerewards render callsdesk calls realtime'),
-  ...put(9, 'users roles staffaccess accessdesk accounttools identity kyc otp trustdesk professioncerts appeals'),
-  ...put(10, 'geo zones countries languages i18n trends'),
-  ...put(11, 'shopdelivery finance money paymethods plans subsdesk slabs commission monetization payouts refunds disputes recon cashflow txmon taxdesk earn revenue coupons promos workpricing stash plugs extras addondesk creators'),
-  ...put(12, 'allkeys aimodels rjiai pinning e2ee'),
-  ...put(13, 'audit privacy privacyctl retention breaches lawful compliance childsafety safetydesk safetytools'),
-  ...put(14, 'health costs incidents settings'),
-  ...put(15, 'moderation postdesk scan abuse safetyrules wordrules noticewords themesmod copyright rights uploadrights reviews hooddesk'),
-  ...put(16, 'analytics bi pulse'),
-  ...put(17, 'workdesk leads openwork ideas appfeedback speakup supportdesk'),
-  ...put(18, ''),
-  ...put(19, 'helpcentre grievance legaldesk companylegal learn'),
+/** section number → [sub-section, page keys in order]. A page key appears once in the whole tree. */
+export const TREE: Record<number, [string, string][]> = {
+  1: [['Overview', 'dashboard search statusnotices'], ['Waiting for approval', 'approvals settingsapprovals']],
+  2: [['Emergency', 'flags emergency'], ['Switches', 'switches switchdesk schedules'],
+      ['Features and settings', 'catalog10k features settingsregistry settingshealth systemcheck']],
+  3: [['App settings', 'userapp limits navigation blueprint screens sections preview'], ['Look and motion', 'appearance motion festivals obart'],
+      ['Glow', 'discovery feedsearch moments matchvibes connect connections campus wordcards glowtools'], ['Hush', 'chat channels moods']],
+  4: [['Website', 'websites publicwebsite pages blog']],
+  5: [['Landing page', 'appfamily']],
+  6: [['Learn Route', 'learnroute assessq internships competitions']],
+  7: [['Ads and review', 'adsdesk promocentre campaigns'], ['Reach and promotion', 'reach controltower sparkboost boosts promolinks onetap mktplans']],
+  8: [['Messages to people', 'push announcements'], ['Media and uploads', 'uploads sounds gifs render'],
+      ['Filters, stickers and emoji', 'presets smartfilters filtermanager stickerpacks stickers emoji vibemarks hooks badges'],
+      ['Studio and games', 'studioadmin gamesdesk gamerewards'], ['Calls and live', 'callsdesk calls realtime']],
+  9: [['People', 'users accounttools identity kyc otp'], ['Roles and access', 'roles staffaccess accessdesk'], ['Trust', 'trustdesk professioncerts appeals']],
+  10: [['Map and places', 'location travel geo'], ['Zones and countries', 'zones countries'], ['Languages', 'languages i18n'], ['Trends by region', 'trends']],
+  11: [['Pricing', 'adspricing workpricing compare coupons commission slabs'], ['Plans and subscriptions', 'plans subsdesk monetization'],
+       ['Payments', 'paymethods money finance cashflow txmon recon'], ['Payouts, refunds and disputes', 'payouts refunds disputes'],
+       ['Tax and books', 'taxdesk earn revenue'], ['Store and creators', 'stash plugs shopdelivery promos creators']],
+  12: [['RJI AI', 'rjiai aimodels'], ['Keys and security links', 'allkeys pinning e2ee']],
+  13: [['Records and privacy', 'audit privacy privacyctl retention breaches'], ['Law and compliance', 'lawful compliance'], ['Safety', 'childsafety safetydesk safetytools']],
+  14: [['System', 'health costs incidents']],
+  15: [['Review queues', 'moderation postdesk scan abuse reviews hooddesk'], ['Rules and words', 'safetyrules wordrules noticewords themesmod'],
+       ['Copyright and rights', 'copyright rights uploadrights']],
+  16: [['Reports', 'analytics bi pulse']],
+  17: [['Work and support', 'workdesk openwork supportdesk speakup'], ['Leads and feedback', 'leads ideas appfeedback']],
+  18: [['Extras and add-ons', 'extras addondesk'], ['Experiments', 'earlyaccess explog']],
+  19: [['Help', 'helpcentre learn'], ['Legal', 'grievance legaldesk companylegal']],
+  20: [['General', 'settings']],
 };
 
+export const SECTION_OF: Record<string, Section> = {};
+export const SUB_OF: Record<string, string> = {};
+const ORDER: Record<string, number> = {}; let seq = 0;
+for (const [n, subs] of Object.entries(TREE)) for (const [sub, keys] of subs) for (const k of keys.split(' ').filter(Boolean)) {
+  if (SECTION_OF[k]) throw new Error(`admin page "${k}" is in two sections`);
+  SECTION_OF[k] = SECTIONS[Number(n) - 1]; SUB_OF[k] = sub; ORDER[k] = seq++;
+}
+
 export const sectionOf = (k: string): Section | 'Other' => SECTION_OF[k] ?? 'Other';
+export const subOf = (k: string): string => SUB_OF[k] ?? '';
+/** The sub-sections of a section, in order (for the sidebar). */
+export const subsOf = (s: string): string[] => { const i = (SECTIONS as readonly string[]).indexOf(s); return i < 0 ? [] : TREE[i + 1].map(x => x[0]); };
+/** Pages in the order the tree lists them (the sidebar shows them in this order inside a sub-section). */
+export const byTreeOrder = (a: string, b: string): number => (ORDER[a] ?? 1e9) - (ORDER[b] ?? 1e9);

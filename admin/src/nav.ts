@@ -357,7 +357,7 @@ export const HELP: Record<string, string> = {  // one page per line
   bi: 'Business intelligence reports.',
   pulse: 'Vibe Pulse health score.',
   audit: 'Every staff action with who, when and why.',
-  settings: 'Reason codes staff choose from in the Mod Queue.',
+  settings: 'Reason codes staff choose from in Reports to review.',
   learn: 'Admin Academy: this guide.',
   search: 'Search across all admin data.',
   gifs: 'Review GIFs people offer to the shared pack. Nothing appears for others until it is approved here.',

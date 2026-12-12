@@ -127,7 +127,7 @@ import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
-import { SECTIONS as NAV20, sectionOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, OFF by default)   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, OFF by default)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
@@ -161,18 +161,18 @@ import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm vie
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
   ['dashboard', 'Main dashboard'],
-  ['users', 'Members'],
-  ['moderation', 'Mod Queue'],
+  ['users', 'People'],
+  ['moderation', 'Reports to review'],
   ['connections', 'Friends & Connections'],
-  ['payouts', 'Cashouts'],
-  ['health', 'Vitals'],
+  ['payouts', 'Payouts'],
+  ['health', 'System health'],
   ['costs', 'What VibeLoop costs'],
   ['flags', 'Emergency stops'],
   ['pinning', 'Certificate pinning'],
-  ['audit', 'Paper Trail'],
+  ['audit', 'Change history'],
   ['privacy', 'Privacy Desk'],
   ['retention', 'Retention'],
-  ['abuse', 'Spam Shield'],
+  ['abuse', 'Spam control'],
   ['appeals', 'Appeals'],
   ['scan', 'Scan Queue'],
   ['incidents', 'Incidents'],
@@ -181,9 +181,9 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['ideas', 'Ideas'],
   ['legaldesk', 'Business name & documents'],
   ['companylegal', 'Company & legal details'],
-  ['revenue', 'Revenue Pulse'],
-  ['analytics', 'Pulse Analytics'],
-  ['bi', 'Business Intel'],
+  ['revenue', 'Revenue'],
+  ['analytics', 'Analytics'],
+  ['bi', 'Business reports'],
   ['trends', 'Regional Trends'],
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
@@ -196,18 +196,18 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['connect', 'Vibe Connect'],
   ['statusnotices', 'Status Page'],
   ['appfeedback', 'App Feedback'],
-  ['location', 'Maps & Location'],
-  ['travel', 'Places & Travel'],
-  ['announcements', 'Megaphone'],
+  ['location', 'Map and location'],
+  ['travel', 'Places and travel'],
+  ['announcements', 'Announcements'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Role Matrix'],
   ['staffaccess', 'Staff Access Limits'],
-  ['navigation', 'Nav Builder'],
+  ['navigation', 'App navigation'],
   ['blueprint', 'Blueprint'],
   ['appearance', 'Appearance'],
   ['presets', 'Filter Presets'],
-  ['catalog10k', 'Feature Catalogue (10k)'],
-  ['userapp', 'User App Settings'],
+  ['catalog10k', 'Feature catalogue'],
+  ['userapp', 'App settings for people'],
   ['switches', 'All Switches'],
   ['schedules', 'Scheduled Switches'],
   ['discovery', 'Glow Discovery Limits'],
@@ -240,7 +240,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['personbilling', "One person's billing"],
   ['settingshealth', 'Settings health'],
   ['studioadmin', 'Studio Tools'],
-  ['controltower', 'VibeReach ControlTower'],
+  ['controltower', 'Reach control'],
   ['postdesk', 'Post desk'],
   ['settingsregistry', 'Settings registry'],
   ['onetap', 'OneTap Orders'],
@@ -255,18 +255,18 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['privacyctl', 'Privacy Controls'],
   ['sections', 'Screen Sections'],
   ['screens', 'Screen Switches'],
-  ['limits', 'Feature Dials'],
+  ['limits', 'Limits and layers'],
   ['zones', 'Zones'],
   ['websites', 'Websites'],
   ['compare', 'Price Comparison'],
   ['mktplans', 'Marketing Plans'],
   ['geo', 'India Locations'],
-  ['slabs', 'Tiers'],
-  ['languages', 'Lingo'],
+  ['slabs', 'Creator tiers'],
+  ['languages', 'Languages'],
   ['i18n', 'Translations'],
   ['preview', 'Preview Room'],
-  ['otp', 'Login Watch'],
-  ['identity', 'ID Desk'],
+  ['otp', 'Sign-in codes log'],
+  ['identity', 'Identity checks'],
   ['chat', 'Hush & Hoods'],
   ['channels', 'Channels'],
   ['realtime', 'Realtime Monitor'],
@@ -290,13 +290,13 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['settingsapprovals', 'Settings Approvals'],
-  ['txmon', 'Tx Monitor'],
+  ['txmon', 'Payment monitor'],
   ['taxdesk', 'GST & invoices'],
   ['kyc', 'KYC Desk'],
   ['cashflow', 'Cashflow'],
   ['refunds', 'Refund Desk'],
   ['disputes', 'Disputes'],
-  ['recon', 'Reconcile'],
+  ['recon', 'Match payments'],
   ['earn', 'Earn & Books'],
   ['money', 'Money switches'],
   ['paymethods', 'Payment Methods'],
@@ -321,7 +321,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['speakup', 'Speak Up Desk'],
   ['grievance', 'Grievance Desk'],
   ['helpcentre', 'Help Centre'],
-  ['supportdesk', 'Vibe Desk'],
+  ['supportdesk', 'Support desk'],
   ['compliance', 'Compliance'],
   ['pulse', 'Vibe Pulse'],
   ['creators', 'Creator Desk'],
@@ -330,11 +330,11 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['rights', 'Rights Registry'],
   ['uploadrights', 'Upload Rights'],
   ['stickers', 'Sticker Watch'],
-  ['settings', 'Cockpit'],
+  ['settings', 'General settings'],
   ['emoji', 'VibeMoji Vault'],
   ['features', 'Trendcheck'],
   ['search', 'Search'],
-  ['learn', 'Admin Academy'],
+  ['learn', 'Admin help'],
 ] as const;
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
@@ -964,7 +964,7 @@ function ScanQueue() {
       <Card title={`Hash blocklist${hl.data ? ` · ${hl.data.length}` : ''}`}>
         <div className="row"><input placeholder="SHA-256 (64 hex)" value={hash} onChange={e => setHash(e.target.value.trim())} className="mono" /><input placeholder="Label" value={label} onChange={e => setLabel(e.target.value)} />
           <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) tell(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
-        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={async () => { const why = (await ask('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in the Paper Trail)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
+        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={async () => { const why = (await ask('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in Change history)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
       </Card>
     </div>
   </>;
@@ -1129,7 +1129,7 @@ function Roles() {
 
 /* ---------- settings ---------- */
 /* R151: only what something reads. The other sections (their views stay below) saved values that nothing on the server ever asked for. */
-const SET_SECTIONS: [SettingsSection, string, string][] = [['moderation', 'Moderation', 'Reason codes staff choose from in the Mod Queue'],
+const SET_SECTIONS: [SettingsSection, string, string][] = [['moderation', 'Moderation', 'Reason codes staff choose from in Reports to review'],
 ];
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <div className="frow"><div className="grow"><b>{label}</b>{hint && <small>{hint}</small>}</div><div className="fctl">{children}</div></div>;
@@ -2703,7 +2703,7 @@ function FinancePage() {
           {d.settlements.staleDays != null && d.settlements.staleDays > 7 && <p className="note">Last ledger check was {d.settlements.staleDays} days ago — run one in Reconcile.</p>}
         </Card>
       </div>
-      <Card title="Creator liabilities" extra={<a className="btn sm ghost" href="#/payouts">Cashouts →</a>}>
+      <Card title="Creator liabilities" extra={<a className="btn sm ghost" href="#/payouts">Payouts →</a>}>
         {d.liabilities.overpaidCreators > 0 && <div className="banner bad">{d.liabilities.overpaidCreators} creator(s) have been paid more than they earned from live orders — review before approving more payouts.</div>}
         {d.liabilities.top.length ? <table><thead><tr><th>Creator</th><th className="num">Earned</th><th className="num">Paid out</th><th className="num">In review</th><th className="num">Owed</th></tr></thead><tbody>
           {d.liabilities.top.map(c => <tr key={c.creatorId}><td><b>{c.name || c.handle}</b><br /><small className="muted">{c.handle}</small></td><td className="num">{paise(c.earned)}</td><td className="num">{paise(c.paidOut)}</td><td className="num">{paise(c.pendingPayout)}</td>
@@ -2788,7 +2788,7 @@ function E2eePage() {
             <li>Each message is sealed with <b>NaCl box</b> (X25519 + XSalsa20-Poly1305) to the recipient’s device public key.</li>
             <li><b>No forward secrecy yet</b> — a leaked device private key could decrypt that device’s past messages. A ratchet (Signal-style) is not built.</li>
             <li>Keys live on devices; a new device without the old key can’t read old encrypted history.</li>
-            <li>Turn the whole thing off with <code>features.e2ee</code> in <a className="link" href="#/limits">Feature Dials</a>.</li>
+            <li>Turn the whole thing off with <code>features.e2ee</code> in <a className="link" href="#/limits">Limits and layers</a>.</li>
           </ul></Card>
       </div>
       {d.note && <p className="note">{d.note}</p>}
@@ -2852,11 +2852,11 @@ GUIDES.push(
     <>Calls work on STUN alone for most networks; strict NATs (offices, some mobile carriers) need a TURN relay.</>,
     <>Install <b>coturn</b> on a server with a public IP. In <code>turnserver.conf</code> set <code>use-auth-secret</code>, <code>static-auth-secret=&lt;long random string&gt;</code>, <code>realm=yourdomain</code>, and open UDP/TCP 3478 (+ 5349 for TLS) and the relay port range.</>,
     <>In Plugs → TURN paste URLs like <code>turn:turn.yourdomain:3478, turns:turn.yourdomain:5349</code> and the same value as <b>Shared secret</b>. Save, then Test connection.</>,
-    <>Apps get short-lived credentials (1 h) from <code>/rtc/ice</code>; the secret never leaves the server. Make sure <code>features.calls</code> is on in Feature Dials, then watch Call Log.</>] },
+    <>Apps get short-lived credentials (1 h) from <code>/rtc/ice</code>; the secret never leaves the server. Make sure <code>features.calls</code> is on in Limits and layers, then watch Call Log.</>] },
   { t: 'Set up push notifications', icon: 'push', href: '#/push', link: 'Open Push Center', steps: [
     <>The app registers an <b>Expo push token</b> after the member allows notifications; tokens show in Push Center by platform.</>,
     <>No key is needed for Expo by default. If you turned on Enhanced Push Security in your Expo project, create an access token and paste it in Plugs → Expo push.</>,
-    <>Keep <code>features.push</code> on in Feature Dials. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
+    <>Keep <code>features.push</code> on in Limits and layers. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
     <>In Push Center enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
 /** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
@@ -2875,7 +2875,7 @@ function SideNav({ pages, slug, badge, v2 = false, n20 = false }: { pages: (read
     {(n20 ? [...NAV20, 'Other' as const] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? sectionOf(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); if (!items.length) return null;
       if (!n20) return <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment>;
       const isOpen = !!ql || open === g;   // numbered sidebar: one section open at a time; a search opens every section with a match
-      return <Fragment key={g}><h6 className="navh navsec"><button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : g)}><span>{g}</span><em>{items.length}</em></button></h6>{isOpen ? items.map(link) : null}</Fragment>; })}
+      return <Fragment key={g}><h6 className="navh navsec"><button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : g)}><span>{g}</span><em>{items.length}</em></button></h6>{isOpen ? subsOf(g).map(sb => { const its = items.filter(([k]) => subOf(k) === sb).sort((a, b) => byTreeOrder(a[0], b[0])); return its.length ? <Fragment key={sb}><div className="navsub">{sb}</div>{its.map(link)}</Fragment> : null; }) : null}</Fragment>; })}
   </nav>;
 }
 
