@@ -4,6 +4,7 @@ import { picture } from '../lib/picture';
 import React from 'react';
 import { Dimensions, View, Text, StyleSheet, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { noGreen } from '../theme/skylineTheme';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { VibeMoji } from './VibeMoji';
 import { SlowZoom } from './SlowZoom';
@@ -72,7 +73,7 @@ function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: stri
     case 'cool': return <LinearGradient pointerEvents="none" colors={['rgba(40,120,255,0.30)', 'rgba(20,200,220,0.12)']} style={StyleSheet.absoluteFill} />;
     case 'noir': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(20,20,24,0.48)' }]} />;
     case 'vintage': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(160,110,50,0.30)', borderWidth: 10, borderColor: 'rgba(250,240,220,0.75)' }]} />;
-    case 'neon': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 4, borderColor: '#2FB67C', borderRadius: 4, shadowColor: '#2FB67C', shadowOpacity: 0.9, shadowRadius: 14 }]} />;
+    case 'neon': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 4, borderColor: noGreen('#2FB67C'), borderRadius: 4, shadowColor: noGreen('#2FB67C'), shadowOpacity: 0.9, shadowRadius: 14 }]} />;
     case 'festival': return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 100 150" preserveAspectRatio="none">

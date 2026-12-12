@@ -25,6 +25,8 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag, Segmented } from '../components/UI';
 import { nextMode, MODES } from '../lib/makeSwipe';
 import { useLexLabel } from '../lib/lexicon';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSkyline } from '../theme/skylineHooks';
 import { Icon } from '../components/Icon';
 import { offeredFor } from '../lib/lensFx';
 import { readPreset, startSpeed, type Taken } from '../lib/editorPreset';
@@ -138,6 +140,7 @@ export function NewPost({ navigation, route }: any) {
   const swipeOn = useConfig(c => (c.cfg.features as any).makeSwipe === true);   // owner 13 Dec: swipe between Drop, Thought and Blink; quieter header (OFF = today)
   const narrow = useWindowDimensions().width < 400 || swipeOn;   // R187: header actions icon-only on small phones (and always with the swipe layout)
   const modeRef = React.useRef(mode); modeRef.current = mode;
+  const skyG = useSkyline('glow'); const skyGrad = swipeOn ? skyG : null;   // vl2 13 Dec: the default Thought ground is the Skyline accent gradient
   useEffect(() => { if (swipeOn) navigation.setOptions?.({ gestureEnabled: false, fullScreenGestureEnabled: false }); }, [swipeOn]);   // vl9 sim 13 Dec: the stack's back swipe beat the right swipe and closed Make; the back button still closes it
   const lxDrop = useLexLabel($t('app.screens.Studio.drop', 'Drop')), lxThought = useLexLabel($t('app.screens.Studio.thought', 'Thought')), lxBlink = useLexLabel($t('app.screens.Studio.blink', 'Blink')), lxTints = useLexLabel('Tints');   // plain names under Skyline (Blink → Today, Tints → Looks)
   const swipe = React.useMemo(() => PanResponder.create({   // a clear sideways swipe on the canvas moves to the next / previous kind; taps and vertical scrolls pass through
@@ -373,7 +376,7 @@ export function NewPost({ navigation, route }: any) {
 
         <View style={swipeOn ? { marginTop: S.sm, marginHorizontal: -(S.lg + 4) } : { marginTop: S.lg }} {...(swipeOn ? swipe.panHandlers : {})}>
           {mode === 'thought' ? (
-            <View><Mo motionKey="glow.r72_create_make_aspect_ratio_morph" trigger={tAspect}><View style={[s.thought, { backgroundColor: bg }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}><Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View></Mo>
+            <View><Mo motionKey="glow.r72_create_make_aspect_ratio_morph" trigger={tAspect}><View style={[s.thought, { backgroundColor: bg, overflow: 'hidden' }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}>{skyGrad && bg === BGS[0] ? <LinearGradient colors={[skyGrad.c.accent, skyGrad.c.accent2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}<Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View></Mo>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
           ) : (
             local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 380} />{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</View> :
@@ -501,7 +504,7 @@ export function NewPost({ navigation, route }: any) {
           {textOk ? <LayerEditor color={styleColor || undefined} list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
           {drawOk ? <><Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Studio.drawing", "DRAWING")}</Text><DrawPad strokes={drawing} onChange={setDrawing} /></> : null}
         </>) : (
-          <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>{BGS.map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, swipeOn && { borderWidth: 1, borderColor: C.line }, bg === b && { borderColor: swipeOn ? C.violet : C.lime, borderWidth: 3 }]} />)}</View>
+          <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>{(swipeOn ? BGS.map(x => x === '#14B88D' ? '#38BDF8' : x) : BGS).map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, swipeOn && { borderWidth: 1, borderColor: C.line }, bg === b && { borderColor: swipeOn ? C.violet : C.lime, borderWidth: 3 }]} />)}</View>
         )}
 
         <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><MojiKeyboard f={mf} /></View>
