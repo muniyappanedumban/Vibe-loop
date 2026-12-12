@@ -11,7 +11,8 @@ import { C, S, T } from '../theme/tokens';
 
 export const shareMessage = (name: string, link: string) => `${name} on VibeLoop: ${link}`;
 
-export function ShareProfileCard({ name, handle, onDone }: { name: string; handle: string; onDone?: (msg: string) => void }) {
+/** onForward: sends your own @ID into a Hush chat (ShareToChat, type 'profile'); the button shows only where the caller can open that screen. */
+export function ShareProfileCard({ name, handle, onDone, onForward }: { name: string; handle: string; onDone?: (msg: string) => void; onForward?: () => void }) {
   const link = profileLink(handle);
   return (
     <Card style={{ alignItems: 'center', gap: S.sm, marginTop: S.md }}>
@@ -23,6 +24,7 @@ export function ShareProfileCard({ name, handle, onDone }: { name: string; handl
         <Btn small icon="send" title={$t("app.components.ShareProfileCard.share", "Share")} onPress={() => Share.share({ message: shareMessage(name, link) }).catch(() => {})} />
         <Btn small kind="ghost" icon="copy" title={$t("app.components.ShareProfileCard.copy_link", "Copy link")} onPress={() => Clipboard.setStringAsync(link).then(() => onDone?.($t("app.components.ShareProfileCard.link_copied", "Link copied"))).catch(() => {})} />
       </View>
+      {onForward ? <Btn small kind="ghost" icon="send" title={$t("app.components.ShareProfileCard.forward", "Forward in Hush")} onPress={onForward} /> : null}
     </Card>
   );
 }

@@ -123,7 +123,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
           {step === 'email' ? <TextInput value={email} onChangeText={setEmail} {...fp} autoCapitalize="none" keyboardType="email-address" autoComplete="email" maxLength={200} placeholder="you@example.com" accessibilityLabel={$t('app.screens.PhoneFirst.t_email', 'Your email')} onSubmitEditing={afterEmail} style={field} /> : null}
           {step === 'id' ? <HandlePicker value={handle} onChange={setHandle} onState={setAvail} look={look} autoFocus /> : null}
           {step === 'emailCode' ? boxes(emailCode, onEmailCode) : null}
-          {step === 'done' && me.current ? <ShareProfileCard name={me.current.name} handle={me.current.handle} onDone={m => show(m)} /> : null}
+          {step === 'done' && me.current ? <ShareProfileCard name={me.current.name} handle={me.current.handle} onForward={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ShareToChat', params: { type: 'profile', id: me.current!.handle, title: me.current!.name } }] })} onDone={m => show(m)} /> : null}
         </View></Fx>
         <Pressable onPress={go} disabled={busy || !ready} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onHoverIn={() => setHover('cta')} onHoverOut={() => setHover(null)} accessibilityRole="button" accessibilityState={{ disabled: busy || !ready }}
           style={{ marginTop: S.sm, opacity: busy || !ready ? 0.55 : 1, transform: [{ scale: press && down ? 0.97 : hover === 'cta' && ready ? 1.02 : 1 }] }}>

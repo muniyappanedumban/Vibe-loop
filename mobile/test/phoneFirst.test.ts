@@ -40,3 +40,8 @@ test('only what the server allows can be typed as an @ID', async () => {
 test('the allowed characters are the server\'s (a-z 0-9 . _, 3 to 20)', () => {
   assert.ok(src('components/HandlePicker.tsx').includes('/^[a-z0-9._]{3,20}$/'));
 });
+
+test('your own @ID can be forwarded into a Hush chat from the card', () => {
+  const card = readFileSync('src/components/ShareProfileCard.tsx', 'utf8'); const pf = readFileSync('src/screens/PhoneFirst.tsx', 'utf8');
+  assert.match(card, /onForward \? <Btn/); assert.match(pf, /name: 'ShareToChat', params: \{ type: 'profile'/);
+});

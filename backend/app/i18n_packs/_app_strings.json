@@ -7697,5 +7697,6 @@
   "app.components.AddEmailCard.title": "Add your email",
   "app.components.AddEmailCard.why": "Your account has only a mobile number. An email gives you a second way back in if you change your number.",
   "app.components.AddEmailCard.add": "Add email",
-  "app.components.AddEmailCard.later": "Later"
+  "app.components.AddEmailCard.later": "Later",
+  "app.components.ShareProfileCard.forward": "Forward in Hush"
 }
