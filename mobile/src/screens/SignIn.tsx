@@ -11,6 +11,7 @@ import { Fx, useMotion } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
 import NewSignIn from './NewSignIn';
+import PhoneFirst from './PhoneFirst';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, StyleSheet, Pressable, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -317,5 +318,9 @@ export default function SignIn(props: any) {
   const on = useConfig(c => (c.cfg.features as any)?.newAuthUI === true);   // the flow stays under newAuthUI; Skyline only changes its look
   // adding a second account (route.params.add) stays on the legacy screen: the new screen signs in as a plain sign-in and would replace the session
   // adding an account, or opening sign-up (tab 'up'), stays on the full legacy screen; the new screen only signs in
+  // Owner, 12 Dec (features.phoneFirstSignup, OFF): sign-in and sign-up both open on the mobile number. Adding a second account, a hand-over from another step
+  // and "Use email, @ID or a passkey instead" (params.other) stay on the screens below.
+  const pf = useConfig(c => (c.cfg.features as any)?.phoneFirstSignup === true); const prm = props.route?.params;
+  if (pf && !prm?.add && !prm?.other && !prm?.handoff) return <PhoneFirst navigation={props.navigation} />;
   return on && !props.route?.params?.add && props.route?.params?.tab !== 'up' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
 }

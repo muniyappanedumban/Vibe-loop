@@ -167,6 +167,8 @@ for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): ME
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
 # Main app login and account redesign (owner order, 7 Dec): the new screens ship behind this switch, OFF, so nothing changes for users.
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
+# Owner, 12 Dec: sign-in and sign-up open on the mobile number; the SMS code, date of birth and name follow, the @ID is chosen last (auth_otp /auth/phone/*). OFF until the owner has seen it on a phone.
+BASE["features"].setdefault("phoneFirstSignup", False); META.setdefault("phoneFirstSignup", ("core", "vibeloop2", "normal", []))
 # Roadmap M52 recent files: my documents across chats, newest first. OFF until approved.
 BASE["features"].setdefault("recentFiles", False); META.setdefault("recentFiles", ("hush", "vibeloop7", "normal", []))
 # Roadmap M52 share permission: a sender can ask that a file they send isn't forwarded. OFF until approved.

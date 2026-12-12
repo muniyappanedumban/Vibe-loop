@@ -1,4 +1,5 @@
 import { useShown } from '../vault';
+import { HandlePicker, HandleState } from '../../components/HandlePicker';
 import { useMyBusiness } from '../../screens/BusinessPage';
 import { useStyles } from '../../theme/useStyles';
 import { SkylineProfileCard } from '../../components/SkylineProfileCard';
@@ -117,16 +118,14 @@ export function ChatMe({ navigation }: any) {
 export function ChangeHandle({ navigation }: any) {
   const s = useStyles(make_s, 'chat.Me.s');
   const p = useChat(s => s.profile); const [h, setH] = useState(''); const { toast, show } = useCToast();
-  const [avail, setAvail] = useState<{ available: boolean; reason: string | null } | null>(null);  // EM-12-008 live check
-  useEffect(() => { setAvail(null); if (h.replace('@', '').length < 3) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(setAvail).catch(() => {}), 400); return () => clearTimeout(t); }, [h]);
-  const next = p?.handle_changed_at ? p.handle_changed_at + 30 * 86400_000 : 0;
+  const [avail, setAvail] = useState<HandleState>(null);   // EM-12-008 live check, with free suggestions and a random ID (HandlePicker)
+  const next = (p as any)?.nextHandleChangeAt ?? 0;   // the admin's wait between two changes (limits.handleChangeCooldownDays); 0 = any time
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.Me.new_id", "New @ID")} sub={`Current: ${p?.handle ?? ''}`} />
-      <CCard style={{ marginBottom: S.md }}><Text style={ct.small}>{$t("app.chat.screens.Me.your_id_is_your_public_username_not_your", "Your @ID is your public username, not your password. To stop impersonation and squatting you can change it once every 30 days, and your old @ID stays reserved for 30 days.")}{next > Date.now() ? ` Next change: ${date(next)}.` : ''}</Text></CCard>
-      <CInput label={$t("app.chat.screens.Me.new_id", "New @ID")} value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" placeholder="@new.id" />
-      {avail ? <Text style={[ct.small, { color: avail.available ? CC.aqua : CC.coral, marginBottom: S.sm }]} accessibilityLiveRegion="polite">{avail.available ? `${h.startsWith('@') ? h : '@' + h} is available` : avail.reason}</Text> : null}
-      <CBtn title={$t("app.chat.screens.Me.change_id", "Change @ID")} icon="key" onPress={() => chat.changeHandle(h).then(r => { useSession.setState(s => ({ accounts: s.accounts.map(a => (a.id === s.activeId ? { ...a, handle: r.handle ?? h } : a)) })); show('@ID changed'); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />
+      <CCard style={{ marginBottom: S.md }}><Text style={ct.small}>{$t("app.chat.screens.Me.your_id_any_time", "Your @ID is your public username, not your password. You can change it whenever the new one is free. Your old @ID stays reserved for 30 days so nobody can pretend to be you.")}{next > Date.now() ? ` Next change: ${date(next)}.` : ''}</Text></CCard>
+      <View style={{ marginBottom: S.md }}><HandlePicker value={h} onChange={setH} onState={setAvail} look={{ ink: CC.ink, inkSoft: CC.inkSoft, line: CC.line, surface2: CC.surface, accent: CC.aqua, danger: CC.coral }} /></View>
+      <CBtn title={$t("app.chat.screens.Me.change_id", "Change @ID")} icon="key" disabled={!avail?.available || next > Date.now()} onPress={() => chat.changeHandle(h).then(r => { useSession.setState(s => ({ accounts: s.accounts.map(a => (a.id === s.activeId ? { ...a, handle: r.handle ?? h } : a)) })); show('@ID changed'); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />
     </CScreen>{toast}</View>
   );
 }

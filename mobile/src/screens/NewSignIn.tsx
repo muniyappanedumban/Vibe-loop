@@ -10,7 +10,7 @@ import { design } from '../theme/designs';
 import { Ev } from '../lib/motionEvent';
 import { Screen, Btn, useToast } from '../components/UI';
 import { requestOtp, verifyOtp } from '../lib/sync';
-import { call } from '../lib/api';
+import { goHomeAfterLogin } from '../lib/afterLogin';
 import { t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
 import SkySignIn from './SkySignIn';
@@ -35,11 +35,7 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
       // R190: several accounts on the number, or a second step: continue in the full sign-in at that step (no second code)
       if (r.phoneTicket || r.mfaTicket) { navigation.replace('SignIn', { handoff: { ident, phoneTicket: r.phoneTicket, mfaTicket: r.mfaTicket, pin: r.method === 'pin' } }); return; }
       // same routing as SignIn.goHome: a deleted-in-grace account gets the keep-my-account screen; a number to confirm gets AddPhone
-      const del = await call<any>('GET', '/me/deletion').catch(() => null);
-      const home = { name: 'Main' };
-      const phoneAsk = r?.needsPhone && !del?.scheduled ? [{ name: 'AddPhone', params: { fromLogin: true, required: !!r.requirePhone } }] : [];
-      const routes = del?.scheduled ? [home, { name: 'DeleteAccount' }] : [home, ...phoneAsk];
-      navigation.reset({ index: routes.length - 1, routes });
+      await goHomeAfterLogin(navigation, r);
     } catch (e: any) { show(e.message, 'err'); setCode(''); } finally { inFlight.current = false; setBusy(false); }
   };
   const onCode = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); };

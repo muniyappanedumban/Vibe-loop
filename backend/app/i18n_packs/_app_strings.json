@@ -7688,5 +7688,10 @@
   "app.chat.screens.Chats.see_the_chain": "See the chain",
   "app.chat.screens.Chats.chain_photo": "Chain photo",
   "app.chat.screens.Chats.no_photos_yet": "No photos yet. Be the first.",
-  "app.chat.screens.Chats.no_forward": "Don’t let others forward"
+  "app.chat.screens.Chats.no_forward": "Don’t let others forward",
+  "app.chat.screens.Me.your_id_any_time": "Your @ID is your public username, not your password. You can change it whenever the new one is free. Your old @ID stays reserved for 30 days so nobody can pretend to be you.",
+  "app.chat.screens.HushSettings.id_any_time": "Any time, if the new one is free",
+  "app.components.OwnEmail.add_title": "Add your email",
+  "app.components.OwnEmail.add_why": "Your account has only a mobile number. Add an email so you can get back in if you lose the number. We send one code to your phone and one to the email.",
+  "app.components.OwnEmail.add_label": "Email"
 }

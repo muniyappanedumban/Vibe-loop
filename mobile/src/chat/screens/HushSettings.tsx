@@ -96,7 +96,7 @@ export function HushSettings({ navigation }: any) {
       <CollapsibleSection hush screen="HushSettings" id="account" index={0} title={$t("app.chat.screens.HushSettings.account", "Account")} summary={3}>
       <Rise motionKey="hush.r72_hush_settings_section_rows_stagger" index={0}><CCard>
         <CRow icon="user" title={$t("app.chat.screens.HushSettings.hush_profile", "Hush profile")} sub={$t("app.chat.screens.HushSettings.name_hush_bio_hush_photo", "Name, Hush bio, Hush photo")} onPress={go('HushProfile')} />
-        <CRow icon="key" title={$t("app.chat.screens.HushSettings.change_id", "Change @ID")} sub={$t("app.chat.screens.HushSettings.once_every_30_days", "Once every 30 days")} onPress={go('ChangeHandle')} />
+        <CRow icon="key" title={$t("app.chat.screens.HushSettings.change_id", "Change @ID")} sub={$t("app.chat.screens.HushSettings.id_any_time", "Any time, if the new one is free")} onPress={go('ChangeHandle')} />
         <CRow icon="switch" title={$t("app.chat.screens.HushSettings.accounts", "Accounts")} sub={`Switch between up to 5 · ${sess.accounts.length} on this device`} onPress={go('Accounts')} />
       </CCard></Rise>
       </CollapsibleSection>

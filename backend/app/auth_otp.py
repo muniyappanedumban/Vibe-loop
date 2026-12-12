@@ -126,6 +126,7 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
     from .providers import msg91
     from .providers import smtp
     from . import connect
+    if channel == "email" and is_nomail(target): return      # an account made by its number alone: there is no address
     attempt = {}   # Vibe Connect: primary → fallback per capability, gated by each plug's policy (enabled, quotas, caps, emergency off)
     if channel == "email" and (scfg := smtp.config(db)): attempt["smtp"] = lambda: smtp.send_email_otp(scfg, to=target, name=name, code=code, **({"kind": kind} if kind else {}))
     cfg = get_config(db, "msg91")
@@ -311,4 +312,113 @@ def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_u
 def my_contact(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .signup_proof import says_proved
     from .v2common import mask_email
-    return {"email": mask_email(u.email), "emailVerified": says_proved(db, u), "phone": mask_phone(u.phone) if u.phone else None, "phoneVerified": bool(u.phone_verified)}
+    no = is_nomail(u.email)      # made by its number alone (access.emailRequiredAtSignup OFF): no address yet, the app asks to add one
+    return {"email": "" if no else mask_email(u.email), "emailVerified": says_proved(db, u), "phone": mask_phone(u.phone) if u.phone else None, "phoneVerified": bool(u.phone_verified),
+            **({"noEmail": True} if no else {})}
+
+
+# ---------- phone first (owner, 12 Dec): the number and its SMS code, then the details, the @ID last ----------
+# One door for sign-in and sign-up. A number that has an account gets its sign-in code and is signed in. A new number gets a code that proves the number only
+# (no account yet); proving it gives a ticket ("phoneProof") that /auth/register takes instead of sending a second SMS. Nothing of the sign-up engine is replaced.
+PRE, PROOF_NS, PROOF_TTL_MS = "pre_phone", "signup_phone", 30 * 60_000
+NOMAIL = "phone.vibeloop.invalid"      # an account made by its number alone (access.emailRequiredAtSignup OFF) has this in place of an address; nothing is ever mailed to it
+
+def nomail_address() -> str: return f"{secrets.token_hex(10)}@{NOMAIL}"
+def is_nomail(email: str | None) -> bool: return (email or "").lower().endswith("@" + NOMAIL)
+
+def phone_first_on(db: Session) -> None:
+    from .config_resolver import resolve
+    if not resolve(db, None)["features"].get("phoneFirstSignup"): raise HTTPException(404, "Not found")
+
+def _proof_key(t: str) -> str:
+    import hashlib; return hashlib.sha256(t.encode()).hexdigest()
+
+def take_proof(db: Session, req: Request, token: str, phone: str | None) -> bool:
+    """The ticket from /auth/phone/verify, once: for the number it was given for, on the phone that proved it, within 30 minutes. Deleted in the caller's transaction (a refused
+    sign-up, say a taken @ID, rolls back and leaves it)."""
+    from .signup_proof import device
+    bad = HTTPException(400, "Verify your mobile number again")
+    phone_first_on(db)
+    row = db.scalar(select(M.KV).where(M.KV.ns == PROOF_NS, M.KV.key == _proof_key(token or "")).with_for_update())
+    v = row.value if row and isinstance(row.value, dict) else None
+    if not v or not phone or v.get("phone") != phone or v.get("exp", 0) < M.now_ms() or v.get("d", "") != device(req): raise bad
+    db.delete(row); return True
+
+def finish_phone_only(db: Session, u: M.User, req: Request) -> dict:
+    """access.emailRequiredAtSignup OFF: the proved number alone finishes the sign-up. The account is what signup_proof.by_phone_only describes (no proved address; it is asked to add one
+    later). Age is asked as at every finish."""
+    from . import signup_proof as SP
+    from .v2common import user_json
+    from .routes_security import sign_in_or_challenge
+    SP.done(db, u, by_phone=True)      # the one place that finishes a sign-up; it asks the age and the switch again
+    audit(db, u.handle, "auth.register_verified", "phone")
+    return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(u)], "addEmail": True, **login_extras(db, u)}, proved=True)
+
+class PhoneFirstIn(BaseModel):
+    phone: str = Field(min_length=6, max_length=24); bot: dict | None = None; website: str | None = Field(default=None, max_length=200)
+
+@router.post("/auth/phone/start")
+def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_db)):
+    phone_first_on(db)
+    from . import routes_identity as RI
+    from .user_app import setting
+    from .v2common import kill_on
+    phone = normalize_phone(b.phone)
+    if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
+    if RI.resolve(db, phone): return RI.otp_request(RI.OtpReqIn(identifier=phone), req, db)      # it has an account: its sign-in code, as before
+    ip = client_ip(req)
+    from .botcheck import check as bot_check
+    bot_check(db, req, b.bot, b.website, None)
+    # Sign-ups shut, or the number is held by a sign-up that proved it this week: the same answer and no SMS, as for any number that can't be told about
+    open_ = not kill_on(db, "signups") and setting(db, "access.signupOpen") and free_phone_from_pending(db, phone, take=False)
+    if not open_: return issue(db, None, channel="sms", purpose=PRE, target=phone, identifier=phone, ip=ip)
+    from .routes_identity import otp_hash, OTP_TTL_MS
+    from .config import DEMO_OTP
+    try: enforce("register", f"tel:{phone}", ip=ip); enforce("otp_request", phone, ip=ip); enforce_daily("otp_send", phone); enforce_daily("otp_send_sms", ip=ip)
+    except HTTPException: RI.log_limited(db, phone, ip); raise
+    if (wait := _pre_wait(db, phone)) > 0: raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
+    sms_total(db)
+    for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == None, M.OtpRequest.identifier == phone, M.OtpRequest.purpose == PRE, M.OtpRequest.used_at == None)):  # noqa: E711
+        old.used_at = M.now_ms()
+    code = f"{secrets.randbelow(10**6):06d}"
+    r = M.OtpRequest(user_id=None, identifier=phone, ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel="sms", purpose=PRE, target=phone)
+    db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); db.commit()
+    deliver(db, "sms", phone, "", code)
+    out = {"sent": True, "channel": "sms", "to": mask_phone(phone), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCode"] = shown(db, None, code)
+    return out
+
+def _pre_wait(db: Session, phone: str) -> int:
+    from .routes_identity import OTP_TTL_MS
+    last = db.scalar(select(M.OtpRequest.expires_at).where(M.OtpRequest.user_id == None, M.OtpRequest.identifier == phone, M.OtpRequest.purpose == PRE,  # noqa: E711
+                                                           M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1))  # noqa: E711
+    return max(0, (last - OTP_TTL_MS + resend_sec(db) * 1000 - M.now_ms()) // 1000 + 1) if last else 0
+
+class PhoneFirstVerifyIn(BaseModel): phone: str = Field(min_length=6, max_length=24); code: str = Field(min_length=1, max_length=10)
+
+@router.post("/auth/phone/verify")
+def phone_first_verify(b: PhoneFirstVerifyIn, req: Request, db: Session = Depends(get_db)):
+    phone_first_on(db)
+    from . import routes_identity as RI
+    from .routes_identity import otp_hash, OTP_MAX_ATTEMPTS
+    from .signup_proof import device
+    from .user_app import setting
+    phone = normalize_phone(b.phone)
+    if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
+    if RI.resolve(db, phone): return RI.otp_verify(RI.OtpVerifyIn(identifier=phone, code=b.code), req, db)      # an account: signed in (or its second step), as before
+    ip = client_ip(req); enforce("otp_verify", f"pre:{phone}", ip=ip)
+    bad = HTTPException(400, "Invalid or expired code")
+    r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == None, M.OtpRequest.identifier == phone, M.OtpRequest.purpose == PRE, M.OtpRequest.code_hash != None)  # noqa: E711
+                  .order_by(M.OtpRequest.at.desc(), M.OtpRequest.id.desc()).limit(1).with_for_update().execution_options(populate_existing=True))
+    if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
+    if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
+    code = (b.code or "").strip()
+    if not (len(code) == 6 and code.isascii() and code.isdigit() and hmac.compare_digest(otp_hash(r.id, code), r.code_hash)):
+        r.attempts += 1; db.commit()
+        raise (HTTPException(429, "Too many wrong attempts — request a new code") if r.attempts >= OTP_MAX_ATTEMPTS else bad)
+    r.used_at, r.verified = M.now_ms(), True
+    t = secrets.token_urlsafe(32)
+    db.add(M.KV(ns=PROOF_NS, key=_proof_key(t), value={"phone": phone, "d": device(req), "exp": M.now_ms() + PROOF_TTL_MS}))
+    db.commit()
+    return {"signup": True, "phoneProof": t, "expiresIn": PROOF_TTL_MS // 1000, "emailRequired": bool(setting(db, "access.emailRequiredAtSignup"))}

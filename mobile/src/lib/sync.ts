@@ -88,6 +88,21 @@ async function loginStep(r: any): Promise<LoginStep> { return r.mfaRequired ? { 
 export async function verifyOtp(identifier: string, code: string): Promise<LoginStep | { user?: undefined; mfaTicket?: undefined; phoneTicket: string }> {
   const r = await call<any>('POST', '/auth/otp/verify', withTicket({ identifier: identifier.trim(), code })); return r.chooseAccount ? { phoneTicket: r.phoneTicket } : loginStep(r);
 }
+/** Owner 12 Dec, phone first (features.phoneFirstSignup, OFF): one door for sign-in and sign-up. A number with an account is signed in; a new one gets a proof to register with. */
+export const phoneFirstStart = async (phone: string) => call<OtpTicket>('POST', '/auth/phone/start', { phone, ...(await botFields()) });
+export type PhoneFirstStep = LoginStep | { user?: undefined; mfaTicket?: undefined; phoneTicket: string } | { user?: undefined; mfaTicket?: undefined; phoneTicket?: undefined; signup: true; phoneProof: string; emailRequired: boolean };
+export async function phoneFirstVerify(phone: string, code: string): Promise<PhoneFirstStep> {
+  const r = await call<any>('POST', '/auth/phone/verify', { phone, code });
+  if (r.signup) return { signup: true, phoneProof: r.phoneProof, emailRequired: r.emailRequired !== false };
+  return r.chooseAccount ? { phoneTicket: r.phoneTicket } : loginStep(r);
+}
+/** The details after the proved number, the @ID last. Signed in at once when the admin switched the e-mail step off; else the e-mail code is still to come (verifySignup). */
+export async function registerPhoneFirst(d: { handle: string; name: string; birthDate: string; phone: string; phoneProof: string; email?: string }): Promise<{ user: any; addEmail: boolean } | { user?: undefined; ticket: OtpTicket }> {
+  forgetTicket();
+  const r = await call<any>('POST', '/auth/register', { handle: d.handle.trim(), name: d.name.trim(), birthDate: d.birthDate, phone: d.phone, phoneProof: d.phoneProof, ...(d.email ? { email: d.email.trim() } : {}), ...(await botFields()) });
+  if (r.done) return { user: await finishLogin(r), addEmail: !!r.addEmail };
+  rememberTicket(r); return { ticket: r };
+}
 /** R153: the number has several accounts (phone_accounts.py). The ticket from the SMS code opens one of them. */
 export type PhoneKnown = { id: string; handle: string; name: string; hue: number };
 export const phoneKnown = async (ticket: string): Promise<PhoneKnown[]> => { const keys = await phoneKeys(); return keys.length ? (await call<{ accounts: PhoneKnown[] }>('POST', '/auth/phone/known', { ticket, keys })).accounts : []; };
