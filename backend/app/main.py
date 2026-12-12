@@ -1556,6 +1556,7 @@ from . import notice_words; app.include_router(notice_words.router)  # C/77: sta
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
 from . import vibemoji_art; app.include_router(vibemoji_art.router)  # V4: pictures for VibeMoji (off)
 from . import legal_settings; app.include_router(legal_settings.router)  # R111a legal.businessName (one admin setting for the registered business name; vibeloop3)
+from . import legal_rules; app.include_router(legal_rules.router)  # owner decision 39: six legal rules as admin settings + legal approval register (legalRules, OFF)
 from . import trust as _trust; app.include_router(_trust.router)  # R123 Trust & Seals server (features.trust, OFF; design .coord/R123_DESIGN_vibeloop8.md)
 from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow
 from . import safety_now; app.include_router(safety_now.router)  # R132 screen 59: fixed safety rules beside what runs now (features.safetyRules OFF; vibeloop7)

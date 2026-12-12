@@ -57,6 +57,8 @@ def overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     out["security"] = {"staff": len(staff), "staffWith2fa": sum(1 for x in staff if x.totp_secret), "staffWithout2fa": sum(1 for x in staff if not x.totp_secret),
                        "staffMfaRequired": bool(setting(db, "security.staffMfaRequired", None)), "stepUp": bool(setting(db, "security.stepUp", None)),
                        "auditLogAppendOnly": True, "act": "Admin → Security"}
+    from . import legal_rules
+    out["legalRules"] = {"on": legal_rules.on(db), "rules": legal_rules.rules(db), "act": "Admin → Compliance → Legal rules"}
     pages = {p.slug: p for p in db.scalars(select(M.Page).where(M.Page.slug.in_(LEGAL_PAGES)))}
     out["legal"] = {s_: {"exists": s_ in pages, "published": bool(s_ in pages and pages[s_].published), "updatedAt": pages[s_].updated_at if s_ in pages else None} for s_ in LEGAL_PAGES}
     out["legal"]["act"] = "Admin → Page Studio (legal text comes from the owner)"
