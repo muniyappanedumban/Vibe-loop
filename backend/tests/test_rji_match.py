@@ -26,8 +26,9 @@ def _people(n, prefix, phone_base, findable=True, adult=True, ads=True):
             db.merge(M.User(id=uid, email=f"{uid}@x.vibeloop.app", handle=f"@{uid}", name=uid, role="user", password_hash="x",
                             phone=f"{phone_base}{i:03d}", phone_verified=True,
                             profile={"birthDate": "1995-01-01", "teen": False} if adult else {"teen": True},
-                            settings={} if ads else {"social": {"adPrefs": {"personalized": False}}}))
+                            social={"adPrefs": {"personalized": bool(ads)}}))   # R32 opt-in lives on u.social, read by ads_auction.personalized
             if findable: db.merge(M.KV(ns=FIND_NS, key=uid, value=True))
+        if ads: db.merge(M.KV(ns="ads", key="policy", value={"personalization": True}))   # admin personalisation switch ON (R32)
         db.commit()
     return [f"{phone_base}{i:03d}" for i in range(n)]
 
