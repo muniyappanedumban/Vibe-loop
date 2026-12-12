@@ -24,7 +24,7 @@ def test_off_by_default_then_answers(client, admin):
     assert client.get("/public/help/ask/status").json() == {"on": False}
     assert client.get("/public/help/ask?q=password").status_code == 404
     assert client.put("/admin/config/base", headers=admin, json={"features": {"landingHelpAsk": True}}).status_code == 200
-    assert client.get("/public/help/ask/status").json() == {"on": True}
+    assert client.get("/public/help/ask/status").json()["on"] is True
     r = client.get("/public/help/ask?q=reset my password").json()
     assert r["automated"] is True and (r["answer"] is None or r["source"]["slug"])
     assert client.get("/public/help/ask?q=x").status_code == 422
@@ -53,3 +53,23 @@ def test_sources_contract_for_rji():
     """Ask VibeLoop (decision 9): question in, answer and sources out; sources = the answer's article, then related ones."""
     r = answer("forgot password", ARTS)
     assert r["sources"][0] == r["source"] and r["sources"][1:] == r["more"]
+
+
+def test_vote_and_admin_langs(client, admin):
+    """Ask VibeLoop (decision 9): helpful votes counted per article with no user id; the admin picks the language chips."""
+    from app.db import SessionLocal
+    from app import help_center as HC
+    assert client.post("/public/help/ask/vote", json={"slug": "x", "helpful": True}).status_code == 404       # switch OFF
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"landingHelpAsk": True}}).status_code == 200
+    assert client.get("/public/help/ask/status").json() == {"on": True, "langs": ["en", "hi", "ta", "hinglish"]}
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"landingHelpAsk": True}, "landingHelpAskSettings": {"langs": ["ta", "fr", "ta", "hi"]}}).status_code == 200
+    assert client.get("/public/help/ask/status").json()["langs"] == ["ta", "hi"]                           # unknown and repeats dropped
+    assert client.post("/public/help/ask/vote", json={"slug": "no-such-article", "helpful": True}).status_code == 404
+    assert client.post("/public/help/ask/vote", json={"slug": "Bad Slug!", "helpful": True}).status_code == 422
+    with SessionLocal() as db:
+        slugs = [a["slug"] for a in HC._articles(db, HC._ctx(None, "web", None, None, None, None, None))]
+    if slugs:
+        s = slugs[0]
+        for h in (True, True, False): assert client.post("/public/help/ask/vote", json={"slug": s, "helpful": h}).json() == {"ok": True}
+        row = next(r for r in client.get("/admin/help/stats", headers=admin).json()["articles"] if r["slug"] == s)
+        assert row["askHelpful"] == 2 and row["askUnhelpful"] == 1

@@ -6,7 +6,8 @@ own small ranking model picks the best FAQ answer or article summary. No match: 
 Signed out, nothing stored about the asker: a miss keeps at most 6 plain words, with emails, @IDs, links and anything with a digit removed, 500 texts a month at most (help_center.record_miss), limited per IP.
 Behind the landing proxy the backend needs TRUST_PROXY=1 to see each visitor's address; without it all visitors share one per-IP budget.
 
-  GET /public/help/ask/status   → {on}
+  GET /public/help/ask/status   → {on, langs} (langs only when on) langs = admin list (config landingHelpAskSettings.langs), only known codes
+  POST /public/help/ask/vote {slug, helpful} → {ok}   counts askHelpful / askUnhelpful in helpStats (admin /admin/help/stats); no user id, per-IP limit
   GET /public/help/ask?q=…&lang=en|hi|ta|hinglish
                                 → {answer, source: {slug, title}, more: [{slug, title}], sources: [{slug, title}], automated: true}
                                   | {answer: null, sources: [], contact: true}
@@ -14,6 +15,7 @@ Behind the landing proxy the backend needs TRUST_PROXY=1 to see each visitor's a
                                    404 while the switch is off."""
 from __future__ import annotations
 import math, re
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -78,7 +80,32 @@ def answer(q: str, articles: list[dict]) -> dict:
 
 
 @router.get("/public/help/ask/status")
-def status(db: Session = Depends(get_db)): return {"on": on(db)}
+def status(db: Session = Depends(get_db)): return {"on": True, "langs": langs(db)} if on(db) else {"on": False}
+
+
+LANGS = ("en", "hi", "ta", "hinglish")
+
+
+def langs(db: Session) -> list[str]:
+    from .config_resolver import resolve
+    want = ((resolve(db, None) or {}).get("landingHelpAskSettings") or {}).get("langs")
+    got = [l for l in dict.fromkeys(want) if l in LANGS] if isinstance(want, list) else []
+    return got or list(LANGS)
+
+
+class VoteIn(BaseModel):
+    slug: str = Field(..., min_length=1, max_length=120, pattern=r"^[a-z0-9][a-z0-9-]*$")
+    helpful: bool
+
+
+@router.post("/public/help/ask/vote", dependencies=[Depends(ip_limit("help_vote"))])
+def vote(b: VoteIn, db: Session = Depends(get_db)):
+    """Was this helpful? Only for a published help article; nothing about the visitor is kept."""
+    if not on(db): raise HTTPException(404, "Not found")
+    from .help_center import _articles, _ctx, _bump
+    if all(a["slug"] != b.slug for a in _articles(db, _ctx(None, "web", None, None, None, None, None))): raise HTTPException(404, "No such help article")
+    _bump(db, "helpStats", b.slug, "askHelpful" if b.helpful else "askUnhelpful"); db.commit()
+    return {"ok": True}
 
 
 @router.get("/public/help/ask", dependencies=[Depends(ip_limit("help_search"))])
