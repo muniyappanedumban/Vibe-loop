@@ -34,7 +34,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   const [busy, setBusy] = useState(false); const [down, setDown] = useState(false); const [hover, setHover] = useState<string | null>(null); const [focus, setFocus] = useState(false);
   const { toast, show } = useToast(); const inFlight = useRef(false); const codeRef = useRef<any>(null); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean } | null>(null);
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
-  const full = '+91' + digits(phone); const steps = phoneFirstSteps(emailRequired); const at = Math.max(0, steps.indexOf(step === 'emailCode' ? 'id' : step));
+  const full = '+91' + digits(phone); const steps: Step[] = emailRequired ? [...phoneFirstSteps(true), 'emailCode'] : phoneFirstSteps(false); const at = Math.max(0, steps.indexOf(step));   // the e-mail code is its own step: never "6 of 6" twice
   const run = async (f: () => Promise<void>) => { if (busy || inFlight.current) return; inFlight.current = true; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t('app.screens.PhoneFirst.failed', 'Something went wrong. Try again.'), 'err'); } finally { inFlight.current = false; setBusy(false); } };
 
   const sendCode = () => { if (digits(phone).length !== 10) return show($t('app.screens.PhoneFirst.bad_phone', 'Enter your 10-digit mobile number'), 'err');
@@ -77,7 +77,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
     name: $t('app.screens.PhoneFirst.h_name', 'This is how friends see you. You can change it later.'),
     email: $t('app.screens.PhoneFirst.h_email', 'For sign-in codes and getting your account back. Never shown.'),
     emailCode: `${$t('app.screens.PhoneFirst.h_code', 'Sent to')} ${sent?.to ?? email}`,
-    done: $t('app.screens.PhoneFirst.h_done', 'Share it so friends can find you on Glow, Hush, Drift and Blink.') };
+    done: $t('app.screens.PhoneFirst.h_done2', 'Share it so friends can find you on Glow and Hush.') };
   const CTA: Record<Step, [string, () => any, boolean]> = {
     phone: [$t('app.screens.PhoneFirst.send', 'Send code'), sendCode, digits(phone).length === 10], code: [$t('app.screens.PhoneFirst.verify', 'Verify'), () => checkCode(), code.length === 6],
     dob: [$t('app.screens.PhoneFirst.next', 'Next'), afterDob, dob.length === 10], name: [$t('app.screens.PhoneFirst.next', 'Next'), afterName, name.trim().length >= 2],
