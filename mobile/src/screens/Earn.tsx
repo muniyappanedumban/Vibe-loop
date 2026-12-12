@@ -15,6 +15,9 @@ import { ago } from '../lib/util';
 import { useMoney } from './Money2';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
+import { skyHero } from '../theme/skylineTheme';
+// R190 Skyline ON: the cash-out card takes the Skyline hero colour (white text keeps 4.5:1); OFF ('' back) = the dark card as before.
+const skyFill = () => skyHero(['', ''])[0] || null;
 import type { IconName } from '../components/Icon';
 
 type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
@@ -78,7 +81,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   };
   return (
     <View style={{ marginTop: S.md }}>
-      <Card dark>
+      <Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
         <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 38, letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
         <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
