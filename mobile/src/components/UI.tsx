@@ -179,10 +179,11 @@ export function Remark({ feature, style }: { feature: string; style?: any }) {
 export function NotReady({ feature, why, fallback, always, featureKey }: { feature: string; why: string; fallback?: string; always?: boolean; /** R114: the switch key whose admin remark to show */ featureKey?: string }) {
   const show = useConfig(c => (c.cfg.features as any)?.showNotReady === true);
   const remark = useConfig(c => (featureKey ? remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: featureKey }) : null));
+  const sky = useSkyline('glow');   // R190: a quiet Skyline note (soft fill, no yellow edge) for a part of a screen that is off
   if (!always && !show) return null;
   return (
-    <View style={st.notReady}>
-      <Icon name="flag" size={18} color={C.tangerine} />
+    <View style={[st.notReady, sky && { backgroundColor: sky.c.surface2, borderWidth: 0, borderRadius: sky.radius.input, alignItems: 'flex-start' }]}>
+      <Icon name="flag" size={18} color={sky ? sky.c.inkSoft : C.tangerine} />
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', color: C.ink, fontSize: 13 }}>{always ? feature : `${feature} — not ready yet`}</Text>
         <Text style={[T.small, { marginTop: 2 }]}>{why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>
