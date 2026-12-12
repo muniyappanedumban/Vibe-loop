@@ -12,6 +12,11 @@ import { AvailabilityBadge } from './Hub';
 import { useConfig } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
 import { suggestCategory } from '../lib/ticketCategory';
+import { feature } from '../lib/config';
+import { troubleshootBundle } from '../lib/recovery';
+import { APP_VERSION, useSession } from '../lib/api';
+// L1776 (recovery, OFF): app facts (version, phone system, last sync; nothing personal) go under the details so support needn't ask.
+const withAppDetails = (d: string) => (feature('recovery') ? `${d}\n\n— App details —\n${troubleshootBundle({ version: APP_VERSION, configVersion: useConfig.getState().cfg.version, lastSync: useSession.getState().lastSync, online: online() })}` : d);
 
 const TOPICS: [string, string][] = [['account', 'Account'], ['login', 'Signing in'], ['payment', 'Payments'], ['ads_billing', 'Ads billing'], ['technical', 'Something broken'], ['privacy_help', 'Privacy'], ['feature_request', 'Idea'], ['feedback', 'Feedback']];
 const STATUS: Record<string, string> = { open: 'New', assigned: 'Assigned', reviewing: 'In progress', waiting: 'Waiting for you', internal: 'With our team', escalated: 'Escalated', actioned: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
@@ -25,7 +30,7 @@ export function ContactSupport({ navigation, route }: any) {
   const send = async () => {
     if (!online()) return show('Sign in to contact support', 'err');
     setBusy(true);
-    try { const t = await call<any>('POST', '/support/tickets', { module, category: cat, subject: subject.trim(), details: details.trim() });
+    try { const t = await call<any>('POST', '/support/tickets', { module, category: cat, subject: subject.trim(), details: withAppDetails(details.trim()) });
       if (t.possibleDuplicateOf) show(`Sent. You may already have ticket ${t.possibleDuplicateOf} about this.`); else show(`Ticket ${t.ticket} sent`);
       navigation.replace('SupportTicket', { id: t.id }); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
