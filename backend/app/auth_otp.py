@@ -13,6 +13,7 @@ Codes are always ours: 6 digits, HMAC-hashed with OTP_SECRET per request id (rou
   POST /me/phone/confirm           {code} → phone saved + verified
 Phone numbers are unique across accounts; an email may hold up to 5 accounts (owner decision, 27 Nov 2026)."""
 import hmac, re, secrets
+from .log_safe import one_line
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -129,12 +130,12 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
     if channel == "email" and (scfg := smtp.config(db)): attempt["smtp"] = lambda: smtp.send_email_otp(scfg, to=target, name=name, code=code, **({"kind": kind} if kind else {}))
     cfg = get_config(db, "msg91")
     if cfg and cfg.get("enabled") and not paid_send_ok():
-        logging.getLogger("vibeloop.otp").warning("sms skipped (non-prod): %s code not sent through MSG91 (set SMS_ON_STAGING=1 to allow)", channel); cfg = None
+        logging.getLogger("vibeloop.otp").warning("sms skipped (non-prod): %s code not sent through MSG91 (set SMS_ON_STAGING=1 to allow)", one_line(channel)); cfg = None
     if cfg and cfg.get("enabled"):
         attempt["msg91"] = (lambda: msg91.send_sms_otp(cfg, phone=target, code=code)) if channel == "sms" else (lambda: msg91.send_email_otp(cfg, to=target, name=name, code=code))
     if not attempt: return
     res = connect.run(db, "sms" if channel == "sms" else "email", "auth", attempt)
-    if not res.get("ok"): logging.getLogger("vibeloop.otp").warning("%s delivery failed for %s: %s %s", channel, mask_any("phone" if channel == "sms" else "email", target), res.get("message"), res.get("refused") or "")
+    if not res.get("ok"): logging.getLogger("vibeloop.otp").warning("%s delivery failed for %s: %s %s", one_line(channel), one_line(mask_any("phone" if channel == "sms" else "email", target)), one_line(res.get("message")), one_line(res.get("refused") or ""))
 
 def sms_total(db: Session) -> None:
     """R162: the whole service's SMS for a day (limits.smsPerDayTotal, 0 = none). Reaching it is an error in the log, so somebody looks."""
