@@ -3716,5 +3716,6 @@
   "groupStories": {"name": "Group story", "purpose": "A Blink only a Hush group's members see, which they can add their own frames to", "category": "social", "place": "Hush", "screen": "ChatRoom"},
   "chainFrameRepair": {"name": "Repair: private files for older chain frames", "purpose": "One-off staff repair: frames added to a chosen-people Blink Chain before the fix get its audience and a private file", "category": "core", "place": "Admin", "screen": "Switches"},
   "fileSharePermission": {"name": "Don't forward this file", "purpose": "When you send a file you can ask that others don't forward it", "category": "social", "place": "Hush", "screen": "ChatRoom"},
-  "recentFiles": {"name": "Recent files", "purpose": "Your documents from all your chats in one list, newest first; locked chats stay out", "category": "utility", "place": "Hush", "screen": "ChatMedia"}
+  "recentFiles": {"name": "Recent files", "purpose": "Your documents from all your chats in one list, newest first; locked chats stay out", "category": "utility", "place": "Hush", "screen": "ChatMedia"},
+  "feedPrecompute": {"name": "Faster For You feed", "purpose": "For You is ranked from a candidate list the server keeps ready and pages without re-sorting a month of posts; the order rules stay the same", "category": "core", "place": "Glow", "screen": "Feed"}
 }
