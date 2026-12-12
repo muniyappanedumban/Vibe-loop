@@ -30,8 +30,10 @@ def media_dir() -> str:
 
 def path_of(url: str) -> str | None:
     name = (url or "").split("/")[-1]
-    p = os.path.join(media_dir(), name)
+    from .storage import inside
     if "/" in name or not name: return None
+    p = inside(media_dir(), name)
+    if p is None: return None
     if os.path.isfile(p): return p
     from . import storage
     return storage.fetch_temp(name)   # s3 mode: a private temp copy for this job — pair every path_of() with release()

@@ -13,6 +13,10 @@ CERT_EVERY = 6 * HOUR
 CERT_DAYS = 14
 
 
+def _tls() -> ssl.SSLContext:
+    """Certificate check context: TLS 1.2 or newer only (CodeQL insecure-protocol)."""
+    c = ssl.create_default_context(); c.minimum_version = ssl.TLSVersion.TLSv1_2; return c
+
 def _a(key: str, firing: bool, severity: str, title: str, detail: str, runbook: str = "Admin → Vitals") -> dict:
     return {"key": key, "firing": bool(firing), "severity": severity, "title": title, "detail": detail[:500], "runbook": runbook}
 
@@ -74,7 +78,7 @@ def _days_left(host: str) -> int:
     """Days until the certificate ends; 0 when it has ended or isn't valid for this name. OSError: nobody answered."""
     name, port = host.rsplit(":", 1)
     try:
-        with socket.create_connection((name, int(port)), timeout=5) as s, ssl.create_default_context().wrap_socket(s, server_hostname=name) as t: end = t.getpeercert()["notAfter"]
+        with socket.create_connection((name, int(port)), timeout=5) as s, _tls().wrap_socket(s, server_hostname=name) as t: end = t.getpeercert()["notAfter"]
     except ssl.SSLCertVerificationError: return 0
     return max(0, int((ssl.cert_time_to_seconds(end) - time.time()) // 86400))
 
