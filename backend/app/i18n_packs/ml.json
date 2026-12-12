@@ -1132,6 +1132,8 @@
   "app.screens.RjiLeads.note": "ഡ്രാഫ്റ്റുകൾ നിങ്ങളുടെ RJI ഇൻബോക്സിൽ കാത്തിരിക്കും. നിങ്ങൾ 'അയയ്ക്കൂ' ടാപ്പ് ചെയ്യുന്നതുവരെ ഒന്നും അയയ്ക്കില്ല.",
   "app.screens.RjiLeads.line": "ചേർക്കാൻ ഒരു വരി, ഉദാ: ഞങ്ങൾ ഒരു മണിക്കൂറിനുള്ളിൽ മറുപടി നൽകും.",
   "app.screens.RjiLeads.save": "എന്റെ വരി സേവ് ചെയ്യുക",
-  "app.screens.RjiLeads.today": "ഡ്രാഫ്റ്റുകൾ ഇന്ന്"
+  "app.screens.RjiLeads.today": "ഡ്രാഫ്റ്റുകൾ ഇന്ന്",
+  "app.screens.RjiCreate.ready": "റെഡി",
+  "app.screens.RjiCreate.off_admin": "ഓഫ് ആണ്"
  }
 }

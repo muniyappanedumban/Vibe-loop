@@ -350,6 +350,8 @@
   "app.screens.RjiLeads.note": "ड्राफ्ट तपाईंको RJI इनबक्समा पर्खिरहन्छन्। तपाईंले 'पठाउनुहोस्' ट्याप नगरेसम्म केही पठाइँदैन।",
   "app.screens.RjiLeads.line": "थप्नका लागि एउटा लाइन, जस्तै: हामी एक घण्टाभित्र जवाफ दिन्छौं।",
   "app.screens.RjiLeads.save": "मेरो लाइन सेभ गर्नुहोस्",
-  "app.screens.RjiLeads.today": "ड्राफ्ट आज"
+  "app.screens.RjiLeads.today": "ड्राफ्ट आज",
+  "app.screens.RjiCreate.ready": "तयार",
+  "app.screens.RjiCreate.off_admin": "बन्द छ"
  }
 }

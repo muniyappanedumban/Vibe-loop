@@ -314,6 +314,8 @@
   "app.screens.RjiLeads.note": "ڊرافٽ توهان جي RJI انباڪس ۾ انتظار ڪن ٿا. جيستائين توهان 'موڪليو' ٽيپ نه ڪريو، ڪجهه به نٿو موڪليو وڃي.",
   "app.screens.RjiLeads.line": "شامل ڪرڻ لاءِ هڪ سٽ، مثال طور: اسين هڪ ڪلاڪ اندر جواب ڏيون ٿا.",
   "app.screens.RjiLeads.save": "منهنجي سٽ محفوظ ڪريو",
-  "app.screens.RjiLeads.today": "ڊرافٽ اڄ"
+  "app.screens.RjiLeads.today": "ڊرافٽ اڄ",
+  "app.screens.RjiCreate.ready": "تيار",
+  "app.screens.RjiCreate.off_admin": "بند آهي"
  }
 }

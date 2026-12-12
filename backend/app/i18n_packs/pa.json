@@ -350,6 +350,8 @@
   "app.screens.RjiLeads.note": "ਡ੍ਰਾਫਟ ਤੁਹਾਡੇ RJI ਇਨਬਾਕਸ ਵਿੱਚ ਉਡੀਕਦੇ ਹਨ। ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ 'ਭੇਜੋ' ਟੈਪ ਨਹੀਂ ਕਰਦੇ, ਕੁਝ ਨਹੀਂ ਭੇਜਿਆ ਜਾਂਦਾ।",
   "app.screens.RjiLeads.line": "ਜੋੜਨ ਲਈ ਇੱਕ ਲਾਈਨ, ਜਿਵੇਂ: ਅਸੀਂ ਇੱਕ ਘੰਟੇ ਦੇ ਅੰਦਰ ਜਵਾਬ ਦਿੰਦੇ ਹਾਂ।",
   "app.screens.RjiLeads.save": "ਮੇਰੀ ਲਾਈਨ ਸੇਵ ਕਰੋ",
-  "app.screens.RjiLeads.today": "ਡ੍ਰਾਫਟ ਅੱਜ"
+  "app.screens.RjiLeads.today": "ਡ੍ਰਾਫਟ ਅੱਜ",
+  "app.screens.RjiCreate.ready": "ਤਿਆਰ",
+  "app.screens.RjiCreate.off_admin": "ਬੰਦ ਹੈ"
  }
 }

@@ -350,6 +350,8 @@
   "app.screens.RjiLeads.note": "ଡ୍ରାଫ୍ଟ ଆପଣଙ୍କ RJI ଇନବକ୍ସରେ ଅପେକ୍ଷା କରେ। ଆପଣ 'ପଠାନ୍ତୁ' ଟ୍ୟାପ୍ ନ କଲା ଯାଏ କିଛି ପଠାଯାଏ ନାହିଁ।",
   "app.screens.RjiLeads.line": "ଯୋଡ଼ିବା ପାଇଁ ଗୋଟିଏ ଲାଇନ୍, ଯେମିତି: ଆମେ ଘଣ୍ଟାକ ଭିତରେ ଉତ୍ତର ଦେଉ।",
   "app.screens.RjiLeads.save": "ମୋ ଲାଇନ୍ ସେଭ୍ କରନ୍ତୁ",
-  "app.screens.RjiLeads.today": "ଡ୍ରାଫ୍ଟ ଆଜି"
+  "app.screens.RjiLeads.today": "ଡ୍ରାଫ୍ଟ ଆଜି",
+  "app.screens.RjiCreate.ready": "ପ୍ରସ୍ତୁତ",
+  "app.screens.RjiCreate.off_admin": "ବନ୍ଦ ଅଛି"
  }
 }

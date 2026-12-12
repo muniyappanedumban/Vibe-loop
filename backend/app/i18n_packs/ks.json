@@ -314,6 +314,8 @@
   "app.screens.RjiLeads.note": "ڈرافٹ چھِ تُہٕنٛدِس RJI اِن باکسَس مَنٛز پرٛاران۔ یوٚت تام نہٕ تۄہؠ 'سوزِو' ٹیپ کٔرِو، کِہِنؠ چھُ نہٕ سوزنہٕ یِوان۔",
   "app.screens.RjiLeads.line": "رَلاونہٕ خٲطرٕ اَکھ لٲن، مثلن: أسؠ چھِ اَکِس گَنٹَس مَنٛز جواب دِوان۔",
   "app.screens.RjiLeads.save": "میٲنؠ لٲن محفوظ کٔرِو",
-  "app.screens.RjiLeads.today": "ڈرافٹ اَز"
+  "app.screens.RjiLeads.today": "ڈرافٹ اَز",
+  "app.screens.RjiCreate.ready": "تَیار",
+  "app.screens.RjiCreate.off_admin": "بَنٛد چھُ"
  }
 }

@@ -350,6 +350,8 @@
   "app.screens.RjiLeads.note": "ড্ৰাফ্ট আপোনাৰ RJI ইনবক্সত ৰৈ থাকে। আপুনি 'পঠিয়াওক' টেপ নকৰালৈকে একো পঠোৱা নহয়।",
   "app.screens.RjiLeads.line": "যোগ কৰিবলৈ এটা লাইন, যেনে: আমি এক ঘণ্টাৰ ভিতৰত উত্তৰ দিওঁ।",
   "app.screens.RjiLeads.save": "মোৰ লাইন ছেভ কৰক",
-  "app.screens.RjiLeads.today": "ড্ৰাফ্ট আজি"
+  "app.screens.RjiLeads.today": "ড্ৰাফ্ট আজি",
+  "app.screens.RjiCreate.ready": "সাজু",
+  "app.screens.RjiCreate.off_admin": "বন্ধ আছে"
  }
 }

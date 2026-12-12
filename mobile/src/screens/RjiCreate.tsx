@@ -13,17 +13,18 @@ import { useConfig } from '../lib/config';
 type Draft = { kind: string; text: string; source: string; note: string };
 type Plan = { script: string; title: string; storyboard: { n?: number; at?: number; sec?: number; show?: string; say?: string }[]; thumbnailTexts: string[]; subtitlesSrt: string; next: string[]; note: string };
 type Tool = { id: string; name: string; how: string; where: string; allowed: boolean; ready: boolean; why: string; tier: string };
+type Vis = { key: string; name: string; needs: string; status: string };
 type Tab = 'write' | 'video' | 'tools';
 const KINDS = ['caption', 'hashtags', 'title', 'script', 'description', 'promo', 'announcement'] as const;
 
 export function RjiCreate() {
   const sky = useSkyline('glow'); const ink = sky?.c.ink ?? C.ink, soft = sky?.c.inkSoft ?? C.inkSoft;      // Skyline light / dark / glass text colours
-  const f = useConfig(x => x.cfg.features as any); const social = f.rjiSocial === true, video = f.rjiVideo === true, editor = f.rjiEditor === true; const { toast, show } = useToast();
+  const f = useConfig(x => x.cfg.features as any); const social = f.rjiSocial === true, video = f.rjiVideo === true, editor = f.rjiEditor === true || f.rjiVision === true; const { toast, show } = useToast();
   const tabs = ([social && { key: 'write', label: $t('app.screens.RjiCreate.tab_write', 'Write') }, video && { key: 'video', label: $t('app.screens.RjiCreate.tab_video', 'Video plan') }, editor && { key: 'tools', label: $t('app.screens.RjiCreate.tab_tools', 'Editing tools') }].filter(Boolean)) as { key: Tab; label: string }[];
   const [tab, setTab] = useState<Tab>('write'); const cur = tabs.some(x => x.key === tab) ? tab : tabs[0]?.key;
   const [idea, setIdea] = useState(''); const [kind, setKind] = useState<typeof KINDS[number]>('caption'); const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null); const [text, setText] = useState(''); const [plan, setPlan] = useState<Plan | null>(null); const [sec, setSec] = useState('30'); const [tools, setTools] = useState<Tool[] | null>(null);
-  useEffect(() => { if (cur === 'tools' && !tools) call<{ items: Tool[] }>('GET', '/rji/studio/edits').then(r => setTools(r.items)).catch(() => setTools([])); }, [cur, tools]);
+  const [draft, setDraft] = useState<Draft | null>(null); const [text, setText] = useState(''); const [plan, setPlan] = useState<Plan | null>(null); const [sec, setSec] = useState('30'); const [tools, setTools] = useState<Tool[] | null>(null); const [vis, setVis] = useState<Vis[]>([]);
+  useEffect(() => { if (cur === 'tools' && !tools) call<{ items: Tool[] }>('GET', '/rji/studio/edits').then(r => setTools(r.items)).catch(() => setTools([])).then(() => call<{ items: Vis[] }>('GET', '/rji/vision/capabilities')).then(r => setVis(r.items)).catch(() => setVis([])); }, [cur, tools]);
   const title = $t('app.screens.RjiCreate.title', 'Create with RJI AI');
   if (!cur) return <Screen><Header title={title} /><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.off', 'Create is not available right now.')}</Text></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.RjiCreate.not_done', 'Not done'));
@@ -57,8 +58,8 @@ export function RjiCreate() {
       <Card><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_srt', 'Copy subtitles (SRT)')} onPress={() => copy(plan.subtitlesSrt)} /><Text style={[T.small, { color: soft }]}>{plan.note}</Text></Card>
     </Section> : null}
     {cur === 'tools' ? <Section title={$t('app.screens.RjiCreate.tools', 'Editing tools')}>
-      {tools === null ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.loading', 'Loading')}</Text> : tools.length === 0 ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.no_tools', 'No tools to show.')}</Text> :
-        <Card>{tools.map(x => <Row key={x.id} icon="link" title={`${x.name} · ${x.how}`} sub={x.ready && x.allowed ? x.where : !x.allowed ? `${$t('app.screens.RjiCreate.needs_plan', 'Needs plan')}: ${x.tier}` : `${$t('app.screens.RjiCreate.waiting', 'Not ready')}: ${x.why}`} />)}</Card>}
+      {tools === null ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.loading', 'Loading')}</Text> : tools.length === 0 && vis.length === 0 ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.no_tools', 'No tools to show.')}</Text> :
+        <Card>{tools.map(x => <Row key={x.id} icon="link" title={`${x.name} · ${x.how}`} sub={x.ready && x.allowed ? x.where : !x.allowed ? `${$t('app.screens.RjiCreate.needs_plan', 'Needs plan')}: ${x.tier}` : `${$t('app.screens.RjiCreate.waiting', 'Not ready')}: ${x.why}`} />)}{vis.map(v => <Row key={v.key} icon="link" title={v.name} sub={v.status === 'ready' ? $t('app.screens.RjiCreate.ready', 'Ready') : v.status === 'off' ? $t('app.screens.RjiCreate.off_admin', 'Switched off') : `${$t('app.screens.RjiCreate.waiting', 'Not ready')}: ${v.needs}`} />)}</Card>}
     </Section> : null}
     {toast}
   </Screen>;

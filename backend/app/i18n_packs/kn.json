@@ -1132,6 +1132,8 @@
   "app.screens.RjiLeads.note": "ಡ್ರಾಫ್ಟ್‌ಗಳು ನಿಮ್ಮ RJI ಇನ್‌ಬಾಕ್ಸ್‌ನಲ್ಲಿ ಕಾಯುತ್ತವೆ. ನೀವು 'ಕಳುಹಿಸಿ' ಟ್ಯಾಪ್ ಮಾಡುವವರೆಗೆ ಏನೂ ಹೋಗುವುದಿಲ್ಲ.",
   "app.screens.RjiLeads.line": "ಸೇರಿಸಲು ಒಂದು ಸಾಲು, ಉದಾಹರಣೆಗೆ: ನಾವು ಒಂದು ಗಂಟೆಯೊಳಗೆ ಉತ್ತರಿಸುತ್ತೇವೆ.",
   "app.screens.RjiLeads.save": "ನನ್ನ ಸಾಲು ಉಳಿಸಿ",
-  "app.screens.RjiLeads.today": "ಡ್ರಾಫ್ಟ್‌ಗಳು ಇಂದು"
+  "app.screens.RjiLeads.today": "ಡ್ರಾಫ್ಟ್‌ಗಳು ಇಂದು",
+  "app.screens.RjiCreate.ready": "ರೆಡಿ",
+  "app.screens.RjiCreate.off_admin": "ಆಫ್ ಆಗಿದೆ"
  }
 }

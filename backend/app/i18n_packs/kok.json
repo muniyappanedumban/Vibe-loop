@@ -350,6 +350,8 @@
   "app.screens.RjiLeads.note": "ड्राफ्ट तुमच्या RJI इनबॉक्सांत रावतात. तुमी 'धाडात' टॅप करी मेरेन कांयच धाडिनात.",
   "app.screens.RjiLeads.line": "जोडपाक एक ओळ, देखीक: आमी एका वरा भितर जाप दितात.",
   "app.screens.RjiLeads.save": "म्हजी ओळ सेव करात",
-  "app.screens.RjiLeads.today": "ड्राफ्ट आयज"
+  "app.screens.RjiLeads.today": "ड्राफ्ट आयज",
+  "app.screens.RjiCreate.ready": "तयार",
+  "app.screens.RjiCreate.off_admin": "बंद आसा"
  }
 }

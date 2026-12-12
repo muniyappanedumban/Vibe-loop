@@ -1132,6 +1132,8 @@
   "app.screens.RjiLeads.note": "ड्राफ्ट तुमच्या RJI इनबॉक्समध्ये वाट पाहतात. तुम्ही 'पाठवा' टॅप करेपर्यंत काहीही पाठवले जात नाही.",
   "app.screens.RjiLeads.line": "जोडण्यासाठी एक ओळ, उदा.: आम्ही एका तासात उत्तर देतो.",
   "app.screens.RjiLeads.save": "माझी ओळ सेव्ह करा",
-  "app.screens.RjiLeads.today": "ड्राफ्ट आज"
+  "app.screens.RjiLeads.today": "ड्राफ्ट आज",
+  "app.screens.RjiCreate.ready": "तयार",
+  "app.screens.RjiCreate.off_admin": "बंद आहे"
  }
 }

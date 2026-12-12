@@ -350,6 +350,8 @@
   "app.screens.RjiLeads.note": "ڈرافٹ آپ کے RJI ان باکس میں انتظار کرتے ہیں۔ جب تک آپ 'بھیجیں' ٹیپ نہیں کرتے، کچھ نہیں بھیجا جاتا۔",
   "app.screens.RjiLeads.line": "شامل کرنے کے لیے ایک لائن، مثلاً: ہم ایک گھنٹے کے اندر جواب دیتے ہیں۔",
   "app.screens.RjiLeads.save": "میری لائن سیو کریں",
-  "app.screens.RjiLeads.today": "ڈرافٹ آج"
+  "app.screens.RjiLeads.today": "ڈرافٹ آج",
+  "app.screens.RjiCreate.ready": "تیار",
+  "app.screens.RjiCreate.off_admin": "بند ہے"
  }
 }

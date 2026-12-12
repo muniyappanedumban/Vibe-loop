@@ -7659,5 +7659,7 @@
   "app.screens.RjiLeads.note": "Drafts wait in your RJI inbox. Nothing is sent until you tap Send.",
   "app.screens.RjiLeads.line": "A line to add, for example: We reply within an hour.",
   "app.screens.RjiLeads.save": "Save my line",
-  "app.screens.RjiLeads.today": "drafts today"
+  "app.screens.RjiLeads.today": "drafts today",
+  "app.screens.RjiCreate.ready": "Ready",
+  "app.screens.RjiCreate.off_admin": "Switched off"
 }

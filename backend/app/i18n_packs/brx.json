@@ -314,6 +314,8 @@
   "app.screens.RjiLeads.note": "ड्राफ्टफोरा नोंथांनि RJI इनबक्सआव नेना थायो। नोंथाङा 'दैथाय हर' टेप खालामा सिम जेबो दैथाय हरनाय जाया।",
   "app.screens.RjiLeads.line": "दाजाबनो थाखाय मोनसे सारि, बिदिन्थि: जों मोनसे घन्टानि गेजेराव फिन होयो।",
   "app.screens.RjiLeads.save": "आंनि सारिखौ थिना दोन",
-  "app.screens.RjiLeads.today": "ड्राफ्ट दिनै"
+  "app.screens.RjiLeads.today": "ड्राफ्ट दिनै",
+  "app.screens.RjiCreate.ready": "थियारि",
+  "app.screens.RjiCreate.off_admin": "बन्द दं"
  }
 }

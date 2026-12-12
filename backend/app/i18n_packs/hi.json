@@ -1122,6 +1122,8 @@
   "app.screens.RjiLeads.note": "ड्राफ़्ट आपके RJI इनबॉक्स में इंतज़ार करते हैं। जब तक आप 'भेजें' पर टैप नहीं करते, कुछ नहीं भेजा जाता।",
   "app.screens.RjiLeads.line": "जोड़ने के लिए एक लाइन, जैसे: हम एक घंटे के अंदर जवाब देते हैं।",
   "app.screens.RjiLeads.save": "मेरी लाइन सेव करें",
-  "app.screens.RjiLeads.today": "ड्राफ़्ट आज"
+  "app.screens.RjiLeads.today": "ड्राफ़्ट आज",
+  "app.screens.RjiCreate.ready": "तैयार",
+  "app.screens.RjiCreate.off_admin": "बंद है"
  }
 }

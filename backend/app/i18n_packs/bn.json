@@ -1132,6 +1132,8 @@
   "app.screens.RjiLeads.note": "ড্রাফট আপনার RJI ইনবক্সে অপেক্ষায় থাকে। আপনি 'পাঠান' ট্যাপ না করলে কিছুই পাঠানো হয় না।",
   "app.screens.RjiLeads.line": "যোগ করার জন্য একটি লাইন, যেমন: আমরা এক ঘণ্টার মধ্যে উত্তর দিই।",
   "app.screens.RjiLeads.save": "আমার লাইন সেভ করুন",
-  "app.screens.RjiLeads.today": "ড্রাফট আজ"
+  "app.screens.RjiLeads.today": "ড্রাফট আজ",
+  "app.screens.RjiCreate.ready": "রেডি",
+  "app.screens.RjiCreate.off_admin": "বন্ধ আছে"
  }
 }

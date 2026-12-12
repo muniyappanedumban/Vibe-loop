@@ -1132,6 +1132,8 @@
   "app.screens.RjiLeads.note": "ડ્રાફ્ટ તમારા RJI ઇનબૉક્સમાં રાહ જુએ છે. તમે 'મોકલો' ટેપ ન કરો ત્યાં સુધી કંઈ મોકલાતું નથી.",
   "app.screens.RjiLeads.line": "ઉમેરવા માટે એક લાઇન, જેમ કે: અમે એક કલાકમાં જવાબ આપીએ છીએ.",
   "app.screens.RjiLeads.save": "મારી લાઇન સેવ કરો",
-  "app.screens.RjiLeads.today": "ડ્રાફ્ટ આજે"
+  "app.screens.RjiLeads.today": "ડ્રાફ્ટ આજે",
+  "app.screens.RjiCreate.ready": "તૈયાર",
+  "app.screens.RjiCreate.off_admin": "બંધ છે"
  }
 }

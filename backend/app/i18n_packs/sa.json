@@ -350,6 +350,8 @@
   "app.screens.RjiLeads.note": "ड्राफ्ट् भवतः RJI इनबॉक्स् मध्ये प्रतीक्षन्ते। यावत् भवान् 'प्रेषयतु' न स्पृशति तावत् किमपि न प्रेष्यते।",
   "app.screens.RjiLeads.line": "योजनीया एका पङ्क्तिः, यथा: वयम् एकहोराभ्यन्तरे उत्तरं दद्मः।",
   "app.screens.RjiLeads.save": "मम पङ्क्तिं रक्षतु",
-  "app.screens.RjiLeads.today": "ड्राफ्ट् अद्य"
+  "app.screens.RjiLeads.today": "ड्राफ्ट् अद्य",
+  "app.screens.RjiCreate.ready": "सज्जम्",
+  "app.screens.RjiCreate.off_admin": "पिहितम्"
  }
 }

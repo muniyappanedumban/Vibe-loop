@@ -1122,6 +1122,8 @@
   "app.screens.RjiLeads.note": "డ్రాఫ్ట్‌లు మీ RJI ఇన్‌బాక్స్‌లో వేచి ఉంటాయి. మీరు 'పంపు' నొక్కే వరకు ఏదీ పంపబడదు.",
   "app.screens.RjiLeads.line": "చేర్చడానికి ఒక లైన్, ఉదాహరణకు: మేము గంటలోపు రిప్లై ఇస్తాం.",
   "app.screens.RjiLeads.save": "నా లైన్‌ను సేవ్ చేయి",
-  "app.screens.RjiLeads.today": "డ్రాఫ్ట్‌లు ఈరోజు"
+  "app.screens.RjiLeads.today": "డ్రాఫ్ట్‌లు ఈరోజు",
+  "app.screens.RjiCreate.ready": "రెడీ",
+  "app.screens.RjiCreate.off_admin": "ఆఫ్ చేయబడింది"
  }
 }

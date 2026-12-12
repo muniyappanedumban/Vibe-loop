@@ -350,6 +350,8 @@
   "app.screens.RjiLeads.note": "ड्राफ्ट तुंदे RJI इनबॉक्स च बलगदे न। जदूं तगर तुस 'भेजो' टैप नेईं करदे, किश बी नेईं भेजेआ जंदा।",
   "app.screens.RjiLeads.line": "जोड़ने आस्तै इक लाइन, जियां: अस इक घैंटे दे अंदर जवाब दिन्ने आं।",
   "app.screens.RjiLeads.save": "मेरी लाइन सेव करो",
-  "app.screens.RjiLeads.today": "ड्राफ्ट अज्ज"
+  "app.screens.RjiLeads.today": "ड्राफ्ट अज्ज",
+  "app.screens.RjiCreate.ready": "त्यार",
+  "app.screens.RjiCreate.off_admin": "बंद ऐ"
  }
 }
