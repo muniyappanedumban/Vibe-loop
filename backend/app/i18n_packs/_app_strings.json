@@ -1878,7 +1878,6 @@
   "app.components.WorkFee.paid_check": "I’ve paid: send it",
   "app.components.WorkFee.pay": "Pay and send",
   "app.components.WorkFee.review_title": "Company review fee",
-  "app.components.WorkFee.review_refund": "If we close your request without reviewing it, the fee is refunded to where you paid from.",
   "app.components.WorkFee.why": "VibeLoop asks a fee for this. Paying doesn’t mean it is approved. People you invite or who apply never pay.",
   "app.lib.appLock.forgot_pin": "Forgot your PIN?",
   "app.lib.appLock.sign_out_all": "Sign out every account on this phone",

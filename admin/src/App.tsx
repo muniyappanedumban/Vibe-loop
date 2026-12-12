@@ -20,6 +20,7 @@ import { AdsPricing } from './pages/AdsPricing';
 import { GamesDesk } from './pages/GamesDesk';
 import { LearnRouteDesk } from './pages/LearnRouteDesk';
 import { ExperimentLog } from './pages/ExperimentLog';
+import { ShopDelivery } from './pages/ShopDelivery';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
@@ -274,6 +275,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['assessq', 'Assessment Questions'],
   ['learnroute', 'Learn Route'],
   ['explog', 'Experiment Log'],
+  ['shopdelivery', 'Shop Delivery'],
   ['reach', 'Vibe Reach'],
   ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
@@ -345,6 +347,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   assessq: 'content.read',
   learnroute: 'content.read',
   explog: 'config.read',
+  shopdelivery: 'config.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
@@ -2991,6 +2994,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   assessq: AssessmentItems,
   learnroute: LearnRouteDesk,
   explog: ExperimentLog,
+  shopdelivery: ShopDelivery,
   reach: ReachOverview,
   monetization: MonetizationEligibility,
   allkeys: AllKeys,

@@ -20,6 +20,11 @@ from .security import current_user, audit
 
 router = APIRouter()
 KYC_KINDS = ("pan", "gstin", "udyam", "business_reg")
+DEFAULTS = {"kycRequired": True, "kycKinds": list(KYC_KINDS), "couriers": [], "addressChangeUntil": "accepted"}
+
+
+def settings(db: Session) -> dict:
+    r = db.get(M.KV, ("shop", "shipping")); return {**DEFAULTS, **((r.value if r else None) or {})}
 
 
 def _on(db: Session, u: M.User):
@@ -29,7 +34,9 @@ def _on(db: Session, u: M.User):
 
 def seller_kyc(db: Session, uid: str) -> bool:
     from .trust_models import TrustDoc
-    return bool(db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == uid, TrustDoc.kind.in_(KYC_KINDS), TrustDoc.status == "accepted").limit(1)))
+    st = settings(db)
+    if not st["kycRequired"]: return True
+    return bool(db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == uid, TrustDoc.kind.in_(st["kycKinds"] or KYC_KINDS), TrustDoc.status == "accepted").limit(1)))
 
 
 def _order(db: Session, u: M.User, oid: str):
@@ -64,7 +71,7 @@ class AddressIn(BaseModel):
 def set_address(oid: str, b: AddressIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); r = _order(db, u, oid); v = dict(r.value)
     if u.id != v["buyer"]: raise HTTPException(403, "Only the buyer adds the delivery address")
-    if v["status"] not in ("new", "accepted") or (v.get("delivery") or {}).get("state") in ("shipped", "received"): raise HTTPException(409, "It's too late to change the address")
+    if v["status"] not in (("new",) if settings(db)["addressChangeUntil"] == "new" else ("new", "accepted")) or (v.get("delivery") or {}).get("state") in ("shipped", "received"): raise HTTPException(409, "It's too late to change the address")
     v["delivery"] = {"state": "address", "name": b.name.strip(), "phone": b.phone, "address": b.address, "at": M.now_ms()}; r.value = v
     audit(db, u.handle, "shop.delivery.address", oid); db.commit(); return view(v, u.id)
 
@@ -83,6 +90,8 @@ def shipped(oid: str, b: ShippedIn, u: M.User = Depends(current_user), db: Sessi
     if d.get("state") != "address": raise HTTPException(409, "The buyer hasn't added a delivery address yet" if not d else "Already shipped")
     if v["status"] not in ("accepted", "ready"): raise HTTPException(409, f"This order is {v['status']}: accept it first")
     if not re.fullmatch(r"[A-Za-z0-9-]{4,40}", b.tracking.strip()): raise HTTPException(400, "Tracking numbers are letters, digits and dashes")
+    cs = settings(db)["couriers"]
+    if cs and b.courier.strip() not in cs: raise HTTPException(400, "Choose one of the couriers the admin allows: " + ", ".join(cs))
     d.update(state="shipped", courier=b.courier.strip(), tracking=b.tracking.strip(), shippedAt=M.now_ms()); v["delivery"] = d; r.value = v
     audit(db, u.handle, "shop.delivery.shipped", oid); _say(db, v, u, f"Shipped with {d['courier']} · tracking {d['tracking']}")
     return view(v, u.id)
@@ -104,4 +113,31 @@ def delivery(oid: str, u: M.User = Depends(current_user), db: Session = Depends(
     _on(db, u)
     r = db.get(M.KV, ("bizorder", oid))
     if not r or u.id not in (r.value["shop"], r.value["buyer"]): raise HTTPException(404, "Order not found")
-    return {**view(r.value, u.id), "sellerVerified": seller_kyc(db, r.value["shop"])}
+    return {**view(r.value, u.id), "sellerVerified": seller_kyc(db, r.value["shop"]), "couriers": settings(db)["couriers"]}
+
+
+class SettingsIn(BaseModel):
+    kycRequired: bool = True
+    kycKinds: list[str] = Field(default_factory=lambda: list(KYC_KINDS), max_length=4)
+    couriers: list[str] = Field(default_factory=list, max_length=30)
+    addressChangeUntil: str = Field(default="accepted", pattern=r"^(new|accepted)$")
+
+
+from .perms import perm  # noqa: E402
+OPS = perm("config")
+
+
+@router.get("/admin/shop-shipping/settings")
+def get_settings(a: M.User = Depends(OPS), db: Session = Depends(get_db)): return {**settings(db), "kinds": list(KYC_KINDS)}
+
+
+@router.put("/admin/shop-shipping/settings")
+def put_settings(b: SettingsIn, a: M.User = Depends(OPS), db: Session = Depends(get_db)):
+    """Owner decision 5: seller KYC rules and shipping options, the admin's."""
+    if any(k not in KYC_KINDS for k in b.kycKinds): raise HTTPException(400, "Proofs: " + ", ".join(KYC_KINDS))
+    if b.kycRequired and not b.kycKinds: raise HTTPException(400, "Pick at least one proof, or turn the check off")
+    val = {**b.model_dump(), "couriers": [c.strip()[:60] for c in b.couriers if c.strip()]}
+    r = db.get(M.KV, ("shop", "shipping"))
+    if r: r.value = val
+    else: db.add(M.KV(ns="shop", key="shipping", value=val))
+    audit(db, a.handle, "shop.shipping.settings", str(val)[:300]); db.commit(); return {**settings(db), "kinds": list(KYC_KINDS)}

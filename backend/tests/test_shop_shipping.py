@@ -29,3 +29,18 @@ def test_delivery(client, admin, riya, monkeypatch):
     assert client.get(f"/biz-orders/{oid}/delivery", headers=login(client, "u2@demo.vibeloop.app")).status_code == 404
     assert client.post(f"/biz-orders/{oid}/received", headers=u1).json()["state"] == "received"
     assert client.get(f"/biz-orders/{oid}/delivery", headers=u1).json()["sellerVerified"] is True
+
+
+def test_admin_settings(client, admin, riya):
+    r = client.get("/admin/shop-shipping/settings", headers=admin).json()
+    assert r["kycRequired"] is True and r["couriers"] == []
+    assert client.put("/admin/shop-shipping/settings", headers=admin, json={"kycKinds": ["aadhaar"]}).status_code == 400
+    w = client.put("/admin/shop-shipping/settings", headers=admin, json={"kycRequired": True, "kycKinds": ["gstin"], "couriers": ["India Post", " "]}).json()
+    assert w["couriers"] == ["India Post"] and w["kycKinds"] == ["gstin"]
+    assert client.get("/admin/shop-shipping/settings", headers=riya).status_code in (401, 403)
+
+
+def test_review_fee_words_are_the_admins(client, admin):
+    from app.user_app import setting
+    from app.db import SessionLocal
+    with SessionLocal() as db: assert "refunded" in setting(db, "fees.companyReviewRefundText", None)
