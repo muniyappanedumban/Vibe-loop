@@ -32,7 +32,7 @@ export function DrawPad({ strokes, onChange }: { strokes: DrawStroke[]; onChange
   }), [w, h, strokes, color, size, drawOn, tool, opacity]);
   return <View style={{ marginTop: S.sm }}>
     <Text style={T.small}>{$t("app.components.DrawPad.hint", "Draw in the box. It lies over your whole picture.")} {strokes.length}/{MAX_STROKES}</Text>
-    <View onLayout={e => setW(Math.min(e.nativeEvent.layout.width, 320))} style={{ width: '100%', alignItems: 'flex-start', marginTop: 6 }}>
+    <View onLayout={e => setW(Math.min(e.nativeEvent.layout.width, 320))} style={{ width: '100%', alignItems: 'flex-start', marginTop: S.xs }}>
       <View {...pan.panHandlers} accessibilityLabel={$t("app.components.DrawPad.box", "Drawing box")} style={{ width: w || 1, height: h || 1, borderRadius: sky ? sky.radius.card : 14, ...(sky ? { borderWidth: 1, borderColor: sky.c.line } : {}), backgroundColor: C.night, overflow: 'hidden' }}>
         {w ? <Svg width={w} height={h}>{strokes.map((s, i) => s.tool && s.tool !== 'pen' ? <Path key={i} d={svgD([pathOf({ tool: s.tool, color: s.color, width: s.width / 360, opacity: s.opacity ?? 1, points: s.pts } as LStroke).map(([x, y]) => [x, y] as [number, number])], w, h)} stroke={s.color} strokeWidth={s.width * (w / 360)} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={s.opacity ?? 1} /> : <Path key={i} d={svgD([s.pts], w, h)} stroke={s.color} strokeWidth={s.width * (w / 360)} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}{cur.current ? <Path d={svgD([cur.current], w, h)} stroke={color} strokeWidth={4 * size * (w / 360)} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}</Svg> : null}
       </View>

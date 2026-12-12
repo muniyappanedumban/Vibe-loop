@@ -44,7 +44,7 @@ export function VideoTimeline({ route, navigation }: any) {
     </View></ScrollView>
     {e ? <View style={{ gap: S.sm, marginBottom: S.md }}>
       <Text style={T.h3}>{TRACK_NAMES[e.track]} · {e.label} · {e.start}s–{e.end}s</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
         <Chip label="1s earlier" onPress={() => setH(move(h, e.id, -1))} /><Chip label="1s later" onPress={() => setH(move(h, e.id, 1))} />
         <Chip label={$t("app.screens.VideoTimeline.shorter", "Shorter")} onPress={() => setH(resize(h, e.id, 'end', e.end - 1))} /><Chip label={$t("app.screens.VideoTimeline.longer", "Longer")} onPress={() => setH(resize(h, e.id, 'end', e.end + 1))} />
         <Chip label={e.hidden ? 'Show' : 'Hide'} active={!!e.hidden} onPress={() => setH(setHidden(h, e.id, !e.hidden))} />
@@ -58,7 +58,7 @@ export function VideoTimeline({ route, navigation }: any) {
     {id ? <DuckPicker postId={id} /> : null}
     <Field value={cmd} onChangeText={setCmd} placeholder={$t("app.screens.VideoTimeline.type_an_edit_bigger_captions_make_a_30_s", "Type an edit: bigger captions · make a 30 second version · remove music · add title: …")} maxLength={120} />
     <Btn title={$t("app.screens.VideoTimeline.apply", "Apply")} disabled={!cmd.trim()} onPress={() => { const c = parse(cmd); if (id && c.kind === 'pauses') { setAsk({ kind: 'silence', n: Date.now() }); setSaid(''); setCmd(''); return; } const r = apply(h, c); setH(r.h); setSaid(r.said); setCmd(''); }} />
-    {said ? <Text style={[T.small, { marginTop: 6 }]}>{said}</Text> : null}
+    {said ? <Text style={[T.small, { marginTop: S.xs }]}>{said}</Text> : null}
     </> : null}
     {id ? <TimelineSync id={id} h={h} setH={setH} ask={ask} onOpen={onOpen} onTeaser={url => navigation?.navigate('NewPost', { fromTeaser: { url } })} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_srt", "Subtitles (SRT)")} onPress={() => setOut(toSrt(cues()))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_vtt", "Subtitles (VTT)")} onPress={() => setOut(toVtt(cues()))} /></View>

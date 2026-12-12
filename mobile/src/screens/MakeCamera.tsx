@@ -73,7 +73,7 @@ export function MakeCamera({ navigation }: any) {
     {/* what the crop keeps: shaded bars outside the chosen shape */}
     <View pointerEvents="none" style={[bar, { left: 0, right: 0, top: 0, height: g.y }]} /><View pointerEvents="none" style={[bar, { left: 0, right: 0, top: g.y + g.h, bottom: 0 }]} />
     <View pointerEvents="none" style={[bar, { left: 0, top: g.y, width: g.x, height: g.h }]} /><View pointerEvents="none" style={[bar, { right: 0, top: g.y, width: g.x, height: g.h }]} />
-    <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
       <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.close", "Close camera")} hitSlop={10}><Icon name="close" size={26} color="#fff" /></Pressable>
       <View style={{ flex: 1 }} />
       <Pressable onPress={() => setFlash(f => (f === 'off' ? 'on' : 'off'))} accessibilityRole="switch" accessibilityState={{ checked: flash === 'on' }} accessibilityLabel={$t("app.screens.MakeCamera.flash", "Flash")} hitSlop={10}><Icon name="bolt" size={24} color={flash === 'on' ? '#FFD54A' : '#fff'} /></Pressable>
@@ -85,7 +85,7 @@ export function MakeCamera({ navigation }: any) {
     </View>
     {count ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 96, fontWeight: '900' }}>{count}</Text></View> : null}
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: S.md }}>
-      {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: 10, paddingVertical: S.xs, borderRadius: 8 }}>{err}</Text> : null}
+      {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: S.sm, paddingVertical: S.xs, borderRadius: 8 }}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 12 }}>{$t("app.screens.MakeCamera.guide", "Guide")}</Text>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
       {mode === 'video' ? <View style={{ flexDirection: 'row', gap: S.sm }}>{VIDEO_SECS.filter(s => s <= max || s === VIDEO_SECS[0]).map(s => <Chip key={s} label={`${s}s`} active={secs === s} onPress={() => setSecs(s)} />)}</View> : null}
       {!recording ? <LooksCarousel kind={mode} value={look} onPick={setLook} /> : null}
