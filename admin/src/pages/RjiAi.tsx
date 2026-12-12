@@ -17,7 +17,7 @@ type Desk = { sections: { key: string; name: string; on: boolean; page: string }
   summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[] };
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
-type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; apps: Record<string, string>; note: string };
+type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
 type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
@@ -235,6 +235,7 @@ export function RjiAi() {
         <tr><td>Wake words (heard only while the RJI screen is open)</td><td><input aria-label="wake words" defaultValue={phone.wakeWords.join(', ')} disabled={busy} onBlur={e => savePhone({ wakeWords: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></td></tr>
         {Object.entries(phone.actions).map(([k, on]) => <tr key={k}><td>{k}</td><td><Toggle on={on} label={k} disabled={busy} onClick={() => savePhone({ actions: { ...phone.actions, [k]: !on } })} /></td></tr>)}
         <tr><td>UPI link cap (₹; the UPI app asks the PIN, RJI never pays)</td><td><input className="narrow" aria-label="upi cap" defaultValue={phone.upiMaxRupees} disabled={busy} onBlur={e => Number(e.target.value) !== phone.upiMaxRupees && savePhone({ upiMaxRupees: Number(e.target.value) })} /></td></tr>
+        <tr><td>Emergency number for “SOS / bachao” (the dialler opens; the person presses call)</td><td><input className="narrow" aria-label="emergency number" defaultValue={phone.emergencyNumber} disabled={busy} onBlur={e => e.target.value !== phone.emergencyNumber && savePhone({ emergencyNumber: e.target.value.trim() })} /></td></tr>
       </tbody></table>
       <h4>App links the person may open by voice</h4>
       <table className="tbl"><thead><tr><th>Say</th><th>Opens</th></tr></thead><tbody>{Object.entries(phone.apps).map(([k, v]) => <tr key={k}><td>{k}</td><td><input aria-label={`${k} link`} defaultValue={v} disabled={busy} onBlur={e => e.target.value !== v && savePhone({ apps: { ...phone.apps, [k]: e.target.value } })} /></td></tr>)}</tbody></table>

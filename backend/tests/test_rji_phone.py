@@ -41,3 +41,13 @@ def test_routes_need_switch_and_admin_controls(client, riya, admin, on):
         assert client.put("/admin/rji/phone", headers=admin, json={"apps": {"evil": bad}}).status_code == 422, bad
     assert client.put("/admin/rji/phone", headers=admin, json={"apps": {f"a{i}": "x://y" for i in range(41)}}).status_code == 422
     cap = client.get("/rji/phone/capabilities", headers=riya).json(); assert cap["upiMaxRupees"] == 500 and any("never pays" in x for x in cap["limits"])
+
+
+def test_voice_sos_opens_the_dialler_first_and_the_admin_controls_it(client, riya, admin, on):
+    a = parse("bachao", DEFAULTS); assert a["kind"] == "sos" and a["android"] == "tel:112" and a["ios"] == "tel:112" and "you press call" in a["say"]
+    assert parse("call the police", DEFAULTS)["kind"] == "sos" and parse("emergency! open maps", DEFAULTS)["kind"] == "sos"      # before any other intent
+    assert parse("help me write a post", DEFAULTS) is None and parse("call ravi", DEFAULTS)["kind"] == "call"                     # plain "help" is not an emergency
+    assert parse("sos", {**DEFAULTS, "actions": {**DEFAULTS["actions"], "sos": False}}) is None
+    assert client.put("/admin/rji/phone", headers=admin, json={"emergencyNumber": "abc"}).status_code == 422
+    r = client.put("/admin/rji/phone", headers=admin, json={"emergencyNumber": "100"}); assert r.status_code == 200, r.text
+    assert parse("sos", client.get("/admin/rji/phone", headers=admin).json())["android"] == "tel:100"
