@@ -20,7 +20,7 @@ def on(monkeypatch):
 def _stub(tmp_path, name):
     b = tmp_path / f"{name}.sh"; m = tmp_path / f"{name}.model"
     b.write_text('#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "--out" ] && out="$2"; shift; done\nprintf x > "$out"\n')
-    os.chmod(b, 0o755); m.write_text("weights")
+    os.chmod(b, 0o700); m.write_text("weights")
     return {"bin": str(b), "model": str(m)}
 
 

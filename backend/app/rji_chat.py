@@ -19,14 +19,16 @@ from .security import audit, current_user
 router = APIRouter(tags=["rji-ai"])
 NS = "rji"
 KEEP, CONVS = 200, 50
-REMEMBER = re.compile(r"^\s*(?:rji ai[,:]?\s*)?(?:remember|note|yaad rakh(?:o|na)?|nyabagam vai)\b[:\s]*(.+)$", re.I)
-REMIND = re.compile(r"^\s*(?:rji ai[,:]?\s*)?remind me\s*(?:to\s+)?(.+?)(?:\s+(?:at|on|by)\s+(.+))?\s*$", re.I)
+# These run on _flat(text): one space between words, at most 400 characters, so each is linear in time (CodeQL py/polynomial-redos).
+REMEMBER = re.compile(r"^(?:rji ai[,:]?\s?)?(?:remember|note|yaad rakh(?:o|na)?|nyabagam vai)\b[:\s]{0,3}(.{1,300})$", re.I)
+REMIND = re.compile(r"^(?:rji ai[,:]?\s?)?remind me\s?(?:to\s)?(.{1,200}?)(?:\s(?:at|on|by)\s(.{1,80}))?$", re.I)
+def _flat(text: str) -> str: return " ".join(text.split())[:400]
 LIST_REM = re.compile(r"\b(my reminders|reminders\??|what did i ask|todo|tasks?)\b", re.I)
 LIST_MEM = re.compile(r"\b(my memory|what do you (?:know|remember))\b", re.I)
 HELP = re.compile(r"\b(how do i|how to|help|where is|kaise|eppadi|settings?|payout|password)\b", re.I)
 # "Take me there" (owner 12 Dec): plain words to a screen of the app, by rule, so it works with no model. A link the person taps; nothing opens by itself.
-FIND = re.compile(r"^\s*(?:search(?:\s+for)?|find|look\s+for)\s+(.{2,80}?)\s*$|^\s*(.{2,80}?)\s+(?:dhundo|dhoondo|khojo|ढूंढो|खोजो)\s*$", re.I)
-GOTO = re.compile(r"^\s*(?:open|go to|show(?: me)?|take me to)\s+(?:my\s+|the\s+)?(.{2,40}?)\s*$|^\s*(?:mera\s+|meri\s+)?(.{2,40}?)\s+(?:kholo|dikhao|खोलो|दिखाओ)\s*$", re.I)
+FIND = re.compile(r"^(?:search(?:\sfor)?|find|look\sfor)\s(.{2,80})$|^(.{2,80})\s(?:dhundo|dhoondo|khojo|ढूंढो|खोजो)$", re.I)
+GOTO = re.compile(r"^(?:open|go to|show(?: me)?|take me to)\s(?:my\s|the\s)?(.{2,40})$|^(?:mera\s|meri\s)?(.{2,40})\s(?:kholo|dikhao|खोलो|दिखाओ)$", re.I)
 NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip planner": ("TripPlanner", "the trip planner"), "travel": ("TravelList", "your travel list"), "travel list": ("TravelList", "your travel list"),
        "towns": ("Towns", "Towns"), "ads manager": ("Business", "Ads Manager"), "ads": ("RjiAds", "your ads with RJI AI"), "campaigns": ("RjiAds", "your ads with RJI AI"),
        "notifications": ("Notifications", "your notifications"), "earnings": ("Earnings", "your earnings"), "explore": ("Explore", "Explore"), "safe arrival": ("SafeArrival", "Safe Arrival"),
@@ -34,6 +36,7 @@ NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip 
 
 def take_me(text: str) -> dict | None:
     """{label, route, params?, say} for a search or a named screen; None for anything else."""
+    text = _flat(text)
     if (m := FIND.match(text)):
         q = (m.group(1) or m.group(2)).strip(" \"'“”"); return {"label": f"Search “{q}”", "route": "Search", "params": {"q": q}, "say": f"Search VibeLoop for “{q}”?"}
     if (m := GOTO.match(text)) and (hit := NAV.get((m.group(1) or m.group(2)).strip().lower())):
@@ -136,9 +139,9 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     parts = ["Please don't share passwords, OTPs or card numbers; VibeLoop never asks for them. I hid what you typed."] if had_secret else []
     if STOP.search(text):
         from .rji_ai import stop_all; stop_all(u, db); reply["intent"] = "stop"; parts.append("Done. All your RJI AI automations are paused and the acting switches are off. Chat stays on.")
-    elif (m := REMEMBER.match(text)):
+    elif (m := REMEMBER.match(_flat(text))):
         it = add_memory(db, u, m.group(1)); reply["intent"] = "remember"; parts.append(f"Remembered: “{it['text']}”. You can see and delete it under Memory & data.")
-    elif (m := REMIND.match(text)):
+    elif (m := REMIND.match(_flat(text))):
         it = add_reminder(db, u, m.group(1), m.group(2)); reply["intent"] = "remind"
         parts.append(f"Reminder set: {it['text']}" + (f" ({it['when']})" if it["when"] else "") + "."); reply["actions"].append({"label": "My reminders", "route": "RjiTasks"})
     elif (nav := take_me(text)):
