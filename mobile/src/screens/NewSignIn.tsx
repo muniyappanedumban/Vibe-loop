@@ -20,10 +20,12 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
   const [ident, setIdent] = useState(''); const [step, setStep] = useState<'id' | 'code'>('id');
   const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   const { toast, show } = useToast(); const inFlight = React.useRef(false);
+  // where the code went (masked by the server) and, only when no SMS/email provider is connected, the demo code to show
+  const [sent, setSent] = useState<{ to: string; demoCode: string | null; channel: string | null } | null>(null);
   const send = async () => {
     if (ident.trim().length < 3) return show($t('app.screens.NewSignIn.enter_id', 'Enter your phone number or email'), 'err');
     setBusy(true); setNote(null);
-    try { await requestOtp(ident); setStep('code'); setCode(''); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+    try { const t: any = await requestOtp(ident); setSent({ to: t?.to ?? ident.trim(), demoCode: t?.demoCode ?? null, channel: t?.channel ?? null }); setStep('code'); setCode(''); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const verify = async (c = code) => {
     if (c.length !== 6 || busy || inFlight.current) return;   // auto-submit + button tap must not verify the same code twice
@@ -41,7 +43,7 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
     } catch (e: any) { show(e.message, 'err'); setCode(''); } finally { inFlight.current = false; setBusy(false); }
   };
   const onCode = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); };
-  if (sky) return <SkySignIn sky={sky} step={step} ident={ident} setIdent={setIdent} code={code} onCode={onCode} busy={busy} send={send} verify={() => verify()}
+  if (sky) return <SkySignIn sky={sky} step={step} ident={ident} setIdent={setIdent} code={code} onCode={onCode} busy={busy} send={send} verify={() => verify()} sentTo={sent?.to ?? ident} demoCode={sent?.demoCode ?? null} demoSms={sent?.channel === 'sms'}
     back={() => { setStep('id'); setCode(''); }} create={() => navigation.navigate('SignIn', { tab: 'up' })} note={note} toast={toast} />;
   return (
     <Screen>
