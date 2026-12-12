@@ -12,8 +12,7 @@ APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 def _admin(client): return login(client, "admin@vibeloop.app")
 
 
-def _on(client):
-    admin_h = _admin(client)
+def _on(client, admin_h):
     r = client.put("/admin/config/base", headers=admin_h, json={"features": {"legalRules": True}}); assert r.status_code == 200, r.text
 
 
