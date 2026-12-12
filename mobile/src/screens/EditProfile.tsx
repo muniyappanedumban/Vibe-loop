@@ -61,8 +61,9 @@ export function EditProfile({ navigation, route }: any) {
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
   // Rules of hooks: the baseline effect and the unsaved guard stay ABOVE the signed-out early return.
   useEffect(() => { if (!base.current && Object.keys(f).length) base.current = JSON.stringify(f); }, [f]);
+  const signedIn = useSession(x => x.mode === 'online' && !!x.token);   // reactive: online() read once could miss the session arriving after the first paint
   const markClean = useUnsavedGuard(navigation, !!base.current && JSON.stringify(f) !== base.current);
-  if (!online()) return <Screen><Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} /><Text style={T.small}>{$t("app.screens.EditProfile.sign_in_to_edit_your_profile", "Sign in to edit your profile.")}</Text></Screen>;
+  if (!signedIn) return <Screen><Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} /><Text style={T.small}>{$t("app.screens.EditProfile.sign_in_to_edit_your_profile", "Sign in to edit your profile.")}</Text></Screen>;
   const pick = async (field: 'avatar_social' | 'avatar_chat' | 'cover') => {
     let f0; try { f0 = await pickMedia('gallery', 'images', { aspect: field === 'cover' ? [3, 1] : [1, 1] }); } catch (e: any) { return show(e.message, 'err'); }
     if (!f0) return; setBusy(true);

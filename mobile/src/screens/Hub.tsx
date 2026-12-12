@@ -358,14 +358,15 @@ const AVAIL_TEXT: Record<string, string> = { available: 'Support is available no
 
 export function AvailabilityBadge({ department }: { department?: string }) {
   const moHours = useMotion('both.support_hours');
+  const sky = useSkyline('glow');   // Skyline: the clock already marks the state (no extra dot) and a server time string reads as a day and time
   const [a, setA] = useState<Avail | null>(null);
   useEffect(() => { call<Avail>('GET', `/support/availability${department ? `?department=${department}` : ''}`).then(setA).catch(() => setA(null)); }, [department]);
   if (!a) return null;
   const on = a.status === 'available';
   return (
     <Card style={{ marginBottom: 12, borderColor: on ? C.mint : C.line }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moHours} kind="sway"><View accessibilityElementsHidden importantForAccessibility="no"><Icon name="clock" size={18} color={C.ink} /></View></Fx><Text style={[T.h3, { color: C.ink }]}>{on ? '● ' : '○ '}{AVAIL_TEXT[a.status] ?? a.status}</Text></View>
-      <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' ? new Date(a.nextOpen).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moHours} kind="sway"><View accessibilityElementsHidden importantForAccessibility="no"><Icon name="clock" size={18} color={C.ink} /></View></Fx><Text style={[T.h3, { color: C.ink }]}>{sky ? '' : on ? '● ' : '○ '}{AVAIL_TEXT[a.status] ?? a.status}</Text></View>
+      <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' ? new Date(a.nextOpen).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : sky && !isNaN(Date.parse(a.nextOpen)) ? new Date(a.nextOpen).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
     </Card>
   );
 }

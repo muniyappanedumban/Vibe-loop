@@ -51,7 +51,7 @@ export default function SkySignIn(p: P) {
           {p.step === 'id' ? (<>
             <Text style={[type.label, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.id_label', 'Phone number or email')}</Text>
             <View {...hv('input')}><TextInput value={p.ident} onChangeText={p.setIdent} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} autoCapitalize="none"
-              placeholder="98765 43210 or you@example.com" placeholderTextColor={c.inkSoft} accessibilityLabel={$t('app.screens.SkySignIn.id_label', 'Phone number or email')}
+              placeholder="98765 43210 or you@mail.com" placeholderTextColor={c.inkSoft} accessibilityLabel={$t('app.screens.SkySignIn.id_label', 'Phone number or email')}
               keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'} style={[st.input, ring, { borderRadius: radius.input + 4, color: c.ink, backgroundColor: c.surface2 }]} /></View>
           </>) : (<>
             {p.demoCode ? <Fx on={fields} kind="drop"><View style={[st.demo, { backgroundColor: c.surface2, borderRadius: radius.input }]}>

@@ -1,5 +1,6 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
-import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
+import { noGreen } from '../theme/skylineTheme';
+import { useSkyline } from '../theme/skylineHooks';   // R190: no green under Skyline
 import { t as $t, useFeature, useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { FlipIn, Slide, Drop } from '../lib/motionKit';
@@ -135,6 +136,7 @@ export function Earnings({ navigation }: any) {
 type ServerBal = { available: number; minPayout: number; onHold: boolean; canRequestPayout: boolean };   // paise
 export function Payout({ navigation }: any) {
   const st = useStore(); const live = online();
+  const sky = useSkyline('glow');   // Skyline: the dark-mode red reads on navy; OFF = C.danger
   // Signed in: the server ledger is the only true balance (demo transactions are never withdrawable). Never show a
   // made-up ₹0 when it can't be reached: say so, and don't offer a request until it loads.
   const [srv, setSrv] = useState<ServerBal | null>(null); const [loadErr, setLoadErr] = useState<string | null>(null); const [tick, setTick] = useState(0);
@@ -155,7 +157,7 @@ export function Payout({ navigation }: any) {
         <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
           <Text style={T.small}>{$t("app.screens.Payouts.amount", "Amount")}</Text>
           <Mo motionKey="both.r72_shared_payout_slider_amount" trigger={n}><Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text></Mo>
-          {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{$t("app.screens.Payouts.couldn_t_load_your_balance", "Couldn't load your balance:")} {loadErr}</Text><Chip label={$t("app.screens.Payouts.retry", "Retry")} onPress={() => setTick(t => t + 1)} /></View>
+          {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityRole="alert">{$t("app.screens.Payouts.couldn_t_load_your_balance", "Couldn't load your balance:")} {loadErr}</Text><Chip label={$t("app.screens.Payouts.retry", "Retry")} onPress={() => setTick(t => t + 1)} /></View>
             : live && !srv ? <Text style={T.small}>{$t("app.screens.Payouts.loading_your_balance", "Loading your balance…")}</Text>
             : <Text style={T.small}>{$t("app.screens.Payouts.available", "Available")} {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label={$t("app.screens.Payouts.max", "Max")} onPress={() => setAmt(String(Math.floor(bal)))} /></View>
