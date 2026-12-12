@@ -74,14 +74,14 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
 LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # lifetime-free core: never "off" on Free
 USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "autoComments", "autoPost", "scheduling", "video", "messaging",
                  "email", "sms", "phone", "calls", "memory", "notifications", "ads", "social", "externalApps", "background",
-                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield")
+                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks")
 # what each user switch guards, by catalogue id
 GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("autoReply",), "autoComments": ("comments",), "autoPost": ("autoPost",),
          "scheduling": ("scheduling",), "video": ("video",), "messaging": ("autoReply",), "phone": ("phone",), "calls": ("autoAnswer",),
          "memory": ("memory",), "ads": ("ads", "adSpend"), "social": ("autoPost", "comments"), "background": ("automations",),
          "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops
-DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield")) for k in USER_SWITCHES},
+DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks")) for k in USER_SWITCHES},
                     "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto", "awayText": "",
                     "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0, "elderMode": False}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
 NS = "rji"

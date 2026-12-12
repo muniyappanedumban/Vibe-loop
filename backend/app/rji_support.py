@@ -107,7 +107,7 @@ def ticket(b: TicketIn, req: Request, u: M.User = Depends(current_user), db: Ses
     if not config(db)["autoTicket"]: raise HTTPException(403, "Tickets through RJI AI are off; use the contact lines")
     gate(db, u, "support", risk="low")
     t = create(NewIn(module=b.module, category=b.category, subject=b.subject, details=f"[asked RJI AI first] {b.details}"), req, u, db)
-    audit(db, u.handle, "rji.support.ticket", t.get("code") or t.get("id") or ""); db.commit(); return t
+    audit(db, u.handle, "rji.support.ticket", t.get("ticket") or t.get("id") or ""); db.commit(); return t
 
 @router.get("/rji/support/account")
 def account(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -118,6 +118,8 @@ def account(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import rji_plans
     from .rji_lang import inr
     g = gate(db, u, "support", risk="low", count=False, switches=False)
+    from .rji_ai import settings_of
+    if settings_of(db, u)["switches"].get("accountChecks", True) is False: raise HTTPException(403, "Account checks are off in your RJI AI settings")
     sources = []
     acc = {"handle": u.handle, "name": u.name, "status": "suspended" if getattr(u, "suspended", False) else "active", "joinedAt": u.created_at}
     sources.append("your account")

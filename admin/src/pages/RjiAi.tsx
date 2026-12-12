@@ -22,7 +22,8 @@ type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; renderer:
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience'] as const;
+const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent'] as const;
+type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
 
 export function RjiAi() {
@@ -31,6 +32,7 @@ export function RjiAi() {
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
   const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [editor, setEditor] = useState<Editor | null>(null); const [studio, setStudio] = useState<Studio | null>(null); const [aud, setAud] = useState<Audience | null>(null); const [audPid, setAudPid] = useState(''); const [audNums, setAudNums] = useState(''); const [audConsent, setAudConsent] = useState(''); const [audAttest, setAudAttest] = useState(false); const [audMsg, setAudMsg] = useState<string | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
   const [idea, setIdea] = useState({ idea: '', brandId: '', format: 'card', states: '', skippable: true, maxSec: 0, mandatoryReason: '' }); const [drafted, setDrafted] = useState<string | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
+  const [agent, setAgent] = useState<Agent | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
   const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');      // plans and prices are finance's
   const [uid, setUid] = useState(''); const [person, setPerson] = useState<Person | null>(null);
@@ -41,6 +43,7 @@ export function RjiAi() {
     if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
     if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk')); } catch (e) { setDeskErr((e as Error).message); } });
     // Audience tab loads on demand by promotion id
+    if (t === 'Super agent' && !agent) run(async () => setAgent(await api<Agent>('/admin/rji/agent')));
     if (t === 'Editor' && !editor) run(async () => setEditor(await api<Editor>('/admin/rji/editor')));
     if (t === 'Phone' && !phone) run(async () => setPhone(await api<Phone>('/admin/rji/phone')));
     if (t === 'Studio' && !studio) run(async () => setStudio(await api<Studio>('/admin/rji/studio')));
@@ -64,6 +67,7 @@ export function RjiAi() {
   const removeAud = () => run(async () => { await api(`/admin/rji/audience/${encodeURIComponent(audPid)}`, { method: 'DELETE' }); setAud(null); setAudMsg('Removed.'); });
   const draftPromo = () => run(async () => { const r = await api<{ id: string; rji: { title: string; text: string }; next: string }>('/admin/rji/desk/promotion-draft', { method: 'POST', body: { idea: idea.idea, brandId: idea.brandId, format: idea.format, states: idea.states.split(',').map(x => x.trim().toUpperCase()).filter(Boolean), skippable: idea.skippable, maxSec: idea.maxSec, mandatoryReason: idea.mandatoryReason, perUserDaily: 1 } }); setDrafted(`Draft ${r.id}: “${r.rji.title}”. ${r.next}`); });
   const saveInteg = (id: string, patch: Record<string, unknown>) => run(async () => setInteg(await api<Integ>(`/admin/rji/integrations/${id}`, { method: 'PUT', body: patch })));
+  const saveAgent = (patch: Record<string, unknown>) => run(async () => { const v = await api<Omit<Agent, 'categories' | 'tones' | 'languages' | 'note'>>('/admin/rji/agent', { method: 'PUT', body: patch }); setAgent(a => a ? { ...a, ...v } : a); });
   const saveVoice = (patch: Record<string, unknown>) => run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice', { method: 'PUT', body: patch })));
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
@@ -234,6 +238,18 @@ export function RjiAi() {
       </tbody></table>
       <h4>App links the person may open by voice</h4>
       <table className="tbl"><thead><tr><th>Say</th><th>Opens</th></tr></thead><tbody>{Object.entries(phone.apps).map(([k, v]) => <tr key={k}><td>{k}</td><td><input aria-label={`${k} link`} defaultValue={v} disabled={busy} onBlur={e => e.target.value !== v && savePhone({ apps: { ...phone.apps, [k]: e.target.value } })} /></td></tr>)}</tbody></table>
+    </Card>}
+    {tab === 'Super agent' && agent && <Card title="Super agent: one help desk, people and RJI AI" extra={<Pill tone="gray">switch: rjiSuperAgent</Pill>}>
+      <p className="muted">{agent.note} Each person can also turn Help or Account checks off in their own RJI AI settings; their OFF wins.</p>
+      <table className="tbl"><tbody>
+        <tr><td>Open a ticket by itself when a person is needed</td><td><Toggle on={agent.autoQueue} label="auto queue" disabled={busy} onClick={() => saveAgent({ autoQueue: !agent.autoQueue })} /></td></tr>
+        <tr><td>Topics that always go to a person</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{agent.categories.map(c => { const on = agent.humanOnly.includes(c); return <button key={c} className={'chip' + (on ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ humanOnly: on ? agent.humanOnly.filter(x => x !== c) : [...agent.humanOnly, c] })}>{c}</button>; })}</td></tr>
+        <tr><td>Reply tone (a model rewords; with no model the help text goes out unchanged)</td><td className="row" style={{ gap: 6 }}>{agent.tones.map(t => <button key={t} className={'chip' + (agent.tone === t ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ tone: t })}>{t}</button>)}</td></tr>
+        <tr><td>Languages (none chosen = all)</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{agent.languages.map(l => { const on = agent.langs.includes(l); return <button key={l} className={'chip' + (on ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ langs: on ? agent.langs.filter(x => x !== l) : [...agent.langs, l] })}>{l}</button>; })}</td></tr>
+      </tbody></table>
+      <h4>Saved replies (playbooks), sent word for word</h4>
+      <table className="tbl"><thead><tr><th>Topic</th><th>Reply (empty = RJI answers from the help pages)</th></tr></thead><tbody>{agent.categories.filter(c => !agent.humanOnly.includes(c)).map(c => <tr key={c}><td>{c}</td>
+        <td><input aria-label={`${c} saved reply`} style={{ width: '100%' }} defaultValue={agent.playbooks[c] ?? ''} disabled={busy} onBlur={e => e.target.value !== (agent.playbooks[c] ?? '') && saveAgent({ playbooks: { ...agent.playbooks, [c]: e.target.value } })} /></td></tr>)}</tbody></table>
     </Card>}
   </>;
 }
