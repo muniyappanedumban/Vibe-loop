@@ -1592,6 +1592,7 @@ from . import mood_song; app.include_router(mood_song.router)  # R171 Status wit
 from . import routes_auto_topup; app.include_router(routes_auto_topup.router)  # R175 advertiser automatic top-up (test mode; money switch adAutoTopup OFF)
 from . import location_rules; app.include_router(location_rules.router)  # R185 location rules on features (narrow only); the emergency switch needs a second person
 from . import place_rules; app.include_router(place_rules.router)  # owner #35: languages and creator shares per state (placeLanguages, placePayouts: OFF)
+from . import owner_setup; app.include_router(owner_setup.router)  # owner #18-23: what only the owner can enter, set or not set (read-only)
 from . import live_tickets; app.include_router(live_tickets.router)  # L1659 tickets for a scheduled live (liveTickets OFF)
 from . import installtrack; app.include_router(installtrack.router)  # R170 InstallTrack (+R169 AppLaunch): install funnel per product, kept once per event (features.installTrack OFF; tab vibeloop4)
 from . import business_appeals  # noqa: E402,F401  R169 refused businesses appeal through /appeals (features.businessAppeals OFF; vibeloop5 bg)
