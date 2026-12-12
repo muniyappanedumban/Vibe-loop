@@ -1,7 +1,7 @@
 // Generated from the server's BASE features (backend/app/config_resolver.py and the modules that add to it): every switch ON as shipped.
 // The app's built-in config before the first /app-config, so a missing key can read OFF from the very first launch.
 // backend/tests/test_app_feature_keys.py fails when this list and the server's differ. Regenerate: see that test's message.
-export const ON_AS_SHIPPED: readonly string[] = [
+export const ON_AS_SHIPPED: readonly string[
   'addonsHub',
   'adworks.ai',
   'adworks.audiences',
@@ -11,8 +11,10 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'adworks.installs',
   'adworks.leadsInbox',
   'adworks.learn',
+  'adworks.newCampaigns',
   'adworks.placeRadius',
   'adworks.team',
+  'adworks.walletTopup',
   'amoledTheme',
   'appLinks',
   'audioPosts',
@@ -144,6 +146,7 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'shareProfileCard',
   'shoppingTags',
   'silentMessages',
+  'skyline',
   'slashCommands',
   'smartChips',
   'smartFolders',
