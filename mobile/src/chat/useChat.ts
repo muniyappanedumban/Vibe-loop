@@ -77,6 +77,7 @@ type S = {
   friends: CUser[]; incoming: { id: string; from: CUser; at: number }[]; outgoing: { id: string; to: CUser; at: number }[];
   convs: Conv[]; msgs: Record<string, Msg[]>; older: Record<string, boolean>; statuses: Status[]; towns: Town[]; townMsgs: Record<string, TMsg[]>; pulse: { social: number; chat: number; detail?: { messages: number; requests: number; notices: number } };
 };
+let ensuring: Promise<any> | null = null;
 const init: S = { convsOf: null, ready: false, error: null, profile: null, friends: [], incoming: [], outgoing: [], convs: [], msgs: {}, older: {}, statuses: [], towns: [], townMsgs: {}, pulse: { social: 0, chat: 0 } };
 const newMsgId = () => 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 const once = sendOnce({ newId: newMsgId, now: Date.now, wait: ms => new Promise(r => setTimeout(r, ms)) });
@@ -122,7 +123,7 @@ export const chat = {
     const { owner, ...saved } = JSON.parse(raw); if (owner !== id) { await AsyncStorage.removeItem(cacheKey(id)); return; }   // saved by an older build, which could put one account's chats under another's name
     set({ ...saved, convsOf: null, ready: true, error: 'Offline — showing saved chats' }); } catch {} },
   /** Load chat data if a chat screen is opened directly (deep link, notification, Smart Jump). */
-  ensure() { if (!get().ready && online()) return chat.loadAll().catch((e: any) => set({ error: e?.message ?? 'Couldn’t load chats' })); return Promise.resolve(); },
+  ensure() { if (!get().ready && online()) return (ensuring ??= chat.loadAll().catch((e: any) => set({ error: e?.message ?? 'Couldn’t load chats' })).finally(() => { ensuring = null; })); return Promise.resolve(); },   // screens that mount together share one load (call budget)
   async loadAll() {
     if (!online()) return; const mine = scope(), turn = ++loads;
     await chat.hydrate(); if (!same(mine)) return; const list = ++lists;
