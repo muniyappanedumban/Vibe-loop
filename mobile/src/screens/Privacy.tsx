@@ -16,7 +16,7 @@ import { signOut } from '../lib/sync';
 import { forgetSealed } from '../chat/sealGate';
 import { ago } from '../lib/util';
 import { canServer } from '../lib/capabilities';
-import { useConfig } from '../lib/config';
+import { useConfig, useFeature } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
@@ -130,6 +130,12 @@ export function MyData() {
       if (!saved) await Share.share({ title: 'My VibeLoop data', message: json.length > 90000 ? json.slice(0, 90000) + '\n…(truncated — save to a folder for the full file)' : json });
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const graphOn = useFeature('graphExport');   // L1650 (OFF)
+  const graph = async () => {
+    setBusy(true);
+    try { const d = await call<any>('GET', '/me/graph', undefined, 60000); await Share.share({ title: 'vibeloop-graph.csv', message: d.csv }); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
@@ -139,6 +145,10 @@ export function MyData() {
           <Btn title={busy ? 'Preparing…' : 'Download my data'} icon="download" disabled={busy} onPress={run} style={{ marginTop: 12 }} />
           {sum ? <Mo motionKey="both.r72_shared_export_ready_tick" now><Text style={[T.small, { marginTop: 10 }]}>{sum}</Text></Mo> : null}
         </Card>
+        {graphOn ? <Card style={{ marginTop: 12 }}>
+          <Text style={T.small}>{$t('app.screens.Privacy.graph_sub', 'A spreadsheet (CSV) of your followers and the people you follow: handle and name only.')}</Text>
+          <Btn kind="ghost" title={$t('app.screens.Privacy.graph_btn', 'Download who I follow')} icon="download" disabled={busy} onPress={graph} style={{ marginTop: 12 }} />
+        </Card> : null}
         <DetailsForm savedOnly />
       </Screen>
       {toast}

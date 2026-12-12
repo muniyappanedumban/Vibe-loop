@@ -7391,5 +7391,7 @@
   "app.chat.People.paid_title": "Who can join",
   "app.chat.People.paid_sub": "Tie this Hood to one of your memberships. People who are already in stay.",
   "app.chat.People.paid_none": "Open a membership tier in Earn to make this Hood members-only.",
-  "app.chat.People.paid_anyone": "Anyone"
+  "app.chat.People.paid_anyone": "Anyone",
+  "app.screens.Privacy.graph_sub": "A spreadsheet (CSV) of your followers and the people you follow: handle and name only.",
+  "app.screens.Privacy.graph_btn": "Download who I follow"
 }
