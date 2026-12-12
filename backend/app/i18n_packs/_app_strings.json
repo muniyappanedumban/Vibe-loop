@@ -7704,5 +7704,14 @@
   "app.chat.screens.Chats.see_the_chain": "See the chain",
   "app.chat.screens.Chats.chain_photo": "Chain photo",
   "app.chat.screens.Chats.no_photos_yet": "No photos yet. Be the first.",
-  "app.chat.screens.Chats.no_forward": "Don’t let others forward"
+  "app.chat.screens.Chats.no_forward": "Don’t let others forward",
+  "app.components.StateDropdown.label": "State or union territory",
+  "app.components.StateDropdown.choose": "Choose your state",
+  "app.components.StateDropdown.from_pin": "from your PIN, tap to save",
+  "app.components.StateDropdown.close": "Close",
+  "app.components.StateDropdown.title": "State / union territory",
+  "app.components.StateDropdown.search": "Search, e.g. Tamil Nadu",
+  "app.components.StateDropdown.states": "STATES",
+  "app.components.StateDropdown.uts": "UNION TERRITORIES",
+  "app.components.StateDropdown.none": "No match. Try another spelling."
 }
