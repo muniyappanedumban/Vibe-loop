@@ -34,6 +34,8 @@ const ONE = {
   advertiserKindSelect: '.choice__opt[aria-checked="true"]', certificateNoteReveal: '.notice', aiLabelPin: '.ai-label', studioToolCardsRise: '.cards > *',
   outcomeRowArrive: 'tbody tr', duplicateChargeFlag: '.pill--warn', disputeFormOpen: 'textarea', outcomeTotalsCount: '.stats > *',
   grievanceBlockReveal: '.grievance, .grievance-foot', advertiserIdCopy: '[data-advertiser-id]',
+  // R132 (vibeloop1, 12 Dec): the four short r132-ads keys on their real screens
+  advertiserVerify: '.pill--ok', campaignStep: '.steps li[aria-current]', campaignStatus: '.pill', analyticsBars: '.stats > *',
   interestTreeExpand: 'details[open] > *:not(summary)', funnelStepsNarrow: '.stats > *', devicePreviewRotate: '.preview__label', radiusCircleResize: 'input[type=range]',
 };
 const KF = new Map();      // identical keyframes are written once

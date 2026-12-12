@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ALL_KEYS, cls, enabledKeys } from '../src/motion/runtime.ts';
 const css = readFileSync(new URL('../src/motion/motions.css', import.meta.url), 'utf8');
-test('all 326 R72 + 43 R132 owner-approved Ads Manager motions are in the catalogue, once each', () => {
-  assert.equal(ALL_KEYS.length, 369); assert.equal(new Set(ALL_KEYS).size, 369);
+test('all 326 R72 + 43 R132 + 4 r132-ads owner-approved Ads Manager motions are in the catalogue, once each', () => {
+  assert.equal(ALL_KEYS.length, 373); assert.equal(new Set(ALL_KEYS).size, 373);
   assert.equal(ALL_KEYS.filter(k => k.startsWith('ads.r72_ads_manager_web_')).length, 326);   // the R72 list is unchanged
   assert.equal(ALL_KEYS.filter(k => k.startsWith('ads.r132_ads_manager_web_')).length, 43);
 });
