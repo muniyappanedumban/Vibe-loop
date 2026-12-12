@@ -187,7 +187,7 @@ export function LanguageRegion() {
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.used_for_regional_features_and_language_", "Used for regional features and language suggestions. Your PIN code isn’t saved.")}</Text>
       </CCard> : null}
       <CCard style={{ marginTop: S.md }}>
-        <CRow icon="globe" title={`Zone: ${cfg.resolvedFor.zone}`} sub={$t("app.chat.screens.Me.set_by_vibeloop_from_your_country", "Set by VibeLoop from your country")} />
+        <CRow icon="globe" title={`Zone: ${cfg.resolvedFor.zone}`} sub={$t("app.chat.screens.Me.set_by_vibeloop_from_your_state", "Set by VibeLoop from your state")} />
         <CRow icon="crown" title={`Plan slab: ${cfg.resolvedFor.slab}`} sub={$t("app.chat.screens.Me.based_on_your_audience_size_affects_limi", "Based on your audience size; affects limits and fees")} />
         <CRow icon="spark" title={'Fees and group size'} sub={`Platform fee ${(cfg.fees.platformFee * 100).toFixed(0)}% · max group ${cfg.limits.maxGroupSize ?? '—'}`} />
       </CCard>

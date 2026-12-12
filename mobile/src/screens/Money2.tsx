@@ -187,8 +187,8 @@ export function BackstagePass({ navigation, route }: any) {
           <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('BackstagePass')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
-      {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
-      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
+      {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}
+      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_in_rupees", "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
     </Screen>{toast}</View>
   );
 }

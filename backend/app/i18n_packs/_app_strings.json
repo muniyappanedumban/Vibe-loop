@@ -7713,5 +7713,11 @@
   "app.components.StateDropdown.search": "Search, e.g. Tamil Nadu",
   "app.components.StateDropdown.states": "STATES",
   "app.components.StateDropdown.uts": "UNION TERRITORIES",
-  "app.components.StateDropdown.none": "No match. Try another spelling."
+  "app.components.StateDropdown.none": "No match. Try another spelling.",
+  "app.screens.Money2.no_plans_yet": "No plans available yet.",
+  "app.screens.Money2.prices_in_rupees": "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.",
+  "app.screens.Extras.app_language_state": "App language and state",
+  "app.chat.screens.Me.set_by_vibeloop_from_your_state": "Set by VibeLoop from your state",
+  "app.components.Gate.zone": "Zone",
+  "app.components.Gate.by_state": "VibeLoop controls what is available in each state; nothing is broken."
 }
