@@ -129,7 +129,9 @@ def create_form(b: FormIn, u: M.User = Depends(write_limit("post")), db: Session
     f = LeadForm(owner_id=u.id, name=b.name.strip(), purpose=b.purpose.strip(), template=b.template, spec=spec, retention_days=b.retentionDays,
                  expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount,
                  status="held" if _review_on(db, u) else "active")   # held: not shown or answerable until staff approve (R114)
-    db.add(f); db.flush(); audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
+    db.add(f); db.flush()
+    if f.status == "active": LB.go_live(db, f)   # chargeWhen before/both: the deposit, or 409 and nothing is created
+    audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
 
 def _export_form(db: Session, fid: str, u: M.User, req: Request) -> LeadForm:
     f = db.get(LeadForm, fid)
@@ -204,7 +206,8 @@ def public_form(code: str, authorization: str = Header(default=""), db: Session 
     """What the respondent sees before answering: who receives it, why, for how long. No install or sign-in needed."""
     u = _viewer(db, authorization); _on(db, u); x, f = _by_code(db, code)
     db.execute(update(LeadPlacement).where(LeadPlacement.id == x.id).values(views=LeadPlacement.views + 1)); db.commit()
-    return {**form_json(f, owner=db.get(M.User, f.owner_id)), "placement": x.kind}
+    from . import lead_billing as LB
+    return {**form_json(f, owner=db.get(M.User, f.owner_id)), "placement": x.kind, "applyFeePaise": LB.apply_fee(db, f) or None}   # the fee is shown before anyone answers
 
 class AnswerIn(BaseModel):
     values: dict[str, str] = Field(default_factory=dict); consent: bool = False; marketingOptIn: bool = False
@@ -226,6 +229,8 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
     x, f = _by_code(db, code)
     _adult(u)
     if u and u.id == f.owner_id: raise HTTPException(400, "You can't answer your own form")
+    from . import lead_billing as LB
+    LB.require_fee_paid(db, f)      # applicant fee on: 402 until a server-verified payment path exists (never for hiring)
     if not b.consent: raise HTTPException(400, "Tick the box to share your answers with this recipient")
     ans: dict[str, str] = {}
     for k in f.spec.get("fields", []):
@@ -434,6 +439,8 @@ def review_form(fid: str, b: ReviewIn, a: M.User = Depends(REVIEWER), db: Sessio
     if b.action == "refuse" and not b.reason.strip(): raise HTTPException(400, "Tell the owner why")
     if b.seen != f.version: raise HTTPException(409, "The form changed, reload")
     f.status = "active" if b.action == "approve" else "refused"
+    if f.status == "active":
+        from . import lead_billing as LB; LB.go_live(db, f)   # chargeWhen before/both: no deposit, no going live
     f.spec = {**(f.spec or {}), "review": {"reason": b.reason.strip()[:300] if b.action == "refuse" else None, "at": now_ms()}}   # no staff name to the owner
     db.add(M.Notice(user_id=f.owner_id, kind="business", title=f"Lead form {'approved' if b.action == 'approve' else 'not approved'}: {f.name}",
                     body=b.reason.strip()[:300], route="Business"))
@@ -452,6 +459,7 @@ def _report_remove(db: Session, fid: str):
     f = db.get(LeadForm, fid)
     if not f: return None
     f.status = "closed"
+    from . import lead_billing as LB; LB.refund_deposit(db, f)
     return f"closed lead_form:{fid}"
 
 try:
