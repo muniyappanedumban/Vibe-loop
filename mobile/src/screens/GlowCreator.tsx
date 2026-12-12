@@ -5,7 +5,7 @@ import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { T, S } from '../theme/tokens';
+import { C, T, S } from '../theme/tokens';
 import { Screen, Header, Card, Field, Btn, Row, Toggle, Chip } from '../components/UI';
 import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
@@ -68,7 +68,7 @@ export function ContactNote({ route }: any) {
   const empty = !d.nick.trim() && !d.note.trim() && !d.color;
   const save = () => (empty ? call('DELETE', `/me/contacts/${uid}/note`).then(() => setD({ nick: '', note: '', color: null })) : call<any>('PUT', `/me/contacts/${uid}/note`, d).then(setD))
     .then(() => setMsg(empty ? $t("app.screens.GlowCreator.cleared", "Cleared") : $t("app.screens.GlowCreator.saved", "Saved"))).catch(e => setMsg(e?.message ?? 'Error'));
-  const COLORS = ['#5B4CF5', '#FF6B4A', noGreen('#0EA5A0'), '#FFC23D', '#E5484D'];
+  const COLORS = [C.violet, C.tangerine, noGreen('#0EA5A0'), C.lime, C.pink];
   return <Screen><Header title={name || $t("app.screens.GlowCreator.contact", "Contact")} sub={$t("app.screens.GlowCreator.contact_sub", "Only you see this")} />
     {!on ? <Off /> : <Card>
       <Field value={d.nick} onChangeText={nick => setD({ ...d, nick })} placeholder={$t("app.screens.GlowCreator.nickname", "Nickname")} maxLength={40} />
@@ -125,7 +125,7 @@ export function ActiveHoursCard() {
     {!d.enough ? <Text style={T.small}>{$t("app.screens.GlowCreator.not_enough_activity", "Not enough activity yet")}</Text> : <Mo motionKey="glow.r72_profile_creator_reach_bars_grow">
       {hours.map((v, h) => <View key={h} style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 1 }} accessibilityLabel={`${h}:00 ${v}%`}>
         <Text style={[T.small, { width: 40 }]}>{`${h}:00`}</Text>
-        <View style={{ height: 8, borderRadius: 4, width: `${Math.max(2, (v / top) * 70)}%`, backgroundColor: h === d.best ? '#5B4CF5' : '#C9C4F5' }} />
+        <View style={{ height: 8, borderRadius: 4, width: `${Math.max(2, (v / top) * 70)}%`, backgroundColor: h === d.best ? C.violet : C.violetSoft }} />
         <Text style={[T.small, { marginLeft: 6 }]}>{h === d.best ? `${v}% · ${$t("app.screens.GlowCreator.best_hour", "best")}` : `${v}%`}</Text>
       </View>)}
       <Text style={T.small}>{$t("app.screens.GlowCreator.active_hours_note", "Share of your audience active in each hour, India time, last 28 days")}</Text>
