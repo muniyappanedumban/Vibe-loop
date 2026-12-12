@@ -15,6 +15,7 @@ import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
 import { pickMedia } from '../lib/media';
 import * as Clipboard from 'expo-clipboard';
+import * as RjiLocal from '../lib/rjiLocal';
 import { AudioPlayer } from '../components/AudioPlayer';
 
 type Reply = { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null }[] };
@@ -36,8 +37,13 @@ export function RjiAi({ navigation }: any) {
   const [st, setSt] = useState<Status | null>(null); const [cid, setCid] = useState<string | null>(null); const [lines, setLines] = useState<Line[]>([]); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (on) call<Status>('GET', '/rji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
   const send = (text?: string) => { const t = (text ?? txt).trim(); if (!t || busy) return; setBusy(true); setTxt(''); setErr(null); setLines(l => [...l, { from: 'user', text: t }]);
-    call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', { text: t, conversationId: cid }).then(r => { setCid(r.conversationId); setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions }]); })
-      .catch(e => setErr(e?.message ?? 'Not sent. Please try again.')).finally(() => setBusy(false)); };
+    // The model on this phone (lib/rjiLocal) answers when the server has no model, or when there is no internet. Nothing is sent anywhere then.
+    const onPhone = () => RjiLocal.answer([...lines, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
+    const showPhone = (a: string) => setLines(l => [...l, { from: 'rji', text: a, label: 'RJI AI · on this phone', source: 'phone', actions: [] }]);
+    call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', { text: t, conversationId: cid }).then(async r => { setCid(r.conversationId);
+      const a = (r.reply as any).intent === 'nomodel' ? await onPhone() : null;
+      if (a) showPhone(a); else setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions }]); })
+      .catch(async e => { const a = await onPhone(); if (a) showPhone(a); else setErr(e?.message ?? 'Not sent. Please try again.'); }).finally(() => setBusy(false)); };
   const voiceOn = useConfig(x => (x.cfg.features as any).rjiVoice === true); const [heardUrl, setHeardUrl] = useState<string | null>(null);
   const voiceTurn = async (f: { uri: string; durationSec: number }) => { setBusy(true); setErr(null);
     try { const up = await uploadMedia(f.uri, 'audio/m4a', 'voice.m4a'); const r = await call<VoiceTurn>('POST', '/rji/voice/turn', { url: up.url, conversationId: cid });
@@ -105,6 +111,7 @@ export function RjiSettings({ navigation }: any) {
     <LoadState loading={!s && !err} err={err} />
     {s ? <>
       <ModelCard navigation={navigation} />
+      <PhoneModelCard />
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t("app.screens.RjiAi.approval_mode", "APPROVAL MODE")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['suggest', 'approve', 'chat', 'auto'] as const).map(m => <Chip key={m} label={m === 'suggest' ? 'Suggest only' : m === 'approve' ? 'Approve each' : m === 'chat' ? 'Only chats I pick' : 'Automatic'} active={s.approval === m} color={k.accent} onPress={() => save({ approval: m })} />)}</View>
         <Text style={[T.small, { marginTop: 6, color: k.soft }]}>{$t('app.screens.RjiSettings.highrisk', 'Money, security and deletions always ask, whatever you choose.')}</Text></Card>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.lang', 'MY LANGUAGE')}</Text>
@@ -198,6 +205,24 @@ function AccountCard() {
       {a.orders.map(o => <Row key={o.id} title={`${o.amountText} · ${o.status}`} sub={`${o.kind} · ${when(o.at)}`} />)}
       {a.tickets.map(t => <Row key={t.code} title={`Ticket ${t.code} · ${t.status}`} sub={`${t.category} · ${when(t.at)}`} />)}
       <Text style={[T.tiny, { color: k.soft, marginTop: 6 }]}>{$t("app.screens.RjiAi.read_from", "Read from:")} {a.sources.join(', ')}. {a.note}</Text></> : null}</Card>;
+}
+
+function PhoneModelCard() {
+  const k = useSky(); const { toast, show } = useToast();
+  const [m, setM] = useState<RjiLocal.PhoneModel | null>(null); const [st, setSt] = useState<RjiLocal.LocalState>('off'); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState(false);
+  const load = async () => { const x = await RjiLocal.manifest(); setM(x); setSt(await RjiLocal.localState(x)); };
+  useEffect(() => { load(); }, []);
+  if (st === 'off') return null;
+  const get = () => { if (!m) return; setBusy(true); setErr(null); RjiLocal.download(m).then(() => { show('Ready on this phone'); setAsk(false); }).catch(e => setErr(e?.message ?? 'Not downloaded')).finally(() => { setBusy(false); load(); }); };
+  return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.phonemodel', 'RJI AI ON THIS PHONE')}</Text>
+    <Text style={[T.small, { color: k.ink, marginTop: 4 }]}>{st === 'ready' ? `${m?.name ?? 'The model'} is on this phone. RJI AI can chat with no internet, and what you ask it then stays on the phone.`
+      : st === 'no-engine' ? 'This app version cannot run a model on the phone yet. It comes with an app update; nothing is downloaded until then.'
+      : m ? `${m.name}: about ${m.sizeMb} MB, for phones with ${m.minRamGb} GB RAM or more. ${m.note}` : 'The model is not offered right now.'}</Text>
+    {st === 'not-downloaded' && m && !ask ? <Btn small title={$t('app.screens.RjiSettings.phoneget', 'Download')} style={{ marginTop: 8 }} onPress={() => setAsk(true)} /> : null}
+    {st === 'not-downloaded' && m && ask ? <View style={{ marginTop: 8 }}><Text style={[T.small, { color: k.ink }]}>Download about {m.sizeMb} MB{m.wifiOnly ? ' over Wi-Fi' : ''}? You can delete it here any time.</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small title={busy ? 'Downloading…' : 'Yes, download'} disabled={busy} onPress={get} /><Btn small kind="ghost" title="Not now" disabled={busy} onPress={() => setAsk(false)} /></View></View> : null}
+    {st === 'ready' ? <Btn small kind="ghost" title={$t('app.screens.RjiSettings.phonedel', 'Delete from this phone')} style={{ marginTop: 8 }} onPress={() => RjiLocal.remove().then(() => { show('Deleted'); load(); })} /> : null}
+    {err ? <Text style={[T.small, { color: C.pink, marginTop: 4 }]}>{err}</Text> : null}{toast}</Card>;
 }
 
 export function RjiInbox({ navigation }: any) {

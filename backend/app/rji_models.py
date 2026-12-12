@@ -21,7 +21,9 @@ router = APIRouter(tags=["rji-ai"])
 log = logging.getLogger("vibeloop.rji")
 NS = "rji"
 DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"), "serverModel": "qwen2.5:1.5b-instruct", "serverOn": True, "externalOn": False,
-            "externalModel": "", "serverDevice": "cpu", "hfAccount": "", "timeoutSec": 20, "maxTokens": 400,
+            "externalModel": "", "serverDevice": "cpu", "hfAccount": "",
+            # the model a phone may download and run by itself (owner go, 12 Dec): OFF until the admin enters a file and turns it on
+            "phoneOn": False, "phoneModelName": "", "phoneModelUrl": "", "phoneModelMb": 0, "phoneModelMd5": "", "phoneMinRamGb": 4, "phoneWifiOnly": True, "timeoutSec": 20, "maxTokens": 400,
             "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
 # Owner decision 7 (12 Dec): the admin picks the free on-device model and where it runs; the Hugging Face account that pulls models is the owner's.
 # Every model here is open-weight and free to run locally (Ollama); no outside AI spend. Sizes are honest, for the model-transparency screen.
@@ -91,6 +93,8 @@ class ModelsIn(BaseModel):
     serverUrl: str | None = Field(default=None, max_length=200, pattern=r"^https?://"); serverModel: str | None = Field(default=None, max_length=80)
     serverOn: bool | None = None; externalOn: bool | None = None; externalModel: str | None = Field(default=None, max_length=80)
     serverDevice: Literal["cpu", "gpu", "phone"] | None = None; hfAccount: str | None = Field(default=None, max_length=120)
+    phoneOn: bool | None = None; phoneModelName: str | None = Field(default=None, max_length=80); phoneModelUrl: str | None = Field(default=None, max_length=300, pattern=r"^(https://\S+\.gguf)?$")
+    phoneModelMb: int | None = Field(default=None, ge=0, le=8000); phoneModelMd5: str | None = Field(default=None, pattern=r"^([0-9a-f]{32})?$"); phoneMinRamGb: int | None = Field(default=None, ge=2, le=32); phoneWifiOnly: bool | None = None
     timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
 
 @router.get("/admin/rji/models")
@@ -104,7 +108,21 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
     row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
     if "serverPerDay" in d: d["serverPerDay"] = {**(v.get("serverPerDay") or {}), **d["serverPerDay"]}
-    row.value = {**v, **d}; audit(db, a.handle, "rji.models", ",".join(sorted(d))); db.commit(); return config(db)
+    nv = {**v, **d}
+    if nv.get("phoneOn") and not (nv.get("phoneModelUrl") and nv.get("phoneModelMd5") and nv.get("phoneModelMb")): raise HTTPException(409, "Enter the phone model's file address, size and MD5 before turning it on")
+    row.value = nv; audit(db, a.handle, "rji.models", ",".join(sorted(d))); db.commit(); return config(db)
+
+@router.get("/rji/model/phone")
+def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What the app needs to fetch and run the model on the phone itself: one file, its size and checksum, and RJI's rules. 404 while the admin has
+    it off. The server sends nothing to the phone by itself: the app downloads only after the person says yes, and they can delete it any time."""
+    from .rji_ai import on_for, settings_of
+    cfg = config(db)
+    if not on_for(db, u) or not cfg["phoneOn"]: raise HTTPException(404, "Not available")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "AI Chat is off in your RJI AI settings")
+    return {"name": cfg["phoneModelName"] or "RJI AI on this phone", "url": cfg["phoneModelUrl"], "sizeMb": cfg["phoneModelMb"], "md5": cfg["phoneModelMd5"],
+            "minRamGb": cfg["phoneMinRamGb"], "wifiOnly": cfg["phoneWifiOnly"], "system": SYSTEM, "maxTokens": min(int(cfg["maxTokens"]), 400),
+            "note": "Free. Runs on this phone, works with no internet, and what you ask it never leaves the phone. It can chat; it cannot send, post or pay."}
 
 @router.get("/admin/rji/models/health")
 def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
