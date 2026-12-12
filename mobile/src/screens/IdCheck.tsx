@@ -23,10 +23,10 @@ export function IdCheck({ navigation }: any) {
   }).catch(e => setErr(e.message)); }, [navigation]);
   useFocusEffect(load);
   const title = $t('app.screens.IdCheck.title', 'Confirm who you are');
-  if (!s) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
+  if (!s) return <Screen><Header title={title} back={false} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const busy = s.state === 'in_review';
   return <Screen>
-    <Header title={title} sub={$t('app.screens.IdCheck.sub', 'Your account opens after one ID proof is approved')} />
+    <Header back={false} title={title} sub={$t('app.screens.IdCheck.sub', 'Your account opens after one ID proof is approved')} />
     <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{busy ? $t('app.screens.IdCheck.review', 'We are checking your ID') : s.state === 'refused' ? $t('app.screens.IdCheck.refused', 'Please add your ID again') : $t('app.screens.IdCheck.add', 'Add one of these')}</Text>
       {busy ? <Text style={[T.body, { marginTop: 6 }]}>{$t('app.screens.IdCheck.review_sub', 'A VibeLoop team member confirms it, usually within 24 hours.')}</Text>

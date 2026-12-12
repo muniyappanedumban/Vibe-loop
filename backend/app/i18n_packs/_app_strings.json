@@ -416,6 +416,7 @@
   "app.screens.Constellation.more": "More people may share these interests.",
   "app.screens.VibeId.code_who": "A verify code shows your seals to whoever scans it",
   "app.components.Signature.echo_chain": "Replies to this Echo",
+  "app.screens.EchoChain.no_replies": "No replies yet. Answer this Echo with your own.",
   "app.screens.EchoChain.off": "Echo chains aren't available right now.",
   "app.screens.EchoChain.replies": "Replies",
   "app.screens.EchoChain.someone": "Someone",
