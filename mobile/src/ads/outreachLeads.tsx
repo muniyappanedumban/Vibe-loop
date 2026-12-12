@@ -18,6 +18,6 @@ export function OutreachLeads() {
   return <Card style={{ marginBottom: S.md }}>
     <Text style={T.h3}>RJI Outreach</Text>
     {!items.length ? <Text style={T.small}>Nobody reached yet.</Text> : items.map(l =>
-      <Text key={l.id} style={T.body}>{l.name} @{l.handle} · {dayText(l.sentAt)} · {OUTREACH_STAGE[l.stage] ?? l.stage}</Text>)}
+      <Text key={l.id} style={T.body}>{l.name} {l.handle} · {dayText(l.sentAt)} · {OUTREACH_STAGE[l.stage] ?? l.stage}</Text>)}
   </Card>;
 }
