@@ -67,8 +67,12 @@ def viewable_posts(db: Session, ids, me: M.User) -> set[str]:
     return {p.id for p in posts if not p.hidden and can_see(db, p, me, circles, closed) and (p.author_id == me.id or p.author_id not in blocked)}
 
 @router.get("/feed")
-def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests", "topics"] = "foryou", cursor: int = Query(0, ge=0),
+def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests", "topics"] = "foryou", cursor: str = Query("0", max_length=400),
          tag: str | None = Query(None, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """cursor: the nextCursor of the page before (a number; with features.feedPrecompute For You pages by a keyset string instead)."""
+    from . import feed_scale as FS
+    keyset = mode == "foryou" and not cursor.isdigit()
+    if not cursor.isdigit() and not (keyset and FS.on(db, u)): raise HTTPException(422, "cursor must be a whole number ≥ 0")
     from .user_app import setting, LEGACY_TABS
     tabs = {LEGACY_TABS.get(t, t).lower() for t in (setting(db, "defaults.glow.feedTabs", u) or [])}
     # "topics" is its own section (features.topicFollow), not one of the admin's stream tabs
@@ -82,8 +86,7 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private
     hid = hidden_private(db, u)
-    from .routes_schedule import publish_due
-    publish_due(db)
+    FS.publish_due_now_and_then(db)      # scale: the worker's schedule loop publishes; a request only now and then (was: every request)
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None))  # noqa: E712
     q = q.where(blocked_sql(M.Post.author_id, u.id))      # blocks, scheduled deletions, deactivated: inside the query
     if mode == "circle":
@@ -109,8 +112,27 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         fr, hype = float(dial.get("friends", 0.5)), float(dial.get("hype", 0.5))
         score = func.power(M.Post.shares * 20 + M.Post.views + 1, 0.5 + hype) / func.power(age_h + 2, 1.5)
         if follows: score = score + case((M.Post.author_id.in_(follows), 6.0 * fr), else_=0.0)
+        if (keyset or cursor == "0") and FS.on(db, u):      # features.feedPrecompute: pool + keyset, no 30-day sort per page
+            out, nxt = FS.foryou_page(db, u, q, cursor, follows, fr, hype, lambda p: can_see(db, p, u, circles, hid), PAGE,
+                                      prep=lambda rows: hid.load(p.author_id for p in rows))
+            from .adult_posts import hidden_for; hide = hidden_for(db, u, [p.id for p in out])
+            out = [p for p in out if p.id not in hide]
+            return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": nxt}
         q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(score.desc(), M.Post.at.desc(), M.Post.id)
     else: q = q.order_by(M.Post.at.desc(), M.Post.id)
+    cursor = int(cursor)
+    if mode == "trending":      # scale: read the page from the cached trending ids; past the end of a full list, the whole window as before
+        ids = FS.trending_ids(db)
+        out, off, more = _page(db, u, q.where(M.Post.id.in_(ids)), mode, cursor, topics, circles, hid) if ids else ([], cursor, False)
+        if not more and len(ids) >= FS.TRENDING_CAP: out, off, more = _page(db, u, q, mode, cursor, topics, circles, hid)
+    else: out, off, more = _page(db, u, q, mode, cursor, topics, circles, hid)
+    from .adult_posts import hidden_for; hide = hidden_for(db, u, [p.id for p in out])   # R193 18+ block (empty while OFF)
+    out = [p for p in out if p.id not in hide]
+    return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": off if more else None}
+
+
+def _page(db: Session, u: M.User, q, mode: str, cursor: int, topics: set, circles, hid) -> tuple[list, int, bool]:
+    """One page of q from offset cursor: the posts the caller may see, the offset reached, and whether more follow."""
     out, off, more = [], cursor, False
     # topics: the tag match runs here, so one request reads at most SCAN_MAX rows and returns the cursor it reached
     # (vibeloop3 T1: a rare tag must not make a request scan 30 days of posts)
@@ -128,9 +150,7 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
             if can_see(db, p, u, circles, hid): out.append(p)
         if more or len(rows) < PAGE * 2: break
     if not more and len(out) == PAGE: more = db.scalars(q.offset(off).limit(1)).first() is not None
-    from .adult_posts import hidden_for; hide = hidden_for(db, u, [p.id for p in out])   # R193 18+ block (empty while OFF)
-    out = [p for p in out if p.id not in hide]
-    return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": off if more else None}
+    return out, off, more
 
 def comment_shown(db: Session, c: M.Comment, me: M.User):
     """404 for a comment hidden from me (a block either way, or under one): it can't be liked or answered by its id."""

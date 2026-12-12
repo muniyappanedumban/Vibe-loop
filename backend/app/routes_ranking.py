@@ -38,8 +38,8 @@ def dec(s: str) -> dict:
 
 
 def _base(db: Session, u: M.User):
-    from .routes_schedule import publish_due
-    publish_due(db)
+    from .feed_scale import publish_due_now_and_then
+    publish_due_now_and_then(db)      # scale: the worker's schedule loop publishes; a request only now and then
     from .leaving import blocked_sql
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), blocked_sql(M.Post.author_id, u.id))  # noqa: E712
     return q

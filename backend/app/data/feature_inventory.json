@@ -3755,5 +3755,12 @@
     "category": "utility",
     "place": "Hush",
     "screen": "ChatRoom"
+  },
+  "feedPrecompute": {
+    "name": "Faster For You feed",
+    "purpose": "For You is ranked from a candidate list the server keeps ready and pages without re-sorting a month of posts; the order rules stay the same",
+    "category": "core",
+    "place": "Glow",
+    "screen": "Feed"
   }
 }

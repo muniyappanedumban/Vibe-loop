@@ -49,7 +49,7 @@ def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blin
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712
     if not ads: return {"ad": None, "slab": slab}
-    a = random.choice(ads); a.impressions += 1; db.commit()
+    a = random.choice(ads); __import__("app.house_ads", fromlist=["count"]).count(a.id)   # scale: counted off the row, flushed by house_ads.flush_loop
     return {"ad": {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "label": "Sponsored"},
             "slab": slab, "frequency": rule.get("frequency", 8)}
 
@@ -58,7 +58,7 @@ class AdIn(BaseModel):
     cta: str = Field(default="Learn more", min_length=1, max_length=30); url: str = Field(pattern=r"^https://[^\s]{3,290}$"); sponsor: str = Field(min_length=1, max_length=80)
     places: list[Literal["feed", "explore", "settings"]] = Field(default_factory=lambda: ["feed"]); active: bool = True
 def ad_json(a: M.Ad) -> dict:
-    return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions,
+    return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions + __import__("app.house_ads", fromlist=["pending"]).pending(a.id),
             "advertiserType": "house"}   # R26: admin house ads
 
 @router.get("/admin/ads")
