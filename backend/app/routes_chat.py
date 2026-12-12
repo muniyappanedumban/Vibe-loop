@@ -918,6 +918,33 @@ def star_label(mid: str, b: StarLabelIn, u: M.User = Depends(current_user), db: 
     if len(labels) > 1000: raise HTTPException(400, "Up to 1000 labelled messages")
     st["starLabels"] = labels; u.settings = st; db.commit(); return msg_json(db, m, u)
 
+@router.get("/me/starred")
+def starred_all(before: str | None = Query(default=None, max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """My own starred messages across my chats, newest first, in one call. The same rules as each chat's message list (visible(),
+    "delete for me") and as /me/files/recent for chats (still a member, never a locked chat); unsent messages left out.
+    before = the `next` of the previous page ("<at>:<id>")."""
+    convs = {c.id: c for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()}
+    from . import private_chats as PCx
+    ok = [cid for cid, c in convs.items() if not PCx.is_locked(db, u, c)]
+    q = select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(ok or [""]), M.has_member(M.ChatMsg.starred_by, u.id), M.ChatMsg.deleted == False)  # noqa: E712
+    if before:
+        at, _, bid = before.partition(":")
+        try: at_i = int(at)
+        except ValueError: raise HTTPException(400, "Bad cursor")
+        q = q.where(or_(M.ChatMsg.at < at_i, and_(M.ChatMsg.at == at_i, M.ChatMsg.id < bid))) if bid else q.where(M.ChatMsg.at < at_i)
+    now = M.now_ms(); labels = (u.settings or {}).get("starLabels") or {}; items = []; off = 0; more = False
+    while True:      # the visible() and "delete for me" checks run per row, so page on until the page is full
+        got = db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).offset(off).limit(limit + 1)).all(); off += len(got)
+        for m in got:
+            c = convs[m.conv_id]
+            if not visible(m, u, now) or m.id in (my_state(c, u.id).get("hidden") or []): continue
+            if len(items) == limit: more = True; break
+            others = [x for x in (db.get(M.User, i) for i in c.members if i != u.id) if x]
+            items.append({**msg_json(db, m, u), "convId": c.id, "convTitle": c.title if c.group else (others[0].name if others else c.title), "starLabel": labels.get(m.id), "_at": m.at})
+        if more or len(got) < limit + 1: break
+    nxt = f"{items[-1]['_at']}:{items[-1]['id']}" if more else None
+    return {"items": [{k: v for k, v in i.items() if k != "_at"} for i in items], "next": nxt}
+
 @router.post("/messages/{mid}/pin")
 def pin(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, c = get_msg(db, mid, u); _may_touch(db, c, u)

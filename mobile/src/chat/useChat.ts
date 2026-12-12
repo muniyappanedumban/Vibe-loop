@@ -8,6 +8,7 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { seal as sealCache, open as openCache, forget as forgetCacheKey } from './cacheSeal';
+import { starredAllPath } from './starRules';
 import { call, online, useSession, ApiError, onForgetAccount } from '../lib/api';
 onForgetAccount(id => { forgetCacheKey(id).catch(() => {}); });   // L1512: every way out of an account takes its cache key (a sealed cache left behind can't be read)
 import { enqueue, flush, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
@@ -158,6 +159,8 @@ export const chat = {
     } catch { missed++; if (same(mine)) out.push(...(get().msgs[id] ?? []).filter(m => m.starred)); } };
     await Promise.all(Array.from({ length: 6 }, work)); return same(mine) ? { rows: out, missed } : { rows: [], missed: 0 };
   },
+  /** All my starred messages in one call (GET /me/starred), newest first. Each item is a message plus convId, convTitle and starLabel; next = the cursor for the page after, or null. */
+  starredAll: (before?: string, limit?: number): Promise<{ items: (Msg & { convId: string; convTitle: string; starLabel: string | null })[]; next: string | null }> => call('GET', starredAllPath(before, limit)),
   /** The Sealed engine is ready: what was loaded before it can be opened now. */
   openSealed: (id: string) => decryptAll(id, (get().msgs[id] ?? []).filter(m => (m.enc as any)?.v === 3 && (m.plain === undefined || m.plain === CANT_OPEN)).map(m => ({ ...m, plain: undefined }))),
   /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
