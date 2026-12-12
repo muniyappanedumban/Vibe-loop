@@ -50,7 +50,7 @@ function LegalRulesCard() {
       <td style={{ textAlign: 'right' }}><label><input type="checkbox" checked={v} disabled={!r.data!.on} onChange={e => flip(k, e.target.checked)} aria-label={k} /> {v ? 'on' : 'off'}</label></td></tr>)}</tbody></table>}</Gate>
     <h4>Legal approval register</h4>
     <Gate rs={[reg]}>{() => reg.data!.length ? <table className="tbl"><thead><tr><th>Item</th><th>Decision</th><th>Counsel</th><th>When</th></tr></thead><tbody>
-      {reg.data!.map((e, i) => <tr key={i}><td>{e.item}</td><td>{e.decision}</td><td>{e.counsel}</td><td>{new Date(e.at).toLocaleDateString('en-IN')}</td></tr>)}</tbody></table> : <p className="muted">No entries yet.</p>}</Gate>
+      {reg.data!.map((e, i) => <tr key={i}><td>{e.item}</td><td>{e.decision}</td><td>{e.counsel}</td><td>{new Date(e.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table> : <p className="muted">No entries yet.</p>}</Gate>
     <button disabled={!r.data?.on} onClick={add}>Add register entry</button>{msg && <p className="note">{msg}</p>}
   </Card>;
 }
