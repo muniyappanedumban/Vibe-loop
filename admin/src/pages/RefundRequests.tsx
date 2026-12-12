@@ -41,7 +41,10 @@ export function RefundRequests({ changed }: { changed: () => void }) {
 }
 
 const NAMES: Record<string, [string, string]> = { purchases: ['New purchases', 'Nothing new can be ordered, and advertisers can’t top up their wallets. Renewals go on.'], renewals: ['Renewals', 'Plans can’t be renewed. People keep what they paid for until it ends.'],
-  refundRequests: ['Refund requests in the app', 'People are sent to support. You can still refund here.'], receipts: ['Opening receipts and invoices', 'The list stays, but none can be opened.'] };
+  refundRequests: ['Refund requests in the app', 'People are sent to support. You can still refund here.'], receipts: ['Opening receipts and invoices', 'The list stays, but none can be opened.'],
+  // R193: one stop per kind of payment. Only new payments stop; paid ones keep their receipts and tax invoices.
+  ...Object.fromEntries(([['subscription', 'Backstage Pass'], ['membership', 'Memberships'], ['product', 'Kiosk purchases'], ['shop', 'Shop orders'], ['tip', 'Props (tips)'], ['gift', 'Gifts'], ['ad_topup', 'Ad wallet top-ups'], ['coaching', 'Coaching sessions'], ['service', 'VibeLoop services'], ['ticket', 'Live tickets']] as const)
+    .map(([k, n]) => [`buy.${k}`, [`New payments: ${n}`, 'Only new payments of this kind stop. Paid ones keep their receipts and invoices.']])) };
 export function MoneyPauses() {
   const { Card, Gate, Toggle } = KIT; const r = useApi<Pause[]>('/admin/money/pauses'); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const set = async (x: Pause) => { setBusy(true); setErr(''); try { await api('/admin/money/pauses', { method: 'PUT', body: { what: x.what, paused: !x.paused, reason: why.trim() } }); setWhy(''); r.reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
