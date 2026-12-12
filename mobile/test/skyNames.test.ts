@@ -15,3 +15,8 @@ test('no other platform section names among the new names', () => {
   for (const v of Object.values(SKY_NAMES)) assert.doesNotMatch(v, banned, v);
   void LEXICON; void TERMS;
 });
+test('owner 12 Dec: the last coined labels are plain too; Drop stays', () => {
+  assert.equal(skyName('Pings'), 'Notifications'); assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Kickoff'), 'New campaign');
+  assert.equal(skyName('Seek people, Drops, #tags, Hoods…'), 'Search people, Drops, #tags, Hoods…');
+  assert.equal(skyName('Your Blink'), 'Your Today'); assert.equal(skyName('Glowplus'), 'More in Glow'); assert.equal(skyName('New Drop'), 'New Drop');
+});

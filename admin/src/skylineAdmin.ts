@@ -13,7 +13,7 @@ type Look = { bg: string; surface: string; ink: string; inkSoft: string; line: s
 
 const GLASS_BASE = '#0A0C1E';
 const GLOWS: Record<SkyMod, readonly (readonly [string, number, number])[]> = {
-  glow: [['#3B82F6', 12, 10], ['#8B5CF6', 92, 38], ['#22D3EE', 28, 96]],
+  glow: [['#3B82F6', 12, 10], ['#8B5CF6', 92, 38], ['#60A5FA', 28, 96]],
   hush: [['#6366F1', 12, 10], ['#C026D3', 92, 38], ['#3B82F6', 28, 96]],
 };
 export const SKY: Record<SkyMod, Record<SkyMode, Look>> = {

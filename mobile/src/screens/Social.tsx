@@ -1,4 +1,5 @@
 import { FlickSound, SwipeHint, useSwipeHint } from '../components/FlickParts';
+import { Lx } from '../lib/lexicon';
 import { SkyGlyph } from '../components/SkyGlyph';
 import { useSkyline } from '../theme/skylineHooks';
 import { confirm } from '../lib/dialog';
@@ -136,7 +137,7 @@ export function SparkRow({ navigation }: any) {
       {sky ? null : <SearchEntry navigation={navigation} from="stories" />}
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a Blink")}>
         <View><Avatar name={me.name} hue={280} size={62} /><Ev motionKey="glow.add_blink" kind="pop" style={s.addSpark}><Icon name="plus" size={14} color={C.ink} stroke={3} /></Ev></View>
-        <Text style={s.sparkName}>{$t("app.screens.Social.your_blink", "Your Blink")}</Text>
+        <Text style={s.sparkName}><Lx s={$t("app.screens.Social.your_blink", "Your Blink")} /></Text>
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by, (x as any).authors); const on = !seen.includes(x.id); return (
         <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>

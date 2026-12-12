@@ -223,9 +223,12 @@ export const SKY_NAMES: Record<string, string> = {
   Pairclip: 'Side by Side', Twists: 'Remakes', Twist: 'Remake', Flames: 'Chains', Flame: 'Chain', Mix: 'Picked for You',
   Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ad Desk',
   Updates: "What's New", Communities: 'Groups', You: 'Me',
+  // owner 12 Dec ("go your recommend"): the last coined labels. Drop stays: it is the app's word for a post everywhere.
+  Pings: 'Notifications', Seek: 'Search', Stash: 'Saved', 'Save Stack': 'Saved', Streamdial: 'Tuner', Glowplus: 'More in Glow',
+  Hushplus: 'More in Hush', Kickoff: 'New campaign',
 };
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
-const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows'];
+const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff'];
 const SKY_RX = new RegExp(`\\b(${SKY_IN_TEXT.join('|')})\\b`, 'g');
 export const skyName = (s: string) => typeof s !== 'string' ? s : SKY_NAMES[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
 function useSkyNames() { const { useSwitch } = require('./config') as typeof import('./config'); return useSwitch('skyline'); }
