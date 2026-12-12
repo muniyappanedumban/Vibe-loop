@@ -43,3 +43,8 @@ test('an error in a list is the Skyline danger colour (readable in dark and glas
   const vc = readFileSync(new URL('../src/screens/VibeControl.tsx', import.meta.url), 'utf8');
   assert.ok(vc.includes('background={sky.glass ? undefined : '));
 });
+
+test('the intro under Skyline: no face stickers, plain names in the points and the body', () => {
+  const ob = readFileSync('src/screens/Onboarding.tsx', 'utf8');
+  assert.match(ob, /\{sky \? null : <><View style=\{\[s\.vibe/); assert.match(ob, /\{sky \? skyName\(t\) : t\}/); assert.match(ob, /replace\(\/\\btints\\b\/, 'looks'\)/);
+});

@@ -59,8 +59,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
       <View style={[s.tile, { transform: [{ rotate: '-8deg' }], left: 8, top: 30 }]}><Thumb hue={265} w={112} h={170} label={$t("app.screens.Onboarding.golden_hour", "Golden hour")} /></View>
       <View style={[s.tile, { zIndex: 2, left: 104, top: 0 }]}><Thumb hue={330} w={128} h={196} label={$t("app.screens.Onboarding.new_drop", "New Drop")} /></View>
       <View style={[s.tile, { transform: [{ rotate: '8deg' }], left: 214, top: 34 }]}><Thumb hue={40} w={112} h={170} label={$t("app.screens.Onboarding.chai_run", "Chai run")} /></View>
-      <View style={[s.vibe, { left: 0, top: 196 }]}><Vibe kind="share" size={46} /></View>
-      <View style={[s.vibe, { right: 6, top: 4 }]}><Vibe kind="work" size={38} /></View>
+      {sky ? null : <><View style={[s.vibe, { left: 0, top: 196 }]}><Vibe kind="share" size={46} /></View><View style={[s.vibe, { right: 6, top: 4 }]}><Vibe kind="work" size={38} /></View></>}{/* Skyline: icons, not face stickers */}
     </View>);
   if (k === 'hush') return (
     <View style={[s.collage, { justifyContent: 'center', gap: 10, paddingHorizontal: 6 }]}>
@@ -107,10 +106,10 @@ function OnboardingInner({ navigation }: any) {
             {lay.copyFirst ? null : art}
             <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>
             <Ev motionKey="both.intro_title_wipe" kind="pop" when={n === i}><Text style={[s.h, mid, sky && { fontSize: 32, lineHeight: 46, letterSpacing: 0, fontWeight: '800', fontFamily: sky.font.heading, textAlign: 'left' }]}>{sl.title}{'\n'}<Text style={{ color: sky ? '#fff' : sl.key === 'hush' ? '#5EE2B8' : bright, opacity: sky ? 0.78 : 1 }}>{sl.accent}</Text></Text></Ev>
-            <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid, sky && { fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(sl.body) : sl.body}</Text></Ev>
+            <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid, sky && { fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(sl.body).replace(/\btints\b/, 'looks').replace(' — ', ', ') : sl.body}</Text></Ev>
             {lay.copyFirst ? art : null}
             {sl.points.map(([ic, t]) => (
-              <View key={t} style={[s.point, lay.points]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip, width: 40, height: 40 }]}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{t}</Text></View>))}
+              <View key={t} style={[s.point, lay.points]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip, width: 40, height: 40 }]}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(t) : t}</Text></View>))}
           </ScrollView>); })}
       </ScrollView>
       <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>
