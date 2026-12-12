@@ -11,6 +11,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T, INK_ON_LIGHT } from '../theme/tokens';
+import { skyHero, noGreen } from '../theme/skylineTheme';   // R190: no green, Skyline hero while on
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
@@ -26,7 +27,7 @@ import { LoopRulesLink } from './GlowCreator';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
-  released: { label: 'RELEASED', color: '#0D795C', bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
+  released: { label: 'RELEASED', color: noGreen('#0D795C'), bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
 };
 
 export function LoopsScreen({ navigation }: any) {
@@ -141,7 +142,7 @@ export function LoopDetail({ navigation, route }: any) {
         <LoopWhyCard lid={l.id} />
         <LoopVsPrevious lid={l.id} />      {/* L1617: the creator only (server) */}      {/* the server answers only the Loop's creator */}
         {stagesOn ? <Mo motionKey="glow.r72_loops_lifereel_loop_stage_advance" trigger={l.status} style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{LOOP_STAGES.map(([k, label]) => <Tag key={k} label={label} color={l.status === k ? C.ink : C.inkSoft} bg={l.status === k ? C.lime : C.track} />)}</Mo> : null}
-        <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
+        <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
             <View style={{ flex: 1, gap: 8 }}>
@@ -185,7 +186,7 @@ export function LoopDetail({ navigation, route }: any) {
           <Card>
             <Text style={T.small}>{$t("app.screens.Loops.on_device_keyword_summary_of", "On-device keyword summary of")} {counted(l).length} {$t("app.screens.Loops.counted_reactions", "counted reactions")}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#0D795C' }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.posTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: noGreen('#0D795C') }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.posTop.join(', ') || '—'}</Text></View>
               <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>{$t("app.screens.Loops.concerns", "concerns")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.negTop.join(', ') || '—'}</Text></View>
             </View>
           </Card>
