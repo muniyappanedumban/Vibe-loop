@@ -1,3 +1,4 @@
+import { noGreen } from '../theme/skylineTheme';
 import { t as $t, useSwitch } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { ListSkeleton } from '../lib/motion';
@@ -17,7 +18,7 @@ type Order = { id: string; kind: string; label: string; amount: number; currency
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const when = (ms?: number | null) => ms ? new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST' : '—';
-const TONE: Record<Order['status'], string> = { pending: C.inkSoft, paid: '#127a46', failed: C.danger, refunded: C.inkSoft, cancelled: C.inkSoft, expired: C.inkSoft };
+const TONE: Record<Order['status'], string> = { pending: C.inkSoft, get paid() { return noGreen('#127a46'); }, failed: C.danger, refunded: C.inkSoft, cancelled: C.inkSoft, expired: C.inkSoft };
 const WORD: Record<Order['status'], string> = { pending: 'Waiting', paid: 'Paid', failed: 'Failed', refunded: 'Refunded', cancelled: 'Cancelled', expired: 'Expired' };
 
 /** Opens the checkout for a just-created order and shows its live status. Used by checkout() in Money2. */
