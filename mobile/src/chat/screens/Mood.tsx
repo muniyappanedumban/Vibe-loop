@@ -1,6 +1,7 @@
 import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
 import { inkOn } from '../../lib/contrast';
+import { useSkyline } from '../../theme/skylineHooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -43,8 +44,9 @@ function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void
 /** Red, readable on both themes. */
 function RedBtn({ title, icon, onPress, disabled }: { title: string; icon?: ChatIconName; onPress: () => void; disabled?: boolean }) {
   const dark = isDark('chat'); const fg = dark ? '#FFB4A3' : '#B3261E';
+  const sky = useSkyline('hush');   // R190 full rebuild: Skyline danger pill
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }}
-    style={({ pressed }) => ({ minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: dark ? '#3A1C1A' : '#FDEAE7', opacity: disabled ? 0.5 : pressed ? 0.75 : 1 })}>
+    style={({ pressed }) => ({ minHeight: sky ? 50 : 52, borderRadius: sky ? sky.radius.pill : 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: dark ? '#3A1C1A' : '#FDEAE7', opacity: disabled ? 0.5 : pressed ? 0.75 : 1 })}>
     {icon ? <ChatIcon name={icon} size={19} color={fg} fill="transparent" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: 16 }}>{title}</Text></Pressable>;
 }
 function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: string; text: string; btn: string; onPress: () => void }) {
