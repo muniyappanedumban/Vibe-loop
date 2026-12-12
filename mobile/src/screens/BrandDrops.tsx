@@ -2,7 +2,7 @@
 // Always labelled "Brand drop" (commercial content is never disguised) and never shown in Hush.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, Pressable, Linking } from 'react-native';
-import { T } from '../theme/tokens';
+import { R, T } from '../theme/tokens';
 import { Screen, Header, Card, Tag, Btn } from '../components/UI';
 import { call, online } from '../lib/api';
 import { mediaUri } from './Studio';
@@ -17,7 +17,7 @@ function DropCard({ d, wide, onBrand }: { d: Drop; wide?: boolean; onBrand?: () 
   return (<Card style={{ width: wide ? undefined : 220, marginBottom: wide ? 10 : 0, padding: 10 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><Tag label={(d.label || 'Brand drop').toUpperCase()} />
       <Text style={[T.small, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1} onPress={onBrand}>{d.brand.name}{d.brand.verified ? ' ✓' : ''}</Text></View>
-    {d.mediaUrl ? <Image source={{ uri: mediaUri(d.mediaUrl) ?? d.mediaUrl }} style={{ width: '100%', height: wide ? 200 : 120, borderRadius: 10 }} accessibilityLabel={d.title} /> : null}
+    {d.mediaUrl ? <Image source={{ uri: mediaUri(d.mediaUrl) ?? d.mediaUrl }} style={{ width: '100%', height: wide ? 200 : 120, borderRadius: R.sm }} accessibilityLabel={d.title} /> : null}
     <Text style={[T.h3, { marginTop: 6 }]} numberOfLines={2}>{d.title}</Text>
     {d.body ? <Text style={T.small} numberOfLines={wide ? 6 : 2}>{d.body}</Text> : null}
     {d.link ? <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]} accessibilityRole="link" {...linkKey(() => open(d.link))} onPress={() => open(d.link)}>Open</Text> : null}

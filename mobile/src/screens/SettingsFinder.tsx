@@ -2,7 +2,9 @@
 // A plain index of real screens (no new settings are invented here); favourites live on this device only.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
+import { Icon } from '../components/Icon';
+import { useSkyline } from '../theme/skylineHooks';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, C } from '../theme/tokens';
 import { Card, Row, Field } from '../components/UI';
@@ -86,11 +88,12 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
     return () => { live = false; }; }, [KEY, RECENT]);
   const toggle = (id: string) => { const next = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id].slice(-8); setFavs(next); AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {}); };
   const open = (e: Entry) => { const next = [e.id, ...recent.filter(x => x !== e.id)].slice(0, 10); setRecent(next); AsyncStorage.setItem(RECENT, JSON.stringify(next)).catch(() => {}); openEntry(e, navigation, useSectionsOpen.getState().reveal, tabAlias); };
+  const sky = useSkyline('glow');   // R190: the favourite mark is an icon, not a text star
   const hits = useMemo(() => search(INDEX, q, { side, features, sections, favs, recent }), [q, side, features, sections, favs, recent]);
   if (!searchShown(features, mine)) return null;
   const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features, sections }).some(h => h.e.id === e.id));
   const row = (e: Entry, other = false) => <Row key={e.id} icon="spark" title={e.t} sub={other ? `${e.side === 'hush' ? 'Hush' : 'Glow'} · ${e.d}` : e.d} onPress={() => open(e)}
-    right={<Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
+    right={sky ? <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color={favs.includes(e.id) ? sky.c.accent : sky.c.inkSoft} /></Pressable> : <Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (
     <View style={{ marginBottom: 12 }}>
       <Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} />

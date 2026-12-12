@@ -160,7 +160,7 @@ export function AccountStanding({ navigation }: any) {
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const AppealBtn = ({ kind, target = '' }: { kind: string; target?: string }) => !d?.appealsOn ? null : pending(kind, target)
-    ? <Tag label={$t("app.screens.Privacy.appeal_open", "APPEAL OPEN")} color={C.tangerine} bg="#FFF4D6" />
+    ? <Tag label={$t("app.screens.Privacy.appeal_open", "APPEAL OPEN")} color={C.tangerine} bg={C.warnSoft} />
     : <Btn small kind="ghost" title={$t("app.screens.Privacy.appeal", "Appeal")} onPress={() => { setOpen({ kind, target }); setReason(''); }} />;
   return (
     <View style={{ flex: 1 }}>
