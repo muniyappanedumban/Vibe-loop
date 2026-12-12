@@ -6,19 +6,34 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { HUSH_TABS, tabFor } from './hushTabs';
 import { pressTab } from '../navigation/tabPress';
+import { SkylineTabBar } from '../navigation/SkylineTabBar';
+import { useSkyline } from '../theme/skylineHooks';
+import { ChatIcon, ChatIconName } from './ChatIcon';
+import { useChat } from './useChat';
+import { hushUnread } from '../lib/counts';
+import { useVaultForCounts } from './vault';
+import { useStrings } from '../lib/config';
+
+// R190 Skyline: the five tabs keep their routes; each gets a Hush icon in the floating bar.
+const ICON: Record<string, ChatIconName> = { chats: 'chats', updates: 'bell', calls: 'phone', communities: 'towns', you: 'me' };
 
 // The tabs that are screens of the Hush tab navigator. The others are app screens: navigate to them from the root.
 const TAB_SCREENS = new Set(['Chats', 'Towns', 'ChatMe']);
 
 export function HushTabBar({ state, navigation }: { state: any; navigation: any }) {
   const current = tabFor(state?.routes?.[state?.index]?.name);
+  const sky = useSkyline('hush'); const strings = useStrings();
+  const vault = useVaultForCounts(); const unread = useChat(x => hushUnread(x.convs, vault));
+  const go = (t: typeof HUSH_TABS[number]) => pressTab(state, navigation, t.route, () => (TAB_SCREENS.has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(t.route));
+  if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: strings[`nav.hush.${t.key}`] ?? t.label, focused: t.key === current.key,
+    badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;
   return (
     <View style={st.bar} accessibilityRole="tablist">
       {HUSH_TABS.map(t => {
         const on = t.key === current.key;
         return (
           <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }}
-            onPress={() => pressTab(state, navigation, t.route, () => (TAB_SCREENS.has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(t.route))}
+            onPress={() => go(t)}
             style={st.item}>
             <Text style={[st.label, { color: on ? C.violet : C.inkSoft, fontWeight: on ? '800' : '600' }]}>{t.label}</Text>
           </Pressable>
