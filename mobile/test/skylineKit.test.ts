@@ -36,3 +36,8 @@ test('Skyline switch: in dark and glass the knob of an ON switch is the dark on-
   const body = s.slice(s.indexOf('export function Toggle('), s.indexOf('export function ToggleRow('));
   assert.match(body, /backgroundColor: value && sky\.mode !== 'light' \? sky\.c\.onAccent : '#fff'/);
 });
+
+test('the intro under Skyline: no face stickers, plain names in the points and the body', () => {
+  const ob = readFileSync('src/screens/Onboarding.tsx', 'utf8');
+  assert.match(ob, /\{sky \? null : <><View style=\{\[s\.vibe/); assert.match(ob, /\{sky \? skyName\(t\) : t\}/); assert.match(ob, /replace\(\/\\btints\\b\/, 'looks'\)/);
+});
