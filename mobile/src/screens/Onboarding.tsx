@@ -91,7 +91,7 @@ function OnboardingInner({ navigation }: any) {
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
   return (
-    <View style={{ flex: 1, backgroundColor: C.night }}>
+    <View style={{ flex: 1, overflow: 'hidden', backgroundColor: C.night }}>
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
       <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[1] ?? (i === 1 ? (sky ? sky.c.accent2 : '#0D795C') : C.pink), top: 60, right: -60 }]} />
       <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[0] ?? C.violet, top: 240, left: -80 }]} />

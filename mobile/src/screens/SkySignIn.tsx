@@ -99,7 +99,7 @@ const st = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
   fill: { flex: 1, overflow: 'hidden' },
-  body: { flex: 1, justifyContent: 'center' },
+  body: { flex: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },   // tablets, desktop and TV: one centred column, never a 1400-wide field
   mark: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
   markT: { fontSize: 26, fontWeight: '800' },
   input: { minHeight: 52, paddingHorizontal: 14, fontSize: 16 },
