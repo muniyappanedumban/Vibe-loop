@@ -1,6 +1,7 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
 import { ROUTE_ALIAS } from '../lib/pushOpen';
 import { t as $t } from '../lib/config';
+import { noGreen } from '../theme/skylineTheme';
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
