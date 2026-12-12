@@ -53,7 +53,7 @@ const HUSH: Record<'light' | 'dark', SkyColors> = {
 
 const GLASS_BASE = '#0A0C1E';
 const GLASS: Record<SkyModule, SkyGlass> = {
-  glow: { glows: [['#3B82F6', 12, 10, 42], ['#8B5CF6', 92, 38, 40], ['#22D3EE', 28, 96, 46]],
+  glow: { glows: [['#3B82F6', 12, 10, 42], ['#8B5CF6', 92, 38, 40], ['#60A5FA', 28, 96, 46]],
     fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#D6E4FF' },
   hush: { glows: [['#6366F1', 12, 10, 42], ['#C026D3', 92, 38, 40], ['#3B82F6', 28, 96, 46]],
     fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#E4E2FF' },
