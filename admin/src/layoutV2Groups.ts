@@ -48,7 +48,6 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   staffaccess: 'Control',
   navigation: 'App',
   blueprint: 'App',
-  themes: 'App',
   appearance: 'App',
   presets: 'App',
   catalog10k: 'App',

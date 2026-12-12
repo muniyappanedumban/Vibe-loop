@@ -47,6 +47,9 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"POST"}, r"^/business/experiments$", "adworks.abTests"),
     ({"PUT"}, r"^/org/members/[^/]+$", "adworks.teamRoles"),      # taking somebody out of the team stays open
     (None, r"^/business/campaigns/[^/]+/audience$", "adworks.audienceReport"),
+    ({"POST"}, r"^/business/campaigns(/from-package)?$", "adworks.newCampaigns"),   # 12 Dec sweep: no new campaigns; running ones, edits and reports stay open
+    ({"POST"}, r"^/business/wallet/topup$", "adworks.walletTopup"),   # no new top-ups; balance, bills and invoices stay open
+    ({"POST"}, r"^/org/members$", "adworks.team"),                   # no new team members; removing someone stays open
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
     ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
     (None, r"^/me/not-interested(/.*)?$", "notInterested"),

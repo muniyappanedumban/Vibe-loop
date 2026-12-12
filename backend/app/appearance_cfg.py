@@ -38,7 +38,7 @@ DEFAULT = {
     "keyboard": {"enabled": True},                    # ON as in the released app
     "colorStudio": {"enabled": False},                          # APPEAR-3: people pick their own colours (WCAG AA enforced)
     "sharedThemes": {"enabled": False, "maxPublished": 10},     # APPEAR-3: share / import themes by code, report → staff hide
-    "skyline": {"legacyDesigns": True},                         # R190: the older designs stay until Skyline is verified
+    "skyline": {"legacyDesigns": False},                        # R190: Skyline ON (owner 12 Dec): the older eleven designs are no longer sent
 }
 
 
