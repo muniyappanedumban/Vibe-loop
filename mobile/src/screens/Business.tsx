@@ -45,6 +45,7 @@ function useLoad<T>(path: string | null, deps: any[] = []) {
 // ---------------- home / sign-up ----------------
 export function Business({ navigation }: any) {
   const st = useStyles(make_st, 'screens.Business.st');
+  const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RJI helps inside Ads Manager (OFF by default)
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
   const [topup, setTopup] = useState('500'); const [pay, setPay] = useState<PayOrder | null>(null);
@@ -57,8 +58,10 @@ export function Business({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={$t("app.screens.Business.promote_your_business_on_glow", "Promote your business on Glow")} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      <Card><Text style={T.h3}>{$t("app.screens.Business.start_advertising", "Start advertising")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.any_account_can_advertise", "Any account can advertise. Your personal account stays as it is; switching to Professional is optional.")}</Text>
+        <Btn small kind="ghost" title={$t("app.screens.Business.account_mode", "Account mode")} icon="user" style={{ alignSelf: 'flex-start', marginTop: S.xs }} onPress={() => navigation.navigate('AccountMode')} /></Card>
       <Card><Text style={T.h3}>{$t("app.screens.Business.create_your_business_account", "Create your business account")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.we_verify_every_advertiser_before_ads_ru", "We verify every advertiser before ads run. Ads appear only in Glow — never in Hush chats, calls or Moods.")}</Text></Card>
-      <Field label={$t("app.screens.Business.business_name", "Business name")} value={f.businessName} onChangeText={v => setF({ ...f, businessName: v })} maxLength={120} />
+      <Field label={$t("app.screens.Business.name_on_your_ads", "Name shown on your ads (yours or your business)")} value={f.businessName} onChangeText={v => setF({ ...f, businessName: v })} maxLength={120} />
       <Field label={$t("app.screens.Business.business_email", "Business email")} value={f.email} onChangeText={v => setF({ ...f, email: v.trim() })} autoCapitalize="none" keyboardType="email-address" />
       <PhoneField label={$t("app.screens.Business.phone_optional", "Phone (optional)")} value={f.phone} onChange={v => setF({ ...f, phone: v })} />
       <Field label={$t("app.screens.Business.website_optional", "Website (optional)")} value={f.website} onChangeText={v => setF({ ...f, website: v.trim() })} autoCapitalize="none" />
@@ -72,6 +75,7 @@ export function Business({ navigation }: any) {
     <FooterHost><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={a?.businessName ?? 'Your business'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />

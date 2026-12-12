@@ -230,6 +230,7 @@ META["invoiceRegister"] = ("money", "vibeloop4", "money", [])      # R193 regist
 META["invoiceNotice"] = ("money", "vibeloop4", "money", [])      # R193 receipt notice, OFF
 META["shopShipping"] = ("money", "vibeloop4", "normal", ["bizCatalog"])      # owner decision 5, OFF
 META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
+META["adsPerson"] = ("ads", "vibeloop4", "money", [])      # owner 12 Dec: per-person ads ON/OFF, ON by default
 META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
 META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
 META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF

@@ -39,7 +39,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
     { route: 'CreatorHub', label: 'Creator Studio', sub: 'Looplab, Cutroom, Mindmap & more', icon: 'wand' },
     { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
-  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
+  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }, { route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
   { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your Drops', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
     { route: 'FollowRequests', label: 'Follow Knocks', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },

@@ -41,8 +41,9 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     # R82: the same price() the approval locks in (place rate for the targeted states + platform fees), so quote == charge.
     from .ad_pricing import price
     from .ad_zones import clean
-    pr = price(pol, clean(b.targeting), db)
-    out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
+    from .ad_pricing import account_types
+    pr = price(pol, clean(b.targeting), db, b.placements, account_types(db, u)); problems += pr["closed"]
+    out = {"surface": pr["surface"], "adjust": pr["adjust"], "pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
            "notes": [], "lines": []}
     cpm = pr["cpm"]
     if b.pricing == "cpm" and cpm <= 0:
@@ -54,6 +55,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": imp * 6 // 10, "max": imp, "kind": "estimated"}}
         out["rate"]["base"] = pr["base"]
         out["lines"] = [{"label": f"Price per 1,000 people shown{' · ' + pr['slab']['name'] if pr['slab'] else ''}", "amount": pr["base"]},
+                        *[{"label": f"{'Discount' if a['bps'] < 10000 else 'Adjustment'}: {a['key']} ({(a['bps'] - 10000) / 100:+g}%)", "amount": None} for a in pr["adjust"]],
                         *[{"label": f"{f['name']} ({f['bps'] / 100:g}%)", "amount": f["amount"]} for f in pr["fees"]],
                         {"label": "Total per 1,000", "amount": cpm}, {"label": "Most it can spend", "amount": spend}]
         out["notes"] = ["The rate is fixed when VibeLoop staff approve the campaign; until then it can change.",
@@ -90,7 +92,8 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     elif bid: lines = [{"code": f"ads.{kind}", "label": UNIT[kind][1], "amount": bid.max_bid, "unit": UNIT[kind][0]}]
     elif c.cpm_rate: lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": c.cpm_rate, "unit": UNIT["cpm"][0]}]      # locked when staff approved it
     else:
-        pr = price(policy(db), c.targeting, db)
+        from .ad_pricing import account_types
+        pr = price(policy(db), c.targeting, db, c.placements, account_types(db, u))
         lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": pr["base"], "unit": UNIT["cpm"][0]}, *({"code": f"ads.fee.{f['id']}", "label": f["name"], "amount": f["amount"], "unit": UNIT["cpm"][0]} for f in pr["fees"])]
     most = c.budget if kind == "fixed" or not c.daily_cap else min(c.budget, c.daily_cap * days); g = _gst(db, most)
     left = max(0, most - c.spent); out = {"type": kind, "targeting": c.targeting, "days": days, "lines": lines, "taxPct": g["rateBps"] / 100, "tax": g["tax"], "taxIncluded": True, "totalMax": most,

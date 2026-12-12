@@ -7,6 +7,7 @@ import { api, ApiError, ApprovalPending } from '../api';
 import { KIT } from '../App';
 import type { PriceRow } from './WorkPricing';
 import { AdPlacePrices } from './OwnerPricing';
+import { AdPriceAdjust } from './AdPriceAdjust';
 import { HUSH_PLACES, withPlace } from '../hushAds';
 
 type Book = { version: number; items: PriceRow[]; drafts: number };
@@ -109,6 +110,7 @@ export function AdsPricing() {
         <p className="muted">Drafts go live only when published and approved by a second person. The server refuses amounts the owner hasn't approved.</p>
       </Card>
       <AdPlacePrices />
+      <AdPriceAdjust />
     </div>
   );
 }

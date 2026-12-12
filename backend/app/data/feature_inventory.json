@@ -937,6 +937,13 @@
   "place": "Business",
   "status": "development"
  },
+ "adsPerson": {
+  "name": "Ads for this person",
+  "purpose": "Staff can switch advertising off for one person, a region or a role",
+  "category": "future",
+  "place": "Both",
+  "status": "development"
+ },
  "earlyAccess": {
   "name": "Creator early access",
   "purpose": "Fans pay the admin-set price to see a creator's Drop before everyone else",

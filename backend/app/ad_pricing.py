@@ -6,7 +6,12 @@ Policy keys (PUT /admin/ads/policy, finance, audited):
   allIndiaUsesHighest: bool (default false) — all-India campaigns pay the highest place rate instead of the base rate (owner's choice)
 Each place a campaign targets has the price of the most exact rate that names it: its PIN, else its district, else its state. The campaign pays the HIGHEST
 of them (all-India campaigns: the base cpmRate, or the top place rate), plus each fee
-as a share of that rate. It is locked when staff approve the campaign (routes_advertisers.review)."""
+as a share of that rate. It is locked when staff approve the campaign (routes_advertisers.review).
+  adjust (owner 12 Dec, all optional; empty = today's price):
+    {surface: {hush|glow|both: {on, bps}}, spots: {<placement>: {on, bps}}, targeting: {<targeting key>: {on, bps}},
+     accountType: {general|professional|organisation|verified: {on, bps}}}
+  bps 10000 = no change, 12000 = +20 %, 8000 = a 20 % discount. on: false closes that choice (the quote says so; create refuses it).
+  Each choice that applies multiplies the place rate before the fees, so the quote and the charge stay the same."""
 import re
 from fastapi import HTTPException
 
@@ -88,7 +93,49 @@ def chains(targeting: dict | None, db=None) -> list[list[tuple[str, str]]]:
     return out
 
 
-def price(pol: dict, targeting: dict | None, db=None) -> dict:
+HUSH_SPOTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")
+ADJ_GROUPS = ("surface", "spots", "targeting", "accountType")
+
+def surface_of(placements) -> str | None:
+    """Hush only, Glow only, or both, read from the campaign's placements."""
+    pl = set(placements or [])
+    if not pl: return None
+    h = bool(pl & set(HUSH_SPOTS)); g = bool(pl - set(HUSH_SPOTS))
+    return "both" if h and g else "hush" if h else "glow"
+
+def account_types(db, u) -> list[str]:
+    """The account types a price can depend on: the person's account mode, and verified when they are."""
+    if db is None or u is None: return []
+    from .routes_account_mode import account_mode
+    out = [account_mode(db, u)]
+    if getattr(u, "verified", False): out.append("verified")
+    return out
+
+def check_adjust(v) -> dict:
+    if not isinstance(v, dict) or set(v) - set(ADJ_GROUPS): raise HTTPException(400, f"adjust: groups are {', '.join(ADJ_GROUPS)}")
+    for g, m in v.items():
+        if not isinstance(m, dict) or len(m) > 60: raise HTTPException(400, f"adjust.{g}: a map of at most 60")
+        for k, x in m.items():
+            if not re.fullmatch(r"[a-zA-Z_]{2,30}", str(k)) or not isinstance(x, dict) or set(x) - {"on", "bps"}: raise HTTPException(400, f"adjust.{g}.{k}: {{on, bps}}")
+            if not isinstance(x.get("on", True), bool): raise HTTPException(400, f"adjust.{g}.{k}.on: true or false")
+            b = x.get("bps", 10000)
+            if not isinstance(b, int) or isinstance(b, bool) or not 0 <= b <= 100000: raise HTTPException(400, f"adjust.{g}.{k}.bps: 0 to 100000 (10000 = no change)")
+    return v
+
+def adjustments(pol: dict, targeting: dict | None, placements=None, acct: list[str] | None = None) -> tuple[list[dict], list[str]]:
+    """The adjustments that apply ([{group, key, bps}]) and the choices the admin closed (words for the advertiser)."""
+    adj = pol.get("adjust") or {}; t = targeting or {}; got: list[dict] = []; closed: list[str] = []
+    picks = {"surface": [surface_of(placements)] if placements else [], "spots": list(dict.fromkeys(placements or [])),
+             "targeting": [k for k, v in t.items() if v not in (None, [], {}, "")], "accountType": list(acct or [])}
+    for g in ADJ_GROUPS:
+        for k in picks[g]:
+            x = (adj.get(g) or {}).get(k)
+            if not x: continue
+            if x.get("on") is False: closed.append({"surface": "Ads in ", "spots": "The ad spot ", "targeting": "Targeting by ", "accountType": "Ads from a "}[g] + k + (" account" if g == "accountType" else "") + " is switched off right now")
+            elif int(x.get("bps", 10000)) != 10000: got.append({"group": g, "key": k, "bps": int(x.get("bps", 10000))})
+    return got, closed
+
+def price(pol: dict, targeting: dict | None, db=None, placements=None, acct: list[str] | None = None) -> dict:
     """{base, slab, fees:[{id,name,bps,amount}], cpm} — cpm is what is charged per 1,000."""
     base, slab = int(pol.get("cpmRate") or 0), None
     top: dict = {}                                                               # (level, place): its highest rate
@@ -103,9 +150,12 @@ def price(pol: dict, targeting: dict | None, db=None) -> dict:
     if not at and pol.get("allIndiaUsesHighest") and pol.get("placeRates"):   # owner's choice: all-India pays the top place rate
         slab = max(pol["placeRates"], key=lambda r: r["cpmRate"]); slab = {**slab, "name": f"All India ({slab['name']} rate)"}
     if slab: base = int(slab["cpmRate"])
+    adj, closed = adjustments(pol, targeting, placements, acct)
+    for a in adj: base = base * a["bps"] // 10000
     located = {(k, z) for c in chains(targeting, db) for k, z in c} if any((f.get("places") or None) for f in (pol.get("fees") or [])) else set()
     def applies(f) -> bool:      # C41: a fee with places needs the campaign to target one of them (or an area inside it); all-India campaigns don't pay it
         if not f.get("places"): return True
         return any((k, z) in located for k in PLACES for z in (f["places"].get(k) or []))
     fees = [{"id": f["id"], "name": f["name"], "bps": f["bps"], "amount": base * f["bps"] // 10000} for f in (pol.get("fees") or []) if applies(f)]
-    return {"base": base, "slab": {"id": slab["id"], "name": slab["name"]} if slab else None, "fees": fees, "cpm": base + sum(f["amount"] for f in fees)}
+    return {"base": base, "slab": {"id": slab["id"], "name": slab["name"]} if slab else None, "fees": fees, "cpm": base + sum(f["amount"] for f in fees),
+            "adjust": adj, "closed": closed, "surface": surface_of(placements)}

@@ -71,7 +71,8 @@ def never_gambling(c) -> None:
     if prohibited((c.targeting or {}).get("category")): raise HTTPException(400, NO_GAMBLING)
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
-                   "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False}}
+                   "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
+                   "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
 
 
 def hush_on(pol: dict, place: str) -> bool:
@@ -382,6 +383,8 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     from .ads_auction import HUSH_PLACEMENTS as _HP
     allowed = list(dict.fromkeys([*pol["placements"], *(x for x in _HP if hush_on(pol, x))]))
     if any(p not in allowed for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(allowed)}")
+    from .ad_pricing import account_types, adjustments      # owner 12 Dec: a choice the admin closed (Hush/Glow/both, a spot, a targeting, an account type)
+    if (closed := adjustments(pol, b.targeting if isinstance(getattr(b, "targeting", None), dict) else {}, b.placements, account_types(db, db.get(M.User, a.owner_id)))[1]): raise HTTPException(400, closed[0])
     if b.type == "sponsored_post":
         p = db.get(M.Post, b.postId) if b.postId else None
         if not sponsorable(p, a.owner_id): raise HTTPException(400, "Pick one of your own public, live posts to sponsor")
@@ -460,6 +463,7 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if action in ("submit", "resume"):
+        from .ad_limits import kyc_open, person_open; person_open(db, u); kyc_open(db, a, c, policy(db))      # owner 12 Dec: per person, and PAN above the monthly limit
         spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
@@ -916,13 +920,22 @@ def _pv_hush_placements(db, p, k, v, changes):
     return {**p.get("hushPlacements", {}), **v}
 
 
+def _pv_kyc(db, p, k, v, changes):
+    from .ad_limits import check_kyc_limits
+    return check_kyc_limits(v)
+
+def _pv_adjust(db, p, k, v, changes):
+    from .ad_pricing import check_adjust
+    return check_adjust(v)
+
 POLICY_CHECKS = {**dict.fromkeys(POLICY_RANGES, _pv_range), "placements": _pv_placements,
                  **dict.fromkeys(("ctrPrior", "viewPrior", "outcomeRate"), lambda db, p, k, v, changes: v),      # checked before the loop (0 < x < 1)
                  "radius": _pv_radius, "goalsOff": _pv_goals_off, "goalsOn": _pv_goals_on,
                  "windows": lambda db, p, k, v, changes: MEAS.check_windows(v),      # how long an ad gets the credit, per goal
                  "packages": _pv_packages, "placeRates": _pv_pricing, "fees": _pv_pricing,
                  **dict.fromkeys(("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest", "hushAds"), _pv_bool),
-                 "hushPlacements": _pv_hush_placements}
+                 "hushPlacements": _pv_hush_placements,
+                 "adjust": _pv_adjust, "kycFreeMonthly": _pv_kyc}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
 
 
 def _policy_value(db: Session, p: dict, k: str, v, changes: dict):
@@ -940,6 +953,9 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     if "fees" in b and _ADP.check("fees", b["fees"], db) != (p.get("fees") or []):   # C41: a platform fee changes what advertisers pay: a second person, as the money approval
         from . import makerchecker as MC
         if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ad platform fees change", always=True)): return g
+    if "adjust" in b and _ADP.check_adjust(b["adjust"]) != (p.get("adjust") or {}):   # it changes what advertisers pay: a second person, as fees
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ad price adjustments change", always=True)): return g
     if b.get("usePriceBook") is True and not p.get("usePriceBook"):   # it changes what advertisers pay: a second person; switching OFF never waits
         from . import makerchecker as MC
         if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ads Manager starts using price book rates", always=True)): return g
@@ -1028,7 +1044,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if b.action == "resume": _AN.resumed(db, c)
     if b.action == "approve": SEEN.keep(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
-        from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting, db)["cpm"]
+        from . import ad_pricing as _AP; _owner = db.get(M.User, adv_owner) if (adv_owner := getattr(db.get(A.Advertiser, c.advertiser_id), "owner_id", None)) else None; c.cpm_rate = _AP.price(policy(db), c.targeting, db, c.placements, _AP.account_types(db, _owner))["cpm"]
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))

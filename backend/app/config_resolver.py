@@ -294,6 +294,7 @@ BASE["features"].setdefault("invoiceRegister", False)  # R193: one invoice regis
 BASE["features"].setdefault("invoiceNotice", False)  # R193: in-app notice when a payment's receipt is ready
 BASE["features"].setdefault("shopShipping", False)  # owner decision 5: physical goods delivered (address, shipped, received) after seller KYC
 BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access (owner 41 decisions)
+BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF
 BASE["features"].setdefault("adsPrepayFull", False)  # R191: a per-impression campaign starts only when the wallet covers its whole budget
