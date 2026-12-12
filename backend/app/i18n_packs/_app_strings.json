@@ -82,6 +82,7 @@
   "app.chat.importantDigest.body": "Some messages may need an answer.",
   "app.chat.media.close_viewer": "Close viewer",
   "app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_": "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.",
+  "app.chat.media.not_sent": "Not sent",
   "app.chat.media.mb": "MB",
   "app.chat.media.open_selfie": "Open selfie reaction",
   "app.chat.media.photo_pinch_to_zoom": "Photo, pinch to zoom",
