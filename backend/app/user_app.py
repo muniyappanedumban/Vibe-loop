@@ -318,6 +318,11 @@ def validate(override: dict) -> str | None:
                 if top == "limits" and isinstance(v, (int, float)) and not isinstance(v, bool): continue  # other agents' numeric limits
                 return f"Unknown setting: {p}"
             if err := check_value(BY_PATH[p], v): return err
+    sf = override.get("safety") if isinstance(override.get("safety"), dict) else {}
+    young = [k for k in ("teenSignupAge", "minAgeGlow", "minAgeHush", "minAgeBlink", "minAgeDrift")
+             if isinstance(sf.get(k), int) and not isinstance(sf.get(k), bool) and sf[k] < 18]
+    if young and sf.get("parentalConsent") is not True:   # owner 12 Dec: under 18 only with verifiable parental consent switched on
+        return f"Ages under 18 ({', '.join('safety.' + k for k in young)}) need safety.parentalConsent switched on"
     return None
 
 def get(cfg: dict, path: str):
