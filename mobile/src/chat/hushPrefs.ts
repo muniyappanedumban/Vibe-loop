@@ -3,6 +3,13 @@
 import { create } from 'zustand';
 import { call, online } from '../lib/api';
 import { onLeave, same, scope } from '../lib/accountScope';
+import { sharedGet, dropShared } from '../lib/sharedGet';
+
+/** GET /me/hush-settings, shared: a wrapper (HushLock) and the screen inside it make ONE call. Drop it after every save. */
+export const hushSettings = <T = any>(): Promise<T> => sharedGet<T>('hush:' + (scope().account ?? ''), () => call<T>('GET', '/me/hush-settings'));
+export const dropHush = () => dropShared('hush:');
+/** PATCH /me/hush-settings; the shared read is dropped so the next one is fresh. */
+export const patchHush = <T = any>(body: any): Promise<T> => { dropHush(); return call<T>('PATCH', '/me/hush-settings', body).finally(dropHush); };
 
 type Who = 'everyone' | 'friends' | 'nobody';
 export type HushPrefs = {
@@ -24,7 +31,7 @@ export const useHushPrefs = create<S>()((set, get) => ({
   set: p => set({ prefs: { ...HUSH_DEFAULTS, ...p }, loaded: true }),
   async load(force) {
     if ((get().loaded && !force) || !online()) return;
-    const mine = scope(); try { const r = await call<{ settings: HushPrefs }>('GET', '/me/hush-settings'); if (same(mine)) get().set(r.settings); } catch { /* keep defaults */ }
+    const mine = scope(); try { const r = await hushSettings<{ settings: HushPrefs }>(); if (same(mine)) get().set(r.settings); } catch { /* keep defaults */ }
   },
 }));
 onLeave(() => useHushPrefs.setState({ prefs: HUSH_DEFAULTS, loaded: false }));
