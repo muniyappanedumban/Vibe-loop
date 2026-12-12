@@ -7688,5 +7688,11 @@
   "app.chat.screens.Chats.see_the_chain": "See the chain",
   "app.chat.screens.Chats.chain_photo": "Chain photo",
   "app.chat.screens.Chats.no_photos_yet": "No photos yet. Be the first.",
-  "app.chat.screens.Chats.no_forward": "Don’t let others forward"
+  "app.chat.screens.Chats.no_forward": "Don’t let others forward",
+  "app.screens.Money2.no_plans_yet": "No plans available yet.",
+  "app.screens.Money2.prices_in_rupees": "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.",
+  "app.screens.Extras.app_language_state": "App language and state",
+  "app.chat.screens.Me.set_by_vibeloop_from_your_state": "Set by VibeLoop from your state",
+  "app.components.Gate.zone": "Zone",
+  "app.components.Gate.by_state": "VibeLoop controls what is available in each state; nothing is broken."
 }

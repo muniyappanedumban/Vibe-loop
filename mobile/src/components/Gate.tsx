@@ -22,7 +22,7 @@ export function gate(key: string, Comp: React.ComponentType<any>) {
         <View style={{ alignItems: 'center', marginTop: 40, gap: 12 }}>
           <Icon name="globe" size={48} color={C.violet} />
           <Text style={[T.h2, { textAlign: 'center' }]}>{$t("app.components.Gate.this_section_is_turned_off_right_now", "This section is turned off right now")}</Text>
-          <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.components.Gate.country", "Country")} {where.country} · zone {where.zone} · plan {where.slab}. VibeLoop controls availability per region; nothing is broken.</Text>
+          <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.components.Gate.zone", "Zone")} {where.zone} · plan {where.slab}. {$t("app.components.Gate.by_state", "VibeLoop controls what is available in each state; nothing is broken.")}</Text>
           {remark ? <Text testID="gate-remark" style={[T.body, { textAlign: 'center', marginTop: 4 }]}>{remark}</Text> : null}
           <Btn kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => props.navigation.goBack()} />
         </View>
