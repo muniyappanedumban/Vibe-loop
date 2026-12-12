@@ -51,3 +51,14 @@ def test_voice_sos_opens_the_dialler_first_and_the_admin_controls_it(client, riy
     assert client.put("/admin/rji/phone", headers=admin, json={"emergencyNumber": "abc"}).status_code == 422
     r = client.put("/admin/rji/phone", headers=admin, json={"emergencyNumber": "100"}); assert r.status_code == 200, r.text
     assert parse("sos", client.get("/admin/rji/phone", headers=admin).json())["android"] == "tel:100"
+
+
+def test_patterns_stay_fast_on_hostile_input():
+    """CodeQL py/polynomial-redos (PR #554): spaces and near-matches by the thousand must not slow a request down."""
+    import time
+    from app.rji_chat import REMEMBER, REMIND, _flat, take_me
+    bad = ["call " + " " * 20000 + "x", "message a" + " ." * 10000 + "!", "pay 1" + "," * 20000 + " to", "a " * 15000 + "ko 5 bhejo x", "open " + "a " * 20000 + "!", "9" + " " * 30000 + "x alarm"]
+    t0 = time.perf_counter()
+    for s in bad:
+        parse(s, DEFAULTS); take_me(s); REMEMBER.match(_flat("remember" + s)); REMIND.match(_flat("remind me " + s + " at" + " " * 9000))
+    assert time.perf_counter() - t0 < 1.0

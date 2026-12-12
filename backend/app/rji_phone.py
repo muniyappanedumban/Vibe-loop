@@ -49,14 +49,14 @@ NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 
        "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "ग्यारह": 11, "बारह": 12}
 SOS = re.compile(r"\b(sos|emergency|bachao|bachaao|save me|i am in danger|i'm in danger|call (?:the )?police|police ko (?:call|bulao)|call (?:an? )?ambulance|ambulance bulao)\b|बचाओ|आपातकाल|पुलिस को", re.I)
 ALARM = re.compile(r"\b(alarm|alaram|अलार्म|wake me|utha|uthana|जगा)", re.I)
-TIME = re.compile(r"\b(\d{1,2}|" + "|".join(NUM) + r")(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|baje|बजे|o'?clock)?\b(?:\s*(?:ko|को|at|in the)?\s*(morning|subah|सुबह|evening|shaam|शाम|night|raat|रात|afternoon|dopahar|दोपहर))?", re.I)
+TIME = re.compile(r"\b(\d{1,2}|" + "|".join(NUM) + r")(?:[:.](\d{2}))?\s?(am|pm|a\.m\.|p\.m\.|baje|बजे|o'?clock)?\b(?:\s?(?:ko|को|at|in the)?\s?(morning|subah|सुबह|evening|shaam|शाम|night|raat|रात|afternoon|dopahar|दोपहर))?", re.I)
 TOMORROW = re.compile(r"\b(tomorrow|kal|कल)\b", re.I)
-OPEN = re.compile(r"\b(?:open|launch|start|kholo|खोलो|खोल|chalu karo|चालू करो)\s+(?:the\s+)?([a-z][a-z ]{1,24}?)(?:\s+(?:app|application|एप|ऐप))?\s*$", re.I)
-OPEN_HI = re.compile(r"^([a-z][a-z ]{1,24}?)\s+(?:app\s+)?(?:kholo|खोलो|खोल|chalu karo|चालू करो)\s*$", re.I)
-CALL = re.compile(r"\b(?:call|phone|dial|ring)\s+(?:to\s+)?(\+?\d[\d\s-]{6,14}\d|[a-z][a-z .']{1,40}?)\s*(?:ko)?\s*(?:karo|lagao|कॉल|करो)?\s*$|^(\+?\d[\d\s-]{6,14}\d|[a-z][a-z .']{1,40}?)\s+(?:ko\s+)?(?:call|phone)\s+(?:karo|lagao|करो|लगाओ)\s*$", re.I)
-MSG = re.compile(r"\b(?:message|msg|text|sms)\s+(?:to\s+)?([a-z][a-z .']{1,40}?|\+?\d[\d\s-]{6,14}\d)\s*(?:[:,-]|that|ki|कि|bolo|saying|likho)\s*(.+)$", re.I)
-PAY = re.compile(r"\b(?:pay|send|transfer|bhejo|भेजो|de do|दे दो|pay karo)\s+(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s+(?:to|ko|को)\s+([a-z0-9._@-]{2,60}(?:@[a-z]{2,20})?|[a-z][a-z .']{1,40}?)(?:\s+(?:by|via|se|से|using|through|on)\s+([a-z ]{2,20}))?\s*$", re.I)
-PAY_HI = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]+@[a-z]{2,20})\s+(?:ko|को)\s+(?:₹|rs\.?)?\s*(\d[\d,]*)\s*(?:rupaye|rupees|₹|रुपये)?\s+(?:bhejo|bhej do|de do|pay karo|भेजो|दे दो)\s*$", re.I)
+OPEN = re.compile(r"\b(?:open|launch|start|kholo|खोलो|खोल|chalu karo|चालू करो)\s(?:the\s)?([a-z][a-z ]{1,24}?)(?:\s(?:app|application|एप|ऐप))?$", re.I)
+OPEN_HI = re.compile(r"^([a-z][a-z ]{1,24}?)\s(?:app\s)?(?:kholo|खोलो|खोल|chalu karo|चालू करो)$", re.I)
+CALL = re.compile(r"\b(?:call|phone|dial|ring)\s(?:to\s)?(\+?\d[\d\s-]{6,14}\d|[a-z][a-z .']{1,40}?)\s?(?:ko)?\s?(?:karo|lagao|कॉल|करो)?$|^(\+?\d[\d\s-]{6,14}\d|[a-z][a-z .']{1,40}?)\s(?:ko\s)?(?:call|phone)\s(?:karo|lagao|करो|लगाओ)$", re.I)
+MSG = re.compile(r"\b(?:message|msg|text|sms)\s(?:to\s)?([a-z][a-z .']{1,40}?|\+?\d[\d\s-]{6,14}\d)\s?(?:[:,-]|that|ki|कि|bolo|saying|likho)\s?(.{1,300})$", re.I)
+PAY = re.compile(r"\b(?:pay|send|transfer|bhejo|भेजो|de do|दे दो|pay karo)\s(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s?(\d[\d,]{0,12}(?:\.\d{1,2})?)\s?(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s(?:to|ko|को)\s([a-z0-9._@-]{2,60}(?:@[a-z]{2,20})?|[a-z][a-z .']{1,40}?)(?:\s(?:by|via|se|से|using|through|on)\s([a-z ]{2,20}))?$", re.I)
+PAY_HI = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]{1,60}@[a-z]{2,20})\s(?:ko|को)\s(?:₹|rs\.?)?\s?(\d[\d,]{0,12})\s?(?:rupaye|rupees|₹|रुपये)?\s(?:bhejo|bhej do|de do|pay karo|भेजो|दे दो)$", re.I)
 BAD_SCHEMES = ("javascript", "data", "file", "content", "intent", "vbscript")   # intent: can start any Android component; the alarm intent is built by the server, not stored
 UPI_ID = re.compile(r"^[a-z0-9._-]{2,50}@[a-z]{2,20}$", re.I)
 
@@ -71,7 +71,7 @@ def _hour(m) -> tuple[int, int] | None:
 
 def parse(text: str, cfg: dict) -> dict | None:
     """The device intent in a sentence, or None. Each has `kind`, `say` (what RJI confirms), `android` / `ios` URLs (None when the platform has none)."""
-    t = text.strip().rstrip(".!?"); a = cfg["actions"]
+    t = " ".join(text.split())[:300].rstrip(".!?").rstrip(); a = cfg["actions"]      # one space between words and a length cap: every pattern below then runs in linear time (CodeQL py/polynomial-redos)
     if a.get("sos", True) and SOS.search(t):                         # first, before anything else: the dialler opens with the emergency number; the person presses call
         n = str(cfg.get("emergencyNumber") or "112")
         return {"kind": "sos", "number": n, "say": f"Call {n} now? Your phone's dialler opens; you press call. RJI AI cannot call for you or send your location.",
