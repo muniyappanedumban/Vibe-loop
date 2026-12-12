@@ -30,3 +30,9 @@ test('skyWords: leading tick/cross/star becomes an icon, a trailing arrow goes, 
   assert.deepEqual(skyWords('★ Featured'), { text: 'Featured', icon: 'star' }); assert.deepEqual(skyWords('See all ›'), { text: 'See all', icon: undefined });
   assert.equal(skyWords('4.5★').text, '4.5★'); assert.equal(skyWords('✓').text, '✓'); assert.equal(skyWords('Plain').text, 'Plain');
 });
+
+test('Skyline switch: in dark and glass the knob of an ON switch is the dark on-accent ink, not white on a light track', () => {
+  const s = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
+  const body = s.slice(s.indexOf('export function Toggle('), s.indexOf('export function ToggleRow('));
+  assert.match(body, /backgroundColor: value && sky\.mode !== 'light' \? sky\.c\.onAccent : '#fff'/);
+});
