@@ -14,6 +14,7 @@ export function CompliancePage() {
   const { Card, Gate, Pill } = KIT;
   const r = useApi<any>('/admin/compliance/overview');
   return <Gate rs={[r]}>{() => { const d = r.data; return <div className="grid">
+    <OwnerSetup />
     <Card title="Needs attention">{d.attention.length ? <ul>{d.attention.map((x: string) => <li key={x}>{x}</li>)}</ul> : <p className="muted">Nothing outstanding.</p>}</Card>
     <Card title="Privacy (DPDP)"><p>{d.privacy.pending} pending data requests · <b>{d.privacy.overdue}</b> older than 30 days · last retention run {d.privacy.retentionLastRun ?? 'never'}</p><p className="note">{d.privacy.act}</p></Card>
     <Card title="Grievances (IT Rules 2021)"><p>{d.grievance.open} open · ack overdue {d.grievance.ackOverdue} · resolve overdue {d.grievance.resolveOverdue} · officer page {d.grievance.officerPublished ? <Pill tone="mint">published</Pill> : <Pill tone="red">not published</Pill>}</p><p className="note">{d.grievance.act}</p></Card>
@@ -53,6 +54,14 @@ function LegalRulesCard() {
       {reg.data!.map((e, i) => <tr key={i}><td>{e.item}</td><td>{e.decision}</td><td>{e.counsel}</td><td>{new Date(e.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table> : <p className="muted">No entries yet.</p>}</Gate>
     <button disabled={!r.data?.on} onClick={add}>Add register entry</button>{msg && <p className="note">{msg}</p>}
   </Card>;
+}
+
+/* Owner #18-23: what only the owner can enter, set or not set (GET /admin/owner-setup). Read-only; no value is ever shown. */
+export function OwnerSetup() {
+  const { Card, Gate, Pill } = KIT; const r = useApi<{ items: { key: string; title: string; done: boolean; where: string; outside: string; note: string }[]; done: number; total: number }>('/admin/owner-setup');
+  return <Card title="Owner setup"><Gate rs={[r]}>{() => <><p className="small muted">{r.data!.done} of {r.data!.total} entered. Only you can enter these. Keys are typed in Plugs and kept encrypted; nothing here shows a value.</p>
+    <table className="tbl"><tbody>{r.data!.items.map(x => <tr key={x.key}><td><b>{x.title}</b><div className="small muted">{x.note}</div>{x.outside ? <div className="small muted">{x.outside}</div> : null}</td>
+      <td>{x.where === 'Outside the admin panel' ? <Pill tone="amber">by hand</Pill> : x.done ? <Pill tone="mint">entered</Pill> : <Pill tone="red">missing</Pill>}</td><td className="small">{x.where}</td></tr>)}</tbody></table></>}</Gate></Card>;
 }
 
 export function PulsePage() {

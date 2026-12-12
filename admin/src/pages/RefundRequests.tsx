@@ -54,3 +54,9 @@ export function MoneyPauses() {
       <span><b>{NAMES[x.what]?.[0] ?? x.what}</b> <span className="small muted">{x.paused ? `Paused by ${x.by}, ${when(x.at!)}: ${x.reason}. ${NAMES[x.what]?.[1] ?? ''}` : 'Working'}</span></span></div>)}</>}</Gate>
     {err ? <p className="small" role="alert">{err}</p> : null}</Card>;
 }
+
+/* Owner row 557 and 12 Dec (#3): India only, rupees only. GET /admin/money/currencies. Nothing to switch: the card states the rule. */
+export function MoneyCurrencies() {
+  const { Card, Gate } = KIT; const r = useApi<{ indiaOnly: boolean; taken: string[] }>('/admin/money/currencies');
+  return <Card title="Currency"><Gate rs={[r]}>{() => <p className="small muted">India only: every payment, payout and invoice is in Indian Rupees ({r.data!.taken.join(', ')}). No other currency can be turned on.</p>}</Gate></Card>;
+}

@@ -652,3 +652,6 @@ BASE["features"].setdefault("regionalTalkModes", False); META.setdefault("region
 BASE["features"].setdefault("contactsPicker", False); META.setdefault("contactsPicker", ("core", "vibeloop2", "normal", ["contactMatch"]))
 # Owner OK 12 Dec (expo-media-library): copy one's own post to the phone gallery after upload, when the person turns it on. OFF.
 BASE["features"].setdefault("autoSaveOwnPosts", False); META.setdefault("autoSaveOwnPosts", ("glow", "vibeloop2", "normal", ["mediaDownloads"]))
+# Owner 12 Dec (#35): per state. OFF = all India. place_rules.py
+BASE["features"].setdefault("placeLanguages", False); META.setdefault("placeLanguages", ("core", "vibeloop2", "normal", []))
+BASE["features"].setdefault("placePayouts", False); META.setdefault("placePayouts", ("money", "vibeloop2", "high", ["earn"]))
