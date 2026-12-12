@@ -11,6 +11,7 @@ import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { countWord } from '../lib/glowGaps';
+import { MoodTimelineCard } from '../components/MoodTimelineCard';   // L1648
 
 const Off = () => <Card><Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text></Card>;
 
@@ -19,6 +20,7 @@ export function MediaKit() {
   const on = useSwitch('mediaKit'); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (on) call<any>('GET', '/me/media-kit').then(setD).catch(e => setErr(e?.message ?? 'Error')); }, [on]);
   return <Screen><Header title={$t("app.screens.GlowCreator.media_kit", "Media kit")} sub={$t("app.screens.GlowCreator.media_kit_sub", "Your own numbers to share with brands")} />
+    <MoodTimelineCard />
     {!on ? <Off /> : err ? <Text style={T.small}>{err}</Text> : d ? <Mo motionKey="glow.r72_profile_creator_reach_bars_grow">
       <Card style={{ marginBottom: S.md }}>
         <Text style={T.h3}>{d.name} {d.handle}</Text>

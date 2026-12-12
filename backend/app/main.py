@@ -172,7 +172,7 @@ from . import locks  # noqa: F401,E402  registers a session listener: at start, 
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name", "X-Platform", "X-Step-Up", "X-Private-Unlock", "X-Chunk-SHA256"],
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name", "X-Platform", "X-Step-Up", "X-Private-Unlock", "X-Access-Key", "X-Chunk-SHA256"],
                    expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After", "X-Next-Cursor", "X-Error-Code"], max_age=600)
 from .middleware import RequestContextMiddleware, JsonGZipMiddleware
 from .middleware import TimeoutMiddleware
@@ -1354,6 +1354,8 @@ from . import ad_numbers  # noqa: F401  registers its switch
 from . import r72_parts  # noqa: F401  R72 slice 3 screen parts, each OFF
 from . import photo_tags; app.include_router(photo_tags.router)
 from . import product_variants; app.include_router(product_variants.router)  # R72 product colours (features.productVariants, OFF)
+from . import sealed_sender; app.include_router(sealed_sender.router)  # L1514 sealed sender (features.sealedSender, OFF)
+from . import franking; app.include_router(franking.router)  # L1531 proven reports of sealed messages (features.messageFranking, OFF)
 from . import reposts; app.include_router(reposts.router)  # R72 reposts only when the author allows (features.reposts, OFF)  #  # R72 tag people on a photo, approve before showing (features.photoTags, OFF)
 from . import face_lenses  # noqa: F401  face tints: switches only, the face is found on the phone (features.faceLenses, OFF)
 from . import media_library; app.include_router(media_library.router)  # R179 Media Library list (features.mediaLibrary, OFF) + the player and downloads switches

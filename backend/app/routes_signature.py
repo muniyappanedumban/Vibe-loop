@@ -296,3 +296,26 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     if t == "party.end":
         db.delete(row); db.commit(); publish(others, {"type": "party.end", "convId": c.id}); return None
     return err("unknown", f"Unknown frame type {t}", t)
+
+
+# ---------- L1567 group stories (features.groupStories, OFF) ----------
+class GroupStoryIn(BaseModel):
+    text: str = Field(default="", max_length=200); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r"^/media/[\w.-]+$"); hue: int = Field(default=260, ge=0, le=360)
+
+
+@router.post("/conv/{cid}/group-story")
+def group_story(cid: str, b: GroupStoryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A Blink for one Hush group: only the group's members (as they are now) see it, and they may add their own frames to it.
+    It is a Blink Chain whose first Blink is for chosen people (the members), so every rule of those two applies: frames show to the
+    same people, their files stay private, blocks and leaving people are left out. Needs Blink Chains and choosing who sees a Blink."""
+    from .realtime import feature
+    if feature(db, u, "groupStories") is not True: raise HTTPException(403, "Group stories aren't available")
+    from .routes_chat import get_conv, check_can_send
+    from .routes_media import SparkIn, create_spark, MAX_PICKED
+    c = get_conv(db, cid, u)
+    if not c.group: raise HTTPException(400, "A group story is for a group")
+    check_can_send(db, c, u)
+    members = [m for m in c.members if m != u.id and not blocked_between(db, u.id, m)]
+    if not members: raise HTTPException(400, "Nobody else is in this group")
+    if len(members) > MAX_PICKED: raise HTTPException(400, f"A group story is for groups of up to {MAX_PICKED} people")
+    return create_spark(SparkIn(text=b.text, mediaUrl=b.mediaUrl, hue=b.hue, hours=24, audience="custom", include=members, chainOpen=True), u, db)

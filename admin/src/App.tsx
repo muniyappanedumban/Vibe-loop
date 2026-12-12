@@ -745,7 +745,7 @@ function Moderation() {
         <p className="note">Choose a reason code before approving, removing or escalating — the API rejects decisions without one. Removing takes the content down and tells both people. Your decision counts for every open report about the same thing.</p>
         <div className="mlist">{list.map(m => <div key={m.id} className="mitem">
           <div className="thumb" />
-          <div className="grow"><b>{m.reason}</b><small>target <code>{m.target}</code> {m.reporter ? ` · reported by ${m.reporter}` : ''} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code><ReportedContent id={m.id} /></div>
+          <div className="grow"><b>{m.reason}</b><small>target {String(m.target).startsWith('town:') ? <><b>Hood</b> <code>{String(m.target).slice(5)}</code> <a href="#chat">Hush &amp; Hoods</a></> : <code>{m.target}</code>} {m.reporter ? ` · reported by ${m.reporter}` : ''} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code><ReportedContent id={m.id} /></div>
           <St v={m.status} />
           {open(m) && <div className="row">
             <select aria-label="Reason code" value={codes[m.id] ?? ''} onChange={e => setCodes(c => ({ ...c, [m.id]: e.target.value }))}>

@@ -167,8 +167,37 @@ for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): ME
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
 # Main app login and account redesign (owner order, 7 Dec): the new screens ship behind this switch, OFF, so nothing changes for users.
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
+# Roadmap M52 recent files: my documents across chats, newest first. OFF until approved.
+BASE["features"].setdefault("recentFiles", False); META.setdefault("recentFiles", ("hush", "vibeloop7", "normal", []))
+# Roadmap M52 share permission: a sender can ask that a file they send isn't forwarded. OFF until approved.
+BASE["features"].setdefault("fileSharePermission", False); META.setdefault("fileSharePermission", ("hush", "vibeloop7", "normal", []))
+# One-off repair, staff-run: older frames of chosen-people Blink Chains get the chain's people and a private file. Changes stored data: OFF until the owner approves.
+BASE["features"].setdefault("chainFrameRepair", False); META.setdefault("chainFrameRepair", ("glow", "vibeloop7", "normal", []))
+# L1567 group stories: a Blink for one Hush group that its members can add to (a Blink Chain for chosen people). OFF until approved.
+BASE["features"].setdefault("groupStories", False); META.setdefault("groupStories", ("hush", "vibeloop7", "normal", ["blinkChains", "blinkChoose"]))
+# L1567 friend badges: a flame and the day count beside a friend with a Chat Flame of 3+ days (Hush chat list). OFF until approved.
+BASE["features"].setdefault("flameBadges", False); META.setdefault("flameBadges", ("hush", "vibeloop7", "normal", ["addons.hush.chatStreak"]))
+# L1648 (register): my Drops' moods over time. OFF until approved.
+BASE["features"].setdefault("moodTimeline", False); META.setdefault("moodTimeline", ("glow", "vibeloop7", "normal", []))
+# L1567 (register): a push when a Chat Flame ends tonight. OFF until approved.
+# L1531 (register): proven reports of sealed Hush messages (message franking). OFF until approved.
+# L1514 (register): sealed sender: the server delivers sealed Hush messages without learning who sent them. OFF until approved.
+# Owner item 12 Dec (register): pinch zoom and fit/fill while a video plays in the media viewer. OFF until approved.
+BASE["features"].setdefault("viewerVideoZoom", False); META.setdefault("viewerVideoZoom", ("glow", "vibeloop7", "normal", ["mediaViewer"]))
+BASE["features"].setdefault("sealedSender", False); META.setdefault("sealedSender", ("hush", "vibeloop7", "high", ["e2ee"]))
+BASE["features"].setdefault("messageFranking", False); META.setdefault("messageFranking", ("hush", "vibeloop7", "high", ["e2ee"]))
+BASE["features"].setdefault("flameExpiryPush", False); META.setdefault("flameExpiryPush", ("hush", "vibeloop7", "normal", ["addons.hush.chatStreak"]))
 # R187 s21: repost a public Blink, crediting the original (owner rule via the coordinator, 11 Dec). OFF until approved.
 BASE["features"].setdefault("blinkReposts", False); META.setdefault("blinkReposts", ("glow", "vibeloop7", "normal", []))
+# L1270 (register): a photo chain in a chat, replies are photos. OFF until approved.
+BASE["features"].setdefault("photoReplyChain", False); META.setdefault("photoReplyChain", ("hush", "vibeloop7", "normal", ["chatPhotos"]))
+# L1159 (register): react to a friend's Drop with a selfie, sent privately in Hush. OFF until approved.
+BASE["features"].setdefault("postReactionSelfie", False); META.setdefault("postReactionSelfie", ("glow", "vibeloop7", "normal", []))
+# L673 (register): switch a live voice call to video (needs callsV2 for the renegotiation). OFF until approved.
+BASE["features"].setdefault("callVideoUpgrade", False); META.setdefault("callVideoUpgrade", ("hush", "vibeloop7", "normal", ["calls", "callsV2"]))
+# L184 (register): share a Mood into a chat, and insights on my Moods. Both OFF until approved.
+BASE["features"].setdefault("sharedMoods", False); META.setdefault("sharedMoods", ("hush", "vibeloop7", "normal", ["statuses"]))
+BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsights", ("hush", "vibeloop7", "normal", ["statuses"]))
 # R187 / owner order (7 Dec): the modern Hush chat list (appLayoutV2 section 1). OFF: the classic list stays.
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.

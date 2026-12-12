@@ -101,6 +101,7 @@ def my_convs(db: Session, u: M.User, cs: list | None = None) -> list[M.Conv]:
     return [c for c in cs if not my_state(c, u.id).get("locked")] if decoy(db) else cs
 
 NO_DROP = "This Drop isn't available to you"
+NO_MOOD = "This Mood has ended"
 def shared_posts(db: Session, msgs, me: M.User) -> set[str]:
     """The Drops shared in these messages that this reader may see: asked once for a whole page."""
     from .routes_feed import viewable_posts
@@ -111,6 +112,7 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     r = m.ref
     if isinstance(r, dict) and "silent" in r: r = {k: v for k, v in r.items() if k != "silent"} or None   # the flag is msg_json["silent"], not a reference
     if isinstance(r, dict) and r.get("type") == "moment" and "look" in r: r = {k: v for k, v in r.items() if k != "look"}   # given out only by opening the Zap
+    if isinstance(r, dict) and r.get("type") == "mood": return mood_ref_for(db, r, me)   # L184: asked anew for each reader
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -119,7 +121,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | 
     decided by the caller (publish_msg decides them once per kind of reader, not once per member)."""
     fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
-    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") else {}), **({"selfie": True} if x.get("selfie") else {})}      # R163: a business's away or greeting reply
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
 
 
 def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
@@ -557,6 +559,7 @@ class EncIn(BaseModel):
     box: str | None = Field(default=None, pattern=B64, min_length=24, max_length=11_000)
     boxes: dict[str, str] | None = None
     senderKey: str = Field(pattern=B64, min_length=44, max_length=44)
+    fc: str | None = Field(default=None, pattern=B64, min_length=88, max_length=88)   # L1531 franking commitment (app/franking.py)
     @model_validator(mode="after")
     def _shape(self):
         if self.v == 1:
@@ -579,6 +582,7 @@ class MsgIn(BaseModel):
     durationSec: int | None = Field(default=None, ge=1, le=300); enc: EncIn | None = None
     encFiles: list[str] = Field(default=[], max_length=10)      # features.e2eeMedia: the encrypted photos/videos whose keys are inside enc
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
+    noForward: bool = False   # roadmap M52 share permission (features.fileSharePermission, OFF): the sender asks that this file isn't forwarded
     selfie: bool = False      # L1284 Reaction Selfie (features.reactionSelfie, OFF): this photo reply is a selfie reacting to replyTo
     # HGV2-17 Peekvault: a view-once text can allow 1 or 3 opens per person and/or close after a time window
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
@@ -692,13 +696,22 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
         if not r or r.conv_id != c.id or not visible(r, u, now): raise HTTPException(400, "Reply target not in this chat")
+        # L1270: a photo chain takes photos, not words; only while the switch is on for the sender, and not in a sealed message,
+        # where the server can't see what was attached (the app asks there)
+        if isinstance(r.ref, dict) and r.ref.get("type") == "photoChain" and not enc and __import__("app.realtime", fromlist=["feature"]).feature(db, u, "photoReplyChain") is True:
+            if not (att and str(att.get("mime") or "").startswith("image/")): raise HTTPException(400, "This chain takes photos. Reply with a photo")
     if b.selfie:      # L1284: one photo answering one message; shown round by the app. Nothing else about it is new: it is a photo reply
         from .realtime import feature
         if feature(db, u, "reactionSelfie") is not True: raise HTTPException(403, "Selfie reactions aren't available")
-        if not b.replyTo: raise HTTPException(400, "A selfie reaction answers a message")
+        if not b.replyTo and not (isinstance(ref, dict) and ref.get("type") == "selfiePost"): raise HTTPException(400, "A selfie reaction answers a message")   # or a Drop (L1159)
         if enc: raise HTTPException(400, "Selfie reactions aren't in sealed chats yet")      # the mark would sit beside the ciphertext in the clear (bg vibeloop2): a later version puts it inside the seal
         if not (att and str(att.get("mime") or "").startswith("image/")): raise HTTPException(400, "A selfie reaction is one photo")
         extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "selfie": True}
+    if b.noForward:      # M52: only for a file, only with the switch; kept with the message's other marks
+        from .realtime import feature
+        if feature(db, u, "fileSharePermission") is not True: raise HTTPException(403, "Share permission isn't available")
+        if not att: raise HTTPException(400, "Only a file can be kept from forwarding")
+        extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "noFwd": True}
     extra = {"id": b.id} if b.id else {}
     if b.urgent:
         other = next((i for i in c.members if i != u.id), None); t = db.get(M.User, other) if other and not c.group else None
@@ -719,6 +732,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         from .group_threads import on_send; extra_kw.update(on_send(db, c, u, b.replyTo, b.thread, b.topic))
     if dry: return None
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=hold(b.sendAt) if b.sendAt else None, attachment=att, **extra, **extra_kw)
+    from .franking import stamp; stamp(db, u, m)      # L1531: the server binds a sealed message's proof commitment (switch OFF: dropped)
     from .routes_chat2 import answered; answered(db, m)      # R164 Drop Request: a file sent as the answer marks the request sent
     if defer: return m
     db.commit(); publish_msg(db, c, m)
@@ -918,6 +932,7 @@ class ForwardIn(BaseModel): convId: str = Field(min_length=1, max_length=40)
 def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, _ = get_msg(db, mid, u)
     if m.deleted or m.kind in ("viewonce", "ping", "system", "snap") or m.enc: raise HTTPException(409, "This message can't be forwarded")
+    if (m.meta or {}).get("noFwd") and m.sender != u.id: raise HTTPException(409, "Its sender asked that this file isn't forwarded")   # M52
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
     from .routes_trust import check_message; check_message(db, u, c, m.text or "")     # sweep 3: a forward passes the target chat's filters
     from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
@@ -1082,7 +1097,7 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
 
 # ---------- bridge ----------
 class BridgeIn(BaseModel):
-    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
+    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
@@ -1092,6 +1107,12 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
         from .routes_feed import viewable_post
         p = viewable_post(db, b.id, u)      # nobody shares what they may not see; who may read the words is asked again for each reader (ref_for)
         kind, ref = "post", {"type": "post", "id": p.id, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "hue": p.hue}
+    elif b.type == "mood":   # L184 Shared Moods (features.sharedMoods, OFF): a card for a Mood the sharer may see now
+        if not feature(db, u, "sharedMoods"): raise HTTPException(403, "Sharing Moods to chats is turned off")
+        from .moments import mood_life_ms
+        s = db.get(M.Status, b.id[:40])
+        if not mood_alive(db, s) or not status_visible(db, s, u): raise HTTPException(404, NO_MOOD)
+        kind, ref = "post", {"type": "mood", "id": s.id, "hue": 260}   # no words of the Mood are kept in the chat: the title is made on each read
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
@@ -1101,7 +1122,86 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     from . import group_tools; group_tools.check_send(db, c, u, note, False)
     m = add_message(db, c, u, kind, note, ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
+# ---------- roadmap M52 recent files (features.recentFiles, OFF) ----------
+@router.get("/me/files/recent")
+def recent_files(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The documents (not photos or videos) in my chats, newest first, across chats: only what I may still see in each chat, and
+    never from a locked or hidden chat (the same rule as the chat list). Each comes with its chat's id so the app opens it there."""
+    from .realtime import feature
+    if feature(db, u, "recentFiles") is not True: raise HTTPException(403, "Recent files aren't available")
+    convs = {c.id: c for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()}
+    from . import private_chats as PCx
+    ok = {cid for cid, c in convs.items() if not PCx.is_locked(db, u, c)}      # a locked chat's files stay inside it
+    now = M.now_ms(); out = []
+    from sqlalchemy import func as _f
+    kind = _f.coalesce(M.ChatMsg.attachment["kind"].as_string(), "")      # photos and videos left out in the query, so they can't use up the page
+    q = select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(list(ok) or [""]), M.ChatMsg.kind == "file", M.ChatMsg.attachment.isnot(None), M.ChatMsg.deleted == False, kind.notin_(("image", "video")))  # noqa: E712
+    rows = []
+    for page in range(5):                      # page on until 50 are visible (at most 1,000 rows looked at)
+        got = db.scalars(q.order_by(M.ChatMsg.at.desc()).offset(page * 200).limit(200)).all(); rows += got
+        if len([m for m in rows if visible(m, u, now)]) >= 50 or len(got) < 200: break
+    for m in rows:
+        if (m.attachment or {}).get("kind") in ("image", "video") or not visible(m, u, now): continue
+        out.append({"convId": m.conv_id, "message": msg_json(db, m, u)})
+        if len(out) >= 50: break
+    return out
+
+# ---------- L1270 photo reply chain (features.photoReplyChain, OFF) ----------
+class PhotoChainIn(BaseModel): text: str = Field(min_length=1, max_length=200)
+@router.post("/conv/{cid}/photo-chain")
+def start_photo_chain(cid: str, b: PhotoChainIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    """Start a photo chain in a chat: a prompt ("show your desk"); every reply to it must be a photo. The prompt is a normal message
+    (filters, mutes, who may send); the photos are normal photo replies. Nothing new is kept beyond the marker on the prompt."""
+    from .realtime import feature
+    if feature(db, u, "photoReplyChain") is not True: raise HTTPException(403, "Photo chains aren't available")
+    c = get_conv(db, cid, u); check_can_send(db, c, u)
+    return send_into(db, c, MsgIn(text=b.text.strip()), u, ref={"type": "photoChain"})
+
+@router.get("/conv/{cid}/photo-chain/{mid}")
+def photo_chain(cid: str, mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The photos in a chain that this reader may see, oldest first."""
+    c = get_conv(db, cid, u); now = M.now_ms()
+    root = db.get(M.ChatMsg, mid[:40])
+    if not root or root.conv_id != c.id or not visible(root, u, now) or not (isinstance(root.ref, dict) and root.ref.get("type") == "photoChain"): raise HTTPException(404, "Chain not found")
+    rows = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.reply_to == root.id).order_by(M.ChatMsg.at).limit(200)) if visible(m, u, now)]
+    return [msg_json(db, m, u) for m in rows]
+
+# ---------- L1159 reaction selfie on a Drop (features.postReactionSelfie, OFF) ----------
+class PostSelfieIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
+@router.post("/posts/{pid}/selfie")
+def post_selfie(pid: str, b: PostSelfieIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    """React to a friend's Drop with a selfie: one photo, sent privately to its author in Hush, shown round like a chat selfie reply.
+    The same rules as any message to them (blocks, who may message them, filters); only for a Drop you may see; never your own."""
+    from .realtime import feature
+    if feature(db, u, "postReactionSelfie") is not True: raise HTTPException(403, "Selfie reactions aren't available")
+    from .routes_feed import viewable_post
+    p = viewable_post(db, pid[:40], u)
+    if p.author_id == u.id: raise HTTPException(400, "That's your own Drop")
+    a = db.get(M.User, p.author_id)
+    if not a: raise HTTPException(404, "Post not found")
+    c = open_dm(db, u, a); check_can_send(db, c, u)
+    from .serial import post_label
+    return send_into(db, c, MsgIn(kind="file", attachment=AttachIn(url=b.url), selfie=True, text=f"Reacted to your Drop “{post_label(p)[:60]}”"), u,
+                     ref={"type": "selfiePost", "id": p.id})
+
 # ---------- vibes (status, 24h) ----------
+def mood_snippet(s: M.Status) -> str:
+    return (s.text or "")[:60] or {"photo": "A photo Mood", "video": "A video Mood", "voice": "A voice Mood"}.get(s.kind, "A Mood")
+
+def mood_alive(db: Session, s: M.Status | None) -> bool:
+    """A Mood lives by its OWNER's lifetime setting, so it ends at the same moment for every reader."""
+    from .moments import mood_life_ms
+    owner = db.get(M.User, s.user_id) if s else None
+    if not owner: return False      # its owner is gone: the Mood has ended (never an error for the chats holding its card)
+    return s.at > M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, owner))
+
+def mood_ref_for(db: Session, r: dict, me: M.User) -> dict:
+    """A shared Mood shows to a reader only while it lives and the reader may see it (its circle, blocks, leaving, its owner's choices);
+    otherwise the card says it has ended. Nothing kept at sharing time reaches someone who couldn't see the Mood."""
+    s = db.get(M.Status, str(r.get("id") or ""))
+    ok = mood_alive(db, s) and status_visible(db, s, me)
+    return {"type": "mood", "id": r.get("id"), "title": mood_snippet(s) if ok else NO_MOOD, "hue": r.get("hue", 260), **({} if ok else {"gone": True})}
+
 MOOD_MAX_HOURS = 72
 def mood_ttl(db: Session, u) -> int:
     """How long a Mood lives, in ms: admin setting limits.statusHours (1–72, default 24), resolved for this user."""

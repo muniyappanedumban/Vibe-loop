@@ -61,7 +61,7 @@ async function capBitrate(sender: any, maxBitrate: number) {
   try { const prm = sender?.getParameters?.(); if (!prm) return; if (!prm.encodings?.length) prm.encodings = [{}]; prm.encodings.forEach((e: any) => { e.maxBitrate = maxBitrate; }); await sender.setParameters(prm); } catch { /* not supported on this platform */ }
 }
 type CallState = 'idle' | 'calling' | 'ringing' | 'incoming' | 'connected' | 'reconnecting' | 'ended';
-type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; sharing?: boolean; held?: boolean; ask?: boolean };
+type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; sharing?: boolean; held?: boolean; ask?: boolean; video?: boolean };
 const GIVE_UP_MS = 30_000;  // network gone this long → the call ends
 /** Speaker vs earpiece (Android routes through expo-audio; iOS follows the system route). */
 async function routeAudio(speaker: boolean) {
@@ -82,7 +82,9 @@ function CallRoom({ navigation, route }: any) {
   const cs = useStyles(make_cs, 'chat.Parity.cs');
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
-  const { peer, media: m0, incoming } = route?.params ?? {}; const media: 'audio' | 'video' = incoming?.media ?? m0 ?? 'audio';
+  const { peer, media: m0, incoming } = route?.params ?? {};
+  // L673 (features.callVideoUpgrade, OFF): a voice call can turn into a video call, so what the call is lives in state
+  const [media, setMedia] = useState<'audio' | 'video'>(incoming?.media ?? m0 ?? 'audio');
   const who = incoming?.from ?? peer; const rt = useRealtime(s => s.status); const isCaller = !incoming;
   const peerBlocked = useSocial(s => !!who?.id && s.blocked.includes(who.id)); useEffect(() => { if (peerBlocked) end(); }, [peerBlocked]);   // a confirmed block hangs up like the button
   const v2 = useFeature('callsV2'); const v2Ref = useRef(v2); v2Ref.current = v2;  // Calls v2: reconnect, speaker, in-call status (admin switch)
@@ -93,7 +95,7 @@ function CallRoom({ navigation, route }: any) {
   useEffect(() => (onCall ? takeCall(callId.current) : undefined), [onCall]); const answering = useRef(false), gone = useRef(false), closing = useRef<any>(null);
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({}); const [held, setHeld] = useState(false); const heldRef = useRef(false); heldRef.current = held; const canHold = useConfig(c => (c.cfg.features as any).callHold === true) && v2;
-  const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
+  const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null); const [remoteN, setRemoteN] = useState(0); const [localN, setLocalN] = useState(0);
   const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const myIce = useRef(holdUntilAnswered<any>(c => rtSend({ type: 'call.ice', callId: callId.current, candidate: c }), !isCaller)); const stream = useRef<any>(null);
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
   const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
@@ -130,7 +132,7 @@ function CallRoom({ navigation, route }: any) {
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
     if (v2Ref.current) routeAudio(media === 'video');
     p.onicecandidate = (e: any) => e.candidate && myIce.current.add(e.candidate.toJSON ? e.candidate.toJSON() : e.candidate);
-    p.ontrack = (e: any) => setRemote(e.streams?.[0] ?? null);
+    p.ontrack = (e: any) => { setRemote(e.streams?.[0] ?? null); setRemoteN(n => n + 1); };   // a camera added later arrives here too
     p.onconnectionstatechange = () => {
       const cs = p.connectionState;
       if (cs === 'connected') { const was = stateRef.current === 'reconnecting'; clearTimers(); setErr(null); setState('connected'); if (was) tell({ reconnecting: false }); }
@@ -208,6 +210,23 @@ function CallRoom({ navigation, route }: any) {
   const toggleHold = () => { setHeld(!held); tell({ held: !held }); };
   const toggleMute = () => { setMuted(!muted); if (v2) tell({ muted: !muted }); };
   const toggleCam = () => { setCamOff(!camOff); if (v2 && !screen.current) tell({ camOff: !camOff }); };
+  // L673: add the camera to the live call and renegotiate through the same reoffer path as a network restart; the other side is told
+  // (call.state video) and shows the video view too. Their own camera stays off until they choose "Switch to video" as well.
+  const upOn = useConfig(s => (s.cfg.features as any).callVideoUpgrade === true) && v2;
+  const camAdded = useRef(false);
+  const upgrade = async () => {
+    if (camAdded.current || !pc.current) return; camAdded.current = true;
+    try {
+      const s = await RTC.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); const t = s.getVideoTracks()[0];
+      if (!pc.current || stateRef.current === 'ended') { t.stop(); return; }
+      const into = stream.current ?? s; if (into !== s) into.addTrack?.(t);
+      pc.current.addTrack(t, into); setLocal(into); setLocalN(n => n + 1);
+      const o = await pc.current.createOffer({}); await pc.current.setLocalDescription(o);
+      rtSend({ type: 'call.reoffer', callId: callId.current, sdp: { type: o.type, sdp: o.sdp } });
+      setMedia('video'); tell({ video: true }); if (v2) { routeAudio(true); setSpeaker(true); }
+    } catch { camAdded.current = false; setErr($t("app.chat.screens.Parity.camera_failed", "Couldn't turn on the camera")); }
+  };
+  useEffect(() => { if (peerSt.video && media !== 'video') { setMedia('video'); if (v2) { routeAudio(true); setSpeaker(true); } } }, [peerSt.video]);
   // H19 (features.callScreenShare, strict OFF): the screen takes the camera's place in the call. In a browser only: a phone needs a permission the app doesn't ask for.
   const mayShare = useConfig(s => (s.cfg.features as any).callScreenShare === true) && v2 && Platform.OS === 'web' && !!RTC?.mediaDevices?.getDisplayMedia;
   const sendVideo = (t: any) => Promise.all((pc.current?.getSenders?.() ?? []).filter((x: any) => x.track?.kind === 'video').map((x: any) => x.replaceTrack(t)));
@@ -238,8 +257,8 @@ function CallRoom({ navigation, route }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0B1F24' }} onTouchStart={wake}>
       <CallSound stream={remote} />
-      {seen && !onHold ? <CallVideo stream={remote} style={StyleSheet.absoluteFill} fit={peerSt.sharing ? 'contain' : 'cover'} /> : null}
-      {media === 'video' && local && callVideoWorks && !camOff && !onHold ? <CallVideo stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
+      {seen && !onHold ? <CallVideo key={`r${remoteN}`} stream={remote} style={StyleSheet.absoluteFill} fit={peerSt.sharing ? 'contain' : 'cover'} /> : null}
+      {media === 'video' && local && callVideoWorks && !camOff && !onHold ? <CallVideo key={`l${localN}`} stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
       <View style={{ alignItems: 'center', marginTop: 120, gap: 12 }}>
         {seen ? null : <Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} /></Mo>}
         <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text></Ev>
@@ -257,6 +276,7 @@ function CallRoom({ navigation, route }: any) {
         {live && (canHold || held) ? <Btn on={held} icon={held ? 'play' : 'pause'} label={held ? $t("app.chat.screens.Parity.resume", "Resume call") : $t("app.chat.screens.Parity.hold", "Hold call")} onPress={toggleHold} /> : null}
         {live && v2 && Platform.OS !== 'web' ? <Mo motionKey="hush.r72_hush_calls_speaker_toggle_wave" trigger={speaker}><Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /></Mo> : null}
         {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
+        {live && media === 'audio' && upOn ? <Btn icon="video" label={$t("app.chat.screens.Parity.switch_to_video", "Switch to video")} onPress={upgrade} /> : null}
         {live && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
         {live && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
         {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}

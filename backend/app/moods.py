@@ -151,6 +151,28 @@ def delete_all(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     for s in rows: remove(db, s, u.handle); db.flush()
     db.commit(); return {"deleted": len(rows)}
 
+@router.get("/me/moods/insights")
+def insights(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """L184 Mood analytics (features.moodInsights, OFF): for my Moods still kept (Moods are removed after at most 72 hours), how many saw
+    each and how many reacted, and which reactions. Counts only, never names. Views follow the viewers rule: someone who doesn't tell what
+    they saw isn't counted, and while I don't share what I see, my view counts are hidden too; a reaction is said openly and always counts."""
+    from .realtime import feature
+    if not feature(db, u, "moodInsights"): raise HTTPException(403, "Mood insights are turned off")
+    mine = list(db.scalars(select(M.Status).where(M.Status.user_id == u.id).order_by(M.Status.at.desc()).limit(50)))
+    views = list(db.scalars(select(M.StatusView).where(M.StatusView.status_id.in_([s.id for s in mine] or [""]))))
+    viewers = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({v.viewer_id for v in views} or {""})))}
+    both = rules(db, u)["viewers"] and seen_ok(u)
+    items, total_v, total_r, moji = [], 0, 0, {}
+    for s in mine:
+        vs = [v for v in views if v.status_id == s.id]
+        seen = sum(1 for v in vs if v.moji or (both and seen_ok(viewers.get(v.viewer_id))))
+        reacted = [v.moji for v in vs if v.moji]
+        for m in reacted: moji[m] = moji.get(m, 0) + 1
+        total_v += seen; total_r += len(reacted)
+        items.append({"id": s.id, "at": s.at, "kind": s.kind, "views": seen if both else None, "reactions": len(reacted)})
+    return {"moods": items, "views": total_v if both else None, "reactions": total_r, "moji": moji, "viewsHidden": not both}
+
+
 # ---------- staff ----------
 def _paths() -> list[str]: return [*(f"features.{k}" for k in FEATURES), *LIMITS, *(P + k for k in SWITCHES)]
 
