@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 // R51 batch 3 (16 games): skill games on one timing meter, the two race boards, three team games, Antakshari, Draw & Guess.
 // Plain RN Views only; each OFF unless the admin turned it on (chatGames AND game_<id> exactly true); pass-the-phone where 2+.
 import { t as $t } from '../lib/config';
@@ -16,7 +17,7 @@ import { WORDS, pixNew, pixToggle, pixClear } from '../lib/games5/pixel';
 import { isRight } from '../lib/games5/content';
 
 const useAllowed = (id: string) => useConfig(x => gamesOn(x.cfg.features) && x.cfg.features[`game_${id}`] === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Card><Text style={T.body}>{$t("app.screens.Games5c.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Card></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5c.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
 const PC = ['#3E63DD', '#E5484D', '#30A46C', '#F5A524'];
 
 function SkillGame({ id }: { id: SkillId }) {
