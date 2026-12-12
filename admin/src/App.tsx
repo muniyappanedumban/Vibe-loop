@@ -1,4 +1,5 @@
 import { ConnectionsDesk } from './pages/ConnectionsDesk';
+import { PLANNED_SWITCHES } from './deadSwitches';
 import { AskWindow, ask, sure, tell } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
@@ -1652,8 +1653,8 @@ function LimitsPage() {
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="Feature switches turn whole capabilities off (API enforces payouts, towns and statuses). Limits and fees are numbers the app and API read from the resolved config." />
     <div className="grid g2">
-      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => e.eff.features[k] !== true).length} off</Pill>}>
-        {FEATURE_KEYS.map(k => { const on = e.eff.features[k] === true; const set = e.draft.features && k in e.draft.features;
+      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => !(k in PLANNED_SWITCHES) && e.eff.features[k] !== true).length} off</Pill>}>
+        {FEATURE_KEYS.filter(k => !(k in PLANNED_SWITCHES)).map(k => { const on = e.eff.features[k] === true; const set = e.draft.features && k in e.draft.features;
           return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k]}</b><code>features.{k}</code></div><Src set={!!set} />
             {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d.features[k]; })}><Icon name="x" size={13} /></button>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}

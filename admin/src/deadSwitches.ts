@@ -2,7 +2,7 @@
 export const DEAD_FEATURES: string[] = ["draftBridge", "focusSwitch", "langDrafts", "learnRouteAds", "learnRouteAdsMobile", "learnRouteAdsWeb", "learnRouteGlow", "learnRouteHush", "learnRouteLanding", "learnRouteMap", "learnRouteNotify", "learnRoutePlanner", "learnRouteSaved", "oneTapDeals", "oneTapFlights", "oneTapGifts", "oneTapGrocery", "oneTapHotels", "oneTapParcel", "swipeWorlds"];
 
 /** L1792 (vibeloop5 bg, 5 Dec): admin switch names the server doesn't know yet. Shown NOT CONNECTED with what each is for and who owns it;
- *  none is deleted. When a lane connects one, it adds the key to the server registry (BASE + META) and takes it out of here. */
+ *  none is deleted. vibeloop3, 12 Dec: 'no feature' — hidden from the admin lists (featureKeys and the Feature switches card); the other six of L1792 are read today. When a lane connects one, it adds the key to the server registry (BASE + META) and takes it out of here. */
 export const PLANNED_SWITCHES: Record<string, string> = {
   autoEdit: 'automatic edit of a video (Studio; tab vibeloop6)',
   fileDrop: 'files in chats are always on today; a switch for them (tab vibeloop2)',

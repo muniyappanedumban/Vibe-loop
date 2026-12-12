@@ -9,7 +9,7 @@ export const isPlainKey = (k: string) => !k.includes('.');
 export function featureKeys(own: readonly string[], reg: RegRow[] | null | undefined): string[] {
   const out = [...own]; const seen = new Set(own);
   for (const r of reg ?? []) if (isPlainKey(r.key) && !seen.has(r.key)) { seen.add(r.key); out.push(r.key); }
-  return out;
+  return out.filter(k => !(k in PLANNED_SWITCHES));   // L1792: switches with no feature behind them stay in deadSwitches.ts, hidden from the lists
 }
 
 /** ON or OFF as the app will see it. A value set on a layer wins; unset = the registry default; not in the registry = OFF (safe). */
