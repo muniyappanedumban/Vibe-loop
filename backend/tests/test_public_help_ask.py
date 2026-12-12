@@ -12,7 +12,7 @@ def test_best_answer_comes_from_our_help_only():
     r = answer("forgot password", ARTS)
     assert r["source"]["slug"] == "reset-password" and r["answer"] == "Tap Forgot password and follow the code we send." and r["automated"] is True
     assert answer("paisa wapas kab milega", ARTS)["source"]["slug"] == "refunds"          # Hinglish, through Saathi's word map
-    assert answer("who won the cricket match", ARTS) == {"answer": None, "contact": True, "automated": True}   # nothing invented
+    assert answer("who won the cricket match", ARTS) == {"answer": None, "sources": [], "contact": True, "automated": True}   # nothing invented
     assert answer("", ARTS)["answer"] is None and answer("password", [])["answer"] is None
 
 
@@ -28,6 +28,8 @@ def test_off_by_default_then_answers(client, admin):
     r = client.get("/public/help/ask?q=reset my password").json()
     assert r["automated"] is True and (r["answer"] is None or r["source"]["slug"])
     assert client.get("/public/help/ask?q=x").status_code == 422
+    for l in ("hi", "ta", "hinglish"): assert client.get(f"/public/help/ask?q=password&lang={l}").status_code == 200
+    assert client.get("/public/help/ask?q=password&lang=fr").status_code == 422
     miss = client.get("/public/help/ask?q=zebra crossing quantum").json(); assert miss["contact"] is True
 
 
@@ -45,3 +47,9 @@ def test_a_miss_keeps_only_our_help_words(client, admin):
         assert HC.miss_words(db, "my password 123456 forgot") == "my password forgot"
         assert HC.miss_words(db, "call 98765-43210 or mail a.b@c.in https://x.in/y") == "call or mail"
         assert HC.miss_words(db, "9876543210 a@b.in") == "-"
+
+
+def test_sources_contract_for_rji():
+    """Ask VibeLoop (decision 9): question in, answer and sources out; sources = the answer's article, then related ones."""
+    r = answer("forgot password", ARTS)
+    assert r["sources"][0] == r["source"] and r["sources"][1:] == r["more"]

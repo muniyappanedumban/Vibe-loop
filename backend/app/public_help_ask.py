@@ -7,7 +7,10 @@ Signed out, nothing stored about the asker: a miss keeps at most 6 plain words, 
 Behind the landing proxy the backend needs TRUST_PROXY=1 to see each visitor's address; without it all visitors share one per-IP budget.
 
   GET /public/help/ask/status   → {on}
-  GET /public/help/ask?q=…      → {answer, source: {slug, title}, more: [{slug, title}], automated: true} | {answer: null, contact: true}
+  GET /public/help/ask?q=…&lang=en|hi|ta|hinglish
+                                → {answer, source: {slug, title}, more: [{slug, title}], sources: [{slug, title}], automated: true}
+                                  | {answer: null, sources: [], contact: true}
+                                  sources = source then more: the simple contract RJI (vibeloop10) calls. Ask VibeLoop, decision 9, 13 Dec.
                                    404 while the switch is off."""
 from __future__ import annotations
 import math, re
@@ -65,12 +68,13 @@ def rank(q: str, ps: list[dict]) -> list[tuple[float, dict]]:
 def answer(q: str, articles: list[dict]) -> dict:
     from .ai_saathi import expand
     r = rank(expand(q), pieces(articles))
-    if not r or r[0][0] < MIN_SCORE: return {"answer": None, "contact": True, "automated": True}
+    if not r or r[0][0] < MIN_SCORE: return {"answer": None, "sources": [], "contact": True, "automated": True}
     best = r[0][1]; more = []
     for _, p in r[1:]:
         if p["slug"] != best["slug"] and all(m["slug"] != p["slug"] for m in more): more.append({"slug": p["slug"], "title": p["title"]})
         if len(more) == 3: break
-    return {"answer": best["text"][:800], "source": {"slug": best["slug"], "title": best["title"]}, "more": more, "automated": True}
+    src = {"slug": best["slug"], "title": best["title"]}
+    return {"answer": best["text"][:800], "source": src, "more": more, "sources": [src, *more], "automated": True}
 
 
 @router.get("/public/help/ask/status")
@@ -78,9 +82,9 @@ def status(db: Session = Depends(get_db)): return {"on": on(db)}
 
 
 @router.get("/public/help/ask", dependencies=[Depends(ip_limit("help_search"))])
-def ask(q: str = Query(..., min_length=2, max_length=200), db: Session = Depends(get_db)):
+def ask(q: str = Query(..., min_length=2, max_length=200), lang: str = Query("en", pattern="^(en|hi|ta|hinglish)$"), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
     from .help_center import _articles, _ctx, record_miss
-    out = answer(q, _articles(db, _ctx(None, "web", None, None, None, None, None)))
+    out = answer(q, _articles(db, _ctx(None, "web", None, "en" if lang == "hinglish" else lang, None, None, None)))
     if out["answer"] is None: record_miss(db, q); db.commit()      # scrubbed and capped (vibeloop2 MED)
     return out

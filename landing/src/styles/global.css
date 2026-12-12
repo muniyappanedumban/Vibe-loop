@@ -520,5 +520,10 @@ a.card .card__more { color: var(--accent); }
 .help-ask-panel form { display: flex; gap: 8px; margin: 10px 0; }
 .help-ask-panel input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg-elev); color: var(--ink); font: inherit; }
 .help-ask-panel input:focus-visible { outline: none; box-shadow: var(--ring); }
+.help-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.help-ask-chip { min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-elev); color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer; }
+.help-ask-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.help-ask-chip:focus-visible { outline: none; box-shadow: var(--ring); }
+.help-ask-safe { color: #0a6448; font-size: .8125rem; }
 .help-ask-answer { border-left: 3px solid var(--accent); padding-left: 12px; }
 @media (max-width: 480px) { .help-ask-panel { width: 100%; } }
