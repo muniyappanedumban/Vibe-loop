@@ -452,7 +452,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           <CHeader title={c.title} mark={c.group ? undefined : <Seals of={c.members[0]} side="hush" size={17} />} sub={typingNow ? 'typing…' : c.group ? `${c.members.length + 1} members` : c.request ? 'Message request' : c.members[0]?.lastSeen ? (Date.now() - c.members[0].lastSeen < 120_000 ? 'online' : `last seen ${when(c.members[0].lastSeen)}`) : c.fadeSec ? `Fade Chat · ${c.fadeSec / 3600}h` : 'last seen hidden'} right={<View style={{ flexDirection: 'row', gap: 6 }}>
             {callsOn && groupCallsOn && c.group ? <><CIconBtn name="phone" label={$t("app.chat.screens.Chats.group_voice_call", "Group voice call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'audio', title: c.title })} /><CIconBtn name="video" label={$t("app.chat.screens.Chats.group_video_call", "Group video call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'video', title: c.title })} /></> : null}
             {callsOn && !c.group && !c.request ? <>{audioOk ? <CIconBtn name="phone" label={$t("app.chat.screens.Chats.voice_call", "Voice call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'audio' })} /> : null}{videoOk ? <CIconBtn name="video" label={$t("app.chat.screens.Chats.video_call", "Video call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'video' })} /> : null}</> : null}
-            {c.group ? <CIconBtn name="friends" label={$t("app.chat.screens.Chats.group_info", "Group info")} onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
+            {c.group && !skyRoom ? <CIconBtn name="friends" label={$t("app.chat.screens.Chats.group_info", "Group info")} onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}
             {skyRoom ? null : <CIconBtn name="search" label={$t("app.chat.screens.Chats.search_this_chat", "Search this chat")} onPress={() => navigation.navigate('ChatSearch', { convId: id })} />}
             <CIconBtn name="more" label={$t("app.chat.screens.Chats.chat_settings", "Chat settings")} onPress={() => setSettings(!settings)} /></View>} />
       </View>
@@ -792,6 +792,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   return (
     <CCard style={{ marginBottom: S.md }}>
       <SectionsToolbar hush screen="ChatInfo" />
+      {skyMenu && c.group ? <CRow icon="friends" title={$t("app.chat.screens.Chats.group_info", "Group info")} onPress={() => { onDone(); nav.navigate('GroupInfo', { id: c.id }); }} /> : null}
       {skyMenu ? <CRow icon="search" title={$t("app.chat.screens.Chats.search_this_chat", "Search this chat")} onPress={() => { onDone(); nav.navigate('ChatSearch', { convId: c.id }); }} /> : null}
       {c.group ? null : <TheirSnapScore uid={c.members[0]?.id} />}
       <CollapsibleSection hush screen="ChatInfo" id="shared" index={0} title={$t("app.chat.screens.Chats.shared_in_this_chat", "Shared in this chat")}>
