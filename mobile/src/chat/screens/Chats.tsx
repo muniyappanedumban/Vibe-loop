@@ -707,6 +707,7 @@ function ChainBar({ convId, msgId, me, onReply, onOpen }: { convId: string; msgI
 
 // grouped runs (chatLayoutV2): the same sender within 5 minutes and the same day reads as one block
 const near5 = (a?: any, b?: any) => !!a && !!b && a.from === b.from && Math.abs(b.at - a.at) < 300_000 && new Date(a.at).toDateString() === new Date(b.at).toDateString();
+const clock = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };   // the day is on the chip above
 function runOf(list: any[], i: number): 'solo' | 'first' | 'mid' | 'last' { const p = near5(list[i - 1], list[i]), n = near5(list[i], list[i + 1]); return p ? (n ? 'mid' : 'last') : n ? 'first' : 'solo'; }
 function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onSealedOpen, onBroken, fs = 1, hold, onLoadMedia }: any) {
   const s = useStyles(make_s, 'chat.Chats.s'); const skyG = useSkyline('hush')?.c.gradient;   // Skyline: the share card takes the brand gradient (no olive)
@@ -783,7 +784,7 @@ function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, 
     : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} at={msg.at} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? (me ? '#BFE3FF' : '#2B8CFF') : (me ? 'rgba(255,255,255,.8)' : CC.inkSoft) }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Fx> : null;
-  const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2 }}><Text style={{ fontSize: 10, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
+  const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2 }}><Text style={{ fontSize: 10, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
   return (
