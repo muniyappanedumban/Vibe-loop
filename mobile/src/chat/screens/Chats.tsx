@@ -694,12 +694,12 @@ function AlbumGrid({ msgs, me, onOpen, onLong }: { msgs: any[]; me: boolean; onO
 function ChainBar({ convId, msgId, me, onReply, onOpen }: { convId: string; msgId: string; me: boolean; onReply: () => void; onOpen: (uri: string) => void }) {
   const [photos, setPhotos] = useState<any[] | null>(null);
   const load = () => call<any[]>('GET', `/conv/${convId}/photo-chain/${msgId}`).then(r => setPhotos(r.filter(x => x.attachment?.url))).catch(() => setPhotos([]));
-  return <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', marginTop: 4, marginHorizontal: S.md, gap: 6 }}>
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Pressable accessibilityRole="button" onPress={onReply} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: CC.surface }}><ChatIcon name="camera" size={14} color={CC.ink} /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: 13 }}>{$t("app.chat.screens.Chats.reply_with_a_photo", "Reply with a photo")}</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={load} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: CC.surface }}><Text style={{ color: CC.ink, fontSize: 13 }}>{$t("app.chat.screens.Chats.see_the_chain", "See the chain")}</Text></Pressable>
+  return <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', marginTop: S.xs, marginHorizontal: S.md, gap: 6 }}>
+    <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <Pressable accessibilityRole="button" onPress={onReply} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: S.md, paddingVertical: 6, borderRadius: R.pill, backgroundColor: CC.surface }}><ChatIcon name="camera" size={14} color={CC.ink} /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: 13 }}>{$t("app.chat.screens.Chats.reply_with_a_photo", "Reply with a photo")}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={load} style={{ paddingHorizontal: S.md, paddingVertical: 6, borderRadius: R.pill, backgroundColor: CC.surface }}><Text style={{ color: CC.ink, fontSize: 13 }}>{$t("app.chat.screens.Chats.see_the_chain", "See the chain")}</Text></Pressable>
     </View>
-    {photos ? (photos.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{photos.map(p => <Pressable key={p.id} accessibilityRole="imagebutton" accessibilityLabel={$t("app.chat.screens.Chats.chain_photo", "Chain photo")} onPress={() => onOpen(p.attachment.url)}><Image source={{ uri: p.attachment.url }} style={{ width: 64, height: 64, borderRadius: 10 }} /></Pressable>)}</ScrollView>
+    {photos ? (photos.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{photos.map(p => <Pressable key={p.id} accessibilityRole="imagebutton" accessibilityLabel={$t("app.chat.screens.Chats.chain_photo", "Chain photo")} onPress={() => onOpen(p.attachment.url)}><Image source={{ uri: p.attachment.url }} style={{ width: 64, height: 64, borderRadius: R.sm }} /></Pressable>)}</ScrollView>
       : <Text style={{ color: CC.inkSoft, fontSize: 12 }}>{$t("app.chat.screens.Chats.no_photos_yet", "No photos yet. Be the first.")}</Text>) : null}
   </View>;
 }
