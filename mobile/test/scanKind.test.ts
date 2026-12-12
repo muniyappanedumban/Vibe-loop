@@ -4,9 +4,9 @@ import { scanKind } from '../src/lib/scanKind';
 
 test('join codes stay joins whatever the switch', () => {
   for (const on of [false, true]) {
-    assert.deepEqual(scanKind('vibeloop://qr/abcDEF_123-x', on), { kind: 'join', token: 'abcDEF_123-x' });
-    assert.deepEqual(scanKind('https://vibeloop.app/qr/abcDEF_123-x', on), { kind: 'join', token: 'abcDEF_123-x' });
-    assert.deepEqual(scanKind('abcDEF_123-x', on), { kind: 'join', token: 'abcDEF_123-x' });
+    assert.deepEqual(scanKind('vibeloop://qr/tok_test_0001', on), { kind: 'join', token: 'tok_test_0001' });
+    assert.deepEqual(scanKind('https://vibeloop.app/qr/tok_test_0001', on), { kind: 'join', token: 'tok_test_0001' });
+    assert.deepEqual(scanKind('tok_test_0001', on), { kind: 'join', token: 'tok_test_0001' });
   }
 });
 
