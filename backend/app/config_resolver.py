@@ -582,14 +582,17 @@ ZONE_LEVELS = ("region", "zone", "city", "town", "local_area")
 
 def is_regional(z: dict) -> bool:
     """A zone limited to part of a country. Being in the country alone never puts anyone in it."""
-    return bool(z.get("states") or z.get("districts") or z.get("pins"))
+    return bool(z.get("states") or z.get("districts") or z.get("pins") or z.get("shapes"))
 
-def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "") -> str:
+def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "", point: tuple | None = None) -> str:
     """EM-11: the most specific zone wins — PIN, then district (STATE:slug or name), then state, then country, then "*".
     Before this only the country was used, so a zone's states never applied to config."""
     from .india_states import codes, hit   # Telangana TG/TS and Odisha OD/OR are one state (restacked 74188271)
     st, dist = (state or "").upper(), (district or "").lower()
     keys = {f"{c.lower()}:{dist.split(':', 1)[-1]}" for c in codes(st)}
+    if point:      # a drawn map area (map_shapes) is the most specific match; only resolve() passes one, and only while features.mapZones is ON
+        from .map_shapes import pick
+        if (k := pick(zs, point[0], point[1])): return k
     if pin:
         for k, z in zs.items():
             if pin in (z.get("pins") or []): return k
@@ -749,7 +752,11 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     eng = english_only(m["layers"])
     if eng: lang = "en"      # R100: no other language's strings while languagePacks is OFF, whatever the profile says
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
-    zone = zone if zone in m["zones"] else zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
+    point = None
+    if user and zone not in m["zones"] and p.get("pin"):
+        from . import map_shapes as _MS
+        if _MS.is_on(m["layers"]) and _MS.any_shapes(m["zones"]): point = _MS.pin_point(db, str(p["pin"]))
+    zone = zone if zone in m["zones"] else zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""), point)
     camp = active_campaign(m.get("camps") or [], zone)
     ls = m["layers"]; c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""          # bounded: never a raw client string in a cache key
