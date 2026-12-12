@@ -11,3 +11,9 @@ test('legacy code step names the number once: "for <id>" only when the person ty
   const s = readFileSync(new URL('../src/screens/SignIn.tsx', import.meta.url), 'utf8');
   assert.match(s, /\{identifier\.trim\(\)\.startsWith\('@'\) \? <> \{\$t\("app\.screens\.SignIn\.for", "for"\)\}/);
 });
+test('full sign-in and sign-up under Skyline: the active code box lifts and glows; the Sign in / Create account tabs react to hover', () => {
+  const s = readFileSync(new URL('../src/screens/SignIn.tsx', import.meta.url), 'utf8');
+  assert.match(s, /sky \? skyBox\(sky, code\.length === i, !!code\[i\]\) : null/);
+  assert.match(s, /transform: \[\{ translateY: active \? -3 : 0 \}\]/);
+  assert.match(s, /onHoverIn=\{\(\) => setHov\(m\)\}/);
+});
