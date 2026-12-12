@@ -234,7 +234,7 @@ export const SKY_NAMES: Record<string, string> = {
   // seen on the simulator (13 Dec): the Make area's coined names
   Vibeworks: 'Create', Memeforge: 'Meme Maker', Kiosk: 'Shop', Soundlab: 'Sounds', Cutroom: 'Video Editor', 'Future Drop': 'Send Later',
   // vibeloop6's second sweep (13 Dec): the account area's coined titles
-  Footprint: 'Account Activity', Knocks: 'Follow Requests', Guardrail: 'Security', Lingo: 'Language & Region', Voiceup: 'Report', 'Speak Up': 'Report', Echoes: 'Voice Replies',
+  Footprint: 'Account Activity', Knocks: 'Follow Requests', Guardrail: 'Security', Lingo: 'Language & Region', Voiceup: 'Report', 'Speak Up': 'Report', Echoes: 'Voice Replies', Rename: 'Change @ID',
 };
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
 const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom', 'Footprint', 'Knocks', 'Guardrail', 'Voiceup', 'Echoes'];

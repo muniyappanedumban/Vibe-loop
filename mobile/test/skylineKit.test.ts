@@ -43,3 +43,8 @@ test('an error in a list is the Skyline danger colour (readable in dark and glas
   const vc = readFileSync(new URL('../src/screens/VibeControl.tsx', import.meta.url), 'utf8');
   assert.ok(vc.includes('background={sky.glass ? undefined : '));
 });
+
+test('StatStrip never splits a word and the AI tag is sentence case under Skyline', () => {
+  const ui = readFileSync('src/components/UI.tsx', 'utf8');
+  assert.match(ui, /seg\.statL, items\.length > 3 && \{ fontSize: 12 \}, Platform\.OS === 'web' \? \(\{ overflowWrap: 'normal'/); assert.match(ui, /"AI-generated"/);
+});
