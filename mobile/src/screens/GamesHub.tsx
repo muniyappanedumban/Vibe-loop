@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 // R51: the Games section (Hush and Glow). Reads the ONE registry from the server (GET /games/registry, vibeloop2 200bfb69);
 // shows only games the admin turned on, lets the person switch each one off or on for themselves, shows the rules, and plays
 // a game here or starts it in a chat. A game that isn't built yet is never shown as playable.
@@ -31,7 +32,7 @@ export function GamesHub({ navigation }: any) {
   const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { const rows = (Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden); tookRegistry(rows); setReg(rows.map((g: Reg) => mineNow(g, useConfig.getState().cfg.features as any))); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.GamesHub.games", "Games")} /><Text style={T.small}>{$t("app.screens.GamesHub.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.GamesHub.games", "Games")} /><OffNote text={$t("app.screens.GamesHub.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")} /></Screen>;
   const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => { const mine = r?.mine ?? v; tookOne(g.id, mine); setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine, open: r?.open === true && mine } : x))); setErr(null); }).catch(e => setErr(e?.message ?? 'Not changed'));
   // Only what the admin allows is listed (the server's `open` already includes the person's own switch; their switch stays visible to turn back on).
   const list = (reg ?? []).filter(g => g.built !== false).filter(g => g.open || (g.mine === false && g.admin)).filter(g => group === 'all' || g.group === group);

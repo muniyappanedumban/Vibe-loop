@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 /* Green screen (tab vibeloop6, owner 5 Dec): on your own video Drop filmed in front of a plain green or blue background, pick
    one of your own pictures and the server puts it behind you (PUT /posts/{id}/green-screen). features.greenScreen, strict OFF.
    Taking it off (DELETE) always works. */
@@ -38,7 +39,7 @@ export function GreenScreen({ route, navigation }: any) {
   };
   return <Screen>
     <Header title={$t("app.screens.GreenScreen.title", "Green screen")} sub={$t("app.screens.GreenScreen.sub", "Put your own picture behind you")} />
-    {!on ? <Text style={T.small}>{$t("app.screens.GreenScreen.off", "Green screen isn't available right now.")}</Text> : <Card>
+    {!on ? <OffNote text={$t("app.screens.GreenScreen.off", "Green screen isn't available right now.")} /> : <Card>
       <Text style={T.small}>{$t("app.screens.GreenScreen.how", "Works best when you filmed in front of a plain green or blue wall or cloth, with even light.")}</Text>
       <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.GreenScreen.colour", "Background colour")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>

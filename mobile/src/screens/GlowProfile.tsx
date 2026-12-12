@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 // Glow gaps batch 2 (tab vibeloop7; server backend/app/glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and
 // hidden numbers. Each reads its own switch with === true.
 import { t as $t } from '../lib/config';
@@ -11,7 +12,7 @@ import { useSwitch } from '../lib/config';
 import { useSocial } from '../store/useSocial';
 import { Mo } from '../lib/motionKit';
 
-const Off = () => <Card><Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text></Card>;
+const Off = () => <OffNote text={$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")} />;
 type Tile = { id: string; text?: string; kind?: string; scheduled?: boolean; pinned?: boolean; audience?: string };
 
 function Grid({ items }: { items: Tile[] }) {
