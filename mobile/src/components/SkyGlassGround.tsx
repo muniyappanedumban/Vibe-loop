@@ -10,8 +10,8 @@ export function SkyGlassGround({ glass, base, drift = false }: { glass: SkyGlass
   const { width, height } = useWindowDimensions();
   if (Platform.OS === 'web') {
     const a = (h: string) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${glass.alpha})`;   // the glow at its readable strength
-    const bg = glass.glows.map(([c, x, y, r]) => `radial-gradient(circle at ${x}% ${y}%, ${a(c)} 0, transparent ${r}%)`).join(', ') + `, ${base}`;
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: bg } as any]} />;
+    const bg = glass.glows.map(([c, x, y, r]) => `radial-gradient(circle at ${x}% ${y}%, ${a(c)} 0, transparent ${r}%)`).join(', ');   // gradients only: a colour is not a valid background-image layer, and with one the browser drops the whole rule (no glows)
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: base, backgroundImage: bg } as any]} />;
   }
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: base, overflow: 'hidden' }]}>
