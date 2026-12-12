@@ -55,7 +55,7 @@ function Dashboard({ navigation }: any) {
         <Header title={$t("app.screens.Earn.earn", "Earn")} sub={$t("app.screens.Earn.real_money_only_every_fee_shown", "Real money only — every fee shown")} />
         {sky ? <SkylinePills sky={sky} options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={k => setTab(k as typeof tab)} />
           : <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />}
-        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
+        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: sky ? sky.c.danger : C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
         {tab === 'activity' ? <Activity /> : null}

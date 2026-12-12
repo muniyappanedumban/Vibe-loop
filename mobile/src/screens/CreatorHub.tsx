@@ -1,4 +1,5 @@
 import { skyHero, noGreen } from '../theme/skylineTheme';
+import { useSkyline } from '../theme/skylineHooks';
 import { t as $t } from '../lib/config';
 import { greeting } from '../lib/delight';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -23,6 +24,7 @@ import { glowUnread } from '../lib/counts';
 
 /** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
+  const sky = useSkyline('glow');   // Skyline: the lime label turns accent blue and vanished on the blue hero; OFF = C.lime
   const moEnter = useMotion('both.r132_screen_creator_dashboard_enter');   // R132 (OFF until the admin)
   const screensCfg = useConfig(s => s.cfg.screens); const feats = useConfig(s => s.cfg.features); const on = (k: string) => screensCfg[k] !== false && sectionOn(k, feats as any);
   const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useShownLang();
@@ -71,7 +73,7 @@ export default function CreatorHub({ navigation }: any) {
           <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
             <View style={s.heroGlow} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={s.liveDot} /><Text style={{ color: C.lime, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{$t("app.screens.CreatorHub.live_loop", "LIVE LOOP")}</Text>
+              <View style={s.liveDot} /><Text style={{ color: sky ? sky.c.onAccent : C.lime, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{$t("app.screens.CreatorHub.live_loop", "LIVE LOOP")}</Text>
               <View style={{ flex: 1 }} />{hero.demo ? <DemoTag /> : null}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 16 }}>
