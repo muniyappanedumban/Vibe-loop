@@ -799,6 +799,28 @@ function Payouts() {
   }}</Gate>;
 }
 
+/* Maintenance and read-only mode: the real switches (access.maintenance / access.readOnly in the base layer, enforced by the server's
+   access gate: non-staff calls get 503 and the app shows the message). Saved like every base-layer change: audited, with the stale check. */
+function MaintenanceCard() {
+  const lr = useApi<LayersRes>('/admin/config/layers'); const { run, busy } = useAct();
+  const [arm, setArm] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  return <Card title="Maintenance mode" className="ink"><Gate rs={[lr]}>{() => {
+    const base = (lr.data!.layers.base ?? {}) as J; const acc = (base.access ?? {}) as { maintenance?: boolean; readOnly?: boolean; maintenanceMessage?: string };
+    const text = msg ?? acc.maintenanceMessage ?? '';
+    const save = (patch: object, done: string) => run(() => api(`/admin/config/base`, { method: 'PUT', body: tagLike({ ...base, access: { ...acc, ...patch } }, base) }), done, () => { setArm(null); setMsg(null); lr.reload(); });
+    const row = (k: 'maintenance' | 'readOnly', label: string, hint: string) => { const on = acc[k] === true; return <div className="frow"><div className="grow"><b>{label}</b><small>{hint}</small>
+      {arm === k && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => save({ [k]: true }, `${label} ON`)}>Confirm: turn on</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
+      <Pill tone={on ? 'red' : 'gray'}>{on ? 'ON' : 'OFF'}</Pill><Toggle danger disabled={busy} label={label} on={on} onClick={() => on ? save({ [k]: false }, `${label} off`) : setArm(k)} /></div>; };
+    return <>
+      {row('maintenance', 'Maintenance mode', 'People see the message below and cannot use the app. Staff can still sign in.')}
+      {row('readOnly', 'Read-only mode', 'People can browse and sign in. Posting, messaging and payments wait.')}
+      <label className="lbl">Message people see during maintenance</label>
+      <div className="row"><input className="wide" maxLength={200} value={text} placeholder="We're tuning things up. Back soon." onChange={e => setMsg(e.target.value)} />
+        <button className="btn sm" disabled={busy || msg === null || msg.trim() === (acc.maintenanceMessage ?? '')} onClick={() => save({ maintenanceMessage: text.trim() }, 'Maintenance message saved')}>Save message</button></div>
+      <p className="note">Turning either on asks you to confirm. Every change is written to Change history.</p>
+    </>; }}</Gate></Card>;
+}
+
 function Flags() {
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
@@ -807,6 +829,7 @@ function Flags() {
     const isOn = (k: string) => kill.data![k]?.on ?? false;
     const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Emergency stop ${k} ${on ? 'ON' : 'off'}`, () => { setArm(null); kill.reload(); });
     return <div className="grid g2">
+      <MaintenanceCard />
       <Card title="Emergency stops" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
@@ -1147,10 +1170,9 @@ function SGeneral({ v, set }: Sec<'general'>) {
     <label className="lbl">Platform name</label><input className="wide" value={v.name} onChange={e => set({ name: e.target.value })} />
     <label className="lbl">Tagline</label><input className="wide" value={v.tagline} onChange={e => set({ tagline: e.target.value })} />
     <label className="lbl">Default language</label>
-    <select value={v.language} onChange={e => set({ language: e.target.value })}>{['English (India)', 'English (US)', 'हिन्दी (Hindi)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'বাংলা (Bengali)', 'मराठी (Marathi)', 'ಕನ್ನಡ (Kannada)'].map(l => <option key={l}>{l}</option>)}</select>
+    <select value={v.language} onChange={e => set({ language: e.target.value })}>{['English (India)', 'हिन्दी (Hindi)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'বাংলা (Bengali)', 'मराठी (Marathi)', 'ಕನ್ನಡ (Kannada)'].map(l => <option key={l}>{l}</option>)}</select>
     <div className="mt" />
-    <Field label="Maintenance mode" hint="Shows a maintenance screen to every non-staff user and pauses publishing.">
-      {v.maintenance && <Pill tone="red">on</Pill>}<Toggle danger label="Maintenance mode" on={v.maintenance} onClick={() => set({ maintenance: !v.maintenance })} /></Field>
+    <p className="note">Maintenance mode and read-only mode are on <a className="link" href="#/flags">Emergency stops</a>.</p>
     <div className="preview-brand"><Logo /><div><b>{v.name || '—'}</b><small>{v.tagline}</small></div></div>
   </>;
 }
