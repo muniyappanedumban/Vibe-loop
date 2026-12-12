@@ -7,7 +7,7 @@ import { useSwitch } from '../lib/config';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Line } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
-import { skyHero } from '../theme/skylineTheme';   // R190: tool tiles take the Skyline hero while on
+import { skyHero, noGreen } from '../theme/skylineTheme';   // R190: tool tiles take the Skyline hero while on
 import { Screen, Header, Card, Btn, Chip, Tag, Thumb, Section, Field, NotReady, Row, Toggle, useToast, IconBtn, hsl } from '../components/UI';
 import { WriteHelp } from '../components/WriteHelp';
 import { Icon, IconName } from '../components/Icon';
@@ -84,7 +84,7 @@ export function Copilot({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.Create.idea_engine", "Idea Engine")} sub={$t("app.screens.Create.one_brief_a_multi_format_package", "One brief → a multi-format package")} right={<Tag label={$t("app.screens.Create.on_device", "ON-DEVICE")} color="#0D795C" bg={C.mintSoft} />} />
+        <Header title={$t("app.screens.Create.idea_engine", "Idea Engine")} sub={$t("app.screens.Create.one_brief_a_multi_format_package", "One brief → a multi-format package")} right={<Tag label={$t("app.screens.Create.on_device", "ON-DEVICE")} color={noGreen('#0D795C')} bg={C.mintSoft} />} />
         <View style={s.bubbleL}><LinearGradient colors={PRISM as any} style={s.botAv}><Icon name="spark" size={16} color="#fff" /></LinearGradient>
           <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500', color: C.ink }}>{$t("app.screens.Create.tell_me_what_you_want_to_make_i_ll_build", "Tell me what you want to make. I'll build hooks, captions and formats from")} <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Create.your_own_winning_loops", "your own winning Loops")}</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
         {out ? <Mo motionKey="glow.r72_create_make_brief_typewriter"><View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View></Mo> : null}

@@ -1,4 +1,4 @@
-import { skyHero } from '../theme/skylineTheme';
+import { skyHero, noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { greeting } from '../lib/delight';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -115,7 +115,7 @@ export default function CreatorHub({ navigation }: any) {
       {ready.length || st.notices.some(n => n.kind === 'approval' && !n.read) ? <Section title={$t("app.screens.CreatorHub.on_your_plate", "On your plate")} action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
         {ready.map(l => (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => navigation.navigate('ReleaseGate', { id: l.id })}>
-            <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color="#0D795C" /></View>
+            <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color={noGreen('#0D795C')} /></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.screens.CreatorHub.ready_for_release_gate", "Ready for release gate")}</Text><Text style={T.small}>{l.title} {$t("app.screens.CreatorHub.cleared", "cleared")} {l.minScore}</Text></View>
             <Icon name="chevron" color={C.inkSoft} />
           </Card>

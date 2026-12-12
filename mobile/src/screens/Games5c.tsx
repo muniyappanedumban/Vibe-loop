@@ -1,6 +1,7 @@
 import { OffNote } from '../components/OffNote';
 // R51 batch 3 (16 games): skill games on one timing meter, the two race boards, three team games, Antakshari, Draw & Guess.
 // Plain RN Views only; each OFF unless the admin turned it on (chatGames AND game_<id> exactly true); pass-the-phone where 2+.
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -29,7 +30,7 @@ function SkillGame({ id }: { id: SkillId }) {
   return <Screen><View testID={`game-${id}`}><Header title={def.name} sub={s.over ? `Done · ${s.score.map((x, i) => `P${i + 1} ${x}`).join(' · ')}` : `Round ${s.round + 1} of ${s.rounds}${players > 1 ? ` · Player ${s.turn + 1}` : ''} · ${s.score.join(' – ')}`} />
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[1, 2, 3, 4].map(n => <Btn key={n} small kind={players === n ? 'prism' : 'ghost'} title={n === 1 ? 'Solo' : `${n} players`} onPress={() => { setPlayers(n); setS(skNew(id, n)); }} />)}</View>
     <View testID={`game-${id}-board`} style={{ height: 56, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, marginVertical: S.lg, overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', left: `${a}%`, width: `${b - a}%`, top: 0, bottom: 0, backgroundColor: '#30A46C44' }} />
+      <View style={{ position: 'absolute', left: `${a}%`, width: `${b - a}%`, top: 0, bottom: 0, backgroundColor: noGreen('#30A46C') + '44' }} />
       <View style={{ position: 'absolute', left: `${pos}%`, width: 6, marginLeft: -3, top: 0, bottom: 0, backgroundColor: C.ink }} />
     </View>
     <Text style={T.small}>{$t("app.screens.Games5c.tap_when_the_line_is_inside_the_green_ba", "Tap when the line is inside the green band. The closer to its centre, the better.")}</Text>
