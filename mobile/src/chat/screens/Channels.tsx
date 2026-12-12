@@ -72,7 +72,7 @@ export function Channels({ navigation }: any) {
       {!mine && !err ? <ListSkeleton rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
       {mine?.owned.length ? <><Text style={[ct.tiny, { marginBottom: 8 }]}>{$t("app.chat.screens.Channels.your_channels", "YOUR CHANNELS")}</Text>{mine.owned.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
       {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.subscribed", "SUBSCRIBED")}</Text><Fx on={moCh} kind="rise" changesOnly trigger={mine.subscribed.length}>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</Fx></> : null}
-      <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "DISCOVER")}</Text>
+      <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "Discover")}</Text>
       <CInput placeholder={$t("app.chat.screens.Channels.search_channels", "Search channels")} value={q} onChangeText={setQ} />
       <HushSponsoredRow place="hush_channels" />
       {found.filter(c => !c.subscribed).map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
