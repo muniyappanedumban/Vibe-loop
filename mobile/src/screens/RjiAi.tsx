@@ -117,6 +117,7 @@ export function RjiSettings({ navigation }: any) {
         <Row title={$t('app.screens.RjiSettings.support', 'Help by RJI AI')} sub={$t('app.screens.RjiSettings.supportsub', 'Ask by text or voice; a ticket to our team when RJI cannot answer')} onPress={() => navigation.navigate('RjiSupport')} />
         <Row title={$t('app.screens.RjiSettings.studio', 'RJI AI Studio')} sub={$t('app.screens.RjiSettings.studiosub', 'Avatar clips from your photo; your voice sample')} onPress={() => navigation.navigate('RjiStudio')} />
         <Row title={$t('app.screens.RjiSettings.shield', 'RJI Shield')} sub={$t('app.screens.RjiSettings.shieldsub', 'Scam warnings, caller check, "is this real?"')} onPress={() => navigation.navigate('RjiShield')} />
+        <Row title={$t('app.screens.RjiSettings.ads', 'Advertising assistant')} sub={$t('app.screens.RjiSettings.adssub', 'Draft campaigns, read verified ad numbers; free for life')} onPress={() => navigation.navigate('RjiAds')} />
         <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'VibeLoop messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} />
         <Row title="Plans and billing" sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
         <Row title="Memory and data" sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiAi')} /></Card>
@@ -330,6 +331,60 @@ export function RjiStudio() {
         <Text style={[T.tiny, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiStudio.consent', 'Say: “This is my own voice and I allow RJI AI to clone it for my clips.”')}</Text></Card>
       {(clips ?? []).map(c => <Card key={c.id}><Row title={`${c.status === 'done' ? 'Ready' : c.status === 'engine_waiting' ? 'Waiting for the server renderer' : c.status} · ${c.sec}s · ${c.lang}`} sub={`${c.label} · ${when(c.at)}${c.error ? ' · ' + c.error : ''}`} tint={c.status === 'done' ? k.accent : k.soft}
         right={<View style={{ flexDirection: 'row', gap: 6 }}>{c.out ? <Chip label={$t('app.screens.RjiStudio.post', 'Post')} color={k.accent} onPress={() => navigation.navigate('NewPost', { mediaUrl: c.out, aiMade: true })} /> : null}<Chip label={$t('app.screens.RjiStudio.delete', 'Delete')} color={k.accent} onPress={() => call('DELETE', `/rji/studio/jobs/${c.id}`).then(load).catch(e => setErr(e?.message))} /></View>} /></Card>)}
+    </> : null}
+  </Screen>{toast}</View>;
+}
+
+type AdCamp = { id: string; name: string; status: string; objective: string; spentText: string; budgetText: string; budget: number; impressions: number; clicks: number; cpm: number | null; cpc: number | null; ctr: number | null; pctSpent: number; recommendations: { kind: string; text: string }[] };
+type AdsOverview = { business: { id: string; name: string; status: string } | null; campaigns: AdCamp[]; totals?: { spentText: string; impressions: number; clicks: number }; message?: string; tier: string };
+const AD_GOALS: [string, string][] = [['reach', 'Reach'], ['sales', 'Sales / clicks'], ['leads', 'Leads'], ['followers', 'Followers'], ['visits', 'Profile visits'], ['video', 'Video views'], ['enquiries', 'Enquiries']];
+
+export function RjiAds({ navigation }: any) {
+  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
+  const [ov, setOv] = useState<AdsOverview | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [goal, setGoal] = useState('reach'); const [idea, setIdea] = useState(''); const [budget, setBudget] = useState(''); const [days, setDays] = useState('7'); const [busy, setBusy] = useState(false);
+  const [newBudget, setNewBudget] = useState<Record<string, string>>({}); const [confirmCid, setConfirmCid] = useState<string | null>(null);
+  const load = () => call<AdsOverview>('GET', '/rji/ads/overview').then(setOv).catch(e => setErr(e?.message ?? 'Could not load'));
+  useEffect(() => { if (on) load(); }, [on]);
+  if (!on) return <Screen><Header title="RJI AI Advertising" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
+  const makeDraft = () => {
+    const b = parseInt(budget, 10); if (!idea.trim() || !b) { setErr('Add an idea and a budget first'); return; }
+    setBusy(true); setErr(null);
+    call('POST', '/rji/ads/draft', { goal, idea: idea.trim(), budget: b, days: parseInt(days, 10) || 7 })
+      .then(() => { show('Draft made in Ads Manager'); setIdea(''); setBudget(''); load(); }).catch(e => setErr(e?.message ?? 'Not made')).finally(() => setBusy(false));
+  };
+  const changeBudget = (c: AdCamp) => {
+    const b = parseInt(newBudget[c.id] ?? '', 10); if (!b) { setErr('Type the new budget first'); return; }
+    if (confirmCid !== c.id) { setConfirmCid(c.id); return; }                                   // first tap asks, second confirms (high risk)
+    call('POST', `/rji/ads/${c.id}/budget`, { budget: b, confirm: true }).then(() => { show('Budget changed'); setConfirmCid(null); load(); }).catch(e => setErr(e?.message ?? 'Not changed'));
+  };
+  const b = ov?.business;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="RJI AI Advertising" sub={$t('app.screens.RjiAds.sub', 'RJI drafts and reads your ads. Nothing is submitted or spent without you. Free for life.')}
+      right={<Chip label={$t('app.screens.RjiAds.manual', 'Ads Manager')} color={k.accent} onPress={() => navigation.navigate('Business')} />} />
+    <LoadState loading={!ov && !err} err={err} />
+    {ov && !b ? <Card><Text style={[T.body, { color: k.ink }]}>{ov.message ?? 'No business account yet.'}</Text>
+      <Btn small title={$t('app.screens.RjiAds.open', 'Open Ads Manager')} style={{ marginTop: 8 }} onPress={() => navigation.navigate('Business')} /></Card> : null}
+    {b ? <>
+      <Card><Text style={[T.tiny, { color: k.soft }]}>{b.name.toUpperCase()} · {b.status.toUpperCase()}</Text>
+        {ov?.totals ? <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>Spent {ov.totals.spentText} · {ov.totals.impressions} views · {ov.totals.clicks} taps</Text> : null}
+        <Text style={[T.tiny, { color: k.soft, marginTop: 4 }]}>Verified counts from VibeLoop ad events. No made-up numbers.</Text></Card>
+      <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiAds.draftnew', 'DRAFT A CAMPAIGN')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{AD_GOALS.map(([g, lbl]) => <Chip key={g} label={lbl} active={goal === g} color={k.accent} onPress={() => setGoal(g)} />)}</View>
+        <Field label={$t('app.screens.RjiAds.idea', 'What is the ad about?')} value={idea} onChangeText={setIdea} multiline />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><Field label={$t('app.screens.RjiAds.budget', 'Budget (₹)')} value={budget} onChangeText={setBudget} keyboardType="number-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={$t('app.screens.RjiAds.days', 'Days')} value={days} onChangeText={setDays} keyboardType="number-pad" /></View></View>
+        <Btn small title={busy ? '…' : $t('app.screens.RjiAds.make', 'Make a draft')} disabled={busy} style={{ marginTop: 8 }} onPress={makeDraft} />
+        <Text style={[T.tiny, { color: k.soft, marginTop: 6 }]}>A draft only. Review it and send it for review yourself; nothing is spent until approved and funded.</Text></Card>
+      {(ov?.campaigns ?? []).map(c => <Card key={c.id}>
+        <Row title={`${c.name || '(untitled)'} · ${c.status}`} sub={`${c.objective} · ${c.spentText} of ${c.budgetText} (${c.pctSpent}%)`} tint={c.pctSpent >= 80 ? k.accent : k.soft} />
+        <Text style={[T.tiny, { color: k.soft }]}>{c.impressions} views · {c.clicks} taps{c.cpc != null ? ` · CPC ${c.cpc}` : ''}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
+        {c.recommendations.map((r, i) => <Text key={i} style={[T.small, { color: k.ink, marginTop: 4 }]}>• {r.text}</Text>)}
+        {c.status === 'draft' || c.status === 'changes' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}><Field label={$t('app.screens.RjiAds.newbudget', 'New budget (₹)')} value={newBudget[c.id] ?? ''} onChangeText={v => { setNewBudget(s => ({ ...s, [c.id]: v })); setConfirmCid(null); }} keyboardType="number-pad" /></View>
+          <Btn small kind={confirmCid === c.id ? 'ink' : 'ghost'} title={confirmCid === c.id ? $t('app.screens.RjiAds.confirm', 'Confirm') : $t('app.screens.RjiAds.change', 'Change')} onPress={() => changeBudget(c)} /></View> : null}
+      </Card>)}
     </> : null}
   </Screen>{toast}</View>;
 }
