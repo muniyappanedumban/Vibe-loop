@@ -229,7 +229,8 @@ def by_code(db: Session, users: list[M.User], *, purpose: str, channel: str, cod
     if not live: raise bad
     for r, _ in live: db.refresh(r, with_for_update=True)   # two guesses at once count as two
     live = [(r, u) for r, u in live if not r.used_at]
-    open_ = [(r, u) for r, u in live if r.attempts < OTP_MAX_ATTEMPTS]
+    from .auth_otp import locked
+    open_ = [(r, u) for r, u in live if r.attempts < OTP_MAX_ATTEMPTS and not locked(db, u.id)]   # audit 12 Dec: also across the account's earlier codes this hour
     if not open_: db.rollback(); raise (HTTPException(429, "Too many wrong attempts — request a new code") if live else bad)
     code = (code or "").strip()
     if len(code) == 6 and code.isascii() and code.isdigit():

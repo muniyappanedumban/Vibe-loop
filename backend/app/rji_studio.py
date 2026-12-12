@@ -92,6 +92,8 @@ def delete_job(jid: str, u: M.User = Depends(current_user), db: Session = Depend
 def _ffmpeg_clip(photo: str, wav: str | None, srt: str, out: str, sec: int) -> None:
     from .render import FFMPEG
     if not FFMPEG: raise RuntimeError("engine_waiting: ffmpeg is not installed on this server")
+    from .image_limits import too_big
+    if too_big(photo): raise RuntimeError("This photo is too large to animate")
     vf = f"scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,zoompan=z='min(zoom+0.0008,1.12)':d={sec * 25}:s=720x1280:fps=25,subtitles={srt}:force_style='FontSize=20,Outline=1,Alignment=2'"
     cmd = [FFMPEG, "-y", "-loop", "1", "-i", photo] + (["-i", wav] if wav else []) + ["-t", str(sec), "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast"] + (["-c:a", "aac", "-shortest"] if wav else ["-an"]) + [out]
     subprocess.run(cmd, check=True, timeout=300, capture_output=True)

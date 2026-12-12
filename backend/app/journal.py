@@ -123,7 +123,9 @@ def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part
     """creator_part/platform_part are the positive shares taken back; together they equal amount.
     If the sale was taxed, a GST credit note takes back the tax on the platform part at the original rate."""
     from . import gst
-    tax_back = gst.total_tax(gst.credit_note(db, f"sale:{o.id}", f"refund:{refund_id}", platform_part)) * -1 if platform_part else 0
+    from .models_recon import Refund
+    earlier = [f"refund:{i}" for i in db.scalars(select(Refund.id).where(Refund.order_id == o.id, Refund.id != refund_id))]   # this order's other refunds: the tax is reversed to the paisa across them
+    tax_back = gst.total_tax(gst.credit_note(db, f"sale:{o.id}", f"refund:{refund_id}", platform_part, earlier)) * -1 if platform_part else 0
     rev_acct = REVENUE_FOR.get(product, "revenue_commission")
     rev_back = platform_part - tax_back; from_def = 0
     if product == "subscription" and not db.scalar(select(JournalEntry.id).where(JournalEntry.idem == f"refund:{refund_id}")):

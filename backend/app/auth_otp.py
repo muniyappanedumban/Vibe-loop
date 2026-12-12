@@ -169,11 +169,18 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
         from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
+WRONG_AN_HOUR = 15     # audit 12 Dec: wrong codes per account in an hour, across every code it asked for (a new code used to start the count again)
+
+def locked(db: Session, uid: str) -> bool:
+    from sqlalchemy import func
+    return (db.scalar(select(func.coalesce(func.sum(M.OtpRequest.attempts), 0)).where(M.OtpRequest.user_id == uid, M.OtpRequest.at > M.now_ms() - 3_600_000)) or 0) >= WRONG_AN_HOUR
+
 def check(db: Session, u: M.User, *, purpose: str, channel: str, code: str, ip: str) -> M.OtpRequest:
     """Verify the newest code for (user, purpose, channel). Wrong → 400; too many → 429; expired/used → 400."""
     from .routes_identity import otp_hash, OTP_MAX_ATTEMPTS
     enforce("otp_verify", f"{u.id}:{purpose}:{channel}", ip=ip)
     bad = HTTPException(400, "Invalid or expired code")
+    if locked(db, u.id): raise HTTPException(429, "Too many wrong codes. Try again in an hour.", headers={"Retry-After": "3600"})
     r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
                                              M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1).with_for_update().execution_options(populate_existing=True))  # noqa: E711   two guesses at once count as two
     if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
