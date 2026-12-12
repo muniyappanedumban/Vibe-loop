@@ -4,7 +4,9 @@ import type { Place } from '../lib/nearScreen';
 import { clipSource } from '../lib/showUrl';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, AppState, ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, Pressable, AppState, ViewStyle, Animated, PanResponder } from 'react-native';
+import { flickFit, pinchScale, type FlickFit } from '../lib/flickFit';
+import { t as $t } from '../lib/config';
 import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { oneVoice } from '../lib/smallRules';
@@ -83,8 +85,18 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
   const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
   const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd && !stopAtEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
-  useEffect(() => { let sub: any; try { sub = player.addListener('videoTrackChange', (ev: any) => { const z = ev?.videoTrack?.size; setWide(!!z && z.width > z.height * 1.05); }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
-  const shownFit = fit === 'cover' && wide && !flick && !frame ? 'contain' : fit;
+  useEffect(() => { let sub: any; try { sub = player.addListener('videoTrackChange', (ev: any) => { const z = ev?.videoTrack?.size; setWide(!!z && z.width > z.height * 1.05); if (z) setDims({ width: z.width, height: z.height }); }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
+  const fitOn = useConfig(c => (c.cfg.features as any).flickFit === true) && !!flick;
+  const [dims, setDims] = useState<{ width: number; height: number } | null>(null); const [choice, setChoice] = useState<FlickFit | null>(null);
+  useEffect(() => { setChoice(null); setDims(null); }, [uri]);
+  const zoom = React.useRef(new Animated.Value(1)).current; const d0 = React.useRef(0);
+  const pinch = React.useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: e => fitOn && e.nativeEvent.touches.length === 2, onMoveShouldSetPanResponder: e => fitOn && e.nativeEvent.touches.length === 2,
+    onPanResponderGrant: e => { const t = e.nativeEvent.touches; d0.current = t.length === 2 ? Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY) : 0; },
+    onPanResponderMove: e => { const t = e.nativeEvent.touches; if (t.length === 2) zoom.setValue(pinchScale(d0.current, Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY))); },
+    onPanResponderRelease: () => Animated.spring(zoom, { toValue: 1, useNativeDriver: true }).start(), onPanResponderTerminate: () => zoom.setValue(1),
+  }), [fitOn, zoom]);
+  const shownFit = fitOn ? flickFit(true, dims, choice) : fit === 'cover' && wide && !flick && !frame ? 'contain' : fit;
   // Switch to the HLS stream (or another rung) once known, keeping the play position.
   useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(clipSource(src)); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
   // With the bar: the place is set again once the new source can play (set right after replace() it can be lost).
@@ -125,7 +137,8 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
   const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at).find((c, i) => i === 0 && !(typeof c.until === 'number' && t >= c.until));   // L1101: a hook caption ends at until
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
+      <Animated.View {...(fitOn ? pinch.panHandlers : null)} style={[StyleSheet.absoluteFill, fitOn ? { transform: [{ scale: zoom }] } : null]}><SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom></Animated.View>
+      {fitOn ? <Pressable onPress={() => setChoice(shownFit === 'cover' ? 'contain' : 'cover')} accessibilityRole="button" accessibilityLabel={shownFit === 'cover' ? $t('app.components.VideoClip.show_whole', 'Show the whole video') : $t('app.components.VideoClip.fill_screen', 'Fill the screen')} hitSlop={8} style={s.fitBtn}><Text style={s.fitTxt}>{shownFit === 'cover' ? $t('app.components.VideoClip.fit', 'Fit') : $t('app.components.VideoClip.fill', 'Fill')}</Text></Pressable> : null}
       <LensOverlay lens={lens} city={city} />
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
       {extra ? <ClipControls player={player} muted={muted} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
@@ -141,7 +154,8 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
   );
 }
 const s = StyleSheet.create({
-  fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },   // a browser's <video> keeps its own size unless it is given one
+  fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
+  fitBtn: { position: 'absolute', left: 14, bottom: 150, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' }, fitTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },   // a browser's <video> keeps its own size unless it is given one
   snd: { position: 'absolute', right: 14, top: 64, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   capWrap: { position: 'absolute', left: 16, right: 16, bottom: 70 },
   pop: { backgroundColor: '#2FB67C', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, transform: [{ rotate: '-2deg' }] }, popT: { color: '#0E1838', fontWeight: '700', fontSize: 20 },
