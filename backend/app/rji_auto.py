@@ -143,7 +143,8 @@ META["rjiBusinessFacts"] = ("rji", "vibeloop10", "medium", [])
 def business_facts(db: Session, owner: M.User) -> str:
     """The owner's OWN public facts, for their own replies: live business page (about, opening hours, website) and active products with prices.
     Nothing private, nothing of anybody else's, nothing made up: an empty string when the switch is off or there is nothing public."""
-    if BASE["features"].get("rjiBusinessFacts") is not True: return ""
+    from .realtime import feature
+    if feature(db, owner, "rjiBusinessFacts") is not True: return ""
     try:
         from . import models_ads as A
         from .business_page import visible
@@ -306,13 +307,16 @@ def edit(iid: str, b: EditIn, u: M.User = Depends(current_user), db: Session = D
 def send(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's tap: the draft goes out as their message or comment, labelled as RJI AI's, through the ordinary paths and their checks."""
     from .rji_ai import gate
-    g = gate(db, u, "autoReply" if _items(db, f"inbox:{u.id}") and next((x for x in _items(db, f"inbox:{u.id}") if x["id"] == iid), {}).get("kind") == "dm" else "comments")
+    g = gate(db, u, "autoReply" if _items(db, f"inbox:{u.id}") and next((x for x in _items(db, f"inbox:{u.id}") if x["id"] == iid), {}).get("kind") in ("dm", "lead") else "comments")
     row, items, it = _take(db, u, iid)
     if it["kind"] == "dm":
         from .routes_chat import add_message, get_conv, publish_msg
         c = get_conv(db, it["convId"], u)
         with db.begin_nested(): r = add_message(db, c, u, "text", it["draft"], meta={"auto": "rji", "lang": it.get("lang"), "approved": True})
         it["status"], it["sentId"] = "sent", r.id; row.value = {"items": items}; db.commit(); publish_msg(db, c, r)
+    elif it["kind"] == "lead":      # rji_leads: the first message to somebody who answered the owner's lead form
+        from .rji_leads import send_lead
+        it["convId"] = send_lead(db, u, it); it["status"] = "sent"; row.value = {"items": items}; db.commit()
     else:
         p = db.get(M.Post, it["postId"])
         if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
@@ -441,6 +445,8 @@ def loop(stop: threading.Event, every_sec: int = 15):
             with SessionLocal() as db:
                 drain_pending(db); n += 1
                 if n % 4 == 0: run_due(db)
+                if n % 4 == 0:
+                    from .rji_leads import run_leads; run_leads(db)      # each minute: drafts only, for people who switched lead replies on
                 from .rji_studio import run_studio; run_studio(db)
                 if n % 240 == 0:
                     from .rji_outreach import run_auto; run_auto(db)      # hourly: drafts only, for people who asked

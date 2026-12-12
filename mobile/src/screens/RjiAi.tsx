@@ -3,6 +3,7 @@
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
 import { RjiOutreachEntry } from './RjiOutreach';
 import { RjiCreateEntry } from './RjiCreate';
+import { RjiLeadsCard } from './RjiLeads';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
@@ -127,6 +128,7 @@ export function RjiSettings({ navigation }: any) {
         <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'VibeLoop messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} />
         <RjiCreateEntry navigation={navigation} />
         <RjiOutreachEntry navigation={navigation} />
+        <RjiLeadsCard />
         <Row title={$t("app.screens.RjiAi.plans_and_billing", "Plans and billing")} sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
         <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiAi')} /></Card>
       <Btn title={s.paused ? $t('app.screens.RjiSettings.resume', 'Resume automations') : $t('app.screens.RjiSettings.pause', 'Pause all automations')} kind="ghost" onPress={() => pause(!s.paused)} disabled={busy} />
@@ -163,7 +165,7 @@ export function RjiPlans({ navigation }: any) {
 }
 
 // ---------------------------------------------------------------- phase 3: inbox, rules, tasks, integrations (R192)
-type InboxItem = { id: string; kind: 'dm' | 'comment'; convId?: string; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
+type InboxItem = { id: string; kind: 'dm' | 'comment' | 'lead'; convId?: string; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
 type Rule = { id: string; kind: 'dm' | 'comment'; mode: 'suggest' | 'approve' | 'auto'; when: 'always' | 'away' | 'keywords'; keywords: string[]; text: string; on: boolean };
 type Task = { id: string; action: string; trigger: string; dueAt: number; status: string; payload: { text?: string }; result?: string | null; error?: string | null };
 type Integration = { id: string; name: string; status: 'connected' | 'off' | 'unavailable'; features: string[]; permissions: string[]; error?: string | null; canDisconnect: boolean };
@@ -215,7 +217,7 @@ export function RjiInbox({ navigation }: any) {
     <Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RJI AI Inbox")} sub={$t('app.screens.RjiInbox.sub', 'Replies RJI AI drafted for you. Nothing goes out without your tap.')} right={<Chip label={$t("app.screens.RjiAi.rules", "Rules")} color={k.accent} onPress={() => navigation.navigate('RjiRules')} />} />
     <LoadState loading={!items && !err} err={err} empty={items && items.length === 0 ? $t('app.screens.RjiInbox.empty', 'Nothing waiting. Drafts appear here when a rule matches a message or comment.') : null} />
     {(items ?? []).map(it => <Card key={it.id}>
-      <Text style={[T.tiny, { color: k.soft }]}>{it.kind === 'dm' ? 'MESSAGE' : 'COMMENT'} · {it.from ?? ''} · {when(it.at)}</Text>
+      <Text style={[T.tiny, { color: k.soft }]}>{it.kind === 'dm' ? 'MESSAGE' : it.kind === 'lead' ? 'NEW LEAD' : 'COMMENT'} · {it.from ?? ''} · {when(it.at)}</Text>
       <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.heard}”</Text>
       <Field label={$t('app.screens.RjiInbox.draft', 'Reply (edit before sending)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>

@@ -345,6 +345,11 @@
   "app.screens.RjiCreate.kind_promo": "प्रोमो",
   "app.screens.RjiCreate.kind_announcement": "घोशणा",
   "app.screens.RjiStudio.clone_off": "म्हजो क्लोन केल्लो आवाज वापरप बंद करात",
-  "app.screens.RjiStudio.clone_on": "म्हज्या क्लिपांनी म्हजोच क्लोन केल्लो आवाज वापरात"
+  "app.screens.RjiStudio.clone_on": "म्हज्या क्लिपांनी म्हजोच क्लोन केल्लो आवाज वापरात",
+  "app.screens.RjiLeads.on": "नव्या लीडां खातीर म्हजो पयलो मेसेज ड्राफ्ट करात",
+  "app.screens.RjiLeads.note": "ड्राफ्ट तुमच्या RJI इनबॉक्सांत रावतात. तुमी 'धाडात' टॅप करी मेरेन कांयच धाडिनात.",
+  "app.screens.RjiLeads.line": "जोडपाक एक ओळ, देखीक: आमी एका वरा भितर जाप दितात.",
+  "app.screens.RjiLeads.save": "म्हजी ओळ सेव करात",
+  "app.screens.RjiLeads.today": "ड्राफ्ट आयज"
  }
 }

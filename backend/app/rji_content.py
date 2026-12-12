@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .ratelimit import client_ip, write_limit
-from .rji_lang import LANGS, base, detect, inr
+from .rji_lang import LANGS, WRITE, base, detect, inr, wbase
 from .security import audit, current_user
 
 log = logging.getLogger("vibeloop.rji")
@@ -39,10 +39,10 @@ SHOT_WORDS = ["Open on the subject, close and bright", "Show the detail people a
 def _lang_for(db: Session, u: M.User, text: str, asked: str | None) -> str:
     from .rji_ai import settings_of
     s = settings_of(db, u)
-    if asked: return asked if asked in LANGS or asked == "hi-Latn" else base(asked)
+    if asked: return asked if asked in WRITE or asked == "hi-Latn" else wbase(asked)
     return detect(text, base(s.get("lang"))) if s.get("autoDetect", True) else base(s.get("lang"))
 
-def _lang_name(lang: str) -> str: return "Hindi written in Latin letters (Hinglish)" if lang == "hi-Latn" else LANGS[base(lang)][0]
+def _lang_name(lang: str) -> str: return "Hindi written in Latin letters (Hinglish)" if lang == "hi-Latn" else WRITE[wbase(lang)][0]
 
 def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str) -> dict:
     """{text, source, model}: the model's draft, or rules. Never a claim, price or number the person did not give (the steer says so; rules use only the idea's words)."""

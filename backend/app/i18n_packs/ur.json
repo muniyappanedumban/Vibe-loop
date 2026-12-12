@@ -345,6 +345,11 @@
   "app.screens.RjiCreate.kind_promo": "پرومو",
   "app.screens.RjiCreate.kind_announcement": "اعلان",
   "app.screens.RjiStudio.clone_off": "میری کلون کی ہوئی آواز کا استعمال بند کریں",
-  "app.screens.RjiStudio.clone_on": "میرے کلپس میں میری اپنی کلون کی ہوئی آواز استعمال کریں"
+  "app.screens.RjiStudio.clone_on": "میرے کلپس میں میری اپنی کلون کی ہوئی آواز استعمال کریں",
+  "app.screens.RjiLeads.on": "نئی لیڈز کے لیے میرا پہلا میسج ڈرافٹ کریں",
+  "app.screens.RjiLeads.note": "ڈرافٹ آپ کے RJI ان باکس میں انتظار کرتے ہیں۔ جب تک آپ 'بھیجیں' ٹیپ نہیں کرتے، کچھ نہیں بھیجا جاتا۔",
+  "app.screens.RjiLeads.line": "شامل کرنے کے لیے ایک لائن، مثلاً: ہم ایک گھنٹے کے اندر جواب دیتے ہیں۔",
+  "app.screens.RjiLeads.save": "میری لائن سیو کریں",
+  "app.screens.RjiLeads.today": "ڈرافٹ آج"
  }
 }

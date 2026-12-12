@@ -1127,6 +1127,11 @@
   "app.components.CreatorBridge.add": "@ಐಡಿ ಮೂಲಕ ಕ್ರಿಯೇಟರ್‌ಗಳನ್ನು ಸೇರಿಸಿ (5 ರವರೆಗೆ)",
   "app.components.CreatorBridge.ask": "ಅವರನ್ನು ಕೇಳಿ",
   "app.components.CreatorBridge.clear": "ಎಲ್ಲರನ್ನೂ ತೆಗೆಯಿರಿ",
-  "app.screens.Studio.preview": "ಪ್ರಿವ್ಯೂ"
+  "app.screens.Studio.preview": "ಪ್ರಿವ್ಯೂ",
+  "app.screens.RjiLeads.on": "ಹೊಸ ಲೀಡ್‌ಗಳಿಗೆ ನನ್ನ ಮೊದಲ ಮೆಸೇಜ್ ಡ್ರಾಫ್ಟ್ ಮಾಡಿ",
+  "app.screens.RjiLeads.note": "ಡ್ರಾಫ್ಟ್‌ಗಳು ನಿಮ್ಮ RJI ಇನ್‌ಬಾಕ್ಸ್‌ನಲ್ಲಿ ಕಾಯುತ್ತವೆ. ನೀವು 'ಕಳುಹಿಸಿ' ಟ್ಯಾಪ್ ಮಾಡುವವರೆಗೆ ಏನೂ ಹೋಗುವುದಿಲ್ಲ.",
+  "app.screens.RjiLeads.line": "ಸೇರಿಸಲು ಒಂದು ಸಾಲು, ಉದಾಹರಣೆಗೆ: ನಾವು ಒಂದು ಗಂಟೆಯೊಳಗೆ ಉತ್ತರಿಸುತ್ತೇವೆ.",
+  "app.screens.RjiLeads.save": "ನನ್ನ ಸಾಲು ಉಳಿಸಿ",
+  "app.screens.RjiLeads.today": "ಡ್ರಾಫ್ಟ್‌ಗಳು ಇಂದು"
  }
 }

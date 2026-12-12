@@ -345,6 +345,11 @@
   "app.screens.RjiCreate.kind_promo": "প্ৰ'ম'",
   "app.screens.RjiCreate.kind_announcement": "ঘোষণা",
   "app.screens.RjiStudio.clone_off": "মোৰ ক্ল'ন ভইচ ব্যৱহাৰ বন্ধ কৰক",
-  "app.screens.RjiStudio.clone_on": "মোৰ ক্লিপত মোৰ নিজৰ ক্ল'ন ভইচ ব্যৱহাৰ কৰক"
+  "app.screens.RjiStudio.clone_on": "মোৰ ক্লিপত মোৰ নিজৰ ক্ল'ন ভইচ ব্যৱহাৰ কৰক",
+  "app.screens.RjiLeads.on": "নতুন লিডৰ বাবে মোৰ প্ৰথম মেছেজ ড্ৰাফ্ট কৰক",
+  "app.screens.RjiLeads.note": "ড্ৰাফ্ট আপোনাৰ RJI ইনবক্সত ৰৈ থাকে। আপুনি 'পঠিয়াওক' টেপ নকৰালৈকে একো পঠোৱা নহয়।",
+  "app.screens.RjiLeads.line": "যোগ কৰিবলৈ এটা লাইন, যেনে: আমি এক ঘণ্টাৰ ভিতৰত উত্তৰ দিওঁ।",
+  "app.screens.RjiLeads.save": "মোৰ লাইন ছেভ কৰক",
+  "app.screens.RjiLeads.today": "ড্ৰাফ্ট আজি"
  }
 }

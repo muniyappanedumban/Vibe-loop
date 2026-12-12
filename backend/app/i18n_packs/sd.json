@@ -309,6 +309,11 @@
   "app.screens.RjiCreate.kind_promo": "پرومو",
   "app.screens.RjiCreate.kind_announcement": "اعلان",
   "app.screens.RjiStudio.clone_off": "منهنجو ڪلون ٿيل آواز استعمال ڪرڻ بند ڪريو",
-  "app.screens.RjiStudio.clone_on": "منهنجي ڪلپن ۾ منهنجو پنهنجو ڪلون ٿيل آواز استعمال ڪريو"
+  "app.screens.RjiStudio.clone_on": "منهنجي ڪلپن ۾ منهنجو پنهنجو ڪلون ٿيل آواز استعمال ڪريو",
+  "app.screens.RjiLeads.on": "نين ليڊز لاءِ منهنجو پهريون ميسيج ڊرافٽ ڪريو",
+  "app.screens.RjiLeads.note": "ڊرافٽ توهان جي RJI انباڪس ۾ انتظار ڪن ٿا. جيستائين توهان 'موڪليو' ٽيپ نه ڪريو، ڪجهه به نٿو موڪليو وڃي.",
+  "app.screens.RjiLeads.line": "شامل ڪرڻ لاءِ هڪ سٽ، مثال طور: اسين هڪ ڪلاڪ اندر جواب ڏيون ٿا.",
+  "app.screens.RjiLeads.save": "منهنجي سٽ محفوظ ڪريو",
+  "app.screens.RjiLeads.today": "ڊرافٽ اڄ"
  }
 }

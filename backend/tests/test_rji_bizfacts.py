@@ -27,13 +27,13 @@ def _tidy():
 
 
 def test_off_gives_nothing_and_on_gives_only_the_owners_public_facts(client, monkeypatch):
-    from app import rji_auto, business_page
+    from app import rji_auto, business_page, realtime
     monkeypatch.setattr(business_page, "on", lambda db, u: True)
     with SessionLocal() as db:
         u = _seed(db)
-        monkeypatch.setitem(BASE["features"], "rjiBusinessFacts", False)
+        monkeypatch.setattr(realtime, "feature", lambda db, u, k, side=None: False)
         assert rji_auto.business_facts(db, u) == ""
-        monkeypatch.setitem(BASE["features"], "rjiBusinessFacts", True)
+        monkeypatch.setattr(realtime, "feature", lambda db, u, k, side=None: True)
         f = rji_auto.business_facts(db, u)
         assert "Riya Sarees" in f and "Handloom sarees" in f and "Mon 10:00-19:00" in f and "Sun closed" in f and "riyasarees.example" in f
         assert "Silk saree, INR 2499" in f and "Hidden draft" not in f
@@ -42,8 +42,8 @@ def test_off_gives_nothing_and_on_gives_only_the_owners_public_facts(client, mon
 
 
 def test_the_draft_hands_the_facts_to_the_model(client, monkeypatch):
-    from app import rji_auto, rji_models, business_page
-    monkeypatch.setattr(business_page, "on", lambda db, u: True); monkeypatch.setitem(BASE["features"], "rjiBusinessFacts", True)
+    from app import rji_auto, rji_models, business_page, realtime
+    monkeypatch.setattr(business_page, "on", lambda db, u: True); monkeypatch.setattr(realtime, "feature", lambda db, u, k, side=None: True)
     seen = {}
     def gen(db, u, tier, msgs, prefer="auto"): seen["steer"] = msgs[0]["text"]; return {"text": "The silk saree is INR 2499.", "model": "stub", "source": "server"}
     monkeypatch.setattr(rji_models, "generate", gen)

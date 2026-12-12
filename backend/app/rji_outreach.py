@@ -285,7 +285,7 @@ def run_auto(db: Session) -> int:
 
 @router.get("/admin/rji/outreach")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
-    return {"settings": cfg(db), "on": BASE["features"].get("rjiOutreach") is True, "accepting": len(list(db.scalars(select(M.KV.key).where(M.KV.ns == OK)))),
+    return {"settings": cfg(db), "on": feature(db, None, "rjiOutreach") is True, "accepting": len(list(db.scalars(select(M.KV.key).where(M.KV.ns == OK)))),
             "people": sum(1 for k in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("me:%"))) if (k.value or {}).get("on"))}
 
 @router.put("/admin/rji/outreach")

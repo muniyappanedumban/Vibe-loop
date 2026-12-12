@@ -13,6 +13,11 @@ LANGS = {"en": ("English", "English", "en-IN"), "hi": ("Hindi", "हिन्द
          "kn": ("Kannada", "ಕನ್ನಡ", "kn-IN"), "ml": ("Malayalam", "മലയാളം", "ml-IN"), "mr": ("Marathi", "मराठी", "mr-IN"), "bn": ("Bengali", "বাংলা", "bn-IN"),
          "gu": ("Gujarati", "ગુજરાતી", "gu-IN"), "pa": ("Punjabi", "ਪੰਜਾਬੀ", "pa-IN"), "or": ("Odia", "ଓଡ଼ିଆ", "or-IN"),
          "as": ("Assamese", "অসমীয়া", "as-IN"), "ur": ("Urdu", "اردو", "ur-IN")}
+# Written work only (drafts, plans, translations, captions): the other languages the app's packs cover. Not in LANGS on purpose:
+# LANGS is also the list of voices and of rule-based detection, and neither exists for these. The person picks them; nothing detects them.
+MORE = {"ne": ("Nepali", "नेपाली", "ne-IN"), "mai": ("Maithili", "मैथिली", "mai-IN"), "kok": ("Konkani", "कोंकणी", "kok-IN"), "doi": ("Dogri", "डोगरी", "doi-IN"),
+        "sa": ("Sanskrit", "संस्कृतम्", "sa-IN"), "ks": ("Kashmiri", "کٲشُر", "ks-IN"), "sd": ("Sindhi", "سنڌي", "sd-IN"), "brx": ("Bodo", "बड़ो", "brx-IN")}
+WRITE = {**LANGS, **MORE}
 HINGLISH = {"hai", "hain", "nahi", "nahin", "kya", "kaise", "kaisa", "kyu", "kyun", "aap", "aapka", "mujhe", "mera", "meri", "hum", "tum", "karo", "karna", "kar", "raha", "rahi",
             "tha", "thi", "bhai", "acha", "accha", "theek", "thik", "haan", "ji", "kal", "aaj", "abhi", "bata", "batao", "chahiye", "matlab", "yaar", "bahut", "bohot", "sab", "kuch",
             "kab", "kahan", "kaun", "wala", "wali", "lekin", "aur", "toh", "bhi", "mein", "se", "ko", "ke", "ki", "ka", "par", "liye", "dena", "lena", "paisa", "paise", "rupaye"}
@@ -34,6 +39,10 @@ WORD = re.compile(r"[a-z]+")
 def base(code: str | None) -> str:
     """'hi-Latn' → 'hi', 'ta-IN' → 'ta'; unknown → 'en'."""
     c = (code or "en").split("-")[0].lower(); return c if c in LANGS else "en"
+
+def wbase(code: str | None) -> str:
+    """Like base(), for written work: also the languages in MORE."""
+    c = (code or "en").split("-")[0].lower(); return c if c in WRITE else "en"
 
 def detect(text: str | None, fallback: str = "en") -> str:
     t = text or ""

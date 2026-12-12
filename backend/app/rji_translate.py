@@ -9,7 +9,7 @@ from . import models as M
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
-from .rji_lang import LANGS, base, label
+from .rji_lang import LANGS, WRITE, base, label, wbase
 from .security import current_user
 
 BASE["features"].setdefault("rjiTranslate", False); META["rjiTranslate"] = ("core", "vibeloop-rji", "low", ["rji"])
@@ -36,10 +36,10 @@ class XlateIn(BaseModel):
 
 @router.post("/rji/translate")
 def translate(b: XlateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); to = base(b.to)
-    if to not in LANGS: raise HTTPException(422, "Unknown target language")
-    src = f" from {LANGS[base(b.frm)][0]}" if b.frm else ""
-    system = (f"Translate the user's message{src} into {LANGS[to][0]} ({LANGS[to][1]}). "
+    _gate(db, u); to = wbase(b.to)
+    if to not in WRITE: raise HTTPException(422, "Unknown target language")
+    src = f" from {WRITE[wbase(b.frm)][0]}" if b.frm else ""
+    system = (f"Translate the user's message{src} into {WRITE[to][0]} ({WRITE[to][1]}). "
               "Reply with only the translation, no quotes, no notes. Keep names, numbers and @handles as they are.")
     return {**_run(db, u, system, b.text), "to": to, "toLabel": label(to)}
 
@@ -50,8 +50,8 @@ class TranslitIn(BaseModel):
 
 @router.post("/rji/transliterate")
 def transliterate(b: TranslitIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); to = base(b.to)
-    if to not in LANGS or to == "en": raise HTTPException(422, "Pick an Indian-script language")
-    system = (f"Rewrite the user's romanized text in the {LANGS[to][0]} script ({LANGS[to][1]}). Keep the same words and meaning — "
+    _gate(db, u); to = wbase(b.to)
+    if to not in WRITE or to == "en": raise HTTPException(422, "Pick an Indian-script language")
+    system = (f"Rewrite the user's romanized text in the {WRITE[to][0]} script ({WRITE[to][1]}). Keep the same words and meaning — "
               "do not translate, only change the script. Reply with only the rewritten text.")
     return {**_run(db, u, system, b.text), "to": to, "toLabel": label(to)}

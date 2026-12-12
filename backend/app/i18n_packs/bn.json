@@ -1127,6 +1127,11 @@
   "app.components.CreatorBridge.add": "@আইডি দিয়ে ক্রিয়েটর যোগ করুন (5 জন পর্যন্ত)",
   "app.components.CreatorBridge.ask": "তাঁদের জিজ্ঞেস করুন",
   "app.components.CreatorBridge.clear": "সবাইকে সরান",
-  "app.screens.Studio.preview": "প্রিভিউ"
+  "app.screens.Studio.preview": "প্রিভিউ",
+  "app.screens.RjiLeads.on": "নতুন লিডদের জন্য আমার প্রথম মেসেজ ড্রাফট করুন",
+  "app.screens.RjiLeads.note": "ড্রাফট আপনার RJI ইনবক্সে অপেক্ষায় থাকে। আপনি 'পাঠান' ট্যাপ না করলে কিছুই পাঠানো হয় না।",
+  "app.screens.RjiLeads.line": "যোগ করার জন্য একটি লাইন, যেমন: আমরা এক ঘণ্টার মধ্যে উত্তর দিই।",
+  "app.screens.RjiLeads.save": "আমার লাইন সেভ করুন",
+  "app.screens.RjiLeads.today": "ড্রাফট আজ"
  }
 }

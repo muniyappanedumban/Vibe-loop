@@ -345,6 +345,11 @@
   "app.screens.RjiCreate.kind_promo": "ପ୍ରୋମୋ",
   "app.screens.RjiCreate.kind_announcement": "ଘୋଷଣା",
   "app.screens.RjiStudio.clone_off": "ମୋ କ୍ଲୋନ୍ ଭଏସ୍ ବ୍ୟବହାର ବନ୍ଦ କରନ୍ତୁ",
-  "app.screens.RjiStudio.clone_on": "ମୋ କ୍ଲିପ୍‌ରେ ମୋ ନିଜ କ୍ଲୋନ୍ ଭଏସ୍ ବ୍ୟବହାର କରନ୍ତୁ"
+  "app.screens.RjiStudio.clone_on": "ମୋ କ୍ଲିପ୍‌ରେ ମୋ ନିଜ କ୍ଲୋନ୍ ଭଏସ୍ ବ୍ୟବହାର କରନ୍ତୁ",
+  "app.screens.RjiLeads.on": "ନୂଆ ଲିଡ୍ ପାଇଁ ମୋ ପ୍ରଥମ ମେସେଜ୍ ଡ୍ରାଫ୍ଟ କରନ୍ତୁ",
+  "app.screens.RjiLeads.note": "ଡ୍ରାଫ୍ଟ ଆପଣଙ୍କ RJI ଇନବକ୍ସରେ ଅପେକ୍ଷା କରେ। ଆପଣ 'ପଠାନ୍ତୁ' ଟ୍ୟାପ୍ ନ କଲା ଯାଏ କିଛି ପଠାଯାଏ ନାହିଁ।",
+  "app.screens.RjiLeads.line": "ଯୋଡ଼ିବା ପାଇଁ ଗୋଟିଏ ଲାଇନ୍, ଯେମିତି: ଆମେ ଘଣ୍ଟାକ ଭିତରେ ଉତ୍ତର ଦେଉ।",
+  "app.screens.RjiLeads.save": "ମୋ ଲାଇନ୍ ସେଭ୍ କରନ୍ତୁ",
+  "app.screens.RjiLeads.today": "ଡ୍ରାଫ୍ଟ ଆଜି"
  }
 }

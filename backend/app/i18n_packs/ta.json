@@ -1117,6 +1117,11 @@
   "app.components.CreatorBridge.add": "@ஐடி மூலம் கிரியேட்டர்களைச் சேர் (5 வரை)",
   "app.components.CreatorBridge.ask": "அவர்களிடம் கேள்",
   "app.components.CreatorBridge.clear": "எல்லோரையும் நீக்கு",
-  "app.screens.Studio.preview": "ப்ரிவியூ"
+  "app.screens.Studio.preview": "ப்ரிவியூ",
+  "app.screens.RjiLeads.on": "புதிய லீட்களுக்கு என் முதல் மெசேஜை டிராஃப்ட் செய்",
+  "app.screens.RjiLeads.note": "டிராஃப்ட்கள் உங்கள் RJI இன்பாக்ஸில் காத்திருக்கும். நீங்கள் 'அனுப்பு' தட்டும் வரை எதுவும் அனுப்பப்படாது.",
+  "app.screens.RjiLeads.line": "சேர்க்க ஒரு வரி, எ.கா.: ஒரு மணி நேரத்திற்குள் பதில் சொல்வோம்.",
+  "app.screens.RjiLeads.save": "என் வரியைச் சேவ் செய்",
+  "app.screens.RjiLeads.today": "டிராஃப்ட்கள் இன்று"
  }
 }

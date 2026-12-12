@@ -345,6 +345,11 @@
   "app.screens.RjiCreate.kind_promo": "ਪ੍ਰੋਮੋ",
   "app.screens.RjiCreate.kind_announcement": "ਅਨਾਊਂਸਮੈਂਟ",
   "app.screens.RjiStudio.clone_off": "ਮੇਰੀ ਕਲੋਨ ਕੀਤੀ ਆਵਾਜ਼ ਵਰਤਣੀ ਬੰਦ ਕਰੋ",
-  "app.screens.RjiStudio.clone_on": "ਮੇਰੀਆਂ ਕਲਿੱਪਾਂ ਵਿੱਚ ਮੇਰੀ ਆਪਣੀ ਕਲੋਨ ਕੀਤੀ ਆਵਾਜ਼ ਵਰਤੋ"
+  "app.screens.RjiStudio.clone_on": "ਮੇਰੀਆਂ ਕਲਿੱਪਾਂ ਵਿੱਚ ਮੇਰੀ ਆਪਣੀ ਕਲੋਨ ਕੀਤੀ ਆਵਾਜ਼ ਵਰਤੋ",
+  "app.screens.RjiLeads.on": "ਨਵੀਆਂ ਲੀਡਾਂ ਲਈ ਮੇਰਾ ਪਹਿਲਾ ਮੈਸੇਜ ਡ੍ਰਾਫਟ ਕਰੋ",
+  "app.screens.RjiLeads.note": "ਡ੍ਰਾਫਟ ਤੁਹਾਡੇ RJI ਇਨਬਾਕਸ ਵਿੱਚ ਉਡੀਕਦੇ ਹਨ। ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ 'ਭੇਜੋ' ਟੈਪ ਨਹੀਂ ਕਰਦੇ, ਕੁਝ ਨਹੀਂ ਭੇਜਿਆ ਜਾਂਦਾ।",
+  "app.screens.RjiLeads.line": "ਜੋੜਨ ਲਈ ਇੱਕ ਲਾਈਨ, ਜਿਵੇਂ: ਅਸੀਂ ਇੱਕ ਘੰਟੇ ਦੇ ਅੰਦਰ ਜਵਾਬ ਦਿੰਦੇ ਹਾਂ।",
+  "app.screens.RjiLeads.save": "ਮੇਰੀ ਲਾਈਨ ਸੇਵ ਕਰੋ",
+  "app.screens.RjiLeads.today": "ਡ੍ਰਾਫਟ ਅੱਜ"
  }
 }

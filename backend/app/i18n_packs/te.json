@@ -1117,6 +1117,11 @@
   "app.components.CreatorBridge.add": "@ఐడీతో క్రియేటర్లను జోడించండి (5 వరకు)",
   "app.components.CreatorBridge.ask": "వాళ్లను అడుగు",
   "app.components.CreatorBridge.clear": "అందరినీ తీసేయి",
-  "app.screens.Studio.preview": "ప్రివ్యూ"
+  "app.screens.Studio.preview": "ప్రివ్యూ",
+  "app.screens.RjiLeads.on": "కొత్త లీడ్‌లకు నా మొదటి మెసేజ్‌ను డ్రాఫ్ట్ చేయి",
+  "app.screens.RjiLeads.note": "డ్రాఫ్ట్‌లు మీ RJI ఇన్‌బాక్స్‌లో వేచి ఉంటాయి. మీరు 'పంపు' నొక్కే వరకు ఏదీ పంపబడదు.",
+  "app.screens.RjiLeads.line": "చేర్చడానికి ఒక లైన్, ఉదాహరణకు: మేము గంటలోపు రిప్లై ఇస్తాం.",
+  "app.screens.RjiLeads.save": "నా లైన్‌ను సేవ్ చేయి",
+  "app.screens.RjiLeads.today": "డ్రాఫ్ట్‌లు ఈరోజు"
  }
 }

@@ -1127,6 +1127,11 @@
   "app.components.CreatorBridge.add": "@આઈડીથી ક્રિએટર ઉમેરો (5 સુધી)",
   "app.components.CreatorBridge.ask": "તેમને પૂછો",
   "app.components.CreatorBridge.clear": "બધાને દૂર કરો",
-  "app.screens.Studio.preview": "પ્રીવ્યૂ"
+  "app.screens.Studio.preview": "પ્રીવ્યૂ",
+  "app.screens.RjiLeads.on": "નવી લીડ માટે મારો પહેલો મેસેજ ડ્રાફ્ટ કરો",
+  "app.screens.RjiLeads.note": "ડ્રાફ્ટ તમારા RJI ઇનબૉક્સમાં રાહ જુએ છે. તમે 'મોકલો' ટેપ ન કરો ત્યાં સુધી કંઈ મોકલાતું નથી.",
+  "app.screens.RjiLeads.line": "ઉમેરવા માટે એક લાઇન, જેમ કે: અમે એક કલાકમાં જવાબ આપીએ છીએ.",
+  "app.screens.RjiLeads.save": "મારી લાઇન સેવ કરો",
+  "app.screens.RjiLeads.today": "ડ્રાફ્ટ આજે"
  }
 }

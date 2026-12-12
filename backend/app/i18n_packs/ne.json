@@ -345,6 +345,11 @@
   "app.screens.RjiCreate.kind_promo": "प्रोमो",
   "app.screens.RjiCreate.kind_announcement": "घोषणा",
   "app.screens.RjiStudio.clone_off": "मेरो क्लोन गरिएको आवाज प्रयोग गर्न बन्द गर्नुहोस्",
-  "app.screens.RjiStudio.clone_on": "मेरा क्लिपमा मेरो आफ्नै क्लोन गरिएको आवाज प्रयोग गर्नुहोस्"
+  "app.screens.RjiStudio.clone_on": "मेरा क्लिपमा मेरो आफ्नै क्लोन गरिएको आवाज प्रयोग गर्नुहोस्",
+  "app.screens.RjiLeads.on": "नयाँ लिडका लागि मेरो पहिलो म्यासेज ड्राफ्ट गर्नुहोस्",
+  "app.screens.RjiLeads.note": "ड्राफ्ट तपाईंको RJI इनबक्समा पर्खिरहन्छन्। तपाईंले 'पठाउनुहोस्' ट्याप नगरेसम्म केही पठाइँदैन।",
+  "app.screens.RjiLeads.line": "थप्नका लागि एउटा लाइन, जस्तै: हामी एक घण्टाभित्र जवाफ दिन्छौं।",
+  "app.screens.RjiLeads.save": "मेरो लाइन सेभ गर्नुहोस्",
+  "app.screens.RjiLeads.today": "ड्राफ्ट आज"
  }
 }

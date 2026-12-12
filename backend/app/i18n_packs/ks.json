@@ -309,6 +309,11 @@
   "app.screens.RjiCreate.kind_promo": "پرومو",
   "app.screens.RjiCreate.kind_announcement": "اعلان",
   "app.screens.RjiStudio.clone_off": "میٲنؠ کلون کٔرِتھ آواز اِستِمال کَرُن بَنٛد کٔرِو",
-  "app.screens.RjiStudio.clone_on": "میٲنؠن کلِپَن مَنٛز کٔرِو میٲنؠ پَنٕنؠ کلون کٔرِتھ آواز اِستِمال"
+  "app.screens.RjiStudio.clone_on": "میٲنؠن کلِپَن مَنٛز کٔرِو میٲنؠ پَنٕنؠ کلون کٔرِتھ آواز اِستِمال",
+  "app.screens.RjiLeads.on": "نٔوؠن لیٖڈزَن خٲطرٕ میون گۄڈنیُک میسیج ڈرافٹ کٔرِو",
+  "app.screens.RjiLeads.note": "ڈرافٹ چھِ تُہٕنٛدِس RJI اِن باکسَس مَنٛز پرٛاران۔ یوٚت تام نہٕ تۄہؠ 'سوزِو' ٹیپ کٔرِو، کِہِنؠ چھُ نہٕ سوزنہٕ یِوان۔",
+  "app.screens.RjiLeads.line": "رَلاونہٕ خٲطرٕ اَکھ لٲن، مثلن: أسؠ چھِ اَکِس گَنٹَس مَنٛز جواب دِوان۔",
+  "app.screens.RjiLeads.save": "میٲنؠ لٲن محفوظ کٔرِو",
+  "app.screens.RjiLeads.today": "ڈرافٹ اَز"
  }
 }

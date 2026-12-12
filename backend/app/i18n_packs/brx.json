@@ -309,6 +309,11 @@
   "app.screens.RjiCreate.kind_promo": "प्रम'",
   "app.screens.RjiCreate.kind_announcement": "फोसावनाय",
   "app.screens.RjiStudio.clone_off": "आंनि क्लन खालामनाय गारां बाहायनायखौ थाद",
-  "app.screens.RjiStudio.clone_on": "आंनि क्लिपफोराव आंनि गावनि क्लन खालामनाय गारांखौ बाहाय"
+  "app.screens.RjiStudio.clone_on": "आंनि क्लिपफोराव आंनि गावनि क्लन खालामनाय गारांखौ बाहाय",
+  "app.screens.RjiLeads.on": "गोदान लिडफोरनि थाखाय आंनि गिबि खौरांखौ ड्राफ्ट खालाम",
+  "app.screens.RjiLeads.note": "ड्राफ्टफोरा नोंथांनि RJI इनबक्सआव नेना थायो। नोंथाङा 'दैथाय हर' टेप खालामा सिम जेबो दैथाय हरनाय जाया।",
+  "app.screens.RjiLeads.line": "दाजाबनो थाखाय मोनसे सारि, बिदिन्थि: जों मोनसे घन्टानि गेजेराव फिन होयो।",
+  "app.screens.RjiLeads.save": "आंनि सारिखौ थिना दोन",
+  "app.screens.RjiLeads.today": "ड्राफ्ट दिनै"
  }
 }

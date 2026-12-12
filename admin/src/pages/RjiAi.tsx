@@ -2,6 +2,7 @@
    feature × tier entitlements, plans and prices of the separate RJI AI subscription, one person's overrides, and the models. Every change is a
    server call that is audited; nothing here is decorative. Everything of RJI AI is OFF until the owner turns features.rji on. */
 import RjiOutreachCard from './RjiOutreachCard';
+import RjiLeadsCard from './RjiLeadsCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { KIT } from '../App';
@@ -272,6 +273,6 @@ export function RjiAi() {
         <td><Pill tone={f.status === 'ready' ? 'mint' : f.status === 'waiting_model' ? 'amber' : 'gray'}>{f.status === 'waiting_model' ? 'waiting for a model' : f.status}</Pill></td>
         <td><Toggle on={vision.features[key] === true} label={f.name} disabled={busy} onClick={() => saveVision({ features: { [key]: !(vision.features[key] === true) } })} /></td></tr>)}</tbody></table>
     </Card>}
-    {tab === 'Outreach' && <RjiOutreachCard />}
+    {tab === 'Outreach' && <><RjiOutreachCard /><RjiLeadsCard /></>}
   </>;
 }

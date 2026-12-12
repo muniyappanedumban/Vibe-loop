@@ -23,7 +23,7 @@ from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
 from .ratelimit import write_limit
-from .rji_lang import LANGS, base, detect
+from .rji_lang import LANGS, WRITE, base, detect, wbase
 from .security import audit, current_user
 
 BASE["features"].setdefault("rjiEditor", False); META["rjiEditor"] = ("core", "vibeloop-rji", "normal", ["rji"])
@@ -86,7 +86,7 @@ def edits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         c = cfg[cid]; ready, why = _ready(db, cid, u)
         out.append({"id": cid, "name": name, "how": how, "tool": tool, "where": where, "on": c["on"], "tier": c["tier"], "allowed": c["on"] and TIERS.index(c["tier"]) <= mine,
                     "ready": ready and c["on"], "why": why if not ready else ("" if c["on"] else "turned off by the admin")})
-    return {"tier": g["tier"], "items": out, "count": len(out), "languages": sorted(LANGS),
+    return {"tier": g["tier"], "items": out, "count": len(out), "languages": sorted(WRITE),
             "note": "Manual = you do it with the app's tools; AI-assisted = RJI proposes, you decide; AI-made = made by our own models on our server and labelled. Nothing here is a paid service. Another person's face is never used."}
 
 class PlanIn(BaseModel):
@@ -103,7 +103,7 @@ def _lines(script: str) -> list[str]:
     return [x.strip() for x in re.split(r"(?<=[.!?।|])\s+|\n+", script) if x.strip()][:200] or [script.strip()]
 
 def plan(db: Session, u: M.User, b: PlanIn, tier: str) -> dict:
-    lang = b.lang if (b.lang in LANGS or b.lang == "hi-Latn") else detect(b.script, "en"); lines = _lines(b.script)
+    lang = b.lang if (b.lang in WRITE or b.lang == "hi-Latn") else detect(b.script, "en"); lines = _lines(b.script)
     words = sum(len(l.split()) for l in lines); sec = b.durationSec
     at = 0.0; caps = []
     for i, l in enumerate(lines):
@@ -115,7 +115,7 @@ def plan(db: Session, u: M.User, b: PlanIn, tier: str) -> dict:
     if want_alt and want_alt != lang:
         from . import rji_models
         try:
-            r = rji_models.generate(db, u, tier, [{"from": "system", "text": f"Translate each numbered line into {'Hinglish (Hindi in Latin letters)' if want_alt == 'hi-Latn' else LANGS[base(want_alt)][0]}; keep the numbers; one line each; nothing else."},
+            r = rji_models.generate(db, u, tier, [{"from": "system", "text": f"Translate each numbered line into {'Hinglish (Hindi in Latin letters)' if want_alt == 'hi-Latn' else WRITE[wbase(want_alt)][0]}; keep the numbers; one line each; nothing else."},
                                               {"from": "user", "text": "\n".join(f"{i + 1}. {c['text']}" for i, c in enumerate(caps))}])
             if r:
                 got = {int(m.group(1)): m.group(2).strip() for m in re.finditer(r"^\s*(\d+)[.)]\s*(.+)$", r["text"], re.M)}

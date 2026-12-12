@@ -345,6 +345,11 @@
   "app.screens.RjiCreate.kind_promo": "प्रोमो",
   "app.screens.RjiCreate.kind_announcement": "घोषणा",
   "app.screens.RjiStudio.clone_off": "हमर क्लोन वॉइस इस्तेमाल बंद करू",
-  "app.screens.RjiStudio.clone_on": "हमर क्लिप मे हमर अपन क्लोन वॉइस इस्तेमाल करू"
+  "app.screens.RjiStudio.clone_on": "हमर क्लिप मे हमर अपन क्लोन वॉइस इस्तेमाल करू",
+  "app.screens.RjiLeads.on": "नव लीड लेल हमर पहिल मैसेज ड्राफ्ट करू",
+  "app.screens.RjiLeads.note": "ड्राफ्ट अहाँक RJI इनबॉक्स मे बाट तकैत अछि। जाबत अहाँ 'पठाउ' टैप नहि करब, किछु नहि पठाओल जाइत अछि।",
+  "app.screens.RjiLeads.line": "जोड़बाक लेल एकटा लाइन, जेना: हम सभ एक घंटाक भीतर जवाब दैत छी।",
+  "app.screens.RjiLeads.save": "हमर लाइन सेव करू",
+  "app.screens.RjiLeads.today": "ड्राफ्ट आइ"
  }
 }
