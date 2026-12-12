@@ -169,6 +169,7 @@ const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, F
 // (tabAlias lives in src/lib/tabs.ts so screens can use it too)
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
 const STACK: Record<string, React.ComponentType<any>> = {
+  HushFriendsPage: gate('Friends', Friends), HushVibesPage: gate('Vibes', Vibes),      // a Friends/Vibes link when they aren't bottom tabs (appLayoutV2): open the page, not Chats
   LearnRouteHome, LearnRouteList, LearnRouteDetail,      // R186 Learn Route (learnRoute + learnRouteMobile, OFF; the server decides)
   AdsMore: adsScreens.AdsMore, AdsCreatives: adsScreens.AdsCreatives, AdsReports: adsScreens.AdsReports, AdsLibrary: adsScreens.AdsLibrary, AdsAi: adsScreens.AdsAi, AdsLearn: adsScreens.AdsLearn, AdsNotifications: adsScreens.AdsNotifications,
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
@@ -292,7 +293,11 @@ export default function App() {
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
-    else if (Object.keys(CHAT_TABS).includes(target)) navRef.navigate('ChatMain', { screen: target });
+    else if (Object.keys(CHAT_TABS).includes(target)) {
+      const asPage: Record<string, string> = { Friends: 'HushFriendsPage', Vibes: 'HushVibesPage' };
+      if (asPage[target] && !navItems(useConfig.getState().cfg, 'chat').some(i => i.key === target)) navRef.navigate(asPage[target] as never);
+      else navRef.navigate('ChatMain', { screen: target });
+    }
     else { const params = webParams(target, k => q?.get(k) ?? null); if (params && Object.keys(STACK).includes(target)) navRef.navigate(target, params); }
   };
   return (
