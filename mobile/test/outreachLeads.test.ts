@@ -10,6 +10,8 @@ test('Ads Manager app Leads shows RJI Outreach leads, hidden when the server ref
   assert.match(s, /if \(!items\) return null/);
   for (const k of ['replied', 'waiting', 'stopped']) assert.match(s, new RegExp(`${k}:`));
   assert.match(src('../src/ads/readScreens.tsx'), /<OutreachLeads \/>/);
+  assert.match(src('../src/screens/Business.tsx'), /!noAccount\(l\.err\) \? <OutreachLeads \/>/);   // BusinessLeads, the screen the app opens
+  assert.doesNotMatch(s, /@\{l\.handle\}/);   // the server's handle already starts with @
 });
 test('Ads Manager website Leads page shows the same list, hidden on refusal', () => {
   const w = src('../../web/src/pages.tsx');
