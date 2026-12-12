@@ -28,7 +28,7 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"adworks.qrConnect", "experimentLog", "adworks.ctaByGoal", "adsPrepayFull", "invoicePdf",      # tab vibeloop4: QR scans and the staff experiment log ask with no person
+NOBODY = {"adworks.qrConnect", "experimentLog", "adworks.ctaByGoal", "adsPrepayFull", "invoicePdf", "invoiceRegister",      # tab vibeloop4: QR scans and the staff experiment log ask with no person
           
     "codeLogin", "publishRules", "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
     "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",

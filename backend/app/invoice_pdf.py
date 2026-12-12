@@ -26,7 +26,8 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
     if ready(): body.fontName = BASE; head.fontName = BASE
     P = lambda s: Paragraph(markup(str(s)), body)
     tax = d.get("tax") or {}; sup = tax.get("supplier") or seller
-    title = d["document"] + (" (TEST: not a real payment)" if d.get("testMode") else "")
+    dep = d.get("kind") == "ad_topup" and not tax       # money put into the ad wallet: held for the advertiser, not a sale (journal.on_ad_topup)
+    title = ("Wallet deposit receipt" if dep else d["document"]) + (" (TEST: not a real payment)" if d.get("testMode") else "")
     no = tax.get("number") or d["id"]
     top = Table([[P(f"<b>{sup.get('legalName') or ''}</b><br/>{sup.get('address') or ''}" + (f"<br/>GSTIN {sup['gstin']}" if sup.get("gstin") else "")),
                   P(f"No. {no}<br/>Date {_date(d.get('paidAt'))}" + (f"<br/>Place of supply {tax['placeOfSupply']}" if tax.get("placeOfSupply") else ""))]], colWidths=[300, 200])
@@ -40,7 +41,8 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
                                                                 ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
     buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{d['document']} {no}")
     doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}"), Spacer(1, 8), t, Spacer(1, 10),
-               P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to VibeLoop's server.")])
+               P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to VibeLoop's server.")]
+              + ([P("This is not an invoice: ad invoices are issued each month for what the ads actually spent.")] if dep else []))
     return buf.getvalue()
 
 

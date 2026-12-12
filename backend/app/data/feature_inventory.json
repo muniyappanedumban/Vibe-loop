@@ -916,6 +916,13 @@
   "place": "Trust",
   "status": "development"
  },
+ "invoiceRegister": {
+  "name": "Invoice register",
+  "purpose": "One list of every invoice and receipt for finance, with CSV export",
+  "category": "future",
+  "place": "Admin",
+  "status": "development"
+ },
  "invoicePdf": {
   "name": "Invoice PDF",
   "purpose": "Download a receipt or tax invoice as an A4 PDF",

@@ -24,7 +24,8 @@ from .security import audit
 BASE["features"].setdefault("experimentLog", False); META["experimentLog"] = ("core", "vibeloop4", "normal", [])
 router = APIRouter(tags=["experiments"])
 NS, MAX, NOTES = "expLog", 5000, 50
-READ, WRITE = perm("config.read"), perm("config")
+READ = perm("config.read")
+WRITE = perm("config")   # one per line: test_staff_access reads single-name perm() guards
 
 
 def _on(db: Session) -> None:

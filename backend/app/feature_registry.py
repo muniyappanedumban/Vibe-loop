@@ -221,6 +221,7 @@ META["learnRouteNotify"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      
 META["learnRouteAds"] = ("glow", "vibeloop4", "normal", ["learnRoute", "adsManager"])      # R186 Learn Route, OFF
 META.update({"partnerHubRoles": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R169 §9, OFF
 META["trustAutoDecide"] = ("core", "vibeloop4", "normal", ["trust"])      # owner 12 Dec, OFF
+META["invoiceRegister"] = ("money", "vibeloop4", "money", [])      # R193 register, OFF
 META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
 META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF
 META["adworks.ctaByGoal"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R191 buttons by goal, OFF
