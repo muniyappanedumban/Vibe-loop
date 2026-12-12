@@ -92,11 +92,12 @@ def _match(db: Session, nums: set[str]) -> list[str]:
     from .adult import is_known_adult
     from .contact_match import findable
     from .pii import phones_in
+    from .ads_auction import personalized
     rows = db.scalars(select(M.User).where(phones_in(db, nums), M.User.suspended == False)).all()  # noqa: E712
     out = []
     for u in rows:
         if not findable(db, u.id) or not is_known_adult(u): continue
-        if ((((u.settings or {}).get("social") or {}).get("adPrefs") or {}).get("personalized")) is False: continue   # turned off personalised ads
+        if not personalized(u, db): continue   # the person's own personalised-ads choice (ads_auction.personalized; vibeloop8 at the fold: the old settings.social path did not exist)
         out.append(u.id)
     return sorted(out)
 
