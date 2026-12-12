@@ -5,9 +5,18 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { GLOW_TABS, glowTabFor } from './glowTabs';
 import { pressTab } from './tabPress';
+import { SkylineTabBar } from './SkylineTabBar';
+import { useSkyline } from '../theme/skylineHooks';
+import type { IconName } from '../components/Icon';
+
+const SKY_ICON: Record<string, IconName> = { home: 'home', videos: 'play', create: 'plus', messages: 'chat', library: 'library' };
 
 export function GlowBar({ state, navigation }: { state: any; navigation: any }) {
   const current = glowTabFor(state?.routes?.[state?.index]?.name);
+  const sky = useSkyline('glow');
+  // R190 full rebuild: while Skyline is ON the five-tab layout draws the same floating bar as the classic one (icons, raised Create).
+  if (sky) return <SkylineTabBar sky={sky} items={GLOW_TABS.map(t => ({ key: t.key, name: t.route, label: t.label, icon: SKY_ICON[t.key], focused: t.key === current.key, centre: t.key === 'create',
+    onPress: () => pressTab(state, navigation, t.route, () => navigation.navigate(t.route)) }))} />;
   return (
     <View style={st.bar} accessibilityRole="tablist">
       {GLOW_TABS.map(t => {
