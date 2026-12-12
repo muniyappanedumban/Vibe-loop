@@ -19,10 +19,11 @@ import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKey
 import { Mo } from '../lib/motionKit';
 import { TrimBar } from '../components/TrimBar';
 import { Celebrate } from '../lib/motion';
-import { View, Text, Pressable, ScrollView, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Platform, useWindowDimensions, PanResponder } from 'react-native';
 let webAck = false;  // #368: the Glow + website notice is confirmed once per app session
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag, Segmented } from '../components/UI';
+import { nextMode, MODES } from '../lib/makeSwipe';
 import { Icon } from '../components/Icon';
 import { offeredFor } from '../lib/lensFx';
 import { readPreset, startSpeed, type Taken } from '../lib/editorPreset';
@@ -133,7 +134,13 @@ export function NewPost({ navigation, route }: any) {
   // Opening a saved draft: don't autosave over it until it has loaded (a failed load shows a retry instead of an empty composer).
   const [draftLoad, setDraftLoad] = useState<'idle' | 'loading' | 'failed'>(route?.params?.draftId ? 'loading' : 'idle');
   const savedOnce = React.useRef(false);   // the draft saves itself after every pause: the motion plays for the first time only
-  const narrow = useWindowDimensions().width < 400;   // R187: header actions icon-only on small phones
+  const swipeOn = useConfig(c => (c.cfg.features as any).makeSwipe === true);   // owner 13 Dec: swipe between Drop, Thought and Blink; quieter header (OFF = today)
+  const narrow = useWindowDimensions().width < 400 || swipeOn;   // R187: header actions icon-only on small phones (and always with the swipe layout)
+  const modeRef = React.useRef(mode); modeRef.current = mode;
+  const swipe = React.useMemo(() => PanResponder.create({   // a clear sideways swipe on the canvas moves to the next / previous kind; taps and vertical scrolls pass through
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+    onPanResponderRelease: (_, g) => { const n = nextMode(modeRef.current, g.dx); if (n !== modeRef.current) setMode(n); },
+  }), []);
   const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, draftLoad === 'idle' && !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show('This draft was edited on another device — showing the newer copy', 'err'); });
   if (draft.state === 'saved') savedOnce.current = true;
   // R187 section 17: a copy on the device (features.draftsRecovery), so a draft survives a close, a crash or a restart, offline too.
@@ -335,13 +342,13 @@ export function NewPost({ navigation, route }: any) {
   return (
     <FooterHost>
       <Screen bottom={200} noTop>
-        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={$t("app.screens.Studio.make", "Make")} sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : narrow ? undefined : 'Drop, thought or Blink'} right={<View style={{ flexDirection: 'row', gap: S.xs, alignItems: 'center' }}><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="back" disabled={!canUndo(lh)} onPress={() => setLh(lUndo)} /><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => setLh(lRedo)} />{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.save_draft", "Save draft")} icon="check" disabled={draft.state === 'saving'} onPress={() => void draft.saveNow()} /> : null}{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
+        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={$t("app.screens.Studio.make", "Make")} sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : narrow ? undefined : 'Drop, thought or Blink'} right={<View style={{ flexDirection: 'row', gap: S.xs, alignItems: 'center' }}>{swipeOn ? <Btn small iconOnly kind="ghost" title={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}<Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="back" disabled={!canUndo(lh)} onPress={() => setLh(lUndo)} /><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => setLh(lRedo)} />{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.save_draft", "Save draft")} icon="check" disabled={draft.state === 'saving'} onPress={() => void draft.saveNow()} /> : null}{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
         {oneTap && mode !== 'thought' ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{/* R171: one tap to the camera or the gallery (features.makeOneTap, OFF) */}
           <Btn title={$t("app.screens.Studio.camera", "Camera")} icon="camera" style={{ flex: 1 }} onPress={() => camOn ? navigation.navigate('MakeCamera') : pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
           <Btn title={$t("app.screens.Studio.gallery", "Gallery")} icon="image" kind="ghost" style={{ flex: 1 }} onPress={() => pickMany('gallery', { allow: 'all', max: mode === 'story' ? 10 : maxPhotos }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
         </View> : null}
-        <Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
-        <View style={{ height: 8 }} />
+        {swipeOn ? null : <><Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
+        <View style={{ height: 8 }} /></>}
         {offer ? <Card style={{ marginBottom: S.sm }}>
           <Text style={T.body}>{$t("app.r187.continue_draft", "Continue where you left off?")}</Text>
           <Text style={T.small}>{$t("app.r187.continue_draft_sub", "Your last unposted Drop or Blink was kept on this phone.")}</Text>
@@ -351,13 +358,13 @@ export function NewPost({ navigation, route }: any) {
           </View>
         </Card> : null}
         {draftLoad === 'failed' ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t("app.screens.Studio.couldn_t_open_your_draft_autosave_is_pau", "Couldn't open your draft. Autosave is paused so it isn't overwritten.")}</Text><Btn small kind="ghost" icon="redo" title={$t("app.screens.Studio.try_again", "Try again")} onPress={loadDraft} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></Card> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+        {swipeOn ? <Segmented options={MODES.map(m => ({ key: m, label: $t(`app.screens.Studio.${m === 'post' ? 'drop' : m === 'story' ? 'blink' : 'thought'}`, m === 'post' ? 'Drop' : m === 'story' ? 'Blink' : 'Thought') }))} value={mode as any} onChange={k => setMode(k as any)} /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
           <Chip label={$t("app.screens.Studio.drop", "Drop")} icon="image" active={mode === 'post'} onPress={() => setMode('post')} />
           <Chip label={$t("app.screens.Studio.thought", "Thought")} icon="text" active={mode === 'thought'} onPress={() => setMode('thought')} />
           <Chip label={$t("app.screens.Studio.blink", "Blink")} icon="clock" active={mode === 'story'} onPress={() => setMode('story')} />
-        </View>
+        </View>}
 
-        <View style={{ marginTop: S.lg }}>
+        <View style={{ marginTop: S.lg }} {...(swipeOn ? swipe.panHandlers : {})}>
           {mode === 'thought' ? (
             <View><Mo motionKey="glow.r72_create_make_aspect_ratio_morph" trigger={tAspect}><View style={[s.thought, { backgroundColor: bg }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}><Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View></Mo>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
@@ -466,7 +473,7 @@ export function NewPost({ navigation, route }: any) {
               {vEdit.captions.map((c, i) => <Row key={i} icon="text" title={c.text} sub={`${c.align} · ${c.style} · at ${c.at}s`} right={<Chip label={$t("app.screens.Studio.remove", "Remove")} onPress={() => setVEdit(v => ({ ...v, captions: v.captions.filter((_, j) => j !== i) }))} />} />)}
               <NotReady feature="Auto captions" why="After you post, open ••• → Edit post → Captions to generate them from the speech (when your server has it switched on) and fix any words." fallback="type captions above." />
             </Card>) : null}
-          <Text style={[T.tiny, { marginTop: S.lg, marginBottom: S.sm }]}>{$t("app.screens.Studio.vibe_lenses", "VIBE TINTS")}</Text>
+          <Text style={[T.tiny, { marginTop: S.lg, marginBottom: S.sm }]}>{swipeOn ? $t("app.screens.Studio.tints", "Tints") : $t("app.screens.Studio.vibe_lenses", "VIBE TINTS")}</Text>
           {local ? <MoodPick mood={mood} lens={lens} allowed={lenses.filter(l => offeredFor(l.key, local?.kind)).map(l => l.key)} onPick={k => { setLens(k); setPower(1); }} /> : null}
           {catRow && catalog ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.xs, paddingBottom: S.sm }}>
             <Chip label={$t("app.screens.Studio.filter_all", "All")} active={!fcat} onPress={() => setFcat(null)} />
