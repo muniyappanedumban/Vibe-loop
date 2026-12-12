@@ -205,4 +205,11 @@ export const MOTION_NO_SCREEN: string[] = [
   'ads.r72_ads_manager_web_campaigns_primary_ready',
   'ads.r72_ads_manager_web_chart_line_draw',
   'ads.r72_ads_manager_web_chart_tooltip_follow',
+  'glow.ad_card_cta',
+  'glow.ads_manager_kpis',
+  'glow.budget_slider',
+  'glow.campaign_live',
+  'glow.lead_arrives',
+  'glow.sponsored_label',
+  'glow.wallet_top_up',
 ];
