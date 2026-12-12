@@ -124,7 +124,8 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
-import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
+import { SECTIONS as NAV20, sectionOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, OFF by default)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
@@ -2856,7 +2857,7 @@ GUIDES.push(
     <>In Push Center enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
 /** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
-function SideNav({ pages, slug, badge, v2 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean }) {
+function SideNav({ pages, slug, badge, v2 = false, n20 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean; n20?: boolean }) {
   const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
   const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
   const ql = f.trim().toLowerCase();
@@ -2867,7 +2868,7 @@ function SideNav({ pages, slug, badge, v2 = false }: { pages: (readonly [string,
   return <nav>
     <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
     {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
-    {(v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (v2 ? v2GroupOf(k) : groupOf(k)) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
+    {(n20 ? [...NAV20, 'Other' as const] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? sectionOf(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
   </nav>;
 }
 
@@ -3137,6 +3138,7 @@ function Console() {
   // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
   const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
+  const n20 = layers.data?.layers.base?.features?.adminNav20 === true;
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
@@ -3147,7 +3149,7 @@ function Console() {
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-        <SideNav pages={pages} slug={slug} badge={badge} v2={v2} />
+        <SideNav pages={pages} slug={slug} badge={badge} v2={v2} n20={n20} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>

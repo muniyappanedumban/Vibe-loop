@@ -20,8 +20,39 @@ export function CompliancePage() {
     <Card title="Consent"><table className="tbl"><tbody>{Object.entries(d.consent.documents).map(([k, v]: any) => <tr key={k}><td>{k}</td><td>v{v.version}</td><td>{v.accepted} accepted</td></tr>)}</tbody></table></Card>
     <Card title="Money"><p>{d.money.lastRecon ? <>Last reconciliation: {d.money.lastRecon.errors ?? 0} errors · journal {d.money.lastRecon.journalBalanced ? 'balanced' : 'NOT balanced'}</> : 'No reconciliation run yet'} · GST {d.money.gstOn ? 'on' : 'off'}</p></Card>
     <Card title="Security"><p>{d.security.staffWith2fa}/{d.security.staff} staff with two-factor · staff MFA required {d.security.staffMfaRequired ? 'yes' : 'no'} · step-up {d.security.stepUp ? 'on' : 'off'}</p></Card>
+    <LegalRulesCard />
     <Card title="Legal pages"><table className="tbl"><tbody>{Object.entries(d.legal).filter(([k]) => k !== 'act').map(([k, v]: any) => <tr key={k}><td>{k}</td><td>{v.published ? <Pill tone="mint">published</Pill> : v.exists ? <Pill tone="amber">draft</Pill> : <Pill tone="red">missing</Pill>}</td></tr>)}</tbody></table><p className="note">{d.legal.act}</p></Card>
   </div>; }}</Gate>;
+}
+
+// Owner decision 39: the six legal rules and the legal approval register (server switch legalRules, OFF by default).
+function LegalRulesCard() {
+  const { Card, Gate, Pill } = KIT;
+  const r = useApi<{ on: boolean; rules: Record<string, boolean>; notes: Record<string, string> }>('/admin/legal/rules');
+  const reg = useApi<any[]>('/admin/legal/approvals');
+  const [msg, setMsg] = useState('');
+  const flip = async (k: string, v: boolean) => {
+    const reason = v ? '' : (await ask(`Why turn off "${k}"? (10+ characters)`)) ?? '';
+    if (!v && reason.trim().length < 10) return;
+    try { await api('/admin/legal/rules', { method: 'PUT', body: JSON.stringify({ rules: { [k]: v }, reason }) }); setMsg('Saved.'); r.reload?.(); }
+    catch (e: any) { setMsg(String(e?.message ?? e)); }
+  };
+  const add = async () => {
+    const item = await ask('Item (module or rule key)'); if (!item) return;
+    const counsel = await ask('Counsel name'); if (!counsel) return;
+    const decision = await ask('Decision: approved, rejected or pending'); if (!decision) return;
+    try { await api('/admin/legal/approvals', { method: 'POST', body: JSON.stringify({ item, counsel, decision: decision.trim().toLowerCase() }) }); setMsg('Added.'); reg.reload?.(); }
+    catch (e: any) { setMsg(String(e?.message ?? e)); }
+  };
+  return <Card title="Legal rules" extra={r.data && <Pill tone={r.data.on ? 'mint' : 'grey'}>{r.data.on ? 'switch on' : 'switch off (legalRules)'}</Pill>}>
+    <Gate rs={[r]}>{() => <table className="tbl"><tbody>{Object.entries(r.data!.rules).map(([k, v]) => <tr key={k}>
+      <td>{r.data!.notes[k]}</td>
+      <td style={{ textAlign: 'right' }}><label><input type="checkbox" checked={v} disabled={!r.data!.on} onChange={e => flip(k, e.target.checked)} aria-label={k} /> {v ? 'on' : 'off'}</label></td></tr>)}</tbody></table>}</Gate>
+    <h4>Legal approval register</h4>
+    <Gate rs={[reg]}>{() => reg.data!.length ? <table className="tbl"><thead><tr><th>Item</th><th>Decision</th><th>Counsel</th><th>When</th></tr></thead><tbody>
+      {reg.data!.map((e, i) => <tr key={i}><td>{e.item}</td><td>{e.decision}</td><td>{e.counsel}</td><td>{new Date(e.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table> : <p className="muted">No entries yet.</p>}</Gate>
+    <button disabled={!r.data?.on} onClick={add}>Add register entry</button>{msg && <p className="note">{msg}</p>}
+  </Card>;
 }
 
 export function PulsePage() {

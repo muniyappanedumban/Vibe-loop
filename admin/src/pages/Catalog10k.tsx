@@ -8,7 +8,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 
 type Sw = { global?: boolean; hush?: boolean; glow?: boolean };
-type Sec = { key: string; name: string; switch: Sw; itemsOff: { hush: number; glow: number } };
+type Sec = { key: string; name: string; switch: Sw; page?: string | null; itemsOff: { hush: number; glow: number } };
 type Mod = { key: string; name: string; switch: Sw; sections: Sec[]; itemsOff: { hush: number; glow: number } };
 type Item = { id: string; title: string; pattern: string; switch: Sw; on: { hush: boolean; glow: boolean } };
 const APPS = ['global', 'hush', 'glow'] as const;
@@ -47,7 +47,7 @@ export function Catalog10k() {
             <tr key={m.key}><td><button className="btn sm" onClick={() => setOpen(open === m.key ? null : m.key)}>{open === m.key ? '▾' : '▸'}</button> <b>{m.name}</b> <code className="small">{m.key}</code></td>
               <td>{m.itemsOff.hush} / {m.itemsOff.glow}</td><td>{toggles(m.key, m.switch)}</td></tr>,
             ...(open === m.key ? m.sections.map(s => (
-              <tr key={s.key}><td style={{ paddingLeft: 32 }}><a href="#" onClick={e => { e.preventDefault(); loadSec(s.key); }}>{s.name}</a> <code className="small">{s.key}</code></td>
+              <tr key={s.key}><td style={{ paddingLeft: 32 }}><a href="#" onClick={e => { e.preventDefault(); loadSec(s.key); }}>{s.name}</a> <code className="small">{s.key}</code>{s.page && <> · <a href={'#/' + s.page}>Open page</a></>}</td>
                 <td>{s.itemsOff.hush} / {s.itemsOff.glow}</td><td>{toggles(s.key, s.switch)}</td></tr>)) : [])])}
         </tbody></table>
       </Card>
