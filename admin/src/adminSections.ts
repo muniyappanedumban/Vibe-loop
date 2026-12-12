@@ -14,7 +14,7 @@ const S = (n: number) => SECTIONS[n - 1];
 const put = (n: number, keys: string) => Object.fromEntries(keys.split(' ').map(k => [k, S(n)]));
 
 export const SECTION_OF: Record<string, Section> = {
-  ...put(1, 'dashboard approvals settingsapprovals controltower statusnotices'),
+  ...put(1, 'dashboard search approvals settingsapprovals controltower statusnotices'),
   ...put(2, 'flags switches switchdesk schedules catalog10k features settingsregistry settingshealth systemcheck emergency explog earlyaccess'),
   ...put(3, 'userapp navigation blueprint appearance themes screens sections limits preview motion festivals discovery feedsearch chat channels moods matchvibes moments obart connect connections campus wordcards glowtools'),
   ...put(4, 'websites pages blog publicwebsite'),
@@ -31,7 +31,7 @@ export const SECTION_OF: Record<string, Section> = {
   ...put(15, 'moderation postdesk scan abuse safetyrules wordrules noticewords themesmod copyright rights uploadrights reviews hooddesk'),
   ...put(16, 'analytics bi pulse'),
   ...put(17, 'workdesk leads openwork ideas appfeedback speakup supportdesk'),
-  ...put(18, 'search'),
+  ...put(18, ''),
   ...put(19, 'helpcentre grievance legaldesk companylegal learn'),
 };
 

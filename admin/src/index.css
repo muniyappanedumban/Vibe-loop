@@ -522,7 +522,7 @@ nav em { background: var(--vivid); }
 .btn.prism { background: var(--prism); border-color: transparent; box-shadow: 0 6px 16px -8px rgba(27,42,122,.55); }
 .btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
 .pill { border-radius: 999px; }
-.pill.green, .pill.mint { background: var(--moneySoft); color: var(--money); }
+.pill.green, .pill.mint { background: #E3ECFF; color: #1F56D6; }   /* owner: no green; a good state is blue */
 .pill.violet { background: var(--accentSoft); color: var(--accentInk); }
 .tabs { background: #E8EAF1; border-radius: 999px; padding: 4px; } .tabs button { border-radius: 999px; }
 .tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(14,24,56,.08); }
@@ -595,4 +595,4 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .navsec { padding: 0; margin: 2px 0; }
 .navsec button { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; cursor: pointer; font: inherit; letter-spacing: 0; text-transform: none; font-size: 13.5px; font-weight: 700; color: inherit; }
 .navsec button:hover { background: rgba(47,107,255,.08); } .navsec button:focus-visible { outline: 2px solid #2F6BFF; outline-offset: 1px; }
-.navsec button[aria-expanded="true"] { color: #1F56D6; } .navsec em { font-style: normal; font-size: 11px; font-weight: 600; opacity: .6; font-variant-numeric: tabular-nums; }
+.navsec button[aria-expanded="true"] { color: #1F56D6; } nav .navsec em { margin-left: 0; background: none; color: inherit; padding: 0; font-style: normal; font-size: 11px; font-weight: 600; opacity: .6; font-variant-numeric: tabular-nums; }
