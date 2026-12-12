@@ -351,7 +351,7 @@ export function RjiSupport() {
   </Screen>{toast}</View>;
 }
 
-type StudioCap = { tier: string; clipsPerMonth: number; usedThisMonth: number; maxSec: number; renderer: string; voices: string[]; lipSync: boolean; voiceClone: boolean; hasVoiceSample: boolean; limits: string[] };
+type StudioCap = { tier: string; clipsPerMonth: number; usedThisMonth: number; maxSec: number; renderer: string; voices: string[]; lipSync: boolean; voiceClone: boolean; hasVoiceSample: boolean; cloneAllowed?: boolean; limits: string[] };
 type Clip = { id: string; status: string; at: number; lang: string; sec: number; out?: string | null; error?: string | null; label: string };
 export function RjiStudio() {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiStudio === true); const k = useSky(); const { toast, show } = useToast(); const navigation = useNavigation<any>();
@@ -380,6 +380,8 @@ export function RjiStudio() {
         <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{cap.voiceClone ? $t('app.screens.RjiStudio.cloneon', 'Voice clone is on.') : $t('app.screens.RjiStudio.cloneoff', 'Voice clone is not available yet (no engine installed). You may keep a 20–90 s sample of your own voice now; it is used only when the engine exists and you are asked again.')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind={recSample.on ? 'danger' : 'ghost'} title={recSample.on ? $t('app.screens.RjiStudio.stop', 'Stop') : cap.hasVoiceSample ? $t('app.screens.RjiStudio.rerecord', 'Record again') : $t('app.screens.RjiStudio.record', 'Record my sample')} disabled={busy} onPress={() => recSample.on ? recSample.stop() : recSample.start()} />
           {cap.hasVoiceSample ? <Btn small kind="ghost" title={$t('app.screens.RjiStudio.delsample', 'Delete sample')} disabled={busy} onPress={() => call('DELETE', '/rji/studio/voice-sample').then(load).catch(e => setErr(e?.message))} /> : null}</View>
+        {cap.voiceClone && cap.hasVoiceSample ? <Btn small kind="ghost" style={{ marginTop: 6 }} disabled={busy} title={cap.cloneAllowed ? $t('app.screens.RjiStudio.clone_off', 'Stop using my cloned voice') : $t('app.screens.RjiStudio.clone_on', 'Use my own cloned voice in my clips')}
+          onPress={() => call<{ note: string }>('POST', '/rji/studio/voice-sample/allow-clone', { allow: !cap.cloneAllowed, consentText: 'This is my own voice and I allow RJI AI to clone it for my clips.' }).then(r => { show(r.note); return load(); }).catch(e => setErr(e?.message ?? 'Not done'))} /> : null}
         <Text style={[T.tiny, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiStudio.consent', 'Say: “This is my own voice and I allow RJI AI to clone it for my clips.”')}</Text></Card>
       {(clips ?? []).map(c => <Card key={c.id}><Row title={`${c.status === 'done' ? 'Ready' : c.status === 'engine_waiting' ? 'Waiting for the server renderer' : c.status} · ${c.sec}s · ${c.lang}`} sub={`${c.label} · ${when(c.at)}${c.error ? ' · ' + c.error : ''}`} tint={c.status === 'done' ? k.accent : k.soft}
         right={<View style={{ flexDirection: 'row', gap: 6 }}>{c.out ? <Chip label={$t('app.screens.RjiStudio.post', 'Post')} color={k.accent} onPress={() => navigation.navigate('NewPost', { mediaUrl: c.out, aiMade: true })} /> : null}<Chip label={$t('app.screens.RjiStudio.delete', 'Delete')} color={k.accent} onPress={() => call('DELETE', `/rji/studio/jobs/${c.id}`).then(load).catch(e => setErr(e?.message))} /></View>} /></Card>)}

@@ -1098,6 +1098,8 @@
   "app.screens.RjiCreate.kind_script": "സ്ക്രിപ്റ്റ്",
   "app.screens.RjiCreate.kind_description": "വിവരണം",
   "app.screens.RjiCreate.kind_promo": "പ്രൊമോ",
-  "app.screens.RjiCreate.kind_announcement": "അറിയിപ്പ്"
+  "app.screens.RjiCreate.kind_announcement": "അറിയിപ്പ്",
+  "app.screens.RjiStudio.clone_off": "എന്റെ ക്ലോൺ ചെയ്ത ശബ്ദം ഉപയോഗിക്കുന്നത് നിർത്തുക",
+  "app.screens.RjiStudio.clone_on": "എന്റെ ക്ലിപ്പുകളിൽ എന്റെ സ്വന്തം ക്ലോൺ ശബ്ദം ഉപയോഗിക്കുക"
  }
 }

@@ -1088,6 +1088,8 @@
   "app.screens.RjiCreate.kind_script": "ஸ்கிரிப்ட்",
   "app.screens.RjiCreate.kind_description": "விளக்கம்",
   "app.screens.RjiCreate.kind_promo": "விளம்பரம்",
-  "app.screens.RjiCreate.kind_announcement": "அறிவிப்பு"
+  "app.screens.RjiCreate.kind_announcement": "அறிவிப்பு",
+  "app.screens.RjiStudio.clone_off": "என் குளோன் செய்த குரலைப் பயன்படுத்துவதை நிறுத்து",
+  "app.screens.RjiStudio.clone_on": "என் கிளிப்புகளில் என் சொந்த குளோன் குரலைப் பயன்படுத்து"
  }
 }

@@ -1098,6 +1098,8 @@
   "app.screens.RjiCreate.kind_script": "স্ক্রিপ্ট",
   "app.screens.RjiCreate.kind_description": "বিবরণ",
   "app.screens.RjiCreate.kind_promo": "প্রোমো",
-  "app.screens.RjiCreate.kind_announcement": "ঘোষণা"
+  "app.screens.RjiCreate.kind_announcement": "ঘোষণা",
+  "app.screens.RjiStudio.clone_off": "আমার ক্লোন করা কণ্ঠ ব্যবহার বন্ধ করুন",
+  "app.screens.RjiStudio.clone_on": "আমার ক্লিপে আমার নিজের ক্লোন করা কণ্ঠ ব্যবহার করুন"
  }
 }

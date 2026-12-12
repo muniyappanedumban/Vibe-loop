@@ -7652,5 +7652,7 @@
   "app.screens.RjiCreate.kind_script": "Script",
   "app.screens.RjiCreate.kind_description": "Description",
   "app.screens.RjiCreate.kind_promo": "Promo",
-  "app.screens.RjiCreate.kind_announcement": "Announcement"
+  "app.screens.RjiCreate.kind_announcement": "Announcement",
+  "app.screens.RjiStudio.clone_off": "Stop using my cloned voice",
+  "app.screens.RjiStudio.clone_on": "Use my own cloned voice in my clips"
 }

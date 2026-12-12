@@ -1098,6 +1098,8 @@
   "app.screens.RjiCreate.kind_script": "ಸ್ಕ್ರಿಪ್ಟ್",
   "app.screens.RjiCreate.kind_description": "ವಿವರಣೆ",
   "app.screens.RjiCreate.kind_promo": "ಪ್ರೋಮೋ",
-  "app.screens.RjiCreate.kind_announcement": "ಪ್ರಕಟಣೆ"
+  "app.screens.RjiCreate.kind_announcement": "ಪ್ರಕಟಣೆ",
+  "app.screens.RjiStudio.clone_off": "ನನ್ನ ಕ್ಲೋನ್ ಮಾಡಿದ ಧ್ವನಿ ಬಳಸುವುದನ್ನು ನಿಲ್ಲಿಸಿ",
+  "app.screens.RjiStudio.clone_on": "ನನ್ನ ಕ್ಲಿಪ್‌ಗಳಲ್ಲಿ ನನ್ನ ಸ್ವಂತ ಕ್ಲೋನ್ ಧ್ವನಿ ಬಳಸಿ"
  }
 }

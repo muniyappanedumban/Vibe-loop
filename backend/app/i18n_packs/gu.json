@@ -1098,6 +1098,8 @@
   "app.screens.RjiCreate.kind_script": "સ્ક્રિપ્ટ",
   "app.screens.RjiCreate.kind_description": "વર્ણન",
   "app.screens.RjiCreate.kind_promo": "પ્રોમો",
-  "app.screens.RjiCreate.kind_announcement": "જાહેરાત"
+  "app.screens.RjiCreate.kind_announcement": "જાહેરાત",
+  "app.screens.RjiStudio.clone_off": "મારો ક્લોન કરેલો અવાજ વાપરવાનું બંધ કરો",
+  "app.screens.RjiStudio.clone_on": "મારી ક્લિપમાં મારો પોતાનો ક્લોન કરેલો અવાજ વાપરો"
  }
 }
