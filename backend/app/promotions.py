@@ -397,6 +397,8 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         if teen and not seg.get("includeTeens", True): continue
         if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
         if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin, district_of(u)): continue
+        from . import rji_match
+        if not rji_match.audience_ok(db, p, u): continue      # R192: a matched audience (hashed phone numbers, floored) only narrows reach
         if counts.get(p.id, 0) >= p.per_user_daily: continue
         if not p.skippable:
             if not s["nonSkippable"] or p.max_sec > s["maxNonSkipSec"]: continue
