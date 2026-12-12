@@ -9,6 +9,7 @@ import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
 import { OutreachLeads } from './outreachLeads';
+import { LeadChatBtn } from './leadChat';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
@@ -168,6 +169,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
         {STAGES.filter(st => st !== stageOf({ stage: stages[l.id] ?? l.stage })).map(st => <Btn key={st} small kind="ghost" title={STAGE_LABEL[st]} onPress={() => setAsk({ id: l.id, stage: st })} />)}
       </View>) : null}
       {err?.id === l.id ? <Text style={T.small} accessibilityLiveRegion="polite">{err.text}</Text> : null}
+      <LeadChatBtn lid={l.id} />
     </Card>)}
   </Screen>;
 }
