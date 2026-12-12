@@ -50,7 +50,7 @@ export function RjiAi() {
     if (t === 'Models' && !models) run(async () => { setModels(await api<Models>('/admin/rji/models')); setHealth(await api<Health>('/admin/rji/models/health')); }); };
   const setEntValue = (fid: string, tier: string, raw: string) => run(async () => {
     const v: string | number = /^\d+$/.test(raw) ? Number(raw) : raw;
-    setEnt(await api<Ent>('/admin/rji/entitlements', { method: 'PUT', body: { [fid]: { [tier]: v } } }).then(values => ({ ...ent!, values })));
+    setEnt(await api<Ent['values']>('/admin/rji/entitlements', { method: 'PUT', body: { [fid]: { [tier]: v } } }).then(values => ({ ...ent!, values })));
   });
   const savePlan = (tier: string, patch: Record<string, unknown>) => run(async () => setPlans(await api<Plans>('/admin/rji/plans', { method: 'PUT', body: { [tier]: patch } })));
   const findPerson = () => run(async () => setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(uid.trim())}`)));
@@ -95,7 +95,7 @@ export function RjiAi() {
           <td><input className="narrow" aria-label={`${t} trial days`} defaultValue={p.trialDays} disabled={busy || t === 'free'} onBlur={e => Number(e.target.value) !== p.trialDays && savePlan(t, { trialDays: Number(e.target.value) })} /></td>
           <td>{t === 'free' ? <Pill tone="mint">always</Pill> : <Toggle on={p.on} label={`${t} on`} disabled={busy} onClick={() => savePlan(t, { on: !p.on })} />}</td></tr>)}
       </tbody></table>
-      <p className="small">Bundle a tier into a VibeLoop plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([t, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
+      <p className="small">Bundle a tier into a VibeLoop plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
     </Card>}
     {tab === 'Person' && <Card title="One person">
       <div className="row"><input aria-label="user id" placeholder="user id (usr_…)" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn" disabled={busy || !uid.trim()} onClick={findPerson}>Open</button></div>
@@ -149,7 +149,7 @@ export function RjiAi() {
       </tbody></table>
       {shieldOv && <>
         <h4>Last {shieldOv.days} days, counts only</h4>
-        <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}><Kpi label="Flags" value={shieldOv.flags} />{Object.entries(shieldOv.byLevel).map(([l, n]) => <Kpi key={l} label={l} value={n} />)}</div>
+        <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}><Kpi label="Flags" value={String(shieldOv.flags)} />{Object.entries(shieldOv.byLevel).map(([l, n]) => <Kpi key={l} label={l} value={String(n)} />)}</div>
         <table className="tbl"><thead><tr><th>Category</th><th>Flags</th></tr></thead><tbody>{Object.entries(shieldOv.byCategory).map(([c, n]) => <tr key={c}><td>{c}</td><td>{n}</td></tr>)}</tbody></table>
         <table className="tbl"><thead><tr><th>Sender's State (profile)</th><th>Flags</th></tr></thead><tbody>{Object.entries(shieldOv.byState).map(([st, n]) => <tr key={st}><td>{st}</td><td>{n}</td></tr>)}</tbody></table>
         <p className="muted">{shieldOv.note}</p></>}
