@@ -256,7 +256,7 @@ export function CreateTown({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.People.start_a_hood", "Start a Hood")} sub={$t("app.chat.screens.People.your_community_your_rules", "Your community, your rules")} />
       <CInput label={$t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} placeholder={$t("app.chat.screens.People.coimbatore_creators", "Coimbatore Creators")} />
-      <CInput label={$t("app.chat.screens.People.about", "About")} value={about} onChangeText={setAbout} placeholder={$t("app.chat.screens.People.what_s_this_town_for", "What's this Town for?")} multiline />
+      <CInput label={$t("app.chat.screens.People.about", "About")} value={about} onChangeText={setAbout} placeholder={$t("app.chat.screens.People.what_s_this_town_for", "What's this Hood for?")} multiline />
       <CCard><CRow icon={open ? 'globe' : 'lock'} title={open ? 'Open Hood' : 'Secret Hood'} sub={open ? 'Anyone can find & join' : 'Join only with an invite code'} right={<CToggle value={open} onChange={setOpen} label={$t("app.chat.screens.People.open_town", "Open town")} />} /></CCard>
       <CBtn title={$t("app.chat.screens.People.start_hood", "Start Hood")} icon="towns" style={{ marginTop: S.lg }} onPress={() => { if (name.trim().length < 3) return show('Name needs 3+ characters', true); chat.createTown(name.trim(), open, about.trim()).then(t => navigation.replace('TownRoom', { id: t.id })).catch(e => show(e.message, true)); }} />
     </CScreen>{toast}</View>

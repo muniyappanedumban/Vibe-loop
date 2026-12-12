@@ -193,7 +193,7 @@ export function CToggle({ value, onChange, label }: { value: boolean; onChange: 
   // R190 full rebuild (Hush): the kit's switch: accent track when on, a soft track when off, round thumb.
   if (sky) return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} hitSlop={8} style={{ width: 48, height: 28, borderRadius: sky.radius.pill, padding: sky.space.xxs, backgroundColor: value ? sky.c.accent : sky.c.line }}>
-      <Ev motionKey="hush.r72_hush_settings_toggle_thumb_soft" kind="slide" trigger={value}><View style={{ width: 22, height: 22, borderRadius: sky.radius.pill, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} /></Ev>
+      <Ev motionKey="hush.r72_hush_settings_toggle_thumb_soft" kind="slide" trigger={value}><View style={{ width: 22, height: 22, borderRadius: sky.radius.pill, backgroundColor: value && sky.mode !== 'light' ? sky.c.onAccent : '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} /></Ev>
     </Pressable>
   );
   return (
