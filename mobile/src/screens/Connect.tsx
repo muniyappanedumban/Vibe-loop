@@ -8,6 +8,7 @@ import { normSearch, isSaved } from '../lib/savedSearches';
 import { Fx, useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
 import { Tip } from '../components/Tip';
+import { SponsoredCard } from '../components/Sponsored';   // R191: search ad slot (served only when the admin adds "search" to ad placements)
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Rise, Shake, Mo } from '../lib/motionKit';
@@ -123,6 +124,7 @@ export function Search({ navigation, route }: any) {
       {!v3 && showSec('tags') && v2?.tags?.length ? <Section title={$t("app.screens.Connect.hashtags", "Hashtags")}>{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(); }} />)}</Section> : null}
       {!v3 && showSec('hoods') && v2?.hoods?.length ? <Section title={$t("app.screens.Connect.hoods", "Hoods")}>{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open Hood' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
       {!v3 && showSec('loops') && v2?.loops?.length ? <Section title={$t("app.screens.Connect.loops", "Loops")}>{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
+      {k && (v3?.results?.length || r?.creators.length || r?.posts.length) ? <SponsoredCard place="search" /> : null}
       {!v3?.results?.length && showSec('people') && r?.creators.length ? <Section title={$t("app.screens.Connect.creators", "Creators")}>{r.creators.map(c => <Row key={c.id} title={c.name} sub={`${c.handle} · ${c.city} · ${compact(c.followers)} followers`} onPress={() => navigation.navigate('CreatorProfile', { id: c.id })} right={<Chip label={followLabel(st, c.id)} active={followLabel(st, c.id) === 'Follow'} onPress={() => st.follow(c.id)} />} />)}</Section> : null}
       {!v3?.results?.length && showSec('posts') && r?.posts.length ? <Section title={$t("app.screens.Connect.posts", "Posts")}>{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by, (p as any).authors).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
       {k ? <Row icon="users" title={`Find Hoods matching “${q}”`} sub={$t("app.screens.Connect.communities_live_in_hush_hoods", "Communities live in Hush → Hoods")} onPress={() => navigation.navigate('ChatMain', { screen: tabAlias('Towns') })} /> : null}

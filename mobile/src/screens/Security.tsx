@@ -39,9 +39,12 @@ export function SecurityCenter({ navigation }: any) {
   const moTick = useMotion('both.r132_settings_security_tick'); const moEnter = useMotion('both.r132_screen_login_security_enter');   // R132 (OFF until the admin)
   const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true); const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   const pinOn = useConfig(s => (s.cfg.features as any).duressPin === true), hasPin = useAppPin(s => !!s.pins); const shared = usePhoneAccounts();
+  const rootOn = useConfig(s => (s.cfg.features as any).rootedWarning === true); const [rooted, setRooted] = React.useState<boolean | null>(null);      // L1528
+  React.useEffect(() => { if (rootOn) require('../lib/rootCheck').rootedNow().then(setRooted).catch(() => setRooted(null)); }, [rootOn]);
   return (
     <Screen>
       <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Security.login_security", "Login & security")} sub={$t("app.screens.Security.keep_your_id_yours", "Keep your @ID yours")} /></Fx>
+      {rootOn && rooted ? <Card style={{ marginBottom: 12 }}><Row icon="shield" title={$t("app.screens.Security.rooted_title", "This phone looks rooted or jailbroken")} sub={$t("app.screens.Security.rooted_sub", "Apps on it can read more than usual. Keep two-factor sign-in on and avoid unknown apps.")} /></Card> : null}
       <Card>
         {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
           right={mfa ? <Fx on={moTick} kind="pop" changesOnly trigger={mfa.enabled}><Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? noGreen('#0D795C') : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /></Fx> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}

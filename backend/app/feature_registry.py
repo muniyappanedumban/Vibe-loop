@@ -225,6 +225,16 @@ META["learnRouteGlow"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # 
 META["learnRouteNotify"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteAds"] = ("glow", "vibeloop4", "normal", ["learnRoute", "adsManager"])      # R186 Learn Route, OFF
 META.update({"partnerHubRoles": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R169 §9, OFF
+META["trustAutoDecide"] = ("core", "vibeloop4", "normal", ["trust"])      # owner 12 Dec, OFF
+META["invoiceRegister"] = ("money", "vibeloop4", "money", [])      # R193 register, OFF
+META["invoiceNotice"] = ("money", "vibeloop4", "money", [])      # R193 receipt notice, OFF
+META["shopShipping"] = ("money", "vibeloop4", "normal", ["bizCatalog"])      # owner decision 5, OFF
+META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
+META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
+META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
+META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF
+META["adworks.ctaByGoal"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R191 buttons by goal, OFF
+META["rootedWarning"] = ("core", "vibeloop4", "normal", [])      # L1528 rooted-phone warning, OFF
 META["adsManagerApp"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R180 Ads Manager section in the app, OFF
 # vibeloop7's switch audit: Ads keys that had no META. Owner and module only; no dependencies are added, so nothing changes what is on or off
 # (adworks.ai and adworks.learn are R112_ON and must not start following adsManager).

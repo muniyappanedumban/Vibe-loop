@@ -1,0 +1,95 @@
+"""R193 part 1: an A4 PDF of one of the person's own receipts or tax invoices (features.invoicePdf, OFF).
+
+Made on the server from the saved record (routes_my_orders._doc: the order, its tax snapshot and its series number), never from values the
+app sends. The document title is whatever the record already is: "Tax invoice" only with a number from the owner's GST series, otherwise
+"Receipt with tax details" or "Receipt". Business details come from the admin's GST settings; nothing is filled in when they are blank."""
+import io
+from zoneinfo import ZoneInfo
+
+
+def _rs(paise) -> str:
+    return "Rs " + f"{(int(paise or 0)) / 100:,.2f}"
+
+
+def _date(ms) -> str:
+    from datetime import datetime
+    return datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y") if ms else ""
+
+
+def render(d: dict, seller: dict, buyer: str) -> bytes:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    P = lambda s: Paragraph(markup(str(s)), body)
+    tax = d.get("tax") or {}; sup = tax.get("supplier") or seller
+    dep = d.get("kind") == "ad_topup" and not tax       # money put into the ad wallet: held for the advertiser, not a sale (journal.on_ad_topup)
+    title = ("Wallet deposit receipt" if dep else d["document"]) + (" (TEST: not a real payment)" if d.get("testMode") else "")
+    no = tax.get("number") or d["id"]
+    top = Table([[P(f"<b>{sup.get('legalName') or ''}</b><br/>{sup.get('address') or ''}" + (f"<br/>GSTIN {sup['gstin']}" if sup.get("gstin") else "")),
+                  P(f"No. {no}<br/>Date {_date(d.get('paidAt'))}" + (f"<br/>Place of supply {tax['placeOfSupply']}" if tax.get("placeOfSupply") else ""))]], colWidths=[300, 200])
+    sac = d.get("sac")
+    rows = [["Item", "Amount"], [P((d.get("label") or d.get("kind")) + (f" (SAC {sac})" if sac else "")), _rs(d["amount"])]]
+    if tax:
+        rows += [["Taxable value", _rs(tax["taxable"])]]
+        rows += [[f"IGST {tax['rateBps'] / 100:g}%", _rs(tax["igst"])]] if tax.get("igst") else [[f"CGST {tax['rateBps'] / 200:g}%", _rs(tax["cgst"])], [f"SGST {tax['rateBps'] / 200:g}%", _rs(tax["sgst"])]]
+    rows += [["Total paid", _rs(d["amount"])]]
+    for c in d.get("creditNotes") or []: rows += [[P(f"Credit note {c.get('number') or c['ref']}"), "-" + _rs(c["amount"])]]
+    t = Table(rows, colWidths=[350, 150]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")),
+                                                                ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{d['document']} {no}")
+    doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}"), Spacer(1, 8), t, Spacer(1, 10),
+               P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to VibeLoop's server.")]
+              + ([P("This is not an invoice: ad invoices are issued each month for what the ads actually spent.")] if dep else []))
+    return buf.getvalue()
+
+
+def render_ad(d: dict) -> bytes:
+    """An advertiser's monthly ad invoice (routes_ad_billing.inv_json full=True): seller and buyer as recorded when it was made."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    P = lambda s: Paragraph(markup(str(s)), body)
+    se, bu = d.get("seller") or {}, d.get("buyer") or {}
+    title = "Tax invoice" if d.get("taxInvoice") else "Invoice"
+    top = Table([[P(f"<b>{se.get('legalName') or ''}</b><br/>{se.get('address') or ''}" + (f"<br/>GSTIN {se['gstin']}" if se.get("gstin") else "")),
+                  P(f"No. {d.get('number') or d['id']}<br/>Date {_date(d.get('at'))}<br/>Period {d.get('month') or ''}" + (f"<br/>Place of supply {d['placeOfSupply']}" if d.get("placeOfSupply") else ""))]], colWidths=[300, 200])
+    rows = [["Description", "SAC", "Taxable"]] + [[P(x["description"]), d.get("sac") or "", _rs(x["taxable"])] for x in d.get("lines") or []]
+    if d.get("igst"): rows += [["IGST", "", _rs(d["igst"])]]
+    elif d.get("cgst") or d.get("sgst"): rows += [["CGST", "", _rs(d["cgst"])], ["SGST", "", _rs(d["sgst"])]]
+    if d.get("promoDiscount"): rows += [["Paid by promo credit (not billed)", "", "-" + _rs(d["promoDiscount"])]]
+    rows += [["Total", "", _rs(d["gross"])]]
+    t = Table(rows, colWidths=[300, 70, 130]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (2, 0), (2, -1), "RIGHT")]))
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{title} {d.get('number') or d['id']}")
+    doc.build([Paragraph(title, head), top, Spacer(1, 10), P(f"Billed to: {bu.get('name') or ''}" + (f", GSTIN {bu['gstin']}" if bu.get("gstin") else "") + (f"<br/>{bu['address']}" if bu.get("address") else "")),
+               Spacer(1, 8), t])
+    return buf.getvalue()
+
+
+def render_refund(r: dict, seller: dict, buyer: str) -> bytes:
+    """R193: a processed refund. 'Credit note' only when the GST series gave it a number; otherwise a refund receipt."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    P = lambda s: Paragraph(markup(str(s)), body)
+    title = "Credit note" if r.get("number") else "Refund receipt"
+    top = Table([[P(f"<b>{seller.get('legalName') or ''}</b><br/>{seller.get('address') or ''}" + (f"<br/>GSTIN {seller['gstin']}" if seller.get("gstin") else "")),
+                  P(f"No. {r.get('number') or r['id']}<br/>Date {_date(r.get('processedAt'))}<br/>Against receipt {r.get('invoiceNo') or r['orderId']}")]], colWidths=[300, 200])
+    rows = [["Description", "Amount"], [P(r.get("reason") or "Refund"), _rs(r["amount"])]]
+    if r.get("providerRef"): rows.append([P(f"Refund reference {r['providerRef']}"), ""])
+    t = Table(rows, colWidths=[370, 130]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{title} {r.get('number') or r['id']}")
+    doc.build([Paragraph(title, head), top, Spacer(1, 10), P(f"Refunded to: {buyer}"), Spacer(1, 8), t,
+               Spacer(1, 8), P("The amount is returned to where you paid from.")])
+    return buf.getvalue()

@@ -186,6 +186,16 @@ def my_invoice(iid: str, u: M.User = Depends(current_user), db: Session = Depend
     from . import money_pauses; money_pauses.check(db, "receipts")
     return inv_json(i, db, full=True)
 
+@router.get("/business/invoices/{iid}/pdf")
+def my_invoice_pdf(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R193: the advertiser's own ad invoice as an A4 PDF (features.invoicePdf, OFF: 404)."""
+    from .realtime import feature
+    if feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
+    d = my_invoice(iid, u, db)
+    from fastapi.responses import Response as R
+    from . import invoice_pdf
+    return R(invoice_pdf.render_ad(d), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d.get("number") or d["id"]}.pdf"'.replace("/", "-"), "Cache-Control": "private, no-store"})
+
 
 # ---------------- finance ----------------
 class CreditIn(BaseModel):

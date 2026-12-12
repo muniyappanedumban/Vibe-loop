@@ -617,6 +617,16 @@ learnRouteGlow|Learn Route in Glow|Learn Route integration in Glow
 learnRouteNotify|Learn Route notifications|Learning notifications
 learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
+trustAutoDecide|Automatic proof check|A genuine proof is accepted by itself; a wrong number is asked again
+invoiceRegister|Invoice register|One list of every invoice and receipt for finance, with CSV export
+invoiceNotice|Receipt notice|An in-app notice when a payment's receipt is ready
+shopShipping|Shop delivery|Physical goods from a chat order: address, shipped with tracking, received; shop needs a verified PAN/GSTIN
+earlyAccess|Creator early access|Fans pay the admin-set price to see a creator's Drop before everyone else
+taxRules|Tax rules|TDS/TCS rates, SAC per category and promo credit booking, set by finance
+invoicePdf|Invoice PDF|Download a receipt or tax invoice as an A4 PDF
+adsPrepayFull|Pay before the ad starts|A campaign starts only when the ad wallet covers its whole budget
+adworks.ctaByGoal|Buttons by goal|An ad's button must fit its campaign goal
+rootedWarning|Rooted phone warning|A warning in Login & security when the phone looks rooted or jailbroken
 adworks.qrConnect|Campaign QR codes|A QR code for an approved ad that opens its own website, app, group or lead form
 experimentLog|Experiment log|A permanent staff record of experiments and what was learnt
 adsManagerApp|Ads Manager in the app|The Ads Manager section inside the main app, for advertisers (R180)

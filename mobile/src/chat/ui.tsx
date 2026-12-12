@@ -4,6 +4,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import { glassCard } from '../theme/skylineGlass';
 import { SkyGlassGround } from '../components/SkyGlassGround';
 import { skyHue } from '../theme/skylineTheme';
+import { GlassBlur } from '../theme/GlassBlur';
 import { inkOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
 import { t as $t, useConfig } from '../lib/config';
@@ -124,6 +125,9 @@ export function CCard({ children, style, onPress, onLongPress, hint, holds, dim 
   const sky = useSkyline('hush'); const glass = sky?.glass ? glassCard(sky.glass) : null;
   const shape = sky ? { backgroundColor: sky.c.surface, borderColor: sky.c.line, borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild (Hush): the kit's card      // R190 glass: frosted panel (blur on web; native waits for a blur package)
   return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, shape, glass, lone && s.lone, style]}>{children}</PressScale> : <View style={[s.card, shape, glass, lone && s.lone, style]}>{children}</View>;
+  const sky = useSkyline('hush'); const glass = sky?.glass ? glassCard(sky.glass) : null;      // R190 glass: frosted panel (CSS blur on web, BlurView on phones)
+  const body = sky?.glass ? <><GlassBlur blur={sky.glass.blur} />{children}</> : children;
+  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, glass, lone && s.lone, style]}>{body}</PressScale> : <View style={[s.card, glass, lone && s.lone, style]}>{body}</View>;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
   const sky = useSkyline('hush');

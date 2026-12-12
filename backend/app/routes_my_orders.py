@@ -20,7 +20,7 @@ from .security import current_user
 router = APIRouter()
 
 LABEL = {"shop": "Shop order", "subscription": "Backstage Pass", "membership": "Membership", "product": "Kiosk purchase", "tip": "Props (tip)", "gift": "Gift",
-         "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "service": "VibeLoop services", "ticket": "Live ticket"}
+         "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "service": "VibeLoop services", "ticket": "Live ticket", "early": "Early access"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
 RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "Money", "ticket": "Live"}
 STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
@@ -154,3 +154,36 @@ def my_invoice(oid: str, u: M.User = Depends(current_user), db: Session = Depend
     if not o or o.user_id != u.id or o.status not in ("paid", "refunded") or not o.paid_at: raise HTTPException(404, "Receipt not found")
     from . import money_pauses; money_pauses.check(db, "receipts")
     return _doc(db, o, True)
+
+
+@router.get("/me/invoices/{oid}/pdf")
+def my_invoice_pdf(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R193: the same receipt as an A4 PDF (features.invoicePdf, OFF: 404). Only the payer's own paid or refunded orders."""
+    from .realtime import feature
+    if feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
+    d = my_invoice(oid, u, db)
+    from fastapi.responses import Response
+    from .gst import settings
+    from . import invoice_pdf
+    from .tax_rules import sac_for
+    d = {**d, "sac": sac_for(db, d.get("kind") or "")}                   # owner decision 2: only the SAC finance set, never a guess
+    pdf = invoice_pdf.render(d, settings(db), u.name or u.handle)
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d["id"]}.pdf"', "Cache-Control": "private, no-store"})
+
+
+@router.get("/me/refunds/{rid}/pdf")
+def my_refund_pdf(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R193: refund receipt / credit note PDF (features.invoicePdf). Only processed refunds of the payer's own orders."""
+    from .realtime import feature
+    if feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
+    from .models_recon import Refund
+    r = db.get(Refund, rid); o = db.get(M.Order, r.order_id) if r else None
+    if not r or not o or o.user_id != u.id or r.status != "processed": raise HTTPException(404, "Not found")
+    from fastapi.responses import Response
+    from .gst import settings
+    from .gst_series import number_for
+    from . import invoice_pdf
+    d = {"id": r.id, "orderId": o.id, "amount": r.amount, "reason": r.reason, "providerRef": r.provider_ref, "processedAt": r.processed_at,
+         "number": number_for(db, f"refund:{r.id}"), "invoiceNo": number_for(db, f"sale:{o.id}")}
+    pdf = invoice_pdf.render_refund(d, settings(db), u.name or u.handle)
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{r.id}.pdf"', "Cache-Control": "private, no-store"})

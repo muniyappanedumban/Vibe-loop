@@ -153,7 +153,16 @@ const postActions = makePostActions<Post>({
   removed: () => useRemoved.getState().map, setRemoved: f => useRemoved.setState(x => ({ map: f(x.map) })),
   api: (m, path) => apiCall(m, path), flash, restored: () => useRemoved.setState(x => ({ tick: x.tick + 1 })),
 });
-export function PostCard(props: Parameters<typeof PostCardShown>[0]) { const gone = useSocial(s => isGone(s.blocked, props.p)); return gone ? null : <PostCardShown {...props} />; }
+export function PostCard(props: Parameters<typeof PostCardShown>[0]) { const gone = useSocial(s => isGone(s.blocked, props.p)); return gone ? null : (props.p as any).earlyAccess?.locked ? <EarlyLocked p={props.p} /> : <PostCardShown {...props} />; }
+/** L1415 creator early access (earlyAccess, OFF): the server sends no words or files until this person has paid; the price is the admin's. */
+function EarlyLocked({ p }: { p: Post }) {
+  const e = (p as any).earlyAccess as { until: number; pricePaise: number | null }; const { toast, show } = useToast();
+  const hrs = Math.max(1, Math.ceil((e.until - Date.now()) / 3_600_000));
+  return <Card><Text style={T.h3}>{$t('app.screens.Social.early_title', 'Early access')}</Text>
+    <Text style={[T.small, { marginTop: S.xs }]}>{$t('app.screens.Social.early_body', 'Fans who pay see this Drop now. Everyone sees it in about {h} h.').replace('{h}', String(hrs))}</Text>
+    {e.pricePaise ? <Btn small title={$t('app.screens.Social.early_buy', 'See it now · ₹{p}').replace('{p}', String(e.pricePaise / 100))} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
+      onPress={() => require('./Money2').checkout(`/posts/${encodeURIComponent(p.id)}/early-access/buy`, {}, show)} /> : null}{toast}</Card>;
+}
 function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch, onHide }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean; onWatch?: (p: Post, index: number) => void; onHide?: (p: Post, reason: string | null) => void }) {
   const { hides } = useFocus(); const bare = hides('counts');   // Focus Viewing (OFF)
   const qrOn = useSwitch('postQr'); const copyOn = useSwitch('copyText');   // owner 12 Dec (d): share opens the post's QR + link page; long-press a caption to copy (both OFF)
@@ -247,6 +256,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.advertise_this_drop_adforge_campaign", "Advertise this Drop · Adforge campaign")}</Text></Pressable> : null}
           {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.analytics_reach_over_time", "Analytics · reach over time")}</Text></Pressable> : null}
+          {(p as any).earlyAccess?.mine && (p as any).earlyAccess.priced ? <Pressable onPress={() => { setMenu(false); const ea = (p as any).earlyAccess; apiCall<any>('PUT', `/posts/${p.id}/early-access`, { hours: ea.until ? 0 : Math.min(24, ea.maxHours) }).then(() => { flash(ea.until ? $t('app.screens.Social.early_off', 'Everyone can see it now') : $t('app.screens.Social.early_on', 'Paying fans see it first')); }).catch((e: any) => flash(e.message, 'err')); }} style={s.niRow} accessibilityRole="button"><Icon name="star" size={16} color={C.ink} /><Text style={s.niT}>{(p as any).earlyAccess.until ? $t('app.screens.Social.early_end', 'End early access now') : $t('app.screens.Social.early_start', 'Early access for paying fans')}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('likesOff', canLike(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canLike(p) }}><Icon name="heart" size={16} color={C.ink} /><Text style={s.niT}>{canLike(p) ? 'Turn off likes' : 'Turn likes back on'}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('commentsOff', canComment(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canComment(p) }}><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{canComment(p) ? 'Turn off comments' : 'Turn comments back on'}</Text></Pressable> : null}
           {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').useConfig.getState().cfg?.features?.greenScreen === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('GreenScreen', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="image" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.green_screen", "Green screen")}</Text></Pressable> : null}

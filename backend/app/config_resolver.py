@@ -288,6 +288,16 @@ BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
 BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
+BASE["features"].setdefault("trustAutoDecide", False)  # owner 12 Dec: a genuine proof is accepted by itself; a bad number is asked again
+BASE["features"].setdefault("invoiceRegister", False)  # R193: one invoice register for finance
+BASE["features"].setdefault("invoiceNotice", False)  # R193: in-app notice when a payment's receipt is ready
+BASE["features"].setdefault("shopShipping", False)  # owner decision 5: physical goods delivered (address, shipped, received) after seller KYC
+BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access (owner 41 decisions)
+BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
+BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF
+BASE["features"].setdefault("adsPrepayFull", False)  # R191: a per-impression campaign starts only when the wallet covers its whole budget
+BASE["features"].setdefault("adworks.ctaByGoal", False)  # R191 part 6: an ad's button must fit its campaign goal (routes_ad_creatives.CTA_GOALS)
+BASE["features"].setdefault("rootedWarning", False)  # L1528: a warning in Login & security when the phone looks rooted/jailbroken (expo-device)
 BASE["features"].setdefault("chatPhotos", True)  # R184 item 4: photos in chats (released: ON)
 BASE["features"].setdefault("chatVideos", True)  # R184 item 4: videos in chats (released: ON)
 BASE["features"].setdefault("chatDocuments", True)  # R184 item 4: documents in chats (released: ON)

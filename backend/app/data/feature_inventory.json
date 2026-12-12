@@ -895,6 +895,76 @@
   "place": "Admin",
   "status": "development"
  },
+ "rootedWarning": {
+  "name": "Rooted phone warning",
+  "purpose": "A warning in Login & security when the phone looks rooted or jailbroken",
+  "category": "future",
+  "place": "Settings",
+  "status": "development"
+ },
+ "adworks.ctaByGoal": {
+  "name": "Buttons by goal",
+  "purpose": "An ad's button must fit its campaign goal",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "trustAutoDecide": {
+  "name": "Automatic proof check",
+  "purpose": "A genuine proof is accepted by itself; a wrong number is asked again",
+  "category": "future",
+  "place": "Trust",
+  "status": "development"
+ },
+ "invoiceRegister": {
+  "name": "Invoice register",
+  "purpose": "One list of every invoice and receipt for finance, with CSV export",
+  "category": "future",
+  "place": "Admin",
+  "status": "development"
+ },
+ "invoiceNotice": {
+  "name": "Receipt notice",
+  "purpose": "An in-app notice when a payment's receipt is ready",
+  "category": "future",
+  "place": "Payments",
+  "status": "development"
+ },
+ "shopShipping": {
+  "name": "Shop delivery",
+  "purpose": "Physical goods from a chat order: address, shipped with tracking, received; shop needs a verified PAN/GSTIN",
+  "category": "future",
+  "place": "Business",
+  "status": "development"
+ },
+ "earlyAccess": {
+  "name": "Creator early access",
+  "purpose": "Fans pay the admin-set price to see a creator's Drop before everyone else",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "taxRules": {
+  "name": "Tax rules",
+  "purpose": "TDS/TCS rates, SAC per category and promo credit booking, set by finance",
+  "category": "future",
+  "place": "Admin",
+  "status": "development"
+ },
+ "invoicePdf": {
+  "name": "Invoice PDF",
+  "purpose": "Download a receipt or tax invoice as an A4 PDF",
+  "category": "future",
+  "place": "Payments",
+  "status": "development"
+ },
+ "adsPrepayFull": {
+  "name": "Pay before the ad starts",
+  "purpose": "A campaign starts only when the ad wallet covers its whole budget",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adworks.planner": {
     "name": "Campaign planner",
     "purpose": "A month calendar of a business's campaigns",
