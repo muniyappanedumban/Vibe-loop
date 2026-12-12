@@ -207,7 +207,7 @@ def test_an_older_strangers_isnt_chosen(client, monkeypatch):
 def test_nothing_else_finishes_an_account():
     """Text: everybody under app/ who writes X.verified (anything but False) is named here, and the three that finish a person ask the age before. Not seen: setattr, bulk updates."""
     writes = set(); asks = {("signup_proof.py", "done"), ("routes_recovery.py", "change_confirm"), ("routes_recovery.py", "staff_recover")}
-    other = {("signup_proof.py", "use"), ("auth_otp.py", "check"), ("routes_device_login.py", "decide")}      # a code's row
+    other = {("signup_proof.py", "use"), ("auth_otp.py", "check"), ("routes_device_login.py", "decide"), ("device_qr_pair.py", "decide")}      # a code's row (QR sign-in: the OtpRequest row of an existing account, never a new one)
     for p in pathlib.Path(main.__file__).parent.rglob("*.py"):
         for fn in ast.walk(ast.parse(p.read_text())):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
