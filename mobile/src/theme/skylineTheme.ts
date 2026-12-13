@@ -6,7 +6,8 @@ import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { skyColors } from './skyline';
 import type { Theme, ModTheme } from './applyTheme';
-import { BUBBLE_THEMES } from '../chat/theme';
+import { AQUA, BUBBLE_THEMES } from '../chat/theme';
+import { setMojiSky } from '../chat/bubblemoji';
 
 const KEY = 'vl.skyline';
 
@@ -43,6 +44,12 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
   if ('money' in CC) CC.money = h.accent;
   if ('moneySoft' in CC) CC.moneySoft = h.surface2;
   if ('sunSoft' in CC) CC.sunSoft = h.surface2;
+  // vl9 device check 13 Dec: the Hush pill, + button, sent bubbles and mic were the sea-teal AQUA pair, and CC.aqua/sun teal.
+  if ('aqua' in CC) CC.aqua = h.accent;
+  if ('aquaSoft' in CC) CC.aquaSoft = h.surface2;
+  if ('sun' in CC) CC.sun = h.accent;
+  setMojiSky({ solid: h.accent, soft: h.accent2 });      // BubbleMoji tick and its mint/lime bodies
+  (AQUA as unknown as string[]).splice(0, 2, h.gradient[0], h.gradient[1]);      // the array every Hush gradient reads, changed in place
   // Hush bubble/wallpaper gradients: 'night' and 'lime' were sea-green; 'lime' takes the Hush brand pair, 'night' a deep indigo.
   BUBBLE_THEMES.lime = [h.gradient[0], h.gradient[1]]; { const n = skyColors('hush', 'dark'); BUBBLE_THEMES.night = [n.bg, n.surface2]; } BUBBLE_THEMES.aqua = [g.accent, h.accent];   // a different blue pair from lime, so the two choices don't look the same      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
 }
