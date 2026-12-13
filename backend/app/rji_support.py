@@ -198,7 +198,7 @@ def _ent_fact(x, topic: str) -> str:
         s = x.scope; seen = "the whole company" if not s else ", ".join(f"{len(v)} {n}" for n, v in (("brands", s.brand_ids), ("branches", s.branch_ids), ("zones", s.zones)) if v) or "nothing yet (ask the company owner to choose your part)"
         return f"Your role is {x.role.replace('_', ' ')}. You see {seen}."
     need = next(n for t, n, _ in ENT_FACTS if t == topic)
-    if need and not allowed(x, need): raise PermissionError
+    if need and not allowed(x, need) or topic == "limits" and x.scope: raise PermissionError      # the limits are the whole company's: not for someone who looks after one part
     if topic == "status": return {"on": "Your company is active.", "frozen": "Your company is frozen. Ask LoopVib support."}.get(x.co.status, "Your company is closed.")
     if topic == "branches":
         rows = x.db.execute(select(EntBranch.status, func.count()).where(*branch_where(x)).group_by(EntBranch.status)).all(); n = dict(rows)
@@ -222,7 +222,7 @@ def _ent_pages(db: Session, u: M.User) -> list[dict]:
 def ent_rji(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .enterprise import allowed
     x = _ent(u, db)
-    return {"on": True, "helpPages": len(_ent_pages(db, u)), "topics": [t for t, n, _ in ENT_FACTS if not n or allowed(x, n)], "automated": True,
+    return {"on": True, "helpPages": len(_ent_pages(db, u)), "topics": [t for t, n, _ in ENT_FACTS if (not n or allowed(x, n)) and not (t == "limits" and x.scope)], "automated": True,
             "note": "Answers come from your company's own figures and the Enterprise help pages. No AI model writes them."}
 
 class EntAskIn(BaseModel): question: str = Field(min_length=2, max_length=500)

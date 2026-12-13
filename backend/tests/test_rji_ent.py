@@ -55,6 +55,8 @@ def test_figures_follow_role_and_part_and_stay_in_the_company(client, turn):
     for q in ("how many people are in the team", "what is our spending limit"):
         a = ask(client, h, q).json(); assert a["kind"] == "refused" and "can't see that" in a["answer"], q
     assert "campaign manager" in ask(client, h, "what is my role").json()["answer"] and "people" not in client.get("/ent/rji", headers=h).json()["topics"]
+    h, uid = member(client, riya, "u3@demo.vibeloop.app", "billing_manager"); assert client.put(f"/ent/people/{uid}/scope", json={"brandIds": [b1]}, headers=riya).status_code == 200
+    assert ask(client, h, "what is our spending limit").json()["kind"] == "refused" and "limits" not in client.get("/ent/rji", headers=h).json()["topics"]      # one brand only: not the whole company's limits (vibeloop6)
     kabir = login(client, "u5@demo.vibeloop.app"); c2 = open_company(client, admin, kabir, "Other Retail Group"); rji_for(c2)
     assert ask(client, kabir, "how many branches").json()["answer"].startswith("0 branches") and "Nila" not in ask(client, kabir, "list our brands").json()["answer"]
 
