@@ -3758,7 +3758,7 @@
   "fileSharePermission": {"name": "Don't forward this file", "purpose": "When you send a file you can ask that others don't forward it", "category": "social", "place": "Hush", "screen": "ChatRoom"},
   "recentFiles": {"name": "Recent files", "purpose": "Your documents from all your chats in one list, newest first; locked chats stay out", "category": "utility", "place": "Hush", "screen": "ChatMedia"},
   "chatLayoutV2": {
-    "name": "Messenger chat layout",
+    "name": "Familiar chat layout",
     "purpose": "Time and ticks inside the bubble, grouped messages, day chips, and the message-request wait shown under the bubble",
     "category": "utility",
     "place": "Hush",
