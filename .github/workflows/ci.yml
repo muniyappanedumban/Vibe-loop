@@ -108,6 +108,8 @@ jobs:
           for _ in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
       - name: No placeholders in shipped code (EM-23-021)
         run: python ../scripts/check_placeholders.py ..
+      - name: The old product name is written nowhere a person can see (LoopVib, owner 13 Dec)
+        run: python ../scripts/rename_brand.py --check
       - run: alembic upgrade head
       # The golden video tests (stitch, cutroom, render) need the real ffmpeg; without it they skip with a reason (local runs).
       - name: ffmpeg for the video tests
