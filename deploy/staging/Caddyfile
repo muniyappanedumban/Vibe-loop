@@ -13,6 +13,18 @@
 	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https:; media-src 'self' https:; font-src 'self' data:; connect-src 'self' {$API_ORIGINS_NEW} https://{$API_HOST} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 }
 
+# Staging password (owner, 14 Dec 2026): one shared name and password in front of the admin and website hosts, so strangers never see the test
+# site. The deploy turns it on (SITE_GATE=gate_on and a bcrypt SITE_HASH in .env) from the STAGING_SITE_PASSWORD secret; without it: gate_off.
+# NEVER on the API host: the test app has no such password. /.well-known/ stays open for app links and certificates.
+(gate_off) {
+}
+(gate_on) {
+	@locked not path /.well-known/*
+	basic_auth @locked {
+		{$SITE_USER:loopvib} {$SITE_HASH}
+	}
+}
+
 # Each site answers on its old address and, once *_HOST_NEW is set in .env, on its new LoopVib address too. Set those only after the DNS
 # records answer: Caddy asks for a certificate for every address listed here. Empty = the old address only.
 {$API_HOST} {$API_HOST_NEW} {
@@ -25,6 +37,7 @@
 }
 
 {$ADMIN_HOST} {$ADMIN_HOST_NEW} {
+	import {$SITE_GATE:gate_off}
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	# LoopVib rename: OLD_PAGES_REDIRECT=on sends page views on the old address to the new one (302, so it can be undone). Off until the
 	# new address answers. Never the API host, /api/ calls or /.well-known/ files: installed apps and payment callbacks keep the old address.
@@ -47,6 +60,7 @@
 		# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
 		forward_auth api:8000 {
 			uri /web-properties/gate?prop=adsPortal
+			header_up -Authorization
 		}
 		header X-Robots-Tag "noindex, nofollow"
 		@shell path / /index.html
@@ -61,6 +75,7 @@
 		# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
 		forward_auth api:8000 {
 			uri /web-properties/gate?prop=webapp
+			header_up -Authorization
 		}
 		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
 		header X-Robots-Tag "noindex, nofollow"
@@ -82,6 +97,7 @@
 
 # Public website (landing/). Staging stays out of search engines (robots + noindex from VITE_DEPLOY_ENV=staging).
 {$WEB_HOST:www-staging.vibeloop.dendoadd.in} {$WEB_HOST_NEW} {
+	import {$SITE_GATE:gate_off}
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	# LoopVib rename: OLD_PAGES_REDIRECT=on sends page views on the old address to the new one (302, so it can be undone). Off until the
 	# new address answers. Never the API host, /api/ calls or /.well-known/ files: installed apps and payment callbacks keep the old address.
@@ -96,6 +112,9 @@
 	# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
 	forward_auth api:8000 {
 		uri /web-properties/gate?prop=landing
+		header_up -Authorization   # the staging password stays here at the front door
 	}
-	reverse_proxy web:8080
+	reverse_proxy web:8080 {
+		header_up -Authorization
+	}
 }
