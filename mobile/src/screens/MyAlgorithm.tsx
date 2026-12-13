@@ -8,6 +8,7 @@ import { Btn, Card, Chip, Field, Header, LoadError, Row, Screen, Section, Toggle
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { saver } from '../lib/saver';
+import { Lx } from '../lib/lexicon';
 import { byId, count, find, pick, room, type Picks, type Topic } from '../lib/algoTopics';
 
 type Algo = Picks & { on: boolean; topics: Topic[]; suggested: string[]; watched: string[]; maxTopics: number };
@@ -42,8 +43,9 @@ export function MyAlgorithm({ navigation }: any) {
       <Header title={$t("app.screens.MyAlgorithm.title", "Your algorithm")} sub={$t("app.screens.MyAlgorithm.sub", "More of what you like. Less of what you don't like.")} />
       <Card>
         <ToggleRow label={$t("app.screens.MyAlgorithm.use", "Use my topics")} value={a.on} onChange={v => keep(() => call<Algo>('PUT', '/me/algorithm', { on: v }))} />
-        <Text style={T.small}>{a.on ? $t("app.screens.MyAlgorithm.on_note", "Your topics move posts up or down in For you and Flicks. Nothing is hidden.") : $t("app.screens.MyAlgorithm.off_note", "Off. Your feed is sorted the usual way, and your topics are kept.")}</Text>
+        <Text style={T.small}><Lx s={a.on ? $t("app.screens.MyAlgorithm.on_note", "Your topics move posts up or down in For you and Flicks. Nothing is hidden.") : $t("app.screens.MyAlgorithm.off_note", "Off. Your feed is sorted the usual way, and your topics are kept.")} /></Text>
       </Card>
+      <View style={{ height: S.md }} />
       <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.MyAlgorithm.search", "Search topics")} maxLength={40} accessibilityLabel={$t("app.screens.MyAlgorithm.search", "Search topics")} />
       {q.trim() ? block($t("app.screens.MyAlgorithm.results", "Topics"), found, $t("app.screens.MyAlgorithm.none", "No topic with that name.")) : (<>
         {block($t("app.screens.MyAlgorithm.see_more", "See more of"), byId(a.topics, a.more), n ? undefined : $t("app.screens.MyAlgorithm.empty", "Nothing chosen yet. Your feed is sorted the usual way."))}
