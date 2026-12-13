@@ -10,3 +10,8 @@ test('lead chat button is behind features.leadChat and opens the Hush room', () 
   assert.match(src, /screen: 'ChatRoom', params: \{ id: r\.convId \}/);
   assert.match(screens, /<LeadChatBtn lid=\{l\.id\} \/>/);
 });
+test('auto group per form: same route as the web, hidden while leadChat is off, shown on the Leads screen', () => {
+  assert.match(src, /\/lead-forms\/\$\{encodeURIComponent\(fid\)\}\/auto-group/);
+  assert.match(src, /if \(!on \|\| !forms\?\.length\) return null/);
+  assert.match(screens, /<FormGroups \/>/);
+});

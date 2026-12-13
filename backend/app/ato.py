@@ -64,6 +64,15 @@ def _locked(key: str) -> bool:
         except Exception: pass
     with _lock: return _mem.get("lock:" + key, {}).get("until", 0) > time.time()
 
+def unlock(ident: str) -> None:
+    """After the person proves who they are (forgot-password code): lift the password-guessing pause on that identifier."""
+    r = _redis()
+    if r:
+        try: r.delete("vl:ato:lock:acct:" + ident, "vl:ato:f:" + ident, "vl:ato:n:" + ident)
+        except Exception: pass
+    with _lock:
+        for k in ("lock:acct:" + ident, "f:" + ident, "n:" + ident): _mem.pop(k, None)
+
 def reset():  # tests
     with _lock: _mem.clear()
 

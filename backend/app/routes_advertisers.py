@@ -756,7 +756,12 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     billing = tok["t"]
     cost = 0
     from .ad_pools import is_house
-    if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}.get(billing) and not is_house(db, c):   # cpl/cpi/cpd: billed per outcome only; R170: a house campaign is never charged
+    paid_type = {"cpm": "impression", "cpc": "click", "cpv": "view", "day": "impression", "dur": "impression"}.get(billing)
+    if billing == "cpe" and b.type in ("click", "view"): paid_type = b.type      # vl5 #44: the first engagement of the day, below
+    once_a_day = (A.AdEvent.campaign_id == cid) if billing in AU.FLAT_BIDS else (A.AdEvent.user_id == u.id) if billing == "cpe" else None
+    if once_a_day is not None and b.type == paid_type and db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, once_a_day, A.AdEvent.day == day(now), A.AdEvent.cost > 0).limit(1)):
+        paid_type = None                                                          # this day (flat) or this person's day (cpe) is paid already
+    if c.pricing == "cpm" and b.type == paid_type and not is_house(db, c):   # cpl/cpi/cpd: billed per outcome only; R170: a house campaign is never charged
         cost = tok["p"]
         if c.daily_cap:   # ONE LIST 1479: the daily cap is checked again when the event is charged, not only when the slot was served
             spent_today = spent_on(db, cid, day(now))
@@ -818,7 +823,7 @@ def placement_report(cid: str, u: M.User = Depends(current_user), db: Session = 
 
 
 class BidIn(BaseModel):
-    bidType: Literal["cpm", "cpc", "cpv", "cpl", "cpi", "cpd"]
+    bidType: Literal["cpm", "cpc", "cpv", "cpl", "cpi", "cpd", "cpa", "cpe", "day", "dur"]
     maxBid: int = Field(ge=1, le=10_000_000)  # paise: per 1000 impressions (cpm), per click (cpc), per view (cpv)
     freqCapPerDay: int | None = Field(default=None, ge=1, le=50)
     pacing: Literal["even", "asap"] = "even"
@@ -829,6 +834,11 @@ def set_bid(cid: str, b: BidIn, u: M.User = Depends(current_user), db: Session =
     _, c = owned_campaign(db, u, cid)
     if c.status in ("completed", "cancelled", "rejected"): raise HTTPException(409, f"Campaign is {c.status}")
     if c.pricing != "cpm": raise HTTPException(409, "Fixed-price campaigns don't bid")
+    if b.bidType in AU.NEW_BIDS:
+        from . import ad_outcomes as AO
+        if not AO.more_on(db): raise HTTPException(400, "This way of paying isn't available")
+        if b.bidType != "cpe" and AU.per_day(AU.AdBid(campaign_id=c.id, bid_type=b.bidType, max_bid=b.maxBid), c) > min(c.budget, c.daily_cap or c.budget):
+            raise HTTPException(400, "One day (or one result) costs more than the campaign's daily or total budget")
     if b.bidType in ("cpl", "cpi", "cpd"):
         from . import ad_outcomes as AO
         if not AO.on(db): raise HTTPException(400, "Pay per lead / install / download isn't available")

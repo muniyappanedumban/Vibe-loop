@@ -191,6 +191,8 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
         return {"eventId": eid, "status": "duplicate"}
     if cid and ev["event"] in ("app_install", "download"):
         from .ad_outcomes import bill, EVENT_KIND; bill(db, db.get(A.Campaign, cid), EVENT_KIND[ev["event"]], cv.id)   # R135 §8
+    if cid:
+        from .ad_outcomes import bill; bill(db, db.get(A.Campaign, cid), "action", cv.id)   # vl5 #44: a cpa campaign pays per accepted conversion (bill() checks the bid)
     return {"eventId": eid, "status": "accepted", "attribution": how, "campaignId": cid}
 
 

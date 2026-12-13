@@ -1,5 +1,6 @@
 // Ads Manager app: the existing advertiser endpoints (web/src/api.ts shapes, backend routes_advertisers.py and routes_ad_billing.py).
-import { call } from '../lib/api';
+import { moduleCall } from '../lib/api';
+const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (adsManagerApp)
 
 export type Advertiser = { id: string; businessName: string; status: string; wallet: number; can?: string[] };
 export type Campaign = { id: string; name: string; objective: string; status: string; budget: number; spent: number; remaining: number;

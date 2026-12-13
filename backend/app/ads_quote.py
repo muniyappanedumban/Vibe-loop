@@ -23,6 +23,7 @@ class QuoteIn(BaseModel):
     startAt: int = Field(ge=0); endAt: int = Field(ge=0)
     placements: list[str] = Field(default_factory=lambda: ["feed"], min_length=1, max_length=8)
     targeting: dict = Field(default_factory=dict)       # R82: {zone:{states:[…]}} picks the place rate
+    bid: dict | None = None      # vl5 #44 (adsMoreBids): {"type": cpa|cpe|day|dur, "amount": paise} — what that way of paying costs, with GST
 
 
 def _rs(p: int) -> str: return f"₹{p / 100:,.2f}".replace(".00", "")
@@ -65,6 +66,18 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         out["lines"] = [{"label": "Fixed price, taken from your wallet when it starts", "amount": b.budget}]
         out["notes"] = ["The whole amount is taken from your wallet at the start time, after approval."]
     out["lines"].append({"label": "GST included" if out["gst"]["applied"] else "GST", "amount": out["gst"]["tax"]})
+    if b.bid:
+        from . import ad_outcomes as AO
+        t, amt = str(b.bid.get("type") or ""), int(b.bid.get("amount") or 0)
+        UNITS = {"cpa": "Price per action (an accepted conversion)", "cpe": "Price per engagement (first tap or view a day)", "day": "Flat price per day", "dur": "Flat price for the whole run"}
+        if t not in UNITS or not AO.more_on(db): problems.append("This way of paying isn't available")
+        elif amt <= 0: problems.append("Enter a price")
+        else:
+            total = amt * days if t == "day" else amt if t == "dur" else None
+            if total is not None and total > b.budget: problems.append(f"{UNITS[t]} over {days} days comes to {_rs(total)}, more than the budget")
+            out["bid"] = {"type": t, "amount": amt, "label": UNITS[t], "total": total, "gst": _gst(db, total if total is not None else amt)}
+            out["lines"].append({"label": UNITS[t], "amount": amt})
+            if total is not None: out["lines"].append({"label": "Total for the run", "amount": total})
     out |= {"ok": not problems, "problems": problems}
     return out
 

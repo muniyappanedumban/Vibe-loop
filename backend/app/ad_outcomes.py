@@ -25,7 +25,7 @@ from .perms import perm
 
 router = APIRouter()
 DAY = 86_400_000
-KIND_OF = {"cpl": "lead", "cpi": "install", "cpd": "download"}
+KIND_OF = {"cpl": "lead", "cpi": "install", "cpd": "download", "cpa": "action"}   # action: any accepted conversion (vl5 #44, adsMoreBids)
 EVENT_KIND = {"app_install": "install", "download": "download"}
 
 
@@ -59,14 +59,27 @@ def room(db: Session, c: A.Campaign, now: int) -> int:
     if c.daily_cap: left = min(left, c.daily_cap - spent_on(db, c.id, day(now)))
     return BILL.can_spend(db, c.advertiser_id, left, now) if left > 0 else 0
 
+def room_any(db: Session, c: A.Campaign, now: int) -> int:
+    """room() without the outcome-billing switch: what a flat-day bid (adsMoreBids) can still be charged."""
+    from . import routes_ad_billing as BILL
+    from .routes_advertisers import day, spent_on
+    left = c.budget - c.spent
+    if c.daily_cap: left = min(left, c.daily_cap - spent_on(db, c.id, day(now)))
+    return BILL.can_spend(db, c.advertiser_id, left, now) if left > 0 else 0
+
+def more_on(db: Session) -> bool:
+    from .realtime import feature
+    return bool(feature(db, None, "adsManager") and feature(db, None, "adsMoreBids"))
+
 def bill(db: Session, c: A.Campaign | None, kind: str, ref: str) -> AdBillingEvent | None:
     """Called inside the caller's transaction right after the lead / conversion row is written. Never raises on a duplicate."""
     if c is not None:
         from .ad_pools import is_house
         if is_house(db, c): return None      # R170 (vibeloop4 MED): a house campaign is never charged per outcome either
-    if c is None or not on(db): return None
+    if c is None: return None
     from . import ads_auction as AU
     b = AU.bid_of(db, c)
+    if not (more_on(db) if b.bid_type == "cpa" else on(db)): return None
     if KIND_OF.get(b.bid_type) != kind or c.status not in ("active", "approved", "completed"): return None
     from .routes_advertisers import wallet_add, book_revenue
     from . import routes_ad_billing as BILL

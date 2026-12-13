@@ -21,8 +21,12 @@ HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory"
 # each open only when the admin puts it in the ads policy's placements (OFF by default). Never inside a chat, a call, Vault, payments,
 # security or support screens. NO_ADS (first release) still closes every slot (promo_settings.live).
 PLACEMENTS = ("feed", "explore", "flicks", "blinks", "search") + HUSH_PLACEMENTS   # R191: "search" serves only once the admin adds it to the ad policy
-BID_TYPES = ("cpm", "cpc", "cpv", "cpl", "cpi", "cpd")   # cpl/cpi/cpd: R135 §8 pay per outcome (ad_outcomes)
-AUCTION_DEFAULTS = {"floorCpm": 5000, "outcomeRate": 0.1, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600, "reportMinPeople": 5}
+BID_TYPES = ("cpm", "cpc", "cpv", "cpl", "cpi", "cpd", "cpa", "cpe", "day", "dur")   # cpl/cpi/cpd: R135 §8 pay per outcome (ad_outcomes)
+# vl5 audit #44 (features.adsMoreBids, OFF): cpa = per accepted conversion (any event, ad_outcomes "action"); cpe = per engagement
+# (the first click or view of a person in an India day); day = a flat price per India day it serves; dur = a flat price for the
+# whole run, taken a day's share at a time. Flat bids rank by price / the admin's flatDailyImpressions (expected people a day).
+OUTCOME_BIDS = ("cpl", "cpi", "cpd", "cpa"); FLAT_BIDS = ("day", "dur"); NEW_BIDS = ("cpa", "cpe", "day", "dur")
+AUCTION_DEFAULTS = {"floorCpm": 5000, "outcomeRate": 0.1, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600, "reportMinPeople": 5, "flatDailyImpressions": 1000}
 
 
 class AdBid(Base):
@@ -94,13 +98,23 @@ def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
     reports = reporters(db, c); reports = reports if reports >= report_min(cfg) else 0
     return max(0.2, min(2.0, 0.6 + relevance + 0.8 * engagement - 0.1 * reports))
 
-def ecpm(b: AdBid, p_ctr: float, p_view: float, rate: float = AUCTION_DEFAULTS["outcomeRate"]) -> float:
-    if b.bid_type in ("cpl", "cpi", "cpd"): return b.max_bid * p_ctr * rate * 1000   # rate: assumed outcomes per click (admin "outcomeRate"); paid only when it happens
+def per_day(b: AdBid, c) -> int:
+    """A flat bid's price for one India day: day as bid; dur (whole run) split over the days the campaign runs."""
+    if b.bid_type == "day": return int(b.max_bid)
+    from .ads_quote import _dates
+    return -(-int(b.max_bid) // _dates(c.start_at, c.end_at)) if c is not None else int(b.max_bid)
+
+def ecpm(b: AdBid, p_ctr: float, p_view: float, rate: float = AUCTION_DEFAULTS["outcomeRate"], c=None, flat_imps: int = AUCTION_DEFAULTS["flatDailyImpressions"]) -> float:
+    if b.bid_type in OUTCOME_BIDS: return b.max_bid * p_ctr * rate * 1000   # rate: assumed outcomes per click (admin "outcomeRate"); paid only when it happens
+    if b.bid_type in FLAT_BIDS: return per_day(b, c) * 1000 / max(1, flat_imps)
+    if b.bid_type == "cpe": return b.max_bid * min(1.0, p_ctr + p_view) * 1000
     return {"cpm": float(b.max_bid), "cpc": b.max_bid * p_ctr * 1000, "cpv": b.max_bid * p_view * 1000}[b.bid_type]
 
 def cant_pay(db: Session, c, b: AdBid, now: int) -> bool:
     """A lead, install or download costs more than this campaign can pay now: not shown, or it would run for nothing."""
-    if b.bid_type not in ("cpl", "cpi", "cpd"): return False
+    if b.bid_type in FLAT_BIDS:
+        from .ad_outcomes import room_any; return room_any(db, c, now) < per_day(b, c)
+    if b.bid_type not in OUTCOME_BIDS: return False
     from .ad_outcomes import room
     return room(db, c, now) < b.max_bid
 
@@ -134,7 +148,7 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: 
         if paced_out(db, c, b, now): out[c.id] = "pacedOut"; continue
         if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): out[c.id] = "belowFloor"; continue   # R26: a bid saved under a newer price-book minimum sits out until raised
         p_ctr, p_view = rates(db, c.id, cfg)
-        e = ecpm(b, p_ctr, p_view, cfg.get("outcomeRate", AUCTION_DEFAULTS["outcomeRate"])); qs = quality(db, c, u, p_ctr, cfg)
+        e = ecpm(b, p_ctr, p_view, cfg.get("outcomeRate", AUCTION_DEFAULTS["outcomeRate"]), c, int(cfg.get("flatDailyImpressions") or AUCTION_DEFAULTS["flatDailyImpressions"])); qs = quality(db, c, u, p_ctr, cfg)
         if e < cfg["floorCpm"]: out[c.id] = "belowFloor"; continue
         entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs, "pCtr": p_ctr, "pView": p_view})
     if not entries: return None
@@ -142,9 +156,11 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: 
     out.update({x["campaign"].id: "outranked" if i else "won" for i, x in enumerate(entries)})
     w = entries[0]; runner = entries[1]["rank"] if len(entries) > 1 else 0.0
     clear_ecpm = min(w["ecpm"], max(cfg["floorCpm"], runner / w["qs"]) + 1)   # second price, floor, never above own bid
-    if w["bid"].bid_type in ("cpl", "cpi", "cpd"):   # nothing is charged at the slot: the outcome is billed at its bid (ad_outcomes.bill)
+    if w["bid"].bid_type in FLAT_BIDS:   # a flat day: charged once, on the first counted impression of the India day (routes_advertisers.ad_event)
+        return {**w, "price": per_day(w["bid"], w["campaign"]), "clearEcpm": round(clear_ecpm, 2), "runnerUp": round(runner, 2), "competitors": len(entries)}
+    if w["bid"].bid_type in OUTCOME_BIDS:   # nothing is charged at the slot: the outcome is billed at its bid (ad_outcomes.bill)
         return {**w, "price": int(w["bid"].max_bid), "clearEcpm": round(clear_ecpm, 2), "runnerUp": round(runner, 2), "competitors": len(entries)}
-    unit = {"cpm": 1000, "cpc": w["pCtr"] * 1000, "cpv": w["pView"] * 1000}[w["bid"].bid_type]
+    unit = {"cpm": 1000, "cpc": w["pCtr"] * 1000, "cpv": w["pView"] * 1000, "cpe": min(1.0, w["pCtr"] + w["pView"]) * 1000}[w["bid"].bid_type]
     price = max(1, min(w["bid"].max_bid if w["bid"].bid_type != "cpm" else math.ceil(w["bid"].max_bid / 1000), round(clear_ecpm / unit)))
     return {**w, "price": int(price), "clearEcpm": round(clear_ecpm, 2), "runnerUp": round(runner, 2), "competitors": len(entries)}
 

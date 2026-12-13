@@ -6,7 +6,8 @@
 //   GET /business/campaigns/{cid}/report              delivery by day, reach, refunds (api.ts Report)
 //   GET /business/leads                               {leads, retentionDays}; viewing is audited on the server
 //   GET /business/invoices/{iid}                      one invoice with its GST lines
-import { call } from '../lib/api';
+import { moduleCall } from '../lib/api';
+const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (adsManagerApp)
 import type { Campaign } from './api';
 
 export type CampaignFull = Campaign & { type?: string; pricing?: string; dailyCap?: number | null; placements?: string[]; ctr?: number | null };

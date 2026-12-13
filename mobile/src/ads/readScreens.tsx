@@ -9,7 +9,7 @@ import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
 import { OutreachLeads } from './outreachLeads';
-import { LeadChatBtn } from './leadChat';
+import { LeadChatBtn, FormGroups } from './leadChat';
 import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
@@ -172,6 +172,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
       {err?.id === l.id ? <Text style={T.small} accessibilityLiveRegion="polite">{err.text}</Text> : null}
       <LeadChatBtn lid={l.id} />
     </Card>)}
+    <FormGroups />
   </Screen>;
 }
 
