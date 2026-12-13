@@ -44,8 +44,10 @@ def test_answer_then_see(client, kit, on):
     assert client.put(u + "/answer", headers=h[MEM], json={"text": "call 9876543210 now"}).status_code == 422
     with SessionLocal() as db:
         assert X.export(db, ids[MEM])[0]["townspark"][0]["text"] == "The corner stall"
-    assert client.delete(f"{u}/answers/{ids[MEM]}", headers=h[MEM2]).status_code == 403
-    assert client.delete(f"{u}/answers/{ids[MEM]}", headers=h[OWNER]).json()["count"] == 1
+    gone = client.delete(f"{u}/answers/{ids[MEM]}", headers=h[MEM2])
+    assert gone.status_code == 403
+    gone = client.delete(f"{u}/answers/{ids[MEM]}", headers=h[OWNER])
+    assert gone.json()["count"] == 1
     block(ids[MEM], ids[MEM2]); seen = client.put(u + "/answer", headers=h[MEM], json={"text": "Back again"}).json(); assert seen["count"] == 1 and seen["answers"] == []
 
 

@@ -27,7 +27,7 @@ export function BizInbox({ navigation }: any) {
   const load = useCallback(() => { if (on) call<Box>('GET', `/biz-inbox?filter=${f}`).then(x => { setBox(x); setNo(null); }).catch(e => setNo(said(e))); }, [on, f]);
   useFocusEffect(useCallback(() => { load(); const h = setInterval(load, 20_000); return () => clearInterval(h); }, [load]));
   const title = $t('app.chat.BizInbox.title', 'Team inbox');
-  if (!on) return <CScreen><CHeader title={title} /><CNotReady what={$t('app.chat.BizInbox.off', 'The team inbox is switched off')} why={$t('app.chat.BizInbox.off_why', "VibeLoop hasn't turned this on yet.")} /></CScreen>;
+  if (!on) return <CScreen><CHeader title={title} /><CNotReady what={$t('app.chat.BizInbox.off', 'The team inbox is switched off')} why={$t('app.chat.BizInbox.off_why', "LoopVib hasn't turned this on yet.")} /></CScreen>;
   return <CScreen>
     <CHeader title={title} sub={box?.business} />
     <Text style={[ct.small, { marginBottom: S.md }]}>{PLAIN()}</Text>
@@ -82,7 +82,7 @@ export function TeamInboxBar({ convId, stamp }: { convId: string; stamp?: unknow
   const load = useCallback(() => call<Where>('GET', `/conv/${convId}/team-inbox`).then(setW).catch(() => setW(null)), [convId]);
   useEffect(() => { if (on) load(); else setW(null); }, [on, load, stamp]);
   if (!on || !w || (!['asked', 'on', 'paused'].includes(w.status) && !w.canAsk)) return null;
-  const run = async (m: 'POST' | 'DELETE', path: string, body?: unknown) => { if (busy) return; setBusy(true); setErr(''); try { await call(m, `/conv/${convId}/team-inbox${path}`, body); } catch (e) { setErr(said(e)); } finally { setBusy(false); load(); } };
+  const run = async (m: 'POST' | 'DELETE', path: string, body?: unknown) => { if (busy) return; setBusy(true); setErr(''); try { await call(m, `/conv/${convId}/team-inbox${path && `/${path}`}`, body); } catch (e) { setErr(said(e)); } finally { setBusy(false); load(); } };
   const ask = async () => { if (await confirm({ title: $t('app.chat.BizInbox.ask_title', 'Share this chat with your team?'), message: $t('app.chat.BizInbox.ask_body', 'We ask the customer first. If they agree, your team can read and answer what is written from then on, and the chat is not end-to-end encrypted while it is shared.'), ok: $t('app.chat.BizInbox.ask_go', 'Ask the customer') })) run('POST', ''); };
   if (w.canAsk) return <View style={{ alignItems: 'flex-start', marginBottom: S.sm }}><CBtn small kind="ghost" title={$t('app.chat.BizInbox.ask', 'Share with my team')} disabled={busy} onPress={ask} />{err ? <Text style={ct.small}>{err}</Text> : null}</View>;
   const cus = w.side === 'customer'; const asking = w.status === 'asked';
@@ -90,7 +90,7 @@ export function TeamInboxBar({ convId, stamp }: { convId: string; stamp?: unknow
     <Text style={ct.small}>{asking ? (cus ? $t('app.chat.BizInbox.they_ask', 'This business wants its team to read and answer this chat. If you agree, new messages here are not end-to-end encrypted. Earlier messages stay private.') : $t('app.chat.BizInbox.you_asked', 'You asked to share this chat with your team. Waiting for the customer.'))
       : cus ? $t('app.chat.BizInbox.shared_customer', 'People who work at this business can read and answer this chat. New messages are not end-to-end encrypted.') : $t('app.chat.BizInbox.shared_owner', 'Your team can read and answer this chat. New messages are not end-to-end encrypted.')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
-      {asking && cus ? <><CBtn small title={$t('app.chat.BizInbox.agree', 'Agree')} disabled={busy} onPress={() => run('POST', '/answer', { yes: true })} /><CBtn small kind="ghost" title={$t('app.chat.BizInbox.refuse', 'No')} disabled={busy} onPress={() => run('POST', '/answer', { yes: false })} /></>
+      {asking && cus ? <><CBtn small title={$t('app.chat.BizInbox.agree', 'Agree')} disabled={busy} onPress={() => run('POST', 'answer', { yes: true })} /><CBtn small kind="ghost" title={$t('app.chat.BizInbox.refuse', 'No')} disabled={busy} onPress={() => run('POST', 'answer', { yes: false })} /></>
         : <CBtn small kind="ghost" title={asking ? $t('app.chat.BizInbox.cancel_ask', 'Take it back') : $t('app.chat.BizInbox.stop', 'Stop sharing')} disabled={busy} onPress={() => run('DELETE', '')} />}
     </View>{err ? <Text style={ct.small}>{err}</Text> : null}</CCard></View>;
 }

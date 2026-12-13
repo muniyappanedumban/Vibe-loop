@@ -28,7 +28,7 @@ export function HushBusiness({ navigation }: any) {
   const load = () => { setNo(null); call<Card>('GET', '/me/hush-business').then(setC).catch(e => setNo(e?.message ?? $t('app.chat.HushBusiness.failed', 'Could not load'))); };
   useEffect(() => { if (on) load(); }, [on]);
   const title = $t('app.chat.HushBusiness.title', 'Hush Business');
-  if (!on) return <CScreen><CHeader title={title} /><CNotReady what={$t('app.chat.HushBusiness.off', 'Hush Business is switched off')} why={$t('app.chat.HushBusiness.off_why', "VibeLoop hasn't turned this on yet.")} /></CScreen>;
+  if (!on) return <CScreen><CHeader title={title} /><CNotReady what={$t('app.chat.HushBusiness.off', 'Hush Business is switched off')} why={$t('app.chat.HushBusiness.off_why', "LoopVib hasn't turned this on yet.")} /></CScreen>;
   if (!c) return <CScreen><CHeader title={title} /><Text style={ct.small}>{no ?? $t('app.chat.HushBusiness.loading', 'Loading…')}</Text>{no ? <CBtn small kind="ghost" title={$t('app.chat.HushBusiness.retry', 'Try again')} onPress={load} /> : null}</CScreen>;
   const run = async (fn: () => Promise<string>) => { if (busy) return; setBusy(true); try { show(await fn()); } catch (e: any) { show(e?.message ?? $t('app.chat.HushBusiness.not_saved', 'Not saved'), true); } finally { setBusy(false); } };
   const put = (body: object) => run(async () => { setC(await call<Card>('PUT', '/me/hush-business', body)); return $t('app.chat.HushBusiness.saved', 'Saved'); });

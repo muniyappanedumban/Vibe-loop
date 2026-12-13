@@ -2216,5 +2216,13 @@
 "myDayYoga": {
 "line": "People can follow gentle to harder yoga and breathing in My Day.",
 "name": "My Day: Yoga"
+},
+"travelReviews": {
+"name": "Reviews of places on the map",
+"line": "People can give a place stars and write a short review. Only our own people's reviews are shown."
+},
+"communitySpark": {
+"name": "Question of the day in groups",
+"line": "A local group gets one question or small activity a day or a week. Its owner or an admin turns it on."
 }
 }
