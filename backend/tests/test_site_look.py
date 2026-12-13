@@ -56,3 +56,15 @@ def test_landing_text_from_admin(client, admin):
     assert client.put("/admin/site-look/pages", headers=admin, json={**cur["pages"], "texts": {"home.heroLead": "x"}, "was": cur["pages"], "reason": "landing words test"}).status_code == 422
     land = next((p for p in client.get("/web-properties").json() if p["key"] == "landing"), None)      # listed only while the landing property is live
     if land is not None: assert land["look"]["texts"]["home.heroLead"] == "Two sides, one app."
+
+
+def test_store_links_only_official_and_only_on_landing(client, admin):
+    """Owner 13 Dec: the landing website links to the app stores only once staff saved the official address."""
+    assert client.get("/admin/site-look", headers=admin).json()["landing"]["stores"] == {"play": "", "appStore": ""}
+    for bad in ("http://play.google.com/store/apps/details?id=x", "https://play.google.com.evil.in/x", "https://evil.in/", "javascript:alert(1)"):
+        assert put(client, admin, "landing", stores={"play": bad, "appStore": ""}).status_code == 422, bad
+    assert put(client, admin, "landing", stores={"play": "", "appStore": "https://play.google.com/store/apps/details?id=x"}).status_code == 422
+    ok = {"play": "https://play.google.com/store/apps/details?id=in.vibeloop.app", "appStore": "https://apps.apple.com/in/app/vibeloop/id1"}
+    assert put(client, admin, "pages", stores=ok).status_code == 422
+    r = put(client, admin, "landing", stores=ok); assert r.status_code == 200, r.text
+    assert client.get("/admin/site-look", headers=admin).json()["landing"]["stores"] == ok

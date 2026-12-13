@@ -91,10 +91,7 @@ describe('site', () => {
     const hrefs = screen.getAllByRole('link', { name: /on (Google Play|App Store)/ }).map(a => a.getAttribute('href'));
     expect(hrefs.every(h => /^https:\/\/(play\.google\.com|apps\.apple\.com)\//.test(h!))).toBe(true);
     expect(screen.getAllByText('support@dendo.store').length).toBeGreaterThan(0);
-    expect(screen.getByRole('heading', { name: 'An engineer building everyday apps for India.' })).toBeInTheDocument();
-    expect(screen.getByText('M.Tech, PES University', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('B.Tech, Sri Krishna College of Technology', { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'How we build' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/[Ff]ounder|M\.Tech|B\.Tech|Sri Krishna College/);      // owner, 13 Dec: no founder details on the site
     expect(document.body.textContent).not.toMatch(/33AAYFD4781B1ZA|8951|636813|Varagooran/);
   });
 

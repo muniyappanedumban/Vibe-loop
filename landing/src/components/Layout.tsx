@@ -151,7 +151,7 @@ const FOOT = [
   { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Loops'], ['/features/hoods', 'Hoods'], ['/features/blinks', 'Blinks']] },
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
   { h: 'Our other apps', links: [['/products/nxa-ride', 'Nxa Ride'], ['/products/nxa-ride-partner', 'Nxa Ride Partner'], ['/products', 'All our apps']] },
-  { h: 'Company', links: [['/about', 'About VibeLoop'], ['/about#founder', 'Founder'], ['/help', 'Help'], ['/contact', 'Contact']] },
+  { h: 'Company', links: [['/about', 'About VibeLoop'], ['/help', 'Help'], ['/contact', 'Contact']] },
   { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
 ];
 
@@ -184,7 +184,7 @@ function Footer({ look }: { look: SiteLook | null }) {
 
 /** Scroll-reveal: content below the fold fades and rises into view. Applied only by JS (so content is never
  *  hidden without it) and skipped entirely when the visitor prefers reduced motion. */
-const REVEAL = 'main .section-head, main .card, main .steps li, main .principles li, main .chapters li, main .shot-grid figure, main .org__fact, main .org__prod, main .spot__media, main .spot > div:not(.spot__media), main .cta-band, main .faq, main .timeline li, main .mission, main .pg, main .founder__card';
+const REVEAL = 'main .section-head, main .card, main .steps li, main .principles li, main .chapters li, main .shot-grid figure, main .org__fact, main .org__prod, main .spot__media, main .spot > div:not(.spot__media), main .cta-band, main .faq, main .timeline li, main .mission, main .pg';
 function useReveal(pathname: string) {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;

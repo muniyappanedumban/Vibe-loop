@@ -3,8 +3,8 @@ import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery } from '../components/ui';
 import { ProductCard } from '../components/ProductCard';
-import { COMPANY, OTHER_APPS, FOUNDER, MISSION } from '../content/company';
-import { Linked } from '../components/Linked';
+import { StoreBadges } from '../components/StoreBadges';
+import { COMPANY, OTHER_APPS, MISSION } from '../content/company';
 import { HELP_FAQ, HOME_FAQ } from '../content/faq';
 import { say, useSiteLook } from '../lib/siteLook';
 
@@ -133,50 +133,6 @@ export function About() {
       </On>
 
 
-      {FOUNDER && (
-        <>
-          <section className="section section--night" aria-labelledby="founder">
-            <div className="container founder">
-              <div className="founder__card">
-                {FOUNDER.photo
-                  ? <img src={FOUNDER.photo} alt={`${FOUNDER.name}, ${FOUNDER.role}`} width={160} height={160} className="founder__photo" />
-                  : <span className="founder__mono" aria-hidden="true">{FOUNDER.name.split(' ').map(w => w[0]).join('')}</span>}
-                <p className="founder__name">{FOUNDER.name}</p>
-                <p className="founder__role">{FOUNDER.role}</p>
-                {FOUNDER.education.map(e => <p key={e} className="founder__edu"><Icon name="creator" size={15} /> {e}</p>)}
-                <p className="founder__edu"><Icon name="spark" size={15} /> Building since {COMPANY.founded}</p>
-                <div className="founder__built">
-                  <p className="founder__label">Products built</p>
-                  <ul>{FOUNDER.built.map(([name, to]) => <li key={name}><Link to={to}>{name}</Link></li>)}</ul>
-                </div>
-              </div>
-              <div className="stack">
-                <span className="eyebrow">Meet the founder</span>
-                <h2 id="founder" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1 }}>{FOUNDER.headline}</h2>
-                <p className="lead" style={{ color: '#d9d5f2' }}>{FOUNDER.intro}</p>
-                <ol className="chapters">
-                  {FOUNDER.chapters.map(c => (
-                    <li key={c.title}><h3>{c.title}</h3><p><Linked text={c.body} /></p></li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          </section>
-
-          <section className="section" aria-labelledby="philosophy">
-            <div className="container">
-              <div className="section-head">
-                <span className="eyebrow">Philosophy</span>
-                <H2 id="philosophy">How we build</H2>
-                <p>Six principles that run through every product we make, from the first food order in Dharmapuri to VibeLoop.</p>
-              </div>
-              <ol className="principles">
-                {FOUNDER.philosophy.map(p => <li key={p.title}><h3>{p.title}</h3><p>{p.body}</p></li>)}
-              </ol>
-            </div>
-          </section>
-        </>
-      )}
 
       <section className="section section--alt" aria-labelledby="org">
         <div className="container">
@@ -188,7 +144,6 @@ export function About() {
             <dl className="org__facts">
               <div className="org__fact"><dt><span className="org__ic"><Icon name="store" size={20} /></span>Organisation</dt><dd>{COMPANY.name}</dd></div>
               <div className="org__fact"><dt><span className="org__ic"><Icon name="spark" size={20} /></span>Founded</dt><dd>{COMPANY.founded}<small>{COMPANY.home}</small></dd></div>
-              <div className="org__fact"><dt><span className="org__ic"><Icon name="user" size={20} /></span>Founder</dt><dd><a href="#founder">Muniyappan Edumban</a><small>B.Tech · M.Tech</small></dd></div>
               <div className="org__fact"><dt><span className="org__ic"><Icon name="mail" size={20} /></span>Email</dt><dd><a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a><small>Support, partnerships and press</small></dd></div>
             </dl>
             <div className="org__products">
@@ -218,6 +173,16 @@ export function Help() {
         <p className="lead">Quick answers below. If you don't find what you need, get in touch.</p>
         <div className="btn-row"><CtaLink to="/contact?topic=support" id="help_contact" variant="primary">Contact support</CtaLink></div>
       </section>
+      <section className="section" aria-labelledby="start">
+        <div className="container">
+          <H2 id="start">New here? Start in four steps</H2>
+          <ol className="steps">
+            {[['Create your account', 'Sign up with your phone number and email, then pick your @ID.', '/signup'], ['Set your privacy', 'Choose who can message you and who sees your posts.', '/safety#controls'], ['Find your people', 'Search by exact @ID, or join a Hood for your town or interest.', '/features/hoods'], ['Post or stay quiet', 'Share a Drop on Glow, or keep it to a Hush chat.', '/features']].map(([h, p, to]) => (
+              <li key={h}><h3>{h}</h3><p>{p}</p><Link className="inline-link" to={to}>Show me</Link></li>
+            ))}
+          </ol>
+        </div>
+      </section>
       <section className="section section--alt" aria-labelledby="topics">
         <div className="container">
           <H2 id="topics">Browse help topics</H2>
@@ -237,11 +202,21 @@ export function Help() {
               ['/features/feed-dial', 'dial', 'Streamdial', 'Turn parts of your Glow Stream up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
+              ['/features/travel', 'pin', 'Travel guide & Vibe Map', 'Area guides, real places, official links and day plans.'],
+              ['/advertisers', 'megaphone', 'Glow Adworks', 'Campaigns, audiences, ad rules and billing for advertisers.'],
+              ['/business', 'store', 'Business accounts', 'Set up a business profile and manage your team.'],
+              ['/help#get-the-app', 'download', 'Get the app', 'Where to download VibeLoop for Android and iPhone.'],
               ['/products', 'store', 'Our other apps', 'Help with Nxa Ride and Nxa Ride Partner.'],
             ].map(([to, icon, h, p]) => (
               <Link key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></Link>
             ))}
           </div>
+        </div>
+      </section>
+      <section className="section section--night" aria-labelledby="get-the-app">
+        <div className="container container--narrow">
+          <H2 id="get-the-app">Get the app</H2>
+          <StoreBadges night />
         </div>
       </section>
       <On part="faq">
