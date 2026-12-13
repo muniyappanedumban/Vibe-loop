@@ -47,6 +47,7 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None) ->
     from .public_help_ask import answer
     cfg = config(db); ctx = _ctx(module, "app", None, base(lang), getattr(u, "state", None), None, None)
     out = answer(q, _articles(db, ctx)); out["lang"] = lang; out["label"] = label(lang)
+    out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask VibeLoop on the website (vibeloop9, decision 9)
     out["escalate"] = any(w in q.lower() for w in cfg["escalateWords"])
     if out.get("answer") and lang not in ("en",):
         from . import rji_models

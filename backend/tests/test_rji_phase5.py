@@ -16,7 +16,7 @@ def on(monkeypatch):
 def test_support_answers_or_opens_a_real_ticket(client, riya, admin, on):
     cap = client.get("/rji/support/capabilities", headers=riya).json(); assert cap["autoTicket"] and "No phone line" in " ".join(cap["limits"])
     r = client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"}); assert r.status_code == 200, r.text; r = r.json()
-    assert r["answer"] is None and r["next"]["ticket"] and r["label"].startswith("RJI AI")
+    assert r["answer"] is None and r["sources"] == [] and r["next"]["ticket"] and r["label"].startswith("RJI AI")
     e = client.post("/rji/support/ask", headers=riya, json={"question": "I want a refund of my money", "lang": "hi-Latn"}).json(); assert e["escalate"] and e["next"]["category"] == "payment"
     t = client.post("/rji/support/ticket", headers=riya, json={"module": "glow", "category": "payment", "subject": "Refund of my plan", "details": "Paid twice for the same plan this month."})
     assert t.status_code == 200, t.text and t.json()["status"] == "open" and "[asked RJI AI first]" in t.json()["details"]
