@@ -12,7 +12,7 @@ def test_selfie_reaction_to_a_drop(client, riya, admin):
     set_features(client, admin, postReactionSelfie=True, reactionSelfie=True)
     try:
         r = client.post("/posts/p1/selfie", headers=riya, json={"url": pic}); assert r.status_code == 200, r.text
-        m = r.json(); assert m["kind"] == "file" and m.get("selfie") is True and "Reacted to your Drop" in m["text"]
+        m = r.json(); assert m["kind"] == "file" and m.get("selfie") is True and "Reacted to your post" in m["text"]
         a1 = u(client, "u1")
         own = upload(client, a1, "me1.png", PNG)["url"]
         assert client.post("/posts/p1/selfie", headers=a1, json={"url": own}).status_code == 400        # never your own Drop

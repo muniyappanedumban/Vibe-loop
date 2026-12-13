@@ -553,7 +553,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
     if not c.group:
         for t in c.members:
             if t != u.id and not quiet and (not is_muted(my_state(c, t)) or priority(db, t, u.id)):
-                body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else notice_words(text))
+                body = {"viewonce": "View-once message", "snap": "Sent you a Quick Look", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else notice_words(text))
                 if enc: body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
     if c.group and not quiet:
@@ -1096,7 +1096,7 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     from .search_v3 import _insert_ignore
     first = _insert_ignore(db, "shot_notice", hashlib.sha256(f"{mid}:{u.id}".encode()).hexdigest(), {"at": M.now_ms()})
     tell = first and not blocked_between(db, u.id, m.sender)
-    if tell: chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Zap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
+    if tell: chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Quick Look" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
     db.commit()
     from .realtime import publish
     if tell: publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
@@ -1229,7 +1229,7 @@ def post_selfie(pid: str, b: PostSelfieIn, u: M.User = Depends(write_limit("mess
     if not a: raise HTTPException(404, "Post not found")
     c = open_dm(db, u, a); check_can_send(db, c, u)
     from .serial import post_label
-    return send_into(db, c, MsgIn(kind="file", attachment=AttachIn(url=b.url), selfie=True, text=f"Reacted to your Drop “{post_label(p)[:60]}”"), u,
+    return send_into(db, c, MsgIn(kind="file", attachment=AttachIn(url=b.url), selfie=True, text=f"Reacted to your post “{post_label(p)[:60]}”"), u,
                      ref={"type": "selfiePost", "id": p.id})
 
 # ---------- vibes (status, 24h) ----------

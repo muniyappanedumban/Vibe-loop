@@ -118,7 +118,7 @@ def kept(db: Session, p: M.Post):
     """Staff looked and it may stay. If only the number of reports had hidden it, it is back."""
     r = db.get(M.KV, (NS, p.id)); a = db.get(M.User, p.author_id)
     if r and (r.value or {}).get("auto") and p.hidden and a and not (a.settings or {}).get("deletedAt") and not db.get(M.KV, ("post_deleted", p.id)):
-        p.hidden = False; tell(db, p.author_id, "Your Drop is back", "It was hidden after some reports. We looked, and it can stay.")
+        p.hidden = False; tell(db, p.author_id, "Your post is back", "It was hidden after some reports. We looked, and it can stay.")
     db.merge(M.KV(ns=NS, key=p.id, value={"kept": M.now_ms()}))
 
 def kept_at(db: Session, pid: str) -> int:
@@ -137,7 +137,7 @@ CHILDREN = re.compile(r"child|minor|under.?age|under.?18|\bkids?\b|\bteen|porn|c
 
 def hidden_by_reports(db: Session, p: M.Post):
     p.hidden = True; db.merge(M.KV(ns=NS, key=p.id, value={"auto": M.now_ms()}))
-    if not any(CHILDREN.search(x or "") for x in db.scalars(select(M.Report.reason).where(M.Report.target.in_(same_target(p.id))).distinct().limit(200))): tell(db, p.author_id, "Your Drop is hidden while we look at it", "Several people reported it. If it's within the House Rules, it comes back.")
+    if not any(CHILDREN.search(x or "") for x in db.scalars(select(M.Report.reason).where(M.Report.target.in_(same_target(p.id))).distinct().limit(200))): tell(db, p.author_id, "Your post is hidden while we look at it", "Several people reported it. If it's within the House Rules, it comes back.")
 
 def tell(db: Session, uid: str | None, title: str, body: str, route: str = "AccountStanding"):
     if uid and db.get(M.User, uid): db.add(M.Notice(user_id=uid, kind="system", title=title, body=body, route=route))

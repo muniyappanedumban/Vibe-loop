@@ -7,7 +7,7 @@ import { FeeLine } from '../components/FeeLine';
 import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
-import { useSwitch } from '../lib/config';
+import { plain, useSwitch } from '../lib/config';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
 import { PassportRow } from './Competitions';
@@ -57,6 +57,7 @@ import { VoiceIntroPlayer } from '../components/VoiceBits';
 import { ContactNoteRow } from './GlowCreator';
 import { SearchEntry } from '../components/SearchEntry';
 
+const plainPage = (p: Page): Page => ({ ...p, title: plain(p.title), summary: p.summary && plain(p.summary), body: p.body && plain(p.body) });   // help articles use the app's own names
 type Page = { slug: string; module: string; kind: string; title: string; summary?: string; body?: string; coverUrl?: string | null; items?: any[]; updatedAt?: number; version?: number };
 const ICON: Record<string, IconName> = { 'help-hub': 'bulb', 'hit-us-up': 'chat', 'house-rules': 'book', 'privacy-promise': 'lock', 'data-receipt': 'archive', 'our-story': 'star', 'sos-lane': 'shield', 'glow-guide': 'spark', 'hush-guide': 'chat', 'get-the-apps': 'download' };
 
@@ -79,7 +80,7 @@ export function ContentHub({ navigation, route }: any) {
   const module: 'glow' | 'hush' = route?.params?.module === 'hush' ? 'hush' : 'glow'; const f = useConfig(s => s.cfg.features);
   const [pages, setPages] = useState<Page[]>([]); const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<'all' | 'glow' | 'hush'>('all'); const [inMod, setInMod] = useState<Record<string, string[]>>({});   // features.hubTabs (OFF)
-  useEffect(() => { Promise.all([call<Page[]>('GET', '/pages?module=glow'), call<Page[]>('GET', '/pages?module=hush')]).then(([a, b]) => { const seen = new Set<string>(); setInMod({ glow: a.map(p => p.slug), hush: b.map(p => p.slug) }); setPages([...a, ...b].filter(p => (seen.has(p.slug) ? false : (seen.add(p.slug), true)))); }).catch(e => setErr(e.message)); }, []);
+  useEffect(() => { Promise.all([call<Page[]>('GET', '/pages?module=glow'), call<Page[]>('GET', '/pages?module=hush')]).then(([a, b]) => { const seen = new Set<string>(); setInMod({ glow: a.map(p => p.slug), hush: b.map(p => p.slug) }); setPages([...a, ...b].filter(p => (seen.has(p.slug) ? false : (seen.add(p.slug), true))).map(plainPage)); }).catch(e => setErr(e.message)); }, []);
   const info = pages.filter(p => !['blog', 'news'].includes(p.kind) && (p.kind !== 'links' || f.appLinks !== false));
   return (
     <Screen>
@@ -116,7 +117,7 @@ export function PageView({ navigation, route }: any) {
   useEffect(() => { setFollows(null); if (followOn && slug && online()) call<any>('GET', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch(() => setFollows(null)); }, [slug, followOn]);
   const flipFollow = () => { const want = !follows; call<any>(want ? 'POST' : 'DELETE', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch(() => {}); };
   const readOn = useSwitch('blogReadProgress'); const rp = useReadProgress(readOn && !!p && ['blog', 'news'].includes(p.kind));   // R72 slice 3 (OFF = as before)
-  const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
+  const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(x => setP(plainPage(x))).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
   if (slug === 'sos-lane' && !p) return (
     <Screen>
       <Header title={$t("app.screens.Hub.sos_lane", "SOS Lane")} />
@@ -148,7 +149,7 @@ export function PageView({ navigation, route }: any) {
 
 export function Blog({ navigation, route }: any) {
   const module = route?.params?.module ?? 'glow'; const [items, setItems] = useState<Page[]>([]); const [kind, setKind] = useState<'blog' | 'news'>('blog');
-  useEffect(() => { call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(setItems).catch(() => setItems([])); }, [module, kind]);
+  useEffect(() => { call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(l => setItems(l.map(plainPage))).catch(() => setItems([])); }, [module, kind]);
   return (
     <Screen>
       <Header title={kind === 'blog' ? (module === 'hush' ? 'Hush Notes' : 'The Loopdown') : 'Fresh Wire'} sub={kind === 'blog' ? 'Notes from the LoopVib team' : 'Product news & updates'} />

@@ -18,9 +18,9 @@ def test_reaction_comment_reply_mention_follow(client, riya):
     a1, a3 = u(client, "u1"), u(client, "u3")
     p = mkpost(client, riya)
     client.post(f"/posts/{p['id']}/react", headers=a1, json={"key": "heart"})
-    n = notices(client, riya, "reaction"); assert n and "reacted to your Drop" in n[0]["title"] and n[0]["params"]["id"] == p["id"]
+    n = notices(client, riya, "reaction"); assert n and "reacted to your post" in n[0]["title"] and n[0]["params"]["id"] == p["id"]
     c = client.post(f"/posts/{p['id']}/comments", headers=a1, json={"text": "love this"}).json()["comment"]["id"]
-    assert any("commented on your Drop" in x["title"] for x in notices(client, riya, "comment"))
+    assert any("commented on your post" in x["title"] for x in notices(client, riya, "comment"))
     h3 = client.get("/me", headers=a3).json()["handle"].lstrip("@")
     client.post(f"/posts/{p['id']}/comments", headers=riya, json={"text": f"thanks! cc @{h3}", "replyTo": c})
     assert any("replied to your comment" in x["title"] for x in notices(client, a1, "comment"))

@@ -51,7 +51,7 @@ def set_rules(tid: str, b: RulesIn, a: M.User = Depends(MOD), db: Session = Depe
     from .routes_pages import safe_md
     t = _town(db, tid); safe_md(b.rules)
     t.rules = b.rules.strip() or None
-    _notice(db, t.owner_id, f"House rules updated: {t.name}", f"The LoopVib team changed your Hood's rules. Reason: {b.reason}")
+    _notice(db, t.owner_id, f"House rules updated: {t.name}", f"The LoopVib team changed your local group's rules. Reason: {b.reason}")
     audit(db, a.handle, "town.rules", f"{tid} {b.reason}"[:300]); db.commit(); return detail(tid, a, db)
 
 class ReasonIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
@@ -63,7 +63,7 @@ def remove_member(tid: str, uid: str, b: ReasonIn, a: M.User = Depends(MOD), db:
     if uid == t.owner_id: raise HTTPException(400, "Transfer ownership first — the owner can't be removed")
     m = db.get(M.TownMember, (tid, uid))
     if not m: raise HTTPException(404, "Not a member")
-    db.delete(m); _notice(db, uid, f"Removed from {t.name}", f"The LoopVib team removed you from this Hood. Reason: {b.reason}")
+    db.delete(m); _notice(db, uid, f"Removed from {t.name}", f"The LoopVib team removed you from this local group. Reason: {b.reason}")
     audit(db, a.handle, "town.member_remove", f"{tid} {uid} {b.reason}"[:300]); db.commit(); return {"ok": True}
 
 class TransferIn(BaseModel): userId: str = Field(max_length=40); reason: str = Field(min_length=5, max_length=300)

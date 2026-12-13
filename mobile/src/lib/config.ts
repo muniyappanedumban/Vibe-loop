@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, useSession, onForgetAccount } from './api';
 import { syncTheme } from '../theme/applyTheme';
 import { navShown } from './sectionSwitches';
+import { skyCopy, skyPacked } from './skyCopy';
 
 export type NavItem = { key: string; label: string; icon: string; enabled: boolean; order: number };
 export type AppConfig = {
@@ -82,8 +83,16 @@ const NO_STRINGS: Record<string, string> = {};
 export const useStrings = (): Record<string, string> => useConfig(s => (langPacksOn(s.cfg.features as any) ? s.cfg.languages?.strings ?? NO_STRINGS : NO_STRINGS));
 export const useShownLang = (): string => useConfig(s => shownLang(s.cfg));
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */
-export const t = (key: string, fallback: string) => packText(useConfig.getState().cfg, key) ?? fallback;
-export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => packText(cfg, key) ?? fallback; };
+/** One text as shown. While Skyline is ON the coined words in it become the plain names (lib/skyCopy.ts), here, so every screen says the same. */
+const said = (cfg: AppConfig, key: string, fallback: string): string => { const p = packText(cfg, key);
+  if (cfg.features?.skyline !== true) return p ?? fallback;
+  const id = p === undefined || shownLang(cfg) === 'en' ? p ?? fallback : null; if (id === null) return skyPacked(p!, cfg.languages.strings);
+  let v = plainSaid.get(id); if (v === undefined) { v = skyCopy(id); if (plainSaid.size < 8000) plainSaid.set(id, v); } return v; };
+const plainSaid = new Map<string, string>();      // the texts of the app are fixed, so each is worked out once
+export const t = (key: string, fallback: string) => said(useConfig.getState().cfg, key, fallback);
+export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => said(cfg, key, fallback); };
+/** A text that came from the server (an error, a help article): the same plain names as the app's own texts. */
+export const plain = (s: string): string => (useConfig.getState().cfg.features?.skyline === true ? skyCopy(s) : s);
 /** Feature flag: ON only when the config says exactly true; a key it doesn't send reads OFF (admin audit, 5 Dec). Before the first
  *  /app-config the built-in config carries every switch the server ships ON (defaultFeatures.ts, kept equal to the server by
  *  backend/tests/test_app_feature_keys.py, which also proves every key read here by name is sent). */

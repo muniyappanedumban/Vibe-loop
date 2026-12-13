@@ -871,7 +871,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
     if not publish_at:
-        from .social_notify import mentions as _notify_mentions; _notify_mentions(db, p.text, u, p, "in a Drop")
+        from .social_notify import mentions as _notify_mentions; _notify_mentions(db, p.text, u, p, "in a post")
     from .media_rights import inherit; inherit(db, u, p)      # the author's "others may save my media" becomes this Drop's choice (features.mediaDownloads)
     if not publish_at: from .hype_circle import after_post as _hype; _hype(db, u, p)      # L731 Hype Circle (features.hypeCircle OFF): the creator's own group gets the card
     from . import safety_words; safety_words.post(db, u, p)      # R127: staff are told, nothing is blocked (features.safetyWords OFF)

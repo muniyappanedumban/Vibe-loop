@@ -52,13 +52,13 @@ def mentions(db: Session, text: str | None, actor: M.User, post: M.Post, where: 
 
 
 def post_reaction(db: Session, actor: M.User, post: M.Post):
-    activity(db, post.author_id, actor, "reaction", "reacted to your Drop", "PostDetail", {"id": post.id}, post.text or "")
+    activity(db, post.author_id, actor, "reaction", "reacted to your post", "PostDetail", {"id": post.id}, post.text or "")
 
 
 def comment(db: Session, actor: M.User, post: M.Post, cm: M.Comment, allowed: bool = False):
     if cm.held: return                                    # held by Comment Guard / Restrict: the author reviews it first
     told = {actor.id} | ({post.author_id} if allowed else set())      # allowed: its author has just let it through and needs no notice
-    if not allowed and activity(db, post.author_id, actor, "comment", "commented on your Drop", "PostDetail", {"id": post.id, "comment": cm.id}, cm.text): told.add(post.author_id)
+    if not allowed and activity(db, post.author_id, actor, "comment", "commented on your post", "PostDetail", {"id": post.id, "comment": cm.id}, cm.text): told.add(post.author_id)
     if cm.reply_to and (parent := db.get(M.Comment, cm.reply_to)) and parent.by not in told:
         if activity(db, parent.by, actor, "comment", "replied to your comment", "PostDetail", {"id": post.id, "comment": cm.id}, cm.text): told.add(parent.by)
     mentions(db, cm.text, actor, post, "in a comment", skip=told)
