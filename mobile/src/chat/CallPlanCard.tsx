@@ -6,6 +6,8 @@ import { useNavigation } from '@react-navigation/native';
 import { CC } from './theme';
 import { CBtn, CCard, CChip, CHeader, CInput, CRow, CScreen, CToggleRow, useCToast } from './ui';
 import { ChatIcon } from './ChatIcon';
+import { useShown } from './vault';
+import { withVault } from '../components/VaultGate';
 import { useChat, Conv, Msg } from './useChat';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
@@ -42,8 +44,9 @@ export function CallPlanCard({ msg, me }: { msg: Msg; me: boolean }) {
 
 const REMIND = [0, 5, 10, 15, 30, 60] as const;
 /** Plan a call: choose the chat (unless one was given), voice or video, the time, a title and the reminder. Also the person's own on/off. */
-export function CallPlanNew({ navigation, route }: any) {
-  const on = useOn(); const convs = useChat(s => s.convs).filter((c: Conv) => !c.request); const { toast, show } = useCToast();
+// A hidden chat isn't listed; one opened from its own page is already behind the PIN.
+function CallPlanNewScreen({ navigation, route }: any) {
+  const on = useOn(); const shown = useShown(); const convs = useChat(s => s.convs).filter((c: Conv) => !c.request && (shown(c.id) || c.id === route?.params?.convId)); const { toast, show } = useCToast();
   const [cid, setCid] = useState<string | null>(route?.params?.convId ?? null); const [media, setMedia] = useState<'audio' | 'video'>('audio'); const [at, setAt] = useState<number | undefined>(soon());
   const [title, setTitle] = useState(''); const [remind, setRemind] = useState<number>(10); const [busy, setBusy] = useState(false); const [mine, setMine] = useState(true);
   useEffect(() => { if (on) call<{ on: boolean }>('GET', '/me/call-plans').then(r => setMine(r.on)).catch(() => {}); }, [on]);
@@ -63,7 +66,7 @@ export function CallPlanNew({ navigation, route }: any) {
       <CCard style={{ gap: 10, marginBottom: 12 }}>
         <Text style={{ fontWeight: '700', color: CC.ink }}>{c ? (c.group ? c.title : c.members[0]?.name) : $t('app.chat.CallPlan.pick', 'Choose a chat')}</Text>
         {c ? (route?.params?.convId ? null : <CBtn small kind="ghost" title={$t('app.chat.CallPlan.change', 'Choose another chat')} onPress={() => setCid(null)} />)
-          : convs.slice(0, 40).map(x => <CRow key={x.id} icon={x.group ? 'friends' : 'chats'} title={x.group ? x.title : (x.members[0]?.name ?? '')} onPress={() => setCid(x.id)} />)}
+          : convs.filter(x => shown(x.id)).slice(0, 40).map(x => <CRow key={x.id} icon={x.group ? 'friends' : 'chats'} title={x.group ? x.title : (x.members[0]?.name ?? '')} onPress={() => setCid(x.id)} />)}
       </CCard>
       {c ? <CCard style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><CChip icon="phone" label={$t('app.chat.CallPlan.voice', 'Voice call')} active={media === 'audio'} onPress={() => setMedia('audio')} /><CChip icon="video" label={$t('app.chat.CallPlan.video', 'Video call')} active={media === 'video'} onPress={() => setMedia('video')} /></View>
@@ -76,3 +79,4 @@ export function CallPlanNew({ navigation, route }: any) {
     </> : null}
   </CScreen>{toast}</View>);
 }
+export const CallPlanNew = withVault('CallPlanNew', CallPlanNewScreen);

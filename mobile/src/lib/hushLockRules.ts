@@ -1,7 +1,7 @@
 /** Lock Hush (the person's own setting): which screens ask for the phone's unlock first. Pure (test/hushLock.test.ts). */
 import { CHAT_SCREENS, texts } from './vaultRules';
 /** Screens with messages, chat names, or a way to switch the lock off. test/hushLock.test.ts goes red for a new Hush screen that is in neither list. */
-const ASKS: ReadonlySet<string> = new Set([...CHAT_SCREENS, 'ChatSearch', 'Starred', 'ChatDecisions', 'NewChat', 'ShareToChat', 'DataUse', 'ChatSecurity', 'ChatBackup', 'CallLog', 'CallLinks', 'GlowMessages',
+const ASKS: ReadonlySet<string> = new Set(['CallPlanNew', ...CHAT_SCREENS, 'ChatSearch', 'Starred', 'ChatDecisions', 'NewChat', 'ShareToChat', 'DataUse', 'ChatSecurity', 'ChatBackup', 'CallLog', 'CallLinks', 'GlowMessages',
   'Friends', 'Vibes', 'TownRoom', 'HoodEvents', 'Channel', 'Channels', 'StatusView', 'MoodSettings', 'GroupInvites', 'Pacts', 'PrivacyCheckup', 'ChatGamesList', 'ChatGameRoom', 'BizChatTools', 'BizBroadcasts', 'BizShop', 'GroupThread', 'SafetyNumber',
   // add-ons that list the person's chats or show what was written in one
   'RemindThem', 'MeetingNotes', 'MemoryJar', 'KindnessStreak', 'QuietReply', 'ConfessionBox', 'TimeZoneBoard', 'ReadLaterShelf', 'StudySprint', 'SharedBudget', 'VoteToPin', 'RecipeSwap', 'WorkoutPair',
