@@ -933,6 +933,8 @@ SEARCH_ALL_TRGM = [("ix_sparks_text_trgm", "sparks", "lower(text)"), ("ix_convs_
     ("ix_store_products_title_trgm", "store_products", "lower(title)"), ("ix_store_products_desc_trgm", "store_products", 'lower("desc")'),
     ("ix_loop_posts_title_trgm", "loop_posts", "lower(title)"), ("ix_loop_posts_about_trgm", "loop_posts", "lower(about)"),
     ("ix_marketplace_briefs_title_trgm", "marketplace_briefs", "lower(title)"), ("ix_marketplace_briefs_body_trgm", "marketplace_briefs", "lower(body)")]
+IS_FLICK, IS_AUDIO = "(posts.media_kind = 'video' OR posts.kind = 'motion')", "(posts.kind = 'audio' OR posts.media_kind = 'audio')"
+Index("ix_posts_flick_at", Post.at, postgresql_where=text(IS_FLICK)); Index("ix_posts_audio_at", Post.at, postgresql_where=text(IS_AUDIO))
 for _n, _t, _e in SEARCH_ALL_TRGM:
     event.listen(Base.metadata, "after_create", DDL(
         f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') AND to_regclass('{_t}') IS NOT NULL THEN "

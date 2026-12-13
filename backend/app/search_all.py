@@ -23,7 +23,7 @@ Under 18: the viewer sees no jobs, stays or ads; and an adult sees no under-18 p
 India-only: every place-like result is from the Indian data the app holds; there is no foreign source.
 History: saved like /search/v2 unless private=1 or history is paused (search_ux). Report: each item carries what POST /speakup needs."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
@@ -93,8 +93,7 @@ def _people(db, u, q, n, creators=False):
 def _posts(db, u, q, n, video=False, audio=False, author: str = ""):
     from .routes_search2 import text_posts
     from .serial import posts_json
-    where = ((or_(M.Post.media_kind == "video", M.Post.kind == "motion"),) if video else
-             (or_(M.Post.kind == "audio", M.Post.media_kind == "audio"),) if audio else ())
+    where = (text(M.IS_FLICK),) if video else (text(M.IS_AUDIO),) if audio else ()      # written as the partial indexes are: few videos or audio posts never mean reading every post
     if author: where += (M.Post.author_id == author,)      # search inside one person's posts (their profile); the same visibility as any search
     rows = text_posts(db, u, q, n, where)
     return posts_json(db, rows[:n], u)      # one batched load for the page (as the feed), not a few queries per post
@@ -102,9 +101,9 @@ def _posts(db, u, q, n, video=False, audio=False, author: str = ""):
 
 def _blinks(db, u, q, n):
     from .leaving import away_sql
-    from .routes_search2 import has, open_to
+    from .routes_search2 import has, is_open
     from .blink_rule import alive, for_some, removed
-    rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), M.Spark.author_id.in_(open_to(u)), has(func.lower(M.Spark.text), q))
+    rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), is_open(M.Spark.author_id, u), has(func.lower(M.Spark.text), q))
                       .order_by(M.Spark.at.desc()).limit(n * 4)).all()
     from .reposts import drop_orphans; rows = drop_orphans(db, u, rows)   # a repost Blink never stays without its original (R187 s21)
     users: dict = {}; out = []; ok = _authors_ok(db, u, {s.author_id for s in rows}, users)

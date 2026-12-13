@@ -1,5 +1,6 @@
 """Per-request memo (reqcache): repeated reads of the caller's users row, session, config layer and follower count are served once per
 request; any write in the request, ORM or bulk, is seen by the next read; nothing survives the request."""
+import pytest
 from sqlalchemy import delete, event, update
 from app import models as M, reqcache as RC
 from app.config_resolver import followers
@@ -36,8 +37,15 @@ def test_writes_are_seen_inside_the_request(client, riya):
     assert RC.memo() is None
 
 
-def test_signed_out_session_is_refused_on_the_next_request(client, riya):
-    assert client.get("/me", headers=riya).status_code == 200
+@pytest.mark.parametrize("what,code", [("signed out", 401), ("suspended", 403), ("token_version", 401)])
+def test_refused_on_the_very_next_request(client, riya, what, code):
+    """The memo lives for one request: signing out, a suspension and a token_version bump count from the next one."""
     rid = client.get("/me", headers=riya).json()["id"]
-    with SessionLocal() as db: db.execute(update(M.AuthSession).where(M.AuthSession.user_id == rid).values(revoked_at=M.now_ms())); db.commit()
-    assert client.get("/me", headers=riya).status_code == 401
+    with SessionLocal() as db:
+        if what == "signed out": db.execute(update(M.AuthSession).where(M.AuthSession.user_id == rid).values(revoked_at=M.now_ms()))
+        elif what == "suspended": db.execute(update(M.User).where(M.User.id == rid).values(suspended=True))
+        else: db.execute(update(M.User).where(M.User.id == rid).values(token_version=M.User.token_version + 1))
+        db.commit()
+    try: assert client.get("/feed", headers=riya).status_code == code
+    finally:
+        with SessionLocal() as db: db.execute(update(M.User).where(M.User.id == rid).values(suspended=False)); db.commit()

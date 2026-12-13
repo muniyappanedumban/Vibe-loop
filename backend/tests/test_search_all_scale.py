@@ -59,3 +59,16 @@ def test_one_letter_runs_no_like(client, riya, admin):
     finally: event.remove(engine, "before_cursor_execute", c)
     assert r.status_code == 200 and set(r.json()) >= {"q", "results", "failed", "marks", "emptyMark"} and not any(r.json()["results"].values())
     assert not any(" LIKE " in s for s in seen)
+
+
+def test_no_search_starts_from_every_account(client, riya, admin):
+    """`x IN (SELECT users.id FROM users WHERE <rules>)` read the whole users table on every search: the rules are asked of the rows in hand."""
+    from tests.test_v5 import set_features
+    set_features(client, admin, unifiedSearch=True)
+    seen = []
+    def c(conn, cur, stmt, *a, **k): seen.append(" ".join(stmt.split()))
+    event.listen(engine, "before_cursor_execute", c)
+    try: r = client.get("/search/all", headers=riya, params={"q": "chai"})
+    finally: event.remove(engine, "before_cursor_execute", c)
+    assert r.status_code == 200 and not r.json()["failed"], r.text
+    assert not [s for s in seen if "IN (SELECT users.id FROM users WHERE users.suspended" in s]
