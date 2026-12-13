@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { call } from '../../lib/api';
-import { t as $t, useLimit } from '../../lib/config';
+import { t as $t, useConfig, useLimit } from '../../lib/config';
 import { S } from '../../theme/tokens';
 import { CBtn, CCard, CChip, CHeader, CIconBtn, CInput, CRow, CScreen, ct, useCToast } from '../ui';
 import { ChatIcon } from '../ChatIcon';
@@ -21,6 +21,8 @@ export default function NewChatSimple({ navigation, glow, addTo }: { navigation:
   const open = (ids: string[], title?: string) => { if (busy) return; setBusy(true); chat.newConv(ids, title, glow ? 'glow' : 'hush').then(c => navigation.replace('ChatRoom', { id: c.id, write: true })).catch(fail); };
   const tick = (p: Person) => { if (pick.some(x => x.id === p.id)) return setPick(pick.filter(x => x.id !== p.id)); if (pick.length + (inGroup?.length ?? 0) + 1 >= most) return show($t(K + 'full', 'This group is full'), true); setPick([...pick, p]); };
   const add = () => { if (busy) return; setBusy(true); call('POST', `/conv/${addTo}/members`, { ids: pick.map(p => p.id) }).then(() => { chat.loadAll().catch(() => {}); navigation.goBack(); }).catch(fail); };
+  const selfOn = useConfig(s => (s.cfg.features as any).selfChat === true) && !glow;   // "Message yourself" is a Hush chat
+  const mine = () => { if (busy) return; setBusy(true); call<{ id: string }>('POST', '/conv/self').then(async c => { await chat.refreshConvs(); navigation.replace('ChatRoom', { id: c.id, write: true }); }).catch(fail); };
   const title = addTo ? $t(K + 'add_people', 'Add people') : group ? $t(K + 'new_group', 'New group') : $t(K + 'title', 'New chat');
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -36,7 +38,8 @@ export default function NewChatSimple({ navigation, glow, addTo }: { navigation:
       </CCard> : null}
       <PeopleFinder navigation={navigation} glow={glow} hide={inGroup} onPick={group ? tick : p => open([p.id])} right={group ? p => { const on = pick.some(x => x.id === p.id); return <View accessibilityLabel={on ? $t(K + 'picked', 'Picked') : $t(K + 'not_picked', 'Not picked')}><ChatIcon name={on ? 'check' : 'plus'} size={20} color={on ? CC.teal : CC.inkSoft} /></View>; } : undefined}
         note={group ? $t(K + 'group_note', 'They are asked before they join your group.') : $t(K + 'request_note', 'Your first message reaches them as a request.')}>
-        {group ? null : <CCard style={{ marginBottom: S.lg }}><CRow icon="friends" title={$t(K + 'new_group', 'New group')} onPress={() => setGroup(true)} /></CCard>}
+        {group ? null : <CCard style={{ marginBottom: S.lg }}><CRow icon="friends" title={$t(K + 'new_group', 'New group')} onPress={() => setGroup(true)} />
+          {selfOn ? <CRow icon="star" title={$t('app.chat.screens.Chats.message_yourself', 'Message yourself')} sub={$t('app.chat.screens.Chats.notes_links_and_files_only_you_see', 'Notes, links and files only you see')} onPress={mine} /> : null}</CCard>}
       </PeopleFinder>
     </CScreen>{toast}</View>
   );

@@ -38,6 +38,10 @@ import { useMediaTray } from '../../lib/media';
 import { AppState, Image, Platform } from 'react-native';
 import { SignInNeeded } from './Chats';
 import UpdatesSimple from './UpdatesSimple';
+import PeopleSimple from './PeopleSimple';
+import { CodePage } from './CodePage';
+import { QrScan } from './QrJoin';
+import { useSectionOn } from '../../lib/useSection';
 import { PeopleFinder } from '../PeopleFinder';
 import { useSimple } from '../../lib/simple';
 import { audienceName, loadMoodRules, MoodRules } from './Mood';
@@ -53,7 +57,8 @@ import { TownPollsCard } from '../TownPolls';
 import { TownCover, TownMediaTab } from '../TownMedia';
 import { TownFilesCard } from '../TownFiles';
 
-export function Friends({ navigation }: any) {
+export function Friends(p: any) { const simple = useSimple(); return simple && online() ? <PeopleSimple {...p} /> : <FriendsFull {...p} />; }   // simple version: one People page
+function FriendsFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
   const st = useChat(); const tr = useT(); const { toast, show } = useCToast();
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
@@ -109,12 +114,13 @@ export function Friends({ navigation }: any) {
   );
 }
 
-export function MyCode() {
+export function MyCode(p: any) { const simple = useSimple(); const scan = useSectionOn('QrJoin'); return simple ? <CodePage first="mine" mine={top => <MyCodeFull top={top} />} scan={scan && online() ? top => <QrScan {...p} top={top} /> : undefined} /> : <MyCodeFull />; }   // simple version: My code and Scan on one page
+export function MyCodeFull({ top }: { top?: React.ReactNode }) {
   const s = useStyles(make_s, 'chat.People.s');
   const sess = useSession(); const me = sess.accounts.find(a => a.id === sess.activeId); const handle = me?.handle ?? '@you'; const link = profileLink(handle);
   return (
     <CScreen>
-      <CHeader title={$t("app.chat.screens.People.id_card", "ID Card")} sub={$t("app.chat.screens.People.share_this_instead_of_a_phone_number", "Share this instead of a phone number")} />
+      {top ?? <CHeader title={$t("app.chat.screens.People.id_card", "ID Card")} sub={$t("app.chat.screens.People.share_this_instead_of_a_phone_number", "Share this instead of a phone number")} />}
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.card}>
         <CAvatar name={me?.name ?? 'You'} h={me?.hue ?? 180} size={64} />
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
