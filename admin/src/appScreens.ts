@@ -25,7 +25,7 @@ export const APP_SCREENS: string[] = [
   'MyCode', 'MyData', 'MyPlans', 'MyReceipts', 'MyTrust', 'MyTrustAsk', 'MyTrustDoc', 'Nearby', 'NeighbourNod', 'NewChat', 'NewLoop', 'NewPost',
   'NightQuestion', 'Nominee', 'Notifications', 'OfficeHours', 'Onboarding', 'Orbit', 'OrgInvites', 'Outbox', 'PackingKits', 'Pacts', 'PageView',
   'Passkeys', 'Payout', 'PayoutDetails', 'Personas', 'PetCorner', 'PhotoPrompt', 'PlaceBlinks', 'PlaceNoteDrop', 'PlanBoard', 'PlaylistPins',
-  'PollOfPlans', 'PrivacyDashboard', 'ProductView', 'Profile', 'Props', 'PublicGroups', 'QuietReply', 'ReachWindows', 'ReadLaterShelf', 'RecipeBox',
+  'PollOfPlans', 'PrivacyDashboard', 'ProductView', 'Profile', 'ProfileTools', 'Props', 'PublicGroups', 'QuietReply', 'ReachWindows', 'ReadLaterShelf', 'RecipeBox',
   'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'RjiAds', 'RjiAi', 'RjiCreate', 'RjiInbox', 'RjiIntegrations', 'RjiOutreach', 'RjiPanel', 'RjiPlans', 'RjiRules', 'RjiSettings', 'RjiShield', 'RjiStudio', 'RjiSupport', 'RjiTasks', 'RjiWrite', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
   'SecretSanta', 'SecurityCenter', 'Settings', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShoutoutSwap', 'SignIn',
   'SilentCheck', 'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'Constellation', 'VibeArchive', 'VibeCapsules', 'VibeFlow', 'VibeSphere', 'VibeCircle', 'VibeBridge', 'VibeId', 'VibeTrace', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView',
