@@ -20,7 +20,7 @@ def test_one_item_on_home_hidden_leaves_the_list_and_it_is_recorded(client, admi
     s = mine(client, riya); assert s["home"] == "creator" and "creator" not in s["tools"] and "insights" not in s["tools"] and "lessons" in s["tools"]
     assert put(client, admin, DEFAULT).status_code == 409      # changed since the page was loaded
     assert "Creator tools: tools → home" in client.get("/admin/audit", headers=admin).text
-    assert put(client, admin, DEFAULT, was=new).status_code == 200 and mine(client, riya) == {"home": None, "tools": [i for i in mine(client, riya)["tools"]]} and mine(client, riya)["home"] is None
+    assert put(client, admin, DEFAULT, was=new).status_code == 200 and mine(client, riya)["home"] is None and "insights" in mine(client, riya)["tools"]
 
 def test_a_place_never_turns_a_feature_on(client, admin, riya):
     off = [i["id"] for i in client.get("/admin/simple/places", headers=admin).json()["items"] if not i["on"]]

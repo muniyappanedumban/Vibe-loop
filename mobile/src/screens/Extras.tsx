@@ -1,5 +1,7 @@
 import { MoreTools } from '../components/MoreTools';
 import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
+import { SettingsSimple } from './SettingsSimple';
+import { simpleSettingsOn } from '../lib/settingsSimple';
 import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
@@ -335,7 +337,12 @@ function AccessibilityCard() {
     </Card>
   );
 }
-export function SettingsHub({ navigation }: any) {
+export function SettingsHub({ navigation, route }: any) {
+  const simple = useConfig(x => simpleSettingsOn(x.cfg.features as any, route?.params?.full));   // Simple LoopVib: 8 groups; "All settings" opens this page in full
+  if (simple) return <SettingsSimple navigation={navigation} />;
+  return <SettingsHubFull navigation={navigation} />;
+}
+function SettingsHubFull({ navigation }: any) {
   const maxAcc = useLimit('maxAccounts', 5);   // R96: the admin's number
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow').length > 0);   // R62 (OFF)
   const vibePulseOn = useConfig(c => (c.cfg.features as any)?.vibePulse === true);   // R167-12, OFF
