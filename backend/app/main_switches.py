@@ -64,14 +64,15 @@ def put_one(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessi
 
 class RjiOff:
     """While features.rji is off for the caller, every /rji/* call answers 404 before anything else runs (body checks included), the
-    same answer the RJI routes give themselves. /rji/status stays open: it is how the app learns RJI is off. Pure ASGI."""
+    same answer the RJI routes give themselves. /rji/status stays open: it is how the app learns RJI is off. Ways out stay open too
+    (vibeloop10): a person deleting their own RJI rows and leaving a team; those routes decide for themselves. Pure ASGI."""
     def __init__(self, app): self.app = app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             from .flags_enforce import route_path, _state
             p = route_path(scope); p = p[3:] if p.startswith("/v1/") else p
-            if p.startswith("/rji/") and p != "/rji/status" and scope["method"] != "OPTIONS":
+            if p.startswith("/rji/") and p != "/rji/status" and scope["method"] not in ("OPTIONS", "DELETE") and not p.endswith("/leave"):
                 from starlette.concurrency import run_in_threadpool
                 from starlette.responses import JSONResponse
                 h = dict(scope.get("headers") or [])
