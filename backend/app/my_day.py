@@ -306,7 +306,9 @@ def public_recipe(slug: str, db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------- admin
-CFG, FIN, CONTENT = perm("config"), perm("finance"), perm("content")
+CFG = perm("config")
+FIN = perm("finance")
+CONTENT = perm("content")
 
 @router.get("/admin/myday")
 def admin_get(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
