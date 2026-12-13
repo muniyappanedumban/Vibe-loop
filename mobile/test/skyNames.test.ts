@@ -19,7 +19,7 @@ test('no other platform section names among the new names', () => {
 });
 test('owner 12 Dec: the last coined labels are plain too; Drop became Post on 13 Dec', () => {
   assert.equal(skyName('Pings'), 'Notifications'); assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Kickoff'), 'New campaign');
-  assert.equal(skyName('Seek people, Drops, #tags, Hoods…'), 'Search people, Posts, #tags, Hoods…');
+  assert.equal(skyName('Seek people, Drops, #tags, Hoods…'), 'Search people, Posts, #tags, Local groups…');
   assert.equal(skyName('Your Blink'), 'Your Story'); assert.equal(skyName('Glowplus'), 'More in Glow'); assert.equal(skyName('New Drop'), 'New Post');
 });
 test('owner 13 Dec: the creator area reads in plain words, as a tile label and inside a sentence', () => {
@@ -51,4 +51,10 @@ test('notes under titles: the Lexicon words go back to plain ones', async () => 
   const { skyName, lexText } = await import('../src/lib/lexicon.ts');
   assert.equal(skyName(lexText('2 Followers · Explore more')), '2 Followers · Find more');
   assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /skyWords\(skyText\(/);
+});
+
+test('owner 13 Dec, the one word list: Story, Video, Post, Local group, Group; never LoopVib or "the loop"', () => {
+  assert.equal(skyName('Hood'), 'Local group'); assert.equal(skyName('Start a Hood'), 'Start a Local group'); assert.equal(skyName('Squads'), 'Groups'); assert.equal(skyName('Clips'), 'Videos');
+  assert.equal(skyName('Welcome to LoopVib'), 'Welcome to LoopVib'); assert.equal(skyName('Join the loop'), 'Join the loop'); assert.equal(skyName('Stay in the loop'), 'Stay in the loop');
+  assert.equal(skyName('Loop'), 'Post'); assert.equal(skyName('Loop Battles'), 'Loop Battles');   // Loop and Clip change as a whole label only: inside a sentence they are also feature names
 });

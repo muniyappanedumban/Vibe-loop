@@ -33,6 +33,10 @@ IST_MS = 19_800_000; DAY_MS = 86_400_000
 WRITE = perm("config")
 
 
+def tool_on(db: Session, u: M.User, tool: str) -> bool:
+    from .realtime import feature
+    return feature(db, u, "designMaker") if tool == "design" else feature(db, u, "storyMaker")      # the names are written out so the switch check can read them
+
 def _tool(v) -> dict:
     v = v if isinstance(v, dict) else {}
     n = v.get("freePerDay"); slab = v.get("slab")
@@ -71,21 +75,21 @@ def price_of_next(rule: dict, paid_so_far: int) -> int:
 
 def status(db: Session, u: M.User, tool: str, now_ms: int) -> dict:
     from .realtime import feature
-    rule = rules(db)[tool]; on = feature(db, u, SWITCH[tool]); n = used(db, u.id, tool, now_ms) if on else 0; free = unlimited(db, u, rule)
+    rule = rules(db)[tool]; on = tool_on(db, u, tool); n = used(db, u.id, tool, now_ms) if on else 0; free = unlimited(db, u, rule)
     left = max(0, rule["freePerDay"] - n)
     return {"on": on, "usedToday": n, "freePerDay": rule["freePerDay"], "freeLeft": None if free else left, "unlimited": free,
             "paid": rule["paid"], "nextPaise": 0 if free or left else price_of_next(rule, n - rule["freePerDay"]), "ads": rule["ads"] and not free}
 
 def _need(db: Session, u: M.User, tool: str):
     from .realtime import feature
-    if not feature(db, u, SWITCH[tool]): raise HTTPException(403, "This isn't available right now")
+    if not tool_on(db, u, tool): raise HTTPException(403, "This isn't available right now")
 
 
 # ---------------------------------------------------------------- the person
 @router.get("/maker")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
-    now = M.now_ms(); return {**{t: status(db, u, t, now) for t in TOOLS}, "fromLink": feature(db, u, LINK)}
+    now = M.now_ms(); return {**{t: status(db, u, t, now) for t in TOOLS}, "fromLink": feature(db, u, "makerFromLink")}
 
 class UseIn(BaseModel): tool: Literal["design", "story"]
 
@@ -120,7 +124,7 @@ def from_link(b: LinkIn, req: Request, u: M.User = Depends(current_user), db: Se
     from .ratelimit import enforce_write, client_ip
     from . import link_preview
     _need(db, u, b.tool)
-    if not feature(db, u, LINK): raise HTTPException(403, "Making from a link is turned off")
+    if not feature(db, u, "makerFromLink"): raise HTTPException(403, "Making from a link is turned off")
     enforce_write("link_preview", u.id, client_ip(req))
     out = outline(link_preview.fetch(db, b.url))
     if not out["title"] and not out["about"]: raise HTTPException(422, "That page shows nothing we can read. Type what it is about instead.")

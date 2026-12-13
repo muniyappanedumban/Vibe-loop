@@ -87,7 +87,13 @@
     "Glint": "Pinned",
     "VibeLink": "Circuit Mode",
     "Drops": "Posts",
-    "Drop": "Post"
+    "Drop": "Post",
+    "Hood": "Local group",
+    "Hoods": "Local groups",
+    "Squad": "Group",
+    "Squads": "Groups",
+    "Clip": "Video",
+    "Clips": "Videos"
   },
   "inText": [
     "Flicks",
@@ -143,6 +149,10 @@
     "Whisper",
     "VibeLink",
     "Drops",
-    "Drop"
+    "Drop",
+    "Hoods",
+    "Hood",
+    "Squads",
+    "Squad"
   ]
 }

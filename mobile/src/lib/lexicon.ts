@@ -221,7 +221,7 @@ export const lexText = (s: string) => { const t = lexWords(s); return typeof s =
 /** Owner, 12 Dec (R190 names): while Skyline is ON, simple everyday English replaces the coined names. Display only: routes,
  *  keys and analytics keep the old names, and with Skyline OFF nothing changes. Translations use `name.<PlainName>`. */
 export const SKY_NAMES: Record<string, string> = {
-  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Videos', Flick: 'Video', Drops: 'Posts', Drop: 'Post', Blinks: 'Stories', Blink: 'Story', Loops: 'Posts', Loop: 'Post',
+  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Videos', Flick: 'Video', Drops: 'Posts', Drop: 'Post', Blinks: 'Stories', Blink: 'Story', Loops: 'Posts', Loop: 'Post', Hoods: 'Local groups', Hood: 'Local group', Squads: 'Groups', Squad: 'Group', Clips: 'Videos', Clip: 'Video',
   Vibes: 'Now', Stream: 'Latest', Glows: 'Cheers', Glints: 'Pinned', Nooks: 'Lounges', Nook: 'Lounge', Pairclips: 'Side by Side',
   Pairclip: 'Side by Side', Twists: 'Remakes', Twist: 'Remake', Flames: 'Chains', Flame: 'Chain', Mix: 'Picked for You',
   Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ads Manager', 'My Stash': 'My Shop', 'Save your Blinks as Glints': 'Pin your stories',
@@ -245,7 +245,7 @@ export const SKY_NAMES: Record<string, string> = {
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
 // The list itself is backend/app/data/plain_names.json (served to the admin panel, the Ads website and the landing site at /plain-names);
 // SKY_NAMES and SKY_IN_TEXT are its copy for the app, which must open with no network. test/plainNamesShared.test.ts keeps the two equal.
-export const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom', 'Footprint', 'Knocks', 'Guardrail', 'Voiceup', 'Echoes', 'Fans', 'Glint', 'Roam', 'Whisper', 'VibeLink', 'Drops', 'Drop'];
+export const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom', 'Footprint', 'Knocks', 'Guardrail', 'Voiceup', 'Echoes', 'Fans', 'Glint', 'Roam', 'Whisper', 'VibeLink', 'Drops', 'Drop', 'Hoods', 'Hood', 'Squads', 'Squad'];
 const SKY_RX = new RegExp(`\\b(${SKY_IN_TEXT.join('|')})\\b`, 'g');
 // Every other coined name (the Lexicon has ~170) falls back to the plain title it replaced, so Skyline never shows a made-up word
 // that nobody listed here. Whole labels only: "Nudge" or "Orbit" inside a sentence stays as written.
