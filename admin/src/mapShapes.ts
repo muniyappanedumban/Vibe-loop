@@ -59,3 +59,13 @@ export const CITIES: [string, number, number][] = [
   ['Port Blair', 11.62, 92.73], ['Puducherry', 11.94, 79.81], ['Kavaratti', 10.57, 72.64], ['Coimbatore', 11.02, 76.96], ['Madurai', 9.93, 78.12], ['Dharmapuri', 12.12, 78.16],
   ['Pune', 18.52, 73.86], ['Nagpur', 21.15, 79.09], ['Visakhapatnam', 17.69, 83.22], ['Kochi', 9.93, 76.27], ['Surat', 21.17, 72.83], ['Varanasi', 25.32, 82.97],
 ];
+
+/** Where to draw each state's total on the map (its capital). Codes as the server stores them; TS/TG and OD/OR are one state each. */
+export const STATE_AT: Record<string, [number, number]> = {
+  AN: [11.62, 92.73], AP: [16.51, 80.52], AR: [27.08, 93.61], AS: [26.14, 91.74], BR: [25.59, 85.14], CH: [30.73, 76.78], CG: [21.25, 81.63], CT: [21.25, 81.63], DH: [20.4, 72.83], DD: [20.4, 72.83], DN: [20.27, 73.02],
+  DL: [28.61, 77.21], GA: [15.49, 73.83], GJ: [23.22, 72.65], HR: [29.06, 76.09], HP: [31.1, 77.17], JK: [34.08, 74.8], JH: [23.34, 85.31], KA: [12.97, 77.59], KL: [8.52, 76.94], LA: [34.15, 77.58], LD: [10.57, 72.64],
+  MP: [23.26, 77.41], MH: [19.08, 72.88], MN: [24.82, 93.94], ML: [25.58, 91.89], MZ: [23.73, 92.72], NL: [25.67, 94.11], OD: [20.3, 85.82], OR: [20.3, 85.82], PY: [11.94, 79.81], PB: [30.9, 75.85], RJ: [26.91, 75.79],
+  SK: [27.33, 88.61], TN: [13.08, 80.27], TS: [17.39, 78.49], TG: [17.39, 78.49], TR: [23.83, 91.29], UP: [26.85, 80.95], UK: [30.32, 78.03], UT: [30.32, 78.03], WB: [22.57, 88.36],
+};
+/** Bubble size for a total: area grows with the count, between 6 and 34 units. */
+export const bubble = (n: number, max: number) => max <= 0 ? 6 : 6 + 28 * Math.sqrt(Math.max(0, n) / max);

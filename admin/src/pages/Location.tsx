@@ -4,6 +4,7 @@
    coordinates. GET /admin/orbit/stats (privacy.read), /admin/config/preview + /admin/integrations (config.read). */
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { ActiveMap } from './ActiveMap';
 
 type Stats = { activeShares: number; activeSharers: number; preciseShares: number; started24h: number; positionsStored: number;
   ended24h: Record<'stopped' | 'hidden' | 'expired' | 'unfriended' | 'blocked', number>; retentionDays: number; staleAfterMin: number };
@@ -24,6 +25,7 @@ export function LocationPage() {
 
   return <>
     <p className="note">Location features are opt-in and approximate by default. This page shows totals only: staff can never see where a member is, who they share with, or any location history.</p>
+    <ActiveMap />
     <div className="grid g2">
       <Card title="Places (search, map previews, Nearby)" extra={cfg.data ? <Pill tone={on('places') ? 'mint' : 'red'}>{on('places') ? 'on' : 'off'}</Pill> : null}>
         <table><tbody>

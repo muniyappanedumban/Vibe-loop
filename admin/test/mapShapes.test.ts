@@ -30,3 +30,9 @@ test('a click on the map turns back into the same place', () => {
   const [x, y] = toXY(INDIA, ...CHENNAI); const [la, ln] = toLatLng(INDIA, x, y);
   assert.ok(Math.abs(la - CHENNAI[0]) < 1e-4 && Math.abs(ln - CHENNAI[1]) < 1e-4);
 });
+
+import { bubble, STATE_AT, inIndia } from '../src/mapShapes.ts';
+test('every state marker is inside India, and bigger totals draw bigger', () => {
+  for (const [k, [la, ln]] of Object.entries(STATE_AT)) assert.ok(inIndia(la, ln), k);
+  assert.ok(bubble(100, 1000) < bubble(1000, 1000)); assert.equal(bubble(0, 0), 6); assert.equal(bubble(1000, 1000), 34);
+});
