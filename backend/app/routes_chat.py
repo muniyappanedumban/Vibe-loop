@@ -31,6 +31,8 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 # reactions marked "priv" (P17 private reaction mode) show as "someone" to everyone but the reactor
 
 # ---------- conversations ----------
+from .conv_members import mine, shown, table_on
+
 def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     c = db.get(M.Conv, cid)
     from .conv_members import is_member
@@ -75,12 +77,12 @@ INBOX_MAX = 500   # R104: an inbox answer holds at most this many chats (newest 
 
 def my_convs_all(db: Session, u: M.User) -> list[M.Conv]:
     """Only the caller's conversations, filtered in SQL (GIN index on members::jsonb) — never a full-table scan in Python. Every chat."""
-    return db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()
+    return db.scalars(select(M.Conv).where(mine(db, u))).all()
 
 def inbox_page(db: Session, u: M.User, limit: int, before: str | None) -> tuple[list[M.Conv], str | None]:
     """One inbox page in SQL: newest activity first (last_at, else created), ties by id; cursor "<ms>.<id>" of the last SQL row (taken
     before any session filter, so a page shortened by hidden chats still leads on). Pinned chats: on the first page only."""
-    me = M.has_member(M.Conv.members, u.id); act = func.coalesce(M.Conv.last_at, M.Conv.at)
+    me = mine(db, u); act = func.coalesce(M.Conv.last_at, M.Conv.at)
     pinned = M.Conv.state[u.id]["pinned"].as_string().in_(("true", "1"))
     q = select(M.Conv).where(me)
     if before:
@@ -185,8 +187,8 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,
     so the chat list costs a fixed number of queries instead of several per conversation (PERF-2)."""
     st = my_state(c, me.id)
-    if pre is None: others = [x for x in (db.get(M.User, i) for i in c.members if i != me.id) if x]
-    else: others = [pre["users"][i] for i in c.members if i != me.id and i in pre["users"]]
+    if pre is None: others = [x for x in (db.get(M.User, i) for i in shown(db, c, me.id)) if x]
+    else: others = [pre["users"][i] for i in shown(db, c, me.id) if i in pre["users"]]
     last = pre["last"].get(c.id) if pre is not None else db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
     lt = None
     if last and last.id in (gone := st.get("hidden") or []):      # "delete for me": the list doesn't show it either
@@ -203,7 +205,8 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     return {"id": c.id, "title": title, "group": c.group, "members": seals_on([user_json(x) for x in others]), "folder": st.get("folder"), **({"moodBubbles": mb} if (mb := __import__("app.mood_bubble", fromlist=["moods_of"]).moods_of(db, c, me)) else {}), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
-            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre)}
+            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre),
+            **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {})}
 
 def parent_id(c: M.Conv) -> str | None: return ((c.state or {}).get("_g") or {}).get("parent")
 
@@ -218,7 +221,7 @@ def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
     """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders; one more when there are rooms."""
     from sqlalchemy import values, String as S_, BigInteger as B_, column
     now = M.now_ms(); ids = [c.id for c in convs]
-    member_ids = {i for c in convs for i in c.members}
+    member_ids = {me.id, *(i for c in convs for i in shown(db, c, me.id))}
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(member_ids or {""})))}
     last = {}
     if ids:
@@ -235,7 +238,7 @@ def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
     keys = e2ee_ready(db, pair_members)
     from .trust import seals_for
     pids = {p for c in convs if (p := parent_id(c))}
-    parents = set(db.scalars(select(M.Conv.id).where(M.Conv.id.in_(pids), M.has_member(M.Conv.members, me.id)))) if pids else set()
+    parents = set(db.scalars(select(M.Conv.id).where(M.Conv.id.in_(pids), mine(db, me)))) if pids else set()
     return {"users": users, "last": last, "unread": unread, "keys": keys, "parents": parents, "seals": seals_for(db, member_ids - {me.id}, "hush")}
 
 def conv_e2ee(db: Session, c: M.Conv) -> bool:
@@ -256,7 +259,7 @@ def open_dm(db: Session, me: M.User, t: M.User, module: str = "hush") -> M.Conv:
     pair_key makes two at once end in one). Non-friends → Request Gate for the recipient."""
     k = pair_key(me.id, t.id)
     if c := db.scalar(select(M.Conv).where(M.Conv.pair_key == k)): return _found(db, me, c)
-    for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, me.id), M.has_member(M.Conv.members, t.id))):  # noqa: E712
+    for c in db.scalars(select(M.Conv).where(M.Conv.group == False, mine(db, me), mine(db, me, t.id))):  # noqa: E712
         if sorted(c.members) == sorted([me.id, t.id]): return _found(db, me, c)       # older rows the migration left without a key
     can_message(db, me, t)
     friends = are_friends(db, me.id, t.id)
@@ -275,10 +278,12 @@ class ConvIn(BaseModel):
     module: Literal["hush", "glow"] = "hush"   # R44 unified chat: where it was started; one list, a badge per chat
 @router.get("/conv")
 def list_convs(resp: Response, limit: int | None = Query(None, ge=1, le=INBOX_MAX), before: str | None = Query(None, max_length=60),
-               u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+               memberLimit: int | None = Query(None, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     """No parameters: every chat, as today's app expects. With ?limit (≤ INBOX_MAX) or ?before: one page, newest activity first;
-    X-Next-Cursor ("<ms>.<id>") is the `before` of the next page."""
+    X-Next-Cursor ("<ms>.<id>") is the `before` of the next page.
+    ?memberLimit (membersTable on): a group carries at most that many members, with memberCount; the rest come from GET /conv/{id}/members?cards=1."""
     rows = None
+    if memberLimit and table_on(db, u): db.info["vl_member_cap"] = memberLimit
     if limit is not None or before is not None:
         rows, nxt = inbox_page(db, u, limit or INBOX_MAX, before)
         if nxt: resp.headers["X-Next-Cursor"] = nxt
@@ -352,7 +357,7 @@ def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(ge
     """CAT10K M002 theme reset: clear my wallpaper and bubble theme in every chat (only my view changes)."""
     from .catalog10k import require_on; require_on(db, "00191", "hush")   # M002 Hush appearance · Theme reset
     n = 0
-    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id)).limit(5000)).all():   # vibeloop2 LOW-4: bounded
+    for c in db.scalars(select(M.Conv).where(mine(db, u)).limit(5000)).all():   # vibeloop2 LOW-4: bounded
         st = (c.state or {}).get(u.id) or {}
         if st.get("wallpaper") or st.get("theme"): set_state(c, u.id, wallpaper=None, theme=None); n += 1
     db.commit(); return {"reset": n}
@@ -932,7 +937,7 @@ def starred_all(before: str | None = Query(default=None, max_length=80), limit: 
     """My own starred messages across my chats, newest first, in one call. The same rules as each chat's message list (visible(),
     "delete for me") and as /me/files/recent for chats (still a member, never a locked chat); unsent messages left out.
     before = the `next` of the previous page ("<at>:<id>")."""
-    convs = {c.id: c for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()}
+    convs = {c.id: c for c in db.scalars(select(M.Conv).where(mine(db, u))).all()}
     from . import private_chats as PCx
     ok = [cid for cid, c in convs.items() if not PCx.is_locked(db, u, c)]
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(ok or [""]), M.has_member(M.ChatMsg.starred_by, u.id), M.ChatMsg.deleted == False)  # noqa: E712
@@ -1167,7 +1172,7 @@ def recent_files(u: M.User = Depends(current_user), db: Session = Depends(get_db
     never from a locked or hidden chat (the same rule as the chat list). Each comes with its chat's id so the app opens it there."""
     from .realtime import feature
     if feature(db, u, "recentFiles") is not True: raise HTTPException(403, "Recent files aren't available")
-    convs = {c.id: c for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()}
+    convs = {c.id: c for c in db.scalars(select(M.Conv).where(mine(db, u))).all()}
     from . import private_chats as PCx
     ok = {cid for cid, c in convs.items() if not PCx.is_locked(db, u, c)}      # a locked chat's files stay inside it
     now = M.now_ms(); out = []
