@@ -31,3 +31,12 @@ test('plain words for the feed controls and the Glow extras', () => {
   assert.ok(!src('components/Signature.tsx').includes('you own your algorithm'));
   assert.ok(!src('screens/Social.tsx').includes('Capsules, Kudos'));
 });
+
+test('vibeloop7 sweep: Hush pages keep Hush colours, the title comes first, notes are not cut', () => {
+  assert.match(src('theme/skylineHooks.ts'), /useContext\(SkySide\) \?\? asked/);
+  const h = src('chat/screens/HushSettings.tsx');
+  assert.match(h, /<SkySide\.Provider value="hush"><SettingsFinder/); assert.match(h, /<SkySide\.Provider value="hush"><FeedbackPrompt/);
+  const c = src('chat/screens/Chats.tsx');
+  assert.ok(c.indexOf('app.chat.screens.Chats.start_a_hush') < c.indexOf('app.chat.screens.Chats.message_yourself'));
+  assert.match(src('chat/ui.tsx'), /numberOfLines=\{2\}>\{lexText\(sub\)\}/);
+});

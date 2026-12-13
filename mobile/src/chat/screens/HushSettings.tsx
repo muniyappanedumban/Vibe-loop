@@ -11,6 +11,7 @@ import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsibl
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
 import { FeedbackPrompt } from '../../components/FeedbackPrompt';
+import { SkySide } from '../../theme/skylineHooks';
 import { catalogOn, itemId } from '../../lib/catalog10k';
 import { StorageToolsCard, NotifRulesCard, PrivacyExceptionsCard } from '../cat10kCards';
 import { inTurn, saver } from '../../lib/saver';
@@ -90,7 +91,7 @@ export function HushSettings({ navigation }: any) {
   return (
     <CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.hush_control_room", "Hush Control Room")} sub={$t("app.chat.screens.HushSettings.your_quiet_side_your_rules", "Your quiet side, your rules")} />
-      <SettingsFinder navigation={navigation} side="hush" />
+      <SkySide.Provider value="hush"><SettingsFinder navigation={navigation} side="hush" /></SkySide.Provider>
       <CCard onPress={go('HushProfile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <CAvatar name={p?.name ?? me?.name ?? ''} h={me?.hue ?? 180} size={52} uri={p?.avatar_chat ?? p?.avatar_social} />
         <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
@@ -303,7 +304,7 @@ export function HushChats({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.how_hush_looks_behaves", "How Hush looks & behaves")} />
-      <FeedbackPrompt app="hush" />
+      <SkySide.Provider value="hush"><FeedbackPrompt app="hush" /></SkySide.Provider>
       {fFade ? <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.default_fade_timer_for_new_chats", "Default fade timer for new chats")}</Text>
         <Chips opts={[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']]} value={s.defaultFadeSec} onPick={v => patch({ defaultFadeSec: v })} />

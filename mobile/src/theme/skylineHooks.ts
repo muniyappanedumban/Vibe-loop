@@ -3,12 +3,18 @@
 import { useSwitch } from '../lib/config';
 import { isDark, appearanceMode } from './appearance';
 import { Platform } from 'react-native';
+import { createContext, useContext } from 'react';
 import { skyColors, skyGlass, skyFontFamily, SKY_TYPE, SKY_SPACE, SKY_RADIUS, SKY_SHADOW, type SkyModule } from './skyline';
 
 import { skyFontsLoaded } from './skylineFonts';   // true once the font files are loaded at boot (Skyline ON)
 import { skyMode } from './skylineMode';
 
-export function useSkyline(module: SkyModule) {
+/** A part of a Hush page built from the shared kit (settings search, the feedback card) is wrapped in this with "hush",
+ *  so the kit under it draws in Hush's colours and not Glow's (vibeloop7 sweep, 13 Dec). No wrapper = as asked. */
+export const SkySide = createContext<SkyModule | null>(null);
+
+export function useSkyline(asked: SkyModule) {
+  const module = useContext(SkySide) ?? asked;
   const on = useSwitch('skyline');
   if (!on) return null;
   const mod = module === 'glow' ? 'social' : 'chat';
