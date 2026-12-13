@@ -18,8 +18,13 @@ const blank = (): App => ({ name: '', tagline: '', iconUrl: '', enabled: false, 
 
 const img = (u?: string): string => {   // CodeQL xss-through-dom: our /media/ behind the API address, or a parsed https link rebuilt behind a fixed "https://"
   if (!u) return '';
-  if (u.startsWith('/media/')) return API_URL + '/media/' + encodeURI(u.slice(7));
-  try { const x = new URL(u); return x.protocol === 'https:' ? 'https://' + x.host + x.pathname + x.search : ''; } catch { return ''; }
+  const path = (p: string) => p.split('/').map(x => encodeURIComponent(decodeURIComponent(x))).join('/');
+  try {
+    if (u.startsWith('/media/')) return API_URL + '/media/' + path(u.slice(7));
+    const x = new URL(u); if (x.protocol !== 'https:' || x.username || x.password) return '';
+    const q = [...x.searchParams].map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+    return 'https://' + encodeURIComponent(x.hostname) + path(x.pathname) + (q ? '?' + q : '');
+  } catch { return ''; }
 };   // CodeQL xss-through-dom: only our /media/ or https
 function LogoField({ label, value, onChange }: { label: string; value?: string; onChange: (u: string) => void }) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
