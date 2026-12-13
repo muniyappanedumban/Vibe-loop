@@ -8,6 +8,7 @@ from . import models as M
 from .security import current_user
 from .serial import post_json, posts_json, me_id
 from .v2common import user_json
+from .search_sides import search_follows
 
 router = APIRouter()
 PAGE = 20
@@ -302,6 +303,7 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
             "items": posts_json(db, vis, u), "locked": locked, "nextCursor": cursor + PAGE if more else None}
 
 @router.get("/search")
+@search_follows
 def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Glow Seek: people (name/handle/city/bio) and Drops (caption/mood/interest/place/tags) the caller may see."""
     from .serial import creator_json

@@ -1,3 +1,4 @@
+import { hushShown } from '../lib/sides';
 import { OffNote } from '../components/OffNote';
 import { liveSheet } from '../theme/liveSheet';
 // Creator Passport (features.creatorPassport, OFF; port of 0eaca4566): a card to share one's profile, Glow, Hush or both. Never looks like an ID: the card says so.
@@ -34,7 +35,7 @@ export function Passport() {
   return <Screen>
     <Header title={$t("app.screens.Passport.title", "Creator Passport")} sub={$t("app.screens.Passport.sub", "A card to share your profile")} />
     {!on || !online() ? <OffNote text={$t("app.screens.Passport.off", "This isn’t available right now.")} /> : <>
-      <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />
+      {!hushShown() ? null : <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />}
       {!d ? <LoadState loading={!err} err={err} onRetry={() => setN(x => x + 1)} /> : <>
         <View style={[s.card, { borderTopColor: ACCENT[v] }]}>
           <Text style={s.brand}>LoopVib</Text><Text style={s.soft}>{kinds[v]}</Text>

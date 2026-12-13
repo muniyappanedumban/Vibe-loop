@@ -1,3 +1,4 @@
+import { noticeShown } from '../lib/sides';
 import { NotifTools } from '../components/NotifTools';
 import { auditWords } from '../lib/auditWords';
 import { SkylinePills } from '../components/SkylinePills';
@@ -66,7 +67,7 @@ export function Notifications({ navigation }: any) {
   const [sweep, setSweep] = useState(0); const [done, setDone] = useState(0);
   const tick = () => { setDone(x => x + 1); setTimeout(() => setDone(0), 1200); };
   const [f, setF] = useState('all'); const [older, setOlder] = useState<any[]>([]); const [more, setMore] = useState<boolean>(st.notices.length >= 100); const { toast, show } = useToast();
-  const vault = useVaultForCounts(); const every = [...st.notices, ...older.filter(o => !st.notices.some(n => n.id === o.id))] as any[]; const all = visibleNotices(every, vault);
+  const vault = useVaultForCounts(); const every = [...st.notices, ...older.filter(o => !st.notices.some(n => n.id === o.id))] as any[]; const all = visibleNotices(every, vault).filter(noticeShown);
   const list = all.filter(n => f === 'all' || (f === 'unread' ? !n.read : n.kind === f));
   // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});

@@ -18,6 +18,7 @@ from . import search_v3 as _S3  # noqa: E402  FSI-5 search v3
 router.include_router(_S3.router)
 from . import search_ux as _SUX  # noqa: E402  FSI-6 search history / saved / trending / feedback / log
 from .glow_limits import lim
+from .search_sides import search_follows
 router.include_router(_SUX.router)
 
 SIM = 0.3  # trigram similarity cut-off for "did you mean"
@@ -252,6 +253,7 @@ def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
 
 
 @router.get("/search/v2")
+@search_follows
 def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["all", "people", "tags", "posts", "loops", "hoods"] = "all",
               save: bool = False, limit: int = Query(10, ge=1, le=40), module: Literal["glow", "hush"] = "glow",
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -276,6 +278,7 @@ def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["a
 
 
 @router.get("/search/suggest")
+@search_follows
 def suggest(q: str = Query(..., min_length=1, max_length=60), module: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Type-ahead: up to 8 mixed suggestions (your past searches first, then people, tags, Hoods)."""
     nq = norm(q); out: list[dict] = []

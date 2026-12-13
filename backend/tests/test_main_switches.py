@@ -81,7 +81,10 @@ def test_ads_in_the_app_switch_writes_the_existing_key(client, admin, riya, monk
     assert client.get("/business/campaigns", headers=ads).status_code != 403                      # on: the section's calls go through
     assert put(client, admin, "adsApp", False).json()["on"] is False
     r = client.get("/business/campaigns", headers=ads); assert r.status_code == 403 and r.json()["feature"] == "adsManagerApp"
-    assert client.get("/business/campaigns", headers=riya).status_code != 403                     # the other Business screens are not touched
+    assert client.get("/business/campaigns", headers=riya).status_code != 403                     # the Ads Manager website has its own switch
+    old = {**riya, "X-App-Version": "1.0.0"}      # the app's older Ads pages send no mark: refused as well; bills and the account stay open
+    assert client.get("/business/campaigns", headers=old).status_code == client.post("/business/campaigns", headers=old, json={}).status_code == 403
+    assert all(client.get(x, headers=old).json() != r.json() for x in ("/business/account", "/business/invoices", "/business/billing"))
     assert put(client, admin, "adsApp", True).json()["on"] is True
     assert client.get("/app-config", headers=riya).json()["features"]["adsManagerApp"] is True
     assert put(client, admin, "adsApp", False).json()["on"] is False

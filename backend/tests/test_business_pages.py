@@ -28,6 +28,7 @@ def test_the_public_page(client, riya, shop, monkeypatch):
     assert see().status_code == 404 and put(True) == 200 and opened() is True; update(client); r = see()
     assert r.status_code == 200 and "Kaapi Kadai" in r.text and "Tamil Nadu" in r.text and "Fresh filter coffee" in r.text and "&lt;b&gt;coffee" in r.text and "x@y.in" not in r.text and r.headers["cache-control"] == "public, max-age=60"
     state(shop, "pending"); assert see().status_code == 404
+    no = client.put("/org/public-page", headers=owner(client), json={"on": True}); assert no.status_code == 409 and "Get verified" in no.json()["detail"]      # says why, not "not found"
     state(shop, "verified"); put(False); assert see().status_code == 404; cache.clear()
 
 def test_after_90_days_updates_and_enquiries_are_gone(client):

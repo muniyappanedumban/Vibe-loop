@@ -1,4 +1,5 @@
 // Level Up — short lessons with "Try it" buttons that open the real feature. Admin-switchable.
+import { glowShown, hushShown, routeShown } from '../lib/sides';
 import { noGreen, sparkOnHero } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { Ev } from '../lib/motionEvent';
@@ -10,7 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Section, Bar } from '../components/UI';
 import { useSocial } from '../store/useSocial';
-const LESSONS: { id: string; track: string; t: string; d: string; mins: number; icon: string; route?: string; params?: any }[] = [
+const ALL_LESSONS: { id: string; track: string; t: string; d: string; mins: number; icon: string; route?: string; params?: any }[] = [
   { id: 's1', track: 'Start here', t: 'Your @ID', d: 'Sign in with a one-time code; keep up to 5 accounts', mins: 2, icon: 'fingerprint', route: 'Accounts' },
   { id: 's2', track: 'Start here', t: 'Glow \u21c4 Hush in one tap', d: 'D-Switch, swipe the switch, Chat Bubble, Dual Pulse, Hop Back', mins: 2, icon: 'chat', route: 'Main' },
   { id: 's3', track: 'Start here', t: 'Two Faces profile', d: 'Separate photo & bio for Glow and Hush', mins: 2, icon: 'user', route: 'EditProfile' },
@@ -26,6 +27,7 @@ const LESSONS: { id: string; track: string; t: string; d: string; mins: number; 
   { id: 'm1', track: 'Earn', t: 'Stash, Backstage Pass & Props', d: 'When LoopVib switches money on in your region', mins: 3, icon: 'wallet', route: 'CashFlow' },
 ];
 export function Learn({ navigation }: any) {
+  const both = hushShown() && glowShown(); const LESSONS = ALL_LESSONS.filter(l => (both || !['s2', 's3'].includes(l.id)) && (hushShown() || l.track !== 'Hush') && (!l.route || routeShown(l.route)));
   const st = useSocial(); const done = LESSONS.filter(l => st.lessons.includes(l.id)).length; const tracks = Array.from(new Set(LESSONS.map(l => l.track)));
   return (
     <Screen>

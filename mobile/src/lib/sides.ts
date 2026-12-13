@@ -13,9 +13,11 @@ const GLOW = `Highlights Sparks NewPost PostDetail Scheduled EditPost Drafts Bli
   BlinkStickersEdit DropSeries MakeCamera GreenScreen SlowMagic PlaceBlinks FeedPrefs MyAlgorithm GlowBusiness CreatorProfile Saved MoodDrop LoveTrail Vault Editor Audio OneTap WorthIt WorthItCompare WorthItEdit FanReact ReleaseGate PostArchive BlinkArchive Highlights Duet
   ThoughtChain JoinClips StudioFx StudioTools VideoTimeline DiscoveryReset TopicPage FestivalFlow FoodieStreets MostLists LookSearch DesiVibes Premieres PremiereView Recall CollabRequests BoostCreate
   Asks Trails TrailView TrailNew Cheers First100 ColorDay Fame SeriesView VibeSphere DropTools DropLabels DuetSettings HeldComments CreatorPlanner CreatorGrowth AudienceGrowth ReachWindows
-  LoopPulse OpenLoops CreatorLearn CreatorMemory Competitions CompetitionView BrandPage DualCamera`.split(/\s+/);
+  LoopPulse OpenLoops CreatorLearn CreatorMemory Competitions CompetitionView BrandPage DualCamera
+  LoopTools CreatorTeam Constellation VibeTrace VibeCapsules VibeFlow VibeStage VibeMarket ForgeTeam RetentionView AskOrShare FollowRequests ScriptTogether`.split(/\s+/);
 const HUSH = `ChatRoom ChatMedia NewChat ShareToChat ChatSearch Starred ChatDecisions StatusCompose StatusView MoodSettings CreateTown TownRoom Channels Channel BubbleMojiGallery
-  HushCatchUp HushFriendsPage HushVibesPage HushExtras HushTab GroupInvites GroupInfo GroupThread JoinCode QrJoin Call GroupCall CallLog CallLinks CallLinkOpen SnapView HushBusiness BizInbox BizInboxChat BizChatTools BizBroadcasts BizShop CallPlanNew HoodEvents RegionalHoods PublicGroups ChatTasks ChatApprovals ChatGamesList ChatGameRoom`.split(/\s+/);
+  HushCatchUp HushFriendsPage HushVibesPage HushExtras HushTab GroupInvites GroupInfo GroupThread JoinCode QrJoin Call GroupCall CallLog CallLinks CallLinkOpen SnapView HushBusiness BizInbox BizInboxChat BizChatTools BizBroadcasts BizShop CallPlanNew HoodEvents RegionalHoods PublicGroups ChatTasks ChatApprovals ChatGamesList ChatGameRoom
+  HushProfile HushNotifications HushChats HushArchive HushCalls HushVault PrivateUnlock PrivateChatSettings Pacts VibeCircle VibeBridge SendToDevices`.split(/\s+/);
 const SIDE: Record<string, Side> = { ...Object.fromEntries(GLOW.map(r => [r, 'social'])), ...Object.fromEntries(HUSH.map(r => [r, 'chat'])) };
 export const sideOfRoute = (route: string): Side | null => SIDE[route] ?? null;
 export const routeSideOpen = (m: Modules, route: string): boolean => { const s = sideOfRoute(route); return !s || sideOpen(m, s); };
@@ -27,3 +29,7 @@ export const routeShown = (route: string): boolean => routeSideOpen(now, route);
 /** A help page about one side ("glow", "hush") goes with that side; "both" and anything else stays. */
 export const pageSideOpen = (module?: string): boolean => (module === 'glow' ? sideOpen(now, 'social') : module === 'hush' ? sideOpen(now, 'chat') : true);
 export const hushShown = (): boolean => sideOpen(now, 'chat');
+export const glowShown = (): boolean => sideOpen(now, 'social');
+/** Notices of a closed side are not listed; safety, account and money notices always are. */
+export const noticeShown = (n: { module?: string | null; kind?: string; route?: string | null }): boolean =>
+  ['security', 'account', 'copyright', 'approval', 'payment', 'earning'].includes(n.kind ?? '') || ((n.module !== 'chat' || hushShown()) && (n.module !== 'social' || glowShown()) && routeShown(String(n.route ?? '')));

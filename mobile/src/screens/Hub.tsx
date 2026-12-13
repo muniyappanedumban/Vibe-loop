@@ -9,6 +9,7 @@ import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
 import { plain, useSwitch } from '../lib/config';
+import { glowShown, hushShown } from '../lib/sides';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
 import { PassportRow } from './Competitions';
@@ -92,8 +93,8 @@ export function ContentHub({ navigation, route }: any) {
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title={$t("app.screens.Hub.sos_lane", "SOS Lane")} sub={$t("app.screens.Hub.in_danger_call_112_cyber_crime_1930_wome", "In danger? Call 112 · Cyber crime 1930 · Women helpline 181")} />
       </Card>
-      {(f as any).hubTabs === true ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush']] as const).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => setTab(k)} />)}</View> : null}
-      <Mo motionKey="glow.r72_glow_extras_hub_tabs_slide" trigger={tab}><Card>{info.filter(p => (f as any).hubTabs !== true || tab === 'all' || (inMod[tab] ?? []).includes(p.slug)).map(p => <Row key={p.slug} icon={ICON[p.slug] ?? 'book'} title={p.title} sub={p.summary} onPress={() => navigation.navigate('PageView', { slug: p.slug })} />)}</Card></Mo>
+      {(f as any).hubTabs === true && hushShown() && glowShown() ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush']] as const).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => setTab(k)} />)}</View> : null}
+      <Mo motionKey="glow.r72_glow_extras_hub_tabs_slide" trigger={tab}><Card>{info.filter(p => (f as any).hubTabs !== true || !hushShown() || !glowShown() || tab === 'all' || (inMod[tab] ?? []).includes(p.slug)).map(p => <Row key={p.slug} icon={ICON[p.slug] ?? 'book'} title={p.title} sub={p.summary} onPress={() => navigation.navigate('PageView', { slug: p.slug })} />)}</Card></Mo>
       <CollapsibleSection screen="ContentHub" id="speak-up" index={0} title={$t("app.screens.Hub.speak_up", "Speak Up")}>
         <Card><Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report_something", "Report something")} sub={$t("app.screens.Hub.harassment_violations_scams_collab_dispu", "Harassment, violations, scams, collab disputes")} onPress={() => navigation.navigate('SpeakUp')} />
           <Row icon="clock" title={$t("app.screens.Hub.my_tickets", "My tickets")} sub={$t("app.screens.Hub.track_what_happened_to_your_reports", "Track what happened to your reports")} onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} /></Card>

@@ -48,18 +48,25 @@ def config_area(path: str):
 # The Glow and Hush main switches also cover these (14 Dec): they answered with their side switched off. Only the module switch reads this list;
 # the kill switches keep the two lists above.
 MODULE_MORE = {"chat": ("/status", "/towns", "/calls", "/channels", "/sealed-sender", "/upi-requests", "/biz-orders", "/biz-inbox", "/hush-business", "/transfers",
-                        "/groups", "/chats", "/rooms", "/vibe-rooms", "/smart-filters", "/call-plans", "/rtc", "/bots", "/bot", "/friend-code", "/loop-chat"),
+                        "/groups", "/chats", "/rooms", "/vibe-rooms", "/smart-filters", "/call-plans", "/rtc", "/bots", "/bot", "/friend-code", "/loop-chat",
+                        "/moods", "/vibe-link", "/vibe-circle", "/pay-requests", "/me/mood", "/me/mood-mutes", "/me/moods", "/me/broadcast-lists", "/me/chat-lists", "/me/hush-archive", "/me/hush-business",
+                        "/me/starred", "/me/call-plans", "/me/private", "/me/friend-code", "/me/friend-requests", "/me/saved-hoods", "/me/snap-score"),
                "social": ("/premieres", "/live", "/loops", "/loops-open", "/loop-battles", "/blinks", "/spotlight", "/glow",
                           "/trails", "/topics", "/series", "/competitions", "/discovery", "/discover", "/asks", "/fame", "/colorday", "/moments",
                           "/collab-requests", "/sphere", "/search/trending", "/search/colour", "/search/mood",
-                          "/_site/p", "/_site/embed", "/_site/watch", "/_site/trending", "/_site/categories", "/_site/c", "/_site/communities")}
+                          "/_site/p", "/_site/embed", "/_site/watch", "/_site/trending", "/_site/categories", "/_site/c", "/_site/communities",
+                          "/creator", "/cutroom", "/namma-voice", "/quests", "/quest", "/market", "/matches", "/constellation", "/vibe-flow", "/vibe-capsules", "/vibemarks", "/scripts", "/studio", "/maker",
+                          "/private-links", "/me/drafts", "/me/archive", "/me/chosen", "/me/creator", "/me/highlights", "/me/likes", "/me/blinks", "/me/blink-prefs", "/me/blink-reposts", "/me/story-prefs", "/me/tags",
+                          "/me/topics", "/me/trails", "/me/series", "/me/drop-series", "/me/loops", "/me/grid-preview", "/me/profile-layout", "/me/growth", "/me/feed-dial", "/me/algorithm", "/me/hype-circle", "/me/team",
+                          "/me/cheers", "/me/collab-requests", "/me/library", "/me/media-kit", "/me/vibe-trace")}
+_PERSONS_GLOW = __import__("re").compile(r"^/users/[^/]+/(posts|pinned|tagged|highlights|layout|cheer|first100)$")      # what a person put in Glow; the person stays findable
 # /loop-posts and /loop-sessions have a Hush and a Glow side of their own: feature_registry closes the side that is off.
 _LET_GO = __import__("re").compile(r"/(leave|end|finish|cancel|close|withdraw|mute|consent|stats)$")
 
 def module_more(path: str, method: str) -> str | None:
     """The side (module) of a path on the list above. Deleting one's own things, leaving and ending always stay open."""
     if method in ("DELETE", "OPTIONS") or path == "/status/public" or _LET_GO.search(path): return None
-    if path.startswith("/_site/@"): return "social"      # public profile pages
+    if path.startswith("/_site/@") or _PERSONS_GLOW.match(path): return "social"      # public profile pages
     return next((m for m, pre in MODULE_MORE.items() if _match(path, pre)), None)
 
 ACCESS_EXEMPT = ("/admin", "/auth", "/app-config", "/status/public", "/health", "/healthz", "/ready", "/docs", "/openapi.json", "/media", "/pages", "/apps/update")   # the last one: where to get the new version, asked by an app that is too old

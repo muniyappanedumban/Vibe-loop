@@ -280,7 +280,7 @@ function Eligibility() {
   return (
     <Card style={{ marginTop: 12 }}>
       <Text style={T.h3} accessibilityRole="header">{e.eligible ? 'You can earn on Glow' : 'Not eligible to earn yet'}</Text>
-      {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. You have ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
+      {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. Now: ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
         <Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} />
         <View style={{ flex: 1 }}><Text style={T.body}>{r.need} · <Text style={T.small}>{r.have}</Text></Text>{r.ok ? null : <Text style={T.small}>{r.fix}</Text>}</View>
       </View>)}

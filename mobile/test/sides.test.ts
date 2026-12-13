@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { SIDE_ROUTES, landOn, routeSideOpen, setSides, sideOfRoute, sideOpen } from '../src/lib/sides.ts';
+import { SIDE_ROUTES, noticeShown, landOn, routeSideOpen, setSides, sideOfRoute, sideOpen } from '../src/lib/sides.ts';
 import { NEVER_SWITCHED, sectionOn } from '../src/lib/sectionSwitches.ts';
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
@@ -30,4 +30,10 @@ test('the tabs, the pages and the switch all ask the main switches', () => {
   const app = src('App.tsx'); assert.match(app, /name="Main" component=\{GlowSide\}/); assert.match(app, /name="ChatMain" component=\{HushSide\}/);
   assert.match(src('src/components/Gate.tsx'), /routeSideOpen\(s\.cfg\.modules, key\)/); assert.match(src('src/components/ModuleSwitch.tsx'), /if \(!sideOpen\(useConfig\.getState\(\)\.cfg\.modules, m\)\) \{ flash\([^\n]*return; \}/);
   assert.match(src('src/lib/backNav.ts'), /sideOpen\(useConfig\.getState\(\)\.cfg\.modules, 'social'\)/);
+});
+test('notices of a closed side are gone; safety, account and money ones stay', () => {
+  setSides({ social: true, chat: false });
+  assert.equal(noticeShown({ module: 'chat', kind: 'message' }), false); assert.equal(noticeShown({ module: 'social', kind: 'like', route: 'ChatRoom' }), false);
+  assert.ok(noticeShown({ module: 'chat', kind: 'security' }) && noticeShown({ module: 'chat', kind: 'payment' }) && noticeShown({ module: 'social', kind: 'like', route: 'PostDetail' }));
+  setSides({ social: true, chat: true });
 });

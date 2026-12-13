@@ -767,6 +767,16 @@ def english_only_now(db: Session) -> bool:
     return english_only(meta_cached(db, 0 if db.info.get("cfg_dirty") else ttl)["layers"])
 
 
+SAFETY_EXTRAS = ("safeArrival", "checkInCircle", "emergencyCard", "silentCheck")      # these stay with Hush off
+
+
+def addons_follow(cfg: dict) -> dict:
+    """Hush off closes every Hush extra, Glow off every Glow extra: in the app's lists and on the server. Numbers (limits) and safety extras stay."""
+    a = cfg.get("addons"); m = cfg.get("modules") or {}
+    off = [s for s, k in (("hush", "chat"), ("glow", "social")) if m.get(k) is not True and isinstance((a or {}).get(s), dict)]
+    return cfg if not off else {**cfg, "addons": {**a, **{s: {k: False if v is True and k not in SAFETY_EXTRAS else v for k, v in a[s].items()} for s in off}}}
+
+
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
             client: dict | None = None, zone: str | None = None) -> dict:
     """Layered config for one viewer (zone: only the admin preview says one). Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
@@ -811,6 +821,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .screen_rules import keep as _keep_screens   # R160: account, safety and law screens stay reachable
     from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
     cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": _keep_screens(only_true(cfg.get("screens"), BASE["screens"]))}
+    cfg = addons_follow(cfg)      # extras follow their side
     from .first_release import overlay
     if not narrow: return nav_tabs(overlay(cfg))
     from .feature_center import narrow as _rules      # R152: who may use what; before the registry, so that what depends on a closed feature closes too
