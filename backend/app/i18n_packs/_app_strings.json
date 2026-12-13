@@ -7607,6 +7607,8 @@
   "app.screens.RjiSettings.autodetect": "Reply in the language I speak or write (Hinglish too)",
   "app.screens.RjiSettings.away": "What RJI says when I miss a call (Call assistance on, Pro+)",
   "app.screens.RjiSettings.awayph": "Empty: a default in the caller's language",
+  "app.screens.RjiSettings.callvoice": "Let RJI speak in my calls when I ask",
+  "app.screens.RjiSettings.callvoicesub": "RJI first tells the other person that an AI assistant is speaking. RJI never records calls.",
   "app.screens.RjiSettings.highrisk": "Money, security and deletions always ask, whatever you choose.",
   "app.screens.RjiSettings.inbox": "Inbox and rules",
   "app.screens.RjiSettings.inboxsub": "Drafted replies waiting for you; when RJI AI may reply",

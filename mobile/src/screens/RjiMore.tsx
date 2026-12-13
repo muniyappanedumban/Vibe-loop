@@ -108,6 +108,55 @@ export function RjiLearn({ navigation }: any) {
   </Screen>;
 }
 
+type ToolRow = { id: string; name: string; on: boolean; opens: string };
+type Digest = { available: boolean; summary: string | null; actions: string[]; times: { text: string }[]; note: string | null };
+type Research = { answer: string | null; yourNotes: { id: string; text: string }[]; help: { title: string | null; answer: string } | null; note: string };
+type Vid = { id: string; text: string };
+/** RJI Intelligence: the approved tools in one place. Each tool shows only while its own admin switch is on. */
+export function RjiTools({ navigation }: any) {
+  const on = useOn('rjiTools'); const k = useSky(); const f = useConfig(x => x.cfg.features as any); const { toast, show } = useToast();
+  const [list, setList] = useState<ToolRow[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [text, setText] = useState(''); const [dg, setDg] = useState<Digest | null>(null);
+  const [q, setQ] = useState(''); const [rs, setRs] = useState<Research | null>(null);
+  const [vq, setVq] = useState(''); const [vids, setVids] = useState<Vid[] | null>(null); const [vnote, setVnote] = useState('');
+  useEffect(() => { if (on) call<{ items: ToolRow[] }>('GET', '/rji/tools').then(r => setList(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
+  if (!on) return <Off title={$t('app.screens.RjiTools.title', 'RJI AI tools')} />;
+  const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => show(e?.message ?? 'That did not work. Try again.')).finally(() => setBusy(false)); };
+  const digest = (kind: 'meeting' | 'document') => run(call<Digest>('POST', `/rji/tools/${kind}`, { text }).then(setDg));
+  return <Screen>
+    <Header title={$t('app.screens.RjiTools.title', 'RJI AI tools')} sub={$t('app.screens.RjiTools.sub', 'One assistant, many jobs')} />
+    <LoadState loading={!list && !err} err={err} />
+    {f.rjiMeeting === true || f.rjiDocuments === true ? <Card>
+      <Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.paste', 'PASTE MEETING NOTES OR A DOCUMENT')}</Text>
+      <Field label={$t('app.screens.RjiTools.text', 'Text (at least a few lines)')} value={text} onChangeText={setText} multiline />
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {f.rjiMeeting === true ? <Btn small disabled={busy || text.trim().length < 20} title={$t('app.screens.RjiTools.meeting', 'Meeting summary')} onPress={() => digest('meeting')} /> : null}
+        {f.rjiDocuments === true ? <Btn small kind="ghost" disabled={busy || text.trim().length < 20} title={$t('app.screens.RjiTools.document', 'Document summary')} onPress={() => digest('document')} /> : null}</View>
+      {dg ? <View style={{ marginTop: 10 }}>
+        {dg.summary ? <Text style={[T.body, { color: k.ink }]}>{dg.summary}</Text> : null}
+        {dg.note ? <Text style={[T.small, { color: k.soft }]}>{dg.note}</Text> : null}
+        {dg.actions.length ? <Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{$t('app.screens.RjiTools.actions', 'THINGS TO DO (YOUR OWN LINES)')}</Text> : null}
+        {dg.actions.map((a, i) => <Row key={i} title={a} />)}
+        {dg.times.length ? <Btn small kind="ghost" title={$t('app.screens.RjiTools.tasks', 'Open my reminders')} onPress={() => navigation.navigate('RjiTasks')} /> : null}</View> : null}</Card> : null}
+    <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.research', 'ASK FROM MY NOTES AND HELP PAGES')}</Text>
+      <Field label={$t('app.screens.RjiTools.question', 'Your question')} value={q} onChangeText={setQ} />
+      <Btn small disabled={busy || q.trim().length < 3} title={$t('app.screens.RjiTools.ask', 'Find the answer')} onPress={() => run(call<Research>('POST', '/rji/tools/research', { q }).then(setRs))} />
+      {rs ? <View style={{ marginTop: 10 }}>{rs.answer ? <Text style={[T.body, { color: k.ink }]}>{rs.answer}</Text> : null}
+        {rs.yourNotes.map(n => <Row key={n.id} title={n.text} sub={$t('app.screens.RjiTools.fromnote', 'From your RJI notes')} />)}
+        {rs.help ? <Row title={rs.help.title ?? $t('app.screens.RjiTools.helppage', 'Help page')} sub={rs.help.answer} /> : null}
+        <Text style={[T.small, { color: k.soft }]}>{rs.note}</Text></View> : null}</Card>
+    {f.rjiVideoSearch === true ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.video', 'FIND A VIDEO BY ITS WORDS')}</Text>
+      <Field label={$t('app.screens.RjiTools.videoq', 'Words on the video')} value={vq} onChangeText={setVq} />
+      <Btn small disabled={busy || vq.trim().length < 2} title={$t('app.screens.RjiTools.search', 'Search videos')} onPress={() => run(call<{ items: Vid[]; note: string }>('GET', `/rji/tools/video-search?q=${encodeURIComponent(vq.trim())}`).then(r => { setVids(r.items); setVnote(r.note); }))} />
+      {vids && vids.length === 0 ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiTools.novideo', 'No video matches those words.')}</Text> : null}
+      {(vids ?? []).map(v => <Row key={v.id} title={v.text || $t('app.screens.RjiTools.untitled', 'Video')} onPress={() => navigation.navigate('PostDetail', { id: v.id })} />)}
+      {vnote ? <Text style={[T.small, { color: k.soft }]}>{vnote}</Text> : null}</Card> : null}
+    {list ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.all', 'ALL TOOLS')}</Text>
+      {list.filter(x => x.on && x.opens !== 'RjiTools' && x.opens !== 'Chat').map(x => <Row key={x.id} title={x.name} onPress={() => navigation.navigate(x.opens)} />)}</Card> : null}
+    {toast}
+  </Screen>;
+}
+
 /** The ways in, shown in RJI AI settings only while each switch is on. */
 export function RjiMoreEntries({ navigation }: { navigation: any }) {
   const f = useConfig(x => x.cfg.features as any);
@@ -115,6 +164,7 @@ export function RjiMoreEntries({ navigation }: { navigation: any }) {
     {f.rjiLearning === true ? <Row title={$t('app.screens.RjiLearn.title', 'Learn RJI AI')} sub={$t('app.screens.RjiLearn.entry', 'Short lessons, each with “Take me there”')} onPress={() => navigation.navigate('RjiLearn')} /> : null}
     {f.rjiPhone === true ? <Row title={$t('app.screens.RjiPhone.title', 'Phone actions')} sub={$t('app.screens.RjiPhone.entry', 'Alarms, calls and apps in plain words')} onPress={() => navigation.navigate('RjiPhone')} /> : null}
     {f.rjiVision === true ? <Row title={$t('app.screens.RjiVision.title', 'Photo and video tools')} sub={$t('app.screens.RjiVision.entry', 'What is ready and what waits for a model')} onPress={() => navigation.navigate('RjiVision')} /> : null}
+    {f.rjiTools === true ? <Row title={$t('app.screens.RjiTools.title', 'RJI AI tools')} sub={$t('app.screens.RjiTools.entry', 'Meeting notes, documents, answers from your notes, video search')} onPress={() => navigation.navigate('RjiTools')} /> : null}
     {f.rjiTeam === true ? <Row title={$t('app.screens.RjiTeam.title', 'Team seats')} sub={$t('app.screens.RjiTeam.entry', 'Share a Business plan with people you invite')} onPress={() => navigation.navigate('RjiTeam')} /> : null}
   </>;
 }

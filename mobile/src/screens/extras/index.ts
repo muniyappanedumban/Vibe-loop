@@ -201,8 +201,8 @@ Object.assign(ADDON_SCREENS, { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules,
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RJI Outreach (features.rjiOutreach, OFF)
-import { RjiPhone, RjiVision, RjiTeam, RjiLearn } from '../RjiMore';
-Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn })      // RJI phone actions, vision tools, team seats, learning (each OFF)
+import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
+Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
 
 // R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
