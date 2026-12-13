@@ -11,6 +11,7 @@ import { Fx, useMotion } from '../lib/motion';
 import { openPaymentResult } from './Payments';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native';
+import { RadiusMap } from '../components/RadiusMap';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { FixedFooter, FooterHost } from '../components/UI';
@@ -26,6 +27,7 @@ import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProbl
 import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { countWord } from '../lib/glowGaps';
+import { CompanyRow } from './CompanyPanel';
 
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -54,7 +56,7 @@ export function Business({ navigation }: any) {
   const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
     try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) setPay({ ...r, amount: amt }); else if (r.orderId) openPaymentResult(r.orderId); else show(r.message ?? 'Order created'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (!online()) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><Card><Text style={T.small}>{$t("app.screens.Business.sign_in_to_manage_ads", "Sign in to manage ads.")}</Text></Card></Screen>;
-  if (acc.err?.status === 403) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><Card><Text style={T.small}>{$t("app.screens.Business.ads_manager_is_switched_off_right_now", "Ads Manager is switched off right now.")}</Text></Card></Screen>;
+  if (acc.err?.status === 403) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><CompanyRow navigation={navigation} /><Card><Text style={T.small}>{$t("app.screens.Business.ads_manager_is_switched_off_right_now", "Ads Manager is switched off right now.")}</Text></Card></Screen>;
   if (acc.err?.status === 404) return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={$t("app.screens.Business.promote_your_business_on_glow", "Promote your business on Glow")} />
@@ -76,6 +78,7 @@ export function Business({ navigation }: any) {
     <FooterHost><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={a?.businessName ?? 'Your business'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      <CompanyRow navigation={navigation} />
       {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
@@ -196,6 +199,7 @@ export function BusinessCampaignNew({ navigation, route }: any) {
           {townsNo ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{townsNo}</Text> : null}
           {rp?.enabled ? <><Row icon="pin" title={at ? at.label : $t("app.screens.Business.around_one_place", "Around one place")} sub={at ? `${km} km` : undefined} onPress={() => setPickAt(true)} right={at ? <Btn small kind="ghost" title={$t("app.screens.Business.remove_place", "Remove")} onPress={() => setAt(null)} /> : undefined} />
             {at ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...new Set([2, 5, 10, 25, 50, 100].filter(n => n >= rp.minKm && n <= rp.maxKm).concat(km))].sort((a, b) => a - b).map(n => <Chip key={n} label={`${n} km`} active={km === n} onPress={() => setKm(n)} />)}</View> : null}
+            {at ? <RadiusMap at={at} km={km} bg={rp.map} /> : null}
             <LocationPicker visible={pickAt} onClose={() => setPickAt(false)} onPick={p => { if (p && p.lat != null && p.lng != null) setAt({ lat: p.lat, lng: p.lng, label: p.place }); else if (p) show('Choose a place from the list, so we know where it is', 'err'); else setAt(null); }} /></> : null}
         </View> : null}
         <Card style={{ marginTop: S.md }}><Row icon="shield" title={$t("app.screens.Business.adults_only_18", "Adults only (18+)")} sub={$t("app.screens.Business.required_for_restricted_categories", "Required for restricted categories")} right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label={$t("app.screens.Business.adults_only", "Adults only")} />} /></Card>

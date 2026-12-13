@@ -1,3 +1,4 @@
+import { offsetMinutes, offsetText } from '../../lib/utcOffset';
 import { SessionsLink } from '../LoopSessions';
 import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
@@ -89,10 +90,10 @@ const fmtOff = (m: number) => `UTC${m < 0 ? '−' : '+'}${hhmm(Math.abs(m))}`;
 function TimeZoneBoardScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload, setD] = useLoad<Tz>(c ? `/addons/b9/convs/${c}/timezones` : null);
-  const [city, setCity] = useState(''); const [off, setOff] = useState(String(-new Date().getTimezoneOffset()));
+  const [city, setCity] = useState(''); const [off, setOff] = useState(offsetText(-new Date().getTimezoneOffset())); const offMin = offsetMinutes(off);
   const [wake, setWake] = useState('9'); const [sleep, setSleep] = useState('22');
   if (!isOn('timeZoneBoard')) return <Off name="Time Zone Board" />;
-  const save = () => run(() => call<Tz>('PUT', `/addons/b9/convs/${c}/timezones`, { city: city.trim(), offsetMin: parseInt(off, 10), wake: parseInt(wake, 10), sleep: parseInt(sleep, 10) }), 'Saved').then(r => r && setD(r));
+  const save = () => run(() => call<Tz>('PUT', `/addons/b9/convs/${c}/timezones`, { city: city.trim(), offsetMin: offMin, wake: parseInt(wake, 10), sleep: parseInt(sleep, 10) }), 'Saved').then(r => r && setD(r));
   const clear = () => run(() => call<Tz>('DELETE', `/addons/b9/convs/${c}/timezones`), 'Removed').then(r => r && setD(r));
   const myOff = -new Date().getTimezoneOffset();
   return <View style={{ flex: 1 }}><Screen>
@@ -105,11 +106,11 @@ function TimeZoneBoardScreen({ route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{d.overlapUtcHours.map(h => <Tag key={h} label={hhmm((((h * 60 + myOff) % 1440) + 1440) % 1440)} />)}</View>}</CollapsibleSection>
       <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B9.your_city", "Your city")} value={city} onChangeText={setCity} maxLength={60} placeholder={$t("app.screens.extras.B9.e_g_pune", "e.g. Pune")} />
-        <Field label={$t("app.screens.extras.B9.utc_offset_in_minutes_330_india", "UTC offset in minutes (330 = India)")} value={off} onChangeText={setOff} keyboardType="numbers-and-punctuation" />
+        <Field label={$t("app.screens.extras.B9.utc_difference", "Time difference from UTC (India is +5:30)")} value={off} onChangeText={setOff} keyboardType="numbers-and-punctuation" />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B9.wake_hour", "Wake hour")} value={wake} onChangeText={setWake} keyboardType="number-pad" /></View>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B9.sleep_hour", "Sleep hour")} value={sleep} onChangeText={setSleep} keyboardType="number-pad" /></View></View>
-        <Btn title={$t("app.screens.extras.B9.share_my_time", "Share my time")} disabled={busy || !city.trim() || isNaN(parseInt(off, 10))} onPress={save} />
+        <Btn title={$t("app.screens.extras.B9.share_my_time", "Share my time")} disabled={busy || !city.trim() || offMin === null} onPress={save} />
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.remove_me_from_the_board", "Remove me from the board")} onPress={clear} disabled={busy} style={{ marginTop: 8 }} />
       </Card>
     </>}

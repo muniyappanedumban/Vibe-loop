@@ -64,15 +64,6 @@ def _locked(key: str) -> bool:
         except Exception: pass
     with _lock: return _mem.get("lock:" + key, {}).get("until", 0) > time.time()
 
-def unlock(ident: str) -> None:
-    """After the person proves who they are (forgot-password code): lift the password-guessing pause on that identifier."""
-    r = _redis()
-    if r:
-        try: r.delete("vl:ato:lock:acct:" + ident, "vl:ato:f:" + ident, "vl:ato:n:" + ident)
-        except Exception: pass
-    with _lock:
-        for k in ("lock:acct:" + ident, "f:" + ident, "n:" + ident): _mem.pop(k, None)
-
 def reset():  # tests
     with _lock: _mem.clear()
 
@@ -148,6 +139,7 @@ def ident_of(raw: str) -> str:
 def account_locked(ident: str) -> bool: return _locked("acct:" + ident)
 
 def unlock(ident: str) -> bool:
+    """Lift the password-guessing pause on that identifier: an admin did it, or the person proved who they are (forgot-password code). True when it was locked."""
     was = _locked("acct:" + ident)
     for k in ("acct:" + ident, "f:" + ident, "n:" + ident): _clear(k)
     return was
@@ -181,9 +173,10 @@ def staff_unlock(b: UnlockIn, a: M.User = Depends(SEC), db: Session = Depends(ge
     _unlock_on(db, a); ident = ident_of(b.identifier)
     if not unlock(ident): raise HTTPException(404, "That account is not paused")
     from sqlalchemy import or_, select
+    from . import pii
     from .security import audit
     audit(db, a.id, "ato.unlock", f"{ident[:60]} · {b.reason[:200]}")
-    for u in db.scalars(select(M.User).where(or_(M.User.email == ident, M.User.handle == ident)).limit(2)):
+    for u in db.scalars(select(M.User).where(or_(pii.email_is(db, ident), M.User.handle == ident)).limit(2)):
         db.add(M.Notice(user_id=u.id, kind="system", title="Password sign-in is open again",
                         body="Our security team ended the pause on password sign-in for your account. If you did not ask for this, change your password and turn on 2-step sign-in."))
     db.commit()

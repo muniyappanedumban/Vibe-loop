@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -32,3 +32,35 @@ export const tileUrl = (tpl: string, t: Tile) => tpl.trim().replace('{z}', Strin
 export const pinsIn = (items: TravelItem[], mid: At, z: number, w: number, h: number, n = 40) =>
   items.map(i => ({ i, ...pinAt(i, mid, z, w, h) })).filter(p => p.left >= 0 && p.left <= w && p.top >= 0 && p.top <= h)
     .sort((a, b) => Math.hypot(a.left - w / 2, a.top - h / 2) - Math.hypot(b.left - w / 2, b.top - h / 2)).slice(0, n);
+
+// VibeMap offline (owner 13 Dec 2026; off): one city's background pictures and public places kept on the phone.
+export type ZoomRange = { z: number; x0: number; x1: number; y0: number; y1: number; n?: number };
+export type Pack = { area: string; tiles: { url: string; credit: string }; mid: At; radiusKm: number; count: number; zooms: ZoomRange[]; places: TravelItem[] };
+export type SavedMap = { area: string; at: number; count: number; mid: At; credit: string; zooms: ZoomRange[]; places: TravelItem[] };
+/** Every picture of a pack. More than `max` gives none: the server's limit is checked again on the phone. */
+export function packTiles(zooms: ZoomRange[], max = 3000): { z: number; x: number; y: number }[] {
+  const out: { z: number; x: number; y: number }[] = [];
+  for (const q of zooms) { if (!(q.x1 >= q.x0 && q.y1 >= q.y0)) return [];
+    for (let x = q.x0; x <= q.x1; x++) for (let y = q.y0; y <= q.y1; y++) { out.push({ z: q.z, x, y }); if (out.length > max) return []; } }
+  return out;
+}
+export const tileName = (t: { z: number; x: number; y: number }) => `${t.z}_${t.x}_${t.y}`;
+/** A folder name from a city name: letters and digits only, so a name can never leave the map folder. A name in another script gets a number made from its letters: two such cities never share (and delete) one folder. */
+export const areaDir = (area: string) => { const a = area.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  return /[^\x00-\x7f]/.test(area) ? `${a || 'city'}-${[...area].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7).toString(36)}` : a || 'city'; };
+/** The saved city that holds this picture, if any. */
+export const holderOf = (saved: SavedMap[], t: { z: number; x: number; y: number }) =>
+  saved.find(s => s.zooms.some(q => q.z === t.z && t.x >= q.x0 && t.x <= q.x1 && t.y >= q.y0 && t.y <= q.y1)) ?? null;
+/** A rough size before saving (about 20 KB a picture), in MB, at least 1. An estimate, shown as "about". */
+export const packMb = (count: number) => Math.max(1, Math.round(count * 20 / 1024));
+/** Saved places near the middle of the view, for a map opened with no network. */
+export const savedPlacesNear = (saved: SavedMap[], mid: At, km = 30) => saved.filter(s => Math.hypot((s.mid.lat - mid.lat) * 111, (s.mid.lng - mid.lng) * 111 * Math.cos(mid.lat * Math.PI / 180)) <= km).flatMap(s => s.places);
+/** Too many pictures failed (more than 1 in 20): the save is not kept, so a half map is never shown as saved. */
+export const saveFailed = (failed: number, total: number) => total <= 0 || failed * 20 > total;
+
+/** Ads: the zoom level at which a circle of `km` fits a box `px` wide with a little room, and the circle's size on it. */
+export function fitCircle(at: At, km: number, px: number): { z: number; r: number } {
+  const perPx = (z: number) => 40075 * Math.cos(clampLat(at.lat) * Math.PI / 180) / (TILE * 2 ** z);       // km shown by one point at this latitude
+  let z = Z_MAX; while (z > Z_MIN && (km * 2) / perPx(z) > px * 0.8) z--;
+  return { z, r: km / perPx(z) };
+}

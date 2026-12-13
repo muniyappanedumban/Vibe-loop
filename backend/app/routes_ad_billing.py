@@ -16,7 +16,6 @@ Ad spend is recognised GST-inclusive as it happens; the monthly invoice moves th
 A month whose net spend is negative (refunds of an earlier month's spend) gets a credit note."""
 import csv, io
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, select, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -94,10 +93,10 @@ def limit_left(db: Session, adv_id: str, now: int) -> int | None:
     lim = profile(db, adv_id).spend_limit_month
     return None if lim is None else max(0, lim - month_spend(db, adv_id, now))
 
-def can_spend(db: Session, adv_id: str, amount: int, now: int) -> int:
-    """How much of `amount` may be charged now: capped by wallet + credit and the monthly spend limit."""
-    from .enterprise import stopped
-    if stopped(db, adv_id): return 0      # a company staff froze: nothing is charged, so nothing is shown
+def can_spend(db: Session, adv_id: str, amount: int, now: int, campaign_id: str | None = None) -> int:
+    """How much of `amount` may be charged now: capped by wallet + credit and the monthly spend limit, and for a company by its budgets (0 while staff froze it)."""
+    from .enterprise_budgets import room
+    if amount > 0: amount = room(db, adv_id, amount, now, campaign_id)
     left = limit_left(db, adv_id, now)
     return max(0, min(amount, spendable(db, adv_id), amount if left is None else left))
 

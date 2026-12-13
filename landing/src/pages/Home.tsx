@@ -53,7 +53,7 @@ export default function Home() {
           <div>
             <span className="pill"><span className="pill__dot" aria-hidden="true" /> Crafted in Dharmapuri, Tamil Nadu</span>
             <h1 id="hero-title">{look?.texts?.["home.heroTitle"] || <><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></>}</h1>
-            <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest \u2014 built India-first.")}</p>
+            <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Short videos, stories and local groups fill in the rest \u2014 built India-first.")}</p>
             <div className="btn-row">
               <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
               <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
@@ -61,9 +61,9 @@ export default function Home() {
           </div>
           <div>
             <div className="phones">
-              <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in LoopVib, Dark look: who can Whisper you, last seen and read receipts" />
-              <AppPhone file="make" look="light" alt="The Make screen in LoopVib, Light look: a Drop, a Thought or a Today post" eager />
-              <AppPhone file="search" look="glass" alt="Search in LoopVib, Glass look: people, Drops, Hoods and messages" />
+              <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in LoopVib, Dark look: who can message you, last seen and read receipts" />
+              <AppPhone file="make" look="light" alt="The Make screen in LoopVib, Light look: a post, a Thought or a story" eager />
+              <AppPhone file="search" look="glass" alt="Search in LoopVib, Glass look: people, posts, local groups and messages" />
             </div>
             <p className="phones-caption">Real screens, in the Dark, Light and Glass looks.</p>
           </div>
@@ -76,7 +76,7 @@ export default function Home() {
           <div className="section-head">
             <span className="eyebrow">Inside LoopVib</span>
             <h2 id="eco-title">{say(look, "home.ecoTitle", "One loop. Every side of you.")}</h2>
-            <p>Each part of LoopVib does one job well, and they work together — share a Glow post into a Hush chat, or take a Hood conversation private.</p>
+            <p>Each part of LoopVib does one job well, and they work together — share a Glow post into a Hush chat, or take a local group conversation private.</p>
           </div>
           <div className="grid grid--3">
             {ECOSYSTEM.filter(s => !look?.hideFeatures?.includes(s)).map(s => <FeatureCard key={s} f={withText(look, featureBySlug(s)!)} />)}
@@ -100,20 +100,20 @@ export default function Home() {
 
       {/* F–I. Spotlights */}
       <Spotlight f={glow} files={[['make', 'light', 'The Make screen in LoopVib, Light look'], ['saved', 'dark', 'Saved stacks in LoopVib, Dark look']]} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
-        lead={say(look, "home.glowLead", "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on.")}
-        points={['Drops: photos, short videos, thoughts and polls', 'Roam: a discovery grid with search and #tags', 'Private profiles with Knocks (follow requests)', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
+        lead={say(look, "home.glowLead", "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then open Find to discover creators, tags and local groups you'd never have stumbled on.")}
+        points={['Posts: photos, short videos, thoughts and polls', 'Find: a discovery grid with search and #tags', 'Private profiles with follow requests', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
 
       <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in LoopVib, Glass look'], ['hush-notifications', 'light', 'Hush notification settings, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
-        lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your Fans in the room.")}
+        lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your followers in the room.")}
         points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
 
-      <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Loops & Vibeworks" title={say(look, "home.loopsTitle", "Try it small before you go big.")}
-        lead={say(look, "home.loopsLead", "Looplab lets you share a draft with a small, private group, see their reactions and a Loop Score, then release it when it's ready. Flicks is where short videos live.")}
-        points={['Invite a small group to react to a draft', 'See reactions and a Loop Score', 'Release, rework or archive', 'Lenses, captions and drafts in Vibeworks']} cta={{ to: '/features/loops', label: 'Explore Loops' }} />
+      <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Videos & Create" title={say(look, "home.loopsTitle", "Try it small before you go big.")}
+        lead={say(look, "home.loopsLead", "Drafts lets you share a draft with a small, private group, see their reactions and a score, then release it when it's ready. The video feed is where short videos live.")}
+        points={['Invite a small group to react to a draft', 'See reactions and a score', 'Release, rework or archive', 'Lenses, captions and drafts in Create']} cta={{ to: '/features/loops', label: 'Explore videos' }} />
 
-      <Spotlight f={hoods} flip tint="rgb(255 194 61 / 0.25)" eyebrow="Hoods" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
-        lead={say(look, "home.hoodsLead", "Start a Hood for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.")}
-        points={['Open or secret Hoods, with invite codes', 'Topic rooms and a notice board', 'Owner and moderator roles', 'Approve new members if you want to']} cta={{ to: '/features/hoods', label: 'Explore Hoods' }} />
+      <Spotlight f={hoods} flip tint="rgb(255 194 61 / 0.25)" eyebrow="Local groups" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
+        lead={say(look, "home.hoodsLead", "Start a local group for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.")}
+        points={['Open or secret local groups, with invite codes', 'Topic rooms and a notice board', 'Owner and moderator roles', 'Approve new members if you want to']} cta={{ to: '/features/hoods', label: 'Explore local groups' }} />
 
       {/* J–L. Creators, business, advertisers */}
       <section className="section" aria-labelledby="who-title">
@@ -127,13 +127,13 @@ export default function Home() {
             <article className="card">
               <div className="card__top"><span className="card__icon"><Icon name="creator" size={22} /></span></div>
               <h3>Creators</h3>
-              <p>Test ideas in Looplab, build a profile that shows your best work, collaborate with other creators and collect vouches.</p>
+              <p>Test ideas in drafts, build a profile that shows your best work, collaborate with other creators and collect vouches.</p>
               <ArrowLink to="/creators">Explore creator tools</ArrowLink>
             </article>
             <article className="card">
               <div className="card__top"><span className="card__icon" style={{ ['--tile' as string]: '#ffc23d', ['--tile-ink' as string]: '#0a0a0f' }}><Icon name="store" size={22} /></span></div>
               <h3>Businesses</h3>
-              <p>Share what you do in Glow, build a Hood for your regulars and team up with creators. Our partnerships team will help you start.</p>
+              <p>Share what you do in Glow, build a local group for your regulars and team up with creators. Our partnerships team will help you start.</p>
               <ArrowLink to="/business">For businesses</ArrowLink>
             </article>
             <article className="card">
@@ -215,8 +215,8 @@ export default function Home() {
           <ol className="steps steps--4">
             <li><h3>Create an account</h3><p>Pick your name and a unique @ID.</p></li>
             <li><h3>Set your audience</h3><p>Choose a public or private profile, who can message you, and your Facets.</p></li>
-            <li><h3>Find your people</h3><p>Follow creators in Glow, add friends to your Squad, join Hoods.</p></li>
-            <li><h3>Create and connect</h3><p>Post Drops and Blinks, test Loops, and keep the private stuff in Hush.</p></li>
+            <li><h3>Find your people</h3><p>Follow creators in Glow, add friends to your group, join local groups.</p></li>
+            <li><h3>Create and connect</h3><p>Share posts and stories, test videos, and keep the private stuff in Hush.</p></li>
           </ol>
         </div>
       </section>

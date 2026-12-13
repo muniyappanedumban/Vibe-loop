@@ -111,6 +111,7 @@
 /admin/custom-roles/{name}
 /admin/dead-letters/{did}/{action}
 /admin/earn/gifts/{gid}
+/admin/ent/templates/{t}
 /admin/features/history/{key}/rollback
 /admin/features/holds/{key}
 /admin/features/modes/{key}
@@ -147,10 +148,12 @@
 /admin/kv/{ns}
 /admin/kv/{ns}/{key}
 /admin/labels/{kind}/{tid}
+/admin/languages/{code}
 /admin/lead-forms/{fid}/review
 /admin/legal/policies/{slug}/approve
 /admin/legal/policies/{slug}/publish-request
 /admin/live/{lid}/stop
+/admin/main-switches/{key}
 /admin/marketing/plans/{pid}
 /admin/marketing/plans/{pid}/spend
 /admin/marketing/plans/{pid}/{action}
@@ -162,6 +165,7 @@
 /admin/money/reconcile/runs/{run_id}
 /admin/motion/assets/{key}
 /admin/notice-words/{key}
+/admin/onetap/{app}/areas
 /admin/pages/{slug}
 /admin/pages/{slug}/publish
 /admin/pages/{slug}/restore

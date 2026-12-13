@@ -191,7 +191,7 @@ await check('R100 English only: every built page is lang en-IN, links no other-l
     assert(/<html lang="en-IN"/.test(html), `${r.path}: html lang is not en-IN`);
     const alts = [...html.matchAll(/hreflang="([^"]+)"/g)].map(m => m[1]).filter(h => h !== 'en-IN' && h !== 'x-default');
     assert(!alts.length, `${r.path}: hreflang ${alts.join(', ')}`);
-    assert(!/[\u0900-\u0DFF\u0600-\u06FF]/.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), `${r.path}: text in an Indic or Urdu script`);
+    assert(!/[\u0900-\u0DFF\u0600-\u06FF]/.test(html.split(/<script/i).map((part, i) => (i ? part.slice(Math.max(part.search(/<\/script/i), 0)) : part)).join('')), `${r.path}: text in an Indic or Urdu script`);
   }
   return `${ROUTES.length} routes`;
 });

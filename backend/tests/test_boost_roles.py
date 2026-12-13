@@ -183,6 +183,10 @@ def test_every_other_door_to_a_business_is_under_business():
         "spark_boost.py:one /boosts/{bid}",
         "spark_boost.py:stop_mine /boosts/{bid}/stop",
         "vibe_bridge.py:bridge /bridge",
+        # Learn Route, reviewed (vibeloop8): the person's own saved list and day plan, kept under their own id; no business is read or written. Bare-name flags:
+        "routes_learn_route_more.py:plan /learn-route/plan",
+        "routes_learn_route_more.py:saved /learn-route/saved",
+        "routes_learn_route_more.py:set_plan /learn-route/plan",
         # R192 RJI AI (vibeloop10), reviewed: /rji/ads/* enforce a real business-role check via rji_content._ads_access (biz_access.role_in + GRANTS),
         # not a list entry — ads_overview needs campaigns.read, ads_draft needs campaigns.write, ads_budget is owner/admin only; each raises 403 on a role
         # that lacks the grant (test_rji_content.test_rji_ads_enforces_business_role). chat/voice/phone/intent act on the caller's own data and touch no business. Bare-name static flags:

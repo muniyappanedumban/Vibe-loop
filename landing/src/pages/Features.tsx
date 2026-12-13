@@ -21,7 +21,7 @@ export function FeaturesIndex() {
       <section className="container page-hero">
         <span className="eyebrow">Features</span>
         <h1>{say(look, "features.title", "Everything you can do on LoopVib.")}</h1>
-        <p className="lead">{say(look, "features.lead", "Share in Glow, talk in Hush, make things in Vibeworks and Loops, and gather in Hoods \u2014 with privacy and wellbeing tools built into every part.")}</p>
+        <p className="lead">{say(look, "features.lead", "Share in Glow, talk in Hush, make things in Create, watch videos, and gather in local groups \u2014 with privacy and wellbeing tools built into every part.")}</p>
       </section>
       <On part="tour">
       <section className="section section--alt section--tight" aria-labelledby="ftour">
@@ -37,7 +37,7 @@ export function FeaturesIndex() {
           </div>
         </section>
       ))}
-      <CtaBand title="Find your side of LoopVib." body="One account for Glow, Hush, Loops, Blinks and Hoods." primary={{ to: '/signup', label: 'Join the loop', id: 'features_get_started' }} secondary={{ to: '/safety', label: 'Safety & privacy', id: 'features_safety' }} />
+      <CtaBand title="Find your side of LoopVib." body="One account for Glow, Hush, short videos, stories and local groups." primary={{ to: '/signup', label: 'Join the loop', id: 'features_get_started' }} secondary={{ to: '/safety', label: 'Safety & privacy', id: 'features_safety' }} />
     </>
   );
 }

@@ -35,7 +35,7 @@ type Page = { ads: LibraryAd[]; next?: string | null; note: string };
 function LibraryPage({ find, before = '' }: { find: string; before?: string }) {
   const q = useLoad(() => api<Page>(`/ads/library?q=${encodeURIComponent(find)}${before ? `&before=${encodeURIComponent(before)}` : ''}`), [find, before]); const [more, setMore] = useState(false);
   return <Gate q={q}>{d => <>{d.ads.length ? <div className="stack">{d.ads.map(a => <article key={a.campaignId} className="card">
-      <h2>{a.sponsor}{a.verified ? <span className="pill pill--ok">Verified</span> : null}</h2>
+      <h2>{a.sponsor}{a.verified ? ' ' : null}{a.verified ? <span className="pill pill--ok">Verified</span> : null}</h2>
       {a.creatives.map(c => <div key={c.id}>{c.media?.[0]?.url && c.media[0].kind !== 'video' ? <img src={mediaSrc(c.media[0].url)} alt="" loading="lazy" style={{ maxWidth: 240 }} /> : null}<p><b>{c.title}</b> {c.body}</p></div>)}
       <p className="small">{a.running ? 'Running now' : 'Not running'}{a.startAt ? `, from ${day(a.startAt)}` : ''}{a.endAt ? ` to ${day(a.endAt)}` : ''}. Spent {a.spendRange}, shown {a.impressionsRange} times. Shown to: {shownTo(a.targeting)}.</p></article>)}</div>
       : !before && !d.next ? <Empty title="No ads found">{find ? 'Try another name.' : 'No ads ran in the last 90 days.'}</Empty> : null}

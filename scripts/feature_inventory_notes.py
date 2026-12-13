@@ -437,6 +437,7 @@ places|Places|Search a place and show a small map
 addonsHub|Extras pages|The pages that list the add-ons
 socOriginals|Secret Cheer, First 100 Club, Color Day, 60-Second Fame|Four small social features behind one switch
 brandDrops|Brand Drops|Posts by brands, on their own row
+myAlgorithm|Your algorithm|People choose topics to see more or less of, and switch their own tuning on or off
 timeBox|Time box|A short list that ends
 discoveryReset|Start Explore again|Forget what Explore learned
 moodDiscovery|Explore by mood|Posts that fit a mood

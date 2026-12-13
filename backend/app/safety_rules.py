@@ -157,13 +157,12 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
     if not u: raise HTTPException(404, "Account not found")
     if u.id == a.id: raise HTTPException(403, "Somebody else has to act on your own account")
     if u.role in STAFF_ROLES and b.action != "dismiss": raise HTTPException(400, "Staff accounts are handled by the owner")
+    from . import device_block as DB, suspend_days as SD
     until, devices = None, 0
     if b.devices:
-        from . import device_block as DB
         if b.action != "block": raise HTTPException(400, "Only a block can reach the devices")
         if not DB.on(db): raise HTTPException(403, "Blocking devices is off")
     if b.days:
-        from . import suspend_days as SD
         if b.action != "suspend": raise HTTPException(400, "Only a suspension can end after some days")
         if not SD.on(db): raise HTTPException(403, "Suspensions with an end are off")
         db.refresh(u, with_for_update=True)

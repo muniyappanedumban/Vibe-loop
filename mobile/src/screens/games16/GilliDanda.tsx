@@ -1,3 +1,5 @@
+import { svgFace } from '../../theme/skylineFonts';
+import { skyTint } from '../../theme/skylineTheme';
 import { OffNote } from '../../components/OffNote';
 // R77 first playable: Gilli-Danda (new style, id gillidanda2), side view drawn in code: village ground at dusk, the batter with the danda,
 // three fielders, the gilli's flight. Two timing taps (pop, then strike). The meters ARE the game, so they run even with Reduce Motion;
@@ -52,7 +54,7 @@ export function GameGilliDanda() {
   const gx = (x: number) => 30 + x * mx, gy = (y: number) => ground - y * mx;
   const last = m.last; const word = !last ? 'Tap to start: first tap pops the gilli, second tap strikes it.' : last.why === 'no-pop' ? 'The gilli barely rose: out.' : last.why === 'missed' ? 'Swing and a miss: out.' : last.why === 'caught' ? `Caught by fielder ${last.catcher! + 1}: out.` : `${Math.round(last.range)} m!`;
   return <Screen><Header title={$t("app.screens.games16.GilliDanda.title", "Gilli Danda")} /><View testID="game-gillidanda">
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.turn === i ? 2 : 1, borderColor: m.turn === i ? '#30A46C' : C.line, backgroundColor: m.turn === i ? '#E6F6EC' : C.surface }}>
+    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.turn === i ? 2 : 1, borderColor: m.turn === i ? '#30A46C' : C.line, backgroundColor: m.turn === i ? skyTint('#E6F6EC') : C.surface }}>
       <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{m.scores[i]} m{m.turn === i && !m.over ? ` · strike ${m.strike + 1} of ${TURNS}` : ''}</Text></View>)}</View>
     <Pressable testID="game-gillidanda-board" accessibilityRole="button" accessibilityLabel={phase === 'pop' ? 'Pop the gilli' : phase === 'swing' ? 'Strike' : 'Start'} onPress={tap} style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden' }}>
       <Svg width={W} height={H}>
@@ -62,7 +64,7 @@ export function GameGilliDanda() {
         <Path d={`M0,${ground - 30} q${W * 0.2},-30 ${W * 0.4},-6 t${W * 0.6},-10 v40 h-${W} z`} fill="#C9A26B" opacity={0.6} />
         {[0.15, 0.55, 0.85].map((f, i) => <G key={i}><Rect x={W * f} y={ground - 46} width={6} height={20} fill="#6B4A2B" /><Circle cx={W * f + 3} cy={ground - 52} r={16} fill="#4E8B3A" /></G>)}
         <Rect y={ground} width={W} height={H - ground} fill="url(#gr)" />
-        {[10, 20, 30, 40, 50].map(d => <G key={d}><Line x1={gx(d)} y1={ground + 2} x2={gx(d)} y2={ground + 8} stroke="#fff" strokeWidth={1} opacity={0.7} /><SText fontFamily="sans-serif" x={gx(d) - 6} y={ground + 20} fontSize={9} fill="#fff">{d}m</SText></G>)}
+        {[10, 20, 30, 40, 50].map(d => <G key={d}><Line x1={gx(d)} y1={ground + 2} x2={gx(d)} y2={ground + 8} stroke="#fff" strokeWidth={1} opacity={0.7} /><SText fontFamily={svgFace() ?? 'sans-serif'} x={gx(d) - 6} y={ground + 20} fontSize={9} fill="#fff">{d}m</SText></G>)}
         <Ellipse cx={gx(0)} cy={ground + 2} rx={8} ry={2.5} fill="#5A3A1E" />
         <Person x={gx(0) - 6} y={ground} s={1.4} shirt={m.turn ? '#E5484D' : '#3E63DD'} bat={phase === 'swing' ? -0.4 - v * 1.6 : phase === 'fly' ? 0.6 : -0.3} />
         {FIELDERS.map((f, i) => { const runTo = fly && fly.h.why === 'caught' && fly.h.catcher === i ? f + (fly.h.range - f) * Math.min(1, phase === 'fly' ? t / 1000 / fly.h.flight : 1) : f;   // the catcher runs under it

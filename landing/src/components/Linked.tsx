@@ -1,13 +1,14 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-// Turns the first mention of each product/feature name in a sentence into a link to its page.
+// Turns the first mention of each product/feature name in a sentence into a link to its page. Plain names (word list, section K): the pages keep their old addresses.
 const TERMS: [string, string][] = [
-  ['Streamdial', '/features/feed-dial'], ['Vibeworks', '/features/vibe-studio'], ['Looplab', '/features/loops'],
+  ['Feed settings', '/features/feed-dial'], ['Drafts', '/features/loops'],
   ['Nxa Ride Partner', '/products/nxa-ride-partner'], ['Nxa Ride', '/products/nxa-ride'], ['Wellbeing', '/features/wellbeing'],
-  ['Festcraft', '/features/festcraft'], ['Cinema Looks', '/features/vibe-studio'], ['Glassview', '/safety'], ['Glow', '/features/glow'], ['Hush', '/features/hush'], ['Blinks', '/features/blinks'], ['Loops', '/features/loops'],
-  ['Hoods', '/features/hoods'], ['Moods', '/features/moods'], ['Vault', '/features/vault'], ['Echo', '/features/echo'],
-  ['Facets', '/features/personas'], ['Roam', '/features/glow'], ['Flicks', '/features/loops'],
+  ['Festcraft', '/features/festcraft'], ['Cinema Looks', '/features/vibe-studio'], ['Glassview', '/safety'], ['Glow', '/features/glow'], ['Hush', '/features/hush'],
+  ['Stories', '/features/blinks'], ['stories', '/features/blinks'], ['Videos', '/features/loops'],
+  ['Local groups', '/features/hoods'], ['local groups', '/features/hoods'], ['Moods', '/features/moods'], ['Vault', '/features/vault'], ['Voice replies', '/features/echo'], ['voice replies', '/features/echo'],
+  ['Facets', '/features/personas'],
 ];
 const RE = new RegExp(`\\b(${TERMS.map(t => t[0].replace(/ /g, '\\s')).join('|')})\\b`, 'g');
 

@@ -18,7 +18,7 @@ export function IconKitScreen({ route }: any) {
   const item = sel ? ICONKIT[kit][sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: kit === 'glow' ? C.bg : CC.bg }}>
-      <FlatList data={list} numColumns={6} keyExtractor={i => kit + i.id} initialNumToRender={72} windowSize={5} columnWrapperStyle={{ gap: 8, paddingHorizontal: 18 }} contentContainerStyle={{ gap: 8, paddingBottom: 140 }}
+      <FlatList data={list} numColumns={6} keyExtractor={i => kit + i.id} initialNumToRender={72} windowSize={5} columnWrapperStyle={{ gap: 8, paddingHorizontal: 18 }} contentContainerStyle={{ gap: 8, paddingBottom: 140, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.IconKitScreen.iconkit", "IconKit")} sub={`1000 original icons per module · ${list.length} shown`} />
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}><Chip label={$t("app.screens.IconKitScreen.glow_kit", "Glow kit")} active={kit === 'glow'} onPress={() => { setKit('glow'); setSel(null); }} /><Chip label={$t("app.screens.IconKitScreen.hush_kit", "Hush kit")} active={kit === 'hush'} onPress={() => { setKit('hush'); setSel(null); }} /></View>

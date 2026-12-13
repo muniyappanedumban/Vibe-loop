@@ -13,7 +13,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T, INK_ON_LIGHT } from '../theme/tokens';
-import { skyHero, noGreen, onSpark, sparkOnHero } from '../theme/skylineTheme';   // R190: no green, Skyline hero while on
+import { skyHero, noGreen, onSpark, sparkOnHero, skyTint, skylineOn } from '../theme/skylineTheme';   // R190: no green, Skyline hero while on
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
@@ -28,8 +28,8 @@ import { LoopVsPrevious } from '../components/LoopVsPrevious';
 import { LoopRulesLink } from './GlowCreator';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
-  released: { label: 'RELEASED', color: noGreen('#0D795C'), bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
+  testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: skyTint('#ECE9F5') },
+  released: { label: 'RELEASED', color: noGreen('#0D795C'), bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: skyTint('#FFEEDF') }, draft: { label: 'DRAFT', color: C.inkSoft, bg: skyTint('#ECE9F5') },
 };
 
 export function LoopsScreen({ navigation }: any) {
@@ -100,9 +100,9 @@ export function NewLoop({ navigation, route }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={route?.params?.first ? 'Your first Loop' : 'New Loop'} sub={$t("app.screens.Loops.small_private_honest_feedback", "Small, private, honest feedback")} />
-        <LinearGradient colors={['#EEE8FF', '#FFE6F2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tip}>
+        <LinearGradient colors={[skyTint('#EEE8FF'), skyTint('#FFE6F2')]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tip}>
           <Vibe kind="share" size={36} />
-          <Text style={{ flex: 1, fontWeight: '600', color: INK_ON_LIGHT, lineHeight: 19 }}>{$t("app.screens.Loops.members_react_with", "Members react with")} <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.Loops.vibes", "Vibes")}</Text>. Only the first 24 hours count toward the Loop Score.</Text>
+          <Text style={{ flex: 1, fontWeight: '600', color: skylineOn() ? C.ink : INK_ON_LIGHT, lineHeight: 19 }}>{$t("app.screens.Loops.members_react_with", "Members react with")} <Text style={{ fontWeight: '700', color: skylineOn() ? C.ink : INK_ON_LIGHT }}>{$t("app.screens.Loops.vibes", "Vibes")}</Text>. Only the first 24 hours count toward the Loop Score.</Text>
         </LinearGradient>
         <Field label={$t("app.screens.Loops.loop_title", "Loop title")} placeholder={$t("app.screens.Loops.e_g_chai_break_comedy_ep_5", "e.g. Chai-break comedy · Ep 5")} value={title} onChangeText={setTitle} />
         <Field label={$t("app.screens.Loops.opening_hook_version_a", "Opening hook (Version A)")} placeholder={$t("app.screens.Loops.the_first_line_viewers_hear", "The first line viewers hear")} value={hook} onChangeText={setHook} />
@@ -261,7 +261,7 @@ export function FanReact({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
-      <Screen style={{ backgroundColor: C.night }}>
+      <Screen style={{ backgroundColor: C.night }} background={<View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.night }]} />}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <IconBtn name="back" dark label={$t("app.screens.Loops.back", "Back")} onPress={() => navigation.goBack()} />
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Loops.private_draft_fan_view", "Private draft · fan view")}</Text></View>
@@ -308,7 +308,7 @@ export function Archive({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Loops.flop_files", "Flop Files")} sub={$t("app.screens.Loops.every_experiment_that_didn_t_land_and_wh", "Every experiment that didn't land — and why")} />
-      <LinearGradient colors={['#FFF0E3', '#FFE6F2']} style={s.tip}><Icon name="bulb" color={C.tangerine} /><Text style={{ flex: 1, fontWeight: '600' }}>{$t("app.screens.Loops.failed_experiments_stay_here_permanently", "Failed experiments stay here permanently. Learnings survive even if you delete the media.")}</Text></LinearGradient>
+      <LinearGradient colors={[skyTint('#FFF0E3'), skyTint('#FFE6F2')]} style={s.tip}><Icon name="bulb" color={skylineOn() ? C.ink : C.tangerine} /><Text style={{ flex: 1, fontWeight: '600', color: C.ink }}>{$t("app.screens.Loops.failed_experiments_stay_here_permanently", "Failed experiments stay here permanently. Learnings survive even if you delete the media.")}</Text></LinearGradient>
       {arch.map(l => flipOn && !lesson[l.id] ? (
         <Mo key={l.id} motionKey="glow.r72_loops_lifereel_lesson_card_flip" trigger={flips[l.id] ?? 0}><Card style={{ marginBottom: 12 }} onPress={() => flip(l.id)}>
           <View style={{ flexDirection: 'row', gap: 12 }}><Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />
@@ -344,7 +344,7 @@ const s = liveSheet(() => StyleSheet.create({
   tip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.md, marginBottom: S.lg },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   stepBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
-  stepTxt: { fontSize: 20, fontWeight: '700', color: C.violet },
+  stepTxt: { fontSize: 20, fontWeight: '700', color: skylineOn() ? C.ink : C.violet },
   dark: { borderRadius: 30, padding: 18 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   pillT: { color: '#fff', fontWeight: '700', fontSize: 12 },

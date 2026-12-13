@@ -10,7 +10,8 @@ import { Icon } from '../components/Icon';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
-import { At, INDIA, LAYER_NAMES, MapInfo, TILE, pan, pinsIn, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
+import { At, INDIA, LAYER_NAMES, MapInfo, SavedMap, TILE, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
+import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
 
 const H = 420;
@@ -20,16 +21,26 @@ export function CityMap({ route, navigation }: any) {
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? 14 : 5); const [layer, setLayer] = useState('places');
   const [items, setItems] = useState<TravelItem[]>([]); const [sel, setSel] = useState<TravelItem | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<MapInfo>('GET', `/travel/map?side=${side}`).then(setInfo).catch(e => setErr(e?.message ?? 'Could not load the map')); };
+  // VibeMap offline: cities kept on this phone. With no network the map opens from them (pictures and places), marked "Offline".
+  const [kept, setKept] = useState<SavedMap[]>([]); const [city, setCity] = useState<string | null>(null); const [prog, setProg] = useState<[number, number] | null>(null); const [off, setOff] = useState(false); const stop = useRef(false);
+  useEffect(() => { savedMaps().then(setKept).catch(() => {}); return () => { stop.current = true; }; }, []);
+  const load = () => { setErr(null); call<MapInfo>('GET', `/travel/map?side=${side}`).then(i => { setOff(false); setInfo(i); }).catch(async e => {
+    const k = await savedMaps().catch(() => [] as SavedMap[]);
+    if (k.length && e?.status == null) { setKept(k); setOff(true); setInfo({ tiles: null, cities: k.map(s => ({ area: s.area, places: s.places.length, lat: s.mid.lat, lng: s.mid.lng })), layers: [], sendPlace: false, googleLink: false, googleMap: false, offline: false }); }
+    else setErr(e?.message ?? 'Could not load the map'); }); };
+  const keepCity = (area: string) => { if (prog) return; stop.current = false; setProg([0, 0]);
+    saveCity(side, area, (d, n) => setProg([d, n]), () => stop.current).then(k => { setKept(k); if (k.some(s => s.area === area)) show($t("app.screens.CityMap.kept", "Saved on this phone. It opens without internet.")); })
+      .catch(e => show(e?.message ?? 'Not saved', 'err')).finally(() => setProg(null)); };
   useEffect(() => { if (open) load(); }, [open]);
   // places are asked for only when the map has come to rest, and only from a zoom where they can be told apart
   const at = `${mid.lat.toFixed(3)},${mid.lng.toFixed(3)}`;
   useEffect(() => {
     if (!info || z < 11) { setItems([]); return; }
+    if (off) { setItems(savedPlacesNear(kept, mid)); return; }
     let live = true; const id = setTimeout(() => call<{ places: TravelItem[] }>('GET', `/travel/map/places?side=${side}&layer=${layer}&lat=${mid.lat.toFixed(4)}&lng=${mid.lng.toFixed(4)}`)
       .then(r => { if (live) setItems(r.places); }).catch(() => { if (live) setItems([]); }), 350);
     return () => { live = false; clearTimeout(id); };
-  }, [info, at, layer, z >= 11]);
+  }, [info, at, layer, z >= 11, off]);
   const from = useRef(mid); const zr = useRef(z); zr.current = z; const midR = useRef(mid); midR.current = mid;
   const drag = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 6,
@@ -37,7 +48,8 @@ export function CityMap({ route, navigation }: any) {
     onPanResponderMove: (_, g) => setMid(pan(from.current, zr.current, g.dx, g.dy)),
   }), []);
   if (!open) return <Screen><Header title={$t("app.screens.CityMap.title", "City view")} /><Text style={T.small}>{$t("app.screens.CityMap.off", "The map isn't available right now.")}</Text></Screen>;
-  const tiles = info?.tiles && w ? tilesFor(mid, z, w, H) : []; const pins = w ? pinsIn(items, mid, z, w, H) : [];
+  const tiles = (info?.tiles || kept.length) && w ? tilesFor(mid, z, w, H) : []; const src = (t: { z: number; x: number; y: number; left: number; top: number }) => { const h = holderOf(kept, t); return h ? localTile(h.area, t) : info?.tiles ? tileUrl(info.tiles.url, t) : null; };
+  const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const pins = w ? pinsIn(items, mid, z, w, H) : [];
   const layers = ['places', ...(info?.layers ?? [])];
   const save = (p: TravelItem) => { if (busy) return; setBusy(true); call('POST', `/travel/list?side=${side}`, { place: p.name })
     .then(() => show($t("app.screens.CityMap.saved", "Saved to your travel list"))).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
@@ -50,7 +62,7 @@ export function CityMap({ route, navigation }: any) {
       </View> : null}
       <View onLayout={e => setW(e.nativeEvent.layout.width)} {...drag.panHandlers} accessibilityLabel={$t("app.screens.CityMap.map", "Map")}
         style={{ height: H, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: 1, borderColor: C.line }}>
-        {tiles.map(t => <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: tileUrl(info.tiles!.url, t) }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} />)}
+        {tiles.map(t => { const u = src(t); return u ? <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: u }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} /> : null; })}
         {pins.map(p => <Pressable key={p.i.id} onPress={() => setSel(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
           style={{ position: 'absolute', left: p.left - 15, top: p.top - 30, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: sel?.id === p.i.id ? C.pink : C.violet, borderWidth: 2, borderColor: '#fff' }}>
           <Icon name="pin" size={15} color="#fff" /></Pressable>)}
@@ -59,9 +71,10 @@ export function CityMap({ route, navigation }: any) {
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
             {n === 'plus' ? <Icon name="plus" size={20} color={C.ink} /> : <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: C.ink }} />}</Pressable>)}
         </View>
-        {info.tiles?.credit ? <Text style={{ position: 'absolute', left: 6, bottom: 4, fontSize: 10, color: C.ink, backgroundColor: C.surface + "CC", paddingHorizontal: 4, borderRadius: 4 }}>{info.tiles.credit}</Text> : null}
+        {credit ? <Text style={{ position: 'absolute', left: 6, bottom: 4, fontSize: 10, color: C.ink, backgroundColor: C.surface + "CC", paddingHorizontal: 4, borderRadius: 4 }}>{credit}</Text> : null}
+        {off ? <View style={{ position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 10, height: 28, borderWidth: 1, borderColor: C.line }}><Icon name="download" size={14} color={C.ink} /><Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>{$t("app.screens.CityMap.offline", "Offline")}</Text></View> : null}
       </View>
-      {!info.tiles ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
+      {!info.tiles && !off ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
       {z < 11 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.zoom_in", "Zoom in, or pick a city, to see places.")}</Text>
         : !pins.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}
       {sel ? <Card style={{ marginTop: S.md }}>
@@ -74,7 +87,20 @@ export function CityMap({ route, navigation }: any) {
           {canSave ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View></Card> : null}
       {info.cities.length ? <View style={{ marginTop: S.md }}><Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.CityMap.cities", "Cities")}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{info.cities.map(c => <Chip key={c.area} label={c.area} icon="pin" onPress={() => go(c)} />)}</View></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{info.cities.map(c => <Chip key={c.area} label={c.area} icon={kept.some(s => s.area === c.area) ? 'download' : 'pin'} active={city === c.area} onPress={() => { go(c); setCity(c.area); }} />)}</View>
+        {city && (info.offline || kept.some(s => s.area === city)) ? <Card style={{ marginTop: S.md }}>
+          {kept.some(s => s.area === city) ? <>
+            <Text style={T.h3}>{city}</Text><Text style={T.small}>{$t("app.screens.CityMap.kept_note", "Saved on this phone. The map and its places open without internet.")}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
+              {info.offline && !prog ? <Btn small kind="ink" icon="download" title={$t("app.screens.CityMap.again", "Save again")} onPress={() => keepCity(city)} /> : null}
+              {!prog ? <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.remove", "Remove from phone")} onPress={() => removeCity(city).then(setKept).catch(() => {})} /> : null}</View></>
+            : <><Text style={T.h3}>{$t("app.screens.CityMap.keep_title", "Use this city without internet")}</Text>
+              <Text style={T.small}>{$t("app.screens.CityMap.keep_note", "Saves the map of the city and its places on this phone. Uses storage and data while saving; Wi-Fi is better.")}</Text>
+              {!prog ? <Btn small icon="download" title={$t("app.screens.CityMap.keep", "Save for offline")} onPress={() => keepCity(city)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /> : null}</>}
+          {prog ? <View style={{ marginTop: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{prog[1] ? `${$t("app.screens.CityMap.saving", "Saving")} ${prog[0]} / ${prog[1]} · ${$t("app.screens.CityMap.about", "about")} ${packMb(prog[1])} MB` : $t("app.screens.CityMap.starting", "Getting ready…")}</Text>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 6, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, backgroundColor: C.violet, width: `${prog[1] ? Math.round(prog[0] / prog[1] * 100) : 0}%` }} /></View>
+            <Btn small kind="ghost" title={$t("app.screens.CityMap.stop", "Stop")} onPress={() => { stop.current = true; }} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></View> : null}
+        </Card> : null}</View>
         : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.CityMap.no_cities", "No city has been added yet.")}</Text>}
     </> : null}
   </Screen>{toast}</View>;

@@ -1,0 +1,169 @@
+"""Design maker + Story maker (owner 13 Dec 2026): who may use each tool, how many are free in a day, what the next one costs,
+and reading a pasted link. All three switches are OFF by default.
+
+Money: every number here is an admin setting (settings / maker). The price uses the one slab engine (slabs.py). Nothing is charged
+in this file: past the free ones a paid tool answers 402 with the price, and only a paid, server-verified order may add credit.
+A person on a plan the admin lists uses the tool without a daily count; staff always may.
+
+Paste a link: the server reads what the page shows the public (title, description, site name) through link_preview's checked
+fetch. It never downloads the page's video, music or pictures and never returns a picture address, so a design or story made from
+a link is our own layout and words about the same subject, with the source named. A person's own content is theirs to add."""
+import re
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from . import slabs
+from .config_resolver import BASE
+from .db import get_db
+from .perms import is_staff, perm
+from .security import audit, current_user
+
+router = APIRouter(tags=["maker"])
+TOOLS = ("design", "story")
+SWITCH = {"design": "designMaker", "story": "storyMaker"}
+LINK = "makerFromLink"
+KEYS = (*SWITCH.values(), LINK)
+for _k in KEYS: BASE["features"].setdefault(_k, False)
+PLANS = ("plus", "pro", "business", "enterprise")
+DEFAULT = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}
+IST_MS = 19_800_000; DAY_MS = 86_400_000
+WRITE = perm("config")
+
+
+def tool_on(db: Session, u: M.User, tool: str) -> bool:
+    from .realtime import feature
+    return feature(db, u, "designMaker") if tool == "design" else feature(db, u, "storyMaker")      # the names are written out so the switch check can read them
+
+def _tool(v) -> dict:
+    v = v if isinstance(v, dict) else {}
+    n = v.get("freePerDay"); slab = v.get("slab")
+    try: slab = slabs.validate(slab) if slab is not None else None
+    except slabs.SlabError: slab = None
+    return {"freePerDay": n if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 1000 else DEFAULT["freePerDay"],
+            "paid": v.get("paid") is True and slab is not None,          # paid without a price is not paid
+            "slab": slab, "ads": v.get("ads") is True,
+            "plans": [p for p in (v.get("plans") or []) if p in PLANS] if isinstance(v.get("plans"), list) else []}
+
+def rules(db: Session) -> dict:
+    """The admin's rules for both tools. A missing or broken value falls back to the default (5 free a day, not paid, no ads)."""
+    r = db.get(M.KV, ("settings", "maker")); v = r.value if r is not None and isinstance(r.value, dict) else {}
+    return {t: _tool(v.get(t)) for t in TOOLS}
+
+def day_of(now_ms: int) -> int: return (now_ms + IST_MS) // DAY_MS      # the day turns at midnight in India
+
+def _key(uid: str, tool: str, now_ms: int) -> str: return f"{uid}:{tool}:{day_of(now_ms)}"
+
+def used(db: Session, uid: str, tool: str, now_ms: int) -> int:
+    r = db.get(M.KV, ("maker_use", _key(uid, tool, now_ms))); return int((r.value or {}).get("n", 0)) if r is not None else 0
+
+BUY_READY = False     # True only when the payment side sells extras (vibeloop4: price-book code paid with service credits). Until then the app says "coming later": no price, no 402.
+EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
+
+def unlimited(db: Session, u: M.User, rule: dict) -> bool:
+    if is_staff(u): return True
+    if not rule["plans"]: return False
+    from .rji_plans import tier_of
+    return tier_of(db, u) in rule["plans"]
+
+def price_of_next(rule: dict, paid_so_far: int) -> int:
+    """Paise for one more after the free ones: the slab's total for n+1 minus its total for n, so a graduated slab charges each step at its own rate."""
+    if not rule["paid"]: return 0
+    try:
+        more = slabs.compute(rule["slab"], paid_so_far + 1)["total"]
+        return more - (slabs.compute(rule["slab"], paid_so_far)["total"] if paid_so_far else 0)
+    except slabs.SlabError: return 0
+
+def status(db: Session, u: M.User, tool: str, now_ms: int) -> dict:
+    from .realtime import feature
+    rule = rules(db)[tool]; on = tool_on(db, u, tool); n = used(db, u.id, tool, now_ms) if on else 0; free = unlimited(db, u, rule)
+    left = max(0, rule["freePerDay"] - n)
+    return {"on": on, "usedToday": n, "freePerDay": rule["freePerDay"], "freeLeft": None if free else left, "unlimited": free,
+            "paid": rule["paid"], "buyReady": BUY_READY,
+            "nextPaise": price_of_next(rule, n - rule["freePerDay"]) if BUY_READY and not free and not left else 0, "ads": rule["ads"] and not free}
+
+def _need(db: Session, u: M.User, tool: str):
+    from .realtime import feature
+    if not tool_on(db, u, tool): raise HTTPException(403, "This isn't available right now")
+
+
+# ---------------------------------------------------------------- the person
+@router.get("/maker")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    now = M.now_ms(); return {**{t: status(db, u, t, now) for t in TOOLS}, "fromLink": feature(db, u, "makerFromLink")}
+
+class UseIn(BaseModel): tool: Literal["design", "story"]
+
+@router.post("/maker/use")
+def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Counts one finished design or story. Free ones first; past them a paid tool answers 402 with the price, a free-only tool 429 until tomorrow."""
+    _need(db, u, b.tool); now = M.now_ms(); rule = rules(db)[b.tool]; key = _key(u.id, b.tool, now)
+    from .kvutil import kv_lock
+    row = kv_lock(db, "maker_use", key, {"n": 0}); n = int((row.value or {}).get("n", 0))      # two first uses at once: neither fails, both count
+    if not unlimited(db, u, rule) and n >= rule["freePerDay"]:
+        if rule["paid"] and BUY_READY: raise HTTPException(402, {"message": "Today's free ones are used", "paise": price_of_next(rule, n - rule["freePerDay"])})
+        raise HTTPException(429, "Today's free ones are used. More tomorrow.")
+    row.value = {"n": n + 1}
+    db.commit(); return status(db, u, b.tool, now)
+
+class LinkIn(BaseModel): url: str = Field(min_length=8, max_length=500); tool: Literal["design", "story"]
+
+def _points(text: str | None) -> list[str]:
+    out = [p.strip() for p in re.split(r"(?<=[.!?।])\s+|\s[|·•]\s", text or "") if len(p.strip()) > 3]
+    return [p[:160] for p in out[:6]]
+
+def outline(read: dict) -> dict:
+    """What a design or a story may start from: the page's own public words and where they came from. No picture, video or sound."""
+    site = read.get("siteName") or read.get("domain") or ""
+    return {"title": read.get("title"), "about": read.get("description"), "points": _points(read.get("description")),
+            "site": site, "source": read.get("url"), "credit": f"Source: {site}" if site else None}
+
+@router.post("/maker/from-link")
+def from_link(b: LinkIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    from .ratelimit import enforce_write, client_ip
+    from . import link_preview
+    _need(db, u, b.tool)
+    if not feature(db, u, "makerFromLink"): raise HTTPException(403, "Making from a link is turned off")
+    enforce_write("link_preview", u.id, client_ip(req))
+    out = outline(link_preview.fetch(db, b.url))
+    if not out["title"] and not out["about"]: raise HTTPException(422, "That page shows nothing we can read. Type what it is about instead.")
+    return out
+
+
+# ---------------------------------------------------------------- the admin
+class ToolIn(BaseModel):
+    freePerDay: int = Field(ge=0, le=1000); paid: bool = False; slab: dict | None = None; ads: bool = False
+    plans: list[Literal["plus", "pro", "business", "enterprise"]] = Field(default_factory=list, max_length=4)
+
+class RulesIn(BaseModel): design: ToolIn; story: ToolIn
+
+def overview(db: Session) -> dict:
+    from .config_resolver import resolve
+    f = resolve(db, None)["features"]
+    return {"switches": {k: f.get(k) is True for k in KEYS}, "rules": rules(db), "plans": list(PLANS), "slabTypes": list(slabs.TYPES)}
+
+class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "makerFromLink"]; on: bool
+
+@router.put("/admin/maker/switch")
+def admin_switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """Through the one place that saves settings (lock, history, undo, audit log), as the map switches do."""
+    from .travel import _set
+    _set(db, "base", b.key, b.on, a); return overview(db)
+
+@router.get("/admin/maker")
+def admin_get(a: M.User = Depends(WRITE), db: Session = Depends(get_db)): return overview(db)
+
+@router.put("/admin/maker")
+def admin_put(b: RulesIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    v = b.model_dump()
+    for t in TOOLS:
+        if v[t]["slab"] is not None:
+            try: slabs.validate(v[t]["slab"])
+            except slabs.SlabError as e: raise HTTPException(422, f"{t}: {e}")
+        if v[t]["paid"] and v[t]["slab"] is None: raise HTTPException(422, f"{t}: set a price before turning paid on")
+    db.merge(M.KV(ns="settings", key="maker", value=v))
+    audit(db, a.handle, "maker.rules", ", ".join(f"{t}: {v[t]['freePerDay']} free a day, {'paid' if v[t]['paid'] else 'free only'}" for t in TOOLS)); db.commit()
+    return overview(db)

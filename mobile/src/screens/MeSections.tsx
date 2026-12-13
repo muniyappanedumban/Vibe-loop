@@ -82,8 +82,8 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
 }
 
 /** The section cards on Glow Me / Hush Me. A one-row section opens its screen directly. */
-export function MeSectionCards({ module, navigation, title }: { module: 'social' | 'chat'; navigation: any; title?: string }) {
-  const secs = useMeSections(module, navigation);
+export function MeSectionCards({ module, navigation, title, skip }: { module: 'social' | 'chat'; navigation: any; title?: string; /** simple mode: rows the admin places himself are not listed twice */ skip?: Set<string> }) {
+  const all = useMeSections(module, navigation); const secs = skip ? all.filter(x => !x.rows.every(r => skip.has(r.route))) : all;
   if (!secs.length) return null;  // no rows on: no cards and no empty section header
   const cards = <View style={{ marginTop: S.lg, gap: 8 }}>
     {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: 4 }}>

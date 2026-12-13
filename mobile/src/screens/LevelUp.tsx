@@ -11,7 +11,7 @@ import { C, PRISM, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Section, Bar } from '../components/UI';
 import { useSocial } from '../store/useSocial';
 const LESSONS: { id: string; track: string; t: string; d: string; mins: number; icon: string; route?: string; params?: any }[] = [
-  { id: 's1', track: 'Start here', t: 'Your @ID, no phone number', d: 'Sign in with a one-time code; keep up to 5 accounts', mins: 2, icon: 'fingerprint', route: 'Accounts' },
+  { id: 's1', track: 'Start here', t: 'Your @ID', d: 'Sign in with a one-time code; keep up to 5 accounts', mins: 2, icon: 'fingerprint', route: 'Accounts' },
   { id: 's2', track: 'Start here', t: 'Glow \u21c4 Hush in one tap', d: 'D-Switch, swipe the switch, Chat Bubble, Dual Pulse, Hop Back', mins: 2, icon: 'chat', route: 'Main' },
   { id: 's3', track: 'Start here', t: 'Two Faces profile', d: 'Separate photo & bio for Glow and Hush', mins: 2, icon: 'user', route: 'EditProfile' },
   { id: 'c1', track: 'Create', t: 'Make your first Drop', d: `Photo or video, ${LENSES.length} tints, tags, place, sound`, mins: 3, icon: 'image', route: 'NewPost' },

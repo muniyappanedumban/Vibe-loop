@@ -84,6 +84,8 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/case-files/person/", "cid", lambda: (M.User, "id")), ("/admin/case-files/ticket/", "cid", lambda: (M.Ticket, "reporter_id")),
            ("/admin/case-files/org/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
            ("/admin/advertisers/", "aid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")), ("/admin/orgs/", "oid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
+           ("/admin/ent/companies/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),      # a company's id is its advertiser's id
+           ("/admin/ent/requests/", "rid", lambda: (__import__("app.enterprise_models", fromlist=["EntRequest"]).EntRequest, "user_id")),
            ("/admin/leads/responses/", "rid", lambda: (__import__("app.routes_leadforms", fromlist=["LeadResponse"]).LeadResponse, "user_id")),
            ("/admin/ledger/creators/", "cid", lambda: (M.User, "id")), ("/admin/earn/creators/", "cid", lambda: (M.User, "id")), ("/admin/books/statements/", "cid", lambda: (M.User, "id")),
            ("/admin/onetap/orders/", "oid", lambda: (__import__("app.models_onetap", fromlist=["OneTapOrder"]).OneTapOrder, "user_id")), ("/admin/subscriptions/", "sid", lambda: (M.Subscription, "user_id")),

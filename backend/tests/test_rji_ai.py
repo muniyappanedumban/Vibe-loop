@@ -60,7 +60,7 @@ def test_free_lifetime_chat_reminders_memory_and_the_labels(client, riya, on, no
     assert client.get("/rji/conversations/" + cid, headers=login(client, "u1@demo.vibeloop.app")).status_code == 404     # somebody else's
     ex = client.get("/rji/export", headers=riya).json()
     assert ex["memory"] and ex["reminders"] and ex["conversations"][0]["id"] == cid and ex["usageToday"]["chat"] == 5
-    assert client.delete("/rji/memory", headers=riya).json()["items"] == [] and client.delete("/rji/conversations", headers=riya).status_code == 200
+    gone = client.delete("/rji/memory", headers=riya); assert gone.json()["items"] == []; gone = client.delete("/rji/conversations", headers=riya); assert gone.status_code == 200
     assert client.get("/rji/conversations", headers=riya).json()["items"] == []
 
 

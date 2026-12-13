@@ -13,6 +13,7 @@ type Tool = { title: string; sub: string; icon: any; route?: string; params?: an
 export function StudioHub({ navigation }: any) {
   const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
   const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const tools = useConfig(c => (c.cfg.features as any).studioJobs === true);
+  const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker');
   const groups: [string, Tool[]][] = [
     // HGV2-15 Create hub: one place to start anything. Each entry opens the screen that already makes it (no second
     // composer). Admin switches hide a module's entry.
@@ -32,7 +33,8 @@ export function StudioHub({ navigation }: any) {
               { title: 'Studio tools', sub: 'Save in another quality or format, cut a video or a sound', icon: 'film', route: tools ? 'StudioTools' : undefined }]],
     ['Captions', [{ title: 'Captions', sub: captions ? 'Open one of your video Drops → Edit → Captions' : 'Type captions on your video Drops: Edit → Captions', icon: 'text', note: true }]],
     ['Memes', [{ title: 'Meme Maker', sub: 'Top and bottom text on your own photo', icon: 'smile', route: 'MemeMaker' }]],
-    ['Fest & design', [{ title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
+    ['Fest & design', [{ title: 'Make from a link', sub: 'Paste a link and make your own design or story about it', icon: 'link', route: fromLink && (designOn || storyOn) ? 'MakerLink' : undefined, params: { tool: designOn ? 'design' : 'story' } },
+      { title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
   ];
   const shown = groups.map(([g, tools]) => [g, tools.filter(t => t.route || t.note)] as [string, Tool[]]).filter(([, tools]) => tools.length);
   return (

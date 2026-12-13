@@ -1,3 +1,5 @@
+import { svgFace } from '../../theme/skylineFonts';
+import { skyTint } from '../../theme/skylineTheme';
 import { OffNote } from '../../components/OffNote';
 // R77/R79 first playable: Football penalty shoot-out, behind-the-shooter 2.5D view drawn in code (floodlit stadium, goal with net, the keeper,
 // the ball on the spot). Tap where to shoot, then stop the power meter. The keeper is the computer at the hardest setting; no difficulty UI.
@@ -71,7 +73,7 @@ export function GameFootball({ route, navigation }: any = {}) {
     <GameRound game="football" />
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
     {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{([0, 1] as const).map(i => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: shooter === i && s.winner == null ? 2 : 1, borderColor: shooter === i && s.winner == null ? '#30A46C' : C.line, backgroundColor: shooter === i && s.winner == null ? '#E6F6EC' : C.surface }}>
+    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{([0, 1] as const).map(i => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: shooter === i && s.winner == null ? 2 : 1, borderColor: shooter === i && s.winner == null ? '#30A46C' : C.line, backgroundColor: shooter === i && s.winner == null ? skyTint('#E6F6EC') : C.surface }}>
       <Text accessibilityLabel={shooter === i && s.winner == null ? `${names[i]}, shooting` : names[i]} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{names[i]}{shooter === i && s.winner == null ? <> <Icon name="play" size={13} color="#30A46C" /></> : null}</Text>
       <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{dots(i).map((k, j) => <View key={j} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: !k ? C.line : k.result === 'goal' ? '#30A46C' : '#E5484D' }} />)}</View>
       <Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{goals(s.kicks[i])}</Text></View>)}</View>
@@ -103,7 +105,7 @@ export function GameFootball({ route, navigation }: any = {}) {
         {/* ball */}
         <G><Ellipse cx={ball.x} cy={Math.max(ball.y, spot.y - (spot.y - target.y) * f) + ball.r * 0.6} rx={ball.r} ry={ball.r * 0.3} fill="#0004" />
           <Circle cx={ball.x} cy={ball.y} r={ball.r} fill="#fff" stroke="#333" strokeWidth={1} /><Path d={`M${ball.x - ball.r * 0.35},${ball.y - ball.r * 0.2} l${ball.r * 0.35},${-ball.r * 0.25} l${ball.r * 0.35},${ball.r * 0.25} l${-ball.r * 0.13},${ball.r * 0.4} h${-ball.r * 0.44} z`} fill="#222" /></G>
-        {word ? <SText fontFamily="sans-serif" x={W / 2} y={H * 0.66} fontSize={42} fontWeight="900" fill={last?.result === 'goal' ? '#FFFFFF' : '#FF6B6B'} stroke="#0008" strokeWidth={1} textAnchor="middle">{word}</SText> : null}
+        {word ? <SText fontFamily={svgFace() ?? 'sans-serif'} x={W / 2} y={H * 0.66} fontSize={42} fontWeight="900" fill={last?.result === 'goal' ? '#FFFFFF' : '#FF6B6B'} stroke="#0008" strokeWidth={1} textAnchor="middle">{word}</SText> : null}
       </Svg>
       {phase === 'aim' && canAim ? <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">{[0, 1, 2].flatMap(c => [0, 1, 2].map(r => { const z = { col: c, row: r } as Zone; const p = zc(z); const d = Math.min(gw, gh) / 3.5;
         return <Pressable key={`zp${c}${r}`} accessibilityRole="button" accessibilityLabel={`Shoot ${['top', 'middle', 'bottom'][r]} ${['left', 'centre', 'right'][c]}`} onPress={() => { setAim(z); setPhase('power'); }} style={{ position: 'absolute', left: p.x - d / 2, top: p.y - d / 2, width: d, height: d, borderRadius: d / 2 }} />; }))}</View> : null}

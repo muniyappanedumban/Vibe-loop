@@ -45,15 +45,17 @@ export const sparkOnHero = (hex: string) => skyGrad ? skyColors('glow', 'light')
 
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
   const g = skyColors('glow', dark.social ? 'dark' : 'light'), h = skyColors('hush', dark.chat ? 'dark' : 'light');
-  C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft;
+  C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft; C.danger = g.danger;      // dark: the light mode's deep red was hard to see
   // "No green anywhere" (owner, via vibeloop1, 11 Dec): while Skyline is on, money and positive values use the module's blue,
   // and their soft fills the quiet fill; the meaning is carried by a + sign or arrow, never by colour alone. Old designs keep green.
   Object.assign(C, { money: g.accent, moneySoft: g.surface2, mint: g.accent, mintSoft: g.surface2 });
+  if (dark.social) C.tangerine = g.accent;      // the navy label colour vanished on dark tags
   skyGreen = { solid: g.accent, soft: g.surface2 };
   const lg = skyColors('glow', 'light').gradient; skyGrad = [lg[0], lg[1]];      // white text sits on heroes: the light gradient keeps 4.5:1 in dark mode too
   if ('money' in CC) CC.money = h.accent;
   if ('moneySoft' in CC) CC.moneySoft = h.surface2;
   if ('sunSoft' in CC) CC.sunSoft = h.surface2;
+  if ('tealSoft' in CC) CC.tealSoft = h.surface2;      // value boxes (Mood settings) looked dark green in dark
   // vl9 device check 13 Dec: the Hush pill, + button, sent bubbles and mic were the sea-teal AQUA pair, and CC.aqua/sun teal.
   if ('aqua' in CC) CC.aqua = h.accent;
   if ('aquaSoft' in CC) CC.aquaSoft = h.surface2;

@@ -153,6 +153,7 @@ import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
 import { TravelPage } from './pages/Travel';
+import { MakerPage } from './pages/Maker';
 import { VitalsPage } from './pages/Vitals';
 import { WebPropertiesPage } from './pages/WebProperties';
 import { limitRows } from './limitRows';
@@ -161,6 +162,7 @@ import { MarketingPlansPage } from './pages/MarketingPlans';
 import { MainSwitches } from './pages/MainSwitches';
 import { SettingsTools } from './pages/SettingsTools';
 import { Enterprise } from './pages/Enterprise';
+import { SimplePlaces } from './pages/SimplePlaces';
 import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
@@ -205,6 +207,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['appfeedback', 'App Feedback'],
   ['location', 'Map and location'],
   ['travel', 'Places and travel'],
+  ['maker', 'Design and Story maker'],
   ['announcements', 'Announcements'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Roles and permissions'],
@@ -258,6 +261,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['switchdesk', 'Switch desk'],
   ['settingstools', 'Settings tools'],
   ['enterprise', 'Enterprise'],
+  ['simpleplaces', 'Simple app: Home and Tools'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
   ['internships', 'Internships'],
@@ -379,6 +383,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   switchdesk: 'config.read',
   settingstools: 'config.read',
   enterprise: 'marketing.read',
+  simpleplaces: 'config.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
   competitions: 'config.read',
@@ -480,6 +485,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfeedback: 'analytics.read',
   location: 'privacy.read',
   travel: 'config.read',
+  maker: 'config.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
   uploadrights: 'rights.read',
@@ -3046,6 +3052,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   limits: LimitsPage,
   location: LocationPage,
   travel: TravelPage,
+  maker: MakerPage,
   moderation: Moderation,
   connections: ConnectionsDesk,
   money: MoneyPage,
@@ -3083,6 +3090,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   switchdesk: SwitchDesk,
   settingstools: SettingsTools,
   enterprise: Enterprise,
+  simpleplaces: SimplePlaces,
   gamerewards: GameRewards,
   competitions: Competitions,
   internships: Internships,

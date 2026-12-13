@@ -104,7 +104,7 @@ export function GameDraw() {
   if (!on) return <Off title={$t("app.screens.Games5c.draw_guess", "Draw & Guess")} />;
   const cell = 20;
   return <Screen><View testID="game-drawguess"><Header title={$t("app.screens.Games5c.draw_guess", "Draw & Guess")} sub={show ? `Drawer: draw “${word}” — then hide it` : 'Guessers: what is it?'} />
-    <View testID="game-drawguess-board" style={{ flexDirection: 'row', flexWrap: 'wrap', width: cell * 16, alignSelf: 'center', marginVertical: S.md, borderWidth: 1, borderColor: C.line }}>
+    <View testID="game-drawguess-board" style={{ flexDirection: 'row', flexWrap: 'wrap', width: cell * 16 + 2/* the border: without it a row held 15 cells and drawings shifted */, alignSelf: 'center', marginVertical: S.md, borderWidth: 1, borderColor: C.line }}>
       {p.on.map((v, i) => <Pressable accessibilityRole="button" key={i} accessibilityLabel={`Cell ${i + 1}`} disabled={!show} onPress={() => setP(pixToggle(p, i))} style={{ width: cell, height: cell, backgroundColor: v ? C.ink : C.surface }} />)}
     </View>
     {show ? <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small kind="ghost" title={$t("app.screens.Games5c.clear", "Clear")} onPress={() => setP(pixClear(p))} /><Btn small title={$t("app.screens.Games5c.hide_the_word_and_pass", "Hide the word and pass")} onPress={() => setShow(false)} /></View>

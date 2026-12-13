@@ -31,7 +31,7 @@ export function TownBoardCard({ tid, role, show }: { tid: string; role: string |
           {editing === b.id ? (
             <View style={{ gap: S.xs }}><CInput value={editText} onChangeText={setEditText} />
               <View style={{ flexDirection: 'row', gap: S.sm }}><CBtn small title={$t('app.chat.TownBoard.save', 'Save')} onPress={() => act(call('PATCH', `/towns/${tid}/board/posts/${b.id}`, { text: editText.trim() }).then(() => setEditing(null)))} /><CBtn small kind="ghost" title={$t('app.chat.TownBoard.cancel', 'Cancel')} onPress={() => setEditing(null)} /></View></View>
-          ) : <Text style={{ fontWeight: '600' }}>{b.pinned ? `${$t('app.chat.TownBoard.pinned', 'Pinned')} · ` : '• '}{b.text}</Text>}
+          ) : <Text style={{ fontWeight: '600', color: CC.ink }}>{b.pinned ? `${$t('app.chat.TownBoard.pinned', 'Pinned')} · ` : '• '}{b.text}</Text>}
           <Text style={ct.small}>{when(b.at)}{b.editedAt ? ` · ${$t('app.chat.TownBoard.edited', 'edited')}` : ''}</Text>
           <View style={{ flexDirection: 'row', gap: S.md, marginTop: 2 }}>
             {admin ? <Pressable accessibilityRole="button" onPress={() => act(call('PATCH', `/towns/${tid}/board/posts/${b.id}`, { pinned: !b.pinned }))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{b.pinned ? $t('app.chat.TownBoard.unpin', 'Unpin') : $t('app.chat.TownBoard.pin', 'Pin')}</Text></Pressable> : null}

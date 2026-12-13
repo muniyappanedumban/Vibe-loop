@@ -26,7 +26,7 @@ import { ChatTabBar } from './src/chat/ChatTabBar';
 import { HushTabBar } from './src/chat/HushTabBar';
 import { GlowBar, SimpleGlowBar } from './src/navigation/GlowBar';
 import { GLOW_TABS } from './src/navigation/glowTabs';
-import { SIMPLE_GLOW } from './src/lib/simpleMode';
+import { SIMPLE_GLOW, SIMPLE_HUSH } from './src/lib/simpleMode';
 import { useSimple } from './src/lib/simple';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
@@ -181,7 +181,7 @@ function AppStatusBar({ mod }: { mod: 'social' | 'chat' }) {
   return <StatusBar style={light ? 'light' : 'dark'} />;
 }
 const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: MakeTab, Motion, Profile, Today: Home, Spaces: SpacesHub, Me: Profile };
-const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe, Inbox: ChatList, Rooms: Towns, Work: WorkHub, VaultTab: gate('HushVault', HushVault), HushMe: ChatMe };  // VaultTab: the stack already has 'Vault' (Glow saved) and 'HushVault'
+const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe, Inbox: ChatList, Rooms: Towns, Work: WorkHub, VaultTab: gate('HushVault', HushVault), HushMe: ChatMe, CallLog: needs('calls', CallLog) };   // CallLog: the Calls tab of Simple LoopVib (the stack keeps its own CallLog too)  // VaultTab: the stack already has 'Vault' (Glow saved) and 'HushVault'
 /** Old tab deep links (?s=Home, vibeloop://open/Chats) land on the V2 tab that replaced them. */
 // (tabAlias lives in src/lib/tabs.ts so screens can use it too)
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
@@ -263,9 +263,11 @@ function SocialTabs() {
 const ChatTabs = () => <HushLock><ChatTabsOpen /></HushLock>;   // the person's Lock Hush setting
 function ChatTabsOpen() {
   const moTab = useMotion('both.tab_change');
-  const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
+  const cfg = useConfig(s => s.cfg); const listedChat = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
   const appLayoutOn = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): five Hush tabs
   const simple = useSimple();   // Simple LoopVib (OFF): Chats, Updates, Calls, Me
+  // Simple: its four tabs are real tabs (vibeloop9: Calls opened as a pushed page and the bar vanished); every listed tab stays behind them
+  const items = simple ? [...SIMPLE_HUSH.filter(t => CHAT_TABS[t.route]).map(t => ({ key: t.route })), ...listedChat.map(i => ({ key: i.key }))].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listedChat;
   useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (

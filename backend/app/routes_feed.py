@@ -116,9 +116,10 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         fr, hype = float(dial.get("friends", 0.5)), float(dial.get("hype", 0.5))
         score = func.power(M.Post.shares * 20 + M.Post.views + 1, 0.5 + hype) / func.power(age_h + 2, 1.5)
         if follows: score = score + case((M.Post.author_id.in_(follows), 6.0 * fr), else_=0.0)
+        from . import my_algorithm; score = my_algorithm.sql(db, u, score)      # the person's own topics (features.myAlgorithm, OFF: unchanged)
         if (keyset or cursor == "0") and FS.on(db, u):      # features.feedPrecompute: pool + keyset, no 30-day sort per page
             out, nxt = FS.foryou_page(db, u, q, cursor, follows, fr, hype, lambda p: can_see(db, p, u, circles, hid), PAGE,
-                                      prep=lambda rows: hid.load(p.author_id for p in rows))
+                                      prep=lambda rows: hid.load(p.author_id for p in rows), tune=my_algorithm.of_posts(db, u))
             from .adult_posts import hidden_for; hide = hidden_for(db, u, [p.id for p in out])
             out = [p for p in out if p.id not in hide]
             return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": nxt}

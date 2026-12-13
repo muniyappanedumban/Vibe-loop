@@ -9,7 +9,7 @@ export const SECTION_SWITCH: Record<string, string> = {
   HoodEvents: 'hoodPlus', PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
   GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiries', BrandEnquiries: 'brandEnquiries', Features: 'catalog',
   Earnings: 'earn', Stash: 'earn', BackstagePass: 'earn', Props: 'earn', CashFlow: 'earn', CreatorInsights: 'insights', Vault: 'keepers',
-  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
+  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', MakerLink: 'makerFromLink', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
   FestivalFlow: 'festivalFlow', FoodieStreets: 'foodieStreets', MostLists: 'mostLists', LookSearch: 'lookSearch', DesiVibes: 'desiVibes',
   ProfilePreview: 'profilePreview', ThoughtChain: 'thoughtChains',
   // admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow screens that had only the screens.<route> switch
@@ -37,6 +37,8 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
   TravelList: ['travel', 'travelList'], Trips: ['travel', 'travelTrips'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
+  MyAlgorithm: ['myAlgorithm'],   // my_algorithm.py
+  CompanyPanel: ['enterprise'],   // enterprise.py
   OneTap: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them

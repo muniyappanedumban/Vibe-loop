@@ -11,8 +11,9 @@ import { MemeMaker } from '../MemeMaker';
 import { LoopBattles } from '../LoopBattles';
 import { StudioHub } from '../StudioHub';
 import { PosterMaker } from '../PosterMaker';
+import { MakerLink } from '../MakerLink';
 // GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, Consents });
+export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, MakerLink, Consents });
 export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
@@ -31,6 +32,12 @@ Object.assign(ADDON_SCREENS, { OrgInvites });
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
+// Your algorithm: topics to see more or less of (features.myAlgorithm, OFF)
+import { MyAlgorithm } from '../MyAlgorithm';
+Object.assign(ADDON_SCREENS, { MyAlgorithm });
+// LoopVib for Enterprise: the company page (features.enterprise, OFF)
+import { CompanyPanel } from '../CompanyPanel';
+Object.assign(ADDON_SCREENS, { CompanyPanel });
 
 // Joining a Loop with its creator's one-time code
 import { JoinLoop } from '../LoopInvite';
@@ -363,3 +370,5 @@ import { RjiCreate } from '../RjiCreate';
 Object.assign(ADDON_SCREENS, { RjiCreate })      // RJI Create (rjiSocial / rjiVideo / rjiEditor, OFF)
 import { VibeSphere, VibeCircle, VibeBridge } from '../VibeHubs';      // R167-02/05/19 (OFF)
 Object.assign(ADDON_SCREENS, { VibeSphere, VibeCircle, VibeBridge });
+import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > Tools
+Object.assign(ADDON_SCREENS, { ProfileTools });

@@ -51,7 +51,7 @@ def test_the_released_database_is_upgraded_and_nothing_is_lost():
         with eng.connect() as c: paid = c.exec_driver_sql("select id, round(amount * 100) from payouts order by id").all()
         up("head"); _, after = everything(eng, cols)
         # payouts.amount (rupees) became payouts.amount_paise (b4d6f8a0c2e4): the same money, x100 rounded half up, nothing else
-        assert after.pop("payouts.amount") == "gone"; before.pop("payouts.amount")
+        amount = after.pop("payouts.amount"); assert amount == "gone"; before.pop("payouts.amount")
         with eng.connect() as c: assert c.exec_driver_sql("select id, amount_paise from payouts order by id").all() == [(i, int(p)) for i, p in paid]
         # tags of posts and the newest message of a chat are copied into new places; nothing that was there changes
         lost = {k: (v, after[k]) for k, v in before.items() if after[k] != v}; assert not lost, dict(list(lost.items())[:20])

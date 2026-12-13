@@ -106,9 +106,9 @@ def test_comments_paging_delete_like(client, riya):
     rep = client.post("/posts/p1/comments", headers=u1, json={"text": "reply", "replyTo": mine["id"]}).json()
     assert client.post(f"/comments/{mine['id']}/like", headers=u1).json()["likes"] == 1
     other = next(c for c in p1["items"] if c["by"] == "u3")
-    assert client.delete(f"/comments/{other['id']}", headers=riya).status_code == 403  # not author / not post owner
-    assert client.delete(f"/comments/{other['id']}", headers=u1).status_code == 200    # u1 owns p1
-    assert client.delete(f"/comments/{mine['id']}", headers=riya).status_code == 200
+    gone = client.delete(f"/comments/{other['id']}", headers=riya); assert gone.status_code == 403  # not author / not post owner
+    gone = client.delete(f"/comments/{other['id']}", headers=u1); assert gone.status_code == 200    # u1 owns p1
+    gone = client.delete(f"/comments/{mine['id']}", headers=riya); assert gone.status_code == 200
     assert rep["comment"]["id"]
 
 def test_share_and_feed(client, riya):
@@ -244,7 +244,7 @@ def test_promo_time_window_priority_zone_and_switch(client, riya, admin):
     assert hi["id"] not in [p["id"] for p in client.get("/promos?placement=explore", headers=riya).json()]
     assert mk(target={"global": False}).status_code == 400 and mk(placement=["moon"]).status_code == 422
     assert mk(startAt=now, endAt=now - 1).status_code == 422
-    assert client.delete(f"/admin/promos/{lo['id']}", headers=admin).status_code == 200
+    gone = client.delete(f"/admin/promos/{lo['id']}", headers=admin); assert gone.status_code == 200
     # config feature switch
     lay = client.get("/admin/config/layers", headers=admin).json()["layers"]["base"]
     client.put("/admin/config/base", headers=admin, json={**lay, "features": {**lay.get("features", {}), "promos": False}})

@@ -1,3 +1,4 @@
+import { svgFace } from '../../theme/skylineFonts';
 import { OffNote } from '../../components/OffNote';
 // R77 Football match: 5-a-side on a floodlit pitch drawn in code (react-native-svg). Steer with the stick; Pass and Shoot with the ball, Tackle and
 // Switch without it. Formation and plan can be changed at any time. Against the computer (always its best), two people on one phone (a half each),
@@ -37,10 +38,10 @@ function Figure({ s, i, w, name }: { s: FM; i: number; w: number; name?: string 
       <Line x1={-k * 0.8} y1={-k * 0.7} x2={-k * 1.25} y2={k * 0.1 - leg * 0.5} stroke={SKIN[i % 5]} strokeWidth={k * 0.34} strokeLinecap="round" />
       <Line x1={k * 0.8} y1={-k * 0.7} x2={k * 1.25} y2={k * 0.1 + leg * 0.5} stroke={SKIN[i % 5]} strokeWidth={k * 0.34} strokeLinecap="round" />
       <Path d={`M${-k * 0.9},${-k} h${k * 1.8} l${-k * 0.2},${k * 1.75} h${-k * 1.4} z`} fill={kit} stroke="#0003" strokeWidth={0.6} />
-      <SText x={0} y={k * 0.25} fill="#FFFFFF" fontSize={k * 1.05} fontWeight="800" fontFamily="sans-serif" textAnchor="middle">{(i % 5) + 1}</SText>
+      <SText x={0} y={k * 0.25} fill="#FFFFFF" fontSize={k * 1.05} fontWeight="800" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{(i % 5) + 1}</SText>
       <Circle cx={0} cy={-k * 1.55} r={k * 0.62} fill={SKIN[(i * 3) % 5]} /><Path d={`M${-k * 0.63},${-k * 1.6} a${k * 0.63},${k * 0.63} 0 0 1 ${k * 1.26},0 q${-k * 0.63},${-k * 0.35} ${-k * 1.26},0`} fill={HAIR[i % 3]} />
     </G>
-    {name ? <SText x={0} y={-k * 2.6} fill="#FFFFFF" fontSize={9} fontWeight="700" fontFamily="sans-serif" textAnchor="middle">{name}</SText> : null}
+    {name ? <SText x={0} y={-k * 2.6} fill="#FFFFFF" fontSize={9} fontWeight="700" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{name}</SText> : null}
   </G>;
 }
 
@@ -132,7 +133,7 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
         {order.map(i => <Figure key={i} s={s} i={i} w={W} name={i === s.me ? names[0].split(' ')[0].slice(0, 10) : undefined} />)}
         <Ellipse cx={s.ball.x * W + 1} cy={s.ball.y * W + W * 0.036} rx={5} ry={2} fill="#0005" />
         <G transform={`translate(${s.ball.x * W},${s.ball.y * W + W * 0.03 - lift}) rotate(${spin % 360})`}><Circle r={W * 0.0155} fill="#FFFFFF" stroke="#333333" strokeWidth={0.7} /><Path d={`M0,${-W * 0.007} l${W * 0.0065},${W * 0.0047} l${-W * 0.0025},${W * 0.0075} h${-W * 0.008} l${-W * 0.0025},${-W * 0.0075} z`} fill="#222222" /></G>
-        {s.msg === 'GOAL!' && s.t < s.freeze ? <SText x={W / 2} y={H * 0.42} fill="#FFFFFF" stroke="#0009" strokeWidth={1} fontSize={W * 0.17} fontWeight="900" fontFamily="sans-serif" textAnchor="middle">{$t("app.screens.games16.FootballMatch.goal", "GOAL!")}</SText> : null}
+        {s.msg === 'GOAL!' && s.t < s.freeze ? <SText x={W / 2} y={H * 0.42} fill="#FFFFFF" stroke="#0009" strokeWidth={1} fontSize={W * 0.17} fontWeight="900" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{$t("app.screens.games16.FootballMatch.goal", "GOAL!")}</SText> : null}
       </Svg>
     </View>
     <Fx on={moWin && over} kind="rise" changesOnly trigger={s.winner}><Text accessibilityLiveRegion="polite" style={[T.small, { textAlign: 'center', marginTop: 6, minHeight: 20 }]}>{word || (s.wait ? $t("app.screens.games16.FootballMatch.how", "Score more goals than the other team in two halves.") : mine ? $t("app.screens.games16.FootballMatch.ours", "Your ball.") : $t("app.screens.games16.FootballMatch.theirs", "Win the ball back."))}</Text></Fx>

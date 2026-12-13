@@ -43,6 +43,13 @@ class Ctx:
         """Counts and limits are decided one request at a time for a company."""
         self.co = self.db.scalar(select(EntCompany).where(EntCompany.id == self.id).with_for_update().execution_options(populate_existing=True)); return self.co
 
+def rs(p: int | None) -> str:
+    """Whole paise as people read them: ₹12,50,000 or ₹0.50. (":g" turns ten lakh into 1e+06.)"""
+    if p is None: return "no limit"
+    n = str(abs(p) // 100); head, tail = n[:-3], n[-3:]; g = []
+    while head: g.insert(0, head[-2:]); head = head[:-2]
+    return ("-" if p < 0 else "") + "₹" + ",".join([*g, tail]) + (f".{abs(p) % 100:02}" if p % 100 else "")
+
 def note_act(db: Session, cid: str, u, action: str, target: str = "", note: str = ""):
     db.add(EntActivity(company_id=cid, user_id=u.id, who=(u.name or u.handle)[:120], action=action, target=target[:60], note=note[:300])); audit(db, u.handle, f"ent.{action}", f"{cid} {target} {note}"[:500])
 
@@ -123,15 +130,18 @@ def allowed(x: Ctx, need: str) -> bool:
 
 @router.get("/ent/me")
 def me(x: Ctx = Depends(company())):
+    from .map_shapes import map_tiles
     f = {p: on(x.db, x.u, p) and bool(x.co.features.get(c)) for p, c in PARTS.items()}
     s = x.scope; live = x.co.status == "on"
     return {"company": co_json(x), "role": x.role, "scope": sj(s) if s else None, "can": sorted(x.can),
-            "features": f, "hush": bool(x.co.features.get("hush")), "glow": bool(x.co.features.get("glow")), "sections": [k for k, p, n in SECTIONS if live and (not p or f[p]) and allowed(x, n)]}
+            "features": f, "hush": bool(x.co.features.get("hush")), "glow": bool(x.co.features.get("glow")), "map": map_tiles(x.db) if f["entBranchMap"] else None, "sections": [k for k, p, n in SECTIONS if live and (not p or f[p]) and allowed(x, n)] + (["help"] if live and on(x.db, x.u, "entHelp") else [])}      # help: everyone in the company, while entHelp is on (pages: enterprise_help.py)
 
 @router.get("/ent/dashboard")
 def dashboard(x: Ctx = Depends(company(need="reports.read"))):
     bs = my_brands(x); n = dict(x.db.execute(select(EntBranch.brand_id, func.count()).where(*branch_where(x)).group_by(EntBranch.brand_id)).all())
-    return {"brands": len(bs), "branches": sum(n.values()), "byBrand": [{"brandId": b.id, "name": b.name, "logoUrl": b.logo_url, "verified": b.verified, "branches": n.get(b.id, 0)} for b in bs], "alerts": []}
+    return {"brands": len(bs), "branches": sum(n.values()), **_sum(x), "byBrand": [{"brandId": b.id, "name": b.name, "logoUrl": b.logo_url, "verified": b.verified, "branches": n.get(b.id, 0)} for b in bs]}
+
+def _sum(x: Ctx) -> dict: from .enterprise_budgets import summary; return summary(x)
 
 # ---------------- branches ----------------
 def _num(v, lo, hi, what):

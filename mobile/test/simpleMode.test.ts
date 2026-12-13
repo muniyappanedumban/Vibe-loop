@@ -34,11 +34,12 @@ test('owner rule: Simple deletes nothing. Every screen stays registered and reac
   const app = src('App.tsx');
   // 1. the screens of the app are registered whatever Simple says: the word "simple" appears only on the tab-bar and floating-button lines
   const lines = app.split('\n').filter(l => /\bsimple\b/.test(l) && !l.trim().startsWith('import'));
-  for (const l of lines) assert.ok(/useSimple\(\)|tabBar=|<ChatBubble|const items = simple/.test(l), `Simple must not gate a screen: ${l.trim().slice(0, 120)}`);
+  for (const l of lines) assert.ok(/useSimple\(\)|tabBar=|<ChatBubble|const items = simple|Simple:/.test(l), `Simple must not gate a screen: ${l.trim().slice(0, 120)}`);
   assert.ok(!/GATED[^\n]*simple|STACK[^\n]*simple/.test(app));
   // 2. the tab navigators keep every tab the admin listed, behind the five (or four) shown in the bar
   assert.match(app, /const items = simple \? \[\.\.\.SIMPLE_GLOW[^\n]*\.\.\.listed\]/);
-  assert.match(app, /const items = navItems\(cfg, 'chat'\)\.filter\(i => CHAT_TABS\[i\.key\]\)/, 'Hush keeps all its tab screens; Simple only draws four buttons');
+  assert.match(app, /const items = simple \? \[\.\.\.SIMPLE_HUSH[^\n]*\.\.\.listedChat/, 'Hush keeps all its tab screens behind the four');
+  assert.match(app, /CallLog: needs\('calls', CallLog\) \}/, 'Calls is a real tab, so the bar stays');
   // 3. one switch gives a person the full app back, in Settings of both sides, and Settings search stays
   assert.match(src('src/screens/Extras.tsx'), /<SettingsFinder navigation=\{navigation\} side="glow" \/>\s*<MoreTools \/>/);
   assert.match(src('src/chat/screens/HushSettings.tsx'), /<SettingsFinder navigation=\{navigation\} side="hush" \/><MoreTools \/>/);
@@ -48,4 +49,29 @@ test('owner rule: Simple deletes nothing. Every screen stays registered and reac
 });
 test('Glow has its own door to messages, with the unread count, beside the bell', () => {
   assert.match(src('src/screens/Social.tsx'), /simpleShell && msgsOn \? <IconBtn name="chat"[^\n]*badge=\{both\['chat'\]\}[^\n]*switchModule\(navigation, 'chat'\)/);
+});
+test('owner 13 Dec: "Story" is the one word; "Today" is no longer a name for it anywhere in the list', () => {
+  const L = JSON.parse(src('../backend/app/data/plain_names.json'));
+  assert.equal(L.names.Blink, 'Story'); assert.equal(L.names.Blinks, 'Stories'); assert.equal(L.names['New Blink'], 'New story');
+  for (const [k, v] of Object.entries(L.names)) assert.ok(!/\bToday\b/.test(String(v)), `${k} -> ${v}`);
+  assert.ok(!/Today post/.test(src('../landing/src/content/appShots.ts') + src('../landing/src/pages/Home.tsx')));
+});
+
+test('glass: the chosen tab, the other side of the switch and the Home header stay readable', () => {
+  const bar = readFileSync(new URL('../src/navigation/SkylineTabBar.tsx', import.meta.url), 'utf8');
+  assert.match(bar, /st\.pill, t\.focused \? \{ backgroundColor: glass \? glass\.fillStrong/);
+  assert.doesNotMatch(bar.split("t.centre ? (")[1].split(") : (")[0], /<Text/);   // no word under +
+  const sw = readFileSync(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8');
+  assert.match(sw, /s\.offT[^\n]*\(skG \?\? skH\)!\.c\.inkSoft/);
+  const home = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  assert.match(home, /skyHome\?\.glass \? \{ backgroundColor: skyHome\.glass\.fill/);
+  assert.match(home, /paddingTop: S\.sm, paddingBottom: 2 \}\} style=\{\{ marginHorizontal: -20, marginTop: -S\.sm \}\}/);
+});
+
+test('glass: the Hush header card is frosted and the strip behind the clock fades out', () => {
+  const ui = readFileSync(new URL('../src/chat/ui.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /s\.topCard[^\n]*skyT\?\.glass \? \{ backgroundColor: skyT\.glass\.fill/);
+  const veil = readFileSync(new URL('../src/components/StatusVeil.tsx', import.meta.url), 'utf8');
+  assert.match(veil, /if \(!sky\?\.glass\) return <View/); assert.match(veil, /bg \+ '00'/);
+  for (const f of ['../src/components/UI.tsx', '../src/chat/ui.tsx']) assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /<StatusVeil top=\{ins\.top\}/);
 });

@@ -2,6 +2,7 @@
 // our own player characters, a feathered shuttle with its shadow (height = shadow gap). Rules/flight: lib/games16/badminton.
 // Hold the arrows to move; tap Clear / Drop / Drive / Smash when the shuttle is in your reach (the ring glows). The computer always
 // plays at the hardest setting; there is no level to pick. Switch: chatGames AND game_badminton (OFF).
+import { svgFace } from '../../theme/skylineFonts';
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -98,8 +99,8 @@ export function GameBadminton({ route, navigation }: any = {}) {
             <Path d="M-5,-2 L0,-11 L5,-2 Z" fill="#FFFFFF" stroke="#C8C8C8" strokeWidth={0.8} /><Circle cx={0} cy={0} r={3} fill="#E8E2D0" stroke="#AA9" strokeWidth={0.6} />
           </G>
         </G> : null}
-        {matchId ? null : <SText x={W - 8} y={14} fill="#FFFFFFCC" fontSize={10} fontFamily="sans-serif" textAnchor="end">{$t("app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>}
-        <SText x={8} y={H - 10} fill="#FFFFFFAA" fontSize={11} fontFamily="sans-serif">{s.last ? `Last: ${s.last}` : ''}</SText>
+        {matchId ? null : <SText x={W - 8} y={14} fill="#FFFFFFCC" fontSize={10} fontFamily={svgFace() ?? 'sans-serif'} textAnchor="end">{$t("app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>}
+        <SText x={8} y={H - 10} fill="#FFFFFFAA" fontSize={11} fontFamily={svgFace() ?? 'sans-serif'}>{s.last ? `Last: ${s.last}` : ''}</SText>
       </Svg>
     </View>
     <View onLayout={fit.under}>

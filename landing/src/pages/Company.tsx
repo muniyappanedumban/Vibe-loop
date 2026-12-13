@@ -11,7 +11,7 @@ import { say, useSiteLook } from '../lib/siteLook';
 const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
 
 const SAFETY_GROUPS = [
-  { icon: 'lock', title: 'Privacy controls', items: ['Private profile with Knocks (follow requests)', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for Blinks', 'For adults only: you must be 18 or older to create an account'] },
+  { icon: 'lock', title: 'Privacy controls', items: ['Private profile with follow requests', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for stories', 'For adults only: you must be 18 or older to create an account'] },
   { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, people and messages, with a Child safety option in Voiceup', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
   { icon: 'wellbeing', title: 'Wellbeing', items: ['See your daily time in the app', 'Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and a once-a-day digest'] },
   { icon: 'shield', title: 'Account security', items: ['Sign in with a one-time code to your phone or email — no password needed', 'Sign in on a new device with a rotating device code, or approve it from a device you trust', 'Two-step sign-in', 'Devices: see and sign out where you\'re signed in', 'Footprint: your account activity log', 'Standing: see if anything is affecting your account', 'New-device alerts'] },
@@ -51,7 +51,7 @@ export function Safety() {
           <ShotGallery items={[
             { file: 'security', title: 'Guardrail', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
             { file: 'sos-lane', title: 'SOS Lane', tag: 'One tap', icon: 'alert', caption: 'Helplines 112, 1930 and 181.', to: '/help' },
-            { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control Whispers and last seen.', to: '/features/hush' },
+            { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control messages and last seen.', to: '/features/hush' },
             { file: 'hidden-vault', title: 'Hideaway', tag: 'PIN-locked', icon: 'vault', caption: 'Private chats, out of sight.', to: '/features/vault' },
             { file: 'wellbeing', title: 'Wellbeing', tag: 'Your time', icon: 'wellbeing', caption: 'Limits, breaks and bedtime.', to: '/features/wellbeing' },
             { file: 'notifications', title: 'Notifications', tag: 'Quiet hours', icon: 'bell', caption: 'Only the pings you want.', to: '/features/wellbeing' },
@@ -177,7 +177,7 @@ export function Help() {
         <div className="container">
           <H2 id="start">New here? Start in four steps</H2>
           <ol className="steps">
-            {[['Create your account', 'Sign up with your phone number and email, then pick your @ID.', '/signup'], ['Set your privacy', 'Choose who can message you and who sees your posts.', '/safety#controls'], ['Find your people', 'Search by exact @ID, or join a Hood for your town or interest.', '/features/hoods'], ['Post or stay quiet', 'Share a Drop on Glow, or keep it to a Hush chat.', '/features']].map(([h, p, to]) => (
+            {[['Create your account', 'Sign up with your phone number and email, then pick your @ID.', '/signup'], ['Set your privacy', 'Choose who can message you and who sees your posts.', '/safety#controls'], ['Find your people', 'Search by exact @ID, or join a local group for your town or interest.', '/features/hoods'], ['Post or stay quiet', 'Share a post on Glow, or keep it to a Hush chat.', '/features']].map(([h, p, to]) => (
               <li key={h}><h3>{h}</h3><p>{p}</p><Link className="inline-link" to={to}>Show me</Link></li>
             ))}
           </ol>
@@ -189,17 +189,17 @@ export function Help() {
           <div className="grid grid--3">
             {[
               ['/features/hush', 'hush', 'Messages & calls', 'Message requests, voice notes, calls and chat privacy.'],
-              ['/features/glow', 'glow', 'Posting & discovery', 'Drops, Roam, comments and who can see your posts.'],
+              ['/features/glow', 'glow', 'Posting & discovery', 'Posts, Find, comments and who can see your posts.'],
               ['/safety', 'shield', 'Safety & privacy', 'Blocking, reporting, privacy settings and your data.'],
               ['/features/wellbeing', 'wellbeing', 'Wellbeing', 'Limits, breaks, bedtime and quiet mode.'],
-              ['/creators', 'creator', 'Creators', 'Looplab, creator profiles, collabs, vouches and insights.'],
-              ['/features/hoods', 'hoods', 'Communities', 'Creating, joining and moderating Hoods.'],
-              ['/features/blinks', 'blinks', 'Blinks & Moods', 'Disappearing moments, close-circle audiences, Glints and Squad updates.'],
-              ['/features/vibe-studio', 'studio', 'Creating posts', 'Vibeworks, Vibe Lenses, captions, #tags, @mentions and drafts.'],
-              ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and Knocks (follow requests).'],
+              ['/creators', 'creator', 'Creators', 'Drafts, creator profiles, collabs, vouches and insights.'],
+              ['/features/hoods', 'hoods', 'Communities', 'Creating, joining and moderating local groups.'],
+              ['/features/blinks', 'blinks', 'Stories & Moods', 'Disappearing moments, close-circle audiences, pinned stories and group updates.'],
+              ['/features/vibe-studio', 'studio', 'Creating posts', 'Create, Vibe Lenses, captions, #tags, @mentions and drafts.'],
+              ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and follow requests.'],
               ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush. Other members can’t see it.'],
-              ['/features/echo', 'echo', 'Echo voice reactions', 'React to a Drop with a 10-second voice clip.'],
-              ['/features/feed-dial', 'dial', 'Streamdial', 'Turn parts of your Glow Stream up or down.'],
+              ['/features/echo', 'echo', 'Voice replies', 'React to a post with a 10-second voice clip.'],
+              ['/features/feed-dial', 'dial', 'Feed settings', 'Turn parts of your Glow Stream up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
               ['/features/travel', 'pin', 'Travel guide', 'Area guides, real places, official links and day plans.'],

@@ -48,7 +48,7 @@ export function Splash() {
 const SLIDES = [
   { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: `Drops, Blinks and Flicks with ${LENSES.length} tints, auto-edit and music — for your circle or the whole city.`,
     points: [['image', 'Photos & 1-minute videos'], ['spark', 'Tints, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
-  { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and Hoods — one @ID, no phone number needed.',
+  { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and Hoods — all under one @ID.',
     points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', 'Chat locks & privacy controls']] },
   { key: 'india', tag: 'LOOPVIB', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
     points: [['loops', 'Up to 5 accounts, one switch'], ['globe', 'Your language, your region'], ['star', 'Made in India']] },
@@ -60,7 +60,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
     <View style={s.collage}>
       <View style={[s.tile, { transform: [{ rotate: '-8deg' }], left: 8, top: 30 }]}><Thumb hue={265} w={112} h={170} label={$t("app.screens.Onboarding.golden_hour", "Golden hour")} /></View>
       <View style={[s.tile, { zIndex: 2, left: 104, top: 0 }]}><Thumb hue={330} w={128} h={196} label={$t("app.screens.Onboarding.new_drop", "New Drop")} /></View>
-      <View style={[s.tile, { transform: [{ rotate: '8deg' }], left: 214, top: 34 }]}><Thumb hue={40} w={112} h={170} label={$t("app.screens.Onboarding.chai_run", "Chai run")} /></View>
+      <View style={[s.tile, { transform: [{ rotate: '8deg' }], left: 214, top: 34 }]}><Thumb hue={sky ? 215 : 40} w={112} h={170} label={$t("app.screens.Onboarding.chai_run", "Chai run")} /></View>
       {sky ? null : <><View style={[s.vibe, { left: 0, top: 196 }]}><Vibe kind="share" size={46} /></View><View style={[s.vibe, { right: 6, top: 4 }]}><Vibe kind="work" size={38} /></View></>}{/* Skyline: icons, not face stickers */}
     </View>);
   if (k === 'hush') return (
@@ -114,7 +114,7 @@ function OnboardingInner({ navigation }: any) {
               <View key={t} style={[s.point, lay.points, sky && { marginTop: 8 }]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip }]}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(t) : t}</Text></View>))}
           </ScrollView>); })}
       </ScrollView>
-      <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>
+      <View style={[{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }, sky && { width: '100%', maxWidth: 764, alignSelf: 'center' }]}>
         {explainOn && last ? <Mo motionKey="both.r72_shared_permission_card_explain"><View style={{ backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, padding: 14, marginBottom: 14 }}>
           <Text style={{ color: '#fff', fontWeight: '700', marginBottom: 6 }}>{$t("app.screens.Onboarding.perm_title", "Your phone will ask you a few things later")}</Text>
           {[$t("app.screens.Onboarding.perm_notifications", "Notifications: messages, calls and sign-in alerts"), $t("app.screens.Onboarding.perm_camera", "Camera and microphone: only when you film, call or record"), $t("app.screens.Onboarding.perm_photos", "Photos: only the ones you pick")].map(x => <Text key={x} style={{ color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>• {x}</Text>)}

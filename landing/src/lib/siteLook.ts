@@ -20,7 +20,13 @@ const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
 export const safeLink = (v: unknown): string => (typeof v === 'string' && /^(\/(?![/\\])[^\s\\"'<>]*|https:\/\/[a-z0-9.-]+(\/[^\s\\"'<>]*)?)$/.test(v) ? v : '');
 /** A store page: only the two official stores, https. The server checks this too. */
-export const storeLink = (v: unknown, host: string): string => (typeof v === 'string' && new RegExp(`^https://${host.replace(/\./g, '\\.')}/[A-Za-z0-9@._~/%?=&#-]{1,250}$`).test(v) ? v : '');
+export const storeLink = (v: unknown, host: string): string => {
+  if (typeof v !== 'string' || v.length > 300) return '';
+  try {
+    const u = new URL(v), rest = u.pathname + u.search + u.hash;
+    return u.protocol === 'https:' && u.host === host && !u.username && !u.password && rest.length > 1 && v === `https://${host}${rest}` && /^\/[A-Za-z0-9@._~/%?=&#-]{1,250}$/.test(rest) ? v : '';
+  } catch { return ''; }
+};
 const links = (v: unknown, max: number): LookLink[] => (Array.isArray(v) ? v : []).map(x => ({ text: words(x?.text, 30), link: safeLink(x?.link) })).filter(x => x.text && x.link).slice(0, max);
 
 /** The look of one website in the server's answer, or null. `now`: a banner whose time is over is gone, also on a page that was left open. */

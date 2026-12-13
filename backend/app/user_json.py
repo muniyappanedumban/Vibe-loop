@@ -104,6 +104,7 @@ SETTINGS = {
         "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": I(-10**6, 10**6), "days": L(I(0, 6))})}))}),
     "storageTools": D({"warnBytes": N, "overrides": D(every=F("photos", "videos"))}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
+    "myAlgo": D({"on": B, "more": IDS, "less": IDS, "at": N}, closed={"on": False}),   # /me/algorithm (my_algorithm.py): unreadable = not used
     "blinkStrangers": B, "search": D({"historyPaused": B, "personalized": B}, closed={"historyPaused": True}),   # unreadable: no strangers' Blinks (blink_order), nothing is remembered (search_pause)
     "mediaPrefs": D({"autoplay": S}),   # /me/media-prefs: always | wifi | never
     "passport": D({"visibility": S}),   # R78 /me/passport: public | friends | private (competitions.py)
@@ -133,7 +134,7 @@ SHAPES = {"settings": D(SETTINGS, closed={"snapScoreWho": "nobody", "allowDuets"
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent", "privateChats", "upiIdEnc"}, "social": set()}  # upiIdEnc: chat_upi keeps the UPI ID encrypted on the server; /me never sends it
 # privateChats (CAT10K M028 lock PIN / recovery / unlock hashes) is SERVER: never echoed in /me or settings answers, never in a data export; private_chats.py writes it.
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"repostsDefault", "blinkRepostsOff", "downloadsDefault", "snapScoreWho", "travel", "trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "search", "savedSearches", "stories", "blinkStrangers"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"myAlgo", "repostsDefault", "blinkRepostsOff", "downloadsDefault", "snapScoreWho", "travel", "trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "search", "savedSearches", "stories", "blinkStrangers"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch", "talkMode", "autoSaveOwn", "lowBattery", "moreTools"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

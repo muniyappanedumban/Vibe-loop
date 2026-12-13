@@ -122,7 +122,7 @@ export interface Campaign { id: string; name: string; type: string; objective: s
   budget: number; dailyCap: number | null; startAt: number; endAt: number; targeting: Record<string, unknown>; placements: string[]; status: string;
   reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number }
 export interface Report extends Campaign { reach: number | null; reachNote: string; refunded: number; metricsNote: string; invalid?: { total: number | null; byReason: Record<string, number> }; byDay: { day: string; impressions: number; clicks: number; spend: number }[] }
-export interface Creative { id: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string; view?: string }[]; leadForm?: unknown }
+export interface Creative { id: string; campaignId?: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string; view?: string }[]; leadForm?: unknown }
 export interface Invoice { id: string; number: string; kind: string; month: string; fy: string; gross: number; taxable: number; cgst: number; sgst: number; igst: number; tax: number;
   taxInvoice: boolean; buyerGstin: string; placeOfSupply: string; dueAt: number | null; at: number;
   seller?: { legalName: string; gstin: string; stateCode: string; address: string }; buyer?: { name: string; address: string; gstin: string }; sac?: string;
@@ -147,6 +147,8 @@ const ist = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'n
 const istDay = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 export const when = (ms: number | null | undefined) => ms ? `${ist.format(ms)} IST` : '—';
 export const day = (ms: number | null | undefined) => ms ? istDay.format(ms) : '—';
+/** A server day ("2026-12-13", an India day) in words. */
+export const dayOf = (d: string) => /^\d{4}-\d\d-\d\d$/.test(d) ? day(Date.parse(`${d}T00:00:00+05:30`)) : d;
 export const num = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString('en-IN');
 
 /** "2026-12-01T09:00" local input in IST → epoch ms, and back. */
