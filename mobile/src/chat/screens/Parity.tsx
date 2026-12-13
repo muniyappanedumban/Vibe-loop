@@ -1,3 +1,4 @@
+import { CallStat, newStat, noteJoin, noteRow, statBody } from '../callStats';
 import { LightStatusBar } from '../../components/LightStatusBar';
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
@@ -106,7 +107,10 @@ function CallRoom({ navigation, route }: any) {
   const keepOn = useRef<null | (() => void)>(null);   // from before the microphone question: Android counts that as leaving the app, and the live connection must stay
   const screen = useRef<any>(null); const [sharing, setSharing] = useState(false);
   const cleanup = () => { keepOn.current?.(); keepOn.current = null; tries.current++; clearTimers(); try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
-  const end = (send = true, showMs = 900) => { if (stateRef.current === 'ended') return; if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); closing.current = setTimeout(() => navigation.canGoBack() && navigation.goBack(), showMs); };
+  // callStats (OFF): join time and dropped frames, sent once when the call ends; the server keeps daily totals only.
+  const stat = useRef<CallStat>(newStat()); const statsOn = useConfig(x => (x.cfg.features as any).callStats === true); const statsOnRef = useRef(statsOn); statsOnRef.current = statsOn;
+  const reportStats = () => { const b = statsOnRef.current ? statBody(stat.current, media, Platform.OS) : null; if (!b || !callId.current) return; stat.current.sent = true; call('POST', `/calls/${callId.current}/stats`, b).catch(() => {}); };
+  const end = (send = true, showMs = 900) => { if (stateRef.current === 'ended') return; reportStats(); if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); closing.current = setTimeout(() => navigation.canGoBack() && navigation.goBack(), showMs); };
   const tell = (st: PeerState) => rtSend({ type: 'call.state', callId: callId.current, state: st });
   /** ICE restart: the caller re-offers with iceRestart; the callee asks the caller to (avoids offer glare). */
   const restart = async () => {
@@ -138,7 +142,7 @@ function CallRoom({ navigation, route }: any) {
     p.ontrack = (e: any) => { setRemote(e.streams?.[0] ?? null); setRemoteN(n => n + 1); };   // a camera added later arrives here too
     p.onconnectionstatechange = () => {
       const cs = p.connectionState;
-      if (cs === 'connected') { const was = stateRef.current === 'reconnecting'; clearTimers(); setErr(null); setState('connected'); if (was) tell({ reconnecting: false }); }
+      if (cs === 'connected') { noteJoin(stat.current, Date.now()); const was = stateRef.current === 'reconnecting'; clearTimers(); setErr(null); setState('connected'); if (was) tell({ reconnecting: false }); }
       else if (cs === 'disconnected') dropped(false);
       else if (cs === 'failed') dropped(true);
     };
@@ -154,7 +158,7 @@ function CallRoom({ navigation, route }: any) {
   const answer = async () => {
     if (answering.current) return; answering.current = true;
     try { const p = await setup(); await p.setRemoteDescription(new RTC.RTCSessionDescription(incoming.sdp)); await flushIce();
-      const a = await p.createAnswer(); await p.setLocalDescription(a); rtSend({ type: 'call.answer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); setState('connected');
+      stat.current.t0 = Date.now(); const a = await p.createAnswer(); await p.setLocalDescription(a); rtSend({ type: 'call.answer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); setState('connected');
     } catch (e: any) { setErr(e?.message ?? 'Could not answer'); end(); }
   };
   useEffect(() => {
@@ -165,7 +169,7 @@ function CallRoom({ navigation, route }: any) {
       onEvent('call.answer', async ev => { if (!mine(ev)) return;
         const a = onAnswer(isCaller, stateRef.current, answering.current); if (a === 'elsewhere') { setErr($t("app.chat.screens.Parity.answered_elsewhere", "Answered on another device")); end(false, 2500); }
         if (a !== 'connect' || !pc.current) return;   // both people get it: the one who answered has nothing to do with it
-        await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); myIce.current.answered(); setState('connected'); }),
+        stat.current.t0 = Date.now(); await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); myIce.current.answered(); setState('connected'); }),
       onEvent('call.ice', async ev => { if (!mine(ev)) return; if (pc.current?.remoteDescription) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); } catch {} } else pendingIce.current.push(ev.candidate); }),
       onEvent('call.reoffer', async ev => { if (!mine(ev) || !pc.current) return;  // callee side of an ICE restart
         try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),
@@ -196,6 +200,7 @@ function CallRoom({ navigation, route }: any) {
       try {
         const st = await pc.current?.getStats?.(); if (!st) return; let rtt: number | null = null; let lost = 0, got = 0;
         st.forEach((r: any) => {
+          noteRow(stat.current, r);
           if (r.type === 'candidate-pair' && (r.nominated || r.state === 'succeeded') && typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime;
           if (r.type === 'inbound-rtp' && !r.isRemote) { lost += r.packetsLost ?? 0; got += r.packetsReceived ?? 0; }
         });

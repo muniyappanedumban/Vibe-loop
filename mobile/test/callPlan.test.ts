@@ -29,3 +29,14 @@ test('callSimpleBar (OFF): four main buttons and More; a held or shared call nev
   for (const k of ["label={muted ? 'Unmute' : 'Mute'}", "label={camOff ? 'Turn camera on' : 'Turn camera off'}", "label={speaker ? 'Use earpiece' : 'Use speaker'}"]) { const line = s.split('\n').find(l => l.includes(k))!; assert.ok(!line.includes('xtra'), k); }
   assert.match(s, /\{live && simpleBar \? <Btn on=\{more\} icon="more"/);
 });
+test('callStats (OFF): join time counts once from the answer; nothing is sent for a call that never connected', async () => {
+  const { newStat, noteJoin, noteRow, statBody } = await import('../src/chat/callStats.ts');
+  const s = newStat(); noteJoin(s, 5000); assert.equal(s.joinMs, null, 'no answer yet');
+  assert.equal(statBody(s, 'video', 'android'), null);
+  s.t0 = 1000; noteJoin(s, 2500); noteJoin(s, 9000); assert.equal(s.joinMs, 1500, 'a reconnect does not count again');
+  noteRow(s, { type: 'inbound-rtp', kind: 'video', framesDecoded: 900, framesDropped: 30 }); noteRow(s, { type: 'inbound-rtp', kind: 'audio', framesDecoded: 5 });
+  noteRow(s, { type: 'candidate-pair', nominated: true, currentRoundTripTime: 0.082 });
+  assert.deepEqual(statBody(s, 'video', 'android'), { joinMs: 1500, framesDecoded: 900, framesDropped: 30, rttMs: 82, media: 'video', platform: 'android' });
+  assert.equal(statBody(s, 'audio', 'macos')!.platform, 'web'); s.sent = true; assert.equal(statBody(s, 'video', 'ios'), null);
+  const room = readFileSync('src/chat/screens/Parity.tsx', 'utf8'); assert.match(room, /callStats === true/); assert.match(room, /reportStats\(\);/);
+});
