@@ -1,4 +1,5 @@
 import { refusedByServer } from '../lib/retryId';
+import { liveSheet } from '../theme/liveSheet';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { authLook, authLayout, authPanel } from '../theme/authLook';
 import { isDark } from '../theme/appearance';
@@ -304,7 +305,7 @@ const skyBox = (sky: NonNullable<ReturnType<typeof useSkyline>>, active: boolean
   borderRadius: sky.radius.input, backgroundColor: sky.c.surface, borderColor: active || filled ? sky.c.accent : sky.c.line, borderWidth: active ? 2 : 1,
   transform: [{ translateY: active ? -3 : 0 }], ...(active ? { shadowColor: sky.c.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null),
 });
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   hero: { borderRadius: 30, padding: 22, marginTop: 6 }, h: { color: '#fff', fontSize: 28, fontWeight: '700', letterSpacing: -1, marginTop: 14 }, p: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', marginTop: 4 },
   seg: { flex: 1, minHeight: 46, paddingVertical: 4, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }, segOn: { backgroundColor: C.night, borderColor: C.ink },
   link: { minHeight: 44, justifyContent: 'center' },
@@ -313,7 +314,7 @@ const s = StyleSheet.create({
   box: { width: 48, height: 58, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }, boxOn: { borderColor: C.violet },
   boxT: { fontSize: 24, fontWeight: '700', color: C.ink },
   hidden: { position: 'absolute', opacity: 0.01, height: 1, width: 1 },
-});
+}));
 
 // Owner order (7 Dec): the redesigned sign-in is behind features.newAuthUI (OFF by default). Everything else (sign-up, codes for
 // two accounts, MFA, passkeys, device sign-in) stays in the existing screen until the owner says yes to more.

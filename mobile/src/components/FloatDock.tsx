@@ -1,4 +1,5 @@
 import { inkOn } from '../lib/contrast';
+import { liveSheet } from '../theme/liveSheet';
 // Floating bottom tab bar shared by Glow and Hush: a white rounded bar that floats above the content, labels under
 // every icon; the active tab is a tinted pill inside the bar (vlq #374: no lifted circle over the bar's edge).
 import React from 'react';
@@ -30,7 +31,7 @@ export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFF
     </View>
   );
 }
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12 },
   bar: { flexDirection: 'row', alignItems: 'flex-end', borderRadius: 30, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 6,
     shadowColor: '#0E1838', shadowOpacity: 0.12, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 14 },
@@ -41,4 +42,4 @@ const st = StyleSheet.create({
   lbl: { letterSpacing: 0.1 },
   badge: { position: 'absolute', right: '22%', minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   badgeT: { color: '#fff', fontSize: 10, fontWeight: '700' },
-});
+}));

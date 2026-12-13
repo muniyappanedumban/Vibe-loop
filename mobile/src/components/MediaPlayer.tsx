@@ -3,6 +3,7 @@
 // remembered choice as VideoClip), the post's own captions, picture-in-picture where the phone has it, and loading/error/retry.
 // One instance: a new `source` loads into the same player. Plain styling on purpose: it is restyled to the approved prototype.
 import React, { useEffect, useReducer, useState } from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MoModal } from '../lib/motion';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -73,11 +74,11 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
   return s.fullscreen ? <MoModal visible animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={() => send({ t: 'fullscreen', on: false })}>{body}</MoModal> : body;
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   box: { width: '100%', aspectRatio: 9 / 16, maxHeight: 640, backgroundColor: '#000', borderRadius: 12, overflow: 'hidden' },
   full: { flex: 1, aspectRatio: undefined, maxHeight: undefined, borderRadius: 0 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: S.md, padding: S.sm, backgroundColor: 'rgba(0,0,0,0.55)' },
   menu: { position: 'absolute', right: S.sm, bottom: 56, padding: S.sm, gap: S.sm, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.8)' },
   note: { position: 'absolute', top: '45%', alignSelf: 'center', alignItems: 'center', gap: S.sm },
   txt: { ...T.small, color: '#fff' }, btn: { ...T.small, color: '#fff', fontWeight: '700', minWidth: 32, textAlign: 'center' }, off: { color: C.inkSoft },
-});
+}));

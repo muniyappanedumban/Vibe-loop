@@ -4,6 +4,7 @@
 // the same routes, the same tabPress, nothing removed. Glass: the frosted panel and its border instead of the shadow.
 import { skyName } from '../lib/lexicon';
 import { GlassBlur } from '../theme/GlassBlur';
+import { liveSheet } from '../theme/liveSheet';
 import { useStrings } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
@@ -45,7 +46,7 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14 },
   bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6 },
   item: { alignItems: 'center', gap: 3, minWidth: 48, minHeight: 44, justifyContent: 'center' },
@@ -54,4 +55,4 @@ const st = StyleSheet.create({
   badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   badgeT: { fontSize: 10, fontWeight: '800' },
   centre: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
-});
+}));

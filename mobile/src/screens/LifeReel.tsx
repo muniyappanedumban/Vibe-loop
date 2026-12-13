@@ -1,4 +1,5 @@
 import { noGreen } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { SkyGlyph } from '../components/SkyGlyph';
 import { t as $t } from '../lib/config';
 import { downloadPdf } from '../lib/downloadPdf';
@@ -161,7 +162,7 @@ export function LifeReel({ navigation, route }: any) {
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   card: { minHeight: 420, borderRadius: 28, padding: 24, justifyContent: 'space-between' },
   kicker: { color: 'rgba(255,255,255,.75)', fontWeight: '700', fontSize: 12, letterSpacing: 1.2, marginTop: 14, marginBottom: 6 },
   big: { color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -0.6 }, huge: { color: '#fff', fontWeight: '700', fontSize: 56, letterSpacing: -1.5 },
@@ -170,4 +171,4 @@ const st = StyleSheet.create({
   statL: { color: 'rgba(255,255,255,.85)', fontWeight: '600', fontSize: 15 }, statV: { color: '#fff', fontWeight: '700', fontSize: 26 },
   barN: { color: '#fff', fontWeight: '700', fontSize: 11 }, barM: { color: 'rgba(255,255,255,.8)', fontWeight: '600', fontSize: 10 },
   credit: { color: 'rgba(255,255,255,.6)', fontSize: 11, fontWeight: '600', marginTop: 18 },
-});
+}));

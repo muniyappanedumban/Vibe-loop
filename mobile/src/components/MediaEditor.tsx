@@ -1,6 +1,7 @@
 // Darkroom editor for picked (or already-posted) photos and videos: size presets, drag-to-position crop, zoom,
 // rotate, flip, 47 Vibe Lens filters (incl. India festival presets), my saved presets and light. Edit one item, or "Apply to all". Replace or delete from here too.
 import { t as $t, useConfig } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { MoModal } from '../lib/motion';
 import React, { useMemo, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
@@ -166,7 +167,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   preset: { paddingHorizontal: S.md, paddingVertical: S.sm, borderRadius: 999, borderWidth: 1.5, borderColor: C.line },
   presetT: { fontSize: 12, fontWeight: '700', color: C.ink }, presetHint: { fontSize: 11, color: C.inkSoft },
   wrap: { flex: 1, backgroundColor: '#0B1022' },
@@ -191,4 +192,4 @@ const st = StyleSheet.create({
   allRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44 },
   check: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   allT: { fontWeight: '700', color: C.ink }, link: { fontWeight: '700', color: C.violet },
-});
+}));

@@ -1,4 +1,5 @@
 import { confirm } from '../lib/dialog';
+import { liveSheet } from '../theme/liveSheet';
 import { autoSaveOwn } from '../lib/gallery';
 import { publishProblem } from '../lib/publishRules';
 import { showUrl } from '../lib/showUrl';
@@ -581,13 +582,13 @@ export function NewPost({ navigation, route }: any) {
     </FooterHost>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   thought: { minHeight: 260, padding: S.xl, justifyContent: 'center', borderRadius: 26 }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
   storyText: { position: 'absolute', top: '40%', left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: 26, textAlign: 'center', textShadowColor: 'rgba(0,0,0,.4)', textShadowRadius: 8 },
   coverBtn: { position: 'absolute', bottom: 12, alignSelf: 'center', backgroundColor: 'rgba(18,15,36,.5)', paddingHorizontal: S.md, paddingVertical: S.xs, borderRadius: 999 },
   lensThumb: { width: 66, height: 80, borderRadius: 16, borderWidth: 2.5, borderColor: 'transparent', overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
-});
+}));
 
 
 /** EM-13-062 audio Blinks: record (up to the admin voice-note limit) and post it as a Blink (uploaded like any media; the viewer plays it). */

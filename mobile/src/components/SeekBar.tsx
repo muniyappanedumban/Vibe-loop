@@ -1,5 +1,6 @@
 // Play/pause, a draggable bar and the time, for VideoClip's `seek` mode. All of its state lives here, so clips without it pay nothing.
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from './Icon';
@@ -48,9 +49,9 @@ export function SeekBar({ player, t, trim, paused, onPaused, onSeek, bottom = 16
     </View>
   );
 }
-const x = StyleSheet.create({
+const x = liveSheet(() => StyleSheet.create({
   row: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10, direction: 'ltr' },
   play: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }, pt: { color: '#fff', fontSize: 14, fontWeight: '800' },
   hit: { flex: 1, height: 44, justifyContent: 'center' }, track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.35)', overflow: 'hidden' }, fill: { height: 4, backgroundColor: '#fff' },
   knob: { position: 'absolute', width: 14, height: 14, borderRadius: 7, marginLeft: -7, backgroundColor: '#fff' }, time: { color: '#fff', fontWeight: '700', fontSize: 12, minWidth: 78, textAlign: 'right', textShadowColor: '#000', textShadowRadius: 4 },
-});
+}));

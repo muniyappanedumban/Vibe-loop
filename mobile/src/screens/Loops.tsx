@@ -1,4 +1,5 @@
 import { Mo } from '../lib/motionKit';
+import { liveSheet } from '../theme/liveSheet';
 import { useSwitch } from '../lib/config';
 import { InviteCard } from './LoopInvite';
 import { t as $t, useConfig } from '../lib/config';
@@ -339,7 +340,7 @@ export function Archive({ navigation }: any) {
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   tip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.md, marginBottom: S.lg },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   stepBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
@@ -355,4 +356,4 @@ const s = StyleSheet.create({
   abSwitch: { position: 'absolute', top: 14, right: 14, flexDirection: 'row', backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: 999, padding: 4, gap: 4 },
   abBtn: { width: 34, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   vibeBtn: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 20, borderWidth: 1.5, borderColor: '#2E2752', backgroundColor: '#1A1533' },
-});
+}));

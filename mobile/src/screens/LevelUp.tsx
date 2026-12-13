@@ -1,5 +1,6 @@
 // Level Up — short lessons with "Try it" buttons that open the real feature. Admin-switchable.
 import { noGreen } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React from 'react';
@@ -47,4 +48,4 @@ export function Learn({ navigation }: any) {
     </Screen>
   );
 }
-const s = StyleSheet.create({ hero: { borderRadius: 24, padding: 20, marginBottom: 16 } });
+const s = liveSheet(() => StyleSheet.create({ hero: { borderRadius: 24, padding: 20, marginBottom: 16 } }));

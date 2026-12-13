@@ -2,6 +2,7 @@
 // Shown only while features.appLayoutV2 is ON (default OFF); with it OFF the existing ChatTabBar is drawn, as before.
 // Each tab opens an existing screen (see hushTabs.ts). Colours and type come from the theme tokens.
 import React from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { HUSH_TABS, tabFor } from './hushTabs';
@@ -43,8 +44,8 @@ export function HushTabBar({ state, navigation }: { state: any; navigation: any 
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   bar: { flexDirection: 'row', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, paddingBottom: S.md },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   label: { ...T.small },
-});
+}));

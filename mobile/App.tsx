@@ -3,6 +3,7 @@ import { LeaveDialog } from './src/components/LeaveDialog';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
 import { GroupInvites } from './src/chat/screens/GroupInvites';
+import { rootKey, useThemeVersion } from './src/theme/themeVersion';
 import React, { useEffect, useRef, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
 import { reduceMotion, Fx, useMotion } from './src/lib/motion';
@@ -289,6 +290,7 @@ export default function App() {
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
+  const lookV = useThemeVersion(x => x.v); const lookSeen = useRef(lookV); const lookState = useRef<any>(undefined);      // live look change (theme/liveSheet)
   const uiLang = useConfig(s => s.cfg.resolvedFor?.lang ?? 'en');      // translated screens redraw when the language changes (extract-strings)
   if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
   const q = qs(); const rawTarget = allowedWebTarget(q?.get('s'));   // anyone can send a web link: only listed screens, with checked params
@@ -310,11 +312,13 @@ export default function App() {
     }
     else { const params = webParams(target, k => q?.get(k) ?? null); if (params && Object.keys(STACK).includes(target)) navRef.navigate(target, params); }
   };
+  // Live look: a light / dark / glass change redraws the tree with the new tokens and opens it on the screen the person was on.
+  if (lookSeen.current !== lookV) { lookSeen.current = lookV; try { lookState.current = navRef.isReady() ? navRef.getRootState() : undefined; } catch { lookState.current = undefined; } }
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark(chatRoot ? "chat" : "social") ? "light" : "dark"} />
       <AppErrorBoundary>
-      <NavigationContainer key={uiLang} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
+      <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />

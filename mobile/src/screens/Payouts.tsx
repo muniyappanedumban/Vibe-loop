@@ -1,5 +1,6 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
 import { noGreen } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';   // R190: no green under Skyline
 import { t as $t, useFeature, useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
@@ -181,7 +182,7 @@ export function Payout({ navigation }: any) {
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   sign: { height: 60, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   prof: { borderRadius: 32, padding: 18, overflow: 'hidden' },
   glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: C.pink, opacity: 0.22, left: -80, bottom: -120 },
@@ -191,4 +192,4 @@ const s = StyleSheet.create({
   gridT: { height: 150, borderRadius: 14, padding: 10, justifyContent: 'center' },
   go: { width: 52, height: 52, borderRadius: 18, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   bal: { borderRadius: 30, padding: 20 },
-});
+}));

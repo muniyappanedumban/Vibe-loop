@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { liveSheet } from '../theme/liveSheet';
 import { Icon } from '../components/Icon';
 import { useSkyline } from '../theme/skylineHooks';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
@@ -167,4 +168,4 @@ export function EditProfile({ navigation, route }: any) {
     </View>}{toast}</KeyboardAvoidingView>
   );
 }
-const s = StyleSheet.create({ cover: { height: 130, borderRadius: 20, backgroundColor: C.line, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' } });
+const s = liveSheet(() => StyleSheet.create({ cover: { height: 130, borderRadius: 20, backgroundColor: C.line, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' } }));

@@ -1,4 +1,5 @@
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
+import { liveSheet } from '../theme/liveSheet';
 import { PhotoTags, Reposts } from '../components/PostR72';
 import { PostSelfie } from '../components/PostSelfie';
 import { VoiceWait } from '../components/VoiceFx';
@@ -382,11 +383,11 @@ export function Scheduled({ navigation }: any) {
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.5)' },
   count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(18,15,36,.55)', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
-});
+}));
 
 /** CAT10K M051.A02: pick which moment of your video is the cover in grids and previews. */
 function CoverCard({ postId }: { postId: string }) {

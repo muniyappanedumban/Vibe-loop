@@ -1,4 +1,5 @@
 import { skyHero, noGreen } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { Lx } from '../lib/lexicon';
 import { t as $t } from '../lib/config';
@@ -168,7 +169,7 @@ export default function CreatorHub({ navigation }: any) {
     </Screen>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   hero: { borderRadius: 30, padding: 20, overflow: 'hidden' },
   heroGlow: { position: 'absolute', right: -60, top: -60, width: 220, height: 220, borderRadius: 110, backgroundColor: C.pink, opacity: 0.25 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.lime },
@@ -179,4 +180,4 @@ const s = StyleSheet.create({
   thumbScore: { position: 'absolute', top: 10, right: 10, backgroundColor: C.lime, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   more: { width: '23%', alignItems: 'center', paddingVertical: 10, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   ai: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-});
+}));

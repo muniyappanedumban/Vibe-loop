@@ -1,4 +1,5 @@
 import { noGreen, skyHero } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
 import { useSectionOn } from '../lib/useSection';
 import React, { useState } from 'react';
@@ -132,9 +133,9 @@ export function Memory({ navigation }: any) {
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   mem: { flexDirection: 'row', alignItems: 'center', borderRadius: 26, padding: 18, marginBottom: S.lg },
   memIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   kind: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(18,15,36,0.5)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
   core: { position: 'absolute', top: 10, right: 10, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
-});
+}));

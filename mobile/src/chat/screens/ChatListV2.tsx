@@ -1,4 +1,5 @@
 import { useConfig } from '../../lib/config';
+import { liveSheet } from '../../theme/liveSheet';
 // Modern chat list (owner order, 7 Dec): one clean list of your Hush chats. Shown only while features.appLayoutV2 is ON
 // (ChatList wrapper). It reuses the same data (useChat, the Vault view, the chat-list rules) and the same ChatRoom route.
 // Folders, requests, the long-press menu and archive stay on the classic list, reached from "Classic view".
@@ -75,7 +76,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
   );
 }
 
-const st_ = StyleSheet.create({
+const st_ = liveSheet(() => StyleSheet.create({
   flame: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: S.xs },
   flameT: { ...T.small, color: C.ink, fontWeight: '700' } as any,
   search: { marginHorizontal: S.md, marginTop: S.sm, borderWidth: 1, borderColor: C.line, borderRadius: R.pill, backgroundColor: C.surface, color: C.ink, paddingHorizontal: S.md, paddingVertical: 10, fontSize: 15 },
@@ -89,4 +90,4 @@ const st_ = StyleSheet.create({
   empty: { ...T.body, color: C.inkSoft, textAlign: 'center', marginTop: S.xl } as any,
   classic: { alignItems: 'center', padding: S.md, marginTop: S.md },
   classicT: { color: C.violet, fontWeight: '700' },
-});
+}));

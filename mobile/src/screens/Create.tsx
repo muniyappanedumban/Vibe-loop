@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { sectionOn } from '../lib/sectionSwitches';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
@@ -205,7 +206,7 @@ export function Editor({ navigation }: any) {
 // Audio Studio lives in its own screen file (real mic recording + sound library); same route name 'Audio'.
 export { AudioStudio as Audio } from './AudioStudio';
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   tool: { height: 160, borderRadius: 26, padding: S.lg },
   toolIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   bubbleL: { flexDirection: 'row', gap: S.sm, backgroundColor: C.surface, borderRadius: 22, borderTopLeftRadius: 6, padding: S.md, borderWidth: 1, borderColor: C.line },
@@ -219,4 +220,4 @@ const s = StyleSheet.create({
   head: { position: 'absolute', top: 18, bottom: 0, width: 2, backgroundColor: C.pink },
   dpill: { flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: S.sm, paddingVertical: S.xs },
   dot: { width: 8, height: 8, borderRadius: 4 }, dpillT: { color: '#fff', fontWeight: '700', fontSize: 12 },
-});
+}));

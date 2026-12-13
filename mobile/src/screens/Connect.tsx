@@ -1,4 +1,5 @@
 import { useSwitch } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { shown } from '../lib/gone';
 import { isShortId, normSid } from '../lib/shortId';   // R138 search by VibeLoop ID
@@ -141,7 +142,7 @@ export function Search({ navigation, route }: any) {
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   groupAv: { width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   bub: { maxWidth: 270, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22 }, bubMe: { borderBottomRightRadius: 6 }, bubThem: { backgroundColor: C.surface, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: C.line },
   reactTag: { position: 'absolute', bottom: -10, backgroundColor: C.surface, borderRadius: 14, padding: 2, borderWidth: 1, borderColor: C.line },
@@ -151,4 +152,4 @@ const s = StyleSheet.create({
   input: { flex: 1, height: 40, fontSize: 15, fontWeight: '600', color: C.ink }, send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.violet, paddingHorizontal: 16 },
   liveHero: { borderRadius: 28, padding: 20, marginBottom: 6 }, liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' },
-});
+}));

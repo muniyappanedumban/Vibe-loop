@@ -1,6 +1,7 @@
 // Renders canvas text/emoji stickers (backend layers.Sticker: kind, value, x, y 0..1, scale, rot, color, photo, and since filters part 2
 // anim, align, outline, art, place) on a post's first photo or a Blink. Meme top/bottom text (Memeforge) uses this too.
 import React, { useEffect, useRef, useState } from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { Animated, Easing, View, Text, StyleSheet } from 'react-native';
 import { useLooksOn } from '../lib/config';
 import { useStillFor } from '../lib/motion';
@@ -78,4 +79,4 @@ export function CanvasText({ stickers, photo = 0, base = 26, play = true }: { st
     </View>
   );
 }
-const st = StyleSheet.create({ t: { fontWeight: '900', textAlign: 'center', paddingHorizontal: 12, textShadowColor: '#000', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 6, letterSpacing: 0.5 }, o: { textShadowRadius: 1, textShadowOffset: { width: 1.5, height: 1.5 }, letterSpacing: 1 } });
+const st = liveSheet(() => StyleSheet.create({ t: { fontWeight: '900', textAlign: 'center', paddingHorizontal: 12, textShadowColor: '#000', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 6, letterSpacing: 0.5 }, o: { textShadowRadius: 1, textShadowOffset: { width: 1.5, height: 1.5 }, letterSpacing: 1 } }));
