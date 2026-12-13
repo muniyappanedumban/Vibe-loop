@@ -30,7 +30,7 @@ def test_stale_job_alert_and_webhook(client, admin, monkeypatch):
     db = SessionLocal()
     out = AS.evaluate_and_send(db, post=lambda url, json, timeout: sent.append((url, json)))
     assert any(b["key"] == "jobs_stale" and b["status"] == "firing" and "t_dead" in b["detail"] for b in out)
-    assert AS.evaluate_and_send(db, post=lambda *a, **k: sent.append(1)) == []  # no change → nothing re-sent
+    again = AS.evaluate_and_send(db, post=lambda *a, **k: sent.append(1)); assert again == []  # no change → nothing re-sent
     jobs._beats.pop("t_dead")
     res = AS.evaluate_and_send(db, post=lambda url, json, timeout: sent.append(json))
     assert any(b["key"] == "jobs_stale" and b["status"] == "resolved" for b in res)
