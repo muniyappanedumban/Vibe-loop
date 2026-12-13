@@ -1,0 +1,25 @@
+// Owner's main switches for Glow and Hush (Admin > Main switches; cfg.modules): off = gone, and the other side keeps working.
+// Pure rules; components/SideGate.tsx, ModuleSwitch.tsx and Gate.tsx use them. A missing value = on (an old or not yet loaded config).
+export type Side = 'social' | 'chat';
+type Modules = Partial<Record<Side, boolean>> | undefined;
+export const sideOpen = (m: Modules, side: Side): boolean => m?.[side] !== false;
+export const otherSide = (s: Side): Side => (s === 'chat' ? 'social' : 'chat');
+/** Where a person lands who wants `want`: that side, else the other one, else nowhere (both off). */
+export const landOn = (m: Modules, want: Side): Side | null => (sideOpen(m, want) ? want : sideOpen(m, otherSide(want)) ? otherSide(want) : null);
+/** Pages that belong to one side only. Account, safety, privacy, money owed, downloads of one's own data and settings are never here:
+ *  they stay reachable whatever is off. */
+const GLOW = `Sparks NewPost PostDetail Scheduled EditPost Drafts BlinkChain WatchParty PublishPreview PostQr GlowExtras GlowMessages DailySpark Spotlight Comments SaveStack
+  Loops NewLoop LoopDetail JoinLoop LoopBattles LoopRules CreateHub Copilot StudioHub MemeMaker PosterMaker MakerLink LiveRoom Live CreatorHub CreatorInsights CreatorTools EchoChain
+  BlinkStickersEdit DropSeries MakeCamera GreenScreen SlowMagic PlaceBlinks FeedPrefs MyAlgorithm GlowBusiness CreatorProfile Saved MoodDrop LoveTrail Vault Editor Audio OneTap WorthIt WorthItCompare WorthItEdit FanReact ReleaseGate PostArchive BlinkArchive Highlights Duet
+  ThoughtChain JoinClips StudioFx StudioTools VideoTimeline DiscoveryReset TopicPage FestivalFlow FoodieStreets MostLists LookSearch DesiVibes Premieres PremiereView Recall CollabRequests BoostCreate`.split(/\s+/);
+const HUSH = `ChatRoom ChatMedia NewChat ShareToChat ChatSearch Starred ChatDecisions StatusCompose StatusView MoodSettings CreateTown TownRoom Channels Channel BubbleMojiGallery
+  HushCatchUp HushFriendsPage HushVibesPage HushExtras HushTab GroupInvites GroupInfo GroupThread JoinCode QrJoin Call GroupCall CallLog CallLinks CallLinkOpen SnapView HushBusiness BizInbox BizInboxChat BizChatTools BizBroadcasts BizShop CallPlanNew HoodEvents ChangeHandle RegionalHoods PublicGroups ChatTasks ChatApprovals ChatGamesList ChatGameRoom`.split(/\s+/);
+const SIDE: Record<string, Side> = { ...Object.fromEntries(GLOW.map(r => [r, 'social'])), ...Object.fromEntries(HUSH.map(r => [r, 'chat'])) };
+export const sideOfRoute = (route: string): Side | null => SIDE[route] ?? null;
+export const routeSideOpen = (m: Modules, route: string): boolean => { const s = sideOfRoute(route); return !s || sideOpen(m, s); };
+export const SIDE_ROUTES = Object.keys(SIDE);
+// Lists of rows and tiles ask sectionOn(route, features): the config store tells it here which side is closed, so a row never leads to a page that is off.
+let now: Modules;
+export const setSides = (m: Modules) => { now = m; };
+export const routeShown = (route: string): boolean => routeSideOpen(now, route);
+export const hushShown = (): boolean => sideOpen(now, 'chat');

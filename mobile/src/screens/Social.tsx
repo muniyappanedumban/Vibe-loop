@@ -121,6 +121,7 @@ import { BrandDropsRail } from './BrandDrops';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat'; import { hopChat } from '../chat/starRules'; import { vaultNow } from '../chat/vault'; import { shownChat } from '../lib/vaultRules'; import { hushIsOpen } from '../components/HushLock';
 import { online, useSession } from '../lib/api';
+import { hushShown } from '../lib/sides';
 import { switchModule, DSwitch, usePulse } from '../components/ModuleSwitch';
 import { OutboxBanner } from './OutboxScreen';
 import { EditedMedia } from '../components/EditedMedia';
@@ -175,7 +176,7 @@ function EarlyLocked({ p }: { p: Post }) {
 function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch, onHide }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean; onWatch?: (p: Post, index: number) => void; onHide?: (p: Post, reason: string | null) => void }) {
   const { hides } = useFocus(); const bare = hides('counts');   // Focus Viewing (OFF)
   const plainCard = useSimple() && !inDetail;   // simple mode: like, comment, share, save on the card; writing a comment is on its page
-  const simpleShare = useSimple();
+  const hushOn = useConfig(x => x.cfg.modules.chat !== false); const simpleShare = useSimple() && hushOn;   // Hush switched off: share goes out of the app
   const qrOn = useSwitch('postQr'); const copyOn = useSwitch('copyText');   // owner 12 Dec (d): share opens the post's QR + link page; long-press a caption to copy (both OFF)
   const moods = useMoods(); const moLike = useMotion('glow.like'); const moSave = useMotion('glow.save_post'); const moShare = useMotion('glow.share_sent');
   const moPoll = useMotion('glow.poll_vote'); const moHide = useMotion('glow.hide_post'); const moNi = useMotion('glow.not_interested'); const moMenu = useMotion('glow.post_menu'); const moUnlike = useMotion('glow.unlike'); const moTap = useMotion('glow.double_tap_photo');
@@ -211,7 +212,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const openAdvertise = () => apiCall<any>('GET', '/business/account').then(a => a?.status === 'verified' ? navigation.navigate('BusinessCampaignNew', { postId: p.id })
     : (flash(a ? 'Your business is still being verified — you can draft in Ads Manager' : 'Create a business account to advertise (we verify every advertiser)', 'err'), navigation.navigate('Business')))
     .catch(() => { flash('Create a business account to advertise (we verify every advertiser)', 'err'); navigation.navigate('Business'); });
-  const p2c = useFeature('post2chat') && online();
+  const p2c = useFeature('post2chat') && hushOn && online();
   const ctlOn = useConfig(x => controlsOn(x.cfg.features));
   const stageFeed = layoutFor(design()).feed === 'stage';
   const glassFeed = layoutFor(design()).feed === 'glass';   // R110 layouts: Aura = the photo floats inside the glass card, inset with rounded corners   // R110 layouts: Stage = one big photo with a veil (design off = today)
@@ -632,11 +633,11 @@ export function Motion({ navigation }: any) {
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</View>
             <View style={[s.rail, { bottom: 188 }, short && { gap: S.sm }]}>
               {[...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
-                { i: 'comment', n: bare ? '' : String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: bare ? '' : String(p.shares), on: () => { if (simple && online()) return navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, from: 'glow' }); st.share(p.id); shareOutside(p); }, l: 'Share' },
+                { i: 'comment', n: bare ? '' : String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: bare ? '' : String(p.shares), on: () => { if (simple && online() && hushShown()) return navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, from: 'glow' }); st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(simple && (p as any).mediaKind === 'video' ? [{ i: stopped === p.id ? 'play' : 'pause', n: '', on: () => flip(p), l: stopped === p.id ? $t("app.screens.Social.play", "Play") : $t("app.screens.Social.pause", "Pause") }] : []),
-                ...(!REEL_MIN && !simple && online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
-                ...(!REEL_MIN && !simple && online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
+                ...(!REEL_MIN && !simple && online() && hushShown() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
+                ...(!REEL_MIN && !simple && online() && hushShown() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
                   <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View></Ev>
                   {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b.n}</Text> : null}

@@ -84,6 +84,8 @@ import { IdCheck } from './src/screens/IdCheck';
 import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Personal';
 import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
+import { sideGate } from './src/components/SideGate';
+import { landOn } from './src/lib/sides';
 import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
@@ -260,7 +262,7 @@ function SocialTabs() {
       <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
-      {cfg.modules.chat && cfg.features.chatBubble !== false && !simple ? <ChatBubble /> : null}
+      {cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble /> : null}
     </View>
   );
 }
@@ -281,6 +283,7 @@ function ChatTabsOpen() {
   );
 }
 
+const GlowSide = sideGate('social', SocialTabs), HushSide = sideGate('chat', ChatTabs);   // the owner's Glow and Hush main switches
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
@@ -317,7 +320,7 @@ export default function App() {
   if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
   const q = qs(); const rawTarget = allowedWebTarget(q?.get('s'));   // anyone can send a web link: only listed screens, with checked params
   const target = rawTarget ? (allowedWebTab(tabAlias(rawTarget)) ?? rawTarget) : rawTarget;   // a config alias may only lead to another tab
-  const chatRoot = module === 'chat' && modules.chat !== false && mode === 'online';
+  const chatRoot = landOn(modules, module === 'chat' ? 'chat' : 'social') === 'chat' && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
   const initial = startScreen(target, mode, root);
   const onReady = () => {
@@ -348,8 +351,8 @@ export default function App() {
           <Stack.Screen name="SignIn" component={SignIn} />
           <Stack.Screen name="AccountRecovery" component={AccountRecovery} />
           {/* no fade between Glow and Hush: the old side went half see-through over a dark window, which looked like the app blinking (owner's phone, 14 Dec) */}
-          <Stack.Screen name="Main" component={SocialTabs} options={{ animation: 'none' }} />
-          <Stack.Screen name="ChatMain" component={ChatTabs} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
+          <Stack.Screen name="Main" component={GlowSide} options={{ animation: 'none' }} />
+          <Stack.Screen name="ChatMain" component={HushSide} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
       </NavigationContainer>

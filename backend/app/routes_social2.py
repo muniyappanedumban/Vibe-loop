@@ -96,6 +96,11 @@ def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Quer
     if kind == "unread": q = q.where(M.Notice.read == False)  # noqa: E712
     elif kind: q = q.where(M.Notice.kind == kind)
     if before is not None: q = q.where(or_(M.Notice.at < before, and_(M.Notice.at == before, M.Notice.id < beforeId)) if beforeId else M.Notice.at < before)
+    from .config_resolver import resolve
+    from .push import GLOW_ONLY, HUSH_NAMED
+    on = resolve(db, u)["modules"]      # a side the admin switched off: its notices are kept and come back with it; account, money and safety ones always show
+    if on.get("chat") is not True: q = q.where(M.Notice.kind.not_in(HUSH_NAMED - {"orbit", "mention"} | {"screenshot", "mood"}), or_(M.Notice.module != "chat", M.Notice.kind.not_in(GLOW_ONLY | {"mention"})))
+    if on.get("social") is not True: q = q.where(or_(M.Notice.module == "chat", M.Notice.kind.not_in(GLOW_ONLY | {"mention"})))
     rows = db.scalars(q.order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(limit + 1)).all()
     from .duress import visible_notices; rows = visible_notices(db, u.id, rows)
     return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None, "nextBeforeId": rows[limit - 1].id if len(rows) > limit else None}

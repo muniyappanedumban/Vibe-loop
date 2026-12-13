@@ -1,4 +1,5 @@
 import { skyHero, noGreen, onSpark, sparkOnHero } from '../theme/skylineTheme';
+import { hushShown } from '../lib/sides';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { Lx } from '../lib/lexicon';
@@ -110,7 +111,7 @@ export default function CreatorHub({ navigation }: any) {
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.lg }}>
-        {more.filter(m => on(m.route)).map(m => (
+        {more.filter(m => on(m.route) && (!m.route.startsWith('__') || hushShown())).map(m => (
           <Pressable key={m.label} onPress={() => (m.route === '__chat' ? switchModule(navigation, 'chat') : m.route === '__hoods' ? switchModule(navigation, 'chat', { screen: 'ChatMain' }) : navigation.navigate(m.route))} style={s.more} accessibilityRole="button" accessibilityLabel={m.label}>
             <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: 11, color: C.ink, marginTop: 4 }}><Lx s={m.label} /></Text>
           </Pressable>))}
