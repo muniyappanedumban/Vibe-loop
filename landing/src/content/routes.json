@@ -36,6 +36,12 @@
     "index": true
   },
   {
+    "path": "/features/travel",
+    "title": "Travel guide | VibeLoop",
+    "description": "Plan a trip inside VibeLoop: an area guide, real places, official links and day plans by distance, for places in India.",
+    "index": true
+  },
+  {
     "path": "/features/hoods",
     "title": "Hoods — communities | VibeLoop",
     "description": "Hoods are VibeLoop communities with topic rooms, a notice board, roles and house rules.",
@@ -146,7 +152,7 @@
   {
     "path": "/about",
     "title": "About VibeLoop",
-    "description": "VibeLoop is crafted in Dharmapuri, Tamil Nadu. Our mission, our story, founder Muniyappan Edumban and our other apps.",
+    "description": "VibeLoop is crafted in Dharmapuri, Tamil Nadu. Our mission, our story and our other apps.",
     "index": true
   },
   {

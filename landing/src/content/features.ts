@@ -68,6 +68,23 @@ export const FEATURES: Feature[] = [
     related: ['vibe-studio', 'glow', 'echo'],
   },
   {
+    slug: 'travel', name: 'Travel guide', icon: 'pin', tile: '#2bd9a8;--tile-ink:#0a0a0f',
+    tagline: 'Plan the trip where your people already are.',
+    summary: 'The Travel guide helps you plan a trip inside VibeLoop. Pick a place in India and see an area guide, real places, official links for tickets and permits, and a day plan ordered by distance. The Vibe Map, one in-app map of India, is coming soon.',
+    whoFor: 'Friends planning a weekend, families visiting a new town, and anyone who wants the practical facts before they set out.',
+    steps: ['Open Travel and choose a place in India.', 'Read the area guide and any current alerts for that area.', 'Browse real places and open a place card for details.', 'Build a day plan; stops are ordered by distance so you waste less time on the road.', 'Open a stop in your maps app for directions.'],
+    controls: ['You pick the place by hand; Travel never reads your phone\'s location', 'Distances are measured from the middle of the area you chose', 'Bookings happen on the official site, not inside VibeLoop'],
+    safety: 'Places come from open map data and official sources. VibeLoop does not make up prices, ratings or reviews, and it links to official sites for bookings.',
+    visuals: [],
+    related: ['hush', 'hoods', 'glow'],
+    faq: [
+      { q: 'Is the Travel guide available everywhere?', a: 'It is being switched on area by area in India. If you do not see Travel in the app yet, it has not reached your area.' },
+      { q: 'Can I book tickets inside VibeLoop?', a: 'No. VibeLoop shows the official link for tickets and permits, and you book on that site.' },
+      { q: 'Does Travel use my location?', a: 'No. Travel never reads your phone\'s location. You choose the area, and distances are measured from the middle of that area.' },
+      { q: 'What is the Vibe Map?', a: 'One in-app map of India for places and plans. It is not in the app yet; it is coming soon.' },
+    ],
+  },
+  {
     slug: 'hoods', name: 'Hoods', icon: 'hoods', tile: '#ffc23d;--tile-ink:#0a0a0f',
     tagline: 'Your crowd, with house rules.',
     summary: 'Hoods are communities. Each one has topic rooms, a notice board, house rules and roles, so people who share an interest — or a town — have a place to gather.',
