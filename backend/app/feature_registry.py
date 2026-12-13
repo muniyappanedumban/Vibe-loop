@@ -447,8 +447,8 @@ def parents(key: str) -> list[str]:
     bits = key.split("."); return [".".join(bits[:i]) for i in range(len(bits) - 1, 1, -1)]
 
 # Switches without a glow./hush. name that belong to one side alone: they go off with that side (what depends on them follows). A switch both
-# sides use (liveCamera, push, e2ee ...) is never listed. Calls start over the socket, so the path list in middleware.py can't stop them.
-SIDE_KEYS = {"chat": ("calls", "callLinks", "callPlans", "snaps", "towns", "statuses", "publicGroups", "channels"),
+# sides use (liveCamera, push, e2ee ...) is never listed. Calls start over the socket, so the path list in middleware.py can't stop them. Stories and Hoods are not here: their paths are closed there, and deleting one's own (and the public /status/public page) must stay open.
+SIDE_KEYS = {"chat": ("calls", "callLinks", "callPlans", "snaps", "publicGroups", "channels"),
              "social": ("publicSite.discover", "publicSite.embed", "glowMessages")}
 
 def module_of(key: str) -> str | None: return "social" if key.startswith("glow.") else "chat" if key.startswith("hush.") else None
