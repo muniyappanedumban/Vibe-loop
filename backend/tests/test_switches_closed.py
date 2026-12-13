@@ -50,7 +50,7 @@ def test_every_key_the_code_asks_is_registered():
 
 def test_nobody_reads_a_missing_switch_as_on():
     for p in glob.glob("app/**/*.py", recursive=True):
-        assert not re.search(r'(\["features"\]|\bfeats|\bf)\.get\([^()]+, True\)(?! is True$)', open(p).read()) or p == "app/feature_registry.py", p
+        src = open(p).read(); assert not re.search(r'(\["features"\]|\bfeats|\bf)\.get\([^()]+, True\)(?! is True$)', src) or p == "app/feature_registry.py", p
 
 def test_every_key_the_app_asks_is_registered():
     n, known = 0, FR._known()

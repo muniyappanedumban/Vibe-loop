@@ -12,8 +12,8 @@ def test_draft_sync_and_conflict(client, riya):
     items = client.get("/me/drafts", headers=riya).json()["items"]; assert items[0]["id"] == "dr_test1"
     other = login(client, "u1@demo.vibeloop.app")
     assert client.put("/me/drafts/dr_test1", headers=other, json={"body": {}}).status_code == 404
-    assert client.delete("/me/drafts/dr_test1", headers=other).status_code == 404
-    assert client.delete("/me/drafts/dr_test1", headers=riya).json()["ok"]
+    gone = client.delete("/me/drafts/dr_test1", headers=other); assert gone.status_code == 404
+    gone = client.delete("/me/drafts/dr_test1", headers=riya); assert gone.json()["ok"]
 
 def test_draft_limits_and_switch(client, riya, admin):
     assert client.put("/me/drafts/x", headers=riya, json={"body": {}}).status_code == 400            # bad id
@@ -47,7 +47,7 @@ def test_a_studio_project_is_saved_and_opened_again(client, riya, monkeypatch):
     assert put({"clips": [{"url": "/media/aaaaprojclip2.mp4"}]}, i="proj_2").status_code == 404 and put({"clips": [{"url": "file:///x.mp4"}]}, i="proj_2").status_code == 400
     assert put({"text": "x"}, k="post").status_code == 409                                    # a post never overwrites a project
     assert put(body, h=login(client, "u1@demo.vibeloop.app")).status_code == 404
-    assert client.delete("/me/drafts/proj_1", headers=riya).status_code == 200 and not client.get("/me/drafts?kind=studio", headers=riya).json()["items"]
+    gone = client.delete("/me/drafts/proj_1", headers=riya); assert gone.status_code == 200 and not client.get("/me/drafts?kind=studio", headers=riya).json()["items"]
 
 
 def test_a_draft_can_be_named_and_copied(client, riya, admin, monkeypatch):
