@@ -14,6 +14,14 @@ def on(client, admin):
     for k in K.KEYS: client.put("/admin/maker/switch", headers=admin, json={"key": k, "on": False})
     cache.clear()
 
+def put_rules(client, admin, design, story):
+    """Saves the rules; a price waits, and a second finance person approves it."""
+    from tests.test_makerchecker import finance_staff
+    r = client.put("/admin/maker", headers=admin, json={"design": design, "story": story})
+    if r.status_code != 202: return r
+    d = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=finance_staff(client), json={}); assert d.status_code == 200 and d.json()["status"] == "executed", d.text
+    return d
+
 RULE = {"freePerDay": 2, "paid": False, "slab": None, "ads": False, "plans": []}
 
 
@@ -43,7 +51,7 @@ def test_paid_shows_the_slab_price_and_charges_nothing(client, riya, admin, on, 
     bad = client.put("/admin/maker", headers=admin, json={"design": {**RULE, "paid": True}, "story": RULE})
     assert bad.status_code == 422                                                                      # paid needs a price
     assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "slab": {"type": "nope"}}, "story": RULE}).status_code == 422
-    assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "freePerDay": 1, "paid": True, "slab": slab}, "story": RULE}).status_code == 200
+    assert put_rules(client, admin, {**RULE, "freePerDay": 1, "paid": True, "slab": slab}, RULE).status_code == 200
     one = client.post("/maker/use", headers=riya, json={"tool": "design"}).json()
     assert one["buyReady"] is False and one["nextPaise"] == 0                                          # money is off: nothing is sold, no price is shown
     assert client.post("/maker/use", headers=riya, json={"tool": "design"}).status_code == 429
@@ -78,3 +86,17 @@ def test_link_switch_is_its_own(client, riya, admin, on):
     cache.clear()
     assert client.post("/maker/from-link", headers=riya, json={"url": "https://blog.example.com/p", "tool": "design"}).status_code == 403
     assert client.get("/maker", headers=riya).json()["design"]["on"] is True
+
+
+def test_a_price_waits_for_a_second_person(client, admin, riya):
+    from tests.test_makerchecker import finance_staff
+    slab = {"type": "per_unit", "unit": 500}; live = lambda: client.get("/admin/maker", headers=admin).json()["rules"]["design"]      # noqa: E731
+    ask = lambda **k: client.put("/admin/maker", headers=admin, json={"design": {**RULE, **k}, "story": RULE})      # noqa: E731
+    yes = lambda r, h: client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=h, json={})      # noqa: E731
+    assert ask(slab=slab).status_code == 200 and live()["paid"] is False      # a price nobody pays is only a note
+    r = ask(slab=slab, paid=True); assert r.status_code == 202 and "₹5" in r.json()["request"]["summary"] and live()["paid"] is False
+    two = finance_staff(client); assert yes(r, admin).status_code == 403 and yes(r, two).json()["status"] == "executed" and live()["paid"] is True
+    old = ask(slab={"type": "per_unit", "unit": 900}, paid=True); assert old.status_code == 202
+    assert ask(slab=slab, paid=True, freePerDay=3).status_code == 200      # the same price: one person
+    assert yes(old, two).json()["status"] == "failed" and live()["slab"]["unit"] == 500      # the rules moved on: ask again
+    assert ask().status_code == 200 and live()["paid"] is False      # stopping the sale never waits

@@ -83,6 +83,7 @@ def test_file_is_checked_then_saved_whole_once_and_undone(client, admin, riya, o
 
 def test_one_company_never_reaches_another(client, admin, riya, on):
     cid = open_company(client, admin, riya); b1 = brand(cid, "Nila Kitchen"); h2 = login(client, "u5@demo.vibeloop.app"); c2 = open_company(client, admin, h2, "Blue Door Stays"); b2 = brand(c2, "Blue Door")
+    assert client.get("/business/account", headers=riya).json()["needsBrand"] is True      # the campaign form asks for the brand first
     mk = lambda h, b, code="A": client.post("/ent/branches", json={"code": code, "name": "Shop one", "brandId": b}, headers=h)      # noqa: E731
     one = mk(riya, b1).json(); two = mk(h2, b2).json()
     assert mk(riya, b2, "B").status_code == 400                                                                    # somebody else's brand doesn't exist here

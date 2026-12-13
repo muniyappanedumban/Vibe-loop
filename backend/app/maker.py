@@ -155,6 +155,11 @@ def overview(db: Session) -> dict:
     f = resolve(db, None)["features"]
     return {"switches": {k: f.get(k) is True for k in KEYS}, "rules": rules(db), "plans": list(PLANS), "slabTypes": list(slabs.TYPES)}
 
+def _price_text(slab: dict) -> str:
+    """The price as the second person reads it: the first ones, each in rupees."""
+    one = {"paid": True, "slab": slab}; p = [price_of_next(one, n) for n in (0, 1, 9, 99)]
+    return "free" if not any(p) else ", ".join(f"no. {n} ₹{x / 100:g}" for n, x in zip((1, 2, 10, 100), p))
+
 class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "makerFromLink"]; on: bool
 
 @router.put("/admin/maker/switch")
@@ -168,12 +173,28 @@ def admin_get(a: M.User = Depends(WRITE), db: Session = Depends(get_db)): return
 
 @router.put("/admin/maker")
 def admin_put(b: RulesIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """A price people pay (turning "paid" on, or another price while it is on) waits for a second finance person, also while maker-checker is off."""
+    from . import makerchecker as MC
     v = b.model_dump()
     for t in TOOLS:
         if v[t]["slab"] is not None:
             try: slabs.validate(v[t]["slab"])
             except slabs.SlabError as e: raise HTTPException(422, f"{t}: {e}")
         if v[t]["paid"] and v[t]["slab"] is None: raise HTTPException(422, f"{t}: set a price before turning paid on")
+    was = rules(db); new = {t: _tool(v[t]) for t in TOOLS}
+    money = [t for t in TOOLS if new[t]["paid"] and (not was[t]["paid"] or was[t]["slab"] != new[t]["slab"])]
+    if money and (g := MC.gate(db, a, "policy", "maker.rules", {"rules": v, "seen": was}, 0, "; ".join(f"{t} maker, one more after {new[t]['freePerDay']} free: {_price_text(new[t]['slab'])}" for t in money), always=True)): return g
     db.merge(M.KV(ns="settings", key="maker", value=v))
     audit(db, a.handle, "maker.rules", ", ".join(f"{t}: {v[t]['freePerDay']} free a day, {'paid' if v[t]['paid'] else 'free only'}" for t in TOOLS)); db.commit()
     return overview(db)
+
+def _register():
+    from . import makerchecker as MC
+    def do(db, p, ap):
+        from .kvutil import kv_lock
+        from .price_book import may_approve_prices
+        may_approve_prices(db, ap); kv_lock(db, "settings", "maker", {})      # two approvals at once: one after the other
+        if rules(db) != p["seen"]: raise HTTPException(409, "These rules changed since the request. Ask again.")
+        return admin_put(RulesIn(**p["rules"]), ap, db)
+    MC.register("maker.rules")(do)
+_register()

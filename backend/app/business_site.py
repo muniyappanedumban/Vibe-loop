@@ -59,7 +59,7 @@ class PageIn(BaseModel): on: bool; about: str = Field(default="", max_length=600
 
 @router.get("/org/public-page")
 def get_page(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, _, role = my_org(db, u); _need(role); return mine(db, adv.id)
+    adv, _, role = my_org(db, u); _need(role); return {**mine(db, adv.id), "open": on(db)}
 
 @router.put("/org/public-page")
 def put_page(b: PageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -67,7 +67,7 @@ def put_page(b: PageIn, u: M.User = Depends(current_user), db: Session = Depends
     if b.on and not on(db): raise HTTPException(409, "Public business pages aren't open yet")
     if b.on and not db.execute(businesses(u.id).where(A.Advertiser.id == adv.id)).first(): raise HTTPException(404, "Company not found")      # verified
     if b.about.strip(): _clean(b.about)
-    kv_put(db, NS, adv.id, {"owner": adv.owner_id, "on": b.on, "about": b.about.strip()}); audit(db, u.handle, "org.public_page", f"{adv.id} {'on' if b.on else 'off'}"); db.commit(); return mine(db, adv.id)
+    kv_put(db, NS, adv.id, {"owner": adv.owner_id, "on": b.on, "about": b.about.strip()}); audit(db, u.handle, "org.public_page", f"{adv.id} {'on' if b.on else 'off'}"); db.commit(); return {**mine(db, adv.id), "open": on(db)}
 
 @S.router.get("/b/{oid}", response_class=HTMLResponse)
 def business(oid: str, req: Request, db: Session = Depends(get_db)):

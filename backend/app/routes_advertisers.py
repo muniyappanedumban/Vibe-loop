@@ -158,7 +158,12 @@ def advertiser_type(db: Session, a: A.Advertiser) -> str:
 def adv_json(a: A.Advertiser, db: Session) -> dict:
     return {"id": a.id, "advertiserType": advertiser_type(db, a), "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
             "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
-            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at, **_trust_fields(db, a)}
+            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at, "needsBrand": _needs_brand(db, a.id), **_trust_fields(db, a)}
+
+def _needs_brand(db: Session, aid: str) -> bool:
+    """A company's campaign must name a brand (enterprise_budgets.branded): the form asks for it at its first step."""
+    from .enterprise import EntCompany
+    return db.get(EntCompany, aid) is not None
 
 ADV_KINDS = ("individual", "business", "agency", "org", "political", "regulated")   # R132 (vibeloop3 web); advertiserType stays R26's derived normal/professional
 
