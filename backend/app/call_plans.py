@@ -52,17 +52,18 @@ class PlanIn(BaseModel):
 
 @router.post("/conv/{cid}/call-plans")
 def make(cid: str, b: PlanIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
-    from .routes_chat import announce, fade_at, get_conv, msg_json, publish_msg
-    from .routes_groups import closed
-    from .v2common import blocked_between
+    from . import group_tools
+    from .routes_chat import announce, check_can_send, fade_at, get_conv, msg_json, publish_msg
+    from .routes_trust import check_message
     _on(db, u); c = get_conv(db, cid, u); now = M.now_ms()
     if not wants(u): raise HTTPException(403, "Planned calls are off in your settings")
-    if c.group and closed(c): raise HTTPException(409, "This group is closed")
-    if not c.group and any(blocked_between(db, u.id, t) for t in c.members if t != u.id): raise HTTPException(403, "You can't plan a call in this chat")
+    title = " ".join(b.title.split()); said = "Planned a video call" if b.media == "video" else "Planned a voice call"
+    # the card is a chat message, so it passes every gate a chat message passes (routes_chat.send_into): the chat's own rules (closed, admins-only,
+    # slow mode, blocks, requests, links), the account's standing and the keyword filters on its words, and a group's mute, restriction and filter
+    check_can_send(db, c, u); check_message(db, u, c, f"{said} {title}".strip()); group_tools.check_send(db, c, u, title or said, False)
     if not now + MIN <= b.startsAt <= now + MOST_AHEAD: raise HTTPException(400, "Choose a time from one minute to 90 days from now")
     if len(_waiting(db, c.id, now)) >= MOST_PER_CHAT: raise HTTPException(409, f"This chat already has {MOST_PER_CHAT} planned calls")
-    title = " ".join(b.title.split())
-    m = M.ChatMsg(conv_id=c.id, sender=u.id, kind="text", text="Planned a video call" if b.media == "video" else "Planned a voice call", at=now, expires_at=fade_at(c, now, None, db, u),
+    m = M.ChatMsg(conv_id=c.id, sender=u.id, kind="text", text=said, at=now, expires_at=fade_at(c, now, None, db, u),
                   ref={"type": "callPlan", "media": b.media, "startsAt": b.startsAt, "title": title, "remindMin": b.remindMin, "status": "planned"})
     db.add(m); db.flush()
     for at, what in ((b.startsAt - b.remindMin * MIN, "remind"), (b.startsAt, "start")):
@@ -106,13 +107,15 @@ def run(db: Session, now: int | None = None, limit: int = 200) -> int:
     from .conv_members import is_member
     from .realtime import feature
     from .routes_chat import is_muted, my_state
-    from .v2common import chat_notice
+    from .v2common import blocked_between, chat_notice
     now = now or M.now_ms(); sent = 0
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key <= _key(now, "~")).order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all():
         at, mid = r.key.split(":", 1); m = db.get(M.ChatMsg, mid); what = (r.value or {}).get("what"); db.delete(r)
         if not m or m.deleted or (m.ref or {}).get("status") != "planned" or (m.expires_at and m.expires_at <= now) or now - int(at) > OPEN_FOR: continue
         c = db.get(M.Conv, m.conv_id); by = db.get(M.User, m.sender)
-        if not c or not by or feature(db, by, "callSchedule") is not True or feature(db, by, "calls") is False: continue
+        if not c or not by or by.suspended or not is_member(db, c, by): continue      # the planner left, was removed or suspended since: nobody is told
+        if feature(db, by, "callSchedule") is not True or feature(db, by, "calls") is False: continue
+        if not c.group and any(blocked_between(db, by.id, t) for t in c.members if t != by.id): continue      # a block made after the plan: the call can't happen, nobody is reminded
         if what == "end": continue                                   # only kept the plan on the chat's list while its Join was open
         if what == "start": db.add(M.KV(ns=NS, key=_key(m.ref["startsAt"] + OPEN_FOR, m.id), value={"conv": c.id, "what": "end"}))
         kind = "Video call" if m.ref["media"] == "video" else "Voice call"; name = m.ref.get("title") or (c.title if c.group else "")
@@ -120,6 +123,8 @@ def run(db: Session, now: int | None = None, limit: int = 200) -> int:
         for uid in c.members:
             t = db.get(M.User, uid)
             if not t or t.suspended or not wants(t) or not is_member(db, c, t) or is_muted(my_state(c, uid)): continue
+            if feature(db, t, "callSchedule") is not True or feature(db, t, "calls") is False: continue      # switched off for this person (admin's per-person OFF holds)
+            if uid != by.id and blocked_between(db, by.id, uid): continue                                 # a block made after the plan stops the reminders
             chat_notice(db, uid, "call", title, name, "ChatRoom", {"id": c.id, "callPlan": m.id}); sent += 1
     db.commit(); return sent
 

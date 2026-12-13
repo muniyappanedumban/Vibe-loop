@@ -63,3 +63,33 @@ def test_group_limit_own_switch_mute_and_a_deleted_plan(client, riya, on):
     assert client.delete(f"/messages/{ids[1]}", headers=riya).status_code in (200, 204)
     assert tick(at + MIN) == 0                                                                                      # a deleted plan reminds nobody
     assert tick(at + 200 * MIN) == 0 and client.get("/conv/cv_weekend/call-plans", headers=riya).json()["items"] == []      # late timers are dropped, old plans leave the list
+
+
+def test_the_card_passes_the_gates_of_a_chat_message(client, riya, on):
+    """vibeloop8's review: a planned call is a chat message, so admins-only groups, a limited account and blocks refuse it like any message."""
+    now = M.now_ms(); at = now + 30 * MIN; boss = u(client, "u4"); body = {"startsAt": at}
+    assert client.patch("/conv/cv_weekend/group", json={"onlyAdminsPost": True}, headers=boss).status_code == 200
+    assert client.post("/conv/cv_weekend/call-plans", json=body, headers=riya).status_code == 403 and client.post("/conv/cv_weekend/call-plans", json=body, headers=boss).status_code == 200
+    with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.settings = {**(x.settings or {}), "restrictedUntil": now + 10 * MIN}; db.commit()
+    assert client.post("/conv/cv_u1/call-plans", json=body, headers=riya).status_code == 403                      # a limited account
+    with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.settings = {k: v for k, v in x.settings.items() if k != "restrictedUntil"}; db.add(M.Edge(user_id="u1", kind="block", target="usr_riya")); db.commit()
+    assert client.post("/conv/cv_u1/call-plans", json=body, headers=riya).status_code in (403, 404)               # blocked
+
+
+def test_reminders_ask_again_at_their_time(client, riya, on, monkeypatch):
+    """Per-person OFF, a block made after the plan, and a planner who left or was suspended: nobody is told who should not be."""
+    from app import realtime
+    now = M.now_ms(); at = now + 30 * MIN; real = realtime.feature
+    one = client.post("/conv/cv_u1/call-plans", json={"startsAt": at, "remindMin": 0}, headers=riya); assert one.status_code == 200, one.text
+    grp = client.post("/conv/cv_weekend/call-plans", json={"startsAt": at + MIN, "remindMin": 0}, headers=riya); assert grp.status_code == 200, grp.text
+    with SessionLocal() as db: db.add(M.Edge(user_id="u1", kind="block", target="usr_riya")); db.commit()      # blocked after planning
+    assert tick(at) == 0 and notices("u1") == [] and notices("usr_riya") == []
+    monkeypatch.setattr(realtime, "feature", lambda db, who, flag, *a, **k: False if flag == "callSchedule" and getattr(who, "id", "") == "u6" else real(db, who, flag, *a, **k))
+    assert tick(at + MIN) == 2 and notices("u6") == [] and notices("u4") == ["Voice call starts now"] and notices("u1") == []      # u6: switched off by the admin; u1 blocked the planner
+    monkeypatch.setattr(realtime, "feature", real)
+    left = client.post("/conv/cv_weekend/call-plans", json={"startsAt": at + 2 * MIN, "remindMin": 0}, headers=riya).json(); gone = client.post("/conv/cv_weekend/call-plans", json={"startsAt": at + 3 * MIN, "remindMin": 0}, headers=u(client, "u4")).json()
+    with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.suspended = True; db.commit()
+    assert tick(at + 2 * MIN) == 0 and left["id"]                                                                # the planner was suspended
+    with SessionLocal() as db:
+        x = db.get(M.User, "usr_riya"); x.suspended = False; c = db.get(M.Conv, "cv_weekend"); c.members = [m for m in c.members if m != "u4"]; db.commit()
+    assert tick(at + 3 * MIN) == 0 and gone["id"] and notices("u6") == []                                        # the planner left the group
