@@ -3580,6 +3580,27 @@
     "place": "Hush",
     "screen": "Chats"
   },
+  "designMaker": {
+    "name": "Design maker",
+    "purpose": "Make a card, invitation or poster from a few words. The admin sets the free ones a day, paid or free, the price steps, ads and the plans with no daily limit",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "storyMaker": {
+    "name": "Story maker",
+    "purpose": "Make a story from text or a source. The admin sets the free ones a day, paid or free, the price steps, ads and the plans with no daily limit",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "makerFromLink": {
+    "name": "Make from a link",
+    "purpose": "Paste a link: the page's public words start a design or a story, with the source named. Pictures, video and music from the link are never taken",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
   "simpleMode": {
     "name": "Simple LoopVib",
     "purpose": "An easy app for everyone: Glow has Home, Search, +, Videos, Profile; Hush has Chats, Updates, Calls, Me; one Glow/Hush switch, no floating button. Nothing is removed: a person can turn More tools on",

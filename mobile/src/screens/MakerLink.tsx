@@ -1,0 +1,50 @@
+// Make from a link (Design maker + Story maker, owner 13 Dec 2026). Paste a link, the server reads the words the page shows the
+// public, and the person starts a design or a story about the same subject. Pictures, video and music from the link are not taken.
+import { t as $t } from '../lib/config';
+import React, { useEffect, useState } from 'react';
+import { View, Text } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from '../components/UI';
+import { call, online } from '../lib/api';
+import { MakerState, MakerTool, LinkRead, looksLikeLink, posterLines, storyText, leftLine, canMake } from '../lib/maker';
+
+export function MakerLink({ navigation, route }: any) {
+  const [st, setSt] = useState<MakerState | null>(null); const [tool, setTool] = useState<MakerTool>(route?.params?.tool === 'story' ? 'story' : 'design');
+  const [url, setUrl] = useState(''); const [read, setRead] = useState<LinkRead | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
+  const mine = st ? st[tool] : null;
+  const fetchLink = async () => {
+    setBusy(true); setRead(null);
+    try { setRead(await call<LinkRead>('POST', '/maker/from-link', { url: url.trim(), tool }, 15000)); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const make = async () => {
+    if (!read) return; setBusy(true);
+    try {
+      const now = await call<any>('POST', '/maker/use', { tool }); setSt(s => (s ? { ...s, [tool]: now } : s));
+      if (tool === 'design') navigation.navigate('PosterMaker', { lines: posterLines(read) });
+      else navigation.navigate('NewPost', { mode: 'story', text: storyText(read) });
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title={$t("app.screens.MakerLink.make_from_a_link", "Make from a link")} sub={$t("app.screens.MakerLink.sub", "Paste a link. We read its words and you make your own.")} />
+      <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.md }}>
+        {st?.design.on ? <Chip label={$t("app.screens.MakerLink.design", "Design")} active={tool === 'design'} onPress={() => setTool('design')} /> : null}
+        {st?.story.on ? <Chip label={$t("app.screens.MakerLink.story", "Story")} active={tool === 'story'} onPress={() => setTool('story')} /> : null}
+      </View>
+      <Field label={$t("app.screens.MakerLink.link", "Link")} value={url} onChangeText={setUrl} placeholder="https://" autoCapitalize="none" keyboardType="url" />
+      <Btn title={busy && !read ? $t("app.screens.MakerLink.reading", "Reading…") : $t("app.screens.MakerLink.read_link", "Read the link")} icon="link" disabled={busy || !online() || !looksLikeLink(url) || !mine?.on || !st?.fromLink} onPress={fetchLink} />
+      {mine?.on ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{leftLine(mine)}</Text> : null}
+      {read ? <Card style={{ marginTop: S.lg }}>
+        <Text style={T.h3}>{read.title ?? read.about}</Text>
+        {read.points.slice(0, 3).map(p => <Text key={p} style={[T.body, { color: C.inkSoft, marginTop: S.xs }]}>{p}</Text>)}
+        {read.credit ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{read.credit}</Text> : null}
+        <Btn style={{ marginTop: S.md }} title={tool === 'design' ? $t("app.screens.MakerLink.make_design", "Make a design") : $t("app.screens.MakerLink.make_story", "Make a story")} icon={tool === 'design' ? 'image' : 'spark'} disabled={busy || !mine || !canMake(mine)} onPress={make} />
+      </Card> : null}
+      <Card style={{ marginTop: S.lg }}>
+        <Row icon="shield" title={$t("app.screens.MakerLink.rule_title", "What we take from a link")} sub={$t("app.screens.MakerLink.rule", "Only the words the page shows everyone, and its name as the source. Pictures, video and music stay with their owner. Add your own photo or video.")} />
+      </Card>
+    </Screen>{toast}</View>
+  );
+}
