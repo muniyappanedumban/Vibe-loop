@@ -40,7 +40,7 @@ export function EmojiKeyboardAdmin() {
   };
   const q = find.trim().toLowerCase(); const hits = q ? [...ICON_NAMES.map((n, i) => [`i${i + 1}`, n, 'Icons'] as const), ...VIBEMOJI.map(m => [`v${m.id}`, m.name, m.category] as const)].filter(x => `${x[1]} ${x[2]}`.toLowerCase().includes(q)).slice(0, 32) : [];
   const addWord = async () => { const w = cleanWord(word); if (!w || !chosen.length) { setMsg('Type one word and choose at least one emoji or icon.'); return; } if (!(w in words) && Object.keys(words).length >= 300) { setMsg('Up to 300 words. Remove one first.'); return; } await save({ word: [w, chosen] }); setWord(''); setFind(''); setChosen([]); };
-  const pic = (k: string) => (k[0] === 'v' ? <span aria-hidden style={{ width: 28, height: 28, display: 'inline-block' }} dangerouslySetInnerHTML={{ __html: vibemojiSvg(Number(k.slice(1)), 'kw') }} /> : null);
+  const pic = (k: string) => (k[0] === 'v' ? <img aria-hidden alt="" width={28} height={28} src={`data:image/svg+xml,${encodeURIComponent(vibemojiSvg(Number(k.slice(1)), 'kw'))}`} /> : null);
   const flip = (p: string) => save({ packs: packs.includes(p) ? packs.filter(x => x !== p) : PACKS.map(q => q[0]).filter(q => q === p || packs.includes(q)) });
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}

@@ -97,8 +97,11 @@ def own_bytes(db: Session, fid: str) -> tuple[bytes, str] | None:
     return base64.b64decode(r.value["data"]), r.value["ext"]
 
 
+FONT_FILES = {k: os.path.join(DIR, "fonts", f"style-{k}.ttf") for k in FONTS}      # the paths are ours; what a person sends only picks one
+
+
 def font_path(key: str) -> str | None:
-    return os.path.join(DIR, "fonts", f"style-{key}.ttf") if key in FONTS else None
+    return FONT_FILES.get(key)
 
 
 @router.get("/text-styles")

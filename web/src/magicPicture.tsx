@@ -26,7 +26,7 @@ export function MagicPicture({ onSaved }: { onSaved?: () => void }) {
   const s = styles.data; const w = words[at]; const set = (p: Partial<Word>) => setWords(l => l.map((x, i) => (i === at ? { ...x, ...p } : x)));
 
   const next = (url: string) => { if (pic) setBefore(b => [...b, pic]); setPic({ url, view: mediaSrc(url) }); setBoxes([]); setAsk(null); };
-  const choose = (f?: File) => { if (f) a.run(async () => { setMsg(''); const u = await uploadMedia(f); if (u.kind !== 'image') throw new ApiError('Choose a photo', 400); setBefore([]); setBoxes([]); setOwn(false); setAsk(null); setPic({ url: u.url, view: URL.createObjectURL(f) }); }); };
+  const choose = (f?: File) => { if (f) a.run(async () => { setMsg(''); const u = await uploadMedia(f); if (u.kind !== 'image') throw new ApiError('Choose a photo', 400); setBefore([]); setBoxes([]); setOwn(false); setAsk(null); setPic({ url: u.url, view: mediaSrc(u.url) }); }); };
   /** The price is asked first whenever today's count is used up, and nothing is paid without the button. */
   const priced = (tool: string, n: number, go: (pay: number) => Promise<void>) => a.run(async () => { setMsg(''); setAsk(null);
     const p = await api<{ over: number; price: number | null }>(`/media/magic-edit/price?tool=${tool}&n=${n}&use=ads`);

@@ -148,3 +148,11 @@ def test_pictures_and_videos_are_handed_to_the_makers_with_the_persons_own_words
     assert ask(client, riya, "make a video of how to make a bomb").json()["kind"] == "refused"
     client.put("/admin/raji", headers=admin, json={"makers": False}); assert ask(client, riya, "make a poster for my shop").json()["kind"] != "make"
     assert raji == [] or all(p == "server" for p, _ in raji)
+
+
+def test_the_makers_words_lose_only_a_whole_joining_word():
+    from app import rji_zero as Z
+    words = lambda q: Z.make_answer({"makers": True}, q)["params"]["lines"]["title"]
+    assert words("make a poster for  my   shop") == "my shop" and words("design a banner offers today") == "offers today"
+    import time
+    t = time.monotonic(); Z.make_answer({"makers": True}, "make a poster" + " " * 20000 + "x"); assert time.monotonic() - t < 1
