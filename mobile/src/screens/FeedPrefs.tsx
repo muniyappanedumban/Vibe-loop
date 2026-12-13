@@ -9,6 +9,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, ToggleRow, Field, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { MyAlgorithmRow } from './MyAlgorithm';
 import { FeedDiscovery } from '../components/FeedDiscovery';
 
 type Pref = { id: number; kind: 'interested' | 'ni' | 'hide' | 'mute'; targetType: string; target: string; scope?: string; reason?: string; until?: number | null; user?: { name: string; handle: string } };
@@ -49,6 +50,7 @@ export function FeedPrefs({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.FeedPrefs.stream_preferences", "Stream preferences")} sub={$t("app.screens.FeedPrefs.what_you_see_in_glow_and_why", "What you see in Glow, and why")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !dial || !prefs ? <SkeletonCard media={false} /> : (<>
+        <MyAlgorithmRow navigation={navigation} />
         <Section title={$t("app.screens.FeedPrefs.stream_dial", "Stream dial")}><Card>
           {([['friends', 'People you follow'], ['hype', 'Trending and new creators']] as const).map(([k, label]) => (
             <View key={k} style={{ marginBottom: 10 }}>

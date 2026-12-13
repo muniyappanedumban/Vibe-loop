@@ -1572,6 +1572,7 @@ from . import dubbing; app.include_router(dubbing.router)  # R49/R125 dubbing wi
 from . import post_insights; app.include_router(post_insights.router)  # R53 time-based reach per Drop, growth, audience quality (OFF)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import promo_links; app.include_router(promo_links.router)  # EM-16-011 promotional short links /l/{code} (off by default)
+from . import my_algorithm; app.include_router(my_algorithm.router)  # Your algorithm: topics people want more or less of (features.myAlgorithm, OFF)
 from . import glow_discovery; app.include_router(glow_discovery.router)  # V2 F002 TimeBox + F015 Discovery Reset (vlq #349)
 from . import glow_asks; app.include_router(glow_asks.router)  # V2 F008 Community Questions + F012 Creator Requests (vlq #349)
 from . import glow_trails; app.include_router(glow_trails.router)  # V2 F003 LoopTrail + F011 Skill Journey (vlq #349)
