@@ -26,9 +26,9 @@ STARTER = [  # (slug, title, summary, body): plain text, no prices, nothing the 
     ("ent-people", "People and what they can see", "Roles, and limiting a person to some brands, branches or zones.",
      "The owner and admins see the whole company. Other people have a role: finance, brand manager, ads manager or viewer.\nThe owner or an admin can limit a person to chosen brands, branches or zones. That person then sees and changes only those.\nInvite people the same way as in any business account. A person who is limited to part of the company uses the company panel only."),
     ("ent-limits", "Limits and spending", "Why a new company cannot spend yet.",
-     "Every company has limits on the number of brands, branches and people.\nA new company starts with a monthly spending limit of ₹0, so nothing can be spent. LoopVib finance staff set the spending limit with you.\nSpends above a set amount need a second person in your company to approve them. The person who asked can never be the one who approves.\nPayments run in test mode until LoopVib turns live payments on."),
+     "Every company has limits on the number of brands, branches and people.\nA new company starts with a monthly spending limit of ₹0, so nothing can be spent. LoopVib finance staff set the spending limit with you.\nPayments run in test mode until LoopVib turns live payments on."),
     ("ent-frozen", "If your company is frozen or closed", "What it means and who to ask.",
-     "LoopVib staff can freeze a company, for example while a question about the account is checked. A frozen company can be read but not changed, and it does not spend.\nA closed company no longer has a panel.\nIf your company is frozen, contact LoopVib support from Help. Staff record a reason for every freeze, resume and close."),
+     "LoopVib staff can freeze a company, for example while a question about the account is checked. While a company is frozen its panel does not open: the pages say the company is frozen, and nothing is spent.\nA closed company no longer has a panel.\nIf your company is frozen, contact LoopVib support from Help. Staff record a reason for every freeze, resume and close."),
 ]
 
 
