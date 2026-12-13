@@ -134,7 +134,7 @@ def me(x: Ctx = Depends(company())):
     f = {p: on(x.db, x.u, p) and bool(x.co.features.get(c)) for p, c in PARTS.items()}
     s = x.scope; live = x.co.status == "on"
     return {"company": co_json(x), "role": x.role, "scope": sj(s) if s else None, "can": sorted(x.can),
-            "features": f, "hush": bool(x.co.features.get("hush")), "glow": bool(x.co.features.get("glow")), "map": map_tiles(x.db) if f["entBranchMap"] else None, "sections": [k for k, p, n in SECTIONS if live and (not p or f[p]) and allowed(x, n)]}
+            "features": f, "hush": bool(x.co.features.get("hush")), "glow": bool(x.co.features.get("glow")), "map": map_tiles(x.db) if f["entBranchMap"] else None, "sections": [k for k, p, n in SECTIONS if live and (not p or f[p]) and allowed(x, n)] + (["help"] if live and on(x.db, x.u, "entHelp") else [])}      # help: everyone in the company, while entHelp is on (pages: enterprise_help.py)
 
 @router.get("/ent/dashboard")
 def dashboard(x: Ctx = Depends(company(need="reports.read"))):

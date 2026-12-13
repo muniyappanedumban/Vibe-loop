@@ -279,3 +279,7 @@ button.card{font:inherit;color:inherit;cursor:pointer;display:flex;flex-directio
 @media (max-width:760px){.ent-tabs a,.check-line{min-height:44px}.ent-ask .btn,.card .btn--sm{min-height:44px}}
 .ent-open{padding-left:0}[data-mscreen=Company] .pill{white-space:nowrap}[data-mscreen=Company] .table-wrap{margin-top:12px}
 @media (max-width:760px){[data-mscreen=Company] .table-wrap .table{min-width:600px}[data-mscreen=Company] .stats{grid-template-columns:1fr 1fr}}
+/* Enterprise help area (entHelp.tsx): a list of pages, then one page with numbered steps and a picture of the real panel page. */
+.ent-help__list{list-style:none;padding:0;margin:0;display:grid;gap:10px}.ent-help__item{display:grid;gap:4px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:44px}
+.ent-help__item:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.ent-help__steps{padding-left:1.4em;display:grid;gap:6px}
+.ent-help__shot{margin:16px 0 0}.ent-help__shot img{display:block;max-width:100%;height:auto;border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:12px}

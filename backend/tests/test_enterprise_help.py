@@ -42,6 +42,7 @@ def test_starter_adds_once_and_readers_need_the_switch(client, cfg):
     cfg(entHelp=True)
     got = client.get("/ent/help", headers=riya).json()["items"]
     assert {a["slug"] for a in got} == {s[0] for s in STARTER} and next(a for a in got if a["slug"] == "ent-request")["title"] == "Edited by staff"
+    assert [a["slug"] for a in got] == [s[0] for s in STARTER]                                # the order the starter wrote them in
     assert "ent-request" in {a["slug"] for a in client.get("/support/help").json()["items"]}
     with SessionLocal() as db: db.get(M.Page, "ent-frozen").published = False; db.commit()    # staff turn one page off
     assert "ent-frozen" not in {a["slug"] for a in client.get("/ent/help", headers=riya).json()["items"]}
