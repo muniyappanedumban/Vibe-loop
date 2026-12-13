@@ -633,3 +633,35 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .reviewbox { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface); } .reviewbox table { margin-top: 8px; } .reviewbox td { padding: 8px 10px; overflow-wrap: anywhere; }
 /* owner: no green anywhere; a good total uses the Skyline blue */
 .kpi.good::before { background: #1F56D6; }
+.tourbox { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: min(360px, calc(100vw - 40px)); background: var(--surface, #fff); border: 1px solid var(--line, #E4E2EC); border-radius: 16px; padding: 14px 16px; box-shadow: 0 12px 40px rgba(20, 16, 60, .18); display: grid; gap: 6px; }
+.tourbox p { margin: 0; } .tourbox .row { justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* ===== Skyline look (Skyline check, 13 Dec). On only while the server's Skyline switch is on (main.tsx sets data-skyline).
+   Glow light tokens of mobile/src/theme/skyline.ts: sky-blue canvas, blue-to-violet accent, card radius 16, no pink and no green. ===== */
+:root[data-skyline] {
+  --bg: #EAF2FF; --surface: #FFFFFF; --ink: #0E1C44; --inkSoft: #46557F; --muted: #46557F; --line: #CBDAF6;
+  --accent: #2F6BFF; --accentSoft: #DCE8FF; --accentInk: #1F4FD6; --vivid: #7C5CFF; --money: #1F56D6; --moneySoft: #E3ECFF; --danger: #C80013;
+  --violet: var(--accent); --pink: var(--vivid); --lime: var(--vivid); --mint: #1F56D6; --prism: linear-gradient(135deg, #2F6BFF, #7C5CFF);
+  --r1: 11px; --r2: 16px; --r3: 22px;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+:root[data-skyline] h1, :root[data-skyline] h2, :root[data-skyline] h3 { font-family: Manrope, "Plus Jakarta Sans", -apple-system, system-ui, sans-serif; font-weight: 800; }
+:root[data-skyline] .top { background: rgba(234,242,255,.92); }
+:root[data-skyline] .card { box-shadow: 0 6px 18px rgba(20,40,110,.08); }
+:root[data-skyline] .btn.prism { box-shadow: 0 6px 16px -8px rgba(47,107,255,.6); }
+:root[data-skyline] .tabs { background: #DCE8FF; }
+:root[data-skyline] tbody tr:hover { background: #F3F7FF; }
+:root[data-skyline] select:focus, :root[data-skyline] input:focus, :root[data-skyline] textarea:focus { box-shadow: 0 0 0 3px rgba(47,107,255,.18); }
+:root[data-skyline] a:focus-visible, :root[data-skyline] button:focus-visible, :root[data-skyline] [role="button"]:focus-visible, :root[data-skyline] [tabindex]:focus-visible, :root[data-skyline] summary:focus-visible { outline-color: #2F6BFF; }
+:root[data-skyline] .search:focus-within, :root[data-skyline] .bigsearch:focus-within { outline-color: #2F6BFF; }
+:root[data-skyline] .muted, :root[data-skyline] .small.muted, :root[data-skyline] .me small, :root[data-skyline] .navh { color: #46557F; }
+:root[data-skyline] .hero::before { background: radial-gradient(circle, rgba(124,92,255,.35), transparent 65%); }
+:root[data-skyline] .bp-hero { background: radial-gradient(circle at 90% -20%, rgba(124,92,255,.35), transparent 55%); }
+:root[data-skyline] .phone-scr { background: radial-gradient(circle at 80% 0%, rgba(124,92,255,.35), transparent 60%), #0C1638; }
+:root[data-skyline] .mcell.on { background: #EEF3FF; box-shadow: 0 0 0 3px rgba(47,107,255,.15); }
+:root[data-skyline] code { background: #E3ECFF; color: #1F4FD6; }
+:root[data-skyline] .login-art::after { background: var(--prism); }
+/* Second look (vibeloop9, 13 Dec) */
+.vbars small { white-space: nowrap; min-height: 1.4em; }
+:root[data-skyline] .login-art { background: #0C1638; } :root[data-skyline] .login-art .eyebrow { color: #AEBDE8; } :root[data-skyline] .login-art .brand small { color: #AEBDE8; } :root[data-skyline] .login-art p { color: #AEBDE8; }
+:root[data-skyline] .btn:not(.ghost):not(.ghostd):not(.danger):not(.prism) { background: var(--prism); border-color: transparent; color: #fff; }

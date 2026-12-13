@@ -1,4 +1,4 @@
-// Gatecode join (HGV2-10): scan a VibeLoop QR (camera on Android/iOS) or paste the link, see what it opens first
+// Gatecode join (HGV2-10): scan a LoopVib QR (camera on Android/iOS) or paste the link, see what it opens first
 // (GET /qr/scan/{tok}), then join or ask to join (POST /qr/scan/{tok}). Works for Hoods and Hush groups (#252, #158).
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -13,7 +13,7 @@ import { scanKind } from '../../lib/scanKind';
 import { openIncoming } from '../../lib/links';
 import { useSwitch } from '../../lib/config';
 
-const tokenOf = (s: string) => { const m = s.trim().match(/(?:vibeloop:\/\/qr\/|\/qr\/)?([A-Za-z0-9_-]{10,64})$/); return m ? m[1] : null; };
+const tokenOf = (s: string) => { const m = s.trim().match(/(?:(?:loopvib|vibeloop):\/\/qr\/|\/qr\/)?([A-Za-z0-9_-]{10,64})$/); return m ? m[1] : null; };
 type Preview = { kind: 'join' | 'request'; target: { kind: 'town' | 'group'; id: string; name: string; rules?: boolean; members?: number; purpose?: string }; alreadyMember: boolean; expiresAt: number };
 
 export function QrJoin({ navigation, route }: any) {

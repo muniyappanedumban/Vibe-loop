@@ -117,6 +117,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         if mode == "trending": f["relationship"] = f["interaction"] = f["category"] = 0.0
         feats[p.id] = f
         scored.append((RK.score(f, cfg, ctx), p))
+    if mode in ("foryou", "trending"):
+        from . import pulse_score; scored = pulse_score.apply(db, u, scored, eng, comp, t0)      # 41 decisions #36: staged reach by Pulse Score (features.pulseScore, OFF: unchanged)
     boosts = {}
     if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
@@ -207,7 +209,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if p.author_id != u.id and p.audience == "public":
         b = SB.live(db, "post", [p.id]).get(p.id)
         if b and SB.delivering(db) and SB.viewer_ok(db, u, b.author_id, ctx):  # not disclosed while boosts aren't being applied (off / kill switch)
-            boost = {"boosted": True, "kind": b.kind, "text": "The creator boosted this post (paid)" if b.kind == "paid" else "VibeLoop gave this post a boost",
+            boost = {"boosted": True, "kind": b.kind, "text": "The creator boosted this post (paid)" if b.kind == "paid" else "LoopVib gave this post a boost",
                      "note": f"A boost can raise a post's ranking by at most {SB.settings(db)['maxMultiplier']:g}×. It never shows posts to people who couldn't see them otherwise."}
             details.insert(0, {"code": "boost", "text": boost["text"]})
     if not details: details = [{"code": "popular", "text": "It's popular in Glow right now"}]

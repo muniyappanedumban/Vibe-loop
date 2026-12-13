@@ -1,4 +1,5 @@
 import { DesignTabBar, barFor } from './DesignTabBar';
+import { liveSheet } from '../theme/liveSheet';
 import { SkylineTabBar } from './SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import { MarkOr } from '../components/Mark';
@@ -68,7 +69,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 },
   dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: 11, fontWeight: '700', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
   dockOrb: { width: 50, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
@@ -82,4 +83,4 @@ const s = StyleSheet.create({
   lblC: { fontSize: 12, maxWidth: 56 }, orbWrapC: { marginTop: -22 }, orbC: { width: 56, height: 56, borderRadius: 28, borderWidth: 4 },
   orbWrap: { marginTop: -26 },
   orb: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: C.bg },
-});
+}));

@@ -119,7 +119,7 @@ def put_product(pid: str, b: ProductIn, u: M.User = Depends(write_limit("post"))
     url, host = clean_url(b.url) if b.url and b.url.strip() else (None, None); code = clean_code(b.code) if b.code and b.code.strip() else None
     db.get(M.User, u.id, with_for_update=True, populate_existing=True)      # the person's row first, as an erasure takes it
     r = kv_lock(db, NS, pid, {}); old = r.value if isinstance(r.value, dict) else {}
-    if old.get("off"): raise HTTPException(403, "The product on this post was taken away by VibeLoop")
+    if old.get("off"): raise HTTPException(403, "The product on this post was taken away by LoopVib")
     mark = mark_of(name, url, code)
     r.value = {"owner": u.id, "name": name, "url": url, "host": host, "code": code, "facts": [f.model_dump() for f in b.facts], "mark": mark, "at": M.now_ms()}
     audit(db, u.handle, "worthit.put", f"{pid} {'changed' if old.get('mark') not in (None, mark) else 'same' if old else 'new'}"); db.commit(); return out(r.value)

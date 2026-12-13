@@ -1,6 +1,6 @@
 import { OffNote } from '../components/OffNote';
 // Spark Boost (#97): pay to show your own public Drop or Blink to more people, always disclosed as "Boosted".
-// Paid from your VibeLoop Business ad wallet; adults only; capped by the admin settings. My Boosts shows paid reach and
+// Paid from your LoopVib Business ad wallet; adults only; capped by the admin settings. My Boosts shows paid reach and
 // organic reach separately so nobody confuses the two.
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
@@ -98,7 +98,7 @@ export function BoostDetail({ route }: any) {
         <StatStrip items={[{ label: 'Boosted views', value: boostViews(b.paid?.impressions) }, { label: 'People reached', value: boostCount(b.paid?.reach) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
         <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Boost.organic_would_have_seen_it_anyway", "ORGANIC (WOULD HAVE SEEN IT ANYWAY)")}</Text>
         <StatStrip items={[{ label: 'People reached', value: boostCount(b.organic?.reach) }, { label: 'Extra reach', value: `${b.multiplier}×` }]} />
-        {b.reason ? <Card style={{ marginTop: S.md }}><Row icon="gift" title={$t("app.screens.Boost.awarded_by_vibeloop", "Awarded by VibeLoop")} sub={b.reason} /></Card> : null}
+        {b.reason ? <Card style={{ marginTop: S.md }}><Row icon="gift" title={$t("app.screens.Boost.awarded_by_vibeloop", "Awarded by LoopVib")} sub={b.reason} /></Card> : null}
         {b.status === 'active' && b.kind === 'paid' ? <Btn kind="ghost" title={$t("app.screens.Boost.stop_boost", "Stop boost")} icon="close" style={{ marginTop: S.lg }} onPress={stop} /> : null}
         <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Boost.unspent_budget_stays_in_your_ad_wallet", "Unspent budget stays in your ad wallet.")}</Text>
       </>)}

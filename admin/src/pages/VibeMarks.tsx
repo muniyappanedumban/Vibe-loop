@@ -1,4 +1,4 @@
-/* R166 VibeMarks (Design System -> VibeMarks): one library of VibeLoop's own marks, VL_* ids. Each mark shows our built-in icon
+/* R166 VibeMarks (Design System -> VibeMarks): one library of LoopVib's own marks, VL_* ids. Each mark shows our built-in icon
    until staff publish art for it. Draft -> a SECOND staff member publishes -> live; older versions roll back; "Art off" goes back to
    the built-in icon. The app uses published art only while features.vibeMarks is on (Switches page). A mark never turns a feature off.
    API: /admin/vibemarks, PUT /admin/vibemarks/{id}, POST .../publish, .../rollback {version}, .../off. Images are uploaded first via /uploads. */

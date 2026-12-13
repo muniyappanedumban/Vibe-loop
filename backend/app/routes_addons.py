@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 1 — each one switchable in User App Settings (addons.glow.* / addons.hush.*).
+"""LoopVib add-ons, batch 1 — each one switchable in User App Settings (addons.glow.* / addons.hush.*).
 
 Glow
   Daily Spark   one question per day; everyone answers once; cheer answers you like. Staff set questions (else a pool rotates).

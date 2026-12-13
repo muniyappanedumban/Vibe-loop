@@ -9,7 +9,7 @@ import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
 import { OutreachLeads } from './outreachLeads';
-import { LeadChatBtn } from './leadChat';
+import { LeadChatBtn, FormGroups } from './leadChat';
 import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
@@ -172,6 +172,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
       {err?.id === l.id ? <Text style={T.small} accessibilityLiveRegion="polite">{err.text}</Text> : null}
       <LeadChatBtn lid={l.id} />
     </Card>)}
+    <FormGroups />
   </Screen>;
 }
 
@@ -259,7 +260,7 @@ function BillingView({ onBack }: { onBack: () => void }) {
   </Screen>;
 }
 
-/** Row 27: the ads shown on VibeLoop in the last 90 days, with ranges, not exact figures (the server's own note). */
+/** Row 27: the ads shown on LoopVib in the last 90 days, with ranges, not exact figures (the server's own note). */
 export function AdLibraryView({ onBack }: { onBack: () => void }) {
   const [find, setFind] = useState(''); const [got, setGot] = useState<{ ads: LibraryAd[]; next: string | null; note?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
   const go = useCallback((before: string | null) => { setErr(null); loadAdLibrary(find.trim(), before).then(r => setGot(x => before && x ? { ...r, ads: [...x.ads, ...r.ads] } : r))

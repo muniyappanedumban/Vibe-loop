@@ -2,6 +2,7 @@
 // in-app scanner (Scan to join, which reads post links while postQr is ON) opens the post inside the app; saving or downloading it
 // then follows the post's own rules (SaveMedia: features.mediaDownloads, the owner's download setting and watermark). features.postQr (OFF).
 import React from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
@@ -16,7 +17,7 @@ export function PostQr({ navigation, route }: any) {
   const { show, toast } = useToast(); const url = id ? postLink(id) : '';
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t('app.screens.PostQr.title', 'Share this post')} sub={$t('app.screens.PostQr.sub', 'Scan the code in VibeLoop to open it')} />
+      <Header title={$t('app.screens.PostQr.title', 'Share this post')} sub={$t('app.screens.PostQr.sub', 'Scan the code in LoopVib to open it')} />
       {url ? <View style={s.qr} accessible accessibilityLabel={$t('app.screens.PostQr.qr', 'QR code of the post link')}><QRCode value={url} size={200} color="#0E1838" backgroundColor="#FFFFFF" /></View> : null}
       <Text selectable style={[T.small, s.link]} numberOfLines={2}>{url}</Text>
       <Btn title={$t('app.screens.PostQr.copy', 'Copy link')} icon="link" onPress={() => Clipboard.setStringAsync(url).then(() => show($t('app.screens.PostQr.copied', 'Link copied')))} />
@@ -28,7 +29,7 @@ export function PostQr({ navigation, route }: any) {
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   qr: { alignSelf: 'center', padding: 16, backgroundColor: '#FFFFFF', borderRadius: 20, marginVertical: S.lg },
   link: { textAlign: 'center', marginBottom: S.md },
-});
+}));

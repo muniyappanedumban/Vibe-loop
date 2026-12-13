@@ -29,7 +29,7 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
 
 export function TravelPlace({ navigation, route }: any) {
   // a place from Glow search (params.side 'glow') opens on the Glow side
-  const q = route?.params ?? {}; const side: Side = q.post || q.side === 'glow' ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side);
+  const q = route?.params ?? {}; const side: Side = q.post || q.side === 'glow' ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side); const cityOn = useTravelOn('travelMap', side);
   const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast();
   const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? 'Could not load this place')); };
   useEffect(load, [q.post, q.name]);
@@ -40,6 +40,7 @@ export function TravelPlace({ navigation, route }: any) {
     <LoadState loading={!v && !err} err={err} onRetry={load} />
     {v ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
+        {here && cityOn ? <Chip icon="layers" label={$t("app.screens.CityMap.title", "City view")} onPress={() => navigation.navigate('CityMap', { side, lat: here.lat, lng: here.lng })} /> : null}
         {here ? <Chip icon="compass" label={$t("app.screens.Travel.open_map", "Open map")} onPress={() => Linking.openURL(mapLink(here.lat, here.lng))} /> : null}
         {v.street && here ? <Chip icon="eye" label={$t("app.screens.Travel.street_view", "Street view")} onPress={() => Linking.openURL(streetLink(here.lat, here.lng))} /> : null}
         {guide && pl?.area ? <Chip icon="search" label={`More in ${pl.area}`} onPress={() => navigation.navigate('TravelGuide', { area: pl.area, side })} /> : null}

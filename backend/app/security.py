@@ -16,7 +16,7 @@ def verify_password(pw: str, h: str) -> bool:
 NO_PASSWORD = "pbkdf2$" + base64.b64encode(bytes(16)).decode() + "$" + base64.b64encode(bytes(32)).decode()      # nothing matches it: checked where there is no password, so the answer takes as long
 from .seed_password import RETIRED      # passwords that stood in the repository (hashes): nobody may choose one
 def retired(pw: str) -> bool: return hashlib.sha256(pw.encode()).hexdigest() in RETIRED
-RETIRED_SIGN_IN = "This password was published, so it no longer works for any account. Sign in with a code instead. No code arrives? Ask the VibeLoop team for a new password; the team sets its own on the server (app.set_password)."
+RETIRED_SIGN_IN = "This password was published, so it no longer works for any account. Sign in with a code instead. No code arrives? Ask the LoopVib team for a new password; the team sets its own on the server (app.set_password)."
 def password_ok(pw: str) -> str | None:
     if retired(pw): return "This password was published. Choose another one"
     if len(pw) < 8: return "Password must be at least 8 characters"
@@ -55,16 +55,26 @@ def current_user_any(authorization: str = Header(default=""), db: Session = Depe
     """Like current_user but lets a suspended account through — only for appeals, account standing, export and deletion."""
     return _auth(authorization, db, allow_suspended=True)
 
+from .reqcache import get_user, memo as _memo
+
+def _ses(db: Session, sid: str):
+    """(user_id, revoked_at, last_seen) of an auth session; read once per request (reqcache)."""
+    m = _memo(); k = ("ses", sid)
+    if m is not None and k in m: return m[k]
+    s = db.get(M.AuthSession, sid); v = (s.user_id, s.revoked_at, s.last_seen) if s else None
+    if m is not None: m[k] = v
+    return v
+
 def signed_in(db: Session, authorization: str) -> M.User | None:
     """For routes that also answer people who aren't signed in: the person, by the same rules as _auth, or None. Writes nothing."""
     if not authorization.startswith("Bearer "): return None
     try: data = decode_access(authorization[7:])
     except jwt.PyJWTError: return None
-    u = db.get(M.User, str(data.get("sub") or ""))
+    u = get_user(db, str(data.get("sub") or ""))
     if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0) or (u.settings or {}).get("deletedAt"): return None
     if sid := data.get("sid"):
-        ses = db.get(M.AuthSession, str(sid))
-        if not ses or ses.user_id != u.id or ses.revoked_at: return None
+        ses = _ses(db, str(sid))
+        if not ses or ses[0] != u.id or ses[1]: return None
     db.info["vl_sid"] = str(data.get("sid") or "") or None   # decoy PIN: every way of signing a request in tells which session it is
     return u
 
@@ -74,7 +84,7 @@ def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
     if not authorization.startswith("Bearer "): raise HTTPException(401, "Sign in required")
     try: data = decode_access(authorization[7:])
     except jwt.PyJWTError: raise HTTPException(401, "Session expired — sign in again")
-    u = db.get(M.User, str(data["sub"]))
+    u = get_user(db, str(data["sub"]))
     if not u: raise HTTPException(401, "Unknown user")
     if data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Session ended — sign in again")
     if (u.settings or {}).get("deletedAt"): raise HTTPException(401, "Account deleted")
@@ -84,10 +94,10 @@ def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
         if marked(db, u.id): raise HTTPException(403, NO)      # a review account that was made staff by hand reads nothing as staff either
     db.info["vl_sid"] = str(data.get("sid") or "") or None   # which session asks (decoy PIN, ONE LIST 192); on the request's session, shared with the route
     if sid := data.get("sid"):
-        ses = db.get(M.AuthSession, str(sid))
-        if not ses or ses.user_id != u.id or ses.revoked_at: raise HTTPException(401, "Session ended — sign in again")
+        ses = _ses(db, str(sid))
+        if not ses or ses[0] != u.id or ses[1]: raise HTTPException(401, "Session ended — sign in again")
         now = M.now_ms()
-        if now - (ses.last_seen or 0) > 60_000: ses.last_seen = now; db.commit()  # throttled: one write per minute per session
+        if now - (ses[2] or 0) > 60_000 and (row := db.get(M.AuthSession, str(sid))): row.last_seen = now; db.commit()  # throttled: one write per minute per session
     from .activity import touch; touch(db, u.id)  # analytics: at most one write per user per day per process
     return u
 

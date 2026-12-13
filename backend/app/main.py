@@ -68,7 +68,10 @@ def start_loops(stop):
     from .watch import database_loop; jobs.start("dbwatch", database_loop, stop, leader=False)  # tells the webhook when the database doesn't answer
     from .after_restore import loop as leavers_loop; jobs.start("leavers", leavers_loop, stop)  # who was erased, kept outside the database: a restored backup has forgotten it
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
+    from .conv_members import copy_loop as members_loop; jobs.start("members", members_loop, stop)  # R164: fills conv_members once membersTable is on
+    from .pulse import adoption_loop; jobs.start("adoption", adoption_loop, stop)  # #54: feature_use keeps 35 days
     from .hush_business import loop as hushbiz_loop; jobs.start("hushbiz", hushbiz_loop, stop)  # Hush Business offers beyond the first batch (OFF unless hushBusiness)
+    from .support_age import loop as supportage_loop; jobs.start("supportage", supportage_loop, stop)  # R67 ticket rules by age (OFF unless supportAgeRules)
     for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
                      ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("adlinks", _adlinks_loop()), ("deadletter", deadletter_loop),
@@ -115,7 +118,7 @@ async def lifespan(_app):
     from . import logsafe; logsafe.install()  # redact tokens / OTPs / secrets / emails in every log line
     from .config import ENV, IS_PROD, DEMO_OTP, CORS_ORIGINS as _co
     import logging as _lg
-    _lg.getLogger("vibeloop").warning("VibeLoop API starting: ENV=%s demo_otp=%s cors=%s rate_limiter=%s", ENV, DEMO_OTP, "*" if "*" in _co else f"{len(_co)} origins",
+    _lg.getLogger("vibeloop").warning("LoopVib API starting: ENV=%s demo_otp=%s cors=%s rate_limiter=%s", ENV, DEMO_OTP, "*" if "*" in _co else f"{len(_co)} origins",
                                       __import__("app.ratelimit", fromlist=["limiter"]).limiter.name)
     from .set_password import warn_at_start; warn_at_start()
     try:
@@ -143,7 +146,7 @@ from .config import api_docs_settings, IS_PROD as _IS_PROD
 from fastapi import Depends as _Dep  # noqa: E402
 from .review_account import guard as _review_guard  # noqa: E402  what Google's review account may change
 from .stepup import admin_delete_guard as _del_guard  # noqa: E402  EM-02-032 step-up before any admin permanent delete
-app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_review_guard), _Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
+app = FastAPI(title="LoopVib API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_review_guard), _Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
 # Startup depth: FastAPI wraps the app's lifespan once more for every include_router, so 400+ routers nested ~830 frames and startup work
 # overflowed Python's recursion limit (RecursionError in mapper setup). A router with no lifespan and no handlers adds nothing: keep the root one.
 from fastapi.routing import _DefaultLifespan as _NoLifespan  # noqa: E402
@@ -190,7 +193,7 @@ from . import locks  # noqa: F401,E402  registers a session listener: at start, 
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name", "X-Platform", "X-Step-Up", "X-Private-Unlock", "X-Access-Key", "X-Chunk-SHA256"],
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Module", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name", "X-Platform", "X-Step-Up", "X-Private-Unlock", "X-Access-Key", "X-Chunk-SHA256"],
                    expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After", "X-Next-Cursor", "X-Error-Code", "X-Config-Version"], max_age=600)
 from .middleware import RequestContextMiddleware, JsonGZipMiddleware
 from .middleware import TimeoutMiddleware
@@ -315,7 +318,7 @@ from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
 from . import routes_duet; app.include_router(routes_duet.router)  # EM-13-052 duets (side-by-side remix)
-from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (NXA Ride…) + VibeLoop update info
+from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (NXA Ride…) + LoopVib update info
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
@@ -1313,11 +1316,13 @@ from . import routes_schedule; app.include_router(routes_schedule.router)  # mul
 from . import moods; app.include_router(moods.router)  # Mood settings, staff page
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes for plans (OFF)
-from . import costs as _costs; app.include_router(_costs.router)  # E/099 what VibeLoop itself costs
+from . import costs as _costs; app.include_router(_costs.router)  # E/099 what LoopVib itself costs
 from . import stream_margin as _stream_margin; app.include_router(_stream_margin.router)  # L1498 cost and margin per income stream (OFF)
 from . import creator_affiliate as _creator_affiliate; app.include_router(_creator_affiliate.router)  # L1495 creator affiliate links (OFF, statement only, no payouts)
 from . import rji_outreach as _rji_outreach; app.include_router(_rji_outreach.router)  # RJI Outreach (OFF): drafts for businesses with a page gap, sent only on approval
 from . import rji_leads as _rji_leads; app.include_router(_rji_leads.router)  # RJI lead replies (OFF): a draft first message to a new lead, sent only on the owner's tap
+from . import ato as _ato; app.include_router(_ato.router)  # staff unlock of a paused account (features.atoAdminUnlock, OFF)
+from . import pulse_score as _pulse; app.include_router(_pulse.router)  # Pulse Score + Trust Horizon (41 decisions #36; features.pulseScore, trustHorizon, OFF)
 from . import module_stats as _mst; app.include_router(_mst.router)  # item 34: use of each part of the app
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)
@@ -1335,7 +1340,7 @@ from . import routes_journal; app.include_router(routes_journal.router)  # doubl
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import routes_ranking; app.include_router(routes_ranking.router)  # feed v2 ranking, Not interested, why, admin ranking config
-from . import routes_earn; app.include_router(routes_earn.router)  # VibeLoop Earn: monetization approval, gifts, memberships, history
+from . import routes_earn; app.include_router(routes_earn.router)  # LoopVib Earn: monetization approval, gifts, memberships, history
 from . import routes_creator_money; app.include_router(routes_creator_money.router)  # PRD monetisation extras: tip jar goals, pause, refund policy, fan LTV, forecast (vlq #228)
 from . import routes_advertisers; app.include_router(routes_advertisers.router)  # Adworks: business accounts, ad wallet, campaigns, delivery, review
 from . import business_brands; app.include_router(business_brands.router)  # A01 several brands under one advertiser
@@ -1416,7 +1421,7 @@ from . import routes_insights; app.include_router(routes_insights.router)  # cre
 from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # wellbeing: limits, bedtime, quiet, usage
 from . import routes_copyright; app.include_router(routes_copyright.router)  # copyright notice-and-takedown
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
-from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (VibeLoop Earn)
+from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (LoopVib Earn)
 from . import travel; app.include_router(travel.router)  # R154 places and travel, OFF
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF
@@ -1523,6 +1528,7 @@ from . import routes_invoice_register as _inv_reg; app.include_router(_inv_reg.r
 from . import tax_rules as _tax_rules; app.include_router(_tax_rules.router)
 from . import early_access as _early; app.include_router(_early.router)  # L1415 creator early access (earlyAccess, OFF)  # owner decision 2: TDS/TCS, SAC, promo credit (taxRules, OFF)
 from . import shop_shipping as _shop_ship; app.include_router(_shop_ship.router)  # owner decision 5: delivery of chat orders + seller KYC (shopShipping, OFF)
+from . import password_forgot as _password_forgot; app.include_router(_password_forgot.router)  # vl5 audit #31: forgot password by code (features.forgotPassword, OFF)
 from . import lead_invites as _lead_invites; app.include_router(_lead_invites.router)  # bulk group invitations from lead forms (accept/decline, ≤1,000 per batch)
 from . import routes_sealed; app.include_router(routes_sealed.router)  # #54 Sealed E2EE key directory (features.sealed)
 from . import e2ee_devices; app.include_router(e2ee_devices.router)  # R164 linked devices: a new one reads E2EE chats once a trusted one confirmed it (features.e2eeDeviceCheck OFF)
@@ -1589,6 +1595,7 @@ from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
 from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
+from . import plain_names; app.include_router(plain_names.router)  # one list of plain names for the admin panel, the Ads website and the landing site
 from . import vibemoji_art; app.include_router(vibemoji_art.router)  # V4: pictures for VibeMoji (off)
 from . import legal_settings; app.include_router(legal_settings.router)  # R111a legal.businessName (one admin setting for the registered business name; vibeloop3)
 from . import legal_rules; app.include_router(legal_rules.router)  # owner decision 39: six legal rules as admin settings + legal approval register (legalRules, OFF)
@@ -1636,8 +1643,14 @@ from . import business_appeals  # noqa: E402,F401  R169 refused businesses appea
 from . import mood_bubble; app.include_router(mood_bubble.router)  # L1268 Mood Bubble: my bubbles in one chat take a mood colour for a day (features.moodBubble OFF; vibeloop4)
 from . import hype_circle; app.include_router(hype_circle.router)  # L731 Hype Circle: a creator's new public Drops go to one group they own (features.hypeCircle OFF; vibeloop4)
 from . import content_licence; app.include_router(content_licence.router)  # L1421 content licensing terms: an author picks reuse terms, the list is an admin setting (features.contentLicensing OFF; vibeloop5)
-from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, lawful_requests  # RJI AI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
-app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.include_router(rji_models.router); app.include_router(rji_chat.router); app.include_router(rji_voice.router); app.include_router(rji_auto.router); app.include_router(rji_content.router); app.include_router(rji_shield.router); app.include_router(rji_phone.router); app.include_router(rji_support.router); app.include_router(rji_studio.router); app.include_router(rji_admin.router); app.include_router(rji_editor.router); app.include_router(rji_match.router); app.include_router(rji_brief.router); app.include_router(rji_vision.router); app.include_router(rji_translate.router); app.include_router(rji_agent.router); app.include_router(rji_assist.router); app.include_router(lawful_requests.router)
+from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RJI AI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
+app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.include_router(rji_models.router); app.include_router(rji_chat.router); app.include_router(rji_voice.router); app.include_router(rji_auto.router); app.include_router(rji_content.router); app.include_router(rji_shield.router); app.include_router(rji_phone.router); app.include_router(rji_support.router); app.include_router(rji_studio.router); app.include_router(rji_admin.router); app.include_router(rji_editor.router); app.include_router(rji_match.router); app.include_router(rji_brief.router); app.include_router(rji_vision.router); app.include_router(rji_translate.router); app.include_router(rji_agent.router); app.include_router(rji_assist.router); app.include_router(rji_team.router); app.include_router(rji_learn.router); app.include_router(rji_insights.router); app.include_router(lawful_requests.router)
+from . import rji_tools; app.include_router(rji_tools.router)   # RJI Intelligence: ten tools on the shared engine (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
 from . import creator_cards; app.include_router(creator_cards.router)  # L1538 Collab Map + Creator Trust Card, read-only (features.collabMap / creatorTrustCard OFF; vibeloop6)
+from . import routes_learn_route_more; app.include_router(routes_learn_route_more.router)  # R186 Learn Route: saved, planner, map point, landing names (each switch OFF; vibeloop5)
+from . import ads_guide21  # noqa: F401  R191 part 5: the 21-step campaign guide on the Ads website (features["adworks.guide21"] OFF; vibeloop5)
+from . import main_switches; app.include_router(main_switches.router); app.add_middleware(main_switches.RjiOff)  # owner 13 Dec: the six main switches on one card, each writing the switch that already exists (vibeloop5)
+from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
+from . import support_age; app.include_router(support_age.router)  # R67 row 62: support ticket rules by age (features.supportAgeRules OFF; vibeloop5)

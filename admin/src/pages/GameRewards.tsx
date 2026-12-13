@@ -76,7 +76,7 @@ export function GameRewards() {
       </Card>
 
       {wins ? <Card title={`Verified winners · ${wins.length}`}>
-        <p className="muted small">Add a winner only after checking the signed result: for a VibeLoop competition, put "competition &lt;id&gt;, badge comp_winner" as the evidence
+        <p className="muted small">Add a winner only after checking the signed result: for a LoopVib competition, put "competition &lt;id&gt;, badge comp_winner" as the evidence
           (the server gives that badge on the signed final). Then give a reward from the winner's row; each reward goes once.</p>
         <div className="row">
           <input aria-label="Member id" placeholder="Member id" value={nw.uid} onChange={e => setNw({ ...nw, uid: e.target.value })} />

@@ -1,4 +1,4 @@
-// Product cards and store buttons for the other apps the VibeLoop team publishes (moved out of the archived family section, R111).
+// Product cards and store buttons for the other apps the LoopVib team publishes (moved out of the archived family section, R111).
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { type Product } from '../content/company';

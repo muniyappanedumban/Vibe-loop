@@ -64,7 +64,7 @@ class SectionAgeMiddleware:
                 from starlette.concurrency import run_in_threadpool
                 if await run_in_threadpool(_on_anywhere) and (least := await run_in_threadpool(_blocked, auth, sec)):
                     from fastapi.responses import JSONResponse
-                    await JSONResponse({"detail": f"This part of VibeLoop is for people {least} and older", "code": "section_age", "section": sec},
+                    await JSONResponse({"detail": f"This part of LoopVib is for people {least} and older", "code": "section_age", "section": sec},
                                        status_code=403, headers={"X-Error-Code": "section_age"})(scope, receive, send)
                     return
         await self.app(scope, receive, send)

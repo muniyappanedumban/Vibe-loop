@@ -145,6 +145,11 @@ def _on(db, u):
     from .realtime import feature
     if not feature(db, u, "mediaDownloads") or not feature(db, u, "postsDownloads"): raise HTTPException(403, "Downloads are switched off")
 
+def _may_save(db: Session, u: M.User, mine: bool) -> bool:
+    """R187 §20: your own originals and other people's media are separate permissions (both ON as released)."""
+    from .realtime import feature
+    return bool(feature(db, u, "downloadOwnOriginal") if mine else feature(db, u, "downloadOthers"))
+
 def _cfg(db: Session, u: M.User) -> dict:
     from .config_resolver import resolve
     from .entitlements import DOWNLOADS
@@ -164,7 +169,7 @@ def inherit(db: Session, u: M.User, p: M.Post):
 
 @router.get("/posts/{pid}/download")
 def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("standard", pattern="^(standard|uhd)$"),
-             clean: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+             clean: bool = False, edited: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .routes_feed import can_see
     p = db.get(M.Post, pid)
@@ -173,6 +178,14 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
     mine, cfg = p.author_id == u.id, _cfg(db, u)
     its = _items(p)
     if item >= len(its): raise HTTPException(404, "No such media")
+    if edited:      # R187 §20: the author's own photo as shown, with its text, stickers and edit
+        from . import layer_export as LE
+        if not mine or not LE.edited_on(db, u): raise HTTPException(404, "Not available")
+        r = LE.edited_copy(db, u, p, item); name = r["url"].split("/")[-1]; exp = int(time.time()) + DL_TTL
+        audit(db, u.handle, "media.download", f"{pid}:{item} edited"); db.commit()
+        return {"url": f"/media/{name}?exp={exp}&sig={dl_sig(name, exp)}", "expiresIn": DL_TTL, "quality": quality, "watermark": None, "watermarkNote": None, "burnedIn": False,
+                "edited": True, "skipped": r["skipped"], "notApplied": r["notApplied"]}
+    if not _may_save(db, u, mine): raise HTTPException(403, "Downloads are switched off")
     m = its[item]; url = m.get("uhd") if quality == "uhd" else m.get("url")
     if quality == "uhd" and not url: raise HTTPException(409, "No high-resolution original exists for this media")
     if not url or not str(url).startswith("/media/"): raise HTTPException(409, "This media can't be downloaded")
@@ -198,9 +211,12 @@ def options(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     p = db.get(M.Post, pid)
     if not p or p.hidden or not can_see(db, p, u) or _blocked(db, u, p): raise HTTPException(404, "Post not found")      # blocked: 404 like anyone who can't see it
     mine = p.author_id == u.id; allowed = bool(_kv(db, "mediadl", pid, {}).get("downloads")); free = _cfg(db, u)["cleanFree"]
+    from . import layer_export as LE
+    orig, ed = _may_save(db, u, mine), mine and LE.edited_on(db, u)
     items = [{"item": i, "kind": m.get("kind") or "image", "clean": mine or free or has(db, u, p, i, "clean"), "uhd": bool(m.get("uhd")) and has(db, u, p, i, "uhd"),
-              "review": not mine and any(under_review(db, u, p, i, k) for k in ("clean", "uhd"))}
+              "review": not mine and any(under_review(db, u, p, i, k) for k in ("clean", "uhd")), "original": orig, "edited": ed and LE.has_edit(p, i, m)}
              for i, m in enumerate(_items(p)) if str(m.get("url") or "").startswith("/media/")] if mine or allowed else []
+    items = [x for x in items if x["original"] or x["edited"]]
     return {"mine": mine, "downloads": allowed, "items": items, "cleanFree": bool(free)}
 
 class DlSettings(BaseModel): downloads: bool

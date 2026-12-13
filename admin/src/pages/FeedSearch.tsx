@@ -3,6 +3,7 @@
    (/admin/ranking/*). Search: synonym groups (Kovai / கோவை / Coimbatore), restricted words, and a test tool that runs
    the real search as you (/admin/search/*). */
 import { useEffect, useState } from 'react';
+import PulseCard from './PulseCard';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Interests } from './Interests';
@@ -87,6 +88,7 @@ export function FeedSearch() {
           <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/restricted?module=${module}`, { method: 'PUT', body: { words: resText.split('\n').map(x => x.trim()).filter(Boolean) } }), 'Restricted words saved', res.reload)}>Save</button></div>
         </Card>
       </>}
+      {tab === 'ranking' && module === 'glow' ? <PulseCard /> : null}
     </div>
   );
 }

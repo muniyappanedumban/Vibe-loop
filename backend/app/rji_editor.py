@@ -1,5 +1,5 @@
 """RJI AI Editor catalogue (owner 12 Dec: "AI video editor … 20+ categories … script to edit … add audio … manual or AI-assisted … admin
-control free or paid"). features.rjiEditor OFF. NOTHING here renders: every category points at a tool VibeLoop already has (no duplicates),
+control free or paid"). features.rjiEditor OFF. NOTHING here renders: every category points at a tool LoopVib already has (no duplicates),
 and says how much of it is manual, AI-assisted or AI-made. What does not exist on this server is listed as "waiting" with the reason.
 
   GET  /rji/studio/edits                     the catalogue for this person: on/off (admin), tier, ready / waiting, how, where in the app
@@ -158,7 +158,7 @@ class CfgIn(BaseModel): cats: dict[str, dict] = Field(max_length=60)
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     cfg = config(db)
     return {"cats": {k: {**cfg[k], "name": c[0], "how": c[1], "tool": c[2], "switch": c[3], "where": c[4], "waiting": k in WAITING} for k, c in CATS.items()}, "tiers": TIERS, "count": len(CATS),
-            "note": "Each row is an existing VibeLoop tool; on/off here only hides it from RJI's catalogue and refuses RJI planning for it. The tool's own switch (column) still rules. Waiting rows need an engine the owner approves."}
+            "note": "Each row is an existing LoopVib tool; on/off here only hides it from RJI's catalogue and refuses RJI planning for it. The tool's own switch (column) still rules. Waiting rows need an engine the owner approves."}
 
 @router.put("/admin/rji/editor")
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):

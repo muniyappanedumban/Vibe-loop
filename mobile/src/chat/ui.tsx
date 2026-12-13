@@ -60,6 +60,7 @@ export function CScreen({ children, scroll = true, bottom = 120, onRefresh, onNe
 export function CTop({ title, sub, right, onTitleLongPress }: { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
+  const skyT = useSkyline('hush');   // vl9 iOS: the big title was dark-on-dark in dark and glass; Skyline ink follows the live mode
   return (
     <View style={{ marginBottom: 14 }}>
       <View style={[s.topCard, { marginRight: -useSideRoom() }, ctl()?.bar]}>
@@ -67,8 +68,8 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
       </View>
-      <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 50 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
-      {sub ? <Text style={[ct.small, { marginTop: 2 }, eleven() && { textAlign: headerLook(design(), false)!.align ?? undefined }]}>{sub}</Text> : null}
+      <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 50 }, skyT && { color: skyT.c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
+      {sub ? <Text style={[ct.small, { marginTop: 2 }, eleven() && { textAlign: headerLook(design(), false)!.align ?? undefined }, skyT && { color: skyT.c.inkSoft }]}>{sub}</Text> : null}
     </View>
   );
 }

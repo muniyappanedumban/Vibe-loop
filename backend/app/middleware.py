@@ -65,11 +65,11 @@ def access_gate(headers: dict, method: str = "GET"):
         # CAT10K M081 read-only mode: people can still read and sign in; writes wait (staff exempt). Safer than full maintenance.
         if acc.get("readOnly") and method not in ("GET", "HEAD", "OPTIONS") and not (u and u.role in STAFF_ROLES):
             msg = acc.get("readOnlyMessage") or ""      # released apps cover everything with the maintenance page for a 503 that has Retry-After or says "maint": people should still browse
-            return 503, msg if msg and "maint" not in msg.lower() else "VibeLoop is read-only for a short while — you can browse, posting will be back soon", []
+            return 503, msg if msg and "maint" not in msg.lower() else "LoopVib is read-only for a short while — you can browse, posting will be back soon", []
         cv = _ver(headers.get(b"x-app-version", b"").decode("latin-1"))
         mv = _ver(acc.get("minAppVersion") or "0.0.0")
         if acc.get("forceUpdate") and cv and mv and cv < mv:
-            return 426, f"Please update VibeLoop to {acc['minAppVersion']} or newer", []
+            return 426, f"Please update LoopVib to {acc['minAppVersion']} or newer", []
     finally: db.close()
     return None
 
@@ -171,7 +171,7 @@ def touch_presence(authz: str) -> dict | None:
         if not u: return None
         now = M.now_ms()
         if not u.last_seen_at or now - u.last_seen_at >= PRESENCE_EVERY_MS:
-            if not ghost_now(u): u.last_seen_at = now; db.commit()
+            if not ghost_now(u): u.last_seen_at = now; db.commit(); from .reqcache import keep_user; keep_user(u)
         return {"id": u.id, "lsv": u.last_seen_visible is not False}
     except Exception: return None
     finally: db.close()
@@ -187,6 +187,7 @@ class RequestContextMiddleware:
         t0 = time.perf_counter(); status = {"code": 500}
         authz = headers.get(b"authorization", b"").decode("latin-1")
         viewer = None
+        from .reqcache import begin as _rc_begin, end as _rc_end; rc = _rc_begin()   # per-request memo (users row, session, config layer, follower count)
         if scope.get("method") != "OPTIONS" and authz:   # DB work: in the thread pool, not on the event loop (LOAD-1)
             import anyio
             viewer = await anyio.to_thread.run_sync(touch_presence, authz)
@@ -197,7 +198,7 @@ class RequestContextMiddleware:
             await send(msg)
         try: await self.app(scope, receive, send_wrapped)
         finally:
-            VIEWER.reset(tv); MODULE.reset(tm); METHOD.reset(tw); UNLOCK.reset(tl)
+            VIEWER.reset(tv); MODULE.reset(tm); METHOD.reset(tw); UNLOCK.reset(tl); _rc_end(rc)
             try:  # EM-22-017: per-route usage for Vibe Pulse (route template, never ids or query strings)
                 from .pulse import record_api
                 r = scope.get("route"); record_api(scope.get("method", ""), getattr(r, "path", None) or "(unmatched)", status["code"], (time.perf_counter() - t0) * 1000)
@@ -259,7 +260,7 @@ class AdmissionMiddleware:
             return await self.app(scope, receive, send)
         if self.inflight >= self.limit:
             self.shed += 1
-            return await _send_json(send, 503, "VibeLoop is busy — try again in a moment")
+            return await _send_json(send, 503, "LoopVib is busy — try again in a moment")
         self.inflight += 1
         try: await self.app(scope, receive, send)
         finally: self.inflight -= 1

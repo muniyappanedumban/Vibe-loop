@@ -100,7 +100,7 @@ def _summary(db: Session, n: dict, q: list[dict], s: list[str]) -> dict | None:
     from .rji_models import config, server_reply
     cfg = config(db)
     if not cfg["serverOn"]: return None
-    text = server_reply(cfg, [{"from": "user", "text": "Summarise for the VibeLoop admin in 4 short lines, Indian English, no advice beyond these facts and suggestions:\n"
+    text = server_reply(cfg, [{"from": "user", "text": "Summarise for the LoopVib admin in 4 short lines, Indian English, no advice beyond these facts and suggestions:\n"
                                                         f"numbers={n}\nqueues={[(x['what'], x['n']) for x in q]}\nsuggestions={s}"}])
     return {"text": text, "model": cfg["serverModel"], "note": "Written by the self-hosted model from the numbers above; it cannot act."} if text else None
 

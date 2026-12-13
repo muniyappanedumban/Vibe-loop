@@ -32,7 +32,7 @@ def test_user_model_screen_free_and_fee(client, riya, admin, on):
     client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"plus": "advanced"}})
     m = client.get("/rji/model", headers=riya); assert m.status_code == 200, m.text
     m = m.json()
-    assert m["free"]["cost"].startswith("Free forever") and m["free"]["active"] is True and m["free"]["offline"] is True
+    assert m["free"]["cost"].startswith("Runs on your device") and m["free"]["active"] is True and m["free"]["offline"] is True
     assert m["advanced"]["adminEnabled"] is False                 # externalOn OFF by default = no outside spend
     assert m["advanced"]["unlockTier"] == "plus" and m["advanced"]["feeMonthPaise"] == 14900
     assert m["advanced"]["yourTier"] == "free" and m["advanced"]["availableToYou"] is False
@@ -58,3 +58,23 @@ def test_phone_model_is_off_until_the_admin_enters_a_file_and_turns_it_on(client
     assert client.get("/rji/model/phone", headers=riya).status_code == 403                                    # the person's own switch wins
     client.put("/admin/rji/models", headers=admin, json={"phoneOn": False}); client.put("/rji/settings", headers=riya, json={"switches": {"chat": True}})
     assert client.get("/rji/model/phone", headers=riya).status_code == 404
+
+
+def test_reply_language_is_decided_in_code_and_sent_to_the_model(monkeypatch):
+    """13 Dec real-model test: 'match the language' made a 7B model answer English in Hindi. The order is now explicit, from the person's last message."""
+    import httpx
+    from app import rji_models as R
+    assert R.reply_rule("How do I check a scam message?").startswith("Reply in English only")
+    assert "Hindi, in its own script" in R.reply_rule("कल सुबह 6 बजे का अलार्म")
+    assert "Hinglish" in R.reply_rule("Kal payment aayega kya? Mera payout pending hai")
+    assert "Tamil" in R.reply_rule("என் ஆர்டர் எங்கே") and "Telugu" in R.reply_rule("నా ఆర్డర్ ఎక్కడ ఉంది?")
+    sent = {}
+    class Resp:
+        status_code = 200
+        def json(self): return {"message": {"content": "ok"}}
+    monkeypatch.setattr(httpx, "post", lambda url, json, timeout: (sent.update(json) or Resp()))
+    cfg = {**R.DEFAULTS, "serverOn": True, "serverModel": "stub"}
+    assert R.server_reply(cfg, [{"from": "user", "text": "hello"}, {"from": "rji", "text": "नमस्ते"}, {"from": "user", "text": "నా ఆర్డర్ ఎక్కడ ఉంది?"}]) == "ok"
+    assert sent["messages"][0]["content"].endswith("Reply only in Telugu, in its own script.")          # the person's LAST message decides, not RJI's
+    R.server_reply(cfg, [{"from": "system", "text": "Translate to Hindi."}, {"from": "user", "text": "Good morning"}])
+    assert "Reply in English only" not in sent["messages"][0]["content"]                              # a caller with its own instructions is not overruled

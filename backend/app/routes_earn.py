@@ -1,4 +1,4 @@
-"""VibeLoop Earn: creator monetization approval, gifts, creator memberships, tip/gift history.
+"""LoopVib Earn: creator monetization approval, gifts, creator memberships, tip/gift history.
 
 Money always moves through provider payment links (test mode on staging). Gifts and memberships are created only when
 the verified webhook marks the order paid (mark_paid → on_earn_paid); the ledger then books creator share and platform
@@ -216,7 +216,7 @@ def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depe
     _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
     s = earn_settings(db)
     if not s["memberships"]: raise HTTPException(403, "Memberships are turned off")
-    if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
+    if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in LoopVib Earn first")
     from .trust import start_activity; start_activity(db, u, "paid_communities")
     if (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")
@@ -230,7 +230,7 @@ def edit_tier(tid: str, b: TierIn, u: M.User = Depends(current_user), db: Sessio
     if not t or t.creator_id != u.id: raise HTTPException(404, "Tier not found")
     s = earn_settings(db)
     if not s["memberships"]: raise HTTPException(403, "Memberships are turned off")
-    if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
+    if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in LoopVib Earn first")
     if b.active and not t.active and (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")   # re-activating can't get round the cap
     if b.price != t.price or (b.active and not t.active): tier_price(db, u, s, b.price)      # an older price outside the limits stays until it is changed or put on sale again

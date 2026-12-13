@@ -47,7 +47,7 @@ export function GameFootball({ route, navigation }: any = {}) {
     seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
   const canAim = !matchId ? s.winner == null : myTurn;
   const moShot = useMotion('glow.game_football_shot'); const moGoal = useMotion('glow.game_football_goal'); const moSave = useMotion('glow.game_football_save'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Football.title", "Football")} /><OffNote text={$t("app.screens.games16.Football.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Football.title", "Football")} /><OffNote text={$t("app.screens.games16.Football.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
 
   // Goal in perspective: posts at gx0..gx1, crossbar gy0, goal line gy1.
   const gx0 = W * 0.16, gx1 = W * 0.84, gy0 = H * 0.22, gy1 = H * 0.52; const gw = gx1 - gx0, gh = gy1 - gy0;

@@ -52,7 +52,7 @@ def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
     """A plain notice in fixed words: no link, no code."""
     if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
     m = EmailMessage()
-    m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
+    m["From"] = formataddr((cfg.get("fromName") or "LoopVib", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
     m["To"], m["Subject"] = to, subject
     m.set_content(body)
     try:
@@ -62,15 +62,15 @@ def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
         return {"ok": False, "message": type(e).__name__}
 
 
-KINDS = {"campus": "Somebody asks to join their college community on VibeLoop (Campus Buzz) with this address. If that isn't you, do nothing and give this code to nobody.\n\n", "own_email": "Somebody signed in with a phone asks to add this address to their VibeLoop account. If that isn't you, do nothing and give this code to nobody.\n\n"}
+KINDS = {"campus": "Somebody asks to join their college community on LoopVib (Campus Buzz) with this address. If that isn't you, do nothing and give this code to nobody.\n\n", "own_email": "Somebody signed in with a phone asks to add this address to their LoopVib account. If that isn't you, do nothing and give this code to nobody.\n\n"}
 
 def send_email_otp(cfg: dict, *, to: str, name: str, code: str, kind: str = "") -> dict:
     if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
     m = EmailMessage()
-    m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
-    m["To"], m["Subject"] = to, f"{code} is your VibeLoop code"
-    m.set_content(f"Hi {name or 'there'},\n\n{KINDS.get(kind, '')}Your VibeLoop code is {code}. It expires in 5 minutes and works once.\n"
-                  "If you didn't ask for it, ignore this email — never share the code with anyone.\n\n— VibeLoop")
+    m["From"] = formataddr((cfg.get("fromName") or "LoopVib", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
+    m["To"], m["Subject"] = to, f"{code} is your LoopVib code"
+    m.set_content(f"Hi {name or 'there'},\n\n{KINDS.get(kind, '')}Your LoopVib code is {code}. It expires in 5 minutes and works once.\n"
+                  "If you didn't ask for it, ignore this email — never share the code with anyone.\n\n— LoopVib")
     try:
         with connect(cfg) as s: s.send_message(m)
         return {"ok": True, "message": "sent"}

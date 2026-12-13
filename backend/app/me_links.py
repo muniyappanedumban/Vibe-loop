@@ -53,7 +53,7 @@ def put_prefs(b: PrefsIn, u: M.User = Depends(current_user), db: Session = Depen
 def _ours(db: Session, req: Request, url: str) -> tuple[str, str] | None:
     """('p', id) | ('@', handle) for one of our links, else None."""
     from .public_site import cfg
-    m = re.fullmatch(r"vibeloop://(p/|@)([^/?#]{1,64})/?", url, re.I)
+    m = re.fullmatch(r"(?:loopvib|vibeloop)://(p/|@)([^/?#]{1,64})/?", url, re.I)
     if m: return ("p" if m.group(1).lower() == "p/" else "@", unquote(m.group(2)))
     base = urlsplit(cfg(req)["base"]); x = urlsplit(url)
     if x.scheme != "https" and not (x.scheme == base.scheme == "http"): return None

@@ -48,7 +48,7 @@ BASE_MENUS = {
                     ("insights", "Creator insights", "chart", "CreatorInsights"), ("archive", "Blink archive & glints", "archive", "BlinkArchive"),
                     ("copyright", "Copyright", "flag", "Copyright"), ("boosts", "My Boosts", "bolt", "Boosts"), ("ads", "Ads Manager", "chart", "Business"),
                     ("feedprefs", "Stream preferences", "spark", "FeedPrefs"), ("adprefs", "Ad preferences", "shop", "AdPreferences"),
-                    ("about", "About VibeLoop", "loops", "HushAbout")]),
+                    ("about", "About LoopVib", "loops", "HushAbout")]),
     "floating": {"enabled": False, "label": "Create", "icon": "plus", "route": "CreateHub"},
     "allowedDomains": [],
 }
@@ -197,6 +197,7 @@ BASE["features"]["typingThemes"] = False  # R150: colours for the Hush typing ar
 BASE["features"]["stickerStudio"] = False  # V2: people make their own Hush stickers
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
+BASE["features"]["chatAutoBackup"] = False  # vl5 audit #3: daily automatic backup on the phone (needs chatBackup); cloud is owner-blocked
 BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup file kept by the user (app side only; off until checked on devices)
 BASE["features"]["vibeQuest"] = False  # R167.11 VibeQuest: missions (tab vibeloop4) and place check-ins (vibeloop8), OFF
 BASE["features"]["vibeSphere"] = False  # R167.2 (vibeloop8): one page over what exists (Orbit, my Hoods, places with activity); counts only
@@ -259,7 +260,7 @@ BASE["features"].setdefault("adCoupons", False)  # L1485: promo codes that give 
 BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble"]})  # which packs the keyboard shows: vibe = VibeMoji, bubble = BubbleMoji; none = both
-BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask VibeLoop (decision 9): which language chips the help box shows; unknown codes are dropped
+BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask LoopVib (decision 9): which language chips the help box shows; unknown codes are dropped
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
 # Landing website parts the admin can switch off (Switch Desk; vibeloop7's admin audit, 6 Dec). Released, so ON; web_properties tells the site which are off.
 for _k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"): BASE["features"].setdefault(_k, True)
@@ -297,6 +298,8 @@ BASE["features"].setdefault("shopShipping", False)  # owner decision 5: physical
 BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access (owner 41 decisions)
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
+BASE["features"].setdefault("adsMoreBids", False)  # vl5 audit #44: CPA, CPE, flat per-day and whole-run bids (ads_auction, ad_outcomes)
+BASE["features"].setdefault("forgotPassword", False)  # vl5 audit #31: self-service forgot password by email/phone code (password_forgot.py)
 BASE["features"].setdefault("leadChat", False)  # owner 12 Dec leads part B: chat with a lead (Hush/Glow), a group per lead form
 BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF
 BASE["features"].setdefault("adsPrepayFull", False)  # R191: a per-impression campaign starts only when the wallet covers its whole budget
@@ -514,7 +517,7 @@ def check_contrast(theme) -> str | None:
         if d.get("primary") and d.get("bg") and (r := contrast(d["primary"], d["bg"])) < 4.5:   # R110: the dark-mode text-primary
             return f"theme.{m}.dark: primary {d['primary']} on {d['bg']} is {r:.2f}:1 — must be at least 4.5:1"
     return None
-# Owner 28 Nov 2026: VibeLoop is India-only. One country (IN), one currency (INR); zones are Indian regions by state /
+# Owner 28 Nov 2026: LoopVib is India-only. One country (IN), one currency (INR); zones are Indian regions by state /
 # district / PIN. "IN-ALL" is the all-India catch-all (it replaced the old "Rest of world" zone).
 COUNTRY = "IN"
 DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "states": ["TN", "KA", "KL", "AP", "TS", "PY", "LD", "AN"]},
@@ -550,7 +553,11 @@ def own_off(ul) -> set:
         ({f"addons.{s}.{n}" for s, x in a.items() if isinstance(x, dict) for n, v in x.items() if v is False} if isinstance(a, dict) else set())
 
 def user_layer(db: Session, uid: str) -> dict | None:
-    r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
+    def read():
+        r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
+    if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return read()     # unflushed changes: read through this session
+    from .reqcache import remember
+    return remember(("kv", USER_NS, uid), read)
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
@@ -689,6 +696,11 @@ def nav_tabs(cfg: dict) -> dict:
     return out
 
 def followers(db: Session, uid: str) -> int:
+    from .reqcache import remember
+    if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _followers(db, uid)
+    return remember(("followers", uid), lambda: _followers(db, uid))
+
+def _followers(db: Session, uid: str) -> int:
     return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
 
 META_KEY = "cfg:meta"

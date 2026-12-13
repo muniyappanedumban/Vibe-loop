@@ -34,7 +34,7 @@ export function Consents({ navigation }: any) {
           </Card>); })}
         <Card style={{ marginTop: S.sm }}>
           <Text style={T.h3}>{$t("app.screens.Consents.withdraw_terms_or_privacy_consent", "Withdraw Terms or Privacy consent")}</Text>
-          <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Consents.these_are_needed_to_run_your_account_so_", "These are needed to run your account, so withdrawing them means leaving VibeLoop. You can delete your account (with a grace period) and download your data first.")}</Text>
+          <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Consents.these_are_needed_to_run_your_account_so_", "These are needed to run your account, so withdrawing them means leaving LoopVib. You can delete your account (with a grace period) and download your data first.")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
             <Btn small kind="ghost" title={$t("app.screens.Consents.download_my_data", "Download my data")} icon="download" onPress={() => navigation.navigate('MyData')} />
             <Btn small kind="danger" title={$t("app.screens.Consents.delete_account", "Delete account")} icon="trash" onPress={() => navigation.navigate('DeleteAccount')} />

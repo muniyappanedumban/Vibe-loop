@@ -6,7 +6,7 @@
 /app-config → promotions {enabled, killedAt, nonSkippable, maxNonSkipSec, formats}.
 
 While promotions are off or stopped (`live()` is false) the server serves no promotion, no in-app message, no business
-ad (/ads/slot), no "From VibeLoop" promo (/promos) and applies no Spark Boost; the app hides those surfaces. Announcements
+ad (/ads/slot), no "From LoopVib" promo (/promos) and applies no Spark Boost; the app hides those surfaces. Announcements
 with priority "security" are never affected (announce_rules.py); other announcements wait until promotions are back.
 
 Format switches: every key in FORMATS is a format that really exists, and switching it off stops it being served —

@@ -1,5 +1,5 @@
 // R62 Creator Growth (owner-approved screens D, E–H, I–M, P, Q): hub, guides (help centre), per-post reach windows,
-// audience growth. Each row is OFF until VibeLoop turns it on for this mode (Hush/Glow). Reports, never promises; organic and
+// audience growth. Each row is OFF until LoopVib turns it on for this mode (Hush/Glow). Reports, never promises; organic and
 // paid always apart; counts under 5 people say "fewer than 5"; no age breakdown; where views came from is not measured.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ import { visibleSections, sectionOn, WINDOWS, showCount, type WinRow, type Win }
 const useMode = (route: any): 'hush' | 'glow' => (route?.params?.mode === 'hush' ? 'hush' : 'glow');
 // Two plain selectors: a selector that builds a new object each time re-renders forever (React #185 on Creator Growth and Guides).
 const useCfg = () => { const features = useConfig(x => x.cfg.features as Record<string, unknown>); const defaults = useConfig(x => (x.cfg as any).defaults); return { features, defaults }; };
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.CreatorGrowth.this_is_turned_off_by_vibeloop", "This is turned off by VibeLoop.")}</Text></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.CreatorGrowth.this_is_turned_off_by_vibeloop", "This is turned off by LoopVib.")}</Text></Screen>;
 
 export function CreatorGrowth({ navigation, route }: any) {
   const mode = useMode(route); const cfg = useCfg(); const rows = visibleSections(cfg, mode); const [g, setG] = useState<any>(null);
@@ -24,7 +24,7 @@ export function CreatorGrowth({ navigation, route }: any) {
       <Card style={{ flex: 1 }}><Text style={T.h2}>{showCount(g.reach7d)}</Text><Text style={T.small}>{$t("app.screens.CreatorGrowth.reach_last_7_days", "reach, last 7 days")}</Text></Card>
       <Card style={{ flex: 1 }}><Text style={T.h2}>{net >= 0 ? `+${net}` : net}</Text><Text style={T.small}>{$t("app.screens.CreatorGrowth.followers_last_7_days", "followers, last 7 days")}</Text></Card></View> : null}
     <Card>{rows.map(r => <Row key={r.key} title={r.title} onPress={() => navigation.navigate(r.route, { ...r.params, mode })} />)}</Card>
-    <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.a_row_shows_only_when_vibeloop_turned_it", "A row shows only when VibeLoop turned it on for")} {mode === 'hush' ? 'Hush' : 'Glow'}.</Text>
+    <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.a_row_shows_only_when_vibeloop_turned_it", "A row shows only when LoopVib turned it on for")} {mode === 'hush' ? 'Hush' : 'Glow'}.</Text>
   </View></Screen>;
 }
 
@@ -34,7 +34,7 @@ export function GuideList({ navigation, route }: any) {
   const on = sectionOn(cfg, mode, key); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState('');
   useEffect(() => { if (on && online()) call<any>('GET', `/learn/guides?module=${mode}&section=${section}`).then(r => setItems(r?.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }, [on, mode, section]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.guides", "Guides")} />;
-  return <Screen><View testID="guide-list"><Header title={$t("app.screens.CreatorGrowth.guides", "Guides")} sub={$t("app.screens.CreatorGrowth.written_by_the_vibeloop_team", "Written by the VibeLoop team")} />
+  return <Screen><View testID="guide-list"><Header title={$t("app.screens.CreatorGrowth.guides", "Guides")} sub={$t("app.screens.CreatorGrowth.written_by_the_vibeloop_team", "Written by the LoopVib team")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {items && !items.length ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")}</Text> : null}
     {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text><Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}

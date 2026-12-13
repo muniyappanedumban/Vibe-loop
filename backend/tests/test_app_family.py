@@ -28,7 +28,7 @@ def test_hidden_until_approved_and_platform_links(client, admin, riya):
     assert a["enabled"] and a["items"][0]["link"] == {"platform": "android", "url": PLAY, "kind": "play_store", "appUrl": None}
     assert client.get("/apps/family?platform=ios", headers=riya).json()["items"][0]["link"]["kind"] == "app_store"
     assert client.get("/apps/family?platform=web", headers=riya).json()["enabled"] is False   # no web link → no dead card
-    assert [i["id"] for i in a["items"]] == ["shopkart"]                                       # NXA Ride still off, VibeLoop never a card
+    assert [i["id"] for i in a["items"]] == ["shopkart"]                                       # NXA Ride still off, LoopVib never a card
     assert client.post("/apps/family/shopkart/open", headers=riya, json={"platform": "android"}).json()["ok"]
     assert client.get("/admin/app-family", headers=mk).json()["taps"]["shopkart:android"] == 1
 
@@ -53,7 +53,7 @@ def test_region_targeting_and_link_off(client, admin, riya):
 
 def test_update_info(client, admin):
     mk = second_staff(client)
-    client.put("/admin/app-family/apps/vibeloop", headers=admin, json={"name": "VibeLoop", "enabled": True, "reason": "release 2.4",
+    client.put("/admin/app-family/apps/vibeloop", headers=admin, json={"name": "LoopVib", "enabled": True, "reason": "release 2.4",
                "android": {"url": "https://play.google.com/store/apps/details?id=app.vibeloop.mobile", "latestVersion": "2.4.0", "minVersion": "2.0.0"}})
     approve_all(client, mk)
     r = client.get("/apps/update?platform=android&version=2.3.9").json()

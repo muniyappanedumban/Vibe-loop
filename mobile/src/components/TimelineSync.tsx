@@ -94,7 +94,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
     }
     if (alive.current) setMsg($t("app.components.TimelineSync.still_looking", "This is taking long. Try again in a few minutes."));
   };
-  useEffect(() => { if (ask && srv) { if (suggestOn) find(ask.kind); else setMsg($t("app.components.TimelineSync.pauses_off", "Finding pauses is turned off by VibeLoop.")); } }, [ask?.n]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ask && srv) { if (suggestOn) find(ask.kind); else setMsg($t("app.components.TimelineSync.pauses_off", "Finding pauses is turned off by LoopVib.")); } }, [ask?.n]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!srv) return <View style={{ marginTop: S.md }}><Text style={T.small}>{msg || $t("app.components.TimelineSync.opening", "Opening the saved timeline…")}</Text>{msg ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.try_again", "Try again")} disabled={busy} onPress={load} /> : null}</View>;
   return <View testID="timeline-sync" style={{ marginTop: S.md, gap: S.sm }}>
     {suggestOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>

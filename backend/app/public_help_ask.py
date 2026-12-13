@@ -11,7 +11,7 @@ Behind the landing proxy the backend needs TRUST_PROXY=1 to see each visitor's a
   GET /public/help/ask?q=…&lang=en|hi|ta|hinglish
                                 → {answer, source: {slug, title}, more: [{slug, title}], sources: [{slug, title}], automated: true}
                                   | {answer: null, sources: [], contact: true}
-                                  sources = source then more: the simple contract RJI (vibeloop10) calls. Ask VibeLoop, decision 9, 13 Dec.
+                                  sources = source then more: the simple contract RJI (vibeloop10) calls. Ask LoopVib, decision 9, 13 Dec.
                                    404 while the switch is off."""
 from __future__ import annotations
 import math, re

@@ -130,7 +130,7 @@ def test_tasks_run_at_their_time_and_recover(client, riya, on, no_model):
     assert sum(1 for x in items if x["status"] == "done") == 3 and [x for x in items if x["status"] == "waiting" and x["trigger"] == "daily"]   # the daily one was planned again
     client.post("/rji/pause", headers=riya, json={"on": True})
     assert [x for x in client.get("/rji/tasks", headers=riya).json()["items"] if x["status"] == "paused" and x["trigger"] == "daily"]      # the waiting daily one is held
-    assert client.delete(f"/rji/tasks/{d['id']}", headers=riya).status_code == 200
+    gone = client.delete(f"/rji/tasks/{d['id']}", headers=riya); assert gone.status_code == 200
 
 
 def test_tasks_do_nothing_while_the_engine_is_off(client, riya, on):
@@ -149,7 +149,7 @@ def test_integration_centre_is_honest(client, riya, admin, on):
     assert client.put("/rji/integrations/vibeloop_dm", headers=riya, json={"on": False}).json()["status"] == "off"
     r = client.put("/admin/rji/integrations/sms", headers=admin, json={"available": True}); assert r.status_code == 200, r.text      # available, still not configured: no keys
     assert client.put("/rji/integrations/sms", headers=riya, json={"on": True}).status_code == 409
-    assert client.put("/admin/rji/integrations/vibeloop_dm", headers=admin, json={"available": False}).status_code == 409      # VibeLoop's own rows stay
+    assert client.put("/admin/rji/integrations/vibeloop_dm", headers=admin, json={"available": False}).status_code == 409      # LoopVib's own rows stay
     assert {x["id"]: x for x in client.put("/admin/rji/integrations/sms", headers=admin, json={"configured": True}).json()["items"]}["sms"]["configured"] is False   # nothing here marks one configured
     a = client.get("/admin/rji/integrations", headers=admin).json(); assert "cannot set keys" in a["note"] and len(a["items"]) == 4
     assert client.get("/admin/rji/integrations", headers=riya).status_code in (401, 403)

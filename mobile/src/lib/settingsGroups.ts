@@ -22,7 +22,7 @@ export const SECTION_TO: Record<string, string> = {
 /** Rows that belong elsewhere than their section (registry key unchanged). */
 export const ROW_TO: Record<string, string> = { 'shield.twoFactor': 'security', 'shield.sessions': 'security' };
 
-/** Not offered to this person at all: hidden, never shown as a fake row. Held rows (off, set by VibeLoop, update the app) stay, with the reason. */
+/** Not offered to this person at all: hidden, never shown as a fake row. Held rows (off, set by LoopVib, update the app) stay, with the reason. */
 export const HIDDEN_WHY = new Set(['not available', 'not yet', 'ended']);
 export const visible = (s: Setting) => s.may || !HIDDEN_WHY.has(s.why ?? '');
 

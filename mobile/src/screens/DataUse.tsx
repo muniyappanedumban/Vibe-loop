@@ -1,5 +1,5 @@
 // "What uses your data" (proposals P04 + P20): the optional features in this app, whether they're on for you, and
-// where their data lives — only on this phone, or on VibeLoop's servers. Read-only facts with links to the real
+// where their data lives — only on this phone, or on LoopVib's servers. Read-only facts with links to the real
 // switches; it adds no toggles of its own (roadmap rule: no fake controls).
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ import { useAppLock } from '../lib/appLock';
 import { call, online } from '../lib/api';
 
 type Item = { t: string; where: 'device' | 'server' | 'both'; what: string; on: boolean | null; route?: string };
-const WHERE = { device: 'Only on this phone', server: 'On VibeLoop servers', both: 'Phone + servers' } as const;
+const WHERE = { device: 'Only on this phone', server: 'On LoopVib servers', both: 'Phone + servers' } as const;
 
 export function DataUse({ navigation }: any) {
   const smart = useFeature('smartChips'); const lock = useAppLock(x => x.on);

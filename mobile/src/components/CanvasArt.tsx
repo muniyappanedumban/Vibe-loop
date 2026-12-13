@@ -1,4 +1,4 @@
-// Small drawings for photos and Blinks, drawn for VibeLoop in this file: no downloads, no traced art (docs/registers/ART_LICENCES.md).
+// Small drawings for photos and Blinks, drawn for LoopVib in this file: no downloads, no traced art (docs/registers/ART_LICENCES.md).
 import React from 'react';
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 import type { ArtKey } from '../lib/layers';

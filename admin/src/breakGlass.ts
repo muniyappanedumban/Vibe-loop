@@ -10,7 +10,7 @@ const SHORT_ID = /^(?=.*[A-HJKMNP-Z])(?=.*[2-9])[A-HJKMNP-Z2-9]{5}$/;   // R138 
 export const normId = (s: string) => s.replace(/\s+/g, '').toUpperCase();
 
 export function requestProblem(b: { userShortId: string; reason: string; proofRef: string; note: string }): string | null {
-  if (!SHORT_ID.test(normId(b.userShortId))) return 'A 5-character VibeLoop ID (letters and digits, no 0 O 1 I L)';
+  if (!SHORT_ID.test(normId(b.userShortId))) return 'A 5-character LoopVib ID (letters and digits, no 0 O 1 I L)';
   if (!(REASONS as readonly string[]).includes(b.reason)) return 'Pick one of the reasons';
   if (b.proofRef.trim().length < 3) return 'Add the proof reference (ticket, call or case number)';
   if (b.note.trim().length > 300) return 'Note: up to 300 characters';

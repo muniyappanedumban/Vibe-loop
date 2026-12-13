@@ -45,7 +45,7 @@ function LibraryPage({ find, before = '' }: { find: string; before?: string }) {
 export function AdLibrary() {
   const [text, setText] = useState(''); const [find, setFind] = useState('');
   return <section className="page"><h1>Ad Library</h1>
-    <p className="muted">Ads shown on VibeLoop in the last 90 days, and who paid for them.</p>
+    <p className="muted">Ads shown on LoopVib in the last 90 days, and who paid for them.</p>
     <form className="row" onSubmit={e => { e.preventDefault(); setFind(text.trim()); }}><Field label="Business name"><input value={text} maxLength={80} onChange={e => setText(e.target.value)} /></Field><button className="btn btn--primary">Search</button></form>
     <LibraryPage key={find} find={find} />
   </section>;

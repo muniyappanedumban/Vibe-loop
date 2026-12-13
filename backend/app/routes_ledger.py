@@ -1,7 +1,7 @@
 """Commission rules + creator ledger APIs.
 
 Finance staff (permission `finance`): commission rules (create, end, history, preview, brief defaults), ledger browser,
-payout holds, manual adjustments. Creators: their own balances and ledger (VibeLoop Earn)."""
+payout holds, manual adjustments. Creators: their own balances and ledger (LoopVib Earn)."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -187,7 +187,7 @@ def creator_balance(cid: str, a: M.User = Depends(FIN), db: Session = Depends(ge
     b = L.balances(db, cid); db.commit(); return b
 
 
-# ---------- creator (VibeLoop Earn) ----------
+# ---------- creator (LoopVib Earn) ----------
 @router.get("/me/earnings")
 def my_earnings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     b = L.balances(db, u.id); db.commit()

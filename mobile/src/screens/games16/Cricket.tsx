@@ -53,7 +53,7 @@ export function GameCricket({ route, navigation }: any = {}) {
     seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
   const canBat = !matchId || myTurn;
   const moBowl = useMotion('glow.game_cricket_bowl'); const moHit = useMotion('glow.game_cricket_hit'); const moBoundary = useMotion('glow.game_cricket_four_six'); const moWicket = useMotion('glow.game_cricket_wicket'); const moOver = useMotion('glow.game_cricket_over_done'); const moWin = useMotion('glow.game_cricket_win');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Cricket.title", "Cricket")} /><OffNote text={$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Cricket.title", "Cricket")} /><OffNote text={$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
   function finish(s: Shot) {
     if (matchId) { setShot(s); setT(0); setPhase('shot'); seen.current = m.inn[0].balls + m.inn[1].balls + 1; match.send({ tap: tapped.current }).then(ok => { if (!ok) { seen.current = null; setShot(null); setPhase('ready'); } }); return; }
     const n = record(m, s); setShot(s); setM(n); setT(0); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }

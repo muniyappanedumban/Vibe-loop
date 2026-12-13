@@ -14,11 +14,19 @@ const SECTION_PAGES = ['contact', 'login', 'signup'];
 export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
 export type LookLink = { text: string; link: string };
 export type FeatureText = { tagline: string; summary: string };
-export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
+export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; stores?: { play: string; appStore: string }; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
 export const safeLink = (v: unknown): string => (typeof v === 'string' && /^(\/(?![/\\])[^\s\\"'<>]*|https:\/\/[a-z0-9.-]+(\/[^\s\\"'<>]*)?)$/.test(v) ? v : '');
+/** A store page: only the two official stores, https. The server checks this too. */
+export const storeLink = (v: unknown, host: string): string => {
+  if (typeof v !== 'string' || v.length > 300) return '';
+  try {
+    const u = new URL(v), rest = u.pathname + u.search + u.hash;
+    return u.protocol === 'https:' && u.host === host && !u.username && !u.password && rest.length > 1 && v === `https://${host}${rest}` && /^\/[A-Za-z0-9@._~/%?=&#-]{1,250}$/.test(rest) ? v : '';
+  } catch { return ''; }
+};
 const links = (v: unknown, max: number): LookLink[] => (Array.isArray(v) ? v : []).map(x => ({ text: words(x?.text, 30), link: safeLink(x?.link) })).filter(x => x.text && x.link).slice(0, max);
 
 /** The look of one website in the server's answer, or null. `now`: a banner whose time is over is gone, also on a page that was left open. */
@@ -34,7 +42,8 @@ export function readLook(answer: unknown, site: string, now: number): SiteLook |
     hidePages: (Array.isArray(l.hidePages) ? l.hidePages : []).filter((x: unknown): x is string => typeof x === 'string' && HIDEABLE.includes(x)),
     ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
     ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
-    ...(Array.isArray(l.hideFeatures) ? { hideFeatures: l.hideFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}), off, ...(sky ? { skyline: true } : {}) };
+    ...(Array.isArray(l.hideFeatures) ? { hideFeatures: l.hideFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}), off, ...(sky ? { skyline: true } : {}),
+    ...(storeLink(l.stores?.play, 'play.google.com') || storeLink(l.stores?.appStore, 'apps.apple.com') ? { stores: { play: storeLink(l.stores?.play, 'play.google.com'), appStore: storeLink(l.stores?.appStore, 'apps.apple.com') } } : {}) };
 }
 
 let pending: Promise<SiteLook | null> | null = null;

@@ -18,7 +18,7 @@ import { quiet, useRoute, openLink, claim, release } from '../lib/guard';
 type Ann = { id: string; version: number; title: string; body: string; media?: string | null; cta?: { label: string; deepLink?: string; url?: string } | null;
   priority: 'security' | 'essential' | 'official'; requireAck: boolean; display: 'modal' | 'banner'; once?: string; expiresAt?: number | null };
 const RANK = { security: 0, essential: 1, official: 2 } as const;
-const TONE = { security: { bg: '#FDE8EA', fg: '#B42318', label: 'SECURITY' }, essential: { bg: '#FFF4DB', fg: '#8A5A00', label: 'IMPORTANT' }, official: { bg: '#E8ECFF', fg: '#2541B2', label: 'FROM VIBELOOP' } };
+const TONE = { security: { bg: '#FDE8EA', fg: '#B42318', label: 'SECURITY' }, essential: { bg: '#FFF4DB', fg: '#8A5A00', label: 'IMPORTANT' }, official: { bg: '#E8ECFF', fg: '#2541B2', label: 'FROM LOOPVIB' } };
 let dead = false;
 
 export async function fetchAnnouncements(trigger: 'launch' | 'login' | 'switch' | 'home'): Promise<Ann[]> {

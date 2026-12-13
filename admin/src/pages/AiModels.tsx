@@ -1,4 +1,4 @@
-/* R71 VibeLoop's own AI models: what is live, how good each version is, train a new one, put one live, go back. A new version never goes live by itself,
+/* R71 LoopVib's own AI models: what is live, how good each version is, train a new one, put one live, go back. A new version never goes live by itself,
    and the server refuses one that scores too low or is too slow. */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';

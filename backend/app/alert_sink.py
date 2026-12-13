@@ -165,7 +165,7 @@ def test_sink(a: M.User = Depends(OPS), db: Session = Depends(get_db)):
     from .safe_links import outbound_problem
     if (why := outbound_problem(s["webhookUrl"])): raise HTTPException(400, why)
     import httpx
-    try: r = httpx.post(s["webhookUrl"], json={"status": "test", "text": "VibeLoop alert sink test", "env": os.environ.get("ENV", "dev")}, timeout=5); ok = r.status_code < 300
+    try: r = httpx.post(s["webhookUrl"], json={"status": "test", "text": "LoopVib alert sink test", "env": os.environ.get("ENV", "dev")}, timeout=5); ok = r.status_code < 300
     except Exception as e: ok = False; r = type(e).__name__
     audit(db, a.handle, "ops.alertsink_test", str(ok)); db.commit()
     return {"ok": ok}

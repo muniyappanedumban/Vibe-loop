@@ -424,7 +424,7 @@ def check_age(db: Session, birth: str | None) -> int | None:
     from .config_resolver import resolve
     if asked(resolve(db, None)["features"], "teenSignup") and ua(db, "safety.parentalConsent"):   # R193 (owner, 12 Dec): 16-17 may join, only with guardian consent ON (their writes wait for it: consent_block)
         mn = max(16, int(ua(db, "safety.teenSignupAge") or 18))
-    if age < mn: raise HTTPException(403, f"You need to be at least {mn} to use VibeLoop")
+    if age < mn: raise HTTPException(403, f"You need to be at least {mn} to use LoopVib")
     return age
 
 def apply_age(db: Session, u: M.User, birth: str | None, age: int | None):
@@ -535,7 +535,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
     sec_event(db, u, "appeal_decided", ap.status); audit(db, a.handle, f"appeal.{ap.status}", f"{ap.id} {ap.kind} {ap.target}"); db.commit()
     from .privacy_act import told_later; told_later(moved, u.id)
-    notify(u.id, "Your appeal was reviewed", "We reversed our decision." if ap.status == "reversed" else "We kept our decision. Open VibeLoop for details.")
+    notify(u.id, "Your appeal was reviewed", "We reversed our decision." if ap.status == "reversed" else "We kept our decision. Open LoopVib for details.")
     return appeal_json(ap, u)
 
 # =====================================================================

@@ -3,8 +3,8 @@ import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery } from '../components/ui';
 import { ProductCard } from '../components/ProductCard';
-import { COMPANY, OTHER_APPS, FOUNDER, MISSION } from '../content/company';
-import { Linked } from '../components/Linked';
+import { StoreBadges } from '../components/StoreBadges';
+import { COMPANY, OTHER_APPS, MISSION } from '../content/company';
 import { HELP_FAQ, HOME_FAQ } from '../content/faq';
 import { say, useSiteLook } from '../lib/siteLook';
 
@@ -27,8 +27,8 @@ export function Safety() {
       <section className="container page-hero">
         <div>
           <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & trust</span>
-          <h1>{say(look, "company.privacyTitle", "You decide who sees you, and how VibeLoop fits into your day.")}</h1>
-          <p className="lead">Privacy, safety and wellbeing controls are built into every part of VibeLoop — and they're always yours to change.</p>
+          <h1>{say(look, "company.privacyTitle", "You decide who sees you, and how LoopVib fits into your day.")}</h1>
+          <p className="lead">Privacy, safety and wellbeing controls are built into every part of LoopVib — and they're always yours to change.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="controls">
@@ -61,8 +61,8 @@ export function Safety() {
 
       <section className="section" aria-labelledby="enc">
         <div className="container container--narrow stack">
-          <H2 id="enc">Security at VibeLoop</H2>
-          <Notice tone="info" title="Staff access">VibeLoop's internal moderation tools are a separate, access-controlled system. They are not part of this website, and public accounts can't reach them.</Notice>
+          <H2 id="enc">Security at LoopVib</H2>
+          <Notice tone="info" title="Staff access">LoopVib's internal moderation tools are a separate, access-controlled system. They are not part of this website, and public accounts can't reach them.</Notice>
           <p className="muted">Nothing online is 100% secure, and we won't pretend otherwise. If you find a security problem, email <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> or use the <Link to="/contact?topic=safety">contact page</Link>.</p>
         </div>
       </section>
@@ -90,8 +90,8 @@ export function About() {
       <section className="container page-hero page-hero--split">
         <div>
           <span className="eyebrow">About</span>
-          <h1>{say(look, "company.aboutTitle", "VibeLoop is crafted in Dharmapuri.")}</h1>
-          <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now VibeLoop, a social app for both sides of your life.</p>
+          <h1>{say(look, "company.aboutTitle", "LoopVib is crafted in Dharmapuri.")}</h1>
+          <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now LoopVib, a social app for both sides of your life.</p>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
           <img src="/brands/proudly-from-dharmapuri.png" alt="Proudly from Dharmapuri" width={360} height={170} style={{ maxWidth: '100%', background: '#fff', borderRadius: 'var(--r-lg)', padding: 'var(--s-4)', border: '1px solid var(--line)' }} />
@@ -113,7 +113,7 @@ export function About() {
             <H2 id="story">Our story</H2>
             <p className="muted">It started at home, in Dharmapuri, with apps that bring a whole town's everyday services together — first food delivery, then rides.</p>
             <p className="muted">Next came <a className="inline-link" href="#nxa">Nxa Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
-            <p className="muted">VibeLoop is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
+            <p className="muted">LoopVib is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
           </div>
         </div>
       </section>
@@ -133,50 +133,6 @@ export function About() {
       </On>
 
 
-      {FOUNDER && (
-        <>
-          <section className="section section--night" aria-labelledby="founder">
-            <div className="container founder">
-              <div className="founder__card">
-                {FOUNDER.photo
-                  ? <img src={FOUNDER.photo} alt={`${FOUNDER.name}, ${FOUNDER.role}`} width={160} height={160} className="founder__photo" />
-                  : <span className="founder__mono" aria-hidden="true">{FOUNDER.name.split(' ').map(w => w[0]).join('')}</span>}
-                <p className="founder__name">{FOUNDER.name}</p>
-                <p className="founder__role">{FOUNDER.role}</p>
-                {FOUNDER.education.map(e => <p key={e} className="founder__edu"><Icon name="creator" size={15} /> {e}</p>)}
-                <p className="founder__edu"><Icon name="spark" size={15} /> Building since {COMPANY.founded}</p>
-                <div className="founder__built">
-                  <p className="founder__label">Products built</p>
-                  <ul>{FOUNDER.built.map(([name, to]) => <li key={name}><Link to={to}>{name}</Link></li>)}</ul>
-                </div>
-              </div>
-              <div className="stack">
-                <span className="eyebrow">Meet the founder</span>
-                <h2 id="founder" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1 }}>{FOUNDER.headline}</h2>
-                <p className="lead" style={{ color: '#d9d5f2' }}>{FOUNDER.intro}</p>
-                <ol className="chapters">
-                  {FOUNDER.chapters.map(c => (
-                    <li key={c.title}><h3>{c.title}</h3><p><Linked text={c.body} /></p></li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          </section>
-
-          <section className="section" aria-labelledby="philosophy">
-            <div className="container">
-              <div className="section-head">
-                <span className="eyebrow">Philosophy</span>
-                <H2 id="philosophy">How we build</H2>
-                <p>Six principles that run through every product we make, from the first food order in Dharmapuri to VibeLoop.</p>
-              </div>
-              <ol className="principles">
-                {FOUNDER.philosophy.map(p => <li key={p.title}><h3>{p.title}</h3><p>{p.body}</p></li>)}
-              </ol>
-            </div>
-          </section>
-        </>
-      )}
 
       <section className="section section--alt" aria-labelledby="org">
         <div className="container">
@@ -188,13 +144,12 @@ export function About() {
             <dl className="org__facts">
               <div className="org__fact"><dt><span className="org__ic"><Icon name="store" size={20} /></span>Organisation</dt><dd>{COMPANY.name}</dd></div>
               <div className="org__fact"><dt><span className="org__ic"><Icon name="spark" size={20} /></span>Founded</dt><dd>{COMPANY.founded}<small>{COMPANY.home}</small></dd></div>
-              <div className="org__fact"><dt><span className="org__ic"><Icon name="user" size={20} /></span>Founder</dt><dd><a href="#founder">Muniyappan Edumban</a><small>B.Tech · M.Tech</small></dd></div>
               <div className="org__fact"><dt><span className="org__ic"><Icon name="mail" size={20} /></span>Email</dt><dd><a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a><small>Support, partnerships and press</small></dd></div>
             </dl>
             <div className="org__products">
               <p className="org__label">Products</p>
               <ul>
-                <li><Link to="/" className="org__prod"><img src="/vibeloop-mark.svg" alt="" width={40} height={40} /><span><b>VibeLoop</b><small>Social</small></span></Link></li>
+                <li><Link to="/" className="org__prod"><img src="/loopvib-mark.svg" alt="" width={40} height={40} /><span><b>LoopVib</b><small>Social</small></span></Link></li>
                 {OTHER_APPS.map(a => (
                   <li key={a.id}><Link to={`/products/${a.id}`} className="org__prod"><img src={a.logo} alt="" width={40} height={40} style={{ background: a.logoBg }} /><span><b>{a.name}</b><small>{a.kind}</small></span></Link></li>
                 ))}
@@ -218,6 +173,16 @@ export function Help() {
         <p className="lead">Quick answers below. If you don't find what you need, get in touch.</p>
         <div className="btn-row"><CtaLink to="/contact?topic=support" id="help_contact" variant="primary">Contact support</CtaLink></div>
       </section>
+      <section className="section" aria-labelledby="start">
+        <div className="container">
+          <H2 id="start">New here? Start in four steps</H2>
+          <ol className="steps">
+            {[['Create your account', 'Sign up with your phone number and email, then pick your @ID.', '/signup'], ['Set your privacy', 'Choose who can message you and who sees your posts.', '/safety#controls'], ['Find your people', 'Search by exact @ID, or join a Hood for your town or interest.', '/features/hoods'], ['Post or stay quiet', 'Share a Drop on Glow, or keep it to a Hush chat.', '/features']].map(([h, p, to]) => (
+              <li key={h}><h3>{h}</h3><p>{p}</p><Link className="inline-link" to={to}>Show me</Link></li>
+            ))}
+          </ol>
+        </div>
+      </section>
       <section className="section section--alt" aria-labelledby="topics">
         <div className="container">
           <H2 id="topics">Browse help topics</H2>
@@ -237,11 +202,21 @@ export function Help() {
               ['/features/feed-dial', 'dial', 'Streamdial', 'Turn parts of your Glow Stream up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
+              ['/features/travel', 'pin', 'Travel guide', 'Area guides, real places, official links and day plans.'],
+              ['/advertisers', 'megaphone', 'Ads Manager', 'Campaigns, audiences, ad rules and billing for advertisers.'],
+              ['/business', 'store', 'Business accounts', 'Set up a business profile and manage your team.'],
+              ['/help#get-the-app', 'download', 'Get the app', 'Where to download LoopVib for Android and iPhone.'],
               ['/products', 'store', 'Our other apps', 'Help with Nxa Ride and Nxa Ride Partner.'],
             ].map(([to, icon, h, p]) => (
               <Link key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></Link>
             ))}
           </div>
+        </div>
+      </section>
+      <section className="section section--night" aria-labelledby="get-the-app">
+        <div className="container container--narrow">
+          <H2 id="get-the-app">Get the app</H2>
+          <StoreBadges night />
         </div>
       </section>
       <On part="faq">

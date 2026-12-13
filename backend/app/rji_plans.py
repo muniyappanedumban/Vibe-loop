@@ -1,14 +1,14 @@
-"""RJI AI plans: Free Lifetime (₹0, always), Plus, Pro, Business (monthly or yearly) and Enterprise (custom), as a SEPARATE subscription from the
-VibeLoop plan, in its own table, so buying RJI AI Plus never replaces a Backstage Pass or a business plan (routes_subs.current_sub keeps one row
-per person). An admin may also BUNDLE a tier into any VibeLoop plan: a key "rji:<tier>" among that plan's features (KV plan_features, the
+"""RJI AI plans: Free (₹0 and on by default; the admin may price it or switch it off, owner 13 Dec), Plus, Pro, Business (monthly or yearly) and Enterprise (custom), as a SEPARATE subscription from the
+LoopVib plan, in its own table, so buying RJI AI Plus never replaces a Backstage Pass or a business plan (routes_subs.current_sub keeps one row
+per person). An admin may also BUNDLE a tier into any LoopVib plan: a key "rji:<tier>" among that plan's features (KV plan_features, the
 existing admin page) gives the tier to everyone entitled to the plan. India pricing rules of the money engine apply: nothing renews by itself;
 the person pays each period through a provider link (create_order, kind "rji"); the webhook's mark_paid calls on_paid here.
-  tier_of(db, u)     admin override (with its end) > paid RJI AI plan > bundled in the VibeLoop plan > "free"
+  tier_of(db, u)     admin override (with its end) > paid RJI AI plan > bundled in the LoopVib plan > "free"
   GET  /rji/plans                     the tiers, prices (minor units INR), trial days, what each gives (for the Plans screen)
   POST /rji/subscribe {tier, period}  → a payment link (sandbox in dev); the plan starts when it is paid
   POST /rji/trial {tier}              once per person per tier, when the admin set trialDays > 0
   POST /rji/cancel                    nothing renews anyway: this ends the plan at its end date and says so
-  GET/PUT /admin/rji/plans            prices, yearly, trialDays, on/off, name (finance perm, audited). Free cannot be turned off or priced."""
+  GET/PUT /admin/rji/plans            prices, yearly, trialDays, on/off, name (finance perm, audited). Free is edited like the others; staff accounts are never asked to pay."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -27,7 +27,7 @@ RANK = {t: i for i, t in enumerate(TIERS)}
 DAY = 86_400_000
 PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY}
 DEFAULT_PLANS = {
-    "free":       {"name": "Free Lifetime",   "month": 0,     "year": 0,      "trialDays": 0,  "on": True,  "custom": False, "blurb": "On-device AI chat, voice, basic automation. Forever, no card."},
+    "free":       {"name": "Free",            "month": 0,     "year": 0,      "trialDays": 0,  "on": True,  "custom": False, "blurb": "On-device AI chat, voice, basic automation. No card needed."},
     "plus":       {"name": "RJI AI Plus",     "month": 19900, "year": 199900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "More usage, advanced models, more automation rules."},
     "pro":        {"name": "RJI AI Pro",      "month": 49900, "year": 499900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "Workflows, business replies, advertising analysis."},
     "business":   {"name": "RJI AI Business", "month": 99900, "year": 999900, "trialDays": 14, "on": True,  "custom": False, "blurb": "Team, business inbox, multiple accounts, knowledge base."},
@@ -51,7 +51,6 @@ class RjiSub(Base):
 def plans(db: Session) -> dict:
     r = db.get(M.KV, (NS, "plans")); over = (r.value if r else None) or {}
     out = {t: {**DEFAULT_PLANS[t], **{k: v for k, v in (over.get(t) or {}).items() if k in DEFAULT_PLANS[t]}} for t in TIERS}
-    out["free"]["on"], out["free"]["month"], out["free"]["year"] = True, 0, 0
     return out
 
 def current(db: Session, uid: str) -> RjiSub | None:
@@ -61,20 +60,28 @@ def current(db: Session, uid: str) -> RjiSub | None:
     return max(rows, key=lambda s: RANK[s.tier]) if rows else None
 
 def bundled(db: Session, u: M.User) -> str | None:
-    """A tier the person's VibeLoop plan carries ("rji:plus" in its features), while that plan is entitled."""
+    """A tier the person's LoopVib plan carries ("rji:plus" in its features), while that plan is entitled."""
     from .routes_subs import current_sub, entitled, plan_features
     s = current_sub(db, u.id)
     if not (s and entitled(s)): return None
     ts = [k[4:] for k in plan_features(db, s.plan_id) if k.startswith("rji:") and k[4:] in TIERS]
     return max(ts, key=RANK.get) if ts else None
 
-def tier_of(db: Session, u: M.User) -> str:
+def own_tier(db: Session, u: M.User) -> tuple[str, bool]:
+    """(tier, set by the admin): the person's own tier, without any team seat they hold."""
     from .rji_ai import user_admin
     a = user_admin(db, u.id)
-    if a.get("tier") in TIERS and (not a.get("until") or int(a["until"]) > M.now_ms()): return a["tier"]
+    if a.get("tier") in TIERS and (not a.get("until") or int(a["until"]) > M.now_ms()): return a["tier"], True
     best = "free"
     if (s := current(db, u.id)): best = s.tier
     if (b := bundled(db, u)) and RANK[b] > RANK[best]: best = b
+    return best, False
+
+def tier_of(db: Session, u: M.User) -> str:
+    best, forced = own_tier(db, u)
+    if forced: return best                                   # the admin's own choice for this person stands
+    from .rji_team import seat_tier                          # R192 row 11: a seat in a Business team, while that plan carries it
+    if (t := seat_tier(db, u)) and RANK[t] > RANK[best]: best = t
     return best
 
 def sub_json(db: Session, u: M.User) -> dict:
@@ -106,6 +113,17 @@ def on_money_back(db: Session, o: M.Order) -> int:
     return n
 
 
+def free_open(db: Session, u: M.User) -> bool:
+    """May this person use RJI AI on the Free plan without paying? Yes while the admin keeps Free on at ₹0 (the default), always for staff,
+    and for anyone inside a period of Free they paid for. Otherwise they need a plan (owner 13 Dec: free or priced is the admin's choice)."""
+    from .perms import is_staff
+    if is_staff(u): return True
+    p = plans(db)["free"]
+    if p["on"] and not p["month"] and not p["year"]: return True
+    c = current(db, u.id)
+    return bool(c and c.tier == "free" and c.source in ("paid", "admin"))
+
+
 # ---------------------------------------------------------------- the person
 def _on(db: Session, u: M.User):
     from .rji_ai import on_for
@@ -116,11 +134,11 @@ def list_plans(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     _on(db, u)
     from .rji_ai import CATALOGUE, entitlements
     ent = entitlements(db); p = plans(db)
-    return {"mine": sub_json(db, u), "renewsItself": False, "note": "Nothing renews by itself: you pay each period when you choose to. No card details are stored by VibeLoop.",
-            "tiers": [{"tier": t, **p[t], "features": {fid: ent[fid][t] for fid in CATALOGUE}} for t in TIERS if p[t]["on"] or t == tier_of(db, u)]}
+    return {"mine": sub_json(db, u), "renewsItself": False, "note": "Nothing renews by itself: you pay each period when you choose to. No card details are stored by LoopVib.",
+            "tiers": [{"tier": t, **p[t], "features": {fid: ent[fid][t] for fid in CATALOGUE}} for t in TIERS if p[t]["on"] or (t != "free" and t == tier_of(db, u))], "needsPlan": not free_open(db, u)}
 
 class SubscribeIn(BaseModel):
-    tier: Literal["plus", "pro", "business"]; period: Literal["month", "year"] = "month"
+    tier: Literal["free", "plus", "pro", "business"]; period: Literal["month", "year"] = "month"      # "free" can be bought only while the admin has put a price on it
     provider: Literal["razorpay", "cashfree"] | None = None; coupon: str | None = Field(default=None, max_length=40)
 
 @router.post("/rji/subscribe")
@@ -136,7 +154,7 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     if b.coupon:
         from . import coupons as CP
         CP.on(db, u); amount, row = CP.price(db, u, b.coupon, f"rji:{b.tier}", amount, hold=True); note = CP.note(row.key)
-        def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}      # the code's use is counted, as for a VibeLoop plan (audit 12 Dec)
+        def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}      # the code's use is counted, as for a LoopVib plan (audit 12 Dec)
     return create_order(db, u, kind="rji", ref_id=f"{b.tier}:{b.period}", creator_id=None, amount=amount, currency="INR", provider=b.provider,
                         description=f"{p['name']} ({b.period})", note=note, **({"on_created": used} if used else {}))
 
@@ -161,7 +179,7 @@ def cancel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not s or s.source == "admin": raise HTTPException(404, "No RJI AI plan to cancel")
     for later in db.scalars(select(RjiSub).where(RjiSub.user_id == u.id, RjiSub.status == "active", RjiSub.source == "paid", RjiSub.ends_at > M.now_ms())): later.status = "cancelled"
     s.status = "cancelled"; audit(db, u.handle, "rji.plan.cancel", s.id); db.commit()
-    return {"cancelled": True, "keepsUntil": s.ends_at, "message": "Your plan is not charged again. You keep it until the end date, then you are on Free Lifetime."}
+    return {"cancelled": True, "keepsUntil": s.ends_at, "message": "Your plan is not charged again. It ends on the end date shown."}
 
 
 # ---------------------------------------------------------------- the Super Admin
@@ -178,7 +196,6 @@ def admin_plans(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return
 def put_plans(b: dict[str, PlanIn], a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     for t, x in b.items():
         if t not in TIERS: raise HTTPException(422, f"unknown tier {t}")
-        if t == "free" and (x.on is False or x.month or x.year): raise HTTPException(409, "Free Lifetime stays on and free")
     row = kv_lock(db, NS, "plans", {}); cur = dict(row.value or {})
     for t, x in b.items(): cur[t] = {**(cur.get(t) or {}), **x.model_dump(exclude_none=True)}
     row.value = cur; audit(db, a.handle, "rji.plans", ",".join(sorted(b))); db.commit()

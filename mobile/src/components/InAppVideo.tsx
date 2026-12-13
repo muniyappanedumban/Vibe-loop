@@ -1,7 +1,8 @@
-// In-app video player (owner order, 7 Dec): plays inside VibeLoop in a full-screen sheet instead of
+// In-app video player (owner order, 7 Dec): plays inside LoopVib in a full-screen sheet instead of
 // handing the file to an outside app. Native controls (play, seek, fullscreen, volume), playback speed,
 // loading, error and retry. Only one instance is open at a time because the caller mounts it on demand.
 import React, { useEffect, useState } from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { Pressable, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { MoModal } from '../lib/motion';   // the motion system's modal: Reduce Motion is respected (owner, 8 Dec)
 import { VideoView, useVideoPlayer } from 'expo-video';
@@ -65,7 +66,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: '#000' },
   top: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingTop: S.xl, paddingBottom: S.sm },
   title: { flex: 1, ...T.small, color: '#FFFFFF' } as any,
@@ -79,4 +80,4 @@ const st = StyleSheet.create({
   chipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
   chipT: { color: '#FFFFFF', fontWeight: '700' },
   chipTOn: { color: C.ink },
-});
+}));

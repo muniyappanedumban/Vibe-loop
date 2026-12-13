@@ -44,7 +44,7 @@ function Page() {
           <Field label={$t("app.screens.Passkeys.name", "Name, so you can tell it apart")} value={name} onChangeText={setName} maxLength={60} />
           <Btn title={$t("app.screens.Passkeys.add", "Add a passkey")} icon="lock" disabled={busy} onPress={() => run(async () => { await addPasskey(name); setName(''); }, 'Passkey added')} />
         </Card></Section>
-        : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Passkeys.web_only", "You can add a passkey in VibeLoop's web version, in a browser that supports passkeys.")}</Text>}
+        : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Passkeys.web_only", "You can add a passkey in LoopVib's web version, in a browser that supports passkeys.")}</Text>}
       {toast}
     </Screen>
   );

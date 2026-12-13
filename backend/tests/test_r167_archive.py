@@ -14,6 +14,7 @@ def test_gathers_and_respects_blocks_and_own_off(client, admin, riya):
     client.post(f"/posts/{theirs}/save", headers=riya); client.post(f"/posts/{mine}/archive", headers=riya)
     a = client.get("/me/vibe-archive", headers=riya).json()
     assert mine in a["archived"] and isinstance(a["collections"], list)
+    it = next(x for x in a["archivedItems"] if x["id"] == mine); assert it["text"] and it["text"] != mine and it["at"]      # the app shows its words, never the id
     if theirs in a["saved"]:
         client.post("/users/u1/block", headers=riya)
         assert theirs not in client.get("/me/vibe-archive", headers=riya).json()["saved"]

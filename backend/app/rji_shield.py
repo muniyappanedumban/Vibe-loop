@@ -150,7 +150,7 @@ def caller_summary(db: Session, caller: M.User, callee: M.User) -> dict | None:
     why = ([] if friends else ["not a friend"]) + ([f"account {days} days old"] if days < 30 else []) + ([f"{reports} open report(s)"] if reports else []) + (["first call between you"] if first else []) + ([] if caller.phone_verified else ["phone not verified"])
     return {"verdict": verdict, "friend": friends, "accountDays": int(days), "phoneVerified": bool(caller.phone_verified), "openReports": int(reports), "firstCall": first, "sameState": bool(caller.state and caller.state == callee.state), "why": why,
             "advice": {"trusted": "A friend. Answer as usual.", "unknown": "Not a friend. Never share OTPs, PINs or money on a call. RJI AI can answer first if you turned auto-answer on.", "caution": "Be careful. Let it go to RJI AI or voicemail, or reject."}[verdict],
-            "note": "Signals from VibeLoop's own data only: no phone-number lookup, no outside service."}
+            "note": "Signals from LoopVib's own data only: no phone-number lookup, no outside service."}
 
 
 # ---------------------------------------------------------------- the person
@@ -173,7 +173,7 @@ def check(b: CheckIn, u: M.User = Depends(current_user), db: Session = Depends(g
     mask(text)
     out = {**v, "lang": lang, "advice": advice(v["level"], lang) if v["level"] != "none" else "", "safeReply": (SAFE_REPLY.get(lang) or SAFE_REPLY.get(base(lang)) or SAFE_REPLY["en"]) if v["level"] != "none" else None}
     if b.kind == "document": out["documentNote"] = "RJI Shield cannot tell a real document from a fake one. It can only say whether this request for a document looks like a known scam. Never send ID photos to someone you have not verified."
-    if b.kind == "payment": out["paymentNote"] = "Pay only inside VibeLoop or an app you opened yourself. Nobody genuine asks for an OTP, a PIN or a fee to receive money."
+    if b.kind == "payment": out["paymentNote"] = "Pay only inside LoopVib or an app you opened yourself. Nobody genuine asks for an OTP, a PIN or a fee to receive money."
     return out
 
 @router.get("/rji/shield/caller/{uid}")

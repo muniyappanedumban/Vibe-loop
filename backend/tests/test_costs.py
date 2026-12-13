@@ -1,4 +1,4 @@
-"""Monthly bills of VibeLoop itself: typed by staff, beside the spend Connect recorded."""
+"""Monthly bills of LoopVib itself: typed by staff, beside the spend Connect recorded."""
 from app import connect as C
 
 def put(client, h, month, bills, v=0, **k): return client.put(f"/admin/costs/{month}", headers=h, json={"bills": [{"service": s, "amount": a} for s, a in bills], "v": v, **k})

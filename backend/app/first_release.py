@@ -1,6 +1,6 @@
 """What the first store release promises, held on the server so that no admin setting can undo it (env NO_ADS,
 NO_PAYMENTS, NO_HEALTH, NO_LIFEREEL and FIRST_RELEASE, each on its own; production's compose file sets all five). Not set, "" or "0": off, the settings decide. Anything else is on, also a typing mistake.
- - NO_ADS: no business ad, promotion, in-app message, "From VibeLoop" promo, boost or "Our apps" card is served, and no boost is sold.
+ - NO_ADS: no business ad, promotion, in-app message, "From LoopVib" promo, boost or "Our apps" card is served, and no boost is sold.
  - NO_PAYMENTS: the money switches count as off for everybody, no order (so no payment page) is made and no payout is requested or sent.
  - NO_HEALTH: the Emergency Card (Lifecard), Workout Pair (Fitpair), Mood Weather, Check-in Circle and Habit Buddies count as off. Nothing is deleted.
  - NO_LIFEREEL: LifeReel counts as off, and nobody opens one that was shared before. Its owner can still delete it.
@@ -39,4 +39,4 @@ def overlay(cfg: dict) -> dict:
 
 
 def old_sign_up_closed() -> None:
-    if on(): raise HTTPException(403, "Please create your account in the VibeLoop app")
+    if on(): raise HTTPException(403, "Please create your account in the LoopVib app")

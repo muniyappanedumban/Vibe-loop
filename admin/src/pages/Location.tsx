@@ -31,7 +31,7 @@ export function LocationPage() {
     <div className="grid g2">
       <Card title="Places (search, map previews, Nearby)" extra={cfg.data ? <Pill tone={on('places') ? 'mint' : 'red'}>{on('places') ? 'on' : 'off'}</Pill> : null}>
         <table><tbody>
-          <tr><td>Map provider</td><td>{!plugs.data ? '—' : maps?.configured ? <><Pill tone="mint">Google key set</Pill> <span className="muted small">{maps.mode ?? ''}</span></> : <><Pill tone="amber">no key</Pill> <span className="muted small">search uses places already on VibeLoop; map images show as plain cards</span></>}</td></tr>
+          <tr><td>Map provider</td><td>{!plugs.data ? '—' : maps?.configured ? <><Pill tone="mint">Google key set</Pill> <span className="muted small">{maps.mode ?? ''}</span></> : <><Pill tone="amber">no key</Pill> <span className="muted small">search uses places already on LoopVib; map images show as plain cards</span></>}</td></tr>
           <tr><td>Nearby radius</td><td>1 – {n(Math.min(25, Number(L.nearbyMaxKm ?? 25)))} km <span className="muted small">(limits.nearbyMaxKm, hard cap 25)</span></td></tr>
           <tr><td>Precision shown</td><td>Own position rounded to ~1.1 km before any use. Nearby shows whole-km distances, never coordinates.</td></tr>
         </tbody></table>

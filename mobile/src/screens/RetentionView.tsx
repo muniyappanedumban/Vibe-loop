@@ -1,4 +1,4 @@
-// CAT10K M044.A08: how long VibeLoop keeps things — read from the live policy staff set (GET /retention/policy).
+// CAT10K M044.A08: how long LoopVib keeps things — read from the live policy staff set (GET /retention/policy).
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { T } from '../theme/tokens';

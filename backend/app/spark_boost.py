@@ -11,7 +11,7 @@ What a boost can never do:
   - run on hidden, scheduled or non-public posts, or appear in Circle, Fresh, Mood, Interests or Hush.
 Every boosted item is labelled "Boosted" (with paid / awarded) in the API.
 
-Paid boosts spend from the creator's VibeLoop Business ad wallet per boosted impression (unique viewer per day) at
+Paid boosts spend from the creator's LoopVib Business ad wallet per boosted impression (unique viewer per day) at
 `cpm` — the same ledger path as ads (advertiser_wallet → revenue_ads), so the staging sandbox works for top-ups.
 Only known adults can buy boosts. Staff can award free boosts (impression-capped) with a reason; everything is audited.
 Reports separate paid reach (viewers reached through the boost) from organic reach (all other viewers)."""
@@ -311,7 +311,7 @@ def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if b.days > s["maxDays"]: raise HTTPException(400, f"Boosts run at most {s['maxDays']} days")
     _target(db, b.targetKind, b.targetId, u.id)
     from .routes_advertisers import my_adv, wallet
-    a = my_adv(db, u)  # boosts are paid from your VibeLoop Business ad wallet
+    a = my_adv(db, u)  # boosts are paid from your LoopVib Business ad wallet
     # /boosts isn't under /business, so nobody asks a role here. A boost is for one's own post: from the wallet of a business only its owner's, no member's, whatever the role.
     if a.owner_id != u.id: raise HTTPException(403, "Only the owner of the business can start a boost from its wallet")
     if a.status != "verified": raise HTTPException(403, "Your business account needs verification first")

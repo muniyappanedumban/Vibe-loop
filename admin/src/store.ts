@@ -40,7 +40,7 @@ export const DEFAULT_FLAGS: Flag[] = [
 ];
 
 export const defaultSettings: Settings = {
-    general: { name: 'VibeLoop', tagline: 'Your World. Your People. Your Moments.', language: 'English (India)', maintenance: false },
+    general: { name: 'LoopVib', tagline: 'Your World. Your People. Your Moments.', language: 'English (India)', maintenance: false },
     security: { minLength: 12, requireSymbols: true, rotationDays: 0, mfa: { Owner: true, Creator: false, Editor: true, Analyst: false, Viewer: false, Fan: false, Staff: true }, sessionMins: 30, passkeys: true },
     moderation: { holdReports: 5, holdRisk: 80, reasons: [
       { code: 'R-COPY', label: 'Copyright / unlicensed audio' }, { code: 'R-HARASS', label: 'Harassment or bullying' }, { code: 'R-SPAM', label: 'Spam or link bait' },

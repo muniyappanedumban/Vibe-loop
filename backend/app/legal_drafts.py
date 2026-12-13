@@ -17,11 +17,11 @@ MARK = "DRAFT FOR THE LAWYER: check every sentence and fill the [brackets] befor
 
 PRIVACY = f"""**{MARK}**
 
-This policy explains what information the VibeLoop app and website collect, why, and the choices you have. VibeLoop is provided by [registered business name] ("we", "us").
+This policy explains what information the LoopVib app and website collect, why, and the choices you have. LoopVib is provided by [registered business name] ("we", "us").
 
 # 1. Who is responsible for your data
 
-[Registered business name] is the Data Fiduciary for personal data processed through VibeLoop. This policy is published under the Information Technology Act, 2000, the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011, and the Digital Personal Data Protection Act, 2023. Our Grievance Officer's details are at the end of this policy.
+[Registered business name] is the Data Fiduciary for personal data processed through LoopVib. This policy is published under the Information Technology Act, 2000, the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011, and the Digital Personal Data Protection Act, 2023. Our Grievance Officer's details are at the end of this policy.
 
 # 2. What we collect
 
@@ -32,9 +32,9 @@ This policy explains what information the VibeLoop app and website collect, why,
 **Your content:** the Drops, Blinks, Loops, Moods, Echoes, comments, messages, files and Vault items you create.
 **Places:** your location, only when you allow it: for example to tag a place, find things nearby, send a place in a chat, or share your live location for a time you choose in Orbit.
 **Messages to us:** what you send when you contact support or report something.
-**Payouts, if you earn on VibeLoop:** bank or UPI details and PAN, to pay you and as the tax law requires.
+**Payouts, if you earn on LoopVib:** bank or UPI details and PAN, to pay you and as the tax law requires.
 
-## Information created when you use VibeLoop
+## Information created when you use LoopVib
 
 Your reactions, follows, saves, Squad and Hood memberships.
 What you search for, the posts you watch and your interests, to show you relevant posts.
@@ -45,7 +45,7 @@ If you make a payment, the order ID from the payment provider. We do not store c
 
 # 3. How we use it
 
-To run VibeLoop: create your account, show your content to the audience you choose, deliver messages and calls.
+To run LoopVib: create your account, show your content to the audience you choose, deliver messages and calls.
 To keep people safe: detect spam and abuse, act on reports, and protect accounts (for example two-step sign-in).
 To support you when you contact us.
 To meet legal obligations, such as responding to lawful requests from authorities.
@@ -66,9 +66,9 @@ We process your personal data on the basis of the consent you give when you crea
 
 # 6. Sharing with others
 
-We share personal data only with service providers that help us run VibeLoop (such as hosting, storage, notifications, maps, sign-in codes and payments), under contracts that limit their use of it; with other teams of ours where needed to provide the service; and with authorities when the law requires it.
+We share personal data only with service providers that help us run LoopVib (such as hosting, storage, notifications, maps, sign-in codes and payments), under contracts that limit their use of it; with other teams of ours where needed to provide the service; and with authorities when the law requires it.
 
-VibeLoop data is stored on servers located in India [lawyer: confirm against the running servers]. Some providers, such as those for notifications and maps, may process limited data outside India.
+LoopVib data is stored on servers located in India [lawyer: confirm against the running servers]. Some providers, such as those for notifications and maps, may process limited data outside India.
 
 # 7. How long we keep it
 
@@ -87,7 +87,7 @@ We keep your information while your account is active. Moods are deleted when th
 
 # 9. Children
 
-VibeLoop is for adults. You must be at least 18 years old to create an account or use VibeLoop. We ask for your date of birth when you sign up. If we learn that someone under 18 has an account, we will act on it.
+LoopVib is for adults. You must be at least 18 years old to create an account or use LoopVib. We ask for your date of birth when you sign up. If we learn that someone under 18 has an account, we will act on it.
 
 A parent or guardian who thinks their child has an account can contact our Grievance Officer to have it reviewed or deleted.
 
@@ -107,21 +107,21 @@ For privacy questions, requests or complaints, contact our Grievance Officer: [n
 
 TERMS = f"""**{MARK}**
 
-These terms are an agreement between you and [registered business name] for your use of VibeLoop. By creating an account or using VibeLoop, you agree to them.
+These terms are an agreement between you and [registered business name] for your use of LoopVib. By creating an account or using LoopVib, you agree to them.
 
-# 1. Who can use VibeLoop
+# 1. Who can use LoopVib
 
 You must be at least 18 years old. You must give accurate account details and keep your password safe. You're responsible for activity on your account.
 
 # 2. Your content
 
-You own what you post. By posting on VibeLoop, you give us a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate VibeLoop and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within VibeLoop or we must keep it by law.
+You own what you post. By posting on LoopVib, you give us a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate LoopVib and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within LoopVib or we must keep it by law.
 
 # 3. House rules
 
 Be kind and respect others. You must not post, share or send content that harasses, bullies, threatens or impersonates anyone; is obscene, pornographic, paedophilic, or harmful to children; is hateful or promotes enmity on the basis of religion, caste, race, gender or any other identity; invades someone's privacy, including their body or private information, or is shared without consent; infringes copyright, trademarks or other rights (rights holders can report it through the app); is knowingly false or misleading, or promotes gambling, scams or illegal activity; threatens the unity, integrity, security or sovereignty of India, or public order; or contains viruses or code meant to disrupt any system.
 
-You must also not spam, buy or fake engagement, access accounts or data that aren't yours, or interfere with VibeLoop.
+You must also not spam, buy or fake engagement, access accounts or data that aren't yours, or interfere with LoopVib.
 
 # 4. Hoods and communities
 
@@ -135,11 +135,11 @@ If content shows you in a state of nudity or a sexual act, or impersonates you, 
 
 # 6. Paid features
 
-If VibeLoop offers paid features, prices and terms will be shown before you pay. Payments are processed by our payment providers; we do not store card details. Cancellations and refunds are covered by the refund and cancellation policy; paid features are digital and nothing is shipped.
+If LoopVib offers paid features, prices and terms will be shown before you pay. Payments are processed by our payment providers; we do not store card details. Cancellations and refunds are covered by the refund and cancellation policy; paid features are digital and nothing is shipped.
 
 # 7. Advertising
 
-[Lawyer: choose one before publishing. While ads are off:] The first version of the VibeLoop app doesn't show ads. If that changes, we'll update these terms first. [Once ads are on:] Ads are clearly labelled as ads. Ads are never placed inside Hush conversations or calls or in Vault, and are never aimed at people under 18 or based on sensitive traits.
+[Lawyer: choose one before publishing. While ads are off:] The first version of the LoopVib app doesn't show ads. If that changes, we'll update these terms first. [Once ads are on:] Ads are clearly labelled as ads. Ads are never placed inside Hush conversations or calls or in Vault, and are never aimed at people under 18 or based on sensitive traits.
 
 # 8. Ending your account
 
@@ -147,7 +147,7 @@ You can delete your account at any time from your account settings. Deletion has
 
 # 9. Disclaimers and liability
 
-VibeLoop is provided "as is". We work hard to keep it available and safe, but we can't promise it will always be uninterrupted or error-free. To the extent allowed by law, we are not liable for indirect or consequential losses, or for content posted by other users.
+LoopVib is provided "as is". We work hard to keep it available and safe, but we can't promise it will always be uninterrupted or error-free. To the extent allowed by law, we are not liable for indirect or consequential losses, or for content posted by other users.
 
 # 10. Indemnity
 
@@ -167,8 +167,8 @@ We may update these terms. If changes are important, we'll tell you in the app o
 
 REFUND_EMPTY = "[DRAFT: the refund and cancellation policy has not been written yet. Admin > Company & legal details > Refund policy.]"
 DRAFTS = {
-    "privacy": ("Privacy policy", "What VibeLoop collects, why, and your choices. " + MARK, PRIVACY),
-    "terms": ("Terms of service", "The agreement for using VibeLoop. " + MARK, TERMS),
+    "privacy": ("Privacy policy", "What LoopVib collects, why, and your choices. " + MARK, PRIVACY),
+    "terms": ("Terms of service", "The agreement for using LoopVib. " + MARK, TERMS),
     "refund-policy": ("Refund and cancellation policy", "When and how payments are refunded or cancelled. " + MARK, "{refund}"),
 }
 

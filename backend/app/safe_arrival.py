@@ -17,7 +17,7 @@ LATE = "You didn't check in, and nobody who watches your Safe Arrival can be rea
 NOT_YET = "You didn't check in, and we couldn't reach anybody who watches your Safe Arrival yet. Call someone if you need help."
 
 
-ALARM_WORDS = "They expected to arrive by now. Open VibeLoop for their note, or give them a call."      # never the note itself: it is often a place, and this stands on a locked screen
+ALARM_WORDS = "They expected to arrive by now. Open LoopVib for their note, or give them a call."      # never the note itself: it is often a place, and this stands on a locked screen
 GONE = "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else."
 
 

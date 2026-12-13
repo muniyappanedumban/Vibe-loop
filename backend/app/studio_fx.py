@@ -339,7 +339,7 @@ def edl(jid: str, format: str = Query("edl", pattern="^(edl|json)$"), u: M.User 
         d = (e - s) / float(v.get("speed") or 1)
         events.append({"n": i, "reel": f"CLIP{i:03d}", "file": c["mediaUrl"].split("/")[-1], "srcIn": s, "srcOut": e, "recIn": rec, "recOut": rec + d}); rec += d
     if format == "json": return {"fps": 30, "speed": v.get("speed", 1), "events": events, "audio": v.get("audio")}
-    lines = [f"TITLE: VibeLoop Cutroom {jid}", "FCM: NON-DROP FRAME", ""]
+    lines = [f"TITLE: LoopVib Cutroom {jid}", "FCM: NON-DROP FRAME", ""]
     for ev in events:
         lines += [f"{ev['n']:03d}  {ev['reel']:<8} AV    C        {_tc(ev['srcIn'])} {_tc(ev['srcOut'])} {_tc(ev['recIn'])} {_tc(ev['recOut'])}", f"* FROM CLIP NAME: {ev['file']}"]
     return PlainTextResponse("\n".join(lines) + "\n", media_type="text/plain", headers={"Content-Disposition": f'attachment; filename="{jid}.edl"'})

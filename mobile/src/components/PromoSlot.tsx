@@ -1,5 +1,6 @@
-// VibeLoop's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
+// LoopVib's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { sharedGet } from '../lib/sharedGet';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Image, StyleSheet } from 'react-native';
@@ -13,7 +14,7 @@ import { track } from '../lib/promoEvents';
 
 // Badge text: the server's labelText may already carry the brand ("Sponsored · Acme"), so add it only when it's absent.
 export const badgeText = (label?: string | null, brand?: string | null) => {
-  const l = label ?? 'From VibeLoop';
+  const l = label ?? 'From LoopVib';
   return l.toUpperCase() + (brand && !l.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : '');
 };
 type Promo = { id: string; version?: number; title: string; body: string; kind: string; mediaUrl?: string | null; url?: string | null; deepLink?: string | null; cta?: string | null; label?: string; brand?: string | null };
@@ -30,7 +31,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
         const url = `/promos/slot?surface=${SURFACE[placement] ?? placement}&deviceId=${encodeURIComponent(await deviceId())}`; const r = await sharedGet(url, () => call<any>('GET', url), 3000);   // banner + in-feed slot: one ask
         const x = r?.item; if (!x) { setP(null); return; }
         setP({ id: x.id, version: x.version, title: x.title ?? x.headline ?? '', body: x.text ?? x.caption ?? '', kind: x.media?.kind === 'video' ? 'video' : x.media ? 'image' : 'card', mediaUrl: x.media?.url ?? null,
-               url: x.cta?.url ?? null, deepLink: x.cta?.deepLink ?? null, cta: x.cta?.label ?? null, label: x.labelText ?? x.label ?? 'From VibeLoop', brand: x.brand?.name ?? null });
+               url: x.cta?.url ?? null, deepLink: x.cta?.deepLink ?? null, cta: x.cta?.label ?? null, label: x.labelText ?? x.label ?? 'From LoopVib', brand: x.brand?.name ?? null });
         track(x.id, x.version, 'render', { surface: SURFACE[placement] ?? placement });
       } catch (e: any) {
         if (e?.status !== 404) return;
@@ -54,10 +55,10 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   hide: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -12 },
   wrap: { marginBottom: 14 }, card: { borderRadius: 20, padding: 16 },
   badge: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }, badgeT: { fontSize: 10, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.8 },
   title: { color: '#fff', fontWeight: '700', fontSize: 18, marginTop: 10, letterSpacing: -0.3 }, body: { color: 'rgba(255,255,255,.75)', fontWeight: '600', marginTop: 4, lineHeight: 19 },
   cta: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, marginTop: 12 },
-});
+}));

@@ -2,8 +2,8 @@
 export type Contact = { name: string; relation: string; phone: string };
 export type EmergencyInfo = { contacts: Contact[]; bloodGroup?: string | null; medicalNotes?: string | null; city?: string | null; consentVersion?: string; updatedAt?: number };
 export const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-export const CALL_112 = 'In danger now? Call 112. VibeLoop is not an emergency service.';
-export const NOTICE = 'This is optional. We keep only what you type here, encrypted and apart from everything else. No one at VibeLoop can see it, except two senior staff together in a real emergency (risk to life, a missing person, child safety or a medical emergency), for 15 minutes. Every time it is opened you are told who opened it, when and why. You can delete it at any time.';
+export const CALL_112 = 'In danger now? Call 112. LoopVib is not an emergency service.';
+export const NOTICE = 'This is optional. We keep only what you type here, encrypted and apart from everything else. No one at LoopVib can see it, except two senior staff together in a real emergency (risk to life, a missing person, child safety or a medical emergency), for 15 minutes. Every time it is opened you are told who opened it, when and why. You can delete it at any time.';
 /** Checks before sending; the server checks again. Returns the first problem or null. */
 export function infoProblem(i: EmergencyInfo): string | null {
   if (i.contacts.length > 2) return 'Add up to 2 emergency contacts.';
@@ -15,5 +15,5 @@ export function infoProblem(i: EmergencyInfo): string | null {
 }
 export type Opening = { id: string; by: string; reason: string; at: number; minutes: number };
 /** The staff role, never a name and never the info itself. */
-export const openingLine = (o: Opening) => `By VibeLoop staff${o.by === 'staff' ? '' : ` (${o.by.replace(/_/g, ' ')})`}. Reason: ${o.reason.replace(/_/g, ' ')}. For up to ${o.minutes} minutes.`;
+export const openingLine = (o: Opening) => `By LoopVib staff${o.by === 'staff' ? '' : ` (${o.by.replace(/_/g, ' ')})`}. Reason: ${o.reason.replace(/_/g, ' ')}. For up to ${o.minutes} minutes.`;
 export const isInfo = (x: any): x is EmergencyInfo => !!x && Array.isArray(x.contacts) && x.contacts.length <= 2 && !('idDocument' in x) && !('passport' in x);

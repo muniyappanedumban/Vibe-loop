@@ -1,7 +1,7 @@
 """Staff see what many people look for (R114 port of search_ux.py, 7a0fdc288, on the search history there is). Pausing the history itself is PUT /me/search-prefs in search_ux.py; paused() is asked before anything is written down.
 GET /admin/search/top (features.searchTop, OFF: 404): Glow only, and only words that PEOPLE or more different people have in their history. Nothing that could point at one person: no @, no long numbers,
 no name, handle or short ID of an account that isn't verified, also not inside a longer search. The list is kept for ten minutes.
-BEFORE IT GOES ON: the list can still hold a name that matches no account (a first name, a nickname, somebody who isn't on VibeLoop)."""
+BEFORE IT GOES ON: the list can still hold a name that matches no account (a first name, a nickname, somebody who isn't on LoopVib)."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session

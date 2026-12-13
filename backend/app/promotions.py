@@ -1,6 +1,6 @@
 """Promotion Centre · unified promotion (owner spec §08 §10 §18 §19, contract §2 §3). One model for every admin-made
 promotion: brand-labelled cards, banners and the full-screen launch item (channel "card"), and in-app messages — toasts,
-banners, cards, popups (channel "inapp"). The older /promos (From VibeLoop) and admin Boosts keep working; paid business
+banners, cards, popups (channel "inapp"). The older /promos (From LoopVib) and admin Boosts keep working; paid business
 ads stay in Adworks (auction) and are not duplicated here.
 
 States (12): draft · in_review · changes_requested · approved · scheduled · live · paused · on_hold · completed ·
@@ -11,8 +11,8 @@ Every content change (edit, rollback) is a new version, is recorded in promotion
 isn't served until approved again. The person who last changed the content can never review it (checked by user id).
 Brands with assigned admins: only they (and the owner) create, change, submit, publish, pause or archive that brand's
 promotions; review, hold/release and Instant Stop stay open to every marketing.write member.
-Labels follow the brand: own brands run as essential/official/internal ("From VibeLoop"); partner and external brands
-only as external ("Partner") or commercial ("Sponsored") — never as "From VibeLoop".
+Labels follow the brand: own brands run as essential/official/internal ("From LoopVib"); partner and external brands
+only as external ("Partner") or commercial ("Sponsored") — never as "From LoopVib".
 
 Serving: priority ladder essential > official > internal > external > commercial, then `priority`, then shown less today.
 Location (ZoneLock): a listed country/state/PIN must match when we know the person's; when we don't, they still get it
@@ -43,13 +43,13 @@ router = APIRouter()
 MKT = perm("marketing")
 LADDER = {"essential": 0, "official": 1, "internal": 2, "external": 3, "commercial": 4}
 OWN_CLASSES = ("essential", "official", "internal")
-LABEL = {"essential": "From VibeLoop", "official": "From VibeLoop", "internal": "From VibeLoop", "external": "Partner", "commercial": "Sponsored"}
+LABEL = {"essential": "From LoopVib", "official": "From LoopVib", "internal": "From LoopVib", "external": "Partner", "commercial": "Sponsored"}
 SURFACES = ("home", "explore", "launch", "feed", "flicks", "blinks", "web")
 CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen")  # what the model and the app can really render
 INAPP_FORMATS = ("toast_top", "toast_bottom", "banner", "card", "popup", "fullscreen")
 STATES = ("draft", "in_review", "changes_requested", "approved", "scheduled", "live", "paused", "on_hold", "completed", "rejected", "stopped", "archived")
 EVENT_CAP = 20  # client events of one type, per promotion, per person, per day (= the highest per-person daily cap)
-DEEP = r"^vibeloop://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?$"  # in-app links; same rule as the app
+DEEP = r"^(?:loopvib|vibeloop)://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?$"  # in-app links; same rule as the app
 
 
 class Promotion(Base):
@@ -144,8 +144,8 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
     if b.klass not in OWN_CLASSES:   # ONE LIST 1554: a paid or partner promotion never reads like a notice from us (title, text, button, brand name)
         from .system_voice import impersonates
         if (w := impersonates(b.title, b.text, b.cta.label if b.cta else None, br.name if br else None)):
-            _bad(f"A partner or sponsored promotion can't read like a VibeLoop notice (found “{w}”)")
-    if br.ownership != "own" and b.klass in OWN_CLASSES: _bad("Partner and external brands run as external (labelled Partner) or commercial (labelled Sponsored), never as “From VibeLoop”")
+            _bad(f"A partner or sponsored promotion can't read like a LoopVib notice (found “{w}”)")
+    if br.ownership != "own" and b.klass in OWN_CLASSES: _bad("Partner and external brands run as external (labelled Partner) or commercial (labelled Sponsored), never as “From LoopVib”")
     if b.cta and not (b.cta.deepLink or b.cta.url): _bad("The button needs a link: an in-app link (vibeloop://open/…) or an https address")
     if b.cta:
         from .safe_links import need
@@ -174,7 +174,7 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
         if b.media: _bad("In-app messages don't carry media")
         if not b.skippable: _bad("Only a full-screen promotion can be non-skippable")
         if b.klass not in OWN_CLASSES:
-            if "hush" in b.modules: _bad("Hush stays ad-free — only VibeLoop's own non-commercial messages can show there")
+            if "hush" in b.modules: _bad("Hush stays ad-free — only LoopVib's own non-commercial messages can show there")
             if b.format in ("popup", "fullscreen"): _bad("Partner and sponsored in-app messages are toasts, banners or cards — the full-screen slot for them is the launch promotion")
         if not b.style.dismissible and (b.format in ("popup", "fullscreen") or b.klass not in OWN_CLASSES): _bad("This message must stay dismissible")
         if b.style.colors and contrast(b.style.colors.fg, b.style.colors.bg) < 4.5:

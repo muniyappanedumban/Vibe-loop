@@ -10,14 +10,14 @@ const u = (site: string, p: string) => (site ? site + p : p);
 
 export function llmsTxt(site: string): string {
   const L: string[] = [];
-  L.push('# VibeLoop', '', `> VibeLoop is a social app made in ${COMPANY.home}, India, by a team founded in ${COMPANY.founded}${FOUNDER ? ` by ${FOUNDER.name}` : ''}. Glow is VibeLoop's public side (posts and discovery); Hush is its private side (chats and calls). The same team makes Nxa Ride (cabs, autos, bikes, EVs and parcels).`, '');
+  L.push('# LoopVib', '', `> LoopVib is a social app made in ${COMPANY.home}, India, by a team founded in ${COMPANY.founded}${FOUNDER ? ` by ${FOUNDER.name}` : ''}. Glow is LoopVib's public side (posts and discovery); Hush is its private side (chats and calls). The same team makes Nxa Ride (cabs, autos, bikes, EVs and parcels).`, '');
   L.push(`Contact: ${COMPANY.email}`, '');
-  L.push('## VibeLoop features');
+  L.push('## LoopVib features');
   for (const f of FEATURES) L.push(`- [${f.name}](${u(site, '/features/' + f.slug)}): ${f.tagline} ${f.summary}`);
   L.push('', '## Our other apps');
   for (const a of OTHER_APPS) L.push(`- [${a.name}](${u(site, '/products/' + a.id)}): ${a.kind}. ${a.summary} Download: ${a.links.map(l => `${l.store} ${l.href}`).join('; ')}`);
   L.push('', '## Company');
-  L.push(`- [About VibeLoop](${u(site, '/about')}): mission, story, founder and philosophy.`);
+  L.push(`- [About LoopVib](${u(site, '/about')}): mission, story and our other apps.`);
   L.push(`- [Safety and privacy](${u(site, '/safety')})`, `- [Privacy policy](${u(site, '/privacy')})`, `- [Terms of service](${u(site, '/terms')})`, `- [Refund and cancellation policy](${u(site, '/refund')})`, `- [Shipping and delivery](${u(site, '/shipping')}): digital features only; nothing is shipped.`, `- [Help](${u(site, '/help')})`, `- [Contact](${u(site, '/contact')})`);
   L.push('', '## Optional', `- [Full text for AI assistants](${u(site, '/llms-full.txt')})`);
   return L.join('\n') + '\n';
@@ -25,7 +25,7 @@ export function llmsTxt(site: string): string {
 
 export function llmsFullTxt(site: string): string {
   const L: string[] = [];
-  L.push('# VibeLoop — full reference', '');
+  L.push('# LoopVib — full reference', '');
   L.push('## The team', `- Name: ${COMPANY.name}`, `- Based in: ${COMPANY.home}, India`, `- Founded: ${COMPANY.founded}`, `- Mission: ${MISSION}`, `- Email: ${COMPANY.email}`);
   if (FOUNDER) {
     L.push('', `## Founder: ${FOUNDER.name}`, `- Role: ${FOUNDER.role}`, ...FOUNDER.education.map(e => `- Education: ${e}`), '', FOUNDER.intro, '');
@@ -35,7 +35,7 @@ export function llmsFullTxt(site: string): string {
     L.push('', '### Innovations');
     for (const i of FOUNDER.innovations) L.push(`- ${i.title}: ${i.body}`);
   }
-  L.push('', '## VibeLoop features');
+  L.push('', '## LoopVib features');
   for (const f of FEATURES) {
     L.push('', `### ${f.name} — ${f.tagline}`, `URL: ${u(site, '/features/' + f.slug)}`, f.summary, `Who it's for: ${f.whoFor}`, 'How it works:', ...f.steps.map((s, i) => `${i + 1}. ${s}`), 'Controls:', ...f.controls.map(c => `- ${c}`), `Privacy & safety: ${f.safety}`);
   }

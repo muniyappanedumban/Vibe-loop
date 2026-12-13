@@ -39,11 +39,11 @@ def ai_model_id(v: str) -> str:
     return aliases.get(t, (v or "").strip()) or AI_DEFAULT_MODEL
 
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
-            "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "emailFromName": "VibeLoop", "smsTemplateId": "", "dltTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
+            "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "emailFromName": "LoopVib", "smsTemplateId": "", "dltTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
             "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
             "payu": {"mode": "test", "merchantKey": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
-            "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "VibeLoop", "tls": True, "enabled": False},
+            "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "LoopVib", "tls": True, "enabled": False},
             "ai": {"provider": "anthropic", "model": AI_DEFAULT_MODEL, "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
 
 # R154: one key per kind of travel partner. Stored and switched here; nothing calls them until the owner signs with a partner and that part ships.
@@ -177,7 +177,7 @@ def test_ai(cfg: dict) -> dict:
     return {"ok": False, "message": f"{prov} rejected the key — {err_text(r)}"}
 
 def test_stored_only(name: str):
-    return lambda cfg: {"ok": True, "message": f"{name} keys are stored (encrypted). VibeLoop doesn't call {name} yet, so they can't be tested live — they'll be used when that adapter ships."}
+    return lambda cfg: {"ok": True, "message": f"{name} keys are stored (encrypted). LoopVib doesn't call {name} yet, so they can't be tested live — they'll be used when that adapter ships."}
 
 def test_onetap(app: str):
     """Food and ride partners (owner 4 Dec): one signed catalogue read. Places nothing."""

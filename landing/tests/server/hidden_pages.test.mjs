@@ -31,8 +31,8 @@ test('a sitemap written over several lines loses whole <url> blocks, never leavi
 });
 
 test('llms.txt loses the lines naming a hidden page, keeps the rest', () => {
-  const txt = ['# VibeLoop', '- [Features](https://x.in/features): what it does', '- [Hush](https://x.in/features/hush)', '- [Help](https://x.in/help)', 'Our features are many.'].join('\n');
-  assert.equal(llmsWithout(txt, ['features']), ['# VibeLoop', '- [Help](https://x.in/help)', 'Our features are many.'].join('\n'));
+  const txt = ['# LoopVib', '- [Features](https://x.in/features): what it does', '- [Hush](https://x.in/features/hush)', '- [Help](https://x.in/help)', 'Our features are many.'].join('\n');
+  assert.equal(llmsWithout(txt, ['features']), ['# LoopVib', '- [Help](https://x.in/help)', 'Our features are many.'].join('\n'));
 });
 
 test('parts switched off on the Switch Desk: contact, login and signup are hidden pages, their posts are refused; unknown names are ignored', async () => {

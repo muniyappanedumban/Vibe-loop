@@ -2,6 +2,7 @@
 // progress, retry on failure, replace and remove, plus an add tile (Gallery · Photo · Record). Used by Make (Drops,
 // Blinks, Flicks), Moods, chat, comments and Edit profile so every surface picks media the same way.
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React, { useState } from 'react';
 import { HOLDS } from '../lib/holds';
 import { Mo } from '../lib/motionKit';
@@ -79,7 +80,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   thumb: { borderRadius: 16, overflow: 'hidden', borderWidth: 1.5, backgroundColor: '#E8EAF1' },
   badge: { position: 'absolute', top: 6, left: 6, minWidth: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   badgeT: { color: '#fff', fontSize: 11, fontWeight: '700' },
@@ -99,4 +100,4 @@ const st = StyleSheet.create({
   opt: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, borderRadius: 14, borderWidth: 1 },
   optT: { fontWeight: '700', fontSize: 14 },
   hint: { fontSize: 12, marginTop: 6, fontWeight: '500' },
-});
+}));

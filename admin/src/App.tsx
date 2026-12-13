@@ -158,6 +158,10 @@ import { WebPropertiesPage } from './pages/WebProperties';
 import { limitRows } from './limitRows';
 import { PriceComparePage } from './pages/PriceCompare';
 import { MarketingPlansPage } from './pages/MarketingPlans';
+import { MainSwitches } from './pages/MainSwitches';
+import { SettingsTools } from './pages/SettingsTools';
+import { Enterprise } from './pages/Enterprise';
+import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 
@@ -169,7 +173,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['connections', 'Friends & Connections'],
   ['payouts', 'Payouts'],
   ['health', 'System health'],
-  ['costs', 'What VibeLoop costs'],
+  ['costs', 'What LoopVib costs'],
   ['flags', 'Emergency stops'],
   ['pinning', 'Certificate pinning'],
   ['audit', 'Change history'],
@@ -252,6 +256,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['smartfilters', 'Smart Filters'],
   ['filtermanager', 'Filter Manager'],
   ['switchdesk', 'Switch desk'],
+  ['settingstools', 'Settings tools'],
+  ['enterprise', 'Enterprise'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
   ['internships', 'Internships'],
@@ -371,6 +377,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   smartfilters: 'config.read',
   filtermanager: 'config.read',
   switchdesk: 'config.read',
+  settingstools: 'config.read',
+  enterprise: 'marketing.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
   competitions: 'config.read',
@@ -613,8 +621,8 @@ function Login() {
   const [paused, setPaused] = useState<number | null>(null); const [viaCode, setViaCode] = useState(false); const [otp, setOtp] = useState('');
   const mins = paused ? Math.ceil(paused / 60) : 0;
   return <div className="login">
-    <div className="login-art"><div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-      <div><span className="eyebrow">Admin Panel</span><h2>Manage VibeLoop in one place.</h2><p>People, safety, payments and settings. Every change is written to Change history.</p></div><span /></div>
+    <div className="login-art"><div className="brand"><Logo /><div><b>LoopVib</b><small>Admin</small></div></div>
+      <div><span className="eyebrow">Admin Panel</span><h2>Manage LoopVib in one place.</h2><p>People, safety, payments and settings. Every change is written to Change history.</p></div><span /></div>
     <div className="login-form"><form onSubmit={async e => {
       e.preventDefault(); setBusy(true); setErr(null);
       try {
@@ -654,9 +662,11 @@ function Dashboard() {
     const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
     return <>
       <div className="hero">
-        <div><h2>Today on VibeLoop</h2><p>Counts and queues below come from the server ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
+        <div><h2>Today on LoopVib</h2><p>Counts and queues below come from the server ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
+      <div className="frow"><div className="grow"><b>New to this panel?</b><small>A short tour opens the main pages one by one and says what each is for. It changes nothing.</small></div><button className="btn sm" onClick={startTour}>Take the tour</button></div>
+      {may('config.read') ? <MainSwitches /> : null}
       <div className="kpis">
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
         <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} />
@@ -709,7 +719,7 @@ function Users() {
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
         <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
-        <td className="muted">{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
+        <td className="muted" style={{ whiteSpace: 'nowrap' }}>{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
         <td className="r">{u.id !== me?.id && <button disabled={busy} className={'btn sm ' + (u.suspended ? 'ghost' : 'danger')} onClick={() => patch(u, { suspended: !u.suspended }, `${u.handle} ${u.suspended ? 'unsuspended' : 'suspended'}`)}>{u.suspended ? 'Unsuspend' : 'Suspend'}</button>}</td>
       </tr>)}
       {!r.data.length && <tr><td colSpan={8} className="empty">No accounts match “{q}”.</td></tr>}
@@ -1098,7 +1108,7 @@ function Revenue() {
       <div className="kpis">
         <Kpi label="Gross sales" value={paise(rv.gross)} sub={`Live · ${rv.paidOrders} paid orders`} />
         <Kpi label="Platform fee" value={s.platformFees ? fee + '%' : 'Off'} sub="Money settings (what the server books)" />
-        <Kpi label="Platform revenue" value={paise(rv.platform)} sub="Fees + VibeLoop's own plans" />
+        <Kpi label="Platform revenue" value={paise(rv.platform)} sub="Fees + LoopVib's own plans" />
         <Kpi label="Refunded" value={paise(rv.gross - rv.net)} sub="Processed refunds" />
       </div>
       <div className="grid g2-1">
@@ -1449,7 +1459,7 @@ const FEATURE_DESC: Record<string, string> = {
   draftBridge: 'Carry drafts between modules', focusSwitch: 'Focus mode mutes the other module', statuses: 'Vibes (24h statuses)', towns: 'Towns (communities)', viewOnce: 'View-once messages',
   sendLater: 'Scheduled messages', polls: 'Polls in chats', fadeChat: 'Disappearing messages', chatLock: 'Lock a chat behind device auth', payouts: 'Creator payouts', paidLoops: 'Paid Loops', live: 'Live sessions',
   money: 'Money master switch (set from Money switches)', subscriptions: 'Backstage Pass plans', store: 'Stash creator store', tips: 'Props (tips)', ads: 'Boosts (sponsored cards)', platformFees: 'Platform fee on paid orders',
-  blog: 'The Loopdown / Hush Notes (blog)', news: 'Fresh Wire (news)', appLinks: 'Get the Apps page', reviews: 'Reviews master switch', productReviews: 'Real Talk product reviews (needs Stash)', vouches: 'Vouches (creator reviews)', speakUp: 'Speak Up reports & tickets', promos: 'VibeLoop brand promos',
+  blog: 'The Loopdown / Hush Notes (blog)', news: 'Fresh Wire (news)', appLinks: 'Get the Apps page', reviews: 'Reviews master switch', productReviews: 'Real Talk product reviews (needs Stash)', vouches: 'Vouches (creator reviews)', speakUp: 'Speak Up reports & tickets', promos: 'LoopVib brand promos',
   chatCopy: 'Hush · Copy & Paste', quickPolish: 'Hush · Quick Polish (on-device grammar)', phrasebook: 'Hush · Phrasebook (common phrases)', smartChips: 'Hush · Smart reply chips', slashCommands: 'Hush · Slash commands', mysteryDrop: 'Hush · Mystery Drop', togetherTimer: 'Hush · Together Timer', placeDrop: 'Hush · Place Drop (location card)', partyChat: 'Hush · Party Chat (24h group)', readAloud: 'Hush · Read Aloud', chatExport: 'Hush · Chat export', hopBack: 'Hop Back between modules', hopShare: 'Hop Share to latest chat', outbox: 'Offline Outbox', fileDrop: 'Hush · File Drop (1 GB)', lenses: 'Glow · Vibe Tints', autoEdit: 'Glow · Auto Edit for video', miniVote: 'Glow · Mini Vote polls', pin3: 'Glow · Pin 3', saveStack: 'Glow · Save Stack', loveTrail: 'Glow · Love Trail', moodDrop: 'Mood Drop', emojiSuggest: 'Emoji suggestions while typing',
   realtime: 'Realtime gateway (live messages over WebSocket)', readReceipts: 'Read receipts (seen ticks)', typing: 'Typing indicators', voiceNotes: 'Voice notes in chats', calls: 'Voice & video calls (WebRTC)', push: 'Push notifications (Expo)',
   e2ee: 'End-to-end encryption (1:1 text, only when both devices have keys)', snaps: 'Zaps (view-once photo drops)', storyViewers: 'Blink viewers list', followRequests: 'Follow requests for private accounts', liveCamera: 'Live camera with lens overlays', demoMode: 'Offline demo button on sign-in', chatMedia: 'Hush · Photos & videos in chats', moodMedia: 'Hush · Photo & video Moods', hushSettings: 'Hush · Control Room (Hush settings)',
@@ -2165,7 +2175,7 @@ function StashPage() {
 const PLUGS: { k: string; name: string; desc: string; fields: [string, string, boolean][] }[] = [
   { k: 'razorpay', name: 'Razorpay', desc: 'Payment Links for Backstage Pass, Stash and Props. Test keys start with rzp_test_.', fields: [['keyId', 'Key ID', false], ['keySecret', 'Key secret', true], ['webhookSecret', 'Webhook secret', true]] },
   { k: 'cashfree', name: 'Cashfree', desc: 'Payment Links via Cashfree PG. Test mode uses sandbox.cashfree.com.', fields: [['appId', 'App ID', false], ['secretKey', 'Secret key', true], ['webhookSecret', 'Webhook secret (optional — falls back to secret key)', true]] },
-  { k: 'msg91', name: 'MSG91', desc: 'Sign-in and sign-up codes by SMS and email. SMS: a DLT-approved template with ##OTP##. Email: a template with {{otp}} and {{name}}. "Configured" needs the auth key plus both templates.', fields: [['authKey', 'Auth key (shared)', true], ['smsTemplateId', 'SMS template ID (SendOTP, DLT approved)', false], ['emailTemplateId', 'Email template ID', false], ['emailSender', 'From email (verified domain)', false], ['emailFromName', 'From name (default VibeLoop)', false], ['dltTemplateId', 'DLT template ID (stored for records)', false]] },
+  { k: 'msg91', name: 'MSG91', desc: 'Sign-in and sign-up codes by SMS and email. SMS: a DLT-approved template with ##OTP##. Email: a template with {{otp}} and {{name}}. "Configured" needs the auth key plus both templates.', fields: [['authKey', 'Auth key (shared)', true], ['smsTemplateId', 'SMS template ID (SendOTP, DLT approved)', false], ['emailTemplateId', 'Email template ID', false], ['emailSender', 'From email (verified domain)', false], ['emailFromName', 'From name (default LoopVib)', false], ['dltTemplateId', 'DLT template ID (stored for records)', false]] },
   { k: 'maps', name: 'Maps', desc: 'Place search & location tags. Google Geocoding or Mapbox.', fields: [['key', 'API key / access token', true]] },
   { k: 'turn', name: 'TURN (calls)', desc: 'Relay for voice & video calls behind strict NATs. Use a shared secret (coturn use-auth-secret) for short-lived credentials, or a static username + credential.', fields: [['urls', 'URLs (comma-separated turn:, turns:, stun:)', false], ['username', 'Static username', false], ['credential', 'Static credential', true], ['sharedSecret', 'Shared secret (coturn static-auth-secret)', true]] },
   { k: 'expo', name: 'Expo push', desc: 'Push notifications via the Expo Push API. Works without a token; add an access token if Enhanced Push Security is on.', fields: [['accessToken', 'Access token (optional)', true]] },
@@ -2260,7 +2270,7 @@ function PromoCard({ p, place }: { p: PromoRow; place: string }) {
   return <div className={'pcard pc-' + place}>
     {place !== 'chat_list' && <div className="pc-media">{media}</div>}
     {place === 'chat_list' && <span className="pc-dot"><Icon name="promos" size={16} /></span>}
-    <div className="pc-body"><span className="pc-label">{p.label ?? 'From VibeLoop'}</span><b>{p.title || 'Promo title'}</b>{p.body && <small>{p.body}</small>}</div>
+    <div className="pc-body"><span className="pc-label">{p.label ?? 'From LoopVib'}</span><b>{p.title || 'Promo title'}</b>{p.body && <small>{p.body}</small>}</div>
     {p.cta && <span className="pc-cta">{p.cta}</span>}
   </div>;
 }
@@ -2294,7 +2304,7 @@ function PromosPage() {
     };
     return <>
       <Card title="Promos" extra={<div className="row"><LivePill />{cfgOk ? <><span className="small muted">Promos</span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /></> : null}<button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></div>}>
-        <p className="note">Our own brand promotions — shown to everyone the targeting matches, labelled “From VibeLoop”. Not ads: no sponsor, no money switch. {enabled ? '' : <b className="red">Promos are switched off for every country.</b>}</p>
+        <p className="note">Our own brand promotions — shown to everyone the targeting matches, labelled “From LoopVib”. Not ads: no sponsor, no money switch. {enabled ? '' : <b className="red">Promos are switched off for every country.</b>}</p>
         <table><thead><tr><th>Promo</th><th>Placements</th><th>Targeting</th><th>Schedule</th><th className="c">Priority</th><th>Status</th><th /></tr></thead><tbody>
           {list.data!.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}>
             <td><div className="who"><span className="pthumb">{p.mediaUrl ? <img src={mediaSrc(p.mediaUrl)!} alt="" /> : <Icon name="promos" size={16} />}</span><div><b>{p.title}</b><small>{p.kind} · {p.cta ?? 'no CTA'} → {p.url ?? '—'}</small></div></div></td>
@@ -2783,7 +2793,7 @@ function PushPage() {
           </tbody></table></Card>
       </>; }}</Gate>
     <Card title="Send a test push">
-      <p className="note">Queues a “Test from VibeLoop” push to every token of one member. Sends run in the background.</p>
+      <p className="note">Queues a “Test from LoopVib” push to every token of one member. Sends run in the background.</p>
       <form className="row" onSubmit={e => { e.preventDefault(); run(() => api<{ queued: boolean; tokens: number; message: string }>('/admin/push/test', { method: 'POST', body: { userId: uid.trim() } }), undefined, x => { setRes(x); r.reload(); }); }}>
         <input className="mono" aria-label="User id" value={uid} onChange={e => setUid(e.target.value)} placeholder="User id, e.g. usr_riya" />
         <button className="btn sm prism" disabled={busy || !uid.trim()}>Send test</button>
@@ -2864,7 +2874,7 @@ GUIDES.push(
     <>In Plugs → Cashfree keep mode <b>Test</b> (uses <code>sandbox.cashfree.com</code>), paste both, Save and Test connection.</>,
     <>Add a webhook to <code>{API_URL}/webhooks/cashfree</code> for payment-link events. Signatures are verified with <code>timestamp + body</code> HMAC-SHA256.</>] },
   { t: 'Run a brand promo for one state', icon: 'promos', href: '#/promos?edit=new', link: 'Open Promos', steps: [
-    <>Promos are our own brand messages (not ads): they show to everyone the targeting matches, labelled “From VibeLoop”.</>,
+    <>Promos are our own brand messages (not ads): they show to everyone the targeting matches, labelled “From LoopVib”.</>,
     <>In Promos press <b>New promo</b>. Add a title, body, CTA label and https link; upload an image or video (resumable, checked by contents) or paste a media URL.</>,
     <>Pick placements (Home banner, Feed, Chat list, Splash, Explore). Turn <b>Global</b> off, add country <code>IN</code> and state <code>TN</code> — filled lists combine with AND, so only Tamil Nadu sees it.</>,
     <>Optionally set start/end times and a priority (higher shows first). Check the live preview, then use <b>Preview as</b> IN/TN vs US to confirm who sees it.</>,
@@ -2919,7 +2929,7 @@ function LearnPage() {
     <Card title="Search the guides"><form onSubmit={e => { e.preventDefault(); location.hash = '#/learn?q=' + encodeURIComponent(qq.trim()); }}><input aria-label="Search guides" value={qq} onChange={e => setQq(e.target.value)} placeholder="e.g. refunds, zones, push" /></form>
       {qq.trim() ? hits.length ? <ul className="small mt">{hits.map(([k, t]) => <li key={k}><a href={'#/learn/' + k}><b>{label(k)}</b></a> · {groupOf(k)} — {t}</li>)}</ul> : <p className="muted mt">No guide matches.</p> : null}</Card>
     <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = shown.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
-    <Card className="learnhero"><span className="eyebrow">Staff guides</span><h2>How VibeLoop admin works</h2><p className="muted">Short how-tos for the jobs staff do most. Each one links to the page where you do it.</p></Card>
+    <Card className="learnhero"><span className="eyebrow">Staff guides</span><h2>How LoopVib admin works</h2><p className="muted">Short how-tos for the jobs staff do most. Each one links to the page where you do it.</p></Card>
     <div className="grid g2">{GUIDES.map(g => <Card key={g.t} title={g.t} extra={<Icon name={g.icon} />}><ol className="steps">{g.steps.map((s, i) => <li key={i}>{s}</li>)}</ol><a className="btn sm ghost mt" href={g.href}>{g.link} →</a></Card>)}</div>
   </>;
 }
@@ -3071,6 +3081,8 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   smartfilters: SmartFilters,
   filtermanager: FilterManager,
   switchdesk: SwitchDesk,
+  settingstools: SettingsTools,
+  enterprise: Enterprise,
   gamerewards: GameRewards,
   competitions: Competitions,
   internships: Internships,
@@ -3157,7 +3169,7 @@ function useAuth() {
 }
 export default function App() {
   const tok = useAuth();
-  return tok ? <><Console /><StepUpSheet /><AskWindow /></> : <Login />;
+  return tok ? <><Console /><StepUpSheet /><AskWindow /><AdminTour /></> : <Login />;
 }
 function Console() {
   const route = useHash(); const { slug } = route;
@@ -3188,7 +3200,7 @@ function Console() {
       <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
-        <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
+        <div className="brand"><Logo /><div><b>LoopVib</b><small>Admin</small></div></div>
         <SideNav pages={pages} slug={slug} badge={badge} v2={v2} n20={n20} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.crafted}</p>

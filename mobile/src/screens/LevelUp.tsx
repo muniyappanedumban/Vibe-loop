@@ -1,5 +1,6 @@
 // Level Up — short lessons with "Try it" buttons that open the real feature. Admin-switchable.
 import { noGreen } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React from 'react';
@@ -22,7 +23,7 @@ const LESSONS: { id: string; track: string; t: string; d: string; mins: number; 
   { id: 'h3', track: 'Hush', t: 'Squad & streaks', d: 'Requests, besties, Inner Circle, Friend Flame, Wave', mins: 2, icon: 'users', route: 'ChatMain' },
   { id: 'p1', track: 'Safety & privacy', t: 'Privacy Split & last seen', d: 'Who can message you, hidden identity, Ghost Hours', mins: 2, icon: 'lock', route: 'ChatMain' },
   { id: 'p2', track: 'Safety & privacy', t: 'Staying safe in Glow', d: 'Comment Guard, restrict, block, Speak Up', mins: 2, icon: 'shield', route: 'Trust' },
-  { id: 'm1', track: 'Earn', t: 'Stash, Backstage Pass & Props', d: 'When VibeLoop switches money on in your region', mins: 3, icon: 'wallet', route: 'CashFlow' },
+  { id: 'm1', track: 'Earn', t: 'Stash, Backstage Pass & Props', d: 'When LoopVib switches money on in your region', mins: 3, icon: 'wallet', route: 'CashFlow' },
 ];
 export function Learn({ navigation }: any) {
   const st = useSocial(); const done = LESSONS.filter(l => st.lessons.includes(l.id)).length; const tracks = Array.from(new Set(LESSONS.map(l => l.track)));
@@ -47,4 +48,4 @@ export function Learn({ navigation }: any) {
     </Screen>
   );
 }
-const s = StyleSheet.create({ hero: { borderRadius: 24, padding: 20, marginBottom: 16 } });
+const s = liveSheet(() => StyleSheet.create({ hero: { borderRadius: 24, padding: 20, marginBottom: 16 } }));

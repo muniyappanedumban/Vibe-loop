@@ -8,7 +8,7 @@ import { CollapsibleSection } from '../components/Collapsible';
 import { QuestsCard } from '../components/QuestsCard';
 import { Fx, useMotion } from '../lib/motion';
 import { LEAVE_MS } from '../lib/motionEvent';
-// VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
+// LoopVib add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
 // Glow: Daily Spark · Time Capsules · Kudos.  Hush: Pacts · Hush Tab · Safe Arrival.  Hubs: GlowExtras · HushExtras.
 import React, { useCallback, useRef, useState } from 'react';
 import { HOLDS } from '../lib/holds';

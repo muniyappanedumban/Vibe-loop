@@ -4,6 +4,7 @@
 // reposts: a repost shows the original Drop peeking behind it, credited to its author, only while the author still allows it;
 //   the author turns reposts on or off for this Drop; others repost when it is allowed.
 import { t as $t, useSwitch } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
 import { Mo } from '../lib/motionKit';
@@ -79,10 +80,10 @@ export function Reposts({ p, navigation, show }: { p: Post; navigation: any; sho
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   dot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff', borderWidth: 2, borderColor: C.violet },
   peekBack: { position: 'absolute', left: 10, right: -6, top: -6, bottom: 6, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, transform: [{ rotate: '2deg' }] },
-});
+}));
 
 /** duckCurve (needs videoTimeline): how far the music goes down under your voice when the video is rendered on the server. */
 export function DuckPicker({ postId }: { postId: string }) {

@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 11 (Glow) — each one switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 11 (Glow) — each one switchable in User App Settings (addons.glow.*).
 
   Playlist Pins       share a song link with a mood tag; others save it to their own pin list; top pins of the week.
   Two-Truths Game     post three statements (one is a lie); followers guess; reveal after N guesses or by the author.

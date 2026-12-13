@@ -1,5 +1,5 @@
 // Safe links (curated #016 + P13): before a link from a chat opens, show where it really goes and why it might be risky.
-// Runs entirely on this device — links from private chats are never sent to VibeLoop. Signals are explainable and never
+// Runs entirely on this device — links from private chats are never sent to LoopVib. Signals are explainable and never
 // claim a link is "safe". Staff can add known-bad domains (GET /safety/link-blocklist, cached for the session).
 import { confirm, notify } from './dialog';
 import { Linking } from 'react-native';
@@ -31,7 +31,7 @@ export function checkLink(raw: string): LinkCheck {
   if (!u || !/^https?:$/.test(u.protocol)) return { url: raw, host: '', site: '', level: 'danger', reasons: ['This is not a normal web link.'] };
   const host = u.hostname.toLowerCase(); const site = registrable(host); const reasons: string[] = []; let level: LinkCheck['level'] = 'info';
   const bump = (l: LinkCheck['level']) => { if (l === 'danger' || (l === 'caution' && level === 'info')) level = l; };
-  if (blocked && [...blocked].some(d => host === d || host.endsWith('.' + d))) { reasons.push('VibeLoop safety staff have marked this website as harmful.'); bump('danger'); }
+  if (blocked && [...blocked].some(d => host === d || host.endsWith('.' + d))) { reasons.push('LoopVib safety staff have marked this website as harmful.'); bump('danger'); }
   if (u.protocol === 'http:') { reasons.push('Not encrypted (http) — anything you type can be read on the way.'); bump('caution'); }
   if (u.username || u.password) { reasons.push('The address hides its real destination behind an “@”.'); bump('danger'); }
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')) { reasons.push('Goes to a bare number address, not a named website.'); bump('caution'); }

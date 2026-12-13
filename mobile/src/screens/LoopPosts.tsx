@@ -139,7 +139,7 @@ export function LoopPost({ navigation, route }: any) {
     <Card>{p.photo ? <Photo url={p.photo} h={280} label={p.title} /> : null}
       <Text style={T.body}>{line(p)}</Text><Text style={[T.small, { marginTop: 4 }]}>{p.isOwner ? $t(K + 'yours', 'Your post') : `${p.owner.name} (${p.owner.handle})`}</Text>
       {p.about ? <Text style={[T.body, { marginTop: 10 }]}>{p.about}</Text> : null}
-      {p.price ? <Text style={[T.small, { marginTop: 10 }]}>{$t(K + 'pay', 'VibeLoop doesn’t take or hold this payment. Check the item before you pay.')}</Text> : null}
+      {p.price ? <Text style={[T.small, { marginTop: 10 }]}>{$t(K + 'pay', 'LoopVib doesn’t take or hold this payment. Check the item before you pay.')}</Text> : null}
       {p.isOwner && (active || p.status === 'review') ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {p.status === 'agreed' ? <><Btn small title={$t(K + 'complete', 'Mark as done')} disabled={busy} onPress={() => run(() => post('complete'), $t(K + 'done', 'Done'))} />
           <Btn small kind="ghost" title={$t(K + 'reopen', 'Choose somebody else')} disabled={busy} onPress={() => run(() => post('reopen'))} /></> : null}

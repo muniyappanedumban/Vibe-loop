@@ -1,6 +1,7 @@
 // The Hush compose tray as one grid of tools (features.trayGrid). Tap a tool to open it below; "Edit" lets the person hide tools
 // for themselves (their own switch); the admin's per-tool switch still decides what exists. Light, dark and glass via CC / Skyline.
 import React from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
@@ -44,11 +45,11 @@ export function TrayGrid({ tiles, picked, hidden, editing, onPick, onToggle, onE
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -S.xs },
   tile: { alignItems: 'center', paddingHorizontal: S.xs, paddingVertical: S.sm, gap: S.xs },
   icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5 },
   lbl: { fontSize: 12, lineHeight: 18, textAlign: 'center', fontWeight: '600' },
   edit: { alignSelf: 'flex-end', paddingVertical: S.xs, paddingHorizontal: S.sm },
   editT: { fontSize: 13, lineHeight: 19, fontWeight: '600' },
-});
+}));

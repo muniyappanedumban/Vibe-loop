@@ -17,7 +17,7 @@ export function LaunchSplash({ module, onDone }: { module: string; onDone?: () =
   const bg = s?.bg && HEX.test(s.bg) ? s.bg : C.ink;
   const img = s?.image ? (s.image.startsWith('/media/') ? useSession.getState().apiUrl + s.image : /^https:\/\//.test(s.image) ? s.image : null) : null;
   return (
-    <Pressable onPress={onDone} disabled={!onDone} accessibilityLabel={s?.text || 'VibeLoop is starting'} style={{ flex: 1, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+    <Pressable onPress={onDone} disabled={!onDone} accessibilityLabel={s?.text || 'LoopVib is starting'} style={{ flex: 1, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
       {img ? <Image source={{ uri: img }} style={{ width: 180, height: 180, marginBottom: 20 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : null}
       {s?.text ? <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', textAlign: 'center' }}>{String(s.text).slice(0, 60)}</Text> : null}
     </Pressable>

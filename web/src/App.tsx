@@ -69,7 +69,7 @@ function Workspace() {
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
   if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
   else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
-  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">LoopVib has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
   else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
   else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;
@@ -108,7 +108,7 @@ function Workspace() {
     else if (seg[0] === 'ad-library' && adLib) body = <AdLibrary />;
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     // SKYLINE_ON_CHECK #16: a known page whose switch is off says so, instead of quietly showing Overview under its address
-    else if (KNOWN_OFF.includes(seg[0] ?? '')) body = <section className="page narrow"><h1>This page is turned off</h1><p className="muted">VibeLoop has switched this part of the Ads Manager off for now.</p><p><a className="btn" href="#/">Go to Overview</a></p></section>;
+    else if (KNOWN_OFF.includes(seg[0] ?? '')) body = <section className="page narrow"><h1>This page is turned off</h1><p className="muted">LoopVib has switched this part of the Ads Manager off for now.</p><p><a className="btn" href="#/">Go to Overview</a></p></section>;
     else body = <Dashboard adv={adv} />;
   }
   const site = useSiteLook();   // C/79

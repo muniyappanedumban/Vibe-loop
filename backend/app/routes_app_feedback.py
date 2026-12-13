@@ -1,4 +1,4 @@
-"""CAT10K M054.A09 "How is VibeLoop for you?": 1 to 5 and a note, per app, asked at most every 13 weeks and never in somebody's first two. Switch: catalogue item M054.A09, per app.
+"""CAT10K M054.A09 "How is LoopVib for you?": 1 to 5 and a note, per app, asked at most every 13 weeks and never in somebody's first two. Switch: catalogue item M054.A09, per app.
 An answer has no person, and both it and "this person was asked" keep only the WEEK: the same millisecond in both named whoever answered. Answers go after 26 weeks.
 Rows of the released version (a time in milliseconds, a key without a week) are still read until then."""
 import logging, secrets

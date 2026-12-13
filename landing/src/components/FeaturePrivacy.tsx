@@ -5,8 +5,8 @@ const APPLIES = <p className="muted"><em>Applies when this feature is available 
 export function FeaturePrivacy() {
   return (
     <div data-feature-privacy>
-      <><h2>Your VibeLoop ID</h2>{APPLIES}
-        <p>Every account can have a short 5-character VibeLoop ID so friends can find you. Searching by ID follows your privacy settings: people you have blocked see nothing, and a private account shows only your name and photo. You can ask us to change an ID only if it reads as an offensive word.</p></>
+      <><h2>Your LoopVib ID</h2>{APPLIES}
+        <p>Every account can have a short 5-character LoopVib ID so friends can find you. Searching by ID follows your privacy settings: people you have blocked see nothing, and a private account shows only your name and photo. You can ask us to change an ID only if it reads as an offensive word.</p></>
       <><h2>Emergency info (optional)</h2>{APPLIES}
         <p>You may add up to two emergency contacts, your blood group, a short medical note and your city. It is optional, you give consent before saving it, and you can delete it with one tap; deleting your account deletes it too. It is encrypted when stored. We never ask for or keep an identity document for this.</p>
         <p>Our staff can open it only in an emergency such as a risk to life, a missing person, child safety or a medical emergency. Two authorised people must approve, the reason is recorded in a log that cannot be changed, and <strong>we tell you every time it is opened</strong> (who, when and why). We delay that notice only when a written legal order requires it, for at most 30 days. In an emergency, call <strong>112</strong>.</p>

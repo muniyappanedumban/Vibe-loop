@@ -2,6 +2,7 @@
 // number → SMS code → date of birth → name → (e-mail, while the admin keeps access.emailRequiredAtSignup ON) → the @ID last → "@ID is yours" → Home.
 // A number that already has an account is signed in after the code. Nothing of the sign-up engine is replaced: the codes are auth_otp's, the account is /auth/register's.
 import React, { useEffect, useRef, useState } from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S } from '../theme/tokens';
@@ -133,7 +134,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         <Pressable onPress={go} disabled={busy || !ready} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onHoverIn={() => setHover('cta')} onHoverOut={() => setHover(null)} accessibilityRole="button" accessibilityState={{ disabled: busy || !ready }}
           style={{ marginTop: S.sm, opacity: busy || !ready ? 0.55 : 1, transform: [{ scale: press && down ? 0.97 : hover === 'cta' && ready ? 1.02 : 1 }] }}>
           <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.cta}><Text style={[st.ctaT, { color: '#fff' }]}>{busy ? '…' : cta}</Text></LinearGradient></Pressable>
-        {step === 'done' && me.current?.older ? <Text style={[st.small, { color: c.inkSoft, marginTop: 10, textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.older', 'This number had an older VibeLoop account. If it was yours, ask Support to get it back.')}</Text> : null}
+        {step === 'done' && me.current?.older ? <Text style={[st.small, { color: c.inkSoft, marginTop: 10, textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.older', 'This number had an older LoopVib account. If it was yours, ask Support to get it back.')}</Text> : null}
         {step === 'done' && me.current?.addEmail ? <Pressable onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ChangeEmail' }] })} accessibilityRole="button" style={st.link}>
           <Text style={[st.small, { color: c.accent, fontWeight: '700', textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.add_email', 'Add an email now, so you can get back in if you lose your number')}</Text></Pressable> : null}
         {step === 'phone' ? <Pressable onPress={() => navigation.replace('SignIn', { other: true })} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.other', 'Use email, @ID or a passkey instead')}</Text></Pressable> : null}
@@ -143,7 +144,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   fill: { flex: 1 },
   body: { flexGrow: 1, padding: S.xl, paddingTop: S.xl * 2, gap: S.lg, maxWidth: 520, width: '100%', alignSelf: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: S.md },
@@ -167,4 +168,4 @@ const st = StyleSheet.create({
   cta: { minHeight: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   ctaT: { fontSize: 16, fontWeight: '800' },
   tick: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: S.sm },
-});
+}));

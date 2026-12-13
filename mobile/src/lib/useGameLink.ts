@@ -71,7 +71,7 @@ export function useLiveGame<G extends { winner: number | null }>(id: string | un
   const end = g?.state?.log?.slice(-1)[0]; const champ = g?.state?.result?.winner; const lost: string | null = champ ? g!.players.find(p => p !== champ) ?? null : end?.m?.end ? end.by : null;
   const bad = g && g.status !== 'open' ? null : msg;   // a finished match shows its result, also when the partner's phone ended it first
   /** Shown instead of the board while there is nothing to play. */
-  const notice = (other: string) => (stuck && g?.status === 'open' ? $t("app.lib.useGameLink.stuck", "The two phones don't agree on the score. VibeLoop staff decide this match.") : !id || playing ? null : bad ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : side(lost) === side(me) ? `${other} wins the match.` : 'You win the match!'));
+  const notice = (other: string) => (stuck && g?.status === 'open' ? $t("app.lib.useGameLink.stuck", "The two phones don't agree on the score. LoopVib staff decide this match.") : !id || playing ? null : bad ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : side(lost) === side(me) ? `${other} wins the match.` : 'You win the match!'));
   return { g, playing, server, put, notice, failed: !!bad, load, here: link.here };
 }
 

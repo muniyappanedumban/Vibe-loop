@@ -6,7 +6,7 @@ import { Btn, Card, Field } from './UI';
 import { call, useSession } from '../lib/api';
 import { birthProblem, toIsoBirth, maskBirth } from '../lib/birthDate';
 
-/** Shown only while it is missing: some parts of VibeLoop are for adults and stay shut until the date is there. */
+/** Shown only while it is missing: some parts of LoopVib are for adults and stay shut until the date is there. */
 export function BirthDateCard({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const account = useSession(x => x.activeId); const [d, setD] = useState<{ canSet: boolean } | null>(null); const [v, setV] = useState(''); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false);
   useEffect(() => { let live = true; setD(null); setV(''); call<any>('GET', '/me/birth-date').then(r => { if (live) setD(r); }).catch(() => {}); return () => { live = false; }; }, [account]);

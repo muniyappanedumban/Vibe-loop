@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Card } from '../components/UI';
-import { call } from '../lib/api';
+import { moduleCall } from '../lib/api';
+const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (adsManagerApp)
 import { dayText } from './readModel';
 
 export type OutreachLead = { id: string; name: string; handle: string; sentAt: number; stage: 'replied' | 'waiting' | 'stopped' };

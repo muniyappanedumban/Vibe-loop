@@ -10,7 +10,7 @@ export function placeTargets(address: string, states: StateRef[]): { pin: string
   return { pin, state };
 }
 
-/** Radius and map-area targeting appear only while VibeLoop has switched them on (owner yes 1 Dec, R46; OFF by default; the server refuses too). */
+/** Radius and map-area targeting appear only while LoopVib has switched them on (owner yes 1 Dec, R46; OFF by default; the server refuses too). */
 export const radiusOn = (r?: { enabled?: unknown } | null) => r?.enabled === true;
 /** A radius kept inside the admin's km limits (a place picked before any slider move must still be valid). */
 export const clampKm = (km: number, min: number, max: number) => Math.min(max, Math.max(min, km));

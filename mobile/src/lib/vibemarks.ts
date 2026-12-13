@@ -1,4 +1,4 @@
-// R166 VibeMarks: one library of VibeLoop's own marks (VL_* ids). Pure helpers; the component is components/Mark.tsx.
+// R166 VibeMarks: one library of LoopVib's own marks (VL_* ids). Pure helpers; the component is components/Mark.tsx.
 export type MarkRow = { id: string; category: string; name: string; icon: string | null;
   /** a VibeMoji number drawn by the VibeMoji renderer (no art copied); staff can hide it (vibemojiHidden) */ moji?: number;
   /** a motionCatalogue key: the mark animates only through <Mo>, so the admin switches and Reduce Motion apply */ motion?: string };

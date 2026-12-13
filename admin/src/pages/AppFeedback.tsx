@@ -1,4 +1,4 @@
-/* App feedback (CAT10K M054.A09): answers to the in-app "How is VibeLoop for you?" prompt — average, spread and notes,
+/* App feedback (CAT10K M054.A09): answers to the in-app "How is LoopVib for you?" prompt — average, spread and notes,
    without names. GET /admin/feedback?app=. Needs analytics.read. */
 import { useState } from 'react';
 import { KIT } from '../App';

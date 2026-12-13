@@ -22,7 +22,7 @@ export type SfuHandle = {
 
 /** Join the call's SFU room. onPeers is called with the current remote people whenever tracks come and go. */
 export async function joinSfu(callId: string, media: 'audio' | 'video', onPeers: (p: SfuPeer[]) => void, onEnd: (why: string) => void): Promise<SfuHandle> {
-  if (!sfuSupported()) throw new Error('Calls with more than 6 people work in the web app for now. Open VibeLoop on the web to join.');
+  if (!sfuSupported()) throw new Error('Calls with more than 6 people work in the web app for now. Open LoopVib on the web to join.');
   const t = await call<{ url: string; token: string; sources: string[] }>('POST', `/calls/group/${callId}/token`);
   const LK: any = await import('livekit-client');
   const room = new LK.Room({ adaptiveStream: true, dynacast: true });

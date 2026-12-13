@@ -1,4 +1,4 @@
-/** Adworks web — API client. Uses the shared VibeLoop identity (/auth/login, /auth/mfa/verify): no second credential system.
+/** Adworks web — API client. Uses the shared LoopVib identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
 import { after401, makeRefresher, sendFresh, type RefreshDeps } from './tokenRefresh';
@@ -65,7 +65,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   try {
     res = await fetch(API_URL + path, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), cache: 'no-store', credentials: 'omit' });
   } catch {
-    throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0);
+    throw new ApiError('Can’t reach LoopVib. Check your connection and try again.', 0);
   }
   const text = await res.text();
   let data: unknown = null;
@@ -86,7 +86,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       const code = (d && typeof d === 'object' ? (d as { code?: unknown }).code : undefined);
       const next = await after401(refreshDeps, refresh, tok, retried, code, path);
       if ('retryWith' in next) return api<T>(path, opts, stepUp, true);
-      if ('offline' in next) throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0);   // still signed in
+      if ('offline' in next) throw new ApiError('Can’t reach LoopVib. Check your connection and try again.', 0);   // still signed in
     }
     throw new ApiError(msg, res.status);
   }
@@ -99,7 +99,7 @@ export async function download(path: string, filename: string, stepUp?: string):
   const began = getToken(); let res: Response;
   try {
     res = await sendFresh(refreshDeps, refresh, path, tok => fetch(API_URL + path, { headers: { Authorization: `Bearer ${tok}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' }), d => !!needOf(401, d));
-  } catch { throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0); }
+  } catch { throw new ApiError('Can’t reach LoopVib. Check your connection and try again.', 0); }
   if (!res.ok) {
     const data = await res.json().catch(() => null), need = needOf(res.status, data);
     if (need && !stepUp) return download(path, filename, await confirmed(need, began));
@@ -131,7 +131,7 @@ export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?:
 export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string }   // stage: vibeloop5 23d605a16 (absent on older servers)
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
-export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad', 'job_ad', 'product_ad', 'service_ad', 'collection_ad'] as const;   // R90: the last three are OFF until VibeLoop turns them on
+export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad', 'job_ad', 'product_ad', 'service_ad', 'collection_ad'] as const;   // R90: the last three are OFF until LoopVib turns them on
 /** Text-ad templates (server TEXT_STYLES). */
 export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Join group', 'Order now', 'Install', 'See the job'] as const;

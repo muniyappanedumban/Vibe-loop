@@ -6,7 +6,7 @@ import { parseIncoming } from '../src/lib/incoming.ts';
 const T = 'abcDEF123_-xyz4567890', CALL = `vibeloop://open/CallLinkOpen?t=${T}`, GROUP = 'vibeloop://open/JoinCode?group=cv_1a2b';
 
 test('a pasted call link or group code link opens its screen, also inside a message', () => {
-  assert.deepEqual(pastedLink(`Call me on VibeLoop Hush: ${CALL}\nSee you`), { route: 'CallLinkOpen', params: { t: T } });
+  assert.deepEqual(pastedLink(`Call me on LoopVib Hush: ${CALL}\nSee you`), { route: 'CallLinkOpen', params: { t: T } });
   assert.deepEqual(pastedLink(` ${GROUP} `), { route: 'JoinCode', params: { group: 'cv_1a2b' } });
 });
 test('nothing else does', () => {

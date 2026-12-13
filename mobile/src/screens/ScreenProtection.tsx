@@ -16,9 +16,9 @@ export function ScreenProtection() {
   const set = (side: 'hush' | 'glow', on: boolean) => { setBusy(true);
     (side === 'hush' ? patchHush({ blockScreenshots: on }) : call('PUT', '/me/screen-protection', { glow: on }))
       .then(() => { forgetScreenProtection(); return load(); }).catch(e => setErr(e?.message ?? 'Not changed')).finally(() => setBusy(false)); };
-  // Owner spec 21:20: the person's switch shows only when the admin allows a choice; otherwise a clear state set by VibeLoop.
+  // Owner spec 21:20: the person's switch shows only when the admin allows a choice; otherwise a clear state set by LoopVib.
   const row = (side: 'hush' | 'glow', title: string, sub: string) => !p ? null : <Row icon="lock" title={title}
-    sub={p[side].offered ? sub : 'Turned off by VibeLoop'}
+    sub={p[side].offered ? sub : 'Turned off by LoopVib'}
     right={p[side].offered ? <Toggle label={title} value={p[side].mine} onChange={v => { if (!busy && canToggle(p[side], v)) set(side, v); }} /> : undefined} />;
   return <Screen><Header title={$t("app.screens.ScreenProtection.screenshot_protection", "Screenshot protection")} sub={$t("app.screens.ScreenProtection.stop_screenshots_and_screen_recording_wh", "Stop screenshots and screen recording where your phone allows it")} />
     {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]} accessibilityRole="alert">{err}</Text> : null}

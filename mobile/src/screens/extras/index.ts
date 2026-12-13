@@ -201,6 +201,10 @@ Object.assign(ADDON_SCREENS, { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules,
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RJI Outreach (features.rjiOutreach, OFF)
+import { RjiPanel } from '../RjiPanel';
+Object.assign(ADDON_SCREENS, { RjiPanel })      // RJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
+import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
+Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
 
 // R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
@@ -357,3 +361,5 @@ import { TopicPage } from '../TopicPage';      // R187: a hashtag's page (topicP
 Object.assign(ADDON_SCREENS, { TopicPage });
 import { RjiCreate } from '../RjiCreate';
 Object.assign(ADDON_SCREENS, { RjiCreate })      // RJI Create (rjiSocial / rjiVideo / rjiEditor, OFF)
+import { VibeSphere, VibeCircle, VibeBridge } from '../VibeHubs';      // R167-02/05/19 (OFF)
+Object.assign(ADDON_SCREENS, { VibeSphere, VibeCircle, VibeBridge });

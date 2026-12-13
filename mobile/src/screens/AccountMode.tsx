@@ -39,7 +39,7 @@ export function AccountMode({ navigation }: any) {
   const setScope = (ctx: 'personal' | 'work', k: 'push' | 'email', v: boolean) => am && save({ notifications: { ...am.notifications, [ctx]: { ...am.notifications[ctx], [k]: v } } });
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.AccountMode.account_mode", "Account mode")} sub={$t("app.screens.AccountMode.how_you_use_vibeloop", "How you use VibeLoop")} />
+      <Header title={$t("app.screens.AccountMode.account_mode", "Account mode")} sub={$t("app.screens.AccountMode.how_you_use_vibeloop", "How you use LoopVib")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !am ? <SkeletonCard media={false} /> : (<>
         {!am.chosen ? <Section title={$t("app.screens.AccountMode.which_app_do_you_want", "Which app do you want?")}><Card>
           <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.AccountMode.you_can_switch_between_hush_and_glow_any", "You can switch between Hush and Glow any time.")}</Text>

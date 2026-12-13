@@ -363,7 +363,7 @@ def holds_money(db: Session, u: M.User) -> bool:
     if any((b.get(k) or 0) > 0 for k in ("available", "pending", "held")): return True
     if db.scalar(select(M.Payout.id).where(M.Payout.creator_id == u.id, M.Payout.status.notin_(("paid", "rejected", "failed", "cancelled"))).limit(1)): return True
     return bool(db.scalar(select(M.Subscription.id).where(M.Subscription.user_id == u.id, M.Subscription.status == "active").limit(1)))
-OLDER_MONEY = "This number has an older VibeLoop account with money in it. Contact support to continue."
+OLDER_MONEY = "This number has an older LoopVib account with money in it. Contact support to continue."
 REMIND_AFTER_MS = 24 * 3600_000
 NOMAIL = "phone.vibeloop.invalid"      # an account made by its number alone (access.emailRequiredAtSignup OFF) has this in place of an address; nothing is ever mailed to it
 

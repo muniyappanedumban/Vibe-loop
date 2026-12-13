@@ -1,7 +1,7 @@
 import { firstPicture } from './firstPicture';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
-import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
 import { pageOn } from './roleMenu';
 import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
@@ -14,6 +14,7 @@ import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windo
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
 import { leadRow } from './csv';
 import { LeadChatBtn } from './leadChat';
+import { ForgotPassword } from './forgot';
 import { StudioCreatives, StudioPick } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
@@ -37,6 +38,7 @@ import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
 import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
+import { GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
@@ -47,7 +49,7 @@ import { ask, askText } from './ask';
 
 const SUPPORT = 'support@dendo.store';
 
-// ================= sign in (shared VibeLoop identity) =================
+// ================= sign in (shared LoopVib identity) =================
 /** One whole literal server call per campaign action (path written out in full), so the r236 API map names every route (vibeloop4). */
 const CAMPAIGN_ACTION = {
   pause: (id: string) => api(`/business/campaigns/${id}/pause`, { method: 'POST' }),
@@ -59,12 +61,12 @@ const CAMPAIGN_ACTION = {
 } as const;
 type CampaignAction = keyof typeof CAMPAIGN_ACTION;
 /** R169 InsightFlow: the kinds of numbers on this page (server METRIC_KINDS). */
-const KIND_NOTE = 'Counted by VibeLoop: impressions, clicks, views, completions, reach and spend. Linked to your ad by our rules: leads, installs and sales. Worked out in advance: quotes and audience sizes.';
+const KIND_NOTE = 'Counted by LoopVib: impressions, clicks, views, completions, reach and spend. Linked to your ad by our rules: leads, installs and sales. Worked out in advance: quotes and audience sizes.';
 
 export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
-  const a = useAction();
+  const a = useAction(); const [forgot, setForgot] = useState(false);
   const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token, n.refreshToken); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -77,14 +79,15 @@ export function SignIn() {
     });
   };
   const restart = () => { setStep({ kind: 'ask', method: 'code' }); setCode(''); };
+  if (forgot) return <main className="auth" id="main"><ForgotPassword back={() => setForgot(false)} /></main>;
   const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
       <div className="auth__glow" aria-hidden />
       <form data-mscreen="SignIn" className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand brand--lg"><Logo size={36} /> <span>VibeLoop <b>Adforge</b></span></p>
+        <p className="brand brand--lg"><Logo size={36} /> <span>LoopVib <b>Adforge</b></span></p>
         <h1 id="auth-h">{title}</h1>
-        <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a VibeLoop account, a 6-digit code is on its way.` : 'Use your VibeLoop account. There is no separate advertiser password.'}</p>
+        <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a LoopVib account, a 6-digit code is on its way.` : 'Use your LoopVib account. There is no separate advertiser password.'}</p>
         {step.kind === 'mfa' ? (
           <Field label="6-digit code or backup code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus /></Field>
         ) : step.kind === 'code' ? (
@@ -99,8 +102,9 @@ export function SignIn() {
         {step.kind === 'ask'
           ? <button type="button" className="btn btn--link" onClick={() => setStep({ kind: 'ask', method: step.method === 'code' ? 'password' : 'code' })}>{step.method === 'code' ? 'Use a password instead' : 'Email me a code instead'}</button>
           : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
+        {step.kind === 'ask' && step.method === 'password' && <button type="button" className="btn btn--link" onClick={() => setForgot(true)}>Forgot password?</button>}
         {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
-        <p className="muted small">New to VibeLoop? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
+        <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
           Hush stays ad-free — advertising runs on Glow only.</p>
       </form>
     </main>
@@ -150,12 +154,12 @@ function Brands() {
   return (
     <div data-mscreen="Brands" className="card">
       <h2 style={{ marginTop: 0 }}>Brands</h2>
-      <p className="muted small">Run ads under different brand names from this business. “Verified by VibeLoop” appears only after VibeLoop checks a brand — it can't be bought.</p>
+      <p className="muted small">Run ads under different brand names from this business. “Verified by LoopVib” appears only after LoopVib checks a brand — it can't be bought.</p>
       <Gate q={q}>{rows => <>{rows.length ? <ul className="list">{rows.map(b => <li key={b.id}>
         {edit?.id === b.id ? <span className="row"><input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} aria-label="Brand name" maxLength={120} />
           <button className="btn" disabled={a.busy || edit.name.trim().length < 2} onClick={() => a.run(async () => { await api(`/business/brands/${b.id}`, { method: 'PUT', body: { name: edit.name.trim(), website: b.website ?? '' } }); setEdit(null); q.reload(); })}>Save</button>
           <button className="btn btn--link" onClick={() => setEdit(null)}>Cancel</button></span>
-          : <><b>{b.name}</b> {b.verified ? <span className="pill pill--ok">verified by VibeLoop</span> : null} <Status s={b.status} />
+          : <><b>{b.name}</b> {b.verified ? <span className="pill pill--ok">verified by LoopVib</span> : null} <Status s={b.status} />
             {b.status !== 'archived' && <> <button className="btn btn--link" onClick={() => setEdit({ id: b.id, name: b.name })}>Rename</button>
               <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(`Archive brand “${b.name}”? Running campaigns keep their records.`, 'Archive')) a.run(async () => { await api(`/business/brands/${b.id}/archive`, { method: 'POST' }); q.reload(); }); }}>Archive</button></>}</>}
       </li>)}</ul> : <p className="small">No extra brands yet — ads show your business name.</p>}</>}</Gate>
@@ -175,12 +179,12 @@ export function Profile({ adv, advId = null }: { adv: Advertiser; advId?: string
       <h1>Business profile</h1>
       <div className="card">
         <p><Status s={adv.status} /> {adv.reviewNote && <span className="muted">— {adv.reviewNote}</span>}</p>
-        {advId && <p className="row" data-advertiser-id><span>Advertiser ID <b className="mono">{advId}</b></span> <CopyButton text={advId} label="Copy Advertiser ID" /> <span className="muted small">Share it with VibeLoop support or your agency so they find your account.</span></p>}
+        {advId && <p className="row" data-advertiser-id><span>Advertiser ID <b className="mono">{advId}</b></span> <CopyButton text={advId} label="Copy Advertiser ID" /> <span className="muted small">Share it with LoopVib support or your agency so they find your account.</span></p>}
         <dl className="dl">
           {([['Business', adv.businessName], ['Advertiser type', adv.advertiserType ? ADV_TYPE[adv.advertiserType] : ''], ['Legal name', adv.legalName], ['Email', adv.email], ['Phone', adv.phone], ['Category', adv.category], ['Website', adv.website],
             ['Address', adv.address], ['Tax ID', adv.can && !adv.can.includes('billing.read') ? 'Shown to people who manage billing' : adv.taxId], ['Representative', adv.representative], ['Created', when(adv.at)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
         </dl>
-        {adv.status !== 'verified' && <p className="muted small">Verification is done by VibeLoop staff. To change details or ask about the review, email <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a>.</p>}
+        {adv.status !== 'verified' && <p className="muted small">Verification is done by LoopVib staff. To change details or ask about the review, email <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a>.</p>}
       </div>
       <Brands />
     </section>
@@ -404,7 +408,7 @@ function Packages() {
   </>);
 }
 
-/** R90: the result for the campaign's goal, counted only from what VibeLoop measures. Hidden on servers without it. */
+/** R90: the result for the campaign's goal, counted only from what LoopVib measures. Hidden on servers without it. */
 function GoalResult({ id }: { id: string }) {
   const q = useLoad(() => api<GoalResults>(`/business/campaigns/${id}/results`).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), [id]);
   if (!isGoalResults(q.data)) return null;
@@ -459,7 +463,15 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   useEffect(() => { if (!auto || !ready || found) return; const t = setTimeout(() => keepDraft(localStorage, key, loaded, d, Date.now()), 600); return () => clearTimeout(t); }, [auto, ready, found, key, loaded, d]);
   const [step, setStep] = useState(0); const a = useAction();
   // Vibe Reach §06: Quick = objective → budget → review (audience defaults: India, 18+ off, feed); Advanced = every step
-  const [mode, setMode] = useState<'quick' | 'advanced'>(existing || copyOf ? 'advanced' : 'quick');
+  const [mode, setMode] = useState<'quick' | 'advanced' | 'everything'>(existing || copyOf ? 'advanced' : 'quick');
+  // R191 part 5: "Everything" walks the Advanced form in 21 short steps (features['adworks.guide21'], OFF)
+  const g21 = guideOn(cfg.data?.features); const [stop, setStop] = useState(0); const [noField, setNoField] = useState(false); const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (mode !== 'everything') return; setStep(GUIDE[stop].step);
+    const t = setTimeout(() => { const root = formRef.current; if (!root) return; root.querySelectorAll('.guide-on').forEach(e => e.classList.remove('guide-on'));
+      const el = findStop(root, GUIDE[stop].find); setNoField(!el); if (!el) return;
+      for (let p: HTMLElement | null = el; p; p = p.parentElement) if (p instanceof HTMLDetailsElement) p.open = true;
+      el.classList.add('guide-on'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+    return () => clearTimeout(t); }, [mode, stop]);
   const order = mode === 'quick' ? [0, 2, 3] : [0, 1, 2, 3];
   const nextStep = () => setStep(order[Math.min(order.indexOf(step) + 1, order.length - 1)]);
   // HGV2-25 (#313) helpers — optional: older servers answer 404 and the wizard works without them
@@ -494,9 +506,11 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
     <section data-mscreen="CampaignWizard" className="page narrow">
       <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}{dirty && <> <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" /></>}</h1>
       {found && <p className="notice" role="status">You have an unfinished {existing ? 'change to this campaign' : 'campaign'} from {when(found.at)}. <button type="button" className="btn btn--link" onClick={() => { setD(found.d); setFound(null); }}>Continue it</button> <button type="button" className="btn btn--link" onClick={() => { try { localStorage.removeItem(key); } catch { /* blocked */ } setFound(null); }}>Start fresh</button></p>}
-      {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); }}>{m === 'quick' ? 'Quick setup' : 'Advanced'}</button>)}</div>}
+      {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(g21 ? ['quick', 'advanced', 'everything'] as const : ['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); if (m === 'everything') setStop(0); }}>{m === 'quick' ? 'Quick setup' : m === 'advanced' ? 'Advanced' : 'Everything (21 steps)'}</button>)}</div>}
+      {mode === 'everything' && <div className="guidebar" role="status"><div><b>{guideLabel(stop)}</b><span className="muted small"> {noField ? 'This campaign does not need it. Go on to the next step.' : GUIDE[stop].hint}</span></div>
+        <div className="row"><button type="button" className="btn" disabled={stop === 0} onClick={() => setStop(clampStop(stop - 1))}>Back</button><button type="button" className="btn btn--primary" disabled={stop === GUIDE.length - 1} onClick={() => setStop(clampStop(stop + 1))}>Next</button></div></div>}
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{order.indexOf(i) + 1}. {s}</button></li>)}</ol>
-      <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
+      <form ref={formRef} className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.filter(t => !adv.policy?.goalsOff?.includes(t.objective)).map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
           {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
@@ -516,11 +530,11 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {notOnlyIndia(d.countries) ? <p className="notice" role="status">This campaign targeted {d.countries}. Saving it changes the audience to India only.</p> : null}
           <Field label="Interests (max 10)" hint="Matches interests people chose themselves. Messages, moods, health and other sensitive data are never used."><input value={d.interests} onChange={e => set('interests', e.target.value)} /></Field>
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
-          {/* Hush placements are listed only when VibeLoop has switched at least one on (approved Hush ad-free policy otherwise) */}
+          {/* Hush placements are listed only when LoopVib has switched at least one on (approved Hush ad-free policy otherwise) */}
           {(([['Glow', PLACEMENTS.map(p => [p, p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
             <fieldset key={app} className="field"><legend className="field__label">{app} placements</legend>
               {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p);  // admin policy decides what's offered
-                return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by VibeLoop'}</label>; })}
+                return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by LoopVib'}</label>; })}
             </fieldset>))}
           <TargetingExtra x={d.extra} set={x => set('extra', x)} radius={adv.policy?.radius} />
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
@@ -650,7 +664,7 @@ export function CampaignDetail({ id }: { id: string }) {
 
 /** HGV2-25 (#313) + R113 batch 4: what changed, when and by whom (vibeloop8 GET /business/campaigns/{id}/versions, newest first, one full
  *  snapshot per step). Each step lists the fields that changed against the step before it. "by" is shown exactly as the server gives it
- *  (your own handle for your steps, "VibeLoop review" otherwise). Hidden on servers without it. */
+ *  (your own handle for your steps, "LoopVib review" otherwise). Hidden on servers without it. */
 function Versions({ id }: { id: string }) {
   const q = useLoad(() => api<Version[]>(`/business/campaigns/${id}/versions`).then(r => Array.isArray(r) ? r : []).catch(() => [] as Version[]), [id]);
   if (!q.data?.length) return null;
@@ -767,7 +781,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       </div>
       <Field label="Text" hint={isBanner ? 'At most 90 characters on a banner' : undefined}><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={isBanner ? 90 : 500} rows={isBanner ? 2 : 3} /></Field>
       <CaptionChecks title={f.title} body={f.body} />
-      {(NEW_FORMATS as readonly string[]).includes(f.format) && formats.data && !formatOn(formats.data, f.format) && <div className="notice">VibeLoop hasn't switched {formatLabel(f.format).toLowerCase()} ads on yet. You can prepare and submit this one; it only shows once they're on and it's approved.</div>}
+      {(NEW_FORMATS as readonly string[]).includes(f.format) && formats.data && !formatOn(formats.data, f.format) && <div className="notice">LoopVib hasn't switched {formatLabel(f.format).toLowerCase()} ads on yet. You can prepare and submit this one; it only shows once they're on and it's approved.</div>}
       {isEvent && <fieldset className="field"><legend className="field__label">The event</legend><div className="grid2">
         <Field label="Event name *"><input value={f.evName} onChange={e => setF({ ...f, evName: e.target.value })} maxLength={80} required /></Field>
         <Field label="Where *" hint="A venue or “Online”. Never a home address."><input value={f.evPlace} onChange={e => setF({ ...f, evPlace: e.target.value })} maxLength={120} required /></Field>
@@ -847,7 +861,7 @@ export function Leads() {
   return (
     <section data-mscreen="Leads" className="page">
       <h1>Leads</h1>
-      <p className="muted">Only people who chose to send you their details through your own lead form. VibeLoop never sells or shares personal data. Every view and export is logged.</p>
+      <p className="muted">Only people who chose to send you their details through your own lead form. LoopVib never sells or shares personal data. Every view and export is logged.</p>
       <Gate q={q}>{r => r.leads.length ? (<>
         <div className="row"><span className="muted small">{r.leads.length} leads · deleted automatically after {r.retentionDays} days</span><span className="grow" />
           <button className="btn" disabled={ex.busy} aria-busy={ex.busy} onClick={() => exportAll('csv')}>{ex.busy ? 'Exporting…' : 'Export CSV'}</button>
@@ -875,7 +889,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   const top = useAction(); const save = useAction();
   const topupOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.walletTopup')).catch(() => true), []).data !== false;   // 12 Dec sweep
   const [gstin, setGstin] = useState<string | null>(null);
-  // L1485 (vibeloop9): a promo code gives ad credit; the box shows only while VibeLoop has adCoupons on. Owner only on the server (biz_access).
+  // L1485 (vibeloop9): a promo code gives ad credit; the box shows only while LoopVib has adCoupons on. Owner only on the server (biz_access).
   const promoOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => c?.features?.adCoupons === true).catch(() => false), []);
   const [code, setCode] = useState(''); const promo = useAction(); const [gotPromo, setGotPromo] = useState<number | null>(null);
   const redeem = () => promo.run(async () => {
@@ -899,7 +913,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}{b.data?.creditLimit ? <Stat label="Credit line" value={rupees(b.data.creditLimit)} note={b.data.creditTermsDays ? `Invoices are due in ${b.data.creditTermsDays} days` : undefined} /> : null}</div>
       <div className="card">
         <h2>Add funds</h2>
-        <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until VibeLoop enables live payments.</p>
+        <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until LoopVib enables live payments.</p>
         <div className="row row--field">
           <Field label="Amount (₹)"><input type="number" min={1} step="1" value={amt} onChange={e => setAmt(e.target.value)} /></Field>
           {topupOn && <button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>}
@@ -907,7 +921,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
         {adv.policy && <p className="muted small">Minimum {rupees(adv.policy.minTopup)}</p>}
         {adv.status !== 'verified' && <p className="small">Available once your business is verified.</p>}
         {promoOn.data && <form className="row" onSubmit={e => { e.preventDefault(); redeem(); }}>
-          <Field label="Promo code" hint="Ad credit from VibeLoop. It pays for ads only and can’t be refunded or cashed out."><input value={code} onChange={e => setCode(e.target.value)} maxLength={40} autoComplete="off" /></Field>
+          <Field label="Promo code" hint="Ad credit from LoopVib. It pays for ads only and can’t be refunded or cashed out."><input value={code} onChange={e => setCode(e.target.value)} maxLength={40} autoComplete="off" /></Field>
           <button className="btn" disabled={promo.busy || code.trim().length < 4}>{promo.busy ? 'Checking…' : 'Use code'}</button>
         </form>}
         {promo.err && <FormError err={promo.err} />}
@@ -1064,7 +1078,7 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
     <section data-mscreen="Settings" className="page narrow">
       <h1>Settings</h1>
       <div className="card"><h2>Security</h2>
-        <p className="muted small">2-step verification, devices and password are managed in your VibeLoop account (shared with the app). This tab keeps you signed in only until you close it.</p>
+        <p className="muted small">2-step verification, devices and password are managed in your LoopVib account (shared with the app). This tab keeps you signed in only until you close it.</p>
         <div className="row"><a className="btn" href={`${WEB_APP_URL}?space=glow`}>Open account settings</a>
           <button className="btn btn--danger" disabled={a.busy} onClick={() => a.run(async () => { await api('/auth/logout-all', { method: 'POST' }); signOut(); })}>Sign out everywhere</button></div>
         <FormError err={a.err} />
@@ -1089,7 +1103,7 @@ function MotionChoice() {
   );
 }
 
-/** Signed-in devices (audit B7): see where this VibeLoop account is signed in and end any of them. Hidden where the admin turned the list off. */
+/** Signed-in devices (audit B7): see where this LoopVib account is signed in and end any of them. Hidden where the admin turned the list off. */
 function Devices({ signOut }: { signOut: () => void }) {
   const q = useLoad(() => api<{ items: Ses[] }>('/me/sessions').then(r => sortSessions(r.items)).catch(e => { if (e instanceof ApiError && [403, 404, 405].includes(e.status)) return null; throw e; }), []);
   const a = useAction();
@@ -1098,7 +1112,7 @@ function Devices({ signOut }: { signOut: () => void }) {
     a.run(async () => { const r = await api<{ signedOutSelf?: boolean }>(`/me/sessions/${encodeURIComponent(x.id)}`, { method: 'DELETE' }); if (endsHere(r, x)) signOut(); else q.reload(); }); };
   return (
     <div className="card" aria-labelledby="devices-title"><h2 id="devices-title">Signed-in devices</h2>
-      <p className="muted small">Everywhere your VibeLoop account is signed in: the app and the web. Don't recognise one? Sign it out, then change your password in account settings.</p>
+      <p className="muted small">Everywhere your LoopVib account is signed in: the app and the web. Don't recognise one? Sign it out, then change your password in account settings.</p>
       <Gate q={q}>{xs => xs && xs.length ? <>
         <ul className="list">{xs.map(x => <li key={x.id} className="row"><div className="grow"><b>{deviceName(x)}</b>{x.current ? <> <span className="pill pill--ok">This browser</span></> : null}
           <div className="muted small">Last used {when(x.lastSeen ?? x.createdAt)}{x.ip ? ` · ${x.ip}` : ''}</div></div>
@@ -1165,7 +1179,7 @@ function QuotePanel({ body }: { body: ReturnType<typeof quoteBody> }) {
   );
 }
 
-/** R67: how many times one person may see this ad in a day (server: /business/campaigns/{cid}/bid; the auction uses the smaller of this and VibeLoop's own cap). */
+/** R67: how many times one person may see this ad in a day (server: /business/campaigns/{cid}/bid; the auction uses the smaller of this and LoopVib's own cap). */
 function FreqCap({ id }: { id: string }) {
   const q = useLoad(() => api<{ bidType: 'cpm' | 'cpc' | 'cpv' | 'cpl' | 'cpi' | 'cpd'; maxBid: number; freqCapPerDay: number; pacing: 'even' | 'asap' }>(`/business/campaigns/${id}/bid`).catch(() => null), [id]);
   const [v, setV] = useState(''); const a = useAction();
@@ -1175,7 +1189,7 @@ function FreqCap({ id }: { id: string }) {
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); if (!ok) return; a.run(async () => { const now = await api<typeof q.data>(`/business/campaigns/${id}/bid`);      // the price may have changed on this page since
       await api(`/business/campaigns/${id}/bid`, { method: 'PUT', body: { ...now!, freqCapPerDay: n } }); setV(''); q.reload(); }); }}>
-      <Field label="Times one person can see it in a day" hint="1–50. VibeLoop's own limit still applies if it is lower. Saving keeps the current price settings."><input type="number" min={1} max={50} value={v || String(q.data.freqCapPerDay)} onChange={e => setV(e.target.value)} aria-invalid={!ok} /></Field>
+      <Field label="Times one person can see it in a day" hint="1–50. LoopVib's own limit still applies if it is lower. Saving keeps the current price settings."><input type="number" min={1} max={50} value={v || String(q.data.freqCapPerDay)} onChange={e => setV(e.target.value)} aria-invalid={!ok} /></Field>
       <FormError err={a.err} /><button className="btn" disabled={a.busy || !ok || !v || n === q.data.freqCapPerDay}>Save</button>
     </form>
   );

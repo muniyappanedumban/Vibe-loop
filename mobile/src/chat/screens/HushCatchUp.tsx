@@ -36,7 +36,7 @@ export function HushCatchUp({ navigation }: any) {
       {digestOffered(f) ? <View style={{ marginTop: S.sm }}><Text style={ct.h3}>{$t("app.chat.screens.HushCatchUp.daily_reminder", "Daily reminder")}</Text>
         <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.daily_reminder_why", "When unread messages may need an answer. It shows no names or words, and it only knows messages that were on this phone when you last left the app.")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><CChip label={$t("app.chat.screens.HushCatchUp.off", "Off")} active={mine.digest === undefined} onPress={() => remind(undefined)} />{DIGEST_HOURS.map(h => <CChip key={h} label={`${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`} active={mine.digest === h} onPress={() => remind(h)} />)}</View>
-        {no ? <Text accessibilityRole="alert" style={ct.small}>{$t("app.chat.screens.HushCatchUp.reminders_blocked", "This phone doesn’t let VibeLoop show notifications. Turn them on in the phone’s settings first.")}</Text> : null}</View> : null}
+        {no ? <Text accessibilityRole="alert" style={ct.small}>{$t("app.chat.screens.HushCatchUp.reminders_blocked", "This phone doesn’t let LoopVib show notifications. Turn them on in the phone’s settings first.")}</Text> : null}</View> : null}
       {showActs ? <View style={{ marginTop: S.lg }}><Text style={ct.h3}>{$t("app.chat.screens.HushCatchUp.asked_of_you", "Asked of you")}</Text>
         {a.length ? a.map(x => <CCard holds key={x.id} style={{ marginTop: S.sm }} onPress={() => open(x.convId)}>
           <Text style={ct.small}>{who(x.convId, x.from)} · {x.title}</Text><Text style={[ct.small, { color: CC.ink }]} numberOfLines={3}>{x.text}</Text>

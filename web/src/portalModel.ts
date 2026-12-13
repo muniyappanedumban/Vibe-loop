@@ -41,7 +41,10 @@ export const verdict = (t: Test, name: (id: string) => string) => t.arms.some(fe
 export const canStart = (name: string, ids: string[]) => name.trim().length >= 2 && ids.length >= 2 && ids.length <= 4;
 
 // ---------- team (PUT/DELETE /org/members/{id}) ----------
-export const ROLES: [string, string][] = [['admin', 'Admin'], ['manager', 'Manager'], ['campaign_manager', 'Campaign manager'], ['creative_editor', 'Creative editor'], ['analyst', 'Analyst'],
-  ['lead_operator', 'Leads'], ['billing_manager', 'Billing'], ['marketing_manager', 'Marketing manager'], ['customer_support', 'Customer support'], ['member', 'Member'], ['viewer', 'Viewer'], ['read_only', 'Read only']];
+// R175.1: the owner's role names on the existing permission keys (old keys keep working; nothing new is granted).
+// The account owner is "Business Owner"; "Super Admin" is LoopVib staff and is never given here.
+export const ROLES: [string, string][] = [['admin', 'Admin'], ['manager', 'Advertising Manager'], ['campaign_manager', 'Campaign Manager'], ['creative_editor', 'Creative Manager'], ['analyst', 'Analyst'],
+  ['lead_operator', 'Leads'], ['billing_manager', 'Finance Manager'], ['marketing_manager', 'Marketing Manager'], ['customer_support', 'Customer Support'], ['member', 'Advertiser'], ['viewer', 'Viewer'], ['read_only', 'Read-only Staff']];
+export const roleName = (k: string) => k === 'owner' ? 'Business Owner' : ROLES.find(r => r[0] === k)?.[1] ?? k;
 export const mayChange = (mine: string, theirs: string) => theirs !== 'owner' && (mine === 'owner' || (mine === 'admin' && theirs !== 'admin'));
 export const rolesFor = (mine: string) => ROLES.filter(([k]) => mine === 'owner' || k !== 'admin');

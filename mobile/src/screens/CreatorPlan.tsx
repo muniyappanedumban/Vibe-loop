@@ -85,10 +85,10 @@ export function DropTools({ route }: any) {
 }
 
 const WHY: [string, string][] = [['i_am_in_it', 'I am in it'], ['private_info', 'It shows something private'], ['my_content', 'It is mine'], ['outdated', 'It is out of date'], ['other', 'Something else']];
-/** Of somebody else's Drop, from its menu: a polite question. Reporting to VibeLoop stays as it is. */
+/** Of somebody else's Drop, from its menu: a polite question. Reporting to LoopVib stays as it is. */
 export function AskRemoval({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''); const [why, setWhy] = useState(''); const [note, setNote] = useState(''); const { toast, busy, run } = useRun();
-  return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorPlan.ask_them_to_take_it_down", "Ask them to take it down")} sub={$t("app.screens.CreatorPlan.they_see_your_name", "They see your name and decide. To tell VibeLoop, use Report instead.")} /><Card>
+  return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorPlan.ask_them_to_take_it_down", "Ask them to take it down")} sub={$t("app.screens.CreatorPlan.they_see_your_name", "They see your name and decide. To tell LoopVib, use Report instead.")} /><Card>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{WHY.map(([k, l]) => <Chip key={k} label={l} active={why === k} onPress={() => setWhy(k)} />)}</View>
     <Field placeholder={$t("app.screens.CreatorPlan.say_more", "Say more (optional)")} value={note} onChangeText={setNote} maxLength={300} multiline />
     <Btn title={$t("app.screens.CreatorPlan.send", "Send")} disabled={busy || !why} onPress={() => run(async () => { await call('POST', `/posts/${id}/removal-request`, { reason: why, note: note.trim() }); navigation.goBack(); })} /></Card></Screen>{toast}</View>;

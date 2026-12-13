@@ -42,7 +42,7 @@ export function SendToDevices() {
         <Btn small title={$t('app.screens.SendToDevices.send', 'Send')} icon="send" disabled={busy || !text.trim()} onPress={sendText} />
         <Btn small kind="ghost" title={$t('app.screens.SendToDevices.photo', 'Send a photo or video')} icon="image" disabled={busy} onPress={sendFile} />
       </View>
-      <Text style={[T.small, { marginVertical: S.md }]}>{$t('app.screens.SendToDevices.note', 'Delivered through VibeLoop only. Deleted as soon as another device gets it, or after 10 minutes.')}</Text>
+      <Text style={[T.small, { marginVertical: S.md }]}>{$t('app.screens.SendToDevices.note', 'Delivered through LoopVib only. Deleted as soon as another device gets it, or after 10 minutes.')}</Text>
       {got.map(x => (
         <Card key={x.id} style={{ marginBottom: S.sm }}>
           {x.text ? <Text selectable style={T.body}>{x.text}</Text> : null}

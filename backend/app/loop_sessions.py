@@ -481,8 +481,8 @@ class StaffIn(BaseModel): action: str = Field(pattern="^(approve|refuse|stop)$")
 
 def stop(db: Session, s: LoopSession):
     was, s.status = s.status, "cancelled"
-    tell(db, s, s.host_id, "Your session was removed by VibeLoop staff")
-    if was != "review": close(db, s, "cancelled", "A session was removed by VibeLoop staff")
+    tell(db, s, s.host_id, "Your session was removed by LoopVib staff")
+    if was != "review": close(db, s, "cancelled", "A session was removed by LoopVib staff")
 
 @router.post("/admin/loop-sessions/{sid}")
 def staff_act(sid: str, b: StaffIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

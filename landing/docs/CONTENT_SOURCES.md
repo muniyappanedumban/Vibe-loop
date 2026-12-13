@@ -18,10 +18,10 @@
 - Company facts (src/content/company.ts): organisation name "Dendo" and support@dendo.store only — owner asked (2026-11-26) not to publish address, GSTIN or phone.
 - Apps and links: verified live on 2026-11-26 — Google Play developer "DENDO" for Dendo, Dendo Restaurant Partner, Dendo Delivery Partner, Nxa Ride, Nxa Ride Partner; App Store ids 6754545236 (Dendo), 6791447323 (Nxa Ride), 6797983546 (Nxa Ride Partner). Product descriptions paraphrase the store listings.
 - Store listing name is "Nxa Ride" (app code also says Nexa Ride/Nexaride).
-- "Dharmapuri, the first zone Dendo ran" — dendo-user parcel_zone_gate_screen.dart:88. App order (Dendo → Nxa Ride → VibeLoop) follows App Store id order.
+- "Dharmapuri, the first zone Dendo ran" — dendo-user parcel_zone_gate_screen.dart:88. App order (Dendo → Nxa Ride → LoopVib) follows App Store id order.
 - "Growing across metro, tier-2 and tier-3 cities in South India" — Dendo Delivery Partner store listing.
 - Logos copied from the app repos: dendo-user/assets/image/{logo,nexa_ride_logo,proudly_from_dharmapuri}.png, dendo-store logo_mark.png, dendo-delivery app_icon.png.
-- Privacy policy, terms and cookie policy for VibeLoop were written for this site from VibeLoop's actual data practices. Choices made in drafting (Dharmapuri courts, "we do not sell your data", parental consent under 18) need legal review.
+- Privacy policy, terms and cookie policy for LoopVib were written for this site from LoopVib's actual data practices. Choices made in drafting (Dharmapuri courts, "we do not sell your data", parental consent under 18) need legal review.
 - Founder: not found anywhere in the repos → section hidden until FOUNDER in company.ts is filled with confirmed details.
 
 ## Added 2026-11-26 (v4: product pages, founder education, motion)

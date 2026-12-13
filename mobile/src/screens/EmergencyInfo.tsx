@@ -49,9 +49,9 @@ export function EmergencyInfo() {
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const remove = async () => { if (!sure) return setSure(true); if (busy) return; setBusy(true);
     try { await call('DELETE', '/me/emergency-info'); fill(null); setSure(false); show('Deleted. Nothing is kept.'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  // Turned off by VibeLoop: nothing can be added, but what someone saved can always be deleted.
+  // Turned off by LoopVib: nothing can be added, but what someone saved can always be deleted.
   if (!on) return <Screen><Header title="Emergency info" />{info === undefined ? <LoadState loading={!err} err={err} onRetry={load} /> : info ? <><Text style={T.body}>This is turned off now. What you saved is still kept, encrypted. You can delete it.</Text>
-    <Btn title={sure ? 'Tap again to delete it for good' : 'Delete my emergency info'} disabled={busy} onPress={remove} style={{ marginTop: S.sm }} /></> : <NotReady always feature={"Emergency info is turned off."} why="VibeLoop turned this off for now." />}<Openings show={show} />{toast}</Screen>;
+    <Btn title={sure ? 'Tap again to delete it for good' : 'Delete my emergency info'} disabled={busy} onPress={remove} style={{ marginTop: S.sm }} /></> : <NotReady always feature={"Emergency info is turned off."} why="LoopVib turned this off for now." />}<Openings show={show} />{toast}</Screen>;
   const setC = (i: number, k: keyof Contact, v: string) => setContacts(l => l.map((c, j) => (j === i ? { ...c, [k]: v } : c)));
   return <Screen><Header title="Emergency info" sub="Optional · only for a real emergency" />
     <Card style={{ marginBottom: S.sm, borderColor: C.danger }}><Text style={{ fontWeight: '700', color: C.danger }} accessibilityRole="alert">{CALL_112}</Text></Card>

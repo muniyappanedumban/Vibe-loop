@@ -19,6 +19,7 @@ import { Ev } from '../../lib/motionEvent';
 import { chat } from '../useChat';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 import { GroupQrPanel } from './QrJoin';
+import { RoomThemePicker } from '../RoomThemePicker';
 import { outsiderRows } from '../../lib/roomOutsiders';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
@@ -74,6 +75,7 @@ function GroupInfoScreen({ navigation, route }: any) {
         </View> : null}
       </CCard> : g.purpose || g.rules ? <CCard style={{ marginBottom: 10 }}>{g.purpose ? <Text style={ct.small}>{g.purpose}</Text> : null}{g.rules ? <><Text style={[ct.h3, { marginTop: 6 }]}>{$t("app.chat.screens.GroupInfo.house_rules", "House rules")}</Text><Text style={ct.small}>{g.rules}</Text></> : null}</CCard> : null}
       {!admin && teamOn && g.onlyAdminsMedia ? <Text style={[ct.small, { marginBottom: 10 }]}>{$t("app.chat.screens.GroupInfo.captains_share_media", "Only captains can share photos and videos here.")}</Text> : null}
+      {admin ? <RoomThemePicker cid={id} theme={(g as any).theme} onDone={load} show={show} /> : null}
       {admin && g.visibility === 'public' ? <GroupBans cid={id} /> : null}
       {admin ? <GroupReports id={id} count={g.openReports ?? 0} /> : null}
       </CollapsibleSection>
@@ -137,7 +139,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="call" index={6} title={$t("app.chat.screens.GroupInfo.call_link", "Call link")}>
       <CCard style={{ marginBottom: 10 }}><CRow icon="phone" title={$t("app.chat.screens.GroupInfo.call_link", "Call link")} sub={$t("app.chat.screens.GroupInfo.tells_members_how_to_join", "Tells members how to start or join the group's call. Only people in the group can get in")}
-        onPress={() => Share.share({ message: `Join our call in ${g.title}: open the group in VibeLoop Hush and tap the call button.` }).catch(() => {})} /></CCard>
+        onPress={() => Share.share({ message: `Join our call in ${g.title}: open the group in LoopVib Hush and tap the call button.` }).catch(() => {})} /></CCard>
       </CollapsibleSection>
       <CBtn kind="coral" title={$t("app.chat.screens.GroupInfo.leave_group", "Leave group")} disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>

@@ -28,11 +28,11 @@ async function mayAsk(): Promise<boolean> {
 /** By itself, without anybody asking for it: only when the phone already allows it. */
 export async function registerPushQuietly(): Promise<void> { try { if (Platform.OS !== 'web' && (await Notifications.getPermissionsAsync()).granted) await registerPush(); } catch {} }
 export async function registerPush(): Promise<PushState> {
-  if (!feature('push')) return { ok: false, message: 'Push is switched off by VibeLoop' };
+  if (!feature('push')) return { ok: false, message: 'Push is switched off by LoopVib' };
   if (Platform.OS === 'web') return { ok: false, message: 'Push works in the mobile app' };
   try {
     const channels = Platform.OS === 'android' ? await makeChannels((id, c) => Notifications.setNotificationChannelAsync(id, c as any), { HIGH: Notifications.AndroidImportance.HIGH, DEFAULT: Notifications.AndroidImportance.DEFAULT }) : [];
-    const perm = await Notifications.requestPermissionsAsync(); if (!perm.granted) return { ok: false, message: 'Notifications are off for VibeLoop in system settings' };
+    const perm = await Notifications.requestPermissionsAsync(); if (!perm.granted) return { ok: false, message: 'Notifications are off for LoopVib in system settings' };
     let token: string | null = null; let provider = 'expo';
     try { token = (await Notifications.getExpoPushTokenAsync()).data; } catch { try { token = (await Notifications.getDevicePushTokenAsync()).data as string; provider = 'fcm'; } catch {} }
     if (!token) return { ok: false, message: 'Notifications can’t be turned on in this version of the app.' };

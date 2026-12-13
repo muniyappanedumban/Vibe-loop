@@ -54,7 +54,7 @@ ROWS = [
     row("glow.discovery", "glow", "route:/me/discovery", "route", None, "/me/discovery", name="Discovery"),
     row("glow.allowDuets", "flicks", "settings.allowDuets", "bool", False, "/settings", name="Allow duets"),
     row("connect.friendCode", "connect", "route:/me/friend-code", "route", None, "/me/friend-code", gate="friendCode", name="Friend code"),
-    row("connect.vibeLink", "connect", "route:/vibe-link", "route", None, "/vibe-link", gate="vibeLink", name="VibeLink"),
+    row("connect.vibeLink", "connect", "route:/vibe-link", "route", None, "/vibe-link", gate="vibeLink", name="Circuit Mode"),
     row("talk.whoCanMessage", "talk", "profile.who_can_message", "enum", "everyone", "/me/profile", allowed=WHO, name="Who can message me", platform="defaults.hush.whoCanMessage", high=True),
     row("talk.whoCanCall", "talk", "settings.hush.whoCanCall", "enum", "friends", "/me/hush-settings", allowed=WHO, name="Who can call me", high=True),
     row("talk.silenceUnknown", "talk", "settings.hush.silenceUnknown", "bool", False, "/me/hush-settings", name="Silence unknown callers"),
@@ -129,7 +129,7 @@ def state(db: Session, u: M.User, r: dict, rules: dict, app_version: str | None)
     elif rule.get("effectiveFrom") and now < rule["effectiveFrom"]: why = "not yet"
     elif rule.get("expiresAt") and now >= rule["expiresAt"]: why = "ended"
     elif rule.get("minAppVersion") and _version(app_version) < _version(rule["minAppVersion"]): why = "update the app"
-    elif rule.get("userOverride") is False: why = "set by VibeLoop"
+    elif rule.get("userOverride") is False: why = "set by LoopVib"
     elif rule.get("access") in ("free", "paid") and (rule["access"] == "paid") != bool(plan_of(db, u)): why = "paid plan only" if rule["access"] == "paid" else "free only"
     elif "rolloutPct" in rule and not in_cohort("settings", r["id"], u.id, rule["rolloutPct"]): why = "not in this rollout"
     stored = _read(u, r["store"]); default = rule.get("default", r["default"])

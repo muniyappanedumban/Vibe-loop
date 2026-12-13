@@ -1,11 +1,11 @@
 """RJI AI help and support (owner 12 Dec: "customer support voice call reply … without human help"). features.rjiSupport OFF; catalogue "support"
-is in the lifetime-free core.
+is in the Free plan's core.
 
 What it does, honestly: RJI answers from the Help Centre articles the person's context sees (support_help.resolve: module, platform, language,
 State), ranked by public_help_ask.rank (rules; a model, when on, only rephrases in the person's language). When nothing fits it DRAFTS a support
 ticket (support_desk.create, the real ticket) so a person on the staff can answer; the admin can turn that off and show the contact lines instead
 (support_help.contacts). A voice question is a clip → speech.clip_to_text → the same answer → rji_voice.speech_for, in the language heard.
-There is no "AI phone line": VibeLoop has no telephony; support calls happen inside the app (voice turns), said in capabilities.
+There is no "AI phone line": LoopVib has no telephony; support calls happen inside the app (voice turns), said in capabilities.
   POST /rji/support/ask {question, lang?, module?, voice?}        · POST /rji/support/voice {url, module?}
   POST /rji/support/ticket {module, category, subject, details}  (gate "support"; the same ticket a person files)
   GET  /rji/support/capabilities · admin GET/PUT /admin/rji/support {autoTicket, greeting, escalateWords}"""
@@ -23,9 +23,9 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["rji"])
 NS = "rji"
-DEFAULTS = {"autoTicket": True, "greeting": {"en": "Hi, RJI AI here. I answer from VibeLoop's help pages; if I cannot, I open a ticket for our team.",
-                                                              "hi": "नमस्ते, मैं RJI AI हूँ। मैं VibeLoop के सहायता पृष्ठों से जवाब देता हूँ; न मिले तो हमारी टीम के लिए टिकट खोलता हूँ।",
-                                                              "hi-Latn": "Namaste, RJI AI yahan. Main VibeLoop ke help pages se jawab deta hoon; na mile to team ke liye ticket kholta hoon."},
+DEFAULTS = {"autoTicket": True, "greeting": {"en": "Hi, RJI AI here. I answer from LoopVib's help pages; if I cannot, I open a ticket for our team.",
+                                                              "hi": "नमस्ते, मैं RJI AI हूँ। मैं LoopVib के सहायता पृष्ठों से जवाब देता हूँ; न मिले तो हमारी टीम के लिए टिकट खोलता हूँ।",
+                                                              "hi-Latn": "Namaste, RJI AI yahan. Main LoopVib ke help pages se jawab deta hoon; na mile to team ke liye ticket kholta hoon."},
             "escalateWords": ["refund", "money", "paisa", "पैसे", "hacked", "hack", "police", "court", "suicide", "harass", "abuse", "child", "bachcha", "बच्चा"]}
 CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")
 
@@ -46,14 +46,14 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None) ->
     from .public_help_ask import answer
     cfg = config(db); ctx = _ctx(module, "app", None, base(lang), getattr(u, "state", None), None, None)
     out = answer(q, _articles(db, ctx)); out["lang"] = lang; out["label"] = label(lang)
-    out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask VibeLoop on the website (vibeloop9, decision 9)
+    out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
     out["escalate"] = any(w in q.lower() for w in cfg["escalateWords"])
     if out.get("answer") and lang not in ("en",):
         from . import rji_models
         from .rji_ai import gate
         try:
             g = gate(db, u, "support", count=False, switches=False)
-            r = rji_models.generate(db, u, g["tier"], [{"from": "system", "text": f"Rephrase this VibeLoop help text in {'Hinglish (Hindi in Latin letters)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}, same meaning, no additions."}, {"from": "user", "text": out["answer"]}])
+            r = rji_models.generate(db, u, g["tier"], [{"from": "system", "text": f"Rephrase this LoopVib help text in {'Hinglish (Hindi in Latin letters)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}, same meaning, no additions."}, {"from": "user", "text": out["answer"]}])
             if r: out["answer"], out["translated"] = r["text"], r["source"]
         except Exception: pass
     return out
@@ -142,7 +142,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from .rji_ai import gate
     g = gate(db, u, "support", count=False, switches=False); cfg = config(db)
     return {"tier": g["tier"], "autoTicket": cfg["autoTicket"], "languages": sorted(LANGS), "greeting": cfg["greeting"],
-            "limits": ["Answers come from VibeLoop's help pages in your language; RJI does not invent policy.", "No phone line: support by voice happens inside the app.",
+            "limits": ["Answers come from LoopVib's help pages in your language; RJI does not invent policy.", "No phone line: support by voice happens inside the app.",
                        "Money, safety and legal questions go to a person on the team (a ticket), not to the AI."]}
 
 class CfgIn(BaseModel):

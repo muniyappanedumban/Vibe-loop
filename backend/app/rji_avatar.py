@@ -9,7 +9,7 @@ binary and weights the owner put there. Suggested installs (server, CPU): OpenVo
 import os
 import subprocess
 
-NAMES = ("voiceClone", "lipSync")
+NAMES = ("voiceClone", "lipSync", "textToVideo")
 _TIMEOUT = 600          # a CPU render is slow; cap it so a stuck engine can't hold the loop forever
 
 
@@ -54,4 +54,13 @@ def lipsync(cfg: dict, photo: str, wav: str, out_mp4: str) -> str:
     if not present(cfg, "lipSync"): raise RuntimeError("engine_waiting: no lip-sync engine installed")
     _run([e["bin"], "--model", e["model"], "--face", photo, "--audio", wav, "--out", out_mp4])
     if not os.path.exists(out_mp4) or os.path.getsize(out_mp4) == 0: raise RuntimeError("engine_waiting: lip-sync engine produced nothing")
+    return out_mp4
+
+
+def text_video(cfg: dict, prompt: str, sec: int, out_mp4: str) -> str:
+    """A short clip from a text prompt (owner 13 Dec: built OFF, CPU by default, GPU by config). Raises engine_waiting if no engine is really installed."""
+    e = _cfg(cfg, "textToVideo")
+    if not present(cfg, "textToVideo"): raise RuntimeError("engine_waiting: no text-to-video engine installed")
+    _run([e["bin"], "--model", e["model"], "--prompt", prompt, "--seconds", str(int(sec)), "--device", "gpu" if cfg.get("device") == "gpu" else "cpu", "--out", out_mp4])
+    if not os.path.exists(out_mp4) or os.path.getsize(out_mp4) == 0: raise RuntimeError("engine_waiting: text-to-video engine produced nothing")
     return out_mp4

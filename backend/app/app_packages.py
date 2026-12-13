@@ -4,7 +4,7 @@ what the server and admin need, all OFF:
                           public key in the app; vibeloop2's read: an unsigned answer could be faked by whoever sits in the middle).
                           The phone pins on the first signed "on" and keeps the pins; "off" or new keys count only when signed and newer.
                           Way out when the certificate changes: the backup key (every host has at least two), or a signed "off".
-  features.shareReceive   other apps can share photos, videos, links and text into VibeLoop (the app shows a picker; nothing is sent unasked)
+  features.shareReceive   other apps can share photos, videos, links and text into LoopVib (the app shows a picker; nothing is sent unasked)
   features.view360Sphere  360° photos on phones as a real sphere (bundled viewer, no outside address), beside R154's view360
 Admin: GET/PUT /admin/pinning (security). Each change is audited."""
 import base64

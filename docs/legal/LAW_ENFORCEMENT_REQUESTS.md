@@ -8,7 +8,7 @@ DRAFT. Not published. A lawyer must check it, and the owner must fill in the par
 ## What a request must include
 - The court, agency or police station, and the officer's name, rank and official contact details.
 - The law and section it is made under, with the signed order or notice attached.
-- The exact VibeLoop ID, link or phone number, and the dates it covers.
+- The exact LoopVib ID, link or phone number, and the dates it covers.
 - What is asked for. We ask for a broad request to be narrowed.
 
 ## What we do

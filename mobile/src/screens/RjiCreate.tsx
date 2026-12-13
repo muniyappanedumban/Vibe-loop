@@ -2,9 +2,10 @@
 // Nothing is posted without the person's tap; every result says whether a model wrote it or it is built from their own words.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Screen, Header, Card, Btn, Field, Row, Section, Segmented, useToast } from '../components/UI';
+import { Screen, Header, Btn, Chip, Field, Row, Section, Segmented, useToast } from '../components/UI';
+import { Card, Text } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { call } from '../lib/api';
@@ -39,8 +40,7 @@ export function RjiCreate() {
     {cur !== 'tools' ? <Card>
       <Field placeholder={$t('app.screens.RjiCreate.idea', 'Your idea, in a line or two')} value={idea} onChangeText={setIdea} multiline maxLength={1200} />
       {cur === 'write' ? <>
-        <Segmented options={KINDS.slice(0, 4).map(k => ({ key: k, label: $t(`app.screens.RjiCreate.kind_${k}`, k[0].toUpperCase() + k.slice(1)) }))} value={kind as any} onChange={k => setKind(k as any)} />
-        <Segmented options={KINDS.slice(4).map(k => ({ key: k, label: $t(`app.screens.RjiCreate.kind_${k}`, k[0].toUpperCase() + k.slice(1)) }))} value={kind as any} onChange={k => setKind(k as any)} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 8 }}>{KINDS.map(k => <Chip key={k} label={$t(`app.screens.RjiCreate.kind_${k}`, k[0].toUpperCase() + k.slice(1))} active={kind === k} onPress={() => setKind(k as any)} />)}</View>
         <Btn small title={$t('app.screens.RjiCreate.write', 'Write a draft')} disabled={busy || idea.trim().length < 8} onPress={write} /></> : <>
         <Field placeholder={$t('app.screens.RjiCreate.seconds', 'Length in seconds (5 to 600)')} value={sec} onChangeText={setSec} keyboardType="number-pad" maxLength={3} />
         <Btn small title={$t('app.screens.RjiCreate.plan', 'Make a video plan')} disabled={busy || idea.trim().length < 8} onPress={makePlan} /></>}

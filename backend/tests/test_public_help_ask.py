@@ -50,13 +50,13 @@ def test_a_miss_keeps_only_our_help_words(client, admin):
 
 
 def test_sources_contract_for_rji():
-    """Ask VibeLoop (decision 9): question in, answer and sources out; sources = the answer's article, then related ones."""
+    """Ask LoopVib (decision 9): question in, answer and sources out; sources = the answer's article, then related ones."""
     r = answer("forgot password", ARTS)
     assert r["sources"][0] == r["source"] and r["sources"][1:] == r["more"]
 
 
 def test_vote_and_admin_langs(client, admin):
-    """Ask VibeLoop (decision 9): helpful votes counted per article with no user id; the admin picks the language chips."""
+    """Ask LoopVib (decision 9): helpful votes counted per article with no user id; the admin picks the language chips."""
     from app.db import SessionLocal
     from app import help_center as HC
     assert client.post("/public/help/ask/vote", json={"slug": "x", "helpful": True}).status_code == 404       # switch OFF

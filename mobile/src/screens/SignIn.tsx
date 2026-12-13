@@ -1,4 +1,5 @@
 import { refusedByServer } from '../lib/retryId';
+import { liveSheet } from '../theme/liveSheet';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { authLook, authLayout, authPanel } from '../theme/authLook';
 import { isDark } from '../theme/appearance';
@@ -178,7 +179,7 @@ export function SignInLegacy({ navigation, route }: any) {
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
         <Ev motionKey="both.signin_bg" kind="rise"><Pressable disabled={!cinema} accessible={false} onHoverIn={() => setHeroHot(true)} onHoverOut={() => setHeroHot(false)} style={{ cursor: 'auto' } as any}><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null, cinema ? { overflow: 'hidden' } : null]}>
           {cinema ? <CinemaLayer hot={heroHot} /> : null}
-          {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>VIBELOOP</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}>{cinema ? <><CinemaBob i={0} hot={heroHot}><VibeMoji id={7} size={42} /></CinemaBob><CinemaBob i={1} hot={heroHot}><BubbleMoji id={17} size={42} /></CinemaBob><CinemaBob i={2} hot={heroHot}><VibeMoji id={3} size={42} /></CinemaBob><CinemaBob i={3} hot={heroHot}><BubbleMoji id={88} size={42} /></CinemaBob></> : <><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={3} size={42} /><BubbleMoji id={88} size={42} /></>}</View> : null}
+          {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>LOOPVIB</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}>{cinema ? <><CinemaBob i={0} hot={heroHot}><VibeMoji id={7} size={42} /></CinemaBob><CinemaBob i={1} hot={heroHot}><BubbleMoji id={17} size={42} /></CinemaBob><CinemaBob i={2} hot={heroHot}><VibeMoji id={3} size={42} /></CinemaBob><CinemaBob i={3} hot={heroHot}><BubbleMoji id={88} size={42} /></CinemaBob></> : <><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={3} size={42} /><BubbleMoji id={88} size={42} /></>}</View> : null}
           <Ev key={step} motionKey="both.signin_title_rise" kind="rise"><Text style={[s.h, { textAlign: authLook(design()).align }]}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text></Ev>
           <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
           {cinema && step === 'id' ? <CinemaTabs tab={tab} signupOpen={signupOpen} onTab={setTab} /> : null}
@@ -222,7 +223,7 @@ export function SignInLegacy({ navigation, route }: any) {
           </View>
           {dMode !== 'qr' ? <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@name" /> : null}
           {dMode === 'qr' ? (!approve ? (<>
-            <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.qr_how", "Show a code here, then scan it with VibeLoop on your signed-in phone (Scan to join) and approve.")}</Text>
+            <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.qr_how", "Show a code here, then scan it with LoopVib on your signed-in phone (Scan to join) and approve.")}</Text>
             <Btn title={busy ? 'Making a code…' : 'Show a QR code'} icon="camera" disabled={busy} onPress={startQr} />
           </>) : (
             <Card style={{ marginTop: 4, alignItems: 'center' }}>
@@ -240,7 +241,7 @@ export function SignInLegacy({ navigation, route }: any) {
           </>) : (
             <Card style={{ marginTop: 4 }}>
               <Ev motionKey="both.signin_approve_radar" kind="pop" when={approve.state === 'pending'}><Text style={T.h3}>{approve.state === 'pending' ? 'Waiting for approval…' : approve.state === 'denied' ? 'Denied on your other device' : approve.state === 'expired' ? 'Request expired' : 'Something went wrong'}</Text></Ev>
-              <Text style={[T.small, { marginTop: 4 }]}>{approve.state === 'pending' ? `Open VibeLoop on your signed-in phone and tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : 'You can send a new request.'}</Text>
+              <Text style={[T.small, { marginTop: 4 }]}>{approve.state === 'pending' ? `Open LoopVib on your signed-in phone and tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : 'You can send a new request.'}</Text>
               {approve.state !== 'pending' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.send_a_new_request", "Send a new request")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => { setApprove(null); startApprove(); }} /> : null}
             </Card>)}
           <Pressable onPress={() => { setStep('id'); setApprove(null); }} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
@@ -304,7 +305,7 @@ const skyBox = (sky: NonNullable<ReturnType<typeof useSkyline>>, active: boolean
   borderRadius: sky.radius.input, backgroundColor: sky.c.surface, borderColor: active || filled ? sky.c.accent : sky.c.line, borderWidth: active ? 2 : 1,
   transform: [{ translateY: active ? -3 : 0 }], ...(active ? { shadowColor: sky.c.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null),
 });
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   hero: { borderRadius: 30, padding: 22, marginTop: 6 }, h: { color: '#fff', fontSize: 28, fontWeight: '700', letterSpacing: -1, marginTop: 14 }, p: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', marginTop: 4 },
   seg: { flex: 1, minHeight: 46, paddingVertical: 4, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }, segOn: { backgroundColor: C.night, borderColor: C.ink },
   link: { minHeight: 44, justifyContent: 'center' },
@@ -313,7 +314,7 @@ const s = StyleSheet.create({
   box: { width: 48, height: 58, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }, boxOn: { borderColor: C.violet },
   boxT: { fontSize: 24, fontWeight: '700', color: C.ink },
   hidden: { position: 'absolute', opacity: 0.01, height: 1, width: 1 },
-});
+}));
 
 // Owner order (7 Dec): the redesigned sign-in is behind features.newAuthUI (OFF by default). Everything else (sign-up, codes for
 // two accounts, MFA, passkeys, device sign-in) stays in the existing screen until the owner says yes to more.

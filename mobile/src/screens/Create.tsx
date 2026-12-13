@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { sectionOn } from '../lib/sectionSwitches';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
@@ -90,7 +91,7 @@ export function Copilot({ navigation }: any) {
         {out ? <Mo motionKey="glow.r72_create_make_brief_typewriter"><View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View></Mo> : null}
         <Mo motionKey="glow.r72_create_make_idea_cards_deal" trigger={out}>{out ? (
           <View style={{ gap: S.md, marginTop: S.xs }}>
-            {claims.length ? <NotReady always feature="Claim check" why={`Found ${claims.join(', ')}. VibeLoop never invents prices or offers — confirm these are yours before publishing.`} /> : null}
+            {claims.length ? <NotReady always feature="Claim check" why={`Found ${claims.join(', ')}. LoopVib never invents prices or offers — confirm these are yours before publishing.`} /> : null}
             <Card><Text style={T.tiny}>3 OPENING HOOKS</Text>{out.hooks.map((h, i) => <Row key={h} icon="play" title={h} sub={`Opening option ${i + 1}`} tint={C.violet} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.captions", "CAPTIONS")}</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.formats", "FORMATS")}</Text>{out.formats.map(f => <Row key={f} icon="layers" title={f} tint={C.tangerine} />)}</Card>
@@ -197,7 +198,7 @@ export function Editor({ navigation }: any) {
         <Row icon="eye" title={$t("app.screens.Create.safe_zone_overlay", "Safe-zone overlay")} sub={$t("app.screens.Create.keep_text_logos_clear_of_ui_chrome", "Keep text & logos clear of UI chrome")} right={<Toggle value={safe} onChange={setSafe} label={$t("app.screens.Create.safe_zone_2", "Safe zone")} />} />
         <Row icon="undo" title={$t("app.screens.Create.history", "History")} sub={`${st.history.length} undo · ${st.future.length} redo steps`} />
       </Card>
-      <NotReady feature="Render & export" why="Videos are made on VibeLoop's server, and this phone isn't connected to it." fallback="send the project to an external editor from Library." />
+      <NotReady feature="Render & export" why="Videos are made on LoopVib's server, and this phone isn't connected to it." fallback="send the project to an external editor from Library." />
     </Screen>
   );
 }
@@ -205,7 +206,7 @@ export function Editor({ navigation }: any) {
 // Audio Studio lives in its own screen file (real mic recording + sound library); same route name 'Audio'.
 export { AudioStudio as Audio } from './AudioStudio';
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   tool: { height: 160, borderRadius: 26, padding: S.lg },
   toolIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   bubbleL: { flexDirection: 'row', gap: S.sm, backgroundColor: C.surface, borderRadius: 22, borderTopLeftRadius: 6, padding: S.md, borderWidth: 1, borderColor: C.line },
@@ -219,4 +220,4 @@ const s = StyleSheet.create({
   head: { position: 'absolute', top: 18, bottom: 0, width: 2, backgroundColor: C.pink },
   dpill: { flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: S.sm, paddingVertical: S.xs },
   dot: { width: 8, height: 8, borderRadius: 4 }, dpillT: { color: '#fff', fontWeight: '700', fontSize: 12 },
-});
+}));

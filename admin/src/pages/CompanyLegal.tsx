@@ -18,7 +18,7 @@ export function CompanyLegal() {
   if (!f) return <p className="muted" role="status">Loading…</p>;
   const set = (p: Partial<Company>) => setF({ ...f, ...p }); const g = f.grievanceOfficer; const setG = (p: Partial<Officer>) => set({ grievanceOfficer: { ...g, ...p } });
   const bad = [g.email && !EMAIL.test(g.email.trim()) ? 'Grievance Officer email' : '', f.supportEmail && !EMAIL.test(f.supportEmail.trim()) ? 'Support email' : ''].filter(Boolean);
-  const empty = ([['Registered business name', f.registeredBusinessName && f.registeredBusinessName !== 'VibeLoop'], ['Registered address', f.registeredAddress], ['Grievance Officer name', g.name],
+  const empty = ([['Registered business name', f.registeredBusinessName && !/^(vibeloop|loopvib)$/i.test(f.registeredBusinessName)], ['Registered address', f.registeredAddress], ['Grievance Officer name', g.name],
     ['Grievance Officer email', g.email], ['Grievance Officer postal address', g.postalAddress], ['Support email', f.supportEmail], ['Refund policy', f.refundPolicyText]] as [string, unknown][]).filter(([, v]) => !v).map(([k]) => k);
   const save = async () => { setBusy(true); setMsg(''); try { const { registeredBusinessName: _n, refundPolicyUpdatedAt: _u, ...body } = f; await api('/admin/company', { method: 'PUT', body }); setMsg('Saved'); q.reload(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
   const inp = (label: string, v: string, on: (s: string) => void, max = 200) => <label className="col">{label}<input aria-label={label} maxLength={max} disabled={!can} value={v} onChange={e => on(e.target.value)} /></label>;

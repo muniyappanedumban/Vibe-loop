@@ -73,6 +73,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   smartfilters: 'App Control',
   filtermanager: 'Design Studio',
   switchdesk: 'App Control',
+  settingstools: 'App Control',
   gamerewards: 'Pricing & Finance',
   competitions: 'App Control',
   internships: 'Users & Orgs',
@@ -113,6 +114,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   kyc: 'Users & Orgs',
   otp: 'Users & Orgs',
   reach: 'Reach & Brands',
+  enterprise: 'Reach & Brands',
   adsdesk: 'Reach & Brands',
   controltower: 'Reach & Brands',
   postdesk: 'Security & Staff',
@@ -250,6 +252,7 @@ export const HELP: Record<string, string> = {  // one page per line
   competitions: 'Chess and carrom competitions: make one, open entries, start it, cancel it, and decide a match that is stuck. Every step needs a reason.',
   internships: 'Internships for verified winners: programmes, applications and each step. Reading contact details needs a reason and is recorded.',
   gamerewards: 'Game rewards: switches, rewards catalogue, cash locked until the owner records the legal check, verified winners and giving rewards.',
+  settingstools: 'See what one person gets for a setting and why, read the control tree, and save a change as a draft before publishing it.',
   switchdesk: 'One switch at a time: master, Hush/Glow sides, platforms, hold, people\'s own switch, history and put back.',
   privacyctl: 'Screenshot protection and chat privacy mode: master, Hush and Glow switches, time bounds, held chats, history.',
   userapp: 'Default settings and limits for Glow, Hush and global, per layer.',
@@ -292,6 +295,7 @@ export const HELP: Record<string, string> = {  // one page per line
   kyc: 'KYC reviews for payouts.',
   otp: 'Sign-in code monitor (masked).',
   reach: 'Vibe Reach ads: campaigns, review, safety rules. Hush stays ad-free.',
+  enterprise: 'LoopVib for Enterprise: requests from businesses, each company\'s switches and limits, and the starting templates.',
   adsdesk: 'Ad review desk.',
   settingsregistry: 'Every user setting in one place: whether it is offered, its default, whether people may change it, earlier versions to go back to, and how many people chose each value (counts only).',
   postdesk: 'Browse recent Glow posts and take one down, the same way a report does; the author is told and the report audit line is written.',
@@ -353,7 +357,7 @@ export const HELP: Record<string, string> = {  // one page per line
   rights: 'Rights registry.',
   uploadrights: 'Upload rights checks.',
   analytics: 'Product analytics (measured data only).',
-  appfeedback: 'Answers to the in-app "How is VibeLoop for you?" prompt: average, spread and notes, without names.',
+  appfeedback: 'Answers to the in-app "How is LoopVib for you?" prompt: average, spread and notes, without names.',
   bi: 'Business intelligence reports.',
   pulse: 'Vibe Pulse health score.',
   audit: 'Every staff action with who, when and why.',
@@ -387,4 +391,4 @@ export const loadFavs = (): string[] => { try { return JSON.parse(localStorage.g
 export const saveFavs = (f: string[]) => localStorage.setItem(FAV, JSON.stringify(f.slice(0, 20)));
 
 /** Not in the menu, the guides or the search, and not opened by their address: nothing on the server reads what this page saves. The code stays. */
-export const HIDDEN_PAGES: readonly string[] = ['features', 'countries'];   // countries: VibeLoop is India-only (owner 13 Dec); the one country is IN and the one currency is ₹, so there is nothing to edit
+export const HIDDEN_PAGES: readonly string[] = ['features', 'countries'];   // countries: LoopVib is India-only (owner 13 Dec); the one country is IN and the one currency is ₹, so there is nothing to edit

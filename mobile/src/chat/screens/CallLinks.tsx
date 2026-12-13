@@ -17,7 +17,7 @@ export function CallLinks() {
   const load = () => call<{ items: any[] }>('GET', '/calls/links').then(r => { setRows(r.items); setErr(null); }).catch(e => setErr(off(e)));
   usePulled(() => load());
   useEffect(() => { load(); }, []);
-  const make = () => call<any>('POST', '/calls/links', { media, hours, uses }).then(r => { load(); Share.share({ message: `Call me on VibeLoop Hush: ${r.url}` }).catch(() => {}); }).catch(e => show(off(e), true));
+  const make = () => call<any>('POST', '/calls/links', { media, hours, uses }).then(r => { load(); Share.share({ message: `Call me on LoopVib Hush: ${r.url}` }).catch(() => {}); }).catch(e => show(off(e), true));
   const revoke = (id: string) => call('DELETE', `/calls/links/${id}`).then(() => { show('Link turned off'); load(); }).catch(e => show(off(e), true));
   return (<View style={{ flex: 1, backgroundColor: CC.bg }}><CScreen>
     <CHeader title={$t("app.chat.screens.CallLinks.call_links", "Call links")} sub={$t("app.chat.screens.CallLinks.let_someone_call_you_for_a_while_even_if", "Let someone call you for a while, even if you aren't friends yet")} />

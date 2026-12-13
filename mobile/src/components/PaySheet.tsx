@@ -3,6 +3,7 @@
 // Steps: 1 amount → 2 "Pay with UPI app" (opens the secure checkout, which offers UPI apps first, then cards/netbanking)
 // or open the same payment page on another phone (the QR holds payUrl, a web link, not a UPI QR) → 3 the app waits for the server to confirm.
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { Fx, MoModal, useMotion } from '../lib/motion';
@@ -38,10 +39,10 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
     </MoModal>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 30 },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 12 },
   amount: { fontSize: 30, fontWeight: '800', color: C.ink, marginTop: 4 },
   qr: { alignSelf: 'center', marginTop: 8, padding: 8, backgroundColor: '#fff', borderRadius: 12 },
-});
+}));

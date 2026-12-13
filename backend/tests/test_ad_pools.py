@@ -12,17 +12,17 @@ pytestmark = pytest.mark.usefixtures("dated")
 def test_house_campaign(client, admin, riya, monkeypatch):
     from app.cache import cache
     on(client, admin, cpmRate=20000, maxPerUserDay=10)
-    now = M.now_ms(); acct = {"productId": "vibeloop", "productName": "VibeLoop", "ownerHandle": "@zoya.draws", "reason": "VibeLoop's own account for house ads"}
+    now = M.now_ms(); acct = {"productId": "vibeloop", "productName": "LoopVib", "ownerHandle": "@zoya.draws", "reason": "LoopVib's own account for house ads"}
     assert client.post("/admin/adpools/house-account", json=acct, headers=admin).status_code == 404            # OFF
     monkeypatch.setitem(BASE["features"], "adPools", True); cache.clear()
     # vibeloop1 (8 Dec): the engine serves only a product the app registry knows and that is active; "vibeloop" is registered but inactive
     # by default. This test makes that one product active, so the house path is what is tested; the registry has its own tests.
     from app import ad_pools as AP
-    monkeypatch.setattr(AP, "product", lambda db, pid: {"id": pid, "name": "VibeLoop", "status": "active", "paused": False, "adAuthorised": True} if pid == "vibeloop" else None)
+    monkeypatch.setattr(AP, "product", lambda db, pid: {"id": pid, "name": "LoopVib", "status": "active", "paused": False, "adAuthorised": True} if pid == "vibeloop" else None)
     assert client.post("/admin/adpools/house-account", json=acct, headers=riya).status_code == 403             # staff only
     r = client.post("/admin/adpools/house-account", json=acct, headers=admin); assert r.status_code == 200, r.text
     assert client.post("/admin/adpools/house-account", json=acct, headers=admin).status_code == 409
-    body = {"productId": "vibeloop", "name": "Order on VibeLoop", "startAt": now - 1000, "endAt": now + 86_400_000, "placements": ["feed"]}
+    body = {"productId": "vibeloop", "name": "Order on LoopVib", "startAt": now - 1000, "endAt": now + 86_400_000, "placements": ["feed"]}
     assert client.post("/admin/adpools/campaigns", json={**body, "placements": ["hush_inbox"]}, headers=admin).status_code == 400   # never Hush
     hc = client.post("/admin/adpools/campaigns", json=body, headers=admin).json(); assert hc["pool"] == "house" and hc["status"] == "pending"
     assert client.post(f"/admin/campaigns/{hc['id']}/review", json={"action": "approve"}, headers=admin).status_code == 200
@@ -93,8 +93,8 @@ def test_no_business_route_and_no_outcome_charge_for_a_house_campaign(client, ad
     from app import ad_outcomes as AO
     on(client, admin, cpmRate=20000, maxPerUserDay=10)
     monkeypatch.setitem(BASE["features"], "adPools", True); cache.clear(); now = M.now_ms()
-    client.post("/admin/adpools/house-account", headers=admin, json={"productId": "vibeloop", "productName": "VibeLoop", "ownerHandle": "@zoya.draws", "reason": "VibeLoop's own account for house ads"})
-    hc = client.post("/admin/adpools/campaigns", headers=admin, json={"productId": "vibeloop", "name": "Order on VibeLoop", "startAt": now, "endAt": now + 86_400_000}).json()
+    client.post("/admin/adpools/house-account", headers=admin, json={"productId": "vibeloop", "productName": "LoopVib", "ownerHandle": "@zoya.draws", "reason": "LoopVib's own account for house ads"})
+    hc = client.post("/admin/adpools/campaigns", headers=admin, json={"productId": "vibeloop", "name": "Order on LoopVib", "startAt": now, "endAt": now + 86_400_000}).json()
     with SessionLocal() as db: assert AO.bill(db, db.get(A.Campaign, hc["id"]), "lead", "r1") is None
     h = login(client, "u4@demo.vibeloop.app")      # @zoya.draws holds the house account
     assert client.post(f"/business/campaigns/{hc['id']}/pause", headers=h).status_code == 403

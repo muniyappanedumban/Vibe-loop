@@ -1,6 +1,6 @@
 """RJI AI models: where an answer comes from, in this order, each step only when it is switched on for the person and reachable:
-  1 the person's own API key or VibeLoop's external provider (claude_ai; needs rjiExternalModels, the plug, and a tier that has it)
-  2 the VibeLoop server model: an Ollama server (open models, CPU; OLLAMA_URL, default http://127.0.0.1:11434), with a daily quota per tier
+  1 the person's own API key or LoopVib's external provider (claude_ai; needs rjiExternalModels, the plug, and a tier that has it)
+  2 the LoopVib server model: an Ollama server (open models, CPU; OLLAMA_URL, default http://127.0.0.1:11434), with a daily quota per tier
   3 the rule path (rji_chat answers from help articles and the person's own data; never invents).
 On the phone the app runs its own model (Qwen 2.5 1.5B, GGUF in /models) and asks the server only when it cannot; that is the app's side.
 Nothing here is cached across people; what is sent out is scrubbed as claude_ai.scrub does. A model that fails answers None and the next is tried.
@@ -21,7 +21,7 @@ router = APIRouter(tags=["rji-ai"])
 log = logging.getLogger("vibeloop.rji")
 NS = "rji"
 DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"), "serverModel": "qwen2.5:1.5b-instruct", "serverOn": True, "externalOn": False,
-            "externalModel": "", "serverDevice": "cpu", "hfAccount": "",
+            "externalModel": "", "disabledModels": [], "serverDevice": "cpu", "hfAccount": "",
             # the model a phone may download and run by itself (owner go, 12 Dec): OFF until the admin enters a file and turns it on
             "phoneOn": False, "phoneModelName": "", "phoneModelUrl": "", "phoneModelMb": 0, "phoneModelMd5": "", "phoneMinRamGb": 4, "phoneWifiOnly": True, "timeoutSec": 20, "maxTokens": 400,
             "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
@@ -30,14 +30,24 @@ DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"),
 MODELS = {
     "qwen2.5:1.5b-instruct": {"size": "1.0 GB", "ram": "~2.5 GB", "offline": True, "note": "Default free model — fast, multilingual, runs on most phones and small servers."},
     "qwen2.5:3b-instruct":   {"size": "1.9 GB", "ram": "~4 GB",   "offline": True, "note": "Sharper replies; a bit more RAM."},
+    "qwen2.5:7b":            {"size": "4.7 GB", "ram": "~8 GB",   "offline": True, "note": "Server model (Apache-2.0): best replies of this list; for the server, not for phones."},
     "llama3.2:1b":           {"size": "1.3 GB", "ram": "~2.5 GB", "offline": True, "note": "Very light; good for low-end phones."},
     "llama3.2:3b":           {"size": "2.0 GB", "ram": "~4 GB",   "offline": True, "note": "Balanced quality and size."},
     "gemma2:2b":             {"size": "1.6 GB", "ram": "~3 GB",   "offline": True, "note": "Strong small model."},
 }
 DEVICES = ("cpu", "gpu", "phone")
-SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Answer in the language the person writes in "
-          "(Tamil, Hindi, Hinglish and Tanglish are fine), in 1-4 short sentences. You never send, publish, pay or change anything yourself: "
-          "when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
+SYSTEM = ("You are RJI AI, the assistant inside LoopVib, an Indian social and business app. Use 1-4 short sentences. "
+          "You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. "
+          "You never send, publish, pay or change anything yourself: when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
+
+def reply_rule(text: str) -> str:
+    """One plain order about the reply language, decided in code from the person's last message (13 Dec real-model test: a 7B model
+    told to 'match the language' answered English in Hindi). Script decides; Latin letters are English unless the words are Hinglish."""
+    from .rji_lang import WRITE, detect
+    k = detect(text, "en")
+    if k == "hi-Latn": return "Reply in Hinglish: Hindi written in English letters, the way the person wrote."
+    if k == "en": return "Reply in English only. If the message is another Indian language written in English letters, reply the same way in English letters."
+    return f"Reply only in {WRITE[k][0]}, in its own script."
 
 
 def config(db: Session) -> dict:
@@ -50,11 +60,11 @@ def _scrub(text: str) -> str:
 
 def server_reply(cfg: dict, messages: list[dict]) -> str | None:
     """One call to the Ollama chat API. None when it is off, unreachable, has no such model, or times out."""
-    if not cfg["serverOn"] or not cfg["serverModel"]: return None
+    if not cfg["serverOn"] or not cfg["serverModel"] or cfg["serverModel"] in (cfg.get("disabledModels") or []): return None      # a model the admin disabled never answers
     try:
         import httpx
         body = {"model": cfg["serverModel"], "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
-                "messages": [{"role": "system", "content": SYSTEM}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:]]]}
+                "messages": [{"role": "system", "content": SYSTEM + ("" if any(m["from"] == "system" for m in messages) else " " + reply_rule(next((m["text"] for m in reversed(messages) if m["from"] != "rji"), "")))}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:]]]}
         r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))
         if r.status_code != 200: log.info("server model answered %s", r.status_code); return None
         t = ((r.json().get("message") or {}).get("content") or "").strip()
@@ -95,6 +105,7 @@ class ModelsIn(BaseModel):
     serverDevice: Literal["cpu", "gpu", "phone"] | None = None; hfAccount: str | None = Field(default=None, max_length=120)
     phoneOn: bool | None = None; phoneModelName: str | None = Field(default=None, max_length=80); phoneModelUrl: str | None = Field(default=None, max_length=300, pattern=r"^(https://\S+\.gguf)?$")
     phoneModelMb: int | None = Field(default=None, ge=0, le=8000); phoneModelMd5: str | None = Field(default=None, pattern=r"^([0-9a-f]{32})?$"); phoneMinRamGb: int | None = Field(default=None, ge=2, le=32); phoneWifiOnly: bool | None = None
+    disabledModels: list[str] | None = Field(default=None, max_length=50)      # owner 13 Dec: the admin picks, enables and disables local models
     timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
 
 def _cloud_internal(url: str) -> bool:
@@ -120,6 +131,9 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
     if b.serverUrl and _cloud_internal(b.serverUrl): raise HTTPException(422, "That address is a hosting provider's internal service, not a model server")
     row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
+    if "disabledModels" in d: d["disabledModels"] = sorted({m.strip()[:80] for m in d["disabledModels"] if m.strip()})
+    off = d.get("disabledModels", (v.get("disabledModels") or [])); pick = d.get("serverModel")
+    if pick and pick in off: raise HTTPException(409, "That model is disabled. Enable it first.")
     if "serverPerDay" in d: d["serverPerDay"] = {**(v.get("serverPerDay") or {}), **d["serverPerDay"]}
     nv = {**v, **d}
     if nv.get("phoneOn") and not (nv.get("phoneModelUrl") and nv.get("phoneModelMd5") and nv.get("phoneModelMb")): raise HTTPException(409, "Enter the phone model's file address, size and MD5 before turning it on")
@@ -139,7 +153,8 @@ def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.get("/admin/rji/models/health")
 def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    cfg = config(db); out = {"serverUrl": cfg["serverUrl"], "serverModel": cfg["serverModel"], "reachable": False, "models": [], "hasModel": False}
+    cfg = config(db); out = {"serverUrl": cfg["serverUrl"], "serverModel": cfg["serverModel"], "reachable": False, "models": [], "hasModel": False,
+                             "disabledModels": cfg["disabledModels"], "currentDisabled": cfg["serverModel"] in cfg["disabledModels"]}
     try:
         import httpx
         r = httpx.get(cfg["serverUrl"].rstrip("/") + "/api/tags", timeout=3.0)
@@ -169,9 +184,9 @@ def my_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {
         "free": {"model": cfg["serverModel"], "device": cfg["serverDevice"], "size": meta.get("size"),
                  "ram": meta.get("ram"), "offline": meta.get("offline", True), "active": bool(cfg["serverOn"]),
-                 "cost": "Free forever — runs on your device, no card"},
+                 "cost": "Runs on your device, no card"},
         "advanced": {"adminEnabled": bool(cfg["externalOn"]), "availableToYou": bool(cfg["externalOn"]) and mine_adv != "off",
                      "yourTier": tier_of(db, u), "unlockTier": unlock[0] if unlock else None,
                      "feeMonthPaise": unlock[1] if unlock else None,
-                     "note": "The on-device model is always included at no cost. The advanced cloud model is optional, needs a paid plan, and nothing is ever charged without your consent."},
+                     "note": "The on-device model comes with your plan. The advanced cloud model is optional, needs a paid plan, and nothing is ever charged without your consent."},
     }

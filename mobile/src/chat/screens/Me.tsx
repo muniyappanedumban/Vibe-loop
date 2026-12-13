@@ -99,7 +99,7 @@ export function ChatMe({ navigation }: any) {
         <CRow icon="ghost" title={$t("app.chat.screens.Me.hidden_identity", "Hidden Identity")} sub={$t("app.chat.screens.Me.only_exact_id_search_by_friends_finds_yo", "Only exact-@ID search by friends finds you")} right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label={$t("app.chat.screens.Me.hidden_identity_2", "Hidden identity")} />} />
         <CRow icon="moon" title={$t("app.chat.screens.Me.ghost_hours", "Ghost Hours")} sub={$t("app.chat.screens.Me.hide_online_typing_indicators", "Hide online & typing indicators")} right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label={$t("app.chat.screens.Me.ghost_hours_2", "Ghost hours")} />} />
         <CRow icon="clock" title={$t("app.chat.screens.Me.last_seen", "Last seen")} sub={$t("app.chat.screens.Me.off_you_also_won_t_see_others_last_seen", "Off = you also won't see others' last seen")} right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label={$t("app.chat.screens.Me.last_seen", "Last seen")} />} />
-        {feats.lifeReel !== false ? <CRow icon="spark" title={$t("app.chat.screens.Me.lifereel", "Yearbook")} sub={$t("app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_", "Your VibeLoop story — Hush counts only if you choose")} onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
+        {feats.lifeReel !== false ? <CRow icon="spark" title={$t("app.chat.screens.Me.lifereel", "Yearbook")} sub={$t("app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_", "Your LoopVib story — Hush counts only if you choose")} onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
         <E2eeRow />
         {feats.push !== false ? <CRow icon="bell" title={$t("app.chat.screens.Me.push_notifications", "Push notifications")} sub={$t("app.chat.screens.Me.tap_to_re_register_this_device", "Tap to (re)register this device")} onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => show(r.message, !r.ok))} /> : null}
         <CRow icon="check" title={$t("app.chat.screens.Me.read_receipts", "Read receipts")} right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.Me.read_receipts", "Read receipts")} />} />
@@ -180,7 +180,7 @@ export function LanguageRegion() {
         <Text style={ct.tiny}>{sky ? $t("app.chat.screens.Me.app_language_sky", "App language") : $t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{langsFirst(offeredLangs(cfg), placeLangs).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
         {langPacksOn(cfg.features as any) ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text> : <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.english_only_for_now", "English only for now. More languages arrive once a native speaker has checked each one.")}</Text>}
-        <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only, so there is nothing to choose here.")}</Text>
+        <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. LoopVib is for India only, so there is nothing to choose here.")}</Text>
       </CCard>
       {talkOn ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode", "CONVERSATION STYLE")}</Text>
@@ -196,7 +196,7 @@ export function LanguageRegion() {
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.used_for_regional_features_and_language_", "Used for regional features and language suggestions. Your PIN code isn’t saved.")}</Text>
       </CCard> : null}
       <CCard style={{ marginTop: S.md }}>
-        <CRow icon="globe" title={`Zone: ${cfg.resolvedFor.zone}`} sub={$t("app.chat.screens.Me.set_by_vibeloop_from_your_state", "Set by VibeLoop from your state")} />
+        <CRow icon="globe" title={`Zone: ${cfg.resolvedFor.zone}`} sub={$t("app.chat.screens.Me.set_by_vibeloop_from_your_state", "Set by LoopVib from your state")} />
         <CRow icon="crown" title={`Plan slab: ${cfg.resolvedFor.slab}`} sub={$t("app.chat.screens.Me.based_on_your_audience_size_affects_limi", "Based on your audience size; affects limits and fees")} />
         <CRow icon="spark" title={'Fees and group size'} sub={`Platform fee ${(cfg.fees.platformFee * 100).toFixed(0)}% · max group ${cfg.limits.maxGroupSize ?? '—'}`} />
       </CCard>

@@ -4,7 +4,7 @@ import { useStyles } from '../theme/useStyles';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
-// #73 VibeLoop Ads Manager (works in the app and the web build). Business sign-up, verification status, ad wallet,
+// #73 LoopVib Ads Manager (works in the app and the web build). Business sign-up, verification status, ad wallet,
 // campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
 // pause/resume/cancel, billing (GST details, spend limit, auto-recharge), invoices and leads. Ads only ever run in Glow.
 // Amounts from the API are paise; the UI shows rupees. Staging is sandbox money: a SANDBOX badge is always visible there.
@@ -115,7 +115,7 @@ export function Business({ navigation }: any) {
 // ---------------- campaign wizard ----------------
 const OBJECTIVES: [string, string, string][] = [['reach', 'Reach', 'Show it to as many people as possible'], ['engagement', 'Engagement', 'Reactions, comments and shares'], ['profile_visits', 'Profile visits', 'Send people to your profile'], ['clicks', 'Website clicks', 'Send people to your link']];
 const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks'],
-  // Hush placements (owner decision 28 Nov: allowed, each switched on and priced by VibeLoop admins; never inside chats or calls)
+  // Hush placements (owner decision 28 Nov: allowed, each switched on and priced by LoopVib admins; never inside chats or calls)
   ['hush_inbox', 'Hush chat list'], ['hush_moods', 'Hush Moods'], ['hush_channels', 'Hush Channels discovery'], ['hush_directory', 'Hush business directory']];
 const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
 export function BusinessCampaignNew({ navigation, route }: any) {
@@ -201,7 +201,7 @@ export function BusinessCampaignNew({ navigation, route }: any) {
       </>) : step === 2 ? (<>
         {PLACES.map(([k, t]) => allowed.includes(k)
           ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} sub={priceOf(k)} /></Card>
-          : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub={k.startsWith('hush_') ? 'Turned off by VibeLoop' : 'Not open to advertisers yet'} /></Card>)}
+          : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub={k.startsWith('hush_') ? 'Turned off by LoopVib' : 'Not open to advertisers yet'} /></Card>)}
         <Text style={T.small}>{$t("app.screens.Business.ads_never_appear_inside_hush_chats_calls", "Ads never appear inside Hush chats, calls, locked chats, payments, security or support screens.")}</Text>
       </>) : step === 3 ? (<>
         <Field label={`Total budget (₹, minimum ₹${minBudget.toLocaleString('en-IN')})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />

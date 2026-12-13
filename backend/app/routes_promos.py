@@ -1,4 +1,4 @@
-"""v4 Promos: our own brand promotions (admin controlled), shown to everyone matching, labelled "From VibeLoop".
+"""v4 Promos: our own brand promotions (admin controlled), shown to everyone matching, labelled "From LoopVib".
 Targeting: global, or AND of the non-empty lists (countries, zones, states) — e.g. countries [IN] + states [TN] = Tamil Nadu only.
 Window: startAt ≤ now ≤ endAt (either optional). Order: priority desc, newest first. Config feature `promos` switches it off globally."""
 from typing import Literal
@@ -24,7 +24,7 @@ from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
 PLACEMENTS = ("home_banner", "feed", "splash", "explore")  # never in Hush (chat_list removed: no ads/promos in private chat)
 KINDS = ("banner", "card", "video", "image", "link", "post")
-LABEL = "From VibeLoop"
+LABEL = "From LoopVib"
 
 from .india_states import hit
 

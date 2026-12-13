@@ -107,6 +107,6 @@ class RestoreIn(BaseModel): userId: str = Field(max_length=40)
 def restore(pid: str, b: RestoreIn, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
     p = _product(db, pid); _can_manage(db, u, p)
     r = db.get(ProductRevocation, (pid, b.userId))
-    if r and not _may_restore(db, u, r): raise HTTPException(403, "VibeLoop staff removed this access")
+    if r and not _may_restore(db, u, r): raise HTTPException(403, "LoopVib staff removed this access")
     if r: db.delete(r)
     audit(db, u.handle, "store.restore", f"{pid} {b.userId}"); db.commit(); return {"ok": True}

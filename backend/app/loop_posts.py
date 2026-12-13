@@ -2,7 +2,7 @@
 ReuseLoop, Loop Services, LocalLoop, DecisionHub; the public side of SplitNow and ApproveFlow); switches, people, places, plans and functions come from feature_center, like the shared sessions (loop_sessions.py).
 
   Hush: only who it is shared with. Glow: everybody who may use the module; staff approve first unless the admin lifts that.
-  Adults only. An area, never an address; no phone numbers, links or serial numbers in public words. VibeLoop takes no payment: a price is what the owner asks for.
+  Adults only. An area, never an address; no phone numbers, links or serial numbers in public words. LoopVib takes no payment: a price is what the owner asks for.
   What is available is what its owner says: nothing is counted or held by the server.
 
   POST /loop-posts · GET /loop-posts?module=&side=&view=open|mine&type=&kind=&q= · GET /loop-posts/{id} · POST /loop-posts/{id}/reply {text, amount?} · DELETE /loop-posts/{id}/reply
@@ -352,7 +352,7 @@ def staff_act(pid: str, b: StaffIn, a: M.User = Depends(STAFF), db: Session = De
     audit(db, a.handle, f"loop_post.{b.action}", f"{pid} {before} → {p.status} ({b.reason})"[:300]); commit_then_tell(db); return {"id": pid, "status": p.status}
 
 def stop(db: Session, p: LoopPost):
-    end(db, p, "closed", "A post was removed by VibeLoop staff"); tell(db, p, p.owner_id, "Your post was removed by VibeLoop staff")
+    end(db, p, "closed", "A post was removed by LoopVib staff"); tell(db, p, p.owner_id, "Your post was removed by LoopVib staff")
 
 def tidy(db: Session) -> int:
     rows = list(db.scalars(select(LoopPost).where(LoopPost.status.in_(("review", "open")), LoopPost.expires_at < M.now_ms()).limit(500).with_for_update(skip_locked=True)))

@@ -34,3 +34,13 @@ export function within(a: { lat: number; lng: number }, b: { lat: number; lng: n
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h))) <= km;
 }
+export const vibeCircleOn = (features: unknown) => f(features, 'vibeCircle');
+export const vibeLinkOn = (features: unknown) => f(features, 'vibeLink');
+export const vibeRoomsOn = (features: unknown) => f(features, 'vibeRooms');
+export const vibeSphereOn = (features: unknown) => f(features, 'vibeSphere');
+export const vibeBridgeOn = (features: unknown) => f(features, 'vibeBridge');
+export type RoomTheme = { id: string; name: string; mark: string | null; colours: { bg?: string; fg?: string }; rules: { slowModeSec: number; onlyAdminsPost: boolean; voiceRoom: boolean; stage: boolean } };
+// R167-13: a link code is 10 letters and digits (no 0, 1, I, L, O, U: vibe_link.ALPHABET), shown in two halves
+const linkCode = (s: string) => s.toUpperCase().replace(/[^2-9A-HJKMNP-TV-Z]/g, '');
+export const showLinkCode = (code: string) => `${code.slice(0, 5)}-${code.slice(5)}`;
+export const linkCodeReady = (typed: string) => linkCode(typed).length === 10;

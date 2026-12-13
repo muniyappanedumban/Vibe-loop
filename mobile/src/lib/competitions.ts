@@ -9,7 +9,7 @@ export const GAME_SCREEN: Record<string, string> = { chess: 'GameChess', ludo: '
 /** The last round is the final; before that semi-finals and quarter-finals. */
 export const roundName = (r: number, rounds: number) => (['Final', 'Semi-finals', 'Quarter-finals'] as const)[rounds - r] ?? `Round ${r}`;
 export const byRound = (ms: Match[]) => { const out = new Map<number, Match[]>(); for (const m of ms) out.set(m.round, [...(out.get(m.round) ?? []), m]); return [...out].sort((a, b) => a[0] - b[0]); };
-export const matchWords = (m: Match) => (m.state === 'empty' ? 'Nobody reached this match' : m.winner ? (m.a && m.b ? `${m.winner} won` : `${m.winner} goes through`) : m.state === 'playing' ? 'Being played' : m.state === 'needs_staff' ? 'VibeLoop staff decide this one' : 'Waiting for players');
+export const matchWords = (m: Match) => (m.state === 'empty' ? 'Nobody reached this match' : m.winner ? (m.a && m.b ? `${m.winner} won` : `${m.winner} goes through`) : m.state === 'playing' ? 'Being played' : m.state === 'needs_staff' ? 'LoopVib staff decide this one' : 'Waiting for players');
 /** My match to play now, and who is on the other side. */
 export const myMatch = (c: CompFull) => { const m = c.status === 'running' ? c.matches.find(x => x.sessionId && !x.winner) : undefined; return m ? { id: m.sessionId!, other: (m.a === c.myName ? m.b : m.a) ?? 'Opponent' } : null; };
 const BADGE: Record<string, string> = { comp_winner: 'Competition winner', comp_player: 'Played a competition' };

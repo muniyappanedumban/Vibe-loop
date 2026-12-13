@@ -246,8 +246,8 @@ def mfa_setup(authorization: str = Header(default=""), x_step_up: str = Header(d
     if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")
     secret = new_secret(); st = dict(u.settings or {}); st["totpPending"] = encrypt(secret); u.settings = st; db.commit()
-    label = quote(f"VibeLoop:{u.handle}")
-    return {"secret": secret, "otpauth": f"otpauth://totp/{label}?secret={secret}&issuer=VibeLoop&digits=6&period=30"}
+    label = quote(f"LoopVib:{u.handle}")
+    return {"secret": secret, "otpauth": f"otpauth://totp/{label}?secret={secret}&issuer=LoopVib&digits=6&period=30"}
 
 class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 @router.post("/me/2fa/enable")

@@ -14,7 +14,7 @@ def send(cfg: dict, *, payout_id: str, amount: int, name: str, email: str | None
     """amount in paise. bank = {account, ifsc}. Returns {ref, status} with status processing|paid|failed."""
     try: contact, fa = _prepare(cfg, name, email, bank, vpa, creator_id)   # nothing here moves money: any failure is a definite "not sent"
     except (ProviderError, ValueError, KeyError, TypeError) as e: raise ProviderRefused(str(e) if isinstance(e, ProviderError) else "RazorpayX sent an unreadable answer")
-    p = call_create("RazorpayX", lambda: httpx.post(f"{BASE}/payouts", json={"account_number": cfg["accountNumber"], "fund_account_id": fa["id"], "amount": amount, "currency": "INR", "mode": "UPI" if vpa else "IMPS", "purpose": "payout", "queue_if_low_balance": True, "reference_id": payout_id[:40], "narration": "VibeLoop creator payout", "notes": {"payoutId": payout_id}},
+    p = call_create("RazorpayX", lambda: httpx.post(f"{BASE}/payouts", json={"account_number": cfg["accountNumber"], "fund_account_id": fa["id"], "amount": amount, "currency": "INR", "mode": "UPI" if vpa else "IMPS", "purpose": "payout", "queue_if_low_balance": True, "reference_id": payout_id[:40], "narration": "LoopVib creator payout", "notes": {"payoutId": payout_id}},
                     auth=(cfg["keyId"], cfg["keySecret"]), headers={"X-Payout-Idempotency": payout_id}, timeout=TIMEOUT), "payout")
     return {"ref": p.get("id"), "status": status_of(p.get("status"))}
 

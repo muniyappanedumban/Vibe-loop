@@ -1,4 +1,5 @@
 import { noGreen, skyHero } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
 import { CommentRules } from '../components/PersonRules';
@@ -135,7 +136,7 @@ export function Growth() {
   );
 }
 
-// R44 #6: the person's defaults for new Drops (vibeloop2 d3c20a46). Shown only while VibeLoop offers the switches (available).
+// R44 #6: the person's defaults for new Drops (vibeloop2 d3c20a46). Shown only while LoopVib offers the switches (available).
 function PostDefaults() {
   const [d, setD] = useState<{ likesOff: boolean; commentsOff: boolean; available: boolean } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/post-defaults').then(setD).catch(() => setD(null)); }, []);
@@ -221,7 +222,7 @@ function AppLockCard() {  // curated #014
   return (
     <Card style={{ marginBottom: 12 }}>
       {toast}
-      <Row icon="lock" title={$t("app.screens.Extras.app_lock", "App lock")} sub={$t("app.screens.Extras.ask_for_your_fingerprint_face_or_phone_p", "Ask for your fingerprint, face or phone passcode to open VibeLoop")} right={<Toggle value={l.on} onChange={v => set({ on: v })} label={$t("app.screens.Extras.app_lock", "App lock")} />} />
+      <Row icon="lock" title={$t("app.screens.Extras.app_lock", "App lock")} sub={$t("app.screens.Extras.ask_for_your_fingerprint_face_or_phone_p", "Ask for your fingerprint, face or phone passcode to open LoopVib")} right={<Toggle value={l.on} onChange={v => set({ on: v })} label={$t("app.screens.Extras.app_lock", "App lock")} />} />
       {l.on ? <Segmented options={[{ key: '0', label: 'Immediately' }, { key: '60', label: '1 min' }, { key: '300', label: '5 min' }, { key: '1800', label: '30 min' }]} value={String(l.afterSec)} onChange={(v: string) => set({ afterSec: Number(v) })} /> : null}
     </Card>
   );
@@ -274,8 +275,9 @@ function AppearanceCard() {
   const allowed = (mod: 'social' | 'chat'): string[] => (Array.isArray(a?.modes?.[mod]) ? a.modes[mod] : ['light', 'dark', 'system']);
   const sched = allowed('social').includes('schedule') && allowed('chat').includes('schedule');
   const LBL = (k: string) => k === 'light' ? $t("app.screens.Extras.mode_light", "Light") : k === 'dark' ? $t("app.screens.Extras.mode_dark", "Dark") : k === 'system' ? $t("app.screens.Extras.mode_system", "System")
-    : k === 'black' ? $t("app.screens.Extras.black", "Black") : `${$t("app.screens.Extras.mode_night", "Night")} ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}`;
-  const opts = (mod?: 'social' | 'chat') => [...(mod ? allowed(mod).filter(k => ['light', 'dark', 'system', 'schedule'].includes(k)) : ['light', 'dark', 'system', ...(sched ? ['schedule'] : [])]), ...(blackOn ? ['black'] : [])].map(k => ({ key: k, label: LBL(k) }));
+    : k === 'black' ? $t("app.screens.Extras.black", "Black") : k === 'glass' ? $t("app.screens.Extras.mode_glass", "Glass") : `${$t("app.screens.Extras.mode_night", "Night")} ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}`;
+  // One choice for both: exactly the modes the admin allows in both modules (owner 11 Dec: light, dark and glass; the server lists glass only while Skyline is on).
+  const opts = (mod?: 'social' | 'chat') => [...(mod ? allowed(mod).filter(k => ['light', 'dark', 'system', 'schedule', 'glass'].includes(k)) : ['light', 'dark', 'glass', 'system', 'schedule'].filter(k => allowed('social').includes(k) && allowed('chat').includes(k))), ...(blackOn ? ['black'] : [])].map(k => ({ key: k, label: LBL(k) }));
   const splitOn = a?.split === true;
   const [both, setBoth] = useState(appearanceModes()); const [kb, setKb] = useState(keyboardChoice()); const [draft, setDraft] = useState<any>(null);
   const shown = draft ?? both; const pick = (mod: 'social' | 'chat', v: string) => setDraft({ ...shown, [mod]: v });
@@ -283,7 +285,7 @@ function AppearanceCard() {
   return (
     <Card style={{ marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Fx on={moLook} kind="rise" trigger={shown}><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></Fx></View>
-      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.light_dark_or_follow_your_phone_the_app_", "Light, Dark or follow your phone. The app restarts once to apply it.")}</Text>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.look_live", "Light, Dark or follow your phone. It changes straight away.")}</Text>
       <Choices options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
       {splitOn ? <View style={{ marginTop: 12 }}>
         <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Extras.glow_and_hush_separately", "Glow and Hush separately")}</Text>
@@ -297,7 +299,7 @@ function AppearanceCard() {
               <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Extras.button", "Button")}</Text></View>
             </View>); })}</View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Btn small title={$t("app.screens.Extras.apply_restarts_once", "Apply (restarts once)")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
+            <Btn small title={$t("app.screens.Extras.apply_look", "Apply")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
             <Btn small kind="ghost" title={$t("app.screens.Extras.cancel", "Cancel")} onPress={() => setDraft(null)} />
           </View>
         </View> : null}
@@ -338,7 +340,7 @@ export function SettingsHub({ navigation }: any) {
   const vibePulseOn = useConfig(c => (c.cfg.features as any)?.vibePulse === true);   // R167-12, OFF
   const gamesHubOn = useConfig(x => x.cfg.features.chatGames === true);   // R51 (OFF)
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
-  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by VibeLoop → the person's own settings come back   // OFF by default
+  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by LoopVib → the person's own settings come back   // OFF by default
   const feats = useConfig(c => c.cfg.features);
   const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useStrings();
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
@@ -368,7 +370,7 @@ export function SettingsHub({ navigation }: any) {
       <TabEditor />
       <HomeLayoutCard />
       </CollapsibleSection>
-      {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From VibeLoop")}><Card>
+      {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From LoopVib")}><Card>
         {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
         {menuCfg.filter((it: any) => it.enabled !== false).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
           <Row key={it.key} icon={(it.icon as any) || 'spark'} tint={C.violet} title={strings?.[`menu.settings.${it.key}`] ?? it.label}
@@ -421,7 +423,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}
         <AssessmentsRow on={feats.assessments === true} navigation={navigation} />
         {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title={$t("app.screens.Extras.collab_requests", "Collab requests")} sub={$t("app.screens.Extras.drops_you_were_tagged_on_as_a_collaborat", "Drops you were tagged on as a collaborator")} onPress={() => navigation.navigate('CollabRequests')} /> : null}
-        {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About VibeLoop")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
+        {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About LoopVib")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
       </Card>
       </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
@@ -443,7 +445,7 @@ function SyncCard({ navigation }: any) {
 }
 export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   packHero: { borderRadius: 26, padding: 16, marginBottom: 14 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
   // The motion wrapper is the grid cell (it takes the column's width); the tile fills it. With the size on the tile alone the
@@ -456,7 +458,7 @@ const s = StyleSheet.create({
   fIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   trustHero: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, padding: 18 },
   learnHero: { borderRadius: 26, padding: 20, marginBottom: S.lg },
-});
+}));
 
 /** Days in a row, ending today or yesterday (India time on the phone), with at least one Drop. */
 export function postingStreak(ats: number[]): number {

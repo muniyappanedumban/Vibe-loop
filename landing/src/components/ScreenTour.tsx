@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ShotStage } from './ui';
 
-// A gently moving strip of real VibeLoop screens. Every screen is a clean capture from the app with no
+// A gently moving strip of real LoopVib screens. Every screen is a clean capture from the app with no
 // sample people or numbers. The moving copy is decorative; the first copy is the accessible list.
 export type TourItem = { file: string; title: string; caption: string; to: string; tag?: string; icon?: string };
 

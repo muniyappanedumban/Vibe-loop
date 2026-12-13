@@ -59,7 +59,7 @@ export function VibePulse() {
       <Line label={$t("app.screens.VibePulse.messages", "Messages you sent")} now={d.talking.messagesSent} before={d.talkingBefore.messagesSent} />
     </Card>
     {d.time ? <Card style={{ marginBottom: S.md }}>
-      <Text style={T.h3}>{$t("app.screens.VibePulse.time", "Time in VibeLoop")}</Text>
+      <Text style={T.h3}>{$t("app.screens.VibePulse.time", "Time in LoopVib")}</Text>
       <Line label={$t("app.screens.VibePulse.minutes", "Minutes")} now={d.time.minutes} before={d.time.minutesBefore} />
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 64, gap: S.xs, marginTop: S.sm }} accessible={false} importantForAccessibility="no-hide-descendants">
         {d.time.days.map(x => <View key={x.day} style={{ flex: 1, height: Math.max(2, Math.round(60 * x.minutes / max)), borderRadius: R.sm, backgroundColor: C.violet }} />)}

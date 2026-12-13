@@ -60,7 +60,7 @@ def test_free_lifetime_chat_reminders_memory_and_the_labels(client, riya, on, no
     assert client.get("/rji/conversations/" + cid, headers=login(client, "u1@demo.vibeloop.app")).status_code == 404     # somebody else's
     ex = client.get("/rji/export", headers=riya).json()
     assert ex["memory"] and ex["reminders"] and ex["conversations"][0]["id"] == cid and ex["usageToday"]["chat"] == 5
-    assert client.delete("/rji/memory", headers=riya).json()["items"] == [] and client.delete("/rji/conversations", headers=riya).status_code == 200
+    gone = client.delete("/rji/memory", headers=riya); assert gone.json()["items"] == []; gone = client.delete("/rji/conversations", headers=riya); assert gone.status_code == 200
     assert client.get("/rji/conversations", headers=riya).json()["items"] == []
 
 
@@ -141,7 +141,7 @@ def test_separate_rji_plan_trial_paid_period_bundle_and_admin_grant(client, riya
     assert p["mine"]["tier"] == "free" and p["renewsItself"] is False and [t["tier"] for t in p["tiers"]] == ["free", "plus", "pro", "business"]
     assert next(t for t in p["tiers"] if t["tier"] == "plus")["month"] == 19900
     # admin prices
-    assert client.put("/admin/rji/plans", headers=admin, json={"free": {"month": 100}}).status_code == 409
+    assert client.put("/admin/rji/plans", headers=admin, json={"free": {"blurb": "Basic chat"}}).status_code == 200      # Free is edited like the others (owner 13 Dec); pricing it is covered in test_rji_rows
     assert client.put("/admin/rji/plans", headers=admin, json={"plus": {"month": 14900, "trialDays": 3}}).json()["plus"]["month"] == 14900
     assert client.put("/admin/rji/plans", headers=riya, json={"plus": {"month": 1}}).status_code == 403
     # trial, once
@@ -167,7 +167,7 @@ def test_separate_rji_plan_trial_paid_period_bundle_and_admin_grant(client, riya
         from app.rji_plans import on_money_back
         assert on_money_back(db, db.get(M.Order, oid)) == 1; db.commit()                               # the money went back: the period ends
     assert client.get("/rji/status", headers=riya).json()["tier"] == "plus"                          # the trial still runs
-    # a VibeLoop plan may bundle a tier
+    # a LoopVib plan may bundle a tier
     with SessionLocal() as db:
         from app.kvutil import kv_put
         kv_put(db, "plan_features", "plan_x", {"keys": ["rji:business"]})
@@ -186,7 +186,7 @@ def test_subscribe_asks_the_money_engine(client, riya, on):
     on()
     r = client.post("/rji/subscribe", headers=riya, json={"tier": "plus", "period": "month"})
     assert r.status_code in (409, 503, 404, 403) and r.status_code != 200      # no provider configured in tests: the money engine's own refusal, nothing written
-    assert client.post("/rji/subscribe", headers=riya, json={"tier": "free"}).status_code == 422
+    assert client.post("/rji/subscribe", headers=riya, json={"tier": "free"}).status_code == 409      # Free has no price by default: nothing to buy
 
 
 def test_models_admin_and_health(client, admin, on, monkeypatch):

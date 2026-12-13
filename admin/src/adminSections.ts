@@ -12,14 +12,14 @@ export type Section = typeof SECTIONS[number];
 /** section number → [sub-section, page keys in order]. A page key appears once in the whole tree. */
 export const TREE: Record<number, [string, string][]> = {
   1: [['Overview', 'dashboard search statusnotices'], ['Waiting for approval', 'approvals settingsapprovals']],
-  2: [['Emergency', 'flags emergency'], ['Switches', 'switches switchdesk schedules'],
+  2: [['Emergency', 'flags emergency'], ['Switches', 'switches switchdesk settingstools schedules'],
       ['Features and settings', 'catalog10k features settingsregistry settingshealth systemcheck']],
   3: [['App settings', 'userapp limits navigation blueprint screens sections preview'], ['Look and motion', 'appearance motion festivals obart'],
       ['Glow', 'discovery feedsearch moments matchvibes connect connections campus wordcards glowtools'], ['Hush', 'chat channels moods']],
   4: [['Website', 'websites publicwebsite pages blog']],
   5: [['Landing page', 'appfamily']],
   6: [['Learn Route', 'learnroute assessq internships competitions']],
-  7: [['Ads and review', 'adsdesk promocentre campaigns'], ['Reach and promotion', 'reach controltower sparkboost boosts promolinks onetap mktplans']],
+  7: [['Ads and review', 'adsdesk promocentre campaigns'], ['Enterprise', 'enterprise'], ['Reach and promotion', 'reach controltower sparkboost boosts promolinks onetap mktplans']],
   8: [['Messages to people', 'push announcements'], ['Media and uploads', 'uploads sounds gifs render'],
       ['Filters, stickers and emoji', 'presets smartfilters filtermanager stickerpacks stickers emoji vibemarks hooks badges'],
       ['Studio and games', 'studioadmin gamesdesk gamerewards'], ['Calls and live', 'callsdesk calls realtime']],

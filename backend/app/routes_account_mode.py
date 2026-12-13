@@ -152,6 +152,6 @@ def admin_set(uid: str, b: AdminModeIn, a: M.User = Depends(perm("security")), d
     new = {**cur, "mode": b.mode, "context": "personal" if b.mode == "general" else cur["context"], "changedAt": M.now_ms()}
     from .kvutil import kv_put
     kv_put(db, NS, uid, new)
-    db.add(M.Notice(user_id=uid, kind="system", title="Your account type changed", body=f"The VibeLoop team moved your account to {b.mode}. Reason: {b.reason}"))
+    db.add(M.Notice(user_id=uid, kind="system", title="Your account type changed", body=f"The LoopVib team moved your account to {b.mode}. Reason: {b.reason}"))
     audit(db, a.handle, "admin.account_mode", f"{u.handle} {cur['mode']}→{b.mode} · {b.reason[:120]}"); db.commit()
     return admin_get(uid, a, db)

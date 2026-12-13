@@ -1,4 +1,5 @@
 import { LightStatusBar } from '../../components/LightStatusBar';
+import { liveSheet } from '../../theme/liveSheet';
 // Hush group calls (mesh WebRTC, up to limits.groupCallMax people). Signalling: call.group.* over /ws.
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
@@ -80,7 +81,7 @@ function GroupRoom({ navigation, route }: any) {
   const left = useRef(0);   // left while the camera was still opening: it must not stay on
   const getMedia = async (since: number) => {
     if (local.current) return local.current;
-    if (!RTC?.RTCPeerConnection) throw new Error("This version of VibeLoop can't make calls. Please update it.");
+    if (!RTC?.RTCPeerConnection) throw new Error("This version of LoopVib can't make calls. Please update it.");
     if (since !== left.current) throw new Error('The call has ended');
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
     if (since !== left.current || gone.current || phaseRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); throw new Error('Call ended'); }
@@ -279,7 +280,7 @@ function GroupRoom({ navigation, route }: any) {
     </View>
   );
 }
-const gs = StyleSheet.create({
+const gs = liveSheet(() => StyleSheet.create({
   title: { color: '#fff', fontSize: 22, fontWeight: '700', textAlign: 'center', paddingHorizontal: 20 },
   sub: { color: 'rgba(255,255,255,.75)', fontWeight: '600', textAlign: 'center', marginTop: 4 },
   err: { color: '#FFB4B4', fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 24 },
@@ -294,4 +295,4 @@ const gs = StyleSheet.create({
   rowT: { color: '#fff', fontWeight: '700', flex: 1, minWidth: 100 }, rowV: { color: '#1DB954', fontWeight: '700' },
   chip: { backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }, chipT: { color: '#fff', fontWeight: '700', fontSize: 12 },
   btn: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
-});
+}));

@@ -103,15 +103,13 @@ export function Icon({ name, size = 18, filled = false }: { name: string; size?:
 
 export function Logo() {
   return (
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden>
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5B4CF5" /><stop offset="1" stopColor="#3F33C9" />
-        </linearGradient>
-      </defs>
-      <circle cx="16" cy="16" r="15" fill="url(#lg)" />
-      <path d="M9 16a7 7 0 0 1 12-5M23 16a7 7 0 0 1-12 5" stroke="#fff" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-      <circle cx="16" cy="16" r="2.4" fill="#fff" />
+    <svg className="logo" width={30} height={30} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2F6BFF" /><stop offset="1" stopColor="#7C5CFF" /></linearGradient></defs>
+      <rect width="64" height="64" rx="14.4" fill="url(#lg)" />
+      <g transform="translate(32 32) scale(0.72) translate(-35 -30)" fill="none" stroke="#fff" strokeLinecap="round">
+        <g transform="rotate(-24 30 36)"><rect x="10" y="24" width="40" height="24" rx="12" strokeWidth="8.5" /></g>
+        <path d="M48 9q9 3 11 12" strokeWidth="6.5" />
+      </g>
     </svg>
   );
 }

@@ -2,20 +2,36 @@
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Tag, useToast } from '../components/UI';
+import { Screen, Header, Card, Tag, Btn, Field, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Mo } from '../lib/motionKit';
-import { listDrafts, deleteDraft, Draft } from '../lib/drafts';
+import { listDrafts, deleteDraft, renameDraft, copyDraft, Draft } from '../lib/drafts';
 import { online } from '../lib/api';
-import { useFeature } from '../lib/config';
+import { absUrl } from '../chat/media';
+import { useFeature, useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 
 const KIND: Record<string, string> = { post: 'Drop', thought: 'Thought', story: 'Blink' };
 
+/** What is in the draft, without opening the composer: its words, its photos (videos by name) and its poll. */
+function Preview({ d }: { d: Draft }) {
+  const b = d.body ?? {}; const media: { url: string; kind?: string }[] = Array.isArray(b.media) && b.media.length ? b.media : typeof b.mediaUrl === 'string' ? [{ url: b.mediaUrl, kind: b.mediaKind }] : [];
+  const words = String(b.text || b.caption || ''); const photos = media.filter(m => m.kind !== 'video'), videos = media.length - photos.length;
+  return <Card style={{ marginBottom: S.md }}>
+    {words ? <Text style={T.body}>{words}</Text> : null}
+    {photos.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{photos.map((m, i) => <Image key={m.url + i} source={{ uri: absUrl(d.view?.[m.url] ?? m.url) }} style={{ width: 88, height: 110, borderRadius: 10, backgroundColor: C.line }} accessibilityLabel={$t("app.screens.Drafts.photo", "Photo in this draft")} />)}</View> : null}
+    {videos ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Drafts.videos", "Videos in this draft: {n}").replace('{n}', String(videos))}</Text> : null}
+    {b.pollQ ? <Text style={[T.small, { marginTop: S.sm }]}>{String(b.pollQ)}</Text> : null}
+    {!words && !media.length && !b.pollQ ? <Text style={T.small}>{$t("app.screens.Drafts.empty", "Nothing to show yet. Open the draft to continue.")}</Text> : null}
+  </Card>;
+}
+
 export function Drafts({ navigation }: any) {
   const on = useFeature('drafts'); const [d, setD] = useState<{ items: Draft[]; max: number } | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [opened, setOpened] = useState('');
+  const manage = useConfig(s => (s.cfg.features as any).draftsManage === true); const [look, setLook] = useState(''); const [name, setName] = useState(''); const [busy, setBusy] = useState(false);   // R187 §17 (OFF): preview, name, copy
+  const act = (p: Promise<unknown>, done: string) => { setBusy(true); p.then(() => { show(done); return load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const load = () => listDrafts().then(setD).catch(e => setErr(e.message));
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on && online()) { const unsub = navigation.addListener?.('focus', load); load(); return unsub; } }, [on]);
@@ -32,8 +48,16 @@ export function Drafts({ navigation }: any) {
             <Text style={T.h3} numberOfLines={2}>{x.title || x.body?.pollQ || 'Untitled draft'}</Text>
             <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Drafts.edited", "Edited")} {ago(x.updatedAt)}{x.device ? ` · on ${x.device}` : ''}</Text>
           </View>
+          {manage ? <Pressable onPress={() => { setLook(look === x.id ? '' : x.id); setName(x.body?.draftName ?? ''); }} hitSlop={10} accessibilityRole="button" accessibilityState={{ expanded: look === x.id }} accessibilityLabel={$t("app.screens.Drafts.preview", "Preview, name or copy this draft")}><Icon name="eye" size={20} color={C.inkSoft} /></Pressable> : null}
           <Pressable onPress={() => deleteDraft(x.id).then(() => { show('Draft deleted'); load(); }).catch(e => show(e.message, 'err'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.screens.Drafts.delete_draft", "Delete draft")}><Icon name="trash" size={20} color={C.inkSoft} /></Pressable>
-        </Card></Mo>))}
+        </Card>{manage && look === x.id ? <Preview d={x} /> : null}
+          {manage && look === x.id ? <View style={{ marginBottom: S.md }}>
+            <Field label={$t("app.screens.Drafts.name", "Draft name")} value={name} onChangeText={setName} maxLength={80} placeholder={$t("app.screens.Drafts.name_hint", "Only you see this name")} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+              <Btn small title={$t("app.screens.Drafts.save_name", "Save name")} disabled={busy || name.trim() === (x.body?.draftName ?? '')} onPress={() => act(renameDraft(x.id, name), $t("app.screens.Drafts.named", "Name saved"))} />
+              <Btn small kind="ghost" icon="copy" title={$t("app.screens.Drafts.copy", "Make a copy")} disabled={busy} onPress={() => act(copyDraft(x.id), $t("app.screens.Drafts.copied", "Copy made"))} />
+            </View></View> : null}
+        </Mo>))}
       {d && !d.items.length ? <Card style={{ alignItems: 'center', gap: 8 }}><Icon name="archive" size={28} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Drafts.no_drafts", "No drafts")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Drafts.start_writing_in_make_it_saves_here_auto", "Start writing in Make — it saves here automatically.")}</Text></Card> : null}
     </Screen>{toast}</View>
   );

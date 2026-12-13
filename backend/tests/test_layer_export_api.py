@@ -105,3 +105,54 @@ def test_a_published_video_carries_its_overlay_track_where_the_preview_puts_it(c
     want = place(layer, 540, 960, 1.0)
     assert abs((min(xs) + max(xs)) / 2 - want["cx"]) <= 4 and abs((min(ys) + max(ys)) / 2 - want["cy"]) <= 4, (min(xs), max(xs), min(ys), max(ys), want)
     assert max(ys) > 960 * 0.6                                                              # only the bottom-left one: theirs (top) is not there
+
+
+def _downloads(monkeypatch, **more):
+    for k, v in {"mediaDownloads": True, "postsDownloads": True, **more}.items(): monkeypatch.setitem(BASE["features"], k, v)
+
+
+def test_the_author_saves_the_photo_with_its_layers_and_one_copy_is_kept(client, riya, on, monkeypatch):
+    from app import layer_export as LE
+    _downloads(monkeypatch)
+    url = media("lx_dl", ME, Image.new("RGB", (400, 400), "white")); logo = media("lx_dlogo", ME, Image.new("RGB", (50, 50), (255, 0, 0)))
+    layer = {"kind": "image", "value": "logo", "src": logo, "size": 0.5, "x": 0.5, "y": 0.5, "photo": 0}; drop("lx_d1", url, [layer])
+    assert BASE["features"]["downloadOwnEdited"] is False
+    assert client.get("/posts/lx_d1/download?edited=1", headers=riya).status_code == 404
+    it = client.get("/posts/lx_d1/download-settings", headers=riya).json()["items"][0]; assert it["original"] is True and it["edited"] is False
+    _downloads(monkeypatch, downloadOwnEdited=True)
+    assert client.get("/posts/lx_d1/download-settings", headers=riya).json()["items"][0]["edited"] is True
+    r = client.get("/posts/lx_d1/download?edited=1", headers=riya); assert r.status_code == 200, r.text
+    got = client.get(r.json()["url"]); assert got.status_code == 200      # the signed link opens the private copy
+    import io
+    px = Image.open(io.BytesIO(got.content)).convert("RGB").getpixel((200, 200)); assert px[0] > 180 and px[1] < 90
+    name = lambda x: x.json()["url"].split("?")[0]
+    assert name(client.get("/posts/lx_d1/download?edited=1", headers=riya)) == name(r)      # asked again: the same file
+    drop("lx_d1", url, [{**layer, "x": 0.2}]); r2 = client.get("/posts/lx_d1/download?edited=1", headers=riya)
+    assert name(r2) != name(r)
+    with SessionLocal() as db:
+        assert db.get(M.MediaFile, name(r).split("/")[-1].split(".")[0]) is None      # the old copy went
+        k = db.get(M.KV, ("editcopy", "lx_d1:0")); k.value = {**k.value, "at": M.now_ms() - 2 * LE.KEEP}; db.commit()
+    assert LE.sweep() >= 1
+    with SessionLocal() as db: assert db.get(M.KV, ("editcopy", "lx_d1:0")) is None and db.get(M.MediaFile, name(r2).split("/")[-1].split(".")[0]) is None
+
+
+def test_original_edited_and_others_are_separate_permissions(client, riya, on, monkeypatch):
+    url = media("lx_sep", ME, Image.new("RGB", (100, 100), "white")); drop("lx_s1", url, [{"kind": "text", "value": "hi", "x": 0.5, "y": 0.5, "photo": 0}])
+    _downloads(monkeypatch, downloadOwnEdited=True, downloadOwnOriginal=False)
+    assert client.get("/posts/lx_s1/download", headers=riya).status_code == 403 and client.get("/posts/lx_s1/download?edited=1", headers=riya).status_code == 200
+    it = client.get("/posts/lx_s1/download-settings", headers=riya).json()["items"]; assert it[0]["original"] is False and it[0]["edited"] is True
+    theirs = media("lx_sep2", OTHER, Image.new("RGB", (100, 100), "white"))
+    with SessionLocal() as db:
+        db.merge(M.Post(id="lx_s2", author_id=OTHER, kind="photo", text="x", media_url=theirs, media_kind="image")); db.merge(M.KV(ns="mediadl", key="lx_s2", value={"downloads": True})); db.commit()
+    assert client.get("/posts/lx_s2/download?edited=1", headers=riya).status_code == 404      # only the author's own
+    _downloads(monkeypatch, downloadOthers=False)
+    assert client.get("/posts/lx_s2/download", headers=riya).status_code == 403 and client.get("/posts/lx_s2/download-settings", headers=riya).json()["items"] == []
+    _downloads(monkeypatch, downloadOthers=True); assert client.get("/posts/lx_s2/download", headers=riya).status_code == 200
+
+
+def test_a_phone_photo_stored_sideways_comes_out_upright(client, riya, on):
+    from app.routes_media import MEDIA_DIR
+    media("lx_exif", ME, Image.new("RGB", (10, 10))); img = Image.new("RGB", (300, 100), "white"); ex = img.getexif(); ex[0x0112] = 6
+    img.save(os.path.join(MEDIA_DIR, "lx_exif.jpg"), "JPEG", exif=ex); drop("lx_e1", "/media/lx_exif.jpg", [])
+    r = client.post("/posts/lx_e1/export-photo", headers=riya); assert r.status_code == 200, r.text
+    made = Image.open(os.path.join(MEDIA_DIR, r.json()["url"].split("/")[-1])); assert made.size == (100, 300)

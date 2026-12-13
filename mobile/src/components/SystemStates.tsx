@@ -32,7 +32,7 @@ export function SlowNetworkPill() {
   );
 }
 
-const STORE: Record<string, string> = { android: 'https://play.google.com/store/apps/details?id=app.vibeloop.mobile', ios: 'https://apps.apple.com/' };  // fallback for older servers
+const STORE: Record<string, string> = { android: 'https://play.google.com/store/apps/details?id=app.loopvib.mobile', ios: 'https://apps.apple.com/' };  // fallback for older servers
 type Upd = { updateAvailable: boolean; required: boolean; latest: string; url?: string; message?: string };
 /** The store page of this phone: what Admin → Our Apps says, else the one built in. */
 export async function openStore() {
@@ -52,14 +52,14 @@ export function UpdateNote() {
   if (Platform.OS === 'web' || u === undefined) return null;
   const fb = acc?.latestAppVersion && acc.latestAppVersion !== '0.0.0' && versionLt(APP_VERSION, acc.latestAppVersion)
     ? { updateAvailable: true, required: false, latest: acc.latestAppVersion, url: STORE[Platform.OS] ?? STORE.android, message: acc?.updateMessage } : null;
-  // Our Apps with no VibeLoop release filled in answers latest: null; that must not switch off the access.latestAppVersion note.
+  // Our Apps with no LoopVib release filled in answers latest: null; that must not switch off the access.latestAppVersion note.
   const d = u?.latest ? u : fb;
   if (!d || !d.updateAvailable || !d.latest || (!d.required && hidden === d.latest)) return null;
   const url = d.url && /^https:\/\//.test(d.url) ? d.url : (STORE[Platform.OS] ?? STORE.android);
   const dismiss = () => { setHidden(d.latest); AsyncStorage.setItem('vibeloop.updateDismissed', d.latest).catch(() => {}); };
   return (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: 96, backgroundColor: '#1F1A3D', borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="alert">
-      <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{d.message || (d.required ? 'Please update VibeLoop to keep using it.' : 'A new version of VibeLoop is available.')} ({d.latest})</Text>
+      <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{d.message || (d.required ? 'Please update LoopVib to keep using it.' : 'A new version of LoopVib is available.')} ({d.latest})</Text>
       <Pressable onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="button"><Text style={{ color: '#C8F45A', fontWeight: '800' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable>
       {d.required ? null : <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={$t("app.components.SystemStates.not_now", "Not now")} hitSlop={10}><Text style={{ color: 'rgba(255,255,255,.7)', fontWeight: '700' }}>{$t("app.components.SystemStates.later", "Later")}</Text></Pressable>}
     </View>

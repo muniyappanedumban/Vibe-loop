@@ -1,5 +1,5 @@
 """R169 goals (owner's list): Product discovery, Business enquiries, Creator promotion, Subscriptions. Each is OFF until the admin offers it;
-a goal counts only what VibeLoop measures (enquiries: one chat per person per campaign opened from the ad, plus lead forms)."""
+a goal counts only what LoopVib measures (enquiries: one chat per person per campaign opened from the ad, plus lead forms)."""
 import pytest
 from app import models as M, models_ads as A
 from app.db import SessionLocal

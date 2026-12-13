@@ -79,7 +79,7 @@ export function PrivacyControls() {
           <label>Longest <select aria-label="Longest" value={hi} disabled={busy} onChange={e => save(set(base, 'limits.fadeMaxSec', Number(e.target.value)), 'Longest time saved')}>
             {OPTIONS.filter(o => o >= lo).map(o => <option key={o} value={o}>{LABEL[o]}</option>)}</select></label>
         </div>
-        <p className="muted small">Messages are removed from VibeLoop after the chosen time, except in a chat under a hold (below).</p>
+        <p className="muted small">Messages are removed from LoopVib after the chosen time, except in a chat under a hold (below).</p>
       </Card>
       <Card title={`Chats under a hold · ${holds ? holds.length : '…'}`}>
         {holds == null ? <p className="muted">Holds can't be read with your role.</p> : holds.length === 0 ? <p className="muted">No chat is held.</p> : (

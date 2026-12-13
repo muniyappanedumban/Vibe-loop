@@ -69,7 +69,7 @@ def test_smtp_adapter(monkeypatch):
         def login(self, u, p): sent.append(("login", u))
         def send_message(self, m): sent.append(m)
     monkeypatch.setattr(smtp.smtplib, "SMTP", FakeSMTP)
-    cfg = {"enabled": True, "host": "smtp.test", "port": 587, "username": "u", "password": "p", "fromEmail": "no-reply@vibeloop.test", "fromName": "VibeLoop", "tls": "starttls"}
+    cfg = {"enabled": True, "host": "smtp.test", "port": 587, "username": "u", "password": "p", "fromEmail": "no-reply@vibeloop.test", "fromName": "LoopVib", "tls": "starttls"}
     assert smtp.send_email_otp(cfg, to="a@example.com", name="A", code="123456")["ok"]
     m = sent[-1]; assert sent[0] == "tls" and ("login", "u") in sent and "123456" in m["Subject"] and m["To"] == "a@example.com" and "no-reply@vibeloop.test" in m["From"]
 

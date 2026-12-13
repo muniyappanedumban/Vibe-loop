@@ -71,13 +71,13 @@ def _route(db: Session, req: Request, u: M.User, q: str, lang: str | None, modul
             return {**out, "handledBy": "rji", "kind": "answer", "say": "Account checks are off in your RJI AI settings. Turn them on there and ask again."}
         return {**out, "handledBy": "rji", "kind": "account", "account": account(u, db), "say": "Here is your own account, from the records named below."}
     if not human and cfg["playbooks"].get(cat):
-        return {**out, "handledBy": "rji", "kind": "playbook", "say": cfg["playbooks"][cat], "source": "Saved reply from the VibeLoop team"}
+        return {**out, "handledBy": "rji", "kind": "playbook", "say": cfg["playbooks"][cat], "source": "Saved reply from the LoopVib team"}
     if not human and base.get("answer"):
         say, toned = base["say"], False
         if cfg["tone"] != "plain":                                   # the admin's tone: a model only rewords; with no model the help text goes out as it is
             from . import rji_models
             try:
-                r = rji_models.generate(db, u, base["tier"], [{"from": "system", "text": f"Reword this VibeLoop help text in a {cfg['tone']} tone, same language, same meaning, add nothing."}, {"from": "user", "text": say}])
+                r = rji_models.generate(db, u, base["tier"], [{"from": "system", "text": f"Reword this LoopVib help text in a {cfg['tone']} tone, same language, same meaning, add nothing."}, {"from": "user", "text": say}])
                 if r and r.get("text"): say, toned = r["text"], True
             except Exception: pass
         return {**out, "handledBy": "rji", "kind": "answer", "say": say, "toned": toned, "article": base.get("article"), "translated": base.get("translated")}

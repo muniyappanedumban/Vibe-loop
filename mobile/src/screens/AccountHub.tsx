@@ -1,6 +1,7 @@
 // Account hub (owner order, 7 Dec): one new "Account" screen that opens today's own screens. It adds no new server route and
 // shows only while features.newAuthUI is ON (System.tsx row). Security, devices, two-factor, your data and deletion stay as they are.
 import React from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row } from '../components/UI';
@@ -39,9 +40,9 @@ export default function AccountHub({ navigation }: any) {
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: S.md, borderBottomWidth: 1, borderBottomColor: C.line, minHeight: 44 },
   title: { ...T.body, color: C.ink, fontWeight: '700' } as any,
   sub: { ...T.small, color: C.inkSoft, marginTop: 2 } as any,
   chev: { color: C.inkSoft, fontSize: 22 },
-});
+}));

@@ -27,11 +27,12 @@ x-api-env: &api-env
   MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:?set MEDIA_LINK_KEY}   # >=32 chars, distinct from every other secret; signs media links
   HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:?set HMAC_ROOT_KEY}   # >=32 chars, distinct; root of per-purpose HMAC subkeys (HKDF)
   HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}   # unix seconds; on the first deploy with HMAC_ROOT_KEY set to deploy time + 7 days (max 31 days ahead). A past value is harmless (warning only)
-  CORS_ORIGINS: https://${ADMIN_HOST}
+  CORS_ORIGINS: https://${ADMIN_HOST}${ADMIN_HOST_NEW:+,https://${ADMIN_HOST_NEW}}
+  HOST_ALIASES: "${API_HOST}=${API_HOST_NEW:-},${ADMIN_HOST}=${ADMIN_HOST_NEW:-},${WEB_HOST}=${WEB_HOST_NEW:-}"   # old=new: one site, two addresses (app/host_aliases.py)
   PUBLIC_API_URL: https://${API_HOST}
-  SITE_URL: https://${WEB_HOST}
-  APP_WEB_URL: https://${ADMIN_HOST}/app
-  MARKETING_URL: https://${WEB_HOST}
+  SITE_URL: https://${LINK_WEB_HOST:-${WEB_HOST}}   # links in emails and shares; LINK_* moves them to the new address
+  APP_WEB_URL: https://${LINK_ADMIN_HOST:-${ADMIN_HOST}}/app
+  MARKETING_URL: https://${LINK_WEB_HOST:-${WEB_HOST}}
   TRUST_PROXY: "1"
   GIT_SHA: ${GIT_SHA:-}
   SENTRY_DSN: ${SENTRY_DSN:-}
@@ -59,7 +60,9 @@ services:
     logging: *india-logs
     build: { context: ../.., dockerfile: deploy/staging/Dockerfile.admin, args: { VITE_API_URL: "https://${API_HOST}" } }
     ports: ["80:80", "443:443"]
-    environment: { API_HOST: "${API_HOST}", ADMIN_HOST: "${ADMIN_HOST}", WEB_HOST: "${WEB_HOST}" }
+    environment: { API_HOST: "${API_HOST}", ADMIN_HOST: "${ADMIN_HOST}", WEB_HOST: "${WEB_HOST}",
+      API_HOST_NEW: "${API_HOST_NEW:-}", ADMIN_HOST_NEW: "${ADMIN_HOST_NEW:-}", WEB_HOST_NEW: "${WEB_HOST_NEW:-}",   # LoopVib addresses, beside the old
+      API_ORIGINS_NEW: "${API_HOST_NEW:+https://${API_HOST_NEW} wss://${API_HOST_NEW}}", OLD_PAGES_REDIRECT: "${OLD_PAGES_REDIRECT:-off}" }
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro", "./ads-portal:/srv/ads:ro"]
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped
@@ -68,7 +71,7 @@ services:
     logging: *india-logs
     build:
       context: ../../landing
-      args: { VITE_SITE_URL: "https://${WEB_HOST}", VITE_DEPLOY_ENV: production, VITE_API_BASE_URL: /api/vibeloop, VITE_WEB_APP_URL: "https://${ADMIN_HOST}/app" }
+      args: { VITE_SITE_URL: "https://${LINK_WEB_HOST:-${WEB_HOST}}", VITE_DEPLOY_ENV: production, VITE_API_BASE_URL: /api/vibeloop, VITE_WEB_APP_URL: "https://${LINK_ADMIN_HOST:-${ADMIN_HOST}}/app" }
     environment: { DATA_DIR: /data, TRUST_PROXY: "1", VIBELOOP_API_ORIGIN: "http://api:8000" }
     volumes: ["web-data:/data"]
     restart: unless-stopped

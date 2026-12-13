@@ -99,7 +99,7 @@ export function Orbit({ navigation }: any) {
         <Card>
           <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start' }}>
             <Icon name="shield" size={20} color={C.violet} />
-            <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Orbit.only_friends_you_pick_can_see_you_only_u", "Only friends you pick can see you, only until the timer ends. Approximate area (about 1 km) unless you choose precise. Your location is updated while this screen is open; nothing is kept after sharing stops. VibeLoop staff can't see where you are.")}</Text>
+            <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Orbit.only_friends_you_pick_can_see_you_only_u", "Only friends you pick can see you, only until the timer ends. Approximate area (about 1 km) unless you choose precise. Your location is updated while this screen is open; nothing is kept after sharing stops. LoopVib staff can't see where you are.")}</Text>
           </View>
         </Card>
 

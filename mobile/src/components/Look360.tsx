@@ -1,6 +1,7 @@
 // 360° photos and videos (R154, admin switch view360): turn the picture with a finger. The browser draws a real sphere; on phones the same
 // picture turns as a wide strip that never ends. Nothing is fetched for it until the switch is on and the picture is a full turn.
 import { t as $t, useConfig } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { Sphere360 } from './Sphere360';
 import { clipSource } from '../lib/showUrl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -96,8 +97,8 @@ function Sphere({ uri, kind, yaw, pitch, zoom, W, H, onFail }: P & { kind: Kind;
   useEffect(() => { draw.current(); }, [yaw, pitch, zoom, W, H]);
   return React.createElement('canvas', { ref: cv, width: W, height: H, style: { width: '100%', height: '100%', pointerEvents: 'none' } });
 }
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   badge: { position: 'absolute', left: 12, bottom: 12, minHeight: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }, badgeT: { color: '#fff', fontWeight: '800', fontSize: 13 },
   row: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }, hint: { color: '#fff', fontWeight: '700', textShadowColor: '#000', textShadowRadius: 4 },
   b: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }, bt: { color: '#fff', fontSize: 20, fontWeight: '700' },
-});
+}));

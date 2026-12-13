@@ -24,7 +24,7 @@ export function GamePrizes() {
 }
 
 const sure = async (go: () => void) => { if (await confirm({ title: 'Delete your saved details?', ok: 'Delete', cancel: 'Keep', destructive: true })) go(); };
-/** What a winner shares with VibeLoop staff. Address, phone and email are kept encrypted and never shown to anybody else. */
+/** What a winner shares with LoopVib staff. Address, phone and email are kept encrypted and never shown to anybody else. */
 export function DetailsForm({ savedOnly }: { savedOnly?: boolean }) {
   const { d, err, load } = useGet<any>(online() ? '/me/r78/details' : null); const [edit, setEdit] = useState<Details | null>(null); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   if (!d) return err ? <LoadState err={err} onRetry={load} /> : null;
@@ -34,10 +34,10 @@ export function DetailsForm({ savedOnly }: { savedOnly?: boolean }) {
   return <Section title={$t("app.screens.Winners.details", "My details")}><Card>{d.can ? <>
     <Field label={$t("app.screens.Winners.name", "Name")} value={f.name} onChangeText={set('name')} maxLength={80} /><Field label={$t("app.screens.Winners.location", "City")} value={f.location} onChangeText={set('location')} maxLength={80} />
     <Field label={$t("app.screens.Winners.profession", "Work or study")} value={f.profession} onChangeText={set('profession')} maxLength={80} /><Field label={$t("app.screens.Winners.skills", "Skills, with commas between them")} value={f.skills} onChangeText={set('skills')} maxLength={400} />
-    <Text style={T.small}>{$t("app.screens.Winners.private", "Only VibeLoop staff can read the next three, and each time is recorded.")}</Text>
+    <Text style={T.small}>{$t("app.screens.Winners.private", "Only LoopVib staff can read the next three, and each time is recorded.")}</Text>
     <PhoneField label={$t("app.screens.Winners.phone", "Phone (optional)")} value={f.phone} onChange={set('phone')} /><Field label={$t("app.screens.Winners.email", "Email (optional)")} value={f.email} onChangeText={set('email')} maxLength={120} keyboardType="email-address" autoCapitalize="none" />
     <Field label={$t("app.screens.Winners.address", "Address for prizes (optional)")} value={f.address} onChangeText={set('address')} maxLength={300} multiline />
-    <Row title={$t("app.screens.Winners.agree", "I agree that VibeLoop staff use these for my prizes and applications")} right={<Toggle value={ok} onChange={setOk} label={$t("app.screens.Winners.agree", "I agree that VibeLoop staff use these for my prizes and applications")} />} />
+    <Row title={$t("app.screens.Winners.agree", "I agree that LoopVib staff use these for my prizes and applications")} right={<Toggle value={ok} onChange={setOk} label={$t("app.screens.Winners.agree", "I agree that LoopVib staff use these for my prizes and applications")} />} />
     <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.screens.Winners.save", "Save")} disabled={busy || !ok || f.name.trim().length < 2 || (!!f.phone && !validPhone(f.phone))} onPress={() => run('PUT', toSend(f))} /></View></>
       : <Text selectable style={T.body}>{[f.name, f.location, f.profession, f.skills, f.phone, f.email, f.address].filter(Boolean).join('\n')}</Text>}
     {d.saved ? <Btn small kind="danger" style={{ marginTop: S.sm }} title={$t("app.screens.Winners.delete", "Delete my details")} disabled={busy} onPress={() => sure(() => run('DELETE'))} /> : null}</Card>{toast}</Section>;
@@ -57,7 +57,7 @@ export function Internships() {
       {canWithdraw(x.status) ? <Btn small kind="ghost" title={$t("app.screens.Winners.withdraw", "Withdraw")} disabled={busy} onPress={() => run('DELETE', `/me/internships/${encodeURIComponent(x.programme)}`)} /> : null}</Card>)}</Section> : a.err ? <LoadState err={a.err} onRetry={a.load} /> : null}
     {!p.d ? <LoadState loading={!p.err} err={p.err} onRetry={p.load} /> : !p.d.eligible ? <Text style={T.body}>{$t("app.screens.Winners.who", "Internships are for verified competition winners aged 18 or over.")}</Text>
       : p.d.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{[x.partner, x.seats ? `${x.seats} ${x.seats === 1 ? 'place' : 'places'}` : '', `apply by ${day(x.closesAt)}`].filter(Boolean).join(' · ')}</Text>{x.about ? <Text style={[T.body, { marginTop: 4 }]}>{x.about}</Text> : null}
-        {x.applied && x.applied !== 'withdrawn' ? <Ev motionKey="both.apply_sent" kind="pop" when={sent === x.id}><Text style={[T.small, { marginTop: S.sm }]}>{APPLY_STATUS[x.applied] ?? x.applied}</Text></Ev> : ask === x.id ? <><Row title={$t("app.screens.Winners.share", "Share my saved details with VibeLoop staff for this")} right={<Toggle value={ok} onChange={setOk} label={$t("app.screens.Winners.share", "Share my saved details with VibeLoop staff for this")} />} />
+        {x.applied && x.applied !== 'withdrawn' ? <Ev motionKey="both.apply_sent" kind="pop" when={sent === x.id}><Text style={[T.small, { marginTop: S.sm }]}>{APPLY_STATUS[x.applied] ?? x.applied}</Text></Ev> : ask === x.id ? <><Row title={$t("app.screens.Winners.share", "Share my saved details with LoopVib staff for this")} right={<Toggle value={ok} onChange={setOk} label={$t("app.screens.Winners.share", "Share my saved details with LoopVib staff for this")} />} />
           <Btn small title={$t("app.screens.Winners.send", "Send application")} disabled={busy || !ok} onPress={() => run('POST', `/internships/${encodeURIComponent(x.id)}/apply`, { consent: true })} /></> : <Btn small title={$t("app.screens.Winners.apply", "Apply")} style={{ marginTop: S.sm }} onPress={() => { setAsk(x.id); setOk(false); }} />}</Card>)}
     {p.d?.eligible && !p.d.items.length ? <Text style={T.small}>{$t("app.screens.Winners.none", "No internships are open right now.")}</Text> : null}
     {p.d?.eligible ? <><Text style={[T.small, { marginTop: S.sm }]}>{p.d.note}</Text><DetailsForm /></> : null}</Screen>{toast}</View>;

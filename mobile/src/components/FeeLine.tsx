@@ -1,4 +1,4 @@
-// What the creator gets and what VibeLoop keeps, before paying. Server: routes_money.py /money/fee-quote (the same rule the payment is booked by).
+// What the creator gets and what LoopVib keeps, before paying. Server: routes_money.py /money/fee-quote (the same rule the payment is booked by).
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { T } from '../theme/tokens';
@@ -14,5 +14,5 @@ export function FeeLine({ kind, amount, creatorId }: { kind: 'tip' | 'product' |
     const t = setTimeout(() => call<Quote>('GET', `/money/fee-quote?kind=${kind}&amount=${amount}&creatorId=${encodeURIComponent(creatorId)}`).then(r => { if (live) setQ(r); }).catch(() => {}), 300);
     return () => { live = false; clearTimeout(t); }; }, [kind, amount, creatorId]);
   if (!q?.creatorSale) return null;
-  return <Fx on={moQuote} kind="shimmer" trigger={q.creatorGets} changesOnly><Text accessibilityLiveRegion="polite" style={[T.small, { marginVertical: 4 }]}>{$t("app.components.FeeLine.gets", "The creator gets")} {rupees(q.creatorGets)}. {$t("app.components.FeeLine.fee", "VibeLoop's fee:")} {rupees(q.platformFee)}.</Text></Fx>;
+  return <Fx on={moQuote} kind="shimmer" trigger={q.creatorGets} changesOnly><Text accessibilityLiveRegion="polite" style={[T.small, { marginVertical: 4 }]}>{$t("app.components.FeeLine.gets", "The creator gets")} {rupees(q.creatorGets)}. {$t("app.components.FeeLine.fee", "LoopVib's fee:")} {rupees(q.platformFee)}.</Text></Fx>;
 }

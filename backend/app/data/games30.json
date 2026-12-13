@@ -185,7 +185,7 @@
   "minutes": 15,
   "rules": [
    "A team sings a line that starts with the last letter of the other team’s line.",
-   "Only songs you wrote or that VibeLoop has licensed can be played in the app.",
+   "Only songs you wrote or that LoopVib has licensed can be played in the app.",
    "No answer in 20 seconds loses the round."
   ],
   "built": true,

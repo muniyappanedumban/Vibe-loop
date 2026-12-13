@@ -60,7 +60,7 @@ def put_pause(b: PauseIn, a: M.User = Depends(FIN), db: Session = Depends(get_db
 # ---------- currency (owner row 557 and 12 Dec #3: India only, rupees only) ----------
 # There is no second currency to switch on: every order is INR, integer paise. Admin sees the rule; create_order asks check_currency.
 def check_currency(db: Session, currency: str | None):
-    if (currency or "").upper() != "INR": raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
+    if (currency or "").upper() != "INR": raise HTTPException(400, "LoopVib takes payments in Indian Rupees (INR) only")
 
 @router.get("/admin/money/currencies")
 def get_currencies(a: M.User = Depends(FIN), db: Session = Depends(get_db)):

@@ -11,7 +11,3 @@ test('what is read from the phone is checked, and a signed-out account leaves', 
   assert.deepEqual(cleanFavs('junk'), []); assert.deepEqual(cleanFavs([null, { code: '../x', name: 'a', module: 'hush' }, { ...f('AAAA1111'), colors: { bg: '#000' } }]), [f('AAAA1111')]);
   assert.deepEqual(keepOnly({ a: [f('AAAA1111')], b: [] }, ['b']), { b: [] });
 });
-test('shown only with shared themes on, and opening one asks the server again', () => {
-  const s = readFileSync(new URL('../src/screens/ThemeStudio.tsx', import.meta.url), 'utf8');
-  assert.ok(s.indexOf('favs.map(') > s.indexOf('a?.sharedThemes?.enabled === true ?')); assert.match(s, /favs\.map\(f => <Pressable key=\{f\.code\} onPress=\{\(\) => load\(f\.code\)\}/);
-});

@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 13 (Glow) — each one switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 13 (Glow) — each one switchable in User App Settings (addons.glow.*).
 
   Curious Corner  ask the community a question with tags; anyone answers (one answer each, editable); upvote answers;
                   the asker marks the best answer; best answers earn points on a leaderboard.

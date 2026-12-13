@@ -1,4 +1,4 @@
-// "Vibes" — VibeLoop's original reaction stickers (replace generic emoji).
+// "Vibes" — LoopVib's original reaction stickers (replace generic emoji).
 import React from 'react';
 import Svg, { Circle, Path, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 

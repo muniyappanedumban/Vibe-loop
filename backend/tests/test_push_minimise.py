@@ -26,7 +26,7 @@ def test_hush_carries_no_text_and_no_name():
 def test_glow_says_only_what_happened_unless_previews_are_on():
     canary = "CANARY-7d1f question about my exam"
     t, b, d = P.minimise("social", "comment", "Riya commented", canary, {"route": "PostDetail", "params": {"id": "p_1"}})
-    assert (t, b) == ("VibeLoop", "New comment") and canary not in str((t, b, d))
+    assert (t, b) == ("LoopVib", "New comment") and canary not in str((t, b, d))
     t, b, _ = P.minimise("social", "addon", "Riya asked you", canary, {}); assert "CANARY" not in t + b and "Riya" not in t + b
 
 
@@ -50,7 +50,7 @@ def test_a_digest_never_carries_other_peoples_words_and_hush_titles_are_names_on
     t, b, _ = P.minimise("social", "digest", "3 updates on Glow", "Riya sent you a kind note: CANARYTEXT", {})
     assert t == "3 updates on Glow" and "CANARY" not in b and "Riya" not in b
     src = pathlib.Path(P.__file__).read_text(); assert 'system = (force and kind != "digest") or kind in SYSTEM_WORDS' in src      # digest_due sends with force
-    t, b, _ = P.minimise("chat", "reminder", "CANARY clinic visit", "Starts soon", {}); assert (t, b) == ("VibeLoop", "You have a reminder")
+    t, b, _ = P.minimise("chat", "reminder", "CANARY clinic visit", "Starts soon", {}); assert (t, b) == ("LoopVib", "You have a reminder")
     assert "CANARY" not in "".join(P.minimise("chat", "addon", "CANARY note", "x", {})[:2])
     assert P.minimise("chat", "message", "New message from Riya", "x", {})[0] == "New message from Riya"
 

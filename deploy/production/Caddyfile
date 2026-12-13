@@ -3,23 +3,34 @@
 # Only the API host may be called; images and media may come from any https address (media links are S3 or the API); styles allow inline
 # (React Native web writes style tags); no framing of these pages. The www host's policy is set by the landing server itself.
 (csp_admin) {
-	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://{$API_HOST} wss://{$API_HOST}; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' {$API_ORIGINS_NEW} https://{$API_HOST} wss://{$API_HOST}; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 }
 (csp_app) {
-	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://{$API_HOST} wss://{$API_HOST}; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' {$API_ORIGINS_NEW} https://{$API_HOST} wss://{$API_HOST}; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 }
 (csp_ads) {
-	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https:; media-src 'self' https:; font-src 'self' data:; connect-src 'self' https://{$API_HOST} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https:; media-src 'self' https:; font-src 'self' data:; connect-src 'self' {$API_ORIGINS_NEW} https://{$API_HOST} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 }
 
-{$API_HOST} {
+# Each site answers on its old address and, once *_HOST_NEW is set in .env, on its new LoopVib address too. Set those only after the DNS
+# records answer: Caddy asks for a certificate for every address listed here. Empty = the old address only.
+{$API_HOST} {$API_HOST_NEW} {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	encode zstd gzip   # PERF-1: JSON responses compressed (often 5-10x smaller)
 	reverse_proxy api:8000
 }
 
-{$ADMIN_HOST} {
+{$ADMIN_HOST} {$ADMIN_HOST_NEW} {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# LoopVib rename: OLD_PAGES_REDIRECT=on sends page views on the old address to the new one (302, so it can be undone). Off until the
+	# new address answers. Never the API host, /api/ calls or /.well-known/ files: installed apps and payment callbacks keep the old address.
+	@oldpage {
+		host {$ADMIN_HOST}
+		method GET HEAD
+		not path /api/* /.well-known/*
+		expression `"{$OLD_PAGES_REDIRECT:off}" == "on" && "{$ADMIN_HOST_NEW}" != ""`
+	}
+	redir @oldpage https://{$ADMIN_HOST_NEW}{uri} 302
 	header X-Frame-Options DENY
 	header X-Content-Type-Options nosniff
 	header Referrer-Policy strict-origin-when-cross-origin
@@ -58,8 +69,17 @@
 }
 
 # Public website (landing/), indexable in production.
-{$WEB_HOST} {
+{$WEB_HOST} {$WEB_HOST_NEW} {
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# LoopVib rename: OLD_PAGES_REDIRECT=on sends page views on the old address to the new one (302, so it can be undone). Off until the
+	# new address answers. Never the API host, /api/ calls or /.well-known/ files: installed apps and payment callbacks keep the old address.
+	@oldpage {
+		host {$WEB_HOST}
+		method GET HEAD
+		not path /api/* /.well-known/*
+		expression `"{$OLD_PAGES_REDIRECT:off}" == "on" && "{$WEB_HOST_NEW}" != ""`
+	}
+	redir @oldpage https://{$WEB_HOST_NEW}{uri} 302
 	encode zstd gzip
 	reverse_proxy web:8080
 }

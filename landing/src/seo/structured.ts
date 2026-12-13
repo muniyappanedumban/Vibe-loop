@@ -23,24 +23,24 @@ export function structuredData(path: string, site: string): Json[] {
 
   const organization: Json = {
     '@context': 'https://schema.org', '@type': 'Organization', ...(orgId ? { '@id': orgId } : {}),
-    name: COMPANY.name, ...(site ? { url: site + '/about', logo: site + '/vibeloop-icon.png' } : {}),
+    name: COMPANY.name, ...(site ? { url: site + '/about', logo: site + '/loopvib-icon.png' } : {}),
     email: COMPANY.email, foundingDate: '2024-04', slogan: MISSION, description: MISSION,
     foundingLocation: { '@type': 'Place', name: COMPANY.home + ', India' },
     areaServed: 'India', ...(founder ? { founder } : {}),
-    brand: ['VibeLoop', ...OTHER_APPS.map(a => a.name)].map(name => ({ '@type': 'Brand', name })),
+    brand: ['LoopVib', ...OTHER_APPS.map(a => a.name)].map(name => ({ '@type': 'Brand', name })),
     contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: COMPANY.email, availableLanguage: ['en'] },
   };
 
   if (path === '/') {
     out.push(organization);
     out.push({
-      '@context': 'https://schema.org', '@type': 'WebSite', name: 'VibeLoop', inLanguage: 'en-IN',
+      '@context': 'https://schema.org', '@type': 'WebSite', name: 'LoopVib', inLanguage: 'en-IN',
       ...(site ? { url: site + '/', publisher: { '@id': orgId } } : {}),
     });
     out.push({
-      '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'VibeLoop',
+      '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'LoopVib',
       applicationCategory: 'SocialNetworkingApplication', operatingSystem: 'Android, iOS',
-      description: 'VibeLoop is a social app: Glow for posts and discovery, Hush for private chats and calls, Loops for short video and testing drafts, Blinks, Moods and Hoods communities.',
+      description: 'LoopVib is a social app: Glow for posts and discovery, Hush for private chats and calls, Loops for short video and testing drafts, Blinks, Moods and Hoods communities.',
       featureList: FEATURES.map(f => `${f.name}: ${f.tagline}`),
       publisher: { '@type': 'Organization', name: COMPANY.name },
     });
@@ -48,7 +48,7 @@ export function structuredData(path: string, site: string): Json[] {
   }
   if (path === '/about') { out.push(organization); if (founder) out.push({ '@context': 'https://schema.org', ...founder, worksFor: { '@type': 'Organization', name: COMPANY.name } }); }
   if (path === '/help') out.push(faq([...HOME_FAQ_TEXT, ...HELP_FAQ_TEXT]));
-  if (path === '/contact') out.push({ '@context': 'https://schema.org', '@type': 'ContactPage', name: 'Contact VibeLoop', about: organization });
+  if (path === '/contact') out.push({ '@context': 'https://schema.org', '@type': 'ContactPage', name: 'Contact LoopVib', about: organization });
 
   const prod = PRODUCT_PAGES.find(p => path === `/products/${p.id}`);
   if (prod) {

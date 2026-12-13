@@ -4,6 +4,7 @@ import { ask, sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import LangReviewCard from './LangReviewCard';
 
 type Overview = { keys: number; languages: { lang: string; translated: number; total: number; missing: number; machine: number; coverage: number | null; source: string; reviewed: boolean }[] };
 type Row = { key: string; english: string | null; text: string | null; missing: boolean; unknownKey?: boolean; status?: string | null; renamed?: boolean };
@@ -27,6 +28,7 @@ export function Translations() {
                 <td>{l.missing}</td><td className="small">{l.source}{l.machine ? ` · ${l.machine} machine` : ''} {l.reviewed ? <Pill tone="green">reviewed</Pill> : <Pill tone="amber">needs review</Pill>}
                   <button className="btn sm ghost" onClick={() => go(async () => { let reviewer = ''; if (!l.reviewed) { reviewer = (await ask(`Native reviewer for ${l.lang} (full name). Only mark reviewed after a native speaker checked every string.`) ?? '').trim(); if (reviewer.length < 2) return 'Not marked: a native reviewer name is required'; if (!await sure(`Confirm ${reviewer} is a native ${l.lang} speaker who reviewed this language?`)) return 'Cancelled'; } await api(`/admin/i18n/${l.lang}/meta`, { method: 'PUT', body: { reviewed: !l.reviewed, ...(l.reviewed ? {} : { source: 'native', reviewer, native: true }) } }); return `${l.lang}: ${l.reviewed ? 'marked needs review' : 'marked reviewed'}`; })}>{l.reviewed ? 'Unmark' : 'Mark reviewed'}</button></td><td><button className={'btn sm ' + (lang === l.lang ? 'prism' : 'ghost')} onClick={() => { setLang(l.lang); setEdit({}); }}>Edit</button></td></tr>))}</tbody></table></>)}
       </Card>
+      {lang ? <LangReviewCard lang={lang} /> : null}
       {lang ? (
         <Card title={`Strings · ${lang}`} extra={<label className="small"><input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> Missing only</label>}>
           {!rows.data ? <p className="muted">{rows.error ?? 'Loading…'}</p> : (

@@ -33,15 +33,29 @@ export function Growth() {
     <div className="grid g2">
       <Card title="Glow feed"><Got r={feed}>{d => <>{d.enough ? <><div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}><Kpi label="Views" value={n(d.views!)} sub={`${typeof d.viewers === 'number' ? n(d.viewers) : d.viewers} people`} /><Kpi label="Watched to the end" value={`${d.completionPercent}%`} sub={`${d.avgWatchSec} s on average`} /></div><h4>Where views come from</h4>{rows(d.bySource!)}</> : <p className="empty">Too few people watched for figures ({d.atLeast} at least).</p>}
         {Object.keys(d.notInterested).length ? <><h4>Why people said "Not interested"</h4>{rows(d.notInterested)}</> : null}</>}</Got></Card>
+      <Adoption />
       <Card title="What people search for"><Got r={top}>{d => d.items.length ? <>{d.items.slice(0, 25).map(x => <div key={x.q} className="frow"><span className="grow">{x.q}</span><b>{n(x.people)}</b></div>)}<p className="note">{d.note}</p></> : <p className="empty">No word was searched by {d.atLeast} people or more.</p>}</Got></Card>
     </div></>;
+}
+
+type Adopt = { minShown: number; note: string; features: { flag: string; on: boolean; people7d: number | null; people30d: number | null; under: number | null }[] };
+/** #54: how many people used each switch-gated feature, 7 and 30 days (GET /admin/pulse/adoption). Under minShown people: not shown. */
+function Adoption() {
+  const { Card } = KIT; const r = useApi<Adopt>('/admin/pulse/adoption'); const [all, setAll] = useState(false);
+  const cell = (x: number | null, under: number | null) => x !== null ? n(x) : under ? `under ${under}` : '0';
+  return <Card title="Who uses each feature" extra={<button className="btn sm ghost" onClick={() => setAll(!all)}>{all ? 'Only used ones' : 'All switches'}</button>}><Got r={r}>{d => {
+    const rows = all ? d.features : d.features.filter(f => f.people30d !== null || f.under);
+    return !rows.length ? <p className="empty">No switched feature has been used yet.</p> : <>
+      <table><thead><tr><th>Feature</th><th>Switch</th><th className="num">People, 7 days</th><th className="num">People, 30 days</th></tr></thead><tbody>
+        {rows.map(f => <tr key={f.flag}><td>{words(f.flag)}</td><td>{f.on ? 'On' : 'Off'}</td><td className="num">{cell(f.people7d, f.under)}</td><td className="num">{cell(f.people30d, f.under)}</td></tr>)}</tbody></table>
+      <p className="note">{d.note} Fewer than {d.minShown} people are not counted, to protect them.</p></>; }}</Got></Card>;
 }
 
 type Sum = { orders: number; collected: number; refunded: number; kept: number };
 type Sold = { from: number; note: string; byKind: (Sum & { kind: string })[]; byPlan: (Sum & { plan: string })[]; byState: (Sum & { state: string })[]; services: { code: string; name: string; sold: number; listed: number }[] };
 export function Sales() {
   const { Card } = KIT; const [months, setMonths] = useState(3); const [test, setTest] = useState(false); const r = useApi<Sold>(`/admin/finance/sales?months=${months}&includeTest=${test}`);
-  const table = (title: string, xs: (Sum & { name: string })[]) => xs.length ? <><h4>{title}</h4><table><thead><tr><th /><th className="num">Orders</th><th className="num">Collected</th><th className="num">Given back</th><th className="num">VibeLoop's share</th></tr></thead><tbody>
+  const table = (title: string, xs: (Sum & { name: string })[]) => xs.length ? <><h4>{title}</h4><table><thead><tr><th /><th className="num">Orders</th><th className="num">Collected</th><th className="num">Given back</th><th className="num">LoopVib's share</th></tr></thead><tbody>
     {xs.map(x => <tr key={x.name}><td>{x.name}</td><td className="num">{n(x.orders)}</td><td className="num">{rupees(x.collected)}</td><td className="num">{rupees(x.refunded)}</td><td className="num">{rupees(x.kept)}</td></tr>)}</tbody></table></> : null;
   return <Card title="What was sold" extra={<div className="row"><Pick v={months} set={setMonths} opts={[1, 3, 12]} unit="months" /><label className="row small"><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Test orders too</label></div>}>
     <Got r={r}>{d => !d.byKind.length ? <p className="empty">Nothing was sold in this time.</p> : <><p className="note">{d.note}</p>

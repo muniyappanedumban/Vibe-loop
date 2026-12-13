@@ -173,8 +173,8 @@ def year_summary(db: Session, cid: str, fy: str) -> dict:
         months.append({"month": s["month"], "gross": s["gross"], "commission": s["commission"], "tax": tax, "earned": earned, "paidOut": paid})
         for k, v in (("gross", s["gross"]), ("commission", s["commission"]), ("tax", tax), ("earned", earned), ("paidOut", paid)): tot[k] += v
     return {"creatorId": cid, "financialYear": fy, "currency": "INR", "months": months, "totals": tot,
-            "note": "A summary of your VibeLoop earnings ledger for your own records and your tax filing. It is not a tax certificate: "
-                    "VibeLoop has not deducted or deposited TDS on these amounts. Amounts are in paise."}
+            "note": "A summary of your LoopVib earnings ledger for your own records and your tax filing. It is not a tax certificate: "
+                    "LoopVib has not deducted or deposited TDS on these amounts. Amounts are in paise."}
 
 
 @router.get("/me/earnings/tax-summary")

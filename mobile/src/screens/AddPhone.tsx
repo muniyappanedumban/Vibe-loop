@@ -27,7 +27,7 @@ export function AddPhone({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={cur?.phoneVerified ? 'Phone number' : 'Add your phone'} sub={required ? 'Needed to keep using VibeLoop' : 'Sign in by SMS and recover your account more easily'} />
+      <Header title={cur?.phoneVerified ? 'Phone number' : 'Add your phone'} sub={required ? 'Needed to keep using LoopVib' : 'Sign in by SMS and recover your account more easily'} />
       {cur?.phoneVerified ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{cur.phone}</Text><Text style={T.small}>{$t("app.screens.AddPhone.verified_to_change_it_enter_a_new_number", "Verified. To change it, enter a new number below — we'll text a code to the new number.")}</Text></Card> : null}
       {waiting ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t("app.screens.AddPhone.request_sent", "Request sent")}</Text><Text style={T.small}>{$t("app.screens.AddPhone.number_in_use", "Another account uses this number. If its owner says yes, you can sign in with it too. We'll tell you in your notifications.")}</Text></Card> : null}
       {!ticket ? (<>

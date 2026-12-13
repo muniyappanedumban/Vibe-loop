@@ -51,10 +51,23 @@ class FeatureText(BaseModel):
     @classmethod
     def check_summary(cls, v): return _plain(v, 600)
 
+def _store(v: str, host: str) -> str:
+    """The app's page in an official store, or empty while the app is not there yet."""
+    v = v.strip()
+    if not v or re.fullmatch(rf"https://{re.escape(host)}/[A-Za-z0-9@._~/%?=&#-]{{1,250}}", v): return v
+    raise ValueError(f"A store link starts with https://{host}/")
+
+class Stores(BaseModel):
+    """Where the app can be downloaded (owner, 13 Dec). Empty = the website says the store page is not open yet."""
+    play: str = Field(default="", max_length=300); appStore: str = Field(default="", max_length=300)
+    _p = field_validator("play")(classmethod(lambda cls, v: _store(v, "play.google.com")))
+    _a = field_validator("appStore")(classmethod(lambda cls, v: _store(v, "apps.apple.com")))
+
 class Look(BaseModel):
     banner: Banner = Banner(); header: list[Link] = Field(default_factory=list, max_length=4); footer: list[Link] = Field(default_factory=list, max_length=8)
     note: str = Field(default="", max_length=200); title: str = Field(default="", max_length=70); description: str = Field(default="", max_length=300)
     hideFromSearch: bool = False
+    stores: Stores = Stores()      # landing only
     hidePages: list[Literal["features", "products", "creators", "business", "advertisers", "about"]] = Field(default_factory=list, max_length=6)   # R160: landing only; legal, safety, help, contact and sign-in pages always stay
     texts: dict[str, str] = Field(default_factory=dict, max_length=len(COPY_KEYS))      # B30: landing only; key → plain text (empty key = as built)
     features: dict[str, FeatureText] = Field(default_factory=dict, max_length=80)      # B30: landing only; feature slug → tagline/summary
@@ -97,6 +110,7 @@ def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db
     from .kvutil import kv_lock
     if site not in SITES: raise HTTPException(404, "Unknown website")
     if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
+    if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
     if (b.texts or b.features or b.hideFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")

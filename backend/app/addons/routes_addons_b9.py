@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 9 (Hush · chat-side tools). Each one switchable in User App Settings (addons.hush.*).
+"""LoopVib add-ons, batch 9 (Hush · chat-side tools). Each one switchable in User App Settings (addons.hush.*).
 
   Confession Box   anonymous-to-members notes inside a group chat (staff can see the sender); react; creator closes the box.
   Time Zone Board  members share city + UTC offset; board shows local times now and the hours that suit everyone.
@@ -120,7 +120,7 @@ def box_create(cid: str, b: BoxIn, u: M.User = Depends(current_user), db: Sessio
     need(db, u, *CB); c = conv_for(db, cid, u)
     if not c.group: raise HTTPException(400, "Confession Box works in group chats only")
     x = ConfessionBox(conv_id=c.id, created_by=u.id, title=b.title.strip()); db.add(x); db.commit()
-    notify(c, u, "Confession Box opened", f"“{x.title}” — drop a note. Members don’t see who wrote it; VibeLoop can, if it is reported", "ConfessionBox"); return box_json(db, x, u)
+    notify(c, u, "Confession Box opened", f"“{x.title}” — drop a note. Members don’t see who wrote it; LoopVib can, if it is reported", "ConfessionBox"); return box_json(db, x, u)
 
 @router.get("/addons/b9/convs/{cid}/confession-boxes")
 def box_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

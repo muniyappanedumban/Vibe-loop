@@ -32,7 +32,7 @@ export function EmergencyDesk() {
     {maySeeInfo(role) ? <Card title="Ask to open emergency info">
       <p className="muted small">Only for a risk to life, a missing person, child safety or a medical emergency. Police and court requests go through Legal orders, not here. A second person approves; the person is told when it is opened.</p>
       <div className="row">
-        <input aria-label="VibeLoop ID" placeholder="VibeLoop ID (5 characters)" maxLength={9} value={f.userShortId} onChange={e => setF({ ...f, userShortId: e.target.value })} />
+        <input aria-label="LoopVib ID" placeholder="LoopVib ID (5 characters)" maxLength={9} value={f.userShortId} onChange={e => setF({ ...f, userShortId: e.target.value })} />
         <select aria-label="Reason" value={f.reason} onChange={e => setF({ ...f, reason: e.target.value })}>{REASONS.map(r => <option key={r} value={r}>{REASON_TEXT[r]}</option>)}</select>
         <input aria-label="Proof reference" placeholder="Proof (ticket, call or case no.)" maxLength={80} value={f.proofRef} onChange={e => setF({ ...f, proofRef: e.target.value })} />
         <input aria-label="Note" placeholder="Note (optional, 300)" maxLength={300} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} />

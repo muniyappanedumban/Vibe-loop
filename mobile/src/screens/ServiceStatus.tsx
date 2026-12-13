@@ -1,7 +1,7 @@
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { dateTime } from '../lib/locale';
-// EM-17-128: is VibeLoop working right now? Reads GET /status/public (no sign-in needed; works during maintenance).
+// EM-17-128: is LoopVib working right now? Reads GET /status/public (no sign-in needed; works during maintenance).
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -19,7 +19,7 @@ export function ServiceStatus() {
   useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, []);
   return (
     <Screen>
-      <Header title={$t("app.screens.ServiceStatus.service_status", "Service status")} sub={d ? `Checked ${dateTime(d.checkedAt, { hour: '2-digit', minute: '2-digit' })}` : 'Is VibeLoop working right now?'} />
+      <Header title={$t("app.screens.ServiceStatus.service_status", "Service status")} sub={d ? `Checked ${dateTime(d.checkedAt, { hour: '2-digit', minute: '2-digit' })}` : 'Is LoopVib working right now?'} />
       {!d ? <LoadState loading={!err} err={err ? `${err} — if you can't reach us at all, the problem may be your connection or ours.` : null} onRetry={load} /> : <>
         <Card style={{ marginBottom: 12, borderLeftWidth: 4, borderLeftColor: TONE[d.overall] }}>
           <Text style={T.h2}>{d.overall === 'operational' ? 'Everything is working' : WORD[d.overall]}</Text>

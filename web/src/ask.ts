@@ -1,6 +1,6 @@
 import { getToken } from './api';
 
-/** Questions in VibeLoop's own dialog, never the browser's pop-up (owner, 3 Dec). A real <dialog>: it keeps the focus inside and Escape means no. */
+/** Questions in LoopVib's own dialog, never the browser's pop-up (owner, 3 Dec). A real <dialog>: it keeps the focus inside and Escape means no. */
 function open(text: string, yes: string, field: boolean): Promise<string | null> {
   if (document.querySelector('dialog.ask')) return Promise.resolve(null);   // one question at a time: a second one counts as "no"
   return new Promise(resolve => {

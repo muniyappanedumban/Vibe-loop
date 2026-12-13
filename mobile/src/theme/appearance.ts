@@ -128,7 +128,13 @@ export async function setAppearance(m: AppearanceMode | Partial<Record<Mod, Appe
   if (oldBlack) { oldBlack = false; await AsyncStorage.removeItem(AMO_KEY); }   // from now on the choice itself says Black or not
   cur = next; chosen = { social: true, chat: true };
   await Promise.all([AsyncStorage.setItem(KEYS.social, cur.social), AsyncStorage.setItem(KEYS.chat, cur.chat), cur.social === cur.chat ? AsyncStorage.setItem(KEY, cur.social) : AsyncStorage.removeItem(KEY)]);
-  if (restart) reloadApp();
+  if (restart) applyNow();
+}
+/** Light / dark / glass apply live: the tokens are dressed again and the tree redrawn, the app and the open screen stay. A build without the live hook (old entry file) restarts as before. */
+function applyNow() {
+  began = null;      // the modules' dark/light answer was fixed at start; a live change decides it again from the new choice (else isDark kept the old look)
+  try { const L = require('./liveSheet'); if (L.relookTokens()) { L.markLookChange(Date.now()); require('./themeVersion').remountTheme(); return; } } catch {}
+  reloadApp();
 }
 
 // ---- Accessibility: text size + high contrast (EM-18-022 / EM-18-024). Same pattern as Dark: applied before the app

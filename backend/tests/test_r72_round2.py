@@ -35,7 +35,7 @@ def test_photo_tags_wait_for_the_person(client, riya, on):
     assert client.post(f"/posts/{pid}/tags/u4/approve", headers=riya).status_code == 404            # only they can say yes
     assert client.post(f"/posts/{pid}/tags/u4/approve", headers=zoya).json()["status"] == "approved"
     assert [x["userId"] for x in client.get(f"/posts/{pid}/tags", headers=other).json()["items"]] == ["u4"]
-    assert client.delete(f"/posts/{pid}/tags/u4", headers=zoya).status_code == 200                  # they can take it off any time
+    gone = client.delete(f"/posts/{pid}/tags/u4", headers=zoya); assert gone.status_code == 200                  # they can take it off any time
     assert client.get(f"/posts/{pid}/tags", headers=other).json()["items"] == []
     with SessionLocal() as db: db.add(M.Edge(user_id="u4", kind="block", target="usr_riya")); db.commit()
     try: assert client.post(f"/posts/{pid}/tags", headers=riya, json={"userId": "u4", "x": 0.1, "y": 0.1}).status_code == 400   # a blocked pair can't tag
@@ -138,13 +138,13 @@ def test_tags_refuse_minors_declined_stays_and_one_notice(client, riya, on):
     finally: _teen(stranger, False)
     tag = lambda: client.post(f"/posts/{pid}/tags", headers=riya, json={"userId": "u4", "x": 0.5, "y": 0.5}).status_code  # noqa: E731
     with SessionLocal() as db: before = db.query(M.Notice).filter(M.Notice.user_id == "u4").count()
-    assert tag() == 200 and client.delete(f"/posts/{pid}/tags/u4", headers=riya).status_code == 200 and tag() == 200   # the author's own take-back and again
+    assert tag() == 200; gone = client.delete(f"/posts/{pid}/tags/u4", headers=riya); assert gone.status_code == 200 and tag() == 200   # the author's own take-back and again
     with SessionLocal() as db: assert db.query(M.Notice).filter(M.Notice.user_id == "u4").count() == before + 1   # one notice per Drop and person
-    assert client.delete(f"/posts/{pid}/tags/u4", headers=zoya).status_code == 200                  # they decline: a marker stays
+    gone = client.delete(f"/posts/{pid}/tags/u4", headers=zoya); assert gone.status_code == 200                  # they decline: a marker stays
     assert tag() == 400 and client.get(f"/posts/{pid}/tags", headers=riya).json()["items"] == []    # never shown, no tagging again
-    assert client.delete(f"/posts/{pid}/tags/u4", headers=riya).status_code == 404                  # only they clear it
-    assert client.delete(f"/posts/{pid}/tags/u4", headers=zoya).status_code == 200 and tag() == 200
-    assert client.delete(f"/posts/{pid}", headers=riya).status_code == 200
+    gone = client.delete(f"/posts/{pid}/tags/u4", headers=riya); assert gone.status_code == 404                  # only they clear it
+    gone = client.delete(f"/posts/{pid}/tags/u4", headers=zoya); assert gone.status_code == 200 and tag() == 200
+    gone = client.delete(f"/posts/{pid}", headers=riya); assert gone.status_code == 200
     with SessionLocal() as db: assert not db.query(M.KV).filter(M.KV.ns.in_(["phototag", "phototold"]), M.KV.key.startswith(pid + ":")).count()   # gone with the Drop
 
 
@@ -265,3 +265,25 @@ def test_repost_info_says_whether_the_button_shows(client, riya, on):
     try: assert client.get(f"/posts/{pid}/repost-info", headers=zoya).status_code == 404 or info(zoya)["canRepost"] is False   # a block
     finally:
         with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.user_id == "u4", M.Edge.kind == "block").delete(); db.commit()
+
+
+def test_people_are_changed_on_a_published_drop_and_tags_from_is_kept(client, riya, on):
+    """R187 §19: the author changes who is tagged after publishing; the Drop keeps its id, likes and comments; "who can tag me" is obeyed."""
+    pid = _photo(client, riya, "tag me later"); zoya = login(client, U4); on("photoTags"); on("commentRules")
+    client.post(f"/posts/{pid}/comments", headers=zoya, json={"text": "nice"}); client.post(f"/posts/{pid}/react", headers=zoya, json={"emoji": "❤️"})
+    was = client.get(f"/posts/{pid}", headers=riya).json()
+    ask = lambda: client.post(f"/posts/{pid}/tags", headers=riya, json={"userId": "u4", "x": 0.4, "y": 0.4})
+    rule = lambda w: client.put("/me/comment-rules", headers=zoya, json={"tagsFrom": w})
+    try:
+        with SessionLocal() as db: db.query(M.Edge).filter_by(user_id="u4", kind="follow", target="usr_riya").delete(); db.commit()
+        assert rule("nobody").json()["tagsFrom"] == "nobody" and ask().status_code == 400
+        assert client.put("/me/comment-rules", headers=zoya, json={"slowSec": 10}).json()["tagsFrom"] == "nobody"      # an older app doesn't undo it
+        rule("following"); assert ask().status_code == 400
+        with SessionLocal() as db: db.add(M.Edge(user_id="u4", kind="follow", target="usr_riya")); db.commit()
+        assert ask().json()["status"] == "pending"
+        rule("nobody"); assert ask().status_code == 200                       # already asked: moving the spot isn't a new tag
+        gone = client.delete(f"/posts/{pid}/tags/u4", headers=riya); assert gone.status_code == 200      # the author takes a person off again
+        assert client.get(f"/posts/{pid}/tags", headers=riya).json()["items"] == []
+        now = client.get(f"/posts/{pid}", headers=riya).json()
+        assert {k: now[k] for k in now if k != "views"} == {k: was[k] for k in was if k != "views"}
+    finally: client.put("/me/comment-rules", headers=zoya, json={"tagsFrom": "everyone"})

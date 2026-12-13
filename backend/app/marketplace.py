@@ -278,7 +278,7 @@ def take_down(db: Session, br: Brief, reason: str):
     if br.status == "removed": return
     br.status, br.note = "removed", reason
     for x in db.scalars(select(Application).where(Application.brief_id == br.id, Application.status.in_(("applied", "accepted")))):
-        _set(x, "rejected", "Brief removed by VibeLoop"); _notice(db, x.creator_id, f"Brief removed: {br.title}")
+        _set(x, "rejected", "Brief removed by LoopVib"); _notice(db, x.creator_id, f"Brief removed: {br.title}")
     _notice(db, br.owner_id, f"Brief removed: {br.title}", reason)
 
 @router.post("/admin/briefs/{bid}/remove")

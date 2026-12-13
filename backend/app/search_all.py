@@ -23,7 +23,7 @@ Under 18: the viewer sees no jobs, stays or ads; and an adult sees no under-18 p
 India-only: every place-like result is from the Indian data the app holds; there is no foreign source.
 History: saved like /search/v2 unless private=1 or history is paused (search_ux). Report: each item carries what POST /speakup needs."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
@@ -67,11 +67,12 @@ def _connected(db: Session, u: M.User, ids: list[str]) -> set[str]:
     return a | b
 
 
-def _authors_ok(db: Session, u: M.User, ids) -> set[str]:
+def _authors_ok(db: Session, u: M.User, ids, users_out: dict | None = None) -> set[str]:
     """Authors whose things may show to u here: there (not suspended, erased or leaving, gone_for), and, for an adult viewer, not an
     under-18 they aren't already connected to (the same rule as the people category)."""
     from .leaving import gone_for
     ids = {i for i in ids if i}; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
+    if users_out is not None: users_out.update(users)      # the rows already read, so a caller never loads an author again (no N+1)
     ok = {i for i, x in users.items() if not gone_for(u, x)}
     if not _minor(u):
         young = {i for i in ok if _minor(users[i])}; ok -= young - _connected(db, u, list(young))
@@ -92,8 +93,7 @@ def _people(db, u, q, n, creators=False):
 def _posts(db, u, q, n, video=False, audio=False, author: str = ""):
     from .routes_search2 import text_posts
     from .serial import posts_json
-    where = ((or_(M.Post.media_kind == "video", M.Post.kind == "motion"),) if video else
-             (or_(M.Post.kind == "audio", M.Post.media_kind == "audio"),) if audio else ())
+    where = (text(M.IS_FLICK),) if video else (text(M.IS_AUDIO),) if audio else ()      # written as the partial indexes are: few videos or audio posts never mean reading every post
     if author: where += (M.Post.author_id == author,)      # search inside one person's posts (their profile); the same visibility as any search
     rows = text_posts(db, u, q, n, where)
     return posts_json(db, rows[:n], u)      # one batched load for the page (as the feed), not a few queries per post
@@ -101,15 +101,15 @@ def _posts(db, u, q, n, video=False, audio=False, author: str = ""):
 
 def _blinks(db, u, q, n):
     from .leaving import away_sql
-    from .routes_search2 import has, open_to
+    from .routes_search2 import has, is_open
     from .blink_rule import alive, for_some, removed
-    rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), M.Spark.author_id.in_(open_to(u)), has(func.lower(M.Spark.text), q))
+    rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), is_open(M.Spark.author_id, u), has(func.lower(M.Spark.text), q))
                       .order_by(M.Spark.at.desc()).limit(n * 4)).all()
     from .reposts import drop_orphans; rows = drop_orphans(db, u, rows)   # a repost Blink never stays without its original (R187 s21)
-    out = []; ok = _authors_ok(db, u, {s.author_id for s in rows})
+    users: dict = {}; out = []; ok = _authors_ok(db, u, {s.author_id for s in rows}, users)
     for s in rows:
-        a = db.get(M.User, s.author_id)
-        if alive(s) and not for_some(s) and not removed(a) and s.author_id in ok: out.append({"id": s.id, "text": (s.text or "")[:140], "at": s.at, "author": {"id": a.id, "handle": a.handle, "name": a.name}})
+        a = users.get(s.author_id)
+        if a is not None and alive(s) and not for_some(s) and not removed(a) and s.author_id in ok: out.append({"id": s.id, "text": (s.text or "")[:140], "at": s.at, "author": {"id": a.id, "handle": a.handle, "name": a.name}})
     return out[:n]
 
 
@@ -206,7 +206,7 @@ def _services(db, u, q, n):
     like = f"%{esc(q)}%"
     from .leaving import away_sql
     rows = db.scalars(select(LoopPost).where(LoopPost.module == "loopServices", LoopPost.side == "glow", LoopPost.status == "open", away_sql(LoopPost.owner_id, u.id),
-                                             or_(func.lower(LoopPost.title).like(like, escape="\\"), func.lower(LoopPost.about).like(like, escape="\\"))).limit(n * 3)).all()
+                                             or_(func.lower(LoopPost.title).like(like, escape="\\"), func.lower(LoopPost.about).like(like, escape="\\"))).order_by(LoopPost.at.desc()).limit(n * 3)).all()
     ok = _authors_ok(db, u, {p.owner_id for p in rows})
     return [{"id": p.id, "title": p.title, "kind": p.kind, "area": p.area} for p in rows if p.owner_id in ok][:n]
 
@@ -215,10 +215,12 @@ def _offers(db, u, q, n):
     """Offers and events that verified businesses posted (routes_business_buzz, kv biz_update), still valid, from a page u may see."""
     from .business_page import visible
     from .models_ads import Advertiser as A
-    from sqlalchemy import String, cast
     from .routes_search2 import esc
     now = M.now_ms(); out = []
-    rows = db.scalars(select(M.KV).where(M.KV.ns == "biz_update", func.lower(cast(M.KV.value, String)).like(f"%{esc(q)}%", escape="\\")).limit(n * 5)).all()
+    # only the offer's own text and kind are read (not the whole JSON cast to text), newest keys first, at most n * 5 rows
+    v = M.KV.value
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "biz_update", v["kind"].as_string().in_(("offer", "event")),
+                                         func.lower(v["text"].as_string()).like(f"%{esc(q)}%", escape="\\")).order_by(M.KV.key.desc()).limit(n * 5)).all()
     advs = {r.key.split(":", 1)[0] for r in rows}; byid = {a.id: a for a in db.scalars(select(A).where(A.id.in_(advs)))} if advs else {}
     ok = _authors_ok(db, u, {a.owner_id for a in byid.values()})      # the same owner rule as businesses: no offer from a business that search hides
     for r in rows:
@@ -271,6 +273,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     from .routes_search2 import norm
     qq = norm(q).lstrip("#@")
     if not qq: return {"q": q, "results": {}, "failed": []}
+    short = len(qq) < MIN_LIKE      # one letter: only names and tags that start with it (their indexes); LIKE '%q%' would read the other tables whole
     if tab and tab != "all":
         if tab not in TABS or not _on(db, u, TAB_SWITCH[tab]): raise HTTPException(404, "Not available")
         cats = ",".join(TABS[tab])
@@ -284,7 +287,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         enforce_write("search_page", u.id, "", db, u)      # a late page reads up to ten times the rows of the first
     out, failed, F, more = {}, [], finders(), {}
     alts = _indic_alts(db, u, qq)
-    for c in want:
+    for c in ([c for c in want if c in ONE_LETTER] if short else want):
         sp = db.begin_nested()
         try:
             n = limit * (page + 1) + 1 if paging else limit      # OFF: exactly the query as before
@@ -311,6 +314,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
 
 
+MIN_LIKE, ONE_LETTER = 2, ("people", "creators", "hashtags")      # the shortest query every category is searched for, and what a shorter one finds
 INDIC_CATS = ("posts", "flicks", "audio", "hashtags")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
 POST_CATS = ("posts", "flicks", "audio")      # R187 §3: what a search inside one person's profile shows
 

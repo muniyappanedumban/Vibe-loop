@@ -72,7 +72,7 @@ def warn_old_address(db: Session, u: M.User, old: str) -> bool:
 def _mail_old(cfg: dict, to: str) -> None:
     import logging
     from .providers import smtp
-    try: r = smtp.send_note(cfg, to=to, subject="Your VibeLoop sign-in email was changed", body="The sign-in email of your VibeLoop account was changed, and this address doesn't open it any more.\n\nIf this was you, there is nothing to do.\nIf it wasn't, open the VibeLoop app, choose \"I can't sign in\", and write to us. Payouts are paused for 72 hours.\n\nVibeLoop")
+    try: r = smtp.send_note(cfg, to=to, subject="Your LoopVib sign-in email was changed", body="The sign-in email of your LoopVib account was changed, and this address doesn't open it any more.\n\nIf this was you, there is nothing to do.\nIf it wasn't, open the LoopVib app, choose \"I can't sign in\", and write to us. Payouts are paused for 72 hours.\n\nLoopVib")
     except Exception as e: r = {"ok": False, "message": type(e).__name__}
     if not r.get("ok"): logging.getLogger("vibeloop").warning("old address not warned (%s)", r.get("message"))
 
@@ -213,7 +213,7 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": f"Your account was recovered for {mask_email(new)}. Sign in with your @ID and the code sent there. Is that not your address? Answer here at once."}]
     t.status, t.updated_at = "actioned", now
     _event(db, u, "account_recovered", f"by staff · {t.code}", req)
-    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. The old password, two-step sign-in, recovery codes and phone number were removed and every device was signed out: from now on you sign in with a code to the new email. Payouts pause for 72 hours."))
+    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the LoopVib team after identity checks. The old password, two-step sign-in, recovery codes and phone number were removed and every device was signed out: from now on you sign in with a code to the new email. Payouts pause for 72 hours."))
     audit(db, a.handle, "account.recovered", f"{u.handle} {old.split('@')[-1]} → {new.split('@')[-1]} {t.code} · {b.note[:120]}"); db.commit()
     warn_old_address(db, u, old)
     return {"userId": uid, "email": mask_email(new), "ticket": t.code, "payoutsPausedUntil": payout_cooldown(db, uid)}

@@ -52,6 +52,8 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'discover',
   'discovery',
   'draftBridge',
+  'downloadOthers',
+  'downloadOwnOriginal',
   'drafts',
   'dswitch',
   'e2ee',

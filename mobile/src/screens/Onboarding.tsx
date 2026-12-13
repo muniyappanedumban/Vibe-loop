@@ -1,4 +1,5 @@
 import { LightStatusBar } from '../components/LightStatusBar';
+import { liveSheet } from '../theme/liveSheet';
 import { Ev } from '../lib/motionEvent';
 import { authLook, authLayout } from '../theme/authLook';
 import { design } from '../theme/designs';
@@ -17,12 +18,13 @@ import { C } from '../theme/tokens';
 import { Btn, Thumb } from '../components/UI';
 import { Vibe } from '../components/Vibe';
 import { Icon } from '../components/Icon';
+import { BrandMark } from '../components/BrandMark';
 import { Mo } from '../lib/motionKit';
 import { useSkyline } from '../theme/skylineHooks';
 import { skyName } from '../lib/lexicon';
 
 function Logo({ size = 32 }: { size?: number }) {
-  return <View style={[s.logo, { width: size, height: size, borderRadius: size * 0.34 }]}><Icon name="loops" size={size * 0.56} color={C.ink} stroke={2.6} /></View>;
+  return <BrandMark size={size} />;
 }
 
 /** Branded loading screen: logo + name + spinner. */
@@ -34,7 +36,7 @@ export function Splash() {
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
       <Animated.View style={{ alignItems: 'center', opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
         <Logo size={84} />
-        <Ev motionKey="both.splash_letters" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text></Ev>
+        <Ev motionKey="both.splash_letters" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>{$t("app.screens.Onboarding.vibeloop", "loopvib")}</Text></Ev>
         <Text style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '700', marginTop: 6 }}>{$t("app.screens.Onboarding.glow_hush", "Glow · Hush")}</Text>
         <ActivityIndicator color={C.lime} size="large" style={{ marginTop: 34 }} accessibilityLabel={$t("app.screens.Onboarding.loading", "Loading")} />
       </Animated.View>
@@ -48,7 +50,7 @@ const SLIDES = [
     points: [['image', 'Photos & 1-minute videos'], ['spark', 'Tints, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
   { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and Hoods — one @ID, no phone number needed.',
     points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', 'Chat locks & privacy controls']] },
-  { key: 'india', tag: 'VIBELOOP', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
+  { key: 'india', tag: 'LOOPVIB', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
     points: [['loops', 'Up to 5 accounts, one switch'], ['globe', 'Your language, your region'], ['star', 'Made in India']] },
 ] as const;
 
@@ -71,7 +73,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
   return (
     <View style={[s.collage, { alignItems: 'center', justifyContent: 'center' }]}>
       <Ev motionKey="both.intro_orbit" kind="spin" when={on}><Logo size={96} /></Ev>
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -1, marginTop: 16 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -1, marginTop: 16 }}>{$t("app.screens.Onboarding.vibeloop", "loopvib")}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}>
         <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.made_in", "Made in")}</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.Onboarding.india", "INDIA")}</Text>
       </View>
@@ -95,7 +97,7 @@ function OnboardingInner({ navigation }: any) {
       <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[1] ?? (i === 1 ? (sky ? sky.c.accent2 : '#0D795C') : C.pink), top: 60, right: -60 }]} />
       <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[0] ?? C.violet, top: 240, left: -80 }]} />
       <View style={{ paddingTop: ins.top + 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
+        <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>{$t("app.screens.Onboarding.vibeloop", "loopvib")}</Text>
         <View style={{ flex: 1 }} />
         {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button"><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.skip", "Skip")}</Text></Pressable> : null}
       </View>
@@ -105,11 +107,11 @@ function OnboardingInner({ navigation }: any) {
             <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
             {lay.copyFirst ? null : art}
             <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>
-            <Ev motionKey="both.intro_title_wipe" kind="pop" when={n === i}><Text style={[s.h, mid, sky && { fontSize: 32, lineHeight: 46, letterSpacing: 0, fontWeight: '800', fontFamily: sky.font.heading, textAlign: 'left' }]}>{sl.title}{'\n'}<Text style={{ color: sky ? '#fff' : sl.key === 'hush' ? '#5EE2B8' : bright, opacity: sky ? 0.78 : 1 }}>{sl.accent}</Text></Text></Ev>
+            <Ev motionKey="both.intro_title_wipe" kind="pop" when={n === i}><Text style={[s.h, mid, sky && { fontSize: 28, lineHeight: 41, letterSpacing: 0, fontWeight: '800', fontFamily: sky.font.heading, textAlign: 'left' }]}>{sl.title}{'\n'}<Text style={{ color: sky ? '#fff' : sl.key === 'hush' ? '#5EE2B8' : bright, opacity: sky ? 0.78 : 1 }}>{sl.accent}</Text></Text></Ev>
             <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid, sky && { fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(sl.body).replace(/\btints\b/, 'looks').replace(' — ', ', ') : sl.body}</Text></Ev>
             {lay.copyFirst ? art : null}
             {sl.points.map(([ic, t]) => (
-              <View key={t} style={[s.point, lay.points]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip, width: 40, height: 40 }]}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(t) : t}</Text></View>))}
+              <View key={t} style={[s.point, lay.points, sky && { marginTop: 8 }]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip }]}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(t) : t}</Text></View>))}
           </ScrollView>); })}
       </ScrollView>
       <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>
@@ -126,9 +128,8 @@ function OnboardingInner({ navigation }: any) {
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.3 },
-  logo: { backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   collage: { height: 260, width: 340, maxWidth: '100%', alignSelf: 'center', marginTop: 22, marginBottom: 8 },   // the tiles span 340: centred on wide screens
   tile: { position: 'absolute', borderRadius: 22, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 20 },
   vibe: { position: 'absolute' },
@@ -141,7 +142,7 @@ const s = StyleSheet.create({
   pointIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(200,244,90,0.12)', alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
   dotOn: { width: 26, backgroundColor: C.lime },
-});
+}));
 
 /** L1794: the starting pages are dark, so the clock and icons are light here whatever the app theme is. */
 export default function Onboarding(p: any) { return <><LightStatusBar /><OnboardingInner {...p} /></>; }

@@ -1,4 +1,4 @@
-"""The other app's server, as VibeLoop sees it. NotConnected unless staff connected the partner in Admin -> Plugs (see connector). Nothing here invents an order, a price or a state.
+"""The other app's server, as LoopVib sees it. NotConnected unless staff connected the partner in Admin -> Plugs (see connector). Nothing here invents an order, a price or a state.
 A real one is written when a partner gives a connection; it must be idempotent on `key` and able to say what became of one."""
 from dataclasses import dataclass
 
@@ -42,7 +42,7 @@ class NotConnected:
 # ---- The real connection (owner 4 Dec: the owner's own food and ride apps). It is used ONLY when staff have, in Admin -> Plugs,
 # filled in that partner's address (https) and key AND switched it on. Otherwise: NotConnected, and nothing is called.
 # Plugs entry per app: food -> "foodOrders", ride -> "cabs" (routes_integrations.PARTNERS). The key is stored encrypted there.
-# The partner's side of the contract (written for the partner, VibeLoop's own protocol):
+# The partner's side of the contract (written for the partner, LoopVib's own protocol):
 #   every request carries X-Client: vibeloop, X-Key-Id: <apiKey>, X-Timestamp: <unix seconds>,
 #   X-Signature: hex HMAC-SHA256(<apiSecret>, "<timestamp>.<METHOD>.<path with its ?query>.<body>")   (no secret saved: not connected)
 #   GET  /v1/catalog?zone=                     -> {"items": [...]}

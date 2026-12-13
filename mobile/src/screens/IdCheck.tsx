@@ -14,7 +14,7 @@ import { t as $t } from '../lib/config';
 type St = { on: boolean; state: 'open' | 'pending' | 'in_review' | 'refused'; kinds: string[]; checks?: { check: string; ok: boolean }[] };
 const KIND: Record<string, string> = { aadhaar: 'Aadhaar (masked)', pan: 'PAN card', voter_id: 'Voter ID', driving_licence: 'Driving licence', passport: 'Passport' };
 const CHECK: Record<string, string> = { photo: 'Photo added', aadhaar_masked: 'Aadhaar number is masked', name_matches: 'Name matches your profile',
-  dob_matches: 'Date of birth matches', old_enough: 'Old enough for VibeLoop' };
+  dob_matches: 'Date of birth matches', old_enough: 'Old enough for LoopVib' };
 
 export function IdCheck({ navigation }: any) {
   const [s, setS] = useState<St | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function IdCheck({ navigation }: any) {
     <Header back={false} title={title} sub={$t('app.screens.IdCheck.sub', 'Your account opens after one ID proof is approved')} />
     <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{busy ? $t('app.screens.IdCheck.review', 'We are checking your ID') : s.state === 'refused' ? $t('app.screens.IdCheck.refused', 'Please add your ID again') : $t('app.screens.IdCheck.add', 'Add one of these')}</Text>
-      {busy ? <Text style={[T.body, { marginTop: 6 }]}>{$t('app.screens.IdCheck.review_sub', 'A VibeLoop team member confirms it, usually within 24 hours.')}</Text>
+      {busy ? <Text style={[T.body, { marginTop: 6 }]}>{$t('app.screens.IdCheck.review_sub', 'A LoopVib team member confirms it, usually within 24 hours.')}</Text>
         : <View style={{ marginTop: 8, gap: 4 }}>{s.kinds.map(k => <Text key={k} style={T.body}>· {KIND[k] ?? k}</Text>)}</View>}
     </Card>
     {s.checks?.length ? <Card style={{ marginBottom: S.md }}>{s.checks.map(c => <View key={c.check} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line }}>

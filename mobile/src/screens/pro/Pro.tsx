@@ -264,7 +264,7 @@ export function CompanyEnquiry({ route, navigation }: any) {
     <Field label="Subject" value={subject} onChangeText={setSubject} maxLength={120} />
     <Field label="Message" value={message} onChangeText={setMessage} multiline maxLength={3000} />
     <ToggleRow label="Share my email so they can reply directly" value={share} onChange={setShare} />
-    <Text style={T.small}>Otherwise they reply through VibeLoop. Enquiries are kept for 90 days.</Text>
+    <Text style={T.small}>Otherwise they reply through LoopVib. Enquiries are kept for 90 days.</Text>
     <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || subject.trim().length < 3 || message.trim().length < 10} onPress={send} style={{ marginTop: 8 }} />
     {toast}
   </Screen>;

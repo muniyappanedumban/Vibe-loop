@@ -23,6 +23,8 @@ def test_a_coupon_on_an_rji_plan_is_counted(client, admin, riya, shop, monkeypat
 def test_caller_details_only_while_that_person_is_ringing_you(client, riya, monkeypatch):
     from app import rji_ai
     monkeypatch.setattr(rji_ai, "gate", lambda *a, **k: {"tier": "free"})
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "rji", True)      # main RJI switch on (vl5 RjiOff answers 404 under it while off)
     with SessionLocal() as db:
         other = db.query(M.User).filter(M.User.id != "usr_riya").order_by(M.User.id).first()
         oid = other.id

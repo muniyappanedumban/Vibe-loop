@@ -36,7 +36,7 @@ from . import assistant as _AS  # noqa: E402  EM-09 Saathi support assistant
 router.include_router(_AS.router)
 HELP_KINDS = ("faq", "guide", "page")
 VER = r"^\d{1,4}(\.\d{1,4}){0,3}$"
-NEVER = "VibeLoop support will never ask for your OTP, password or PIN."
+NEVER = "LoopVib support will never ask for your OTP, password or PIN."
 
 
 class Rules(BaseModel):

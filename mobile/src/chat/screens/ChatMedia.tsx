@@ -66,6 +66,6 @@ export const ChatMedia = withVault('ChatMedia', ChatMediaScreen);
  *  (and the server refuses to make anyone else's chat file public). Snaps are never offered. */
 function repostToGlow(navigation: any, url: string, kind: 'image' | 'video') {
   const go = () => navigation.navigate('NewPost', { fromHush: { url, kind } });
-  const msg = 'This makes a public copy in Glow (and on the VibeLoop website if public). The chat itself stays private.';
+  const msg = 'This makes a public copy in Glow (and on the LoopVib website if public). The chat itself stays private.';
   confirm({ title: 'Post to Glow?', message: msg, ok: 'Continue' }).then(yes => { if (yes) go(); });
 }

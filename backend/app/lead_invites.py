@@ -10,7 +10,7 @@ Form owner (signed in, owns the form):
 Invitee:
   GET    /me/group-invites                                            my pending invitations (who invites, to what, expiry)
   POST   /me/group-invites/{fid}/accept | decline                     accept = joins now (cap / block / ban re-checked)
-Rules: only respondents who are signed-in VibeLoop users, whose lead is not invalid/withdrawn and who agreed to be contacted
+Rules: only respondents who are signed-in LoopVib users, whose lead is not invalid/withdrawn and who agreed to be contacted
 (marketing opt-in) are invited; phone numbers are never shown to the group; one invitation per person per form; invitations
 expire after 7 days; existing members count toward the group cap. Storage: KV ns "leadinv" key "<userId>:<formId>" (no migration)."""
 from typing import Literal
@@ -183,7 +183,7 @@ def answer(fid: str, action: Literal["accept", "decline"], u: M.User = Depends(c
 
 # ---------------------------------------------------------------- owner 12 Dec, leads part B: chat with a lead, a group per form
 # features.leadChat (OFF). Only people who said yes to being contacted (lead form: marketing opt-in; ad lead: consent) and who
-# are signed-in VibeLoop users. The chat is the normal one-per-pair chat (open_dm): a stranger gets it as a message request,
+# are signed-in LoopVib users. The chat is the normal one-per-pair chat (open_dm): a stranger gets it as a message request,
 # and blocks win. The group is a normal Hush group the form owner runs; people still join only by saying yes (do_join, invites).
 class ChatIn(BaseModel):
     module: Literal["hush", "glow"] = "hush"
@@ -196,7 +196,7 @@ def _chat_on(db: Session, u: M.User):
 
 def _open_lead_chat(db: Session, me: M.User, uid: str | None, module: str) -> dict:
     t = db.get(M.User, uid) if uid else None
-    if not t or getattr(t, "deleted", False): raise HTTPException(409, "This lead has no VibeLoop account to chat with")
+    if not t or getattr(t, "deleted", False): raise HTTPException(409, "This lead has no LoopVib account to chat with")
     if t.id == me.id: raise HTTPException(400, "That's you")
     from .routes_chat import open_dm
     c = open_dm(db, me, t, module); return {"convId": c.id, "module": module}

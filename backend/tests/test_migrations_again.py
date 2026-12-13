@@ -44,12 +44,14 @@ def test_the_released_database_is_upgraded_and_nothing_is_lost():
     eng = create_engine(url)
     def up(to): r = _alembic(url, "upgrade", to); assert r.returncode == 0, r.stderr[-3000:]
     try:
-        up(RELEASED); made = fill(eng); cols, before = everything(eng)
+        up(RELEASED); made = fill(eng)
+        with eng.begin() as c: c.exec_driver_sql("update convs set members = json_build_array(md5(id), 'both', 'all')")      # fill() leaves them empty
+        cols, before = everything(eng)
         assert made["users"] > 5000 and made["chat_messages"] > 10000 and all(made.values()), [t for t, n in made.items() if not n]
         with eng.connect() as c: paid = c.exec_driver_sql("select id, round(amount * 100) from payouts order by id").all()
         up("head"); _, after = everything(eng, cols)
         # payouts.amount (rupees) became payouts.amount_paise (b4d6f8a0c2e4): the same money, x100 rounded half up, nothing else
-        assert after.pop("payouts.amount") == "gone"; before.pop("payouts.amount")
+        amount = after.pop("payouts.amount"); assert amount == "gone"; before.pop("payouts.amount")
         with eng.connect() as c: assert c.exec_driver_sql("select id, amount_paise from payouts order by id").all() == [(i, int(p)) for i, p in paid]
         # tags of posts and the newest message of a chat are copied into new places; nothing that was there changes
         lost = {k: (v, after[k]) for k, v in before.items() if after[k] != v}; assert not lost, dict(list(lost.items())[:20])
@@ -58,6 +60,12 @@ def test_the_released_database_is_upgraded_and_nothing_is_lost():
             assert one("select count(*) from post_tags") == 2 * made["posts"]      # '#Salem' and 'food'; '@friend' is a person
             assert one("select count(*) from convs where last_at is null") == 0
             assert one("select count(*) from pg_index where not indisvalid") == 0
+        # R164: the released chats' member lists are copied into conv_members, each chat exactly, and the lists themselves stay as they were
+        r = subprocess.run([sys.executable, "-m", "app.conv_members_backfill"], cwd=HERE, env={**os.environ, "DATABASE_URL": url}, capture_output=True, text=True, timeout=600)
+        assert r.returncode == 0 and "'finished': True" in r.stdout, r.stdout[-500:] + r.stderr[-2000:]
+        with eng.connect() as c:
+            want = {(i, m) for i, ms in c.exec_driver_sql("select id, members from convs") for m in ms or []}
+            assert want and {tuple(x) for x in c.exec_driver_sql("select conv_id, user_id from conv_members")} == want
         eng.dispose(); cols, first = everything(eng); up("head"); assert everything(eng) == (cols, first)
     finally:
         eng.dispose()

@@ -1,4 +1,4 @@
-// CAT10K M054.A09: "How is VibeLoop for you?" — shows only when the server says it's due (not in your first 2 weeks,
+// CAT10K M054.A09: "How is LoopVib for you?" — shows only when the server says it's due (not in your first 2 weeks,
 // at most every 90 days, per app). "Not now" counts as an answer so it doesn't nag.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, TextInput } from 'react-native';

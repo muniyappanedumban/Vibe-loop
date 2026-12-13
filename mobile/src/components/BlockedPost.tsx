@@ -13,7 +13,7 @@ export function BlockedPost({ navigate }: { navigate: (route: string, params?: o
   return <MoModal transparent visible animationType="fade" onRequestClose={close}><View style={{ flex: 1, backgroundColor: '#0006', justifyContent: 'flex-end' }}>
     <View accessibilityViewIsModal style={{ backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: S.lg }}>
       <Ev motionKey="both.r132_safety_blocked_notice" kind="wobble"><Text style={T.h3} accessibilityRole="header">{$t("app.components.BlockedPost.title", "This can’t be posted")}</Text></Ev>
-      <Text style={[T.body, { marginTop: S.xs }]}>{b.rule ? `${$t("app.components.BlockedPost.breaks_the_rules_on", "It breaks the VibeLoop rules on:")} ${b.rule}` : $t("app.components.BlockedPost.breaks_the_rules", "It breaks the VibeLoop rules.")}</Text>
+      <Text style={[T.body, { marginTop: S.xs }]}>{b.rule ? `${$t("app.components.BlockedPost.breaks_the_rules_on", "It breaks the LoopVib rules on:")} ${b.rule}` : $t("app.components.BlockedPost.breaks_the_rules", "It breaks the LoopVib rules.")}</Text>
       <Text style={[T.small, { marginTop: S.xs }]}>{b.suspended ? $t("app.components.BlockedPost.suspended", "Your account is suspended. You can appeal after you sign in with a code.")
         : `${b.warning && b.of ? `${$t("app.components.BlockedPost.warning", "Warning")} ${b.warning}/${b.of}. ` : ''}${$t("app.components.BlockedPost.more_warnings", "More warnings can suspend your account.")}`}</Text>
       {b.suspended ? null : <Btn title={$t("app.components.BlockedPost.edit", "Edit and try again")} style={{ marginTop: S.md }} onPress={close} />}

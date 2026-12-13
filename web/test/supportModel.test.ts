@@ -11,5 +11,5 @@ test('statuses read in plain words; reply and reopen follow the server rules', (
 });
 test('one timeline, oldest first, internal notes never arrive (server drops them)', () => {
   const tl = timeline({ id: 'x', ticket: 'T1', status: 'open', category: 'ads_billing', at: 0, updatedAt: 0, updates: [{ at: 1, message: 'We got it.' }, { at: 5 }], conversation: [{ at: 3, from: 'user', text: 'Wrong GSTIN' }, { at: 4, from: 'staff', text: 'Fixed' }] });
-  assert.deepEqual(tl.map(x => `${x.who}:${x.text}`), ['VibeLoop:We got it.', 'You:Wrong GSTIN', 'VibeLoop support:Fixed']);
+  assert.deepEqual(tl.map(x => `${x.who}:${x.text}`), ['LoopVib:We got it.', 'You:Wrong GSTIN', 'LoopVib support:Fixed']);
 });

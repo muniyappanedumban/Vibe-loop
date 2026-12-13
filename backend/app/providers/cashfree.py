@@ -74,7 +74,7 @@ def refund(cfg: dict, *, link_id: str, amount: int, refund_id: str) -> dict:
     """refund_id is ours — Cashfree treats it as the idempotency key, so a retry can't refund twice."""
     try: oid = _order_of_link(cfg, link_id)   # nothing has been sent yet: any failure here is a definite "no refund"
     except (ProviderError, ValueError, KeyError) as e: raise ProviderRefused(str(e) if isinstance(e, ProviderError) else "Cashfree sent an unreadable answer")
-    body = {"refund_amount": round(amount / 100, 2), "refund_id": refund_id, "refund_note": "VibeLoop refund", "refund_speed": "STANDARD"}
+    body = {"refund_amount": round(amount / 100, 2), "refund_id": refund_id, "refund_note": "LoopVib refund", "refund_speed": "STANDARD"}
     j = call_create("Cashfree", lambda: httpx.post(f"{base(cfg)}/orders/{oid}/refunds", json=body, headers=headers(cfg), timeout=TIMEOUT), "refund")
     return {"ref": j.get("cf_refund_id") or refund_id, "status": _st(j.get("refund_status")), "orderId": oid}
 

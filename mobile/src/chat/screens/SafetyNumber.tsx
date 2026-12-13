@@ -33,7 +33,7 @@ export function SafetyNumber({ route }: any) {
     {st === 'changed' ? <CCard style={{ borderColor: CC.coral, borderWidth: 1 }}><Text style={[ct.h3, { color: CC.coral }]} accessibilityRole="alert">{$t(K + 'changed', 'A device of theirs isn’t checked')}</Text>
       <Text style={ct.small}>{$t(K + 'changed_sub', 'A new phone, or somebody else. Check it before you share anything private.')}</Text></CCard> : null}
     {err ? <CCard><Text style={ct.small}>{err}</Text></CCard> : !n ? null : <>
-      <CCard><Text style={ct.small}>{$t(K + 'how', 'Ask them how many phones and computers they use VibeLoop on. Each one is listed here with its own number: it must match the number their device shows for you. A device they don’t know is somebody else.')}</Text>
+      <CCard><Text style={ct.small}>{$t(K + 'how', 'Ask them how many phones and computers they use LoopVib on. Each one is listed here with its own number: it must match the number their device shows for you. A device they don’t know is somebody else.')}</Text>
         <Text style={[ct.h3, { marginTop: 8 }]}>{`${n.devices.length} ${n.devices.length === 1 ? $t(K + 'device', 'device') : $t(K + 'devices', 'devices')}`}</Text></CCard>
       {n.devices.map((d, i) => <CCard key={d.key} style={{ marginTop: 8, alignItems: 'center', gap: 8 }}>
         <Text style={ct.small}>{`${$t(K + 'device_n', 'Device')} ${i + 1}`}{d.verified ? ` · ${$t(K + 'is_verified', 'verified')}` : ''}</Text>
@@ -46,7 +46,7 @@ export function SafetyNumber({ route }: any) {
     {showMine && n ? <CCard style={{ marginTop: 12, alignItems: 'center' }}><Text style={[ct.small, { marginBottom: 8 }]}>{$t(K + 'my_code', 'Let them scan this from their phone')}</Text>
       <View style={{ padding: 10, backgroundColor: '#fff', borderRadius: 12 }}><QRCode value={n.myQr} size={180} /></View></CCard> : null}
     {n ? <View style={{ gap: 8, marginTop: 12 }}>
-      {Cam ? <CBtn title={scan ? $t(K + 'stop_scan', 'Stop scanning') : $t(K + 'scan', 'Scan their code')} onPress={async () => { if (!scan && !perm?.granted) { const r: any = await ask(); if (!r?.granted) return show($t(K + 'no_camera', 'The camera is off for VibeLoop'), true); } setScan(!scan); }} /> : null}
+      {Cam ? <CBtn title={scan ? $t(K + 'stop_scan', 'Stop scanning') : $t(K + 'scan', 'Scan their code')} onPress={async () => { if (!scan && !perm?.granted) { const r: any = await ask(); if (!r?.granted) return show($t(K + 'no_camera', 'The camera is off for LoopVib'), true); } setScan(!scan); }} /> : null}
       <CBtn kind="ghost" title={showMine ? $t(K + 'hide_mine', 'Hide my code') : $t(K + 'show_mine', 'Show my code')} onPress={() => setShowMine(!showMine)} />
       {st !== 'none' ? <CBtn kind="ghost" title={$t(K + 'unverify', 'Clear verification')} onPress={() => clearVerified(userId).then(load)} /> : null}
     </View> : null}

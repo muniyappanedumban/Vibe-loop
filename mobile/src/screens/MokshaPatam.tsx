@@ -71,7 +71,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
   }, [g?.version]);
   const bot = vs && !matchId && s.turn === 1 && s.winner == null; const turnOf = useRef(() => {});
   useEffect(() => { if (!on || !bot || busy) return; const h = setTimeout(() => turnOf.current(), DUR.emphasis * 2); return () => clearTimeout(h); }, [on, bot, busy, s]);
-  if (!on) return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")}</Text></Screen>;
 
   if (matchId && !v) return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.MokshaPatam.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const mine = !matchId || (g?.status === 'open' && v?.turn === myId); const over = s.winner != null || (!!matchId && g?.status !== 'open');

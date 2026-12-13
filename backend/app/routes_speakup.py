@@ -312,7 +312,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     uid = info["userId"]
     if not uid and db.info.get("staff_zones"): raise HTTPException(403, "Your admin access doesn't cover this person's state")      # whose it is isn't known
     if action == "warn":
-        db.add(M.Notice(user_id=uid, kind="system", title="A heads-up from the VibeLoop team",
+        db.add(M.Notice(user_id=uid, kind="system", title="A heads-up from the LoopVib team",
                         body="Something you shared was reported and goes against House Rules. Please give them a read — repeat issues can lead to a suspension.", route="PageView", params={"slug": "house-rules"}))
         return f"warned {uid}"
     if action == "remove_content":

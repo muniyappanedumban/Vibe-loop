@@ -3,6 +3,7 @@
    server call that is audited; nothing here is decorative. Everything of RJI AI is OFF until the owner turns features.rji on. */
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
+import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { KIT } from '../App';
@@ -11,7 +12,7 @@ type Overview = { on: boolean; stopped: boolean; engines: Record<string, boolean
 type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: string; risk: string; lockedFree: boolean }>; values: Record<string, Record<string, string | number>> };
 type Plans = Record<string, { name: string; month: number; year: number; trialDays: number; on: boolean; custom: boolean; blurb: string }>;
 type Person = { user: { id: string; handle: string }; tier: string; admin: { tier?: string; until?: number; limits?: Record<string, number>; off?: string[]; suspended?: boolean; note?: string }; usageToday: Record<string, number> };
-type Models = { serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelMd5: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
+type Models = { disabledModels?: string[]; serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelMd5: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
 type VoiceCfg = { maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
@@ -20,11 +21,11 @@ type Desk = { sections: { key: string; name: string; on: boolean; page: string }
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
 type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
-type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
+type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach'] as const;
+const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights'] as const;
 type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
 type SupportCfg = { autoTicket: boolean; escalateWords: string[]; note: string };
 type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
@@ -79,7 +80,7 @@ export function RjiAi() {
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
     <Card title="RJI AI" extra={ov ? <Pill tone={ov.on ? 'mint' : 'gray'}>{ov.on ? 'on' : 'off (features.rji)'}</Pill> : null}>
-      <p className="muted">The assistant inside VibeLoop. Lifetime-free core, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All switches → rji, rjiChat … rjiSupport.</p>
+      <p className="muted">The assistant inside LoopVib. A Free plan you control, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All switches → rji, rjiChat … rjiSupport.</p>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{TABS.map(t => <button key={t} className={'chip' + (tab === t ? ' on' : '')} onClick={() => open(t)}>{t}</button>)}</div>
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </Card>
@@ -91,7 +92,7 @@ export function RjiAi() {
       <Card title="Paid RJI AI plans, active now"><table className="tbl"><tbody>{Object.entries(ov.people.paidByTier).map(([t, n]) => <tr key={t}><td>{ov.plans[t]?.name ?? t}</td><td>{n}</td></tr>)}</tbody></table></Card>
     </> : <Card title="Overview"><p className="muted">{msg ?? 'Loading…'}</p></Card>)}
     {tab === 'Entitlements' && ent && <Card title="Feature × tier">
-      <p className="muted">A value is off, basic, advanced, or a number of uses a day. The Free core (locked) can be limited but never turned off: the owner's lifetime-free promise.</p>
+      <p className="muted">A value is off, basic, advanced, or a number of uses a day. The Free core (locked) can be limited but not turned off here; price the Free plan or switch it off on the Plans tab.</p>
       <table className="tbl"><thead><tr><th>Feature</th><th>Engine</th><th>Risk</th>{ent.tiers.map(t => <th key={t}>{t}</th>)}</tr></thead><tbody>
         {Object.entries(ent.catalogue).map(([fid, c]) => <tr key={fid}><td>{c.name}{c.lockedFree ? <> <Pill tone="mint">free core</Pill></> : null}</td><td className="muted">{c.engine}</td><td>{c.risk}</td>
           {ent.tiers.map(t => <td key={t}><input className="narrow" aria-label={`${c.name} ${t}`} defaultValue={String(ent.values[fid][t])} disabled={busy} onBlur={e => e.target.value !== String(ent.values[fid][t]) && setEntValue(fid, t, e.target.value.trim())} /></td>)}</tr>)}
@@ -100,13 +101,13 @@ export function RjiAi() {
     {tab === 'Plans' && plans && <Card title="Plans and prices (minor units are shown as rupees)">
       <p className="muted">Nothing renews by itself (India pricing rule): the person pays each period. Payments stay sandbox-only until the owner approves live spend.</p>
       <table className="tbl"><thead><tr><th>Tier</th><th>Name</th><th>Monthly</th><th>Yearly</th><th>Trial days</th><th>On</th></tr></thead><tbody>
-        {Object.entries(plans).map(([t, p]) => <tr key={t}><td>{t}</td><td><input aria-label={`${t} name`} defaultValue={p.name} disabled={busy || t === 'free'} onBlur={e => e.target.value !== p.name && savePlan(t, { name: e.target.value })} /></td>
-          <td>{t === 'free' ? '₹0' : <input className="narrow" aria-label={`${t} monthly price`} defaultValue={p.month / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.month && savePlan(t, { month: Math.round(Number(e.target.value) * 100) })} />}</td>
-          <td>{t === 'free' ? '₹0' : <input className="narrow" aria-label={`${t} yearly price`} defaultValue={p.year / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.year && savePlan(t, { year: Math.round(Number(e.target.value) * 100) })} />}</td>
+        {Object.entries(plans).map(([t, p]) => <tr key={t}><td>{t}</td><td><input aria-label={`${t} name`} defaultValue={p.name} disabled={busy} onBlur={e => e.target.value !== p.name && savePlan(t, { name: e.target.value })} /></td>
+          <td>{<input className="narrow" aria-label={`${t} monthly price`} defaultValue={p.month / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.month && savePlan(t, { month: Math.round(Number(e.target.value) * 100) })} />}</td>
+          <td>{<input className="narrow" aria-label={`${t} yearly price`} defaultValue={p.year / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.year && savePlan(t, { year: Math.round(Number(e.target.value) * 100) })} />}</td>
           <td><input className="narrow" aria-label={`${t} trial days`} defaultValue={p.trialDays} disabled={busy || t === 'free'} onBlur={e => Number(e.target.value) !== p.trialDays && savePlan(t, { trialDays: Number(e.target.value) })} /></td>
-          <td>{t === 'free' ? <Pill tone="mint">always</Pill> : <Toggle on={p.on} label={`${t} on`} disabled={busy} onClick={() => savePlan(t, { on: !p.on })} />}</td></tr>)}
+          <td>{<Toggle on={p.on} label={`${t} on`} disabled={busy} onClick={() => savePlan(t, { on: !p.on })} />}</td></tr>)}
       </tbody></table>
-      <p className="small">Bundle a tier into a VibeLoop plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
+      <p className="small">Bundle a tier into a LoopVib plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
     </Card>}
     {tab === 'Person' && <Card title="One person">
       <div className="row"><input aria-label="user id" placeholder="user id (usr_…)" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn" disabled={busy || !uid.trim()} onClick={findPerson}>Open</button></div>
@@ -118,15 +119,18 @@ export function RjiAi() {
           <tr><td>Daily chat limit</td><td><input className="narrow" aria-label="chat limit" defaultValue={person.admin.limits?.chat ?? ''} disabled={busy} onBlur={e => e.target.value && setPerson_({ limits: { ...(person.admin.limits ?? {}), chat: Number(e.target.value) } })} /></td></tr>
           <tr><td>Suspend RJI AI for this person</td><td><Toggle on={!!person.admin.suspended} danger label="suspend" disabled={busy} onClick={() => setPerson_({ suspended: !person.admin.suspended })} /></td></tr>
           <tr><td>Usage today</td><td className="muted">{Object.entries(person.usageToday).map(([k, n]) => `${k} ${n}`).join(' · ') || 'none'}</td></tr>
-          <tr><td>Off for this person</td><td className="muted">{(person.admin.off ?? []).join(', ') || 'nothing'} (the lifetime-free core cannot be taken from one person)</td></tr>
+          <tr><td>Off for this person</td><td className="muted">{(person.admin.off ?? []).join(', ') || 'nothing'} (the Free plan's core cannot be taken from one person)</td></tr>
         </tbody></table></>}
     </Card>}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>
-      <p className="muted">Order: the person's own key or the external provider (off until the owner approves the spend) → the VibeLoop server model (Ollama, open models, CPU) → rules. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>
+      <p className="muted">Order: the person's own key or the external provider (off until the owner approves the spend) → the LoopVib server model (Ollama, open models, CPU) → rules. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>
       <table className="tbl"><tbody>
         <tr><td>Server model on</td><td><Toggle on={models.serverOn} label="server on" disabled={busy} onClick={() => saveModels({ serverOn: !models.serverOn })} /></td></tr>
         <tr><td>Server URL</td><td><input aria-label="server url" defaultValue={models.serverUrl} disabled={busy} onBlur={e => e.target.value !== models.serverUrl && saveModels({ serverUrl: e.target.value })} /></td></tr>
-        <tr><td>Server model</td><td><input aria-label="server model" defaultValue={models.serverModel} disabled={busy} onBlur={e => e.target.value !== models.serverModel && saveModels({ serverModel: e.target.value })} /> <span className="muted">{health?.models.length ? `has: ${health.models.join(', ')}` : 'no models pulled yet'}</span></td></tr>
+        <tr><td>Server model</td><td><input aria-label="server model" defaultValue={models.serverModel} disabled={busy} onBlur={e => e.target.value !== models.serverModel && saveModels({ serverModel: e.target.value })} /> <span className="muted">{health?.models.length ? '' : 'no models pulled yet'}</span></td></tr>
+        {(health?.models ?? []).map(m => { const off = (models.disabledModels ?? []).includes(m); return <tr key={m}><td>Installed: {m} {m === models.serverModel ? <Pill tone="mint">in use</Pill> : null}</td>
+          <td><Toggle on={!off} label={`${m} enabled`} disabled={busy} onClick={() => saveModels({ disabledModels: off ? (models.disabledModels ?? []).filter(x => x !== m) : [...(models.disabledModels ?? []), m] })} />{' '}
+            <button className="btn sm" disabled={busy || off || m === models.serverModel} onClick={() => saveModels({ serverModel: m })}>Use this model</button>{off && m === models.serverModel ? <span className="muted"> disabled: RJI AI answers by rules until you enable it or pick another</span> : null}</td></tr>; })}
         <tr><td>External provider on</td><td><Toggle on={models.externalOn} label="external on" disabled={busy} onClick={() => saveModels({ externalOn: !models.externalOn })} /> <span className="muted">{health?.external?.configured ? 'Plugs → AI key is set' : 'no key in Plugs → AI; nothing is called'}</span></td></tr>
         <tr><td>Server uses a day, by tier</td><td>{Object.entries(models.serverPerDay).map(([t, n]) => <span key={t}>{t} <input className="narrow" aria-label={`${t} server uses`} defaultValue={n} disabled={busy} onBlur={e => Number(e.target.value) !== n && saveModels({ serverPerDay: { [t]: Number(e.target.value) } })} /> </span>)}</td></tr>
         <tr><td>Timeout (s) · max tokens</td><td><input className="narrow" aria-label="timeout" defaultValue={models.timeoutSec} disabled={busy} onBlur={e => Number(e.target.value) !== models.timeoutSec && saveModels({ timeoutSec: Number(e.target.value) })} /> <input className="narrow" aria-label="max tokens" defaultValue={models.maxTokens} disabled={busy} onBlur={e => Number(e.target.value) !== models.maxTokens && saveModels({ maxTokens: Number(e.target.value) })} /></td></tr>
@@ -218,9 +222,18 @@ export function RjiAi() {
         <tr><td>Model path</td><td><input aria-label="voiceclone model" defaultValue={studio.enginePaths.voiceClone?.model ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.voiceClone?.model ?? '') && saveStudio({ voiceCloneEngine: { bin: studio.enginePaths.voiceClone?.bin ?? '', model: e.target.value } })} /></td></tr>
         <tr><td>Voice clone ON</td><td><Toggle on={studio.voiceClone} label="voiceClone" disabled={busy} onClick={() => saveStudio({ voiceClone: !studio.voiceClone })} /></td></tr>
       </tbody></table>
+      <h4>Text-to-video engine (open model, off until installed)</h4>
+      <p className="muted">Status: {studio.engines.textToVideo}. Clips carry the AI-made mark and go through the media check. No model is downloaded from here.</p>
+      <table className="tbl"><tbody>
+        <tr><td>Binary path</td><td><input aria-label="t2v bin" defaultValue={studio.enginePaths.textToVideo?.bin ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.textToVideo?.bin ?? '') && saveStudio({ textToVideoEngine: { bin: e.target.value, model: studio.enginePaths.textToVideo?.model ?? '' } })} /></td></tr>
+        <tr><td>Model path</td><td><input aria-label="t2v model" defaultValue={studio.enginePaths.textToVideo?.model ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.textToVideo?.model ?? '') && saveStudio({ textToVideoEngine: { bin: studio.enginePaths.textToVideo?.bin ?? '', model: e.target.value } })} /></td></tr>
+        <tr><td>Longest clip (seconds)</td><td><input aria-label="t2v seconds" type="number" min={2} max={30} defaultValue={studio.textVideoMaxSec ?? 6} disabled={busy} onBlur={e => Number(e.target.value) !== (studio.textVideoMaxSec ?? 6) && saveStudio({ textVideoMaxSec: Number(e.target.value) })} /></td></tr>
+        <tr><td>Runs on</td><td><select aria-label="engine device" value={studio.device ?? 'cpu'} disabled={busy} onChange={e => saveStudio({ device: e.target.value })}><option value="cpu">CPU (no extra cost)</option><option value="gpu">GPU (only if the server has one)</option></select></td></tr>
+        <tr><td>Text to video ON</td><td><Toggle on={studio.textToVideo === true} label="textToVideo" disabled={busy} onClick={() => saveStudio({ textToVideo: !studio.textToVideo })} /></td></tr>
+      </tbody></table>
       <p className="muted">Jobs: {Object.entries(studio.jobs).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>
     </Card>}
-    {tab === 'Editor' && editor && <Card title={`RJI editor catalogue: ${editor.count} categories, each an existing VibeLoop tool`}>
+    {tab === 'Editor' && editor && <Card title={`RJI editor catalogue: ${editor.count} categories, each an existing LoopVib tool`}>
       <p className="muted">{editor.note}</p>
       <table className="tbl"><thead><tr><th>Category</th><th>How</th><th>Tool · switch</th><th>Where</th><th>On</th><th>From tier</th></tr></thead><tbody>
         {Object.entries(editor.cats).map(([id, c]) => <tr key={id}><td>{c.name}{c.waiting && <Pill tone="amber">waiting for an engine</Pill>}</td><td>{c.how}</td><td className="muted">{c.tool} · {c.switch}</td><td className="muted">{c.where}</td>
@@ -235,7 +248,7 @@ export function RjiAi() {
       {aud && (aud.has ? <p className="muted">Reaches {aud.matched} people · floor {aud.floor} · attested · basis: {aud.consent}</p> : <p className="muted">No matched audience on this promotion.</p>)}
       <textarea aria-label="numbers" placeholder="Phone numbers, one per line or comma separated" value={audNums} onChange={e => setAudNums(e.target.value)} />
       <input aria-label="consent" placeholder="Lawful basis / consent for holding these numbers" value={audConsent} onChange={e => setAudConsent(e.target.value)} />
-      <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}><input type="checkbox" aria-label="consent attestation" checked={audAttest} onChange={e => setAudAttest(e.target.checked)} /><span className="muted">I confirm every number's owner consented to hear from VibeLoop and I can show that consent (DPDP).</span></label>
+      <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}><input type="checkbox" aria-label="consent attestation" checked={audAttest} onChange={e => setAudAttest(e.target.checked)} /><span className="muted">I confirm every number's owner consented to hear from LoopVib and I can show that consent (DPDP).</span></label>
       <div className="row" style={{ gap: 6 }}><button disabled={busy || !audPid || audNums.trim().length < 3 || audConsent.trim().length < 15 || !audAttest} onClick={attachAud}>Attach audience</button>
         {aud?.has && <button disabled={busy} onClick={removeAud}>Remove audience</button>}</div>
       {audMsg && <p className="muted">{audMsg}</p>}
@@ -278,5 +291,6 @@ export function RjiAi() {
         <td><Toggle on={vision.features[key] === true} label={f.name} disabled={busy} onClick={() => saveVision({ features: { [key]: !(vision.features[key] === true) } })} /></td></tr>)}</tbody></table>
     </Card>}
     {tab === 'Outreach' && <><RjiOutreachCard /><RjiLeadsCard /></>}
+    {tab === 'Insights' && <><RjiInsightsCard /><RjiLessonsCard /></>}
   </>;
 }

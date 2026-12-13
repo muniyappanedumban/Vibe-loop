@@ -41,16 +41,16 @@ export function DeleteAccount({ navigation }: any) {
       if (r.deleted) return;
     } catch (e: any) { if (e?.status === 403 || e?.status === 409) setAskTeam(true); show(e.message, 'err'); } finally { setBusy(false); }
   };
-  // The server may not let people delete it themselves (admin switch, staff accounts): then the VibeLoop team does it.
+  // The server may not let people delete it themselves (admin switch, staff accounts): then the LoopVib team does it.
   const requestDeletion = () => {
     if (busy || !confirmsHandle(confirm, handle)) return;
-    setBusy(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAskTeam(false); setConfirm(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false));
+    setBusy(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the LoopVib team'); setAskTeam(false); setConfirm(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false));
   };
   const cancel = async () => { setBusy(true); try { await call('POST', '/me/deletion/cancel'); show('Deletion cancelled — welcome back'); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave VibeLoop for good")} />
+        <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave LoopVib for good")} />
         {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : d.scheduled ? (
           <Mo motionKey="both.r72_shared_delete_steps_plain" now><Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>{$t("app.screens.Privacy.your_account_is_scheduled_for_deletion", "Your account is scheduled for deletion")}</Text>
@@ -67,7 +67,7 @@ export function DeleteAccount({ navigation }: any) {
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
             <Btn kind="danger" title={busy ? 'Deleting…' : 'Delete my account'} disabled={busy || confirm.trim().length < 2} onPress={del} />
             {askTeam ? <>
-              <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The VibeLoop team deletes your account after checking the request. This can’t be undone by you.")}</Text>
+              <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The LoopVib team deletes your account after checking the request. This can’t be undone by you.")}</Text>
               <Btn small kind="danger" title={busy ? 'Sending…' : 'Send deletion request'} disabled={busy || !confirmsHandle(confirm, handle)} onPress={requestDeletion} />
             </> : null}
           </Card>
@@ -127,7 +127,7 @@ export function MyData() {
           await f.write(json); saved = true; show('Saved your data file');
         } catch { /* user cancelled the folder picker, or saving isn't supported → share instead */ }
       }
-      if (!saved) await Share.share({ title: 'My VibeLoop data', message: json.length > 90000 ? json.slice(0, 90000) + '\n…(truncated — save to a folder for the full file)' : json });
+      if (!saved) await Share.share({ title: 'My LoopVib data', message: json.length > 90000 ? json.slice(0, 90000) + '\n…(truncated — save to a folder for the full file)' : json });
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const graphOn = useFeature('graphExport');   // L1650 (OFF)
@@ -196,7 +196,7 @@ export function AccountStanding({ navigation }: any) {
             </Card>) : null}
           {d.appeals.length ? <Section title={$t("app.screens.Privacy.your_appeals", "Your appeals")}><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? noGreen('#0D795C') : a.status === 'open' ? C.tangerine : C.inkSoft}
             title={`${KIND[a.kind] ?? a.kind} · ${a.status === 'open' ? 'under review' : a.status === 'reversed' ? 'reversed' : 'decision kept'}`} sub={[a.note, ago(a.at)].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
-          {!d.suspended && !navigation.canGoBack() ? <Btn title={$t("app.screens.Privacy.continue_to_vibeloop", "Continue to VibeLoop")} style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
+          {!d.suspended && !navigation.canGoBack() ? <Btn title={$t("app.screens.Privacy.continue_to_vibeloop", "Continue to LoopVib")} style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
           {d.suspended ? <Btn kind="ghost" title={$t("app.screens.Privacy.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} /> : null}
         </>)}
       </Screen>

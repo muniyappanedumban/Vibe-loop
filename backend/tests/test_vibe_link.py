@@ -48,6 +48,8 @@ def test_an_existing_chat_is_never_narrowed_and_the_maker_can_end_early(client, 
     with SessionLocal() as db: friends = db.get(M.Friend, ("usr_riya", "u6")) is not None
     if not friends:
         cid2 = client.post("/vibe-link/use", headers=a6, json={"code": c2}).json()["id"]
+        ln = lambda h: next(c for c in client.get("/conv", headers=h).json() if c["id"] == cid2)["link"]      # the app offers "End now" to its maker only
+        assert ln(riya)["mine"] is True and ln(a6)["mine"] is False and ln(a6)["until"] > M.now_ms()
         assert client.post(f"/vibe-link/{cid2}/end", headers=a6).status_code == 404                 # only its maker
         assert client.post(f"/vibe-link/{cid2}/end", headers=riya).status_code == 200
         assert client.post(f"/conv/{cid2}/messages", headers=a6, json={"text": "x"}).status_code == 403

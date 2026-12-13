@@ -29,7 +29,7 @@ def link(db: Session, u: M.User, author: M.User | None, m: dict) -> str | None:
     from .media_rights import media_id
     from .realtime import feature
     if not author or not feature(db, u, "burnedWatermark") or watermark_for(db, author, "brand")["mark"] == "none": return None
-    mid, kind, text = media_id({"url": m["url"]}), m.get("kind") or "image", f"{author.handle} · VibeLoop"[:60]
+    mid, kind, text = media_id({"url": m["url"]}), m.get("kind") or "image", f"{author.handle} · LoopVib"[:60]
     if not mid or kind not in ("image", "video"): raise HTTPException(409, "This media can't be downloaded")
     r = kv_lock(db, NS, mid); v = r.value or {}
     if not clean(db, mid): _drop(db, v); db.delete(r); db.commit(); raise HTTPException(409, "This media can't be downloaded")

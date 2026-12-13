@@ -1,7 +1,7 @@
-"""VibeMarks (owner 5 Dec 2026, R166): ONE library of VibeLoop's own marks (icons/emoji) with VL_* ids, used everywhere, run by the admin.
+"""VibeMarks (owner 5 Dec 2026, R166): ONE library of LoopVib's own marks (icons/emoji) with VL_* ids, used everywhere, run by the admin.
 
 The library (data/vibemarks.json, mirrored in the app) names every place a mark appears: VL_<CATEGORY>_<NAME>, its category and the
-built-in VibeLoop icon it shows today (components/Icon.tsx, our own hand-drawn set; no outside icon library anywhere). A row with no
+built-in LoopVib icon it shows today (components/Icon.tsx, our own hand-drawn set; no outside icon library anywhere). A row with no
 built-in icon shows its text label. Nothing is duplicated: art is uploaded once per id; many ids may share the same built-in icon.
 
 Admin (Design System -> VibeMarks), each change kept as a version:

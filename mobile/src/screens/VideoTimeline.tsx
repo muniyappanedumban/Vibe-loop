@@ -24,7 +24,7 @@ export function VideoTimeline({ route, navigation }: any) {
   const [h, setH] = useState<Hist>(() => hNew(Number(route?.params?.duration) || 20, route?.params?.els ?? []));
   const [sel, setSel] = useState<string | null>(null); const [cmd, setCmd] = useState(''); const [said, setSaid] = useState(''); const [out, setOut] = useState<string | null>(null);
   const id = mode === 'glow' && route?.params?.id ? String(route.params.id) : null; const [ask, setAsk] = useState<Ask | null>(null); const [opened, setOpened] = useState(!id); const onOpen = React.useCallback(() => setOpened(true), []);   // a posted Glow Drop of your own; a Hush clip never has one
-  if (!on) return <Screen><Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} /><Text style={T.small}>{$t("app.screens.VideoTimeline.the_timeline_editor_is_turned_off_by_vib", "The timeline editor is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} /><Text style={T.small}>{$t("app.screens.VideoTimeline.the_timeline_editor_is_turned_off_by_vib", "The timeline editor is turned off by LoopVib.")}</Text></Screen>;
   const e = h.now.els.find(x => x.id === sel) ?? null; const W = h.now.duration * SEC;
   const addOn = (t: Track) => { const n = add(h, { track: t, start: 0, end: Math.min(3, h.now.duration), label: t === 'video' ? $t("app.screens.VideoTimeline.part", "Part") : TRACK_NAMES[t] }); setH(n); setSel(n.now.els[n.now.els.length - 1].id); };
   const cues = () => onTrack(h.now, 'captions').filter(x => !x.hidden).map(x => ({ start: x.start, end: x.end, text: String(x.data?.text ?? x.label) }));

@@ -57,7 +57,7 @@ function Links({ me, show }: { me: string; show: Show }) {
     {a!.length < 10 ? <Section title={$t("app.screens.CreatorSales.add_a_link", "Add a link")}>
       <Field label={$t("app.screens.CreatorSales.name", "Name")} value={title} onChangeText={setTitle} maxLength={60} /><Field label={$t("app.screens.CreatorSales.address", "Address")} value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={300} placeholder="https://" />
       <Btn title={$t("app.screens.CreatorSales.add_link", "Add link")} disabled={busy} onPress={add} />
-      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.links_note", "What is sold there is between you and the buyer. VibeLoop takes no payment for it.")}</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.links_note", "What is sold there is between you and the buyer. LoopVib takes no payment for it.")}</Text>
     </Section> : <Text style={T.small}>{$t("app.screens.CreatorSales.ten_links", "You can have 10 links.")}</Text>}
   </>;
 }
@@ -122,7 +122,7 @@ function SplitOf({ me, route, navigation }: any) {
       const answer = async (yes: boolean) => { if (await send('POST', `/store/products/${id}/split/${yes ? 'accept' : 'decline'}`, yes ? { bps: x.bps } : undefined, yes ? $t("app.screens.CreatorSales.accepted", "Accepted") : $t("app.screens.CreatorSales.declined", "Declined"))) { yes ? load() : navigation.goBack(); } else load(); };
       return <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{pct(x.bps)} {$t("app.screens.CreatorSales.of_the_sales_of", "of what is earned from")} {s.title}</Text>
-        <Text style={[T.body, { marginTop: 6 }]}>{$t("app.screens.CreatorSales.offered_by", "Offered by")} {s.creatorName ?? ''}. {$t("app.screens.CreatorSales.after_fee", "It is counted after VibeLoop’s fee, for new sales only.")}</Text>
+        <Text style={[T.body, { marginTop: 6 }]}>{$t("app.screens.CreatorSales.offered_by", "Offered by")} {s.creatorName ?? ''}. {$t("app.screens.CreatorSales.after_fee", "It is counted after LoopVib’s fee, for new sales only.")}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
           {x.accepted ? <Text style={[T.body, { alignSelf: 'center' }]}>{$t("app.screens.CreatorSales.you_accepted", "You accepted this.")}</Text> : on ? <Btn small title={$t("app.screens.CreatorSales.accept", "Accept")} disabled={busy} onPress={() => answer(true)} /> : null}
           <Btn small kind="ghost" title={x.accepted ? $t("app.screens.CreatorSales.stop_sharing", "Stop my share") : $t("app.screens.CreatorSales.decline", "Decline")} disabled={busy} onPress={() => answer(false)} />
@@ -137,7 +137,7 @@ function SplitOf({ me, route, navigation }: any) {
       if (await put([...s.parts, { userId: u.id, bps: r.body, accepted: false }], $t("app.screens.CreatorSales.asked", "Asked. It starts when they accept."))) { setWho(''); setShare(''); }
     };
     return <>
-      <Text style={[T.body, { marginTop: S.md }]}>{$t("app.screens.CreatorSales.you_keep", "You keep")} {pct(s.creatorKeepsBps)} {$t("app.screens.CreatorSales.of_what_is_earned", "of what is earned after VibeLoop’s fee.")}</Text>
+      <Text style={[T.body, { marginTop: S.md }]}>{$t("app.screens.CreatorSales.you_keep", "You keep")} {pct(s.creatorKeepsBps)} {$t("app.screens.CreatorSales.of_what_is_earned", "of what is earned after LoopVib’s fee.")}</Text>
       <Section title={$t("app.screens.CreatorSales.shared_with", "Shared with")}>
         {s.parts.length ? <Card>{s.parts.map(x => <Row key={x.userId} icon="user" title={`@${(x.handle ?? '').replace(/^@/, '')} · ${pct(x.bps)}`} sub={x.accepted ? $t("app.screens.CreatorSales.has_accepted", "Accepted") : $t("app.screens.CreatorSales.waiting", "Waiting for their answer")}
           right={on ? <Btn small kind="ghost" title={$t("app.screens.CreatorSales.remove", "Remove")} disabled={busy} onPress={() => put(s.parts.filter(y => y !== x), $t("app.screens.CreatorSales.removed", "Removed"))} /> : undefined} />)}</Card> : <Text style={T.small}>{$t("app.screens.CreatorSales.with_nobody", "Nobody. All of it is yours.")}</Text>}

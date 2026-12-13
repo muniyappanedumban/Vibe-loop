@@ -72,7 +72,7 @@ export function PosterMaker({ navigation }: any) {
       <Field label={`Details — date, time or place (${detail.length}/${MAX})`} value={detail} onChangeText={v => setDetail(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.sat_12_nov_7_pm_our_home", "Sat 12 Nov · 7 pm · Our home")} />
       <Field label={`From (optional, ${from.length}/${MAX})`} value={from} onChangeText={v => setFrom(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.with_love_the_iyers", "With love, the Iyers")} />
       <Btn title={busy ? 'Posting…' : 'Post poster'} icon="send" disabled={busy || !photo || !online() || !title.trim()} onPress={post} />
-      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.PosterMaker.templates_are_vibeloop_s_own_colour_styl", "Templates are VibeLoop's own colour styles. Use your own photos; don't use film stills, celebrity pictures or other apps' designs.")}</Text>
+      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.PosterMaker.templates_are_vibeloop_s_own_colour_styl", "Templates are LoopVib's own colour styles. Use your own photos; don't use film stills, celebrity pictures or other apps' designs.")}</Text>
     </Screen>{toast}</View>
   );
 }

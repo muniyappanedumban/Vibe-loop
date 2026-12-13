@@ -8,9 +8,10 @@ import { t as $t, useConfig } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { Header, LoadState, Row, Screen } from '../components/UI';
 import { S, T } from '../theme/tokens';
+import { ago } from '../lib/util';
 import { vibeArchiveOn } from '../lib/vibeModules';
 
-type Arch = { collections: { id: string; name: string; count: number }[]; saved: string[]; archived: string[] };
+type Arch = { collections: { id: string; name: string; count: number }[]; saved: string[]; archived: string[]; archivedItems?: { id: string; text: string; at: number }[] };
 
 export function VibeArchive({ navigation }: any) {
   const on = useConfig(s => vibeArchiveOn(s.cfg.features)); const stackOn = useSectionOn('SaveStack');
@@ -25,7 +26,7 @@ export function VibeArchive({ navigation }: any) {
       {d.collections.map(c => <Row key={c.id} icon="library" title={c.name} sub={String(c.count)} onPress={stackOn ? () => navigation.navigate('SaveStack') : undefined} />)}
       <Row icon="library" title={$t("app.screens.VibeArchive.saved", "Saved Drops")} sub={String(d.saved.length)} onPress={stackOn ? () => navigation.navigate('SaveStack') : undefined} />
       <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.VibeArchive.archived", "Archived Drops")}</Text>
-      {d.archived.map(id => <Row key={id} icon="library" title={id} onPress={() => navigation.navigate('PostDetail', { id })} />)}
+      {(d.archivedItems ?? d.archived.map(id => ({ id, text: '', at: 0 }))).map(x => <Row key={x.id} icon="library" title={x.text || $t("app.screens.VibeArchive.untitled", "Drop without words")} sub={x.at ? ago(x.at) : undefined} onPress={() => navigation.navigate('PostDetail', { id: x.id })} />)}
     </Mo> : null}
   </Screen>;
 }

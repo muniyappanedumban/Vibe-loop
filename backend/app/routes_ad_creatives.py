@@ -181,10 +181,10 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         if fmt == "flick" and d and not 5 <= d <= top: raise HTTPException(400, f"Flick ads are 5–{top} seconds")
         if fmt == "blink" and mf.kind == "video" and d and d > top: raise HTTPException(400, f"Blink ads are at most {top} seconds")
         if m.get("url") and not str(m["url"]).startswith("https://"): raise HTTPException(400, "Card links must be https://")
-    from .system_voice import impersonates   # ONE LIST 1554: an ad never reads like a notice from VibeLoop (shared with promotions)
+    from .system_voice import impersonates   # ONE LIST 1554: an ad never reads like a notice from LoopVib (shared with promotions)
     adv = db.scalar(select(A.Advertiser.business_name).where(A.Advertiser.owner_id == owner_id).limit(1))
     if (w := impersonates(getattr(b, "title", ""), getattr(b, "body", ""), getattr(b, "cta", ""), adv, *[m.get("headline") for m in media])):
-        raise HTTPException(400, f"An ad can't read like a VibeLoop notice (found “{w}”)")
+        raise HTTPException(400, f"An ad can't read like a LoopVib notice (found “{w}”)")
     if b.url and not b.url.startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     if fmt == "audio" and sum(1 for m in media if (db.get(M.MediaFile, m.get("mediaId") or "") or M.MediaFile()).kind == "audio") != 1: raise HTTPException(400, "Audio ads need exactly one sound")
     if fmt == "text":
@@ -296,7 +296,7 @@ def _group_card(db: Session, cr) -> dict | None:
 
 
 def call_phone(db: Session, a: A.Advertiser | None) -> str:
-    """R191 (owner, 12 Dec): VibeLoop-only ads, no call ads. Always empty, whatever features.adCallButton says: a "Call now" button is
+    """R191 (owner, 12 Dec): LoopVib-only ads, no call ads. Always empty, whatever features.adCallButton says: a "Call now" button is
     refused on new ads and never served; stored ones stop at the next serve check."""
     return ""
 

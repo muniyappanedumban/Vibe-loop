@@ -2,6 +2,7 @@
 // Recent, favourites (long-press keeps one), search in English and Hindi, the packs staff left on. The set has no skin tones.
 // What it writes is the normal emoji plus invisible tags (lib/mojiText), so older apps and other phones show the normal one.
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { C } from '../theme/tokens';
@@ -77,7 +78,7 @@ export function MojiKeyboard({ f, hush = false }: { f: ReturnType<typeof useMoji
         </Pressable>; }} />
   </View>;
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   panel: { height: 300, backgroundColor: C.surface, borderTopWidth: 1, borderColor: C.line, paddingHorizontal: 10, paddingTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
   search: { flex: 1, height: 40, borderRadius: 12, backgroundColor: C.track, color: C.ink, paddingHorizontal: 12, fontWeight: '600' },
@@ -88,4 +89,4 @@ const s = StyleSheet.create({
   cell: { flex: 1, maxWidth: '12.5%', aspectRatio: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   kept: { position: 'absolute', top: 3, right: 3, width: 6, height: 6, borderRadius: 3, backgroundColor: C.violet },
   empty: { color: C.inkSoft, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
-});
+}));

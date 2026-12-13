@@ -1,7 +1,7 @@
 // Location picker (v7 Google Maps): search places, "use my area" (approximate), map preview, remove.
 // Privacy (v6 §12): nothing is read until the user taps; your own position is rounded to ~1 km (2 decimals) and only the
 // area name is shown; a searched public place (a park, a café) keeps its real coordinates. The Maps key never leaves the
-// server — search/preview go through /places/*. Without a key the server falls back to places already used on VibeLoop
+// server — search/preview go through /places/*. Without a key the server falls back to places already used on LoopVib
 // and previews 404, so MapPreview shows a plain location card instead of a map.
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
@@ -58,7 +58,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
     const t = setTimeout(() => {
       setBusy(true);
       call<{ items: Hit[]; provider: string; degraded?: boolean }>('GET', `/places/search?q=${encodeURIComponent(term)}${area ? `&lat=${area.lat}&lng=${area.lng}` : ''}`)
-        .then(d => { if (my !== seq.current) return; setHits(d.items); setNote(d.degraded ? 'Map search is unavailable right now — showing places used on VibeLoop.' : d.provider === 'vibeloop' && !d.items.length ? 'No match yet — you can still use the typed name.' : ''); })
+        .then(d => { if (my !== seq.current) return; setHits(d.items); setNote(d.degraded ? 'Map search is unavailable right now — showing places used on LoopVib.' : d.provider === 'vibeloop' && !d.items.length ? 'No match yet — you can still use the typed name.' : ''); })
         .catch((e: ApiError) => { if (my !== seq.current) return; if (e.status === 403) setOff(true); setHits([]); setNote(e.status === 403 ? '' : e.message); })
         .finally(() => my === seq.current && setBusy(false));
     }, 350);
@@ -104,7 +104,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
                 style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: sel?.place === h.name ? C.violetSoft : C.surface, borderRadius: R.lg, padding: S.md }}>
                 <Icon name="pin" size={18} color={C.violet} />
                 <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{h.name}</Text>{h.address ? <Text style={T.small} numberOfLines={1}>{h.address}</Text> : null}</View>
-                {h.source === 'vibeloop' ? <Tag label={$t("app.components.LocationPicker.on_vibeloop", "ON VIBELOOP")} /> : null}
+                {h.source === 'vibeloop' ? <Tag label={$t("app.components.LocationPicker.on_vibeloop", "ON LOOPVIB")} /> : null}
               </Pressable>))}
             {typed.length >= 2 && !hits.some(h => h.name.toLowerCase() === typed.toLowerCase()) ? (
               <Pressable onPress={() => setSel({ place: typed.slice(0, 80), lat: null, lng: null, approximate: true })} accessibilityRole="button" style={{ padding: S.md }}>

@@ -1,4 +1,5 @@
 import { SkylineButtons } from '../components/SkylineButtons';
+import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { design, partOf } from '../theme/designs';
 import { Mo } from '../lib/motionKit';
@@ -133,7 +134,7 @@ export function Profile({ navigation }: any) {
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   sign: { height: 60, borderRadius: R.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   prof: { borderRadius: 32, padding: 18, overflow: 'hidden' },
   glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: C.pink, opacity: 0.22, left: -80, bottom: -120 },
@@ -144,4 +145,4 @@ const s = StyleSheet.create({
   gridT: { height: 150, borderRadius: 14, padding: 10, justifyContent: 'center' },
   go: { width: 52, height: 52, borderRadius: 18, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   bal: { borderRadius: 30, padding: 20 },
-});
+}));

@@ -11,8 +11,11 @@ def make_engine(url: str):
     if PGBOUNCER:
         # Transaction pooling: no server-side prepared statements, and no startup "options" (PgBouncer rejects them).
         # Set the timeout on the role instead:  ALTER ROLE vibeloop SET statement_timeout = '15s';
+        # The same for jit (below):  ALTER ROLE vibeloop SET jit = off;
         args["prepare_threshold"] = None
-    elif STATEMENT_TIMEOUT_MS > 0: args["options"] = f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"
+    else:
+        # jit off: the visibility rules look costly to the planner, so it compiled each search for over a second to run it in 3 ms
+        args["options"] = "-c jit=off" + (f" -c statement_timeout={STATEMENT_TIMEOUT_MS}" if STATEMENT_TIMEOUT_MS > 0 else "")
     # hide_parameters: an error of the database never repeats the values of its query (phone numbers, texts) in a log
     return guard(create_engine(url, hide_parameters=True, json_serializer=dumps, pool_pre_ping=True, pool_size=POOL_SIZE, max_overflow=MAX_OVERFLOW, pool_recycle=POOL_RECYCLE,
                          pool_timeout=POOL_TIMEOUT, connect_args=args))

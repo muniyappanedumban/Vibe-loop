@@ -612,7 +612,10 @@ def feature(db: Session, u: M.User | None, flag: str, side: str | None = None) -
     ck = ("vl_features", u.id if u else None)
     if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
     from .feature_registry import asked
-    return asked(db.info[ck], flag, side)
+    ok = asked(db.info[ck], flag, side)
+    if ok and u is not None:
+        from .pulse import note_use; note_use(db, u.id, flag)
+    return ok
 
 def _auth(token: str):
     """→ (user_id, ghost, close_code|None)"""

@@ -19,15 +19,19 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
+from .config_resolver import BASE
 from .db import get_db
+from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
 from .security import audit, current_user
 
+BASE["features"].setdefault("rjiCallVoice", False); META["rjiCallVoice"] = ("core", "vibeloop-rji", "high", ["rji", "rjiPhone", "rjiVoice", "calls"])   # owner 13 Dec: RJI speaking inside a live call, built OFF; needs a media server the owner approves
+BASE["features"].setdefault("rjiWakeWord", False); META["rjiWakeWord"] = ("core", "vibeloop-rji", "medium", ["rji", "rjiPhone", "rjiVoice"])   # audit row 13: on-phone "Hello RJI" listener, OFF
 router = APIRouter(tags=["rji"])
 NS = "rji"
 DEFAULTS = {"wakeWords": ["hello rji", "hey rji", "ok rji", "rji", "rj", "rjj", "rrjj", "r j", "आर जे आई", "आरजेआई"],
-            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "upiPay": False, "sos": True},   # money: admin opts in (owner: VibeLoop first)
+            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "upiPay": False, "sos": True},   # money: admin opts in (owner: LoopVib first)
             "upiMaxRupees": 2000, "emergencyNumber": "112",        # India's single emergency number; the admin may change it
             "apps": {"gpay": "tez://upi/pay", "google pay": "tez://upi/pay", "phonepe": "phonepe://pay", "paytm": "paytmmp://pay",
                      "maps": "geo:0,0?q=", "google maps": "geo:0,0?q=", "camera": "vibeloop://camera",
@@ -80,7 +84,7 @@ def parse(text: str, cfg: dict) -> dict | None:
         h, mi = hm; tomorrow = bool(TOMORROW.search(t)); when = f"{h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}" + (" tomorrow" if tomorrow else "")
         return {"kind": "alarm", "hour": h, "minute": mi, "tomorrow": tomorrow, "say": f"Set an alarm for {when}?",
                 "android": f"intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR={h};i.android.intent.extra.alarm.MINUTES={mi};B.android.intent.extra.alarm.SKIP_UI=false;S.android.intent.extra.alarm.MESSAGE=RJI%20AI;end",
-                "ios": None, "iosNote": "iPhone has no alarm API for apps. I can set an RJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
+                "ios": None, "iosNote": "iPhone does not let apps set alarms. I can set an RJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
     if a.get("openApp") and ((m := OPEN.search(t)) or (m := OPEN_HI.match(t))):
         name = m.group(1).strip().lower(); url = cfg["apps"].get(name)
         if url: return {"kind": "openApp", "app": name, "say": f"Open {name.title()}?", "android": url, "ios": url}
@@ -111,14 +115,28 @@ def _q(s: str) -> str:
 
 class IntentIn(BaseModel): text: str = Field(min_length=1, max_length=500)
 
+def _call_voice(db: Session, u: M.User, s: dict) -> dict:
+    """RJI speaking inside a live call: three yeses are needed (admin switch, the person's own opt-in, a media bridge that is really configured). Until all three, it says waiting."""
+    import os
+    from .realtime import feature
+    admin_on = feature(db, u, "rjiCallVoice") is True; bridge = bool(os.environ.get("RJI_CALL_BRIDGE_URL", "").strip())
+    return {"adminOn": admin_on, "yours": bool(s.get("callVoice")), "bridge": bridge, "ready": admin_on and bridge and bool(s.get("callVoice")),
+            "note": "RJI speaks in a call only when you turn this on, and it first tells the other person that an AI assistant is speaking. Calls are never recorded by RJI."
+                    + ("" if bridge else " Waiting: the call voice server is not set up yet.")}
+
 @router.get("/rji/phone/capabilities")
 def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate, settings_of
     g = gate(db, u, "phone", count=False, switches=False); cfg = config(db); s = settings_of(db, u)
-    return {"tier": g["tier"], "on": bool(s["switches"].get("phone")), "wakeWords": cfg["wakeWords"], "actions": cfg["actions"], "upiMaxRupees": cfg["upiMaxRupees"], "apps": sorted(cfg["apps"]),
+    from .realtime import feature
+    wake = feature(db, u, "rjiWakeWord") is True
+    return {"tier": g["tier"], "on": bool(s["switches"].get("phone")), "wakeWords": cfg["wakeWords"],
+            "wake": {"adminOn": wake, "yours": bool(s.get("wakeWord")), "listening": wake and bool(s.get("wakeWord")) and bool(s["switches"].get("microphone")),
+                     "note": "Listens on this phone only, with the phone's own speech engine, while LoopVib is open and the listening sign shows. It stops on low battery and when you leave the app. Nothing is recorded or sent until you say the wake word."}, "actions": cfg["actions"], "upiMaxRupees": cfg["upiMaxRupees"], "apps": sorted(cfg["apps"]),
+            "callVoice": _call_voice(db, u, s),
             "limits": ["Wake word works only while the RJI AI screen is open and the mic is on; no always-on listening.",
                        "Every action opens on your screen for your tap; nothing runs by itself.", "UPI: your UPI app asks your PIN; RJI never pays, never sees the PIN, has no wallet.",
-                       "iPhone has no alarm API: RJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages need a model to be on."]}
+                       "iPhone does not let apps set alarms: RJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages need a model to be on."]}
 
 @router.post("/rji/phone/intent")
 def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -153,7 +171,7 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
 
 
 # ---- auto call accept (owner: "auto call accept and message … AI voice call speaking") -------------------------------------------------------
-# VibeLoop calls are WebRTC between two phones; the server carries no audio, so RJI cannot "pick up" and talk inside the call without a media
+# LoopVib calls are WebRTC between two phones; the server carries no audio, so RJI cannot "pick up" and talk inside the call without a media
 # server (not built, needs the owner's yes). What is real: when a call to the person is MISSED or they are on do-not-disturb and their
 # "calls" switch (autoAnswer) is on, RJI replies in the caller's chat at once, in the caller's language, with the disclosure, the person's
 # away text and, where a Piper voice exists, a spoken voice note of it; the caller's answer lands in the inbox like any auto-reply. Pro+.

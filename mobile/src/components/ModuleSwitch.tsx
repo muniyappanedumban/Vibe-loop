@@ -1,5 +1,6 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
 import { ROUTE_ALIAS } from '../lib/pushOpen';
+import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
 import { noGreen } from '../theme/skylineTheme';
 import React, { useRef, useState } from 'react';
@@ -83,10 +84,10 @@ export function ChatBubble() {
     </Pressable>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   track: { flexDirection: 'row', width: '100%', maxWidth: 176, height: 40, borderRadius: 20, padding: 3, backgroundColor: C.surface, borderWidth: 1, borderColor: '#E3E0EE' },
   on: { flex: 1, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, onT: { color: '#fff', fontWeight: '700', fontSize: 13 },
   off: { flex: 1, alignItems: 'center', justifyContent: 'center' }, offT: { fontWeight: '700', fontSize: 13, color: '#6B6785' },
   badge: { position: 'absolute', top: -6, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '700' },
   bubble: { position: 'absolute', right: 18, bottom: 112, zIndex: 50 }, bubbleIn: { width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', shadowColor: '#00B39B', shadowOpacity: 0.4, shadowRadius: 12, elevation: 8 },
-});
+}));

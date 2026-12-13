@@ -1,4 +1,4 @@
-"""R164 bots in groups, only through VibeLoop's own API (tab vibeloop9). Switch features.groupBots, OFF. No migration: kv ns "groupBot".
+"""R164 bots in groups, only through LoopVib's own API (tab vibeloop9). Switch features.groupBots, OFF. No migration: kv ns "groupBot".
 
 A person makes up to MAX_PER_OWNER bots. Each gets a token shown once ("vlb_<id>_<secret>"); only an HMAC of it is kept (hmac_keys sub-key
 "bot.token"), so a leaked database gives no working token. A group's owner or admins add a bot to their group (Conv.state._g.bots); the bot

@@ -1,6 +1,7 @@
 // Darkroom editor for picked (or already-posted) photos and videos: size presets, drag-to-position crop, zoom,
 // rotate, flip, 47 Vibe Lens filters (incl. India festival presets), my saved presets and light. Edit one item, or "Apply to all". Replace or delete from here too.
 import { t as $t, useConfig } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { MoModal } from '../lib/motion';
 import React, { useMemo, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
@@ -139,7 +140,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, alignItems: 'center' }} style={{ marginTop: S.sm, flexGrow: 0 }}>
               <Pressable onPress={() => (e.filter !== 'none' || e.light) && addPreset({ name: presetName(), filter: e.filter, light: e.light })} disabled={e.filter === 'none' && !e.light} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.save_the_current_filter_and_light_as_my_", "Save the current filter and light as my preset")} style={[st.preset, { borderColor: brand, opacity: e.filter === 'none' && !e.light ? 0.4 : 1 }]}><Text style={[st.presetT, { color: brand }]}>+ Save preset</Text></Pressable>
               {adminPresets.filter(p => LENSES.some(l => l.key === p.filter) && offeredFor(p.filter, it?.file.kind) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
-                <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} accessibilityRole="button" accessibilityLabel={`VibeLoop preset ${p.name}`} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>✦ {p.name}</Text></Pressable>))}
+                <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} accessibilityRole="button" accessibilityLabel={`LoopVib preset ${p.name}`} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>✦ {p.name}</Text></Pressable>))}
               {presets.filter(p => offeredFor(p.filter, it?.file.kind) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
                 <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} onLongPress={() => removePreset(p.id)} accessibilityRole="button" accessibilityLabel={`My preset ${p.name}`} accessibilityHint={$t("app.components.MediaEditor.long_press_to_delete", "Long press to delete")} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>{p.name}</Text></Pressable>))}
               {presets.length ? <Text style={st.presetHint}>{$t("app.components.MediaEditor.long_press_to_delete_up_to", "Long-press to delete · up to")} {MAX_PRESETS}</Text> : null}
@@ -166,7 +167,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   preset: { paddingHorizontal: S.md, paddingVertical: S.sm, borderRadius: 999, borderWidth: 1.5, borderColor: C.line },
   presetT: { fontSize: 12, fontWeight: '700', color: C.ink }, presetHint: { fontSize: 11, color: C.inkSoft },
   wrap: { flex: 1, backgroundColor: '#0B1022' },
@@ -191,4 +192,4 @@ const st = StyleSheet.create({
   allRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44 },
   check: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   allT: { fontWeight: '700', color: C.ink }, link: { fontWeight: '700', color: C.violet },
-});
+}));

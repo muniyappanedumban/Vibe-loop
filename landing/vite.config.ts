@@ -2,7 +2,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Dev-only proxy: browsers can't call the VibeLoop API from localhost because the API's CORS list
+// Dev-only proxy: browsers can't call the LoopVib API from localhost because the API's CORS list
 // (correctly) doesn't include it. Set VITE_API_BASE_URL=/api and DEV_API_PROXY_TARGET=<api origin> in .env.local.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');

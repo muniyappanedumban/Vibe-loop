@@ -1,6 +1,6 @@
 """L277 outbound signed webhooks for businesses (features.bizWebhooks, OFF).
 
-The business owner (biz_access: "owner" only, it holds a secret) sets one https address that VibeLoop calls when something happens:
+The business owner (biz_access: "owner" only, it holds a secret) sets one https address that LoopVib calls when something happens:
   GET  /business/webhook            {url, on, events, secretHint, log}       the last 50 deliveries
   PUT  /business/webhook            {url, on, events}                          audited; a public https address only
   POST /business/webhook/secret     a new signing secret, shown ONCE (the old one stops at once); kept encrypted

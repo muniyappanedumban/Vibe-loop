@@ -1,11 +1,11 @@
 // Owner 12 Dec (d): what a scanned QR is. A join code (vibeloop://qr/… or …/qr/<token>) stays a join, as before. With
-// features.postQr ON, any other VibeLoop link (a post, a Flick, a profile: https://<site>/p/<id>, /@<handle>, vibeloop://p/<id>)
+// features.postQr ON, any other LoopVib link (a post, a Flick, a profile: https://<site>/p/<id>, /@<handle>, vibeloop://p/<id>)
 // is handed to openIncoming, which asks the server what it is and opens it in the app, never in a browser.
 import { parseIncoming } from './incoming';
 
 export type Scan = { kind: 'join'; token: string } | { kind: 'link'; url: string } | { kind: 'pair'; id: string; n: string } | null;
-const PAIR = /^vibeloop:\/\/pair\/([A-Za-z0-9_-]{3,40})\.([A-Za-z0-9_-]{8,40})$/;   // owner 12 Dec (e): a computer asking to sign in (qrPair)
-const JOIN = /(?:vibeloop:\/\/qr\/|\/qr\/)([A-Za-z0-9_-]{10,64})$/;
+const PAIR = /^(?:loopvib|vibeloop):\/\/pair\/([A-Za-z0-9_-]{3,40})\.([A-Za-z0-9_-]{8,40})$/;   // owner 12 Dec (e): a computer asking to sign in (qrPair)
+const JOIN = /(?:(?:loopvib|vibeloop):\/\/qr\/|\/qr\/)([A-Za-z0-9_-]{10,64})$/;
 const BARE = /^[A-Za-z0-9_-]{10,64}$/;
 
 export function scanKind(data: string, postQr: boolean, qrPair = false): Scan {

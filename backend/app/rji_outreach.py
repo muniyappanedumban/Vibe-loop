@@ -1,7 +1,7 @@
-"""RJI Outreach (owner, 12 Dec): a person's offer, drafted for businesses on VibeLoop whose public page has a gap. features.rjiOutreach OFF.
+"""RJI Outreach (owner, 12 Dec): a person's offer, drafted for businesses on LoopVib whose public page has a gap. features.rjiOutreach OFF.
 
 Nothing is sent without the person's tap ("approve all" is a tap too). The person's own switch is OFF until they turn it on, and their OFF wins.
-  Source   only live, public business pages on VibeLoop (business_page.visible: the same rule as opening the page). No outside lists, no
+  Source   only live, public business pages on LoopVib (business_page.visible: the same rule as opening the page). No outside lists, no
            scraping, no phone numbers or e-mail: an approved offer is an ordinary first message to the business, through the one send path,
            so blocks, message requests, "friends only" and trust limits all still apply. Never a person who is not a business.
   Gaps     read from the page itself: no opening hours, nothing about the business, no logo, no website, no enquiry or booking form.
@@ -38,7 +38,7 @@ from .realtime import feature
 from .security import audit, current_user
 
 BASE["features"].setdefault("rjiOutreach", False)
-META["rjiOutreach"] = ("rji", "vibeloop10", "high", [])
+META["rjiOutreach"] = ("rji", "vibeloop10", "high", ["rji"])
 router = APIRouter()
 log = logging.getLogger(__name__)
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -121,7 +121,7 @@ def draft_for(db: Session, u: M.User, offer: str, b: dict) -> tuple[str, str]:
             {"role": "user", "text": f"Business: {b['name']}. Its public page has: {gaps}. What I offer: {offer}"}], prefer="server")
         if r and (t := (r.get("text") or "").strip()): return t[:900], "model"
     except Exception: log.exception("rji outreach draft")
-    return f"Hello {b['name']}, I noticed your VibeLoop page has {gaps}. {offer.strip()} Would you like to hear more?"[:900], "template"
+    return f"Hello {b['name']}, I noticed your LoopVib page has {gaps}. {offer.strip()} Would you like to hear more?"[:900], "template"
 
 def scan(db: Session, u: M.User, m: dict) -> list[dict]:
     c = cfg(db); lim = limits_of(db, u.id, c); row, d = _day(db, u.id); q = kv_lock(db, NS, f"q:{u.id}", {"items": []}); items = deepcopy((q.value or {}).get("items") or [])
@@ -159,7 +159,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "modules": c["modules"], "followUpDays": c["followUpDays"],
             "limits": {"draftsPerDay": lim["draftsPerDay"], "sendsPerDay": lim["sendsPerDay"], "hold": lim["hold"], "fromHour": c["fromHour"], "toHour": c["toHour"], "draftsToday": d["drafts"], "sendsToday": d["sends"]},
             "myBusiness": {"orgId": org.id, "name": org.business_name, "accepts": accepts(db, org.id)} if org else None,
-            "note": "Only businesses on VibeLoop that accept business offers. Nothing is sent until you approve it. Every message says how to stop."}
+            "note": "Only businesses on LoopVib that accept business offers. Nothing is sent until you approve it. Every message says how to stop."}
 
 @router.put("/rji/outreach")
 def put_mine(b: MeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

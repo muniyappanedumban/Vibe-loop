@@ -13,14 +13,14 @@ describe('site', () => {
   it.each(routes.map(r => r.path))('renders %s with exactly one h1 and the brand', path => {
     at(path);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getAllByRole('link', { name: /VibeLoop.*home/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /LoopVib.*home/ }).length).toBeGreaterThan(0);
   });
 
   it('every feature in content has a route with SEO metadata', () => {
     for (const f of FEATURES) expect(routes.some(r => r.path === `/features/${f.slug}`)).toBe(true);
   });
 
-  it('home says where VibeLoop is made and links to signup (R111: no parent-company line)', () => {
+  it('home says where LoopVib is made and links to signup (R111: no parent-company line)', () => {
     at('/');
     expect(screen.getAllByText(/Crafted in Dharmapuri, Tamil Nadu/).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Join the loop' })[0]).toHaveAttribute('href', '/signup');
@@ -62,17 +62,17 @@ describe('site', () => {
     await user.type(screen.getByLabelText('Message'), 'Interested in business profiles.');
     await user.click(screen.getByRole('button', { name: 'Write email' }));
     expect(await screen.findByText('Finish sending in your email app.')).toBeInTheDocument();
-    expect(loc.href).toMatch(/^mailto:support@dendo\.store\?subject=VibeLoop%3A%20Business/);
+    expect(loc.href).toMatch(/^mailto:support@dendo\.store\?subject=LoopVib%3A%20Business/);
     expect(screen.queryByText('Message sent.')).toBeNull();
     vi.unstubAllGlobals();
   });
 
   it('signup and login show an honest unavailable state when auth is not connected', () => {
     at('/signup');
-    expect(screen.getByText('Create your account in the VibeLoop app.')).toBeInTheDocument();
+    expect(screen.getByText('Create your account in the LoopVib app.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Password')).toBeNull();
     at('/login');
-    expect(screen.getByText('Log in from the VibeLoop app.')).toBeInTheDocument();
+    expect(screen.getByText('Log in from the LoopVib app.')).toBeInTheDocument();
   });
 
   it('feature pages carry no status labels or demo screenshots', () => {
@@ -91,20 +91,17 @@ describe('site', () => {
     const hrefs = screen.getAllByRole('link', { name: /on (Google Play|App Store)/ }).map(a => a.getAttribute('href'));
     expect(hrefs.every(h => /^https:\/\/(play\.google\.com|apps\.apple\.com)\//.test(h!))).toBe(true);
     expect(screen.getAllByText('support@dendo.store').length).toBeGreaterThan(0);
-    expect(screen.getByRole('heading', { name: 'An engineer building everyday apps for India.' })).toBeInTheDocument();
-    expect(screen.getByText('M.Tech, PES University', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('B.Tech, Sri Krishna College of Technology', { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'How we build' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/[Ff]ounder|M\.Tech|B\.Tech|Sri Krishna College/);      // owner, 13 Dec: no founder details on the site
     expect(document.body.textContent).not.toMatch(/33AAYFD4781B1ZA|8951|636813|Varagooran/);
   });
 
   it('refund and delivery pages state the policy, link to each other and give the support contact', () => {
     const r = at('/refund');
     expect(screen.getByRole('heading', { level: 1, name: 'Refund and cancellation policy' })).toBeInTheDocument();
-    expect(screen.getByText(/VibeLoop does not take automatic payments/)).toBeInTheDocument();
+    expect(screen.getByText(/LoopVib does not take automatic payments/)).toBeInTheDocument();
     expect(screen.getByText(/normally within 7 working days/)).toBeInTheDocument();
     expect(r.container.querySelector('main a[href^="mailto:support@dendo.store"]')).not.toBeNull();
-    expect(r.container.querySelector('main')!.textContent).toMatch(/VibeLoop is provided by/);
+    expect(r.container.querySelector('main')!.textContent).toMatch(/LoopVib is provided by/);
     r.unmount();
     const d = at('/shipping');
     expect(screen.getByRole('heading', { level: 1, name: 'Shipping and delivery' })).toBeInTheDocument();
@@ -117,7 +114,7 @@ describe('site', () => {
     const foot = [...container.querySelectorAll('footer a')].map(a => a.getAttribute('href'));
     for (const p of ['/privacy', '/terms', '/refund', '/shipping', '/contact']) expect(foot).toContain(p);
     const main = container.querySelector('main')!;
-    expect(main.textContent).toMatch(/Business name\s*VibeLoop/);   // R111a: OWNER TO CONFIRM the registered name shown here
+    expect(main.textContent).toMatch(/Business name\s*LoopVib/);   // R111a: OWNER TO CONFIRM the registered name shown here
     expect(main.querySelector('a[href="mailto:support@dendo.store"]')).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/33AAYFD4781B1ZA|8951|636813|Varagooran/);
   });

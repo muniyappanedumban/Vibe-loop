@@ -22,7 +22,7 @@ def test_audience_presets(client, admin, riya):
     p = client.post("/business/audiences", headers=riya, json={"name": "Foodies IN", "targeting": {"countries": ["IN"], "interests": ["Food"]}}).json()
     assert client.get("/business/audiences", headers=riya).json()[0]["id"] == p["id"]
     assert client.get("/business/audiences", headers=login(client, "u4@demo.vibeloop.app")).status_code in (403, 404)
-    assert client.delete(f"/business/audiences/{p['id']}", headers=riya).json()["ok"] and client.get("/business/audiences", headers=riya).json() == []
+    gone = client.delete(f"/business/audiences/{p['id']}", headers=riya); assert gone.json()["ok"] and client.get("/business/audiences", headers=riya).json() == []
 
 
 def test_versions_library_copy_and_appeal(client, admin, riya):
@@ -45,7 +45,7 @@ def test_versions_library_copy_and_appeal(client, admin, riya):
     assert ap.status_code == 200, ap.text
     client.post(f"/admin/appeals/{ap.json()['id']}/decide", headers=admin, json={"decision": "reverse", "note": "ok"})
     v = client.get(f"/business/campaigns/{c1['id']}/versions", headers=riya).json()
-    assert v[0]["action"] == "appeal" and v[0]["by"] == "VibeLoop review" and "admin" not in str(v).lower()
+    assert v[0]["action"] == "appeal" and v[0]["by"] == "LoopVib review" and "admin" not in str(v).lower()
     r = client.get("/business/campaigns", headers=riya).json()
     assert next(x for x in r if x["id"] == c1["id"])["status"] == "pending"  # back to review, not approved
 
@@ -75,5 +75,5 @@ def test_creatives_page_on_a_shared_at_and_team_keeps_handles(client, admin, riy
     client.post(f"/admin/campaigns/{c1['id']}/review", headers=admin, json={"action": "reject", "note": "Misleading claim"})
     v = client.get(f"/business/campaigns/{c1['id']}/versions", headers=riya).json()
     by = {x["action"]: x["by"] for x in v}
-    assert by["edit"] == me(client, ed)["handle"] and by["reject"] == "VibeLoop review" and by["create"] == me(client, riya)["handle"]
+    assert by["edit"] == me(client, ed)["handle"] and by["reject"] == "LoopVib review" and by["create"] == me(client, riya)["handle"]
     assert all("role" in x for x in v)

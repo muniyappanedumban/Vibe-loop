@@ -1,5 +1,5 @@
 """R111a (owner via vibeloop1, 2 Dec 2026): the registered business name shown on the legal, contact and grievance pages (and, for the
-money lane, on GST invoices) comes from ONE admin setting, legal.businessName, default "VibeLoop". The owner sets the true registered
+money lane, on GST invoices) comes from ONE admin setting, legal.businessName, default "LoopVib". The owner sets the true registered
 name here without a code change. Stored in KV ("legal", "settings"); every change is audited.
   GET /public/legal            anyone: {businessName}  (the public website reads it; no personal data)
   GET /admin/legal             config.read
@@ -17,7 +17,7 @@ from .ratelimit import ip_limit
 from .cache import cache
 
 router = APIRouter(tags=["legal"])
-DEFAULT = {"businessName": "VibeLoop"}
+DEFAULT = {"businessName": "LoopVib"}
 
 
 def settings(db: Session) -> dict:
@@ -84,7 +84,7 @@ _register()
 import json as _json, re as _re, time as _time
 
 COURT_CITY = "Dharmapuri, Tamil Nadu"   # the court city legal_drafts has always named
-COMPANY_DEFAULT = {"brandName": "VibeLoop", "registeredAddress": "", "cin": "",
+COMPANY_DEFAULT = {"brandName": "LoopVib", "registeredAddress": "", "cin": "",
                    "grievanceOfficer": {"name": "", "email": "", "phone": "", "postalAddress": "", "phonePublic": False},
                    "nodalContact": "", "supportEmail": "", "complaintAckHours": 24, "complaintResolveDays": 15,
                    "courtCity": COURT_CITY, "refundPolicyText": "", "refundPolicyUpdatedAt": None}
@@ -129,7 +129,7 @@ class OfficerIn(BaseModel):
 
 
 class CompanyIn(BaseModel):
-    brandName: str = Field(default="VibeLoop", min_length=2, max_length=60); registeredAddress: str = Field(default="", max_length=400)
+    brandName: str = Field(default="LoopVib", min_length=2, max_length=60); registeredAddress: str = Field(default="", max_length=400)
     cin: str = Field(default="", max_length=30); grievanceOfficer: OfficerIn = OfficerIn(); nodalContact: str = Field(default="", max_length=300)
     supportEmail: str = Field(default="", max_length=200); complaintAckHours: int = Field(default=24, ge=1, le=72)
     complaintResolveDays: int = Field(default=15, ge=1, le=30); courtCity: str = Field(default=COURT_CITY, min_length=2, max_length=80)

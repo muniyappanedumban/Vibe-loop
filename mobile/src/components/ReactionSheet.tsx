@@ -1,5 +1,6 @@
 // Full reaction library picker: 1000 VibeMoji (Glow) or 1000 BubbleMoji (Hush), searchable, lazily rendered small.
 import { t as $t, useConfig } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -52,7 +53,7 @@ export function inSection<T extends { name: string; category: string }>(all: T[]
   const n = q.trim().toLowerCase();
   return all.filter(m => (cat === 'All' || m.category === cat) && (!n || (m.name + ' ' + m.category).toLowerCase().includes(n)));
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },   // tokens, so Dark/Black stay readable
   chipOn: { backgroundColor: C.violet, borderColor: C.violet },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
@@ -61,4 +62,4 @@ const s = StyleSheet.create({
   title: { fontWeight: '700', fontSize: 17, marginBottom: 8, color: C.ink },
   search: { height: 44, flexShrink: 0, borderRadius: 14, backgroundColor: C.track, color: C.ink, paddingHorizontal: 14, marginBottom: 10, fontWeight: '600' },
   cell: { flex: 1, maxWidth: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: C.bg },
-});
+}));

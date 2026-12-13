@@ -40,7 +40,7 @@ Events go through `/promos/events` (types render, click, dismiss). Hush gets non
 ## 4. Kill switch and format switches
 `/app-config.promotions = {enabled, killedAt?, nonSkippable, maxNonSkipSec, formats:{<format>: bool}}`
 
-When promotions are off (`enabled: false`) or stopped (`killedAt` set), the app hides every promo and ad surface at once and still shows `security` announcements. The server does the same on its side: no promotion, no in-app message, no business ad from `/ads/slot`, no "From VibeLoop" promo from `/promos`, and no Spark Boost is applied or charged.
+When promotions are off (`enabled: false`) or stopped (`killedAt` set), the app hides every promo and ad surface at once and still shows `security` announcements. The server does the same on its side: no promotion, no in-app message, no business ad from `/ads/slot`, no "From LoopVib" promo from `/promos`, and no Spark Boost is applied or charged.
 
 `formats` keys are formats that exist, and one that is off is never served:
 - Promotion Centre: `image`, `video`, `banner`, `card`, `text`, `fullscreen`, `toast` (covers `toast_top` and `toast_bottom`), `popup`.

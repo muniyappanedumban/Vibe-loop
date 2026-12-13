@@ -21,7 +21,7 @@ def send_email_otp(cfg: dict, *, to: str, name: str, code: str) -> dict:
     sender, tpl = email_sender(cfg), email_template(cfg)
     if not (cfg.get("authKey") and sender and tpl): return {"ok": False, "message": "MSG91 email template or sender is not set"}
     body = {"recipients": [{"to": [{"email": to, "name": name or to}], "variables": {"otp": code, "name": name or ""}}],
-            "from": {"email": sender, "name": cfg.get("emailFromName") or "VibeLoop"}, "domain": sender.split("@")[-1] if "@" in sender else "", "template_id": tpl}
+            "from": {"email": sender, "name": cfg.get("emailFromName") or "LoopVib"}, "domain": sender.split("@")[-1] if "@" in sender else "", "template_id": tpl}
     try: r = httpx.post(f"{BASE}/email/send", json=body, headers={"authkey": cfg["authKey"], "accept": "application/json"}, timeout=TIMEOUT)
     except httpx.HTTPError as e: return {"ok": False, "message": f"MSG91 unreachable ({type(e).__name__})"}
     return {"ok": r.status_code < 300, "message": "sent" if r.status_code < 300 else f"MSG91 refused — {err_text(r)}"}

@@ -1,7 +1,7 @@
 """Lawful-request desk (owner 12 Dec, line agreed with vibeloop1): the ONLY way staff may look up where a person is or who they are
 for a safety case is through a request from a court or the police, logged here, approved by a SECOND security admin, released as a
-fixed list of fields, and audited at every step. There is no phone-number location lookup anywhere in VibeLoop and none is added
-here: VibeLoop holds no live location (Safe Arrival / SOS sharing is the person's own, opt-in, and goes to people they chose).
+fixed list of fields, and audited at every step. There is no phone-number location lookup anywhere in LoopVib and none is added
+here: LoopVib holds no live location (Safe Arrival / SOS sharing is the person's own, opt-in, and goes to people they chose).
 
 features.lawfulRequestDesk OFF. KV ns "lawful" key = request id:
   {id, at, by, authority, reference, basis, uid, fields, reason, status: logged|approved|released|refused|withdrawn, approvedBy, approvedAt,
@@ -36,7 +36,7 @@ NS = "lawful"
 RELEASABLE = {"accountId": "account id and handle", "displayName": "display name", "emailOnFile": "e-mail address on file", "phoneOnFile": "phone number on file (as given by the person)",
               "profileState": "State and town from the profile (self-declared)", "createdAt": "account creation time", "lastSeenAt": "last time the app was open (if the person shows it)",
               "accountStanding": "account standing and open reports", "publicPosts": "ids of public posts (content is public anyway)"}
-NEVER = "Never released: message or call content (end-to-end encrypted, the server cannot read it), passwords, card data, live location (VibeLoop does not hold it)."
+NEVER = "Never released: message or call content (end-to-end encrypted, the server cannot read it), passwords, card data, live location (LoopVib does not hold it)."
 SEC = perm("security")
 
 def on(db: Session) -> bool:

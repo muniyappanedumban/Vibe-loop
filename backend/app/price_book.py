@@ -645,7 +645,7 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     names = ", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:180]
     def link(o):   # in the order's own transaction: a lost answer, a fast payment message or a second way to pay finds the lines and the quote taken
         q.order_id = o.id; db.add_all(OrderLine(order_id=o.id, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"], refundable=x["refundable"]) for x in q.lines)
-    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"VibeLoop services: {names}", note=names, on_created=link)
+    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"LoopVib services: {names}", note=names, on_created=link)
     return {**res, "quote": qj(db, q)}
 
 def adults_only(u: M.User):

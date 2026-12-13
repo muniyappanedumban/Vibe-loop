@@ -1,5 +1,5 @@
 """R44 item 4, chat privacy mode: two layers (admin offers it via features.fadeChat, with min/max bounds; the person turns it on per chat).
-In force = offered AND chosen. A start time and plain words are shown ("removed from VibeLoop", never "unrecoverable"). The sweep
+In force = offered AND chosen. A start time and plain words are shown ("removed from LoopVib", never "unrecoverable"). The sweep
 removes messages past their time, except in a chat under an audited moderation/legal hold."""
 import pytest
 from app import config
@@ -32,7 +32,7 @@ def test_in_force_is_admin_and_user(client, riya, monkeypatch, admin_on, user_on
     with SessionLocal() as db: exp = db.get(M.ChatMsg, m["id"]).expires_at
     assert (exp is not None) is (admin_on and user_on)
     if admin_on and user_on:
-        assert "removed from VibeLoop 24 hours after" in c["privacy"]["words"] and "unrecoverable" not in c["privacy"]["words"] and c["privacy"]["since"]
+        assert "removed from LoopVib 24 hours after" in c["privacy"]["words"] and "unrecoverable" not in c["privacy"]["words"] and c["privacy"]["since"]
 
 
 def test_on_only_while_offered_and_inside_the_bounds_off_always(client, riya, monkeypatch):
@@ -59,7 +59,7 @@ def test_the_sweep_removes_what_is_past_except_under_a_hold(client, riya, admin,
     with SessionLocal() as db:
         assert db.get(M.ChatMsg, "cp_m1") is None and db.get(M.ChatMsg, "cp_m2") is not None and db.get(M.ChatMsg, "cp_m3") is not None
         assert db.scalar(__import__("sqlalchemy").select(M.Audit).where(M.Audit.action == "chat.hold")) is not None
-    assert client.delete("/admin/conv/cp_held/hold?reason=closed", headers=admin).status_code == 200
+    gone = client.delete("/admin/conv/cp_held/hold?reason=closed", headers=admin); assert gone.status_code == 200
     with SessionLocal() as db: sweep(db); assert db.get(M.ChatMsg, "cp_m2") is None
 
 

@@ -1,4 +1,4 @@
-// The 150-feature VibeLoop social roadmap. "route" = a working screen exists in this build (on-device preview, no backend yet).
+// The 150-feature LoopVib social roadmap. "route" = a working screen exists in this build (on-device preview, no backend yet).
 // No route = planned. Statuses are shown honestly in the app (PRD rule 200).
 export type Feature = { n: number; name: string; desc: string; icon: string; route?: string; moji: number; same?: number };
 // Social features that are the SAME capability as a PRD feature (built once, linked — not duplicated).
@@ -66,7 +66,7 @@ const RAW: [string, string, string, string, string[]][] = [
     'Share Trail|Shares and repost insights|send|Growth', 'Circle Growth|Follower trends|users|Growth', 'Active Hours|Audience activity insights|clock|Growth',
     'Audience Map|Aggregated audience geography|globe|', 'Engagement Pulse|Engagement performance|bolt|Growth', 'Top Drops|Best-performing posts|trophy|Growth', 'Growth Journey|Historical performance reports|graph|Growth']],
 ];
-const SUBS: Record<string, string> = { home: 'Feed & discovery', moments: 'Posts & photos', motion: 'Short videos', sparks: 'Blinks & status', connect: 'Chat & messaging', identity: 'Profiles & followers', creator: 'Creator tools', local: 'India-first social', expression: 'VibeMoji, stickers & reactions', live: 'Streaming & events', tribes: 'Groups & communities', originals: 'Only on VibeLoop', business: 'Shops & brands', trust: 'Privacy & safety', growth: 'Analytics & engagement' };
+const SUBS: Record<string, string> = { home: 'Feed & discovery', moments: 'Posts & photos', motion: 'Short videos', sparks: 'Blinks & status', connect: 'Chat & messaging', identity: 'Profiles & followers', creator: 'Creator tools', local: 'India-first social', expression: 'VibeMoji, stickers & reactions', live: 'Streaming & events', tribes: 'Groups & communities', originals: 'Only on LoopVib', business: 'Shops & brands', trust: 'Privacy & safety', growth: 'Analytics & engagement' };
 let n = 0;
 export const SECTIONS: FeatureSection[] = RAW.map(([key, title, icon, color, list]) => ({
   key, title, icon, color, sub: SUBS[key],

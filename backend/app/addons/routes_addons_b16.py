@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 16 (Hush) — private-chat add-ons; members only; each switchable in User App Settings (addons.hush.*).
+"""LoopVib add-ons, batch 16 (Hush) — private-chat add-ons; members only; each switchable in User App Settings (addons.hush.*).
 
   Recipe Swap Chat     share a recipe card into a chat (from your Recipe Box or typed inline); members save it to their swap shelf.
   Workout Log Pair     two friends in a 1:1 chat log workouts (type + minutes); this week's totals side by side; friendly nudges.

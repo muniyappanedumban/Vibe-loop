@@ -26,7 +26,7 @@ from .security import audit, current_user
 
 log = logging.getLogger("rji.leads"); router = APIRouter(); NS = "rji"
 BASE["features"].setdefault("rjiLeads", False)
-META["rjiLeads"] = ("rji", "vibeloop10", "medium", [])
+META["rjiLeads"] = ("rji", "vibeloop10", "medium", ["rji"])      # owner 13 Dec: features.rji is the main switch
 DEAD = ("disputed", "invalid", "closed")      # a lead the person disputed or staff closed is never written to
 
 def cfg(db: Session) -> dict:
