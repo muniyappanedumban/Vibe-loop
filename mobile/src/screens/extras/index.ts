@@ -374,3 +374,5 @@ import { VibeSphere, VibeCircle, VibeBridge } from '../VibeHubs';      // R167-0
 Object.assign(ADDON_SCREENS, { VibeSphere, VibeCircle, VibeBridge });
 import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > Tools
 Object.assign(ADDON_SCREENS, { ProfileTools });
+import { SoundSettings } from '../SoundSettings';      // clear sound and picture (clearSound, OFF)
+Object.assign(ADDON_SCREENS, { SoundSettings });

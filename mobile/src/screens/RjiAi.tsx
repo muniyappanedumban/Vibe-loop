@@ -22,6 +22,8 @@ import { uploadMedia } from '../lib/uploads';
 import { pickMedia } from '../lib/media';
 import * as Clipboard from 'expo-clipboard';
 import * as RjiLocal from '../lib/rjiLocal';
+import { fromRji } from '../lib/clearSound';
+import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
 import { AudioPlayer } from '../components/AudioPlayer';
 
 type Reply = { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null }[] };
@@ -62,6 +64,8 @@ export function RjiAi({ navigation }: any) {
   const rec = useVoiceRecorder(voiceTurn, m => setErr(m));
   // A phone action from RAJI is a link the person taps; nothing opens by itself. iOS has no alarm link: RAJI offers its reminder instead.
   const openAction = (a: Reply['actions'][number]) => {
+    const ask = (a as any).sound; if (ask) {   // clear sound: changed only by this tap, only what the admin and the person allow; else their own page
+      const next = fromRji(soundCfg(), useSoundPrefs.getState().p, ask); if (next) { setSound(next); show($t('app.screens.RjiAi.sound_changed', 'Sound changed')); return; } navigation.navigate('SoundSettings'); return; }
     const url = Platform.OS === 'ios' ? (a.ios ?? a.url) : (a.android ?? a.url);
     if (url) { Linking.openURL(url).catch(() => setErr('That app is not installed or does not accept this link.')); return; }
     if (a.route) { const [r, p] = a.route.split(':'); navigation.navigate(r, (a as any).params ?? (p ? { slug: p } : undefined)); }

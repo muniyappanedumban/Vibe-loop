@@ -3864,5 +3864,47 @@
     "category": "social",
     "place": "Glow",
     "screen": "Drafts"
+  },
+  "clearSound": {
+    "name": "Clear sound and picture",
+    "purpose": "Main switch for clear sound and picture",
+    "category": "core",
+    "place": "Glow and Hush"
+  },
+  "clearCalls": {
+    "name": "Voice clean-up in calls",
+    "purpose": "Less background noise in calls",
+    "category": "core",
+    "place": "Calls"
+  },
+  "soundModes": {
+    "name": "Sound modes",
+    "purpose": "Normal, Headphones and Travel sound",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "soundBoost": {
+    "name": "Equaliser, bass and volume",
+    "purpose": "Bass, equaliser and volume above normal",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "clearEdit": {
+    "name": "Clean-up when editing",
+    "purpose": "Removes noise and adds an equaliser when a video is made",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "clearPicture": {
+    "name": "Clear picture",
+    "purpose": "Less grain, brighter and sharper video",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "rjiSound": {
+    "name": "RJI changes sound",
+    "purpose": "RJI can change the sound after the person agrees",
+    "category": "core",
+    "place": "RJI AI"
   }
 }

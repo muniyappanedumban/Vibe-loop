@@ -59,7 +59,7 @@ function score(x: Indexed, q: string, qWords: string[]): number {
 
 // Routes App.tsx wraps in needs(flag) that are not in SECTION_SWITCH (vibeloop4, 30 Nov): hidden from search when the flag is off.
 const HUSH_SETTINGS = ['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout'];
-export const NEEDS: Record<string, string> = Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings']));
+export const NEEDS: Record<string, string> = { ...Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings'])), SoundSettings: 'clearSound' };
 const routeOn = (route: string, f?: Record<string, boolean>) => sectionOn(route, f) && !(NEEDS[route] && f?.[NEEDS[route]] === false);
 
 /** Whether an entry may be listed at all for this person: its screen and its own switch are on, and the admin has not hidden the section it opens. */

@@ -82,7 +82,8 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
     if end > start: cmd += ["-t", f"{end - start:.3f}"]
     cmd += ["-i", src]
     v = f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic,setpts=PTS/{speed:g}" if speed != 1 else f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic"
-    v = rotate_filter(e) + v + video_tools_filter(e)      # rotate first, so the height cap applies to the final frame
+    from .clear_sound import picture_filter
+    v = rotate_filter(e) + v + picture_filter(e) + video_tools_filter(e)      # rotate first, so the height cap applies to the final frame
     cmd += ["-vf", v]
     if audio:
         from .media_helpers import audio_filters   # R71 #21: noise clean-up / loudness (keys present only while mediaHelpers is ON)
@@ -323,6 +324,8 @@ def _edit_of(db: Session, p: M.Post) -> dict:
     if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
     from .realtime import feature as _feature
     if _feature(db, db.get(M.User, p.author_id), "videoTools"): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("bright", "contrast", "saturation", "rotate", "quality")}   # R171
+    from . import clear_sound
+    edit |= clear_sound.allowed(db, db.get(M.User, p.author_id), p.edit or {})
     return edit
 
 

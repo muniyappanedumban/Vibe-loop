@@ -128,7 +128,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     from .rji_ai import gate, settings_of
     from .realtime import feature
     g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip)
-    from . import rji_phone
+    from . import clear_sound, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
     lang = pick_lang(db, u, s, text or text_in, asked_lang, heard)
     cid, v = _conv(db, u, conversation_id, lang) if store else (conversation_id or "", {"messages": [], "lang": lang})
@@ -144,6 +144,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     elif (m := REMIND.match(_flat(text))):
         it = add_reminder(db, u, m.group(1), m.group(2)); reply["intent"] = "remind"
         parts.append(f"Reminder set: {it['text']}" + (f" ({it['when']})" if it["when"] else "") + "."); reply["actions"].append({"label": "My reminders", "route": "RjiTasks"})
+    elif (ask := clear_sound.rji_ask(db, u, _flat(text))):
+        reply["intent"] = "sound"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "sound": ask["sound"]})
     elif (nav := take_me(text)):
         reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({k: nav[k] for k in ("label", "route", "params") if k in nav})
     elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.parse(text, rji_phone.config(db))):
