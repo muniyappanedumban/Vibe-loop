@@ -33,6 +33,7 @@
     "plugins": [
       "expo-secure-store",
       "./plugins/withCallBlur",
+      "./plugins/withLastExit",
       ["expo-media-library", { "photosPermission": "LoopVib does not read your photos with this permission.", "savePhotosPermission": "LoopVib saves photos and videos you choose to download (or your own posts, if you turn that on) to your gallery.", "isAccessMediaLocationEnabled": false }],
       ["expo-contacts", { "contactsPermission": "LoopVib reads phone numbers from your contacts only when you tap Pick from contacts, to find friends who chose to be findable. Numbers are not stored." }],
       "expo-share-intent",

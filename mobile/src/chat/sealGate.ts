@@ -10,7 +10,7 @@ import { dropAccount, disk as keys } from './sealed/keep';
 import { sealedSupported } from './sealed/supported';
 import { unsealedSendBlock } from './sealed/policy';
 
-type C = { id: string; group: boolean; e2ee?: boolean } | undefined;
+type C = { id: string; group: boolean; e2ee?: boolean; self?: boolean } | undefined;
 /** The same conditions as `sealed` and `v3` in the chat room. `was` needs the phone's memory: mayGoPlain reads it. Encrypted now counts as true, so a damaged memory never stops an encrypted message. */
 export function chatOf(c: C): Chat {
   if (!c || typeof c.e2ee !== 'boolean') return { sealed: undefined, group: undefined, was: undefined };
@@ -59,7 +59,8 @@ export function outKind(b: { kind?: string; viewOnce?: boolean; poll?: unknown; 
 export const asker = { ask: (words: string, title = 'Not encrypted', yes = 'Send'): Promise<boolean> => confirm({ title, message: words, ok: yes }) };
 /** Returns when it may go as it is; otherwise throws words for the person, and nothing was sent. `told`: they already said yes to this very message. */
 export async function mayGoPlain(c: C, kind: Out, told = false): Promise<void> {
-  const no = unsealedSendBlock((useConfig.getState().cfg.features as any).sealed === true, kind); if (no) throw new Error(no);   // Sealed on: refused, never asked (the released app's rule)
+  // "Message yourself" has nobody to encrypt to, so with Sealed on nothing could ever be written there. The line above the box says it isn't encrypted.
+  const no = c?.self === true ? null : unsealedSendBlock((useConfig.getState().cfg.features as any).sealed === true, kind); if (no) throw new Error(no);   // Sealed on: refused, never asked (the released app's rule)
   const mine = scope(), me = useSession.getState().activeId, chat = chatOf(c), open = chat.sealed === false;
   if (c?.id && open) chat.was = await before(me, c.id);
   const w = wayOut(kind, chat, 'ready', told); if (w.how === 'plain') return;
