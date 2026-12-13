@@ -19,7 +19,7 @@ export default function PaidAiCard() {
   return <Card title="Paid AI services" extra={d ? <Pill tone={d.on ? 'coral' : 'mint'}>{d.on ? 'allowed: may cost money' : 'locked: zero cost'}</Pill> : undefined}>
     {d ? <>
       <p>{d.on ? 'Paid AI services may be called. Each use can cost money.' : 'No paid AI service is called anywhere. RAJI uses only the free model on our own server, and its address must be a local or private one.'}</p>
-      {d.by ? <p>Last changed by {d.by}{d.at ? ' on ' + new Date(d.at).toLocaleString('en-IN') : ''}: {d.reason}</p> : null}
+      {d.by ? <p>Last changed by {d.by}{d.at ? ' on ' + new Date(d.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : ''}: {d.reason}</p> : null}
       <p>Services this lock covers: {d.hosts.join(', ')}</p>
       <label>Reason (10 letters or more) <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
       <div className="row" style={{ gap: 12 }}>
