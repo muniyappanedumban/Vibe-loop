@@ -1,6 +1,6 @@
 """Community Spark (features.communitySpark OFF): a question a day or week in a local group; others' answers only after one's own."""
 import pytest
-from app import community_spark as S, erase_extra as E, export_kv as X, models as M
+from app import community_spark as S, erase_extra as E, export_kv as X
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.town_kit import people, heads, hood, block, OWNER, MEM, MEM2, OUT
