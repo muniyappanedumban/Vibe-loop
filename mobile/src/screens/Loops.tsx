@@ -308,7 +308,7 @@ export function Archive({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Loops.flop_files", "Flop Files")} sub={$t("app.screens.Loops.every_experiment_that_didn_t_land_and_wh", "Every experiment that didn't land — and why")} />
-      <LinearGradient colors={[skyTint('#FFF0E3'), skyTint('#FFE6F2')]} style={s.tip}><Icon name="bulb" color={C.tangerine} /><Text style={{ flex: 1, fontWeight: '600', color: C.ink }}>{$t("app.screens.Loops.failed_experiments_stay_here_permanently", "Failed experiments stay here permanently. Learnings survive even if you delete the media.")}</Text></LinearGradient>
+      <LinearGradient colors={[skyTint('#FFF0E3'), skyTint('#FFE6F2')]} style={s.tip}><Icon name="bulb" color={skylineOn() ? C.ink : C.tangerine} /><Text style={{ flex: 1, fontWeight: '600', color: C.ink }}>{$t("app.screens.Loops.failed_experiments_stay_here_permanently", "Failed experiments stay here permanently. Learnings survive even if you delete the media.")}</Text></LinearGradient>
       {arch.map(l => flipOn && !lesson[l.id] ? (
         <Mo key={l.id} motionKey="glow.r72_loops_lifereel_lesson_card_flip" trigger={flips[l.id] ?? 0}><Card style={{ marginBottom: 12 }} onPress={() => flip(l.id)}>
           <View style={{ flexDirection: 'row', gap: 12 }}><Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />

@@ -54,6 +54,7 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
   if ('money' in CC) CC.money = h.accent;
   if ('moneySoft' in CC) CC.moneySoft = h.surface2;
   if ('sunSoft' in CC) CC.sunSoft = h.surface2;
+  if ('tealSoft' in CC) CC.tealSoft = h.surface2;      // value boxes (Mood settings) looked dark green in dark
   // vl9 device check 13 Dec: the Hush pill, + button, sent bubbles and mic were the sea-teal AQUA pair, and CC.aqua/sun teal.
   if ('aqua' in CC) CC.aqua = h.accent;
   if ('aquaSoft' in CC) CC.aquaSoft = h.surface2;
