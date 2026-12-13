@@ -14,7 +14,7 @@ ON CONFLICT (ns, key) DO UPDATE SET value = excluded.value;
 SQL
 }
 trap 'rc=$?; [[ $DRILL_OK == 1 ]] || note_drill false "exit $rc"' EXIT
-: "${ADMIN_URL:?set ADMIN_URL (a role that may CREATE DATABASE)}"
+[[ -n "${ADMIN_URL:-}" ]] || { echo "set ADMIN_URL (a role that may CREATE DATABASE)" >&2; exit 5; }   # not ${…:?}: with an EXIT trap, macOS bash 3.2 then ends with 0, as if the drill had passed
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 DUMP="${1:-$(ls -1t "$BACKUP_DIR"/vibeloop-*.dump | head -1)}"
 [[ -f "$DUMP" ]] || { echo "no dump found"; exit 2; }
