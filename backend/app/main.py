@@ -83,6 +83,7 @@ def start_loops(stop):
     from .ads_delivery import flush_loop as _addeliv; jobs.start("addeliv", _addeliv, stop, leader=False, everywhere=True)
     from .house_ads import flush_loop as _houseads; jobs.start("houseads", _houseads, stop, leader=False, everywhere=True)   # scale: house-ad impressions, each process its own counts
     from .feed_scale import pool_loop as _fypool; jobs.start("feedpool", _fypool, stop)   # scale: For You candidate pool (features.feedPrecompute; idle while OFF)   # each process writes its own counts, so the API processes too
+    from .rji_zero import loop as raji_links_loop; jobs.start("rajilinks", raji_links_loop, stop)   # RAJI product cards: store links asked a few times a day (only while the admin's linkCheck is on)
     from .call_plans import loop as callplan_loop; jobs.start("callplans", callplan_loop, stop)   # planned calls: reminders at their time (nothing is sent while callSchedule is OFF)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
