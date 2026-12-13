@@ -10,6 +10,7 @@ import { say, useSiteLook, withText } from '../lib/siteLook';
 const GROUPS: { title: string; slugs: string[] }[] = [
   { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'festcraft', 'echo', 'feed-dial'] },
   { title: 'Talk and gather', slugs: ['hush', 'moods', 'hoods', 'vault'] },
+  { title: 'Your everyday', slugs: ['raji', 'my-day', 'travel'] },
   { title: 'You in control', slugs: ['personas', 'wellbeing'] },
 ];
 
@@ -56,6 +57,7 @@ export function FeatureDetail() {
           <span className="eyebrow"><Icon name={f.icon} size={16} /> {f.name}</span>
           <h1>{f.tagline}</h1>
           <p className="lead"><Linked text={f.summary} skip={`/features/${f.slug}`} /></p>
+          {f.soon ? <p className="fine"><Icon name="info" size={15} /> {f.name} is being switched on step by step. If you don't see it in the app yet, it has not reached you.</p> : null}
           <p className="muted" style={{ marginTop: 'var(--s-4)' }}><strong>Who it's for:</strong> {f.whoFor}</p>
           <div className="btn-row">
             <CtaLink to="/signup" id={`feature_${f.slug}_get_started`} variant="prism">Join the loop</CtaLink>

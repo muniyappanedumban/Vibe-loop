@@ -263,5 +263,16 @@
  "Wellbeing",
  "WishShelf",
  "WorkoutPair",
-"InviteLink"
+"InviteLink",
+"MyDay",
+"MyDayMove",
+"MyDayActivities",
+"MyDayWorkouts",
+"MyDayYoga",
+"MyDayActivity",
+"MyDayFood",
+"MyDayPlanner",
+"MyDayHabits",
+"MyDayVibe",
+"MyDayReminders"
 ]

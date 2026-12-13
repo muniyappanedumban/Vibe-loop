@@ -39,7 +39,7 @@ function Spotlight({ f, flip, tint, eyebrow, title, lead, points, cta, files }: 
 
 export default function Home() {
   const look = useSiteLook();      // B30: staff's words (admin Websites → landing text), else the text as built
-  const glow = featureBySlug('glow')!, hush = featureBySlug('hush')!, loops = featureBySlug('loops')!, hoods = featureBySlug('hoods')!;
+  const glow = featureBySlug('glow')!, hush = featureBySlug('hush')!, loops = featureBySlug('loops')!, hoods = featureBySlug('hoods')!, raji = featureBySlug('raji')!, myDay = featureBySlug('my-day')!;
   return (
     <>
       {/* C. Hero */}
@@ -62,7 +62,7 @@ export default function Home() {
           <div>
             <div className="phones">
               <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in LoopVib, Dark look: who can message you, last seen and read receipts" />
-              <AppPhone file="make" look="light" alt="The Make screen in LoopVib, Light look: a post, a Thought or a story" eager />
+              <AppPhone file="make" look="light" alt="The New post screen in LoopVib, Light look: a post, a Thought or a story" eager />
               <AppPhone file="search" look="glass" alt="Search in LoopVib, Glass look: people, posts, local groups and messages" />
             </div>
             <p className="phones-caption">Real screens, in the Dark, Light and Glass looks.</p>
@@ -99,7 +99,7 @@ export default function Home() {
       </On>
 
       {/* F–I. Spotlights */}
-      <Spotlight f={glow} files={[['make', 'light', 'The Make screen in LoopVib, Light look'], ['saved', 'dark', 'Saved stacks in LoopVib, Dark look']]} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
+      <Spotlight f={glow} files={[['make', 'light', 'The New post screen in LoopVib, Light look'], ['saved', 'dark', 'Saved stacks in LoopVib, Dark look']]} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
         lead={say(look, "home.glowLead", "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then open Find to discover creators, tags and local groups you'd never have stumbled on.")}
         points={['Posts: photos, short videos, thoughts and polls', 'Find: a discovery grid with search and #tags', 'Private profiles with follow requests', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
 
@@ -114,6 +114,14 @@ export default function Home() {
       <Spotlight f={hoods} flip tint="rgb(255 194 61 / 0.25)" eyebrow="Local groups" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
         lead={say(look, "home.hoodsLead", "Start a local group for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.")}
         points={['Open or secret local groups, with invite codes', 'Topic rooms and a notice board', 'Owner and moderator roles', 'Approve new members if you want to']} cta={{ to: '/features/hoods', label: 'Explore local groups' }} />
+
+      <Spotlight f={raji} files={[['raji', 'light', 'RAJI in LoopVib, Light look'], ['raji-settings', 'dark', 'RAJI settings in LoopVib, Dark look']]} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
+        lead={say(look, "home.rajiLead", "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is being switched on step by step.")}
+        points={['Asks before it sends, posts or pays, unless you made a rule', 'Indian languages, and mixed ones like Hinglish', 'See and delete everything it remembers', 'Switch it on or off for yourself at any time']} cta={{ to: '/features/raji', label: 'Meet RAJI' }} />
+
+      <Spotlight f={myDay} files={[['my-day', 'glass', 'My Day in LoopVib, Glass look'], ['my-day-habits', 'light', 'Habit check in My Day, Light look']]} flip tint="rgb(34 185 140 / 0.25)" eyebrow="My Day" title={say(look, "home.myDayTitle", "Move, eat, rest. One calm page.")}
+        lead={say(look, "home.myDayLead", "Walks, food, water, habits and reminders together. It is being switched on step by step.")}
+        points={['Your health notes stay on your phone', 'Your place is read only between Start and Stop', 'No ads on any My Day page', 'Delete all of it in one tap']} cta={{ to: '/features/my-day', label: 'See My Day' }} />
 
       {/* J–L. Creators, business, advertisers */}
       <section className="section" aria-labelledby="who-title">

@@ -35,7 +35,7 @@ class Banner(BaseModel):
     _l = field_validator("link")(classmethod(lambda cls, v: _link(v) if v.strip() else ""))
 # B30 (hardcoded audit, 7 Dec): the landing website's own words. Empty = the text as built (landing/src). Plain text only.
 COPY_KEYS = ("home.heroTitle", "home.heroLead", "home.ecoTitle", "home.tourTitle", "home.glowTitle", "home.glowLead", "home.hushTitle", "home.hushLead",
-             "home.loopsTitle", "home.loopsLead", "home.hoodsTitle", "home.hoodsLead", "home.whoTitle", "home.safetyTitle", "home.howTitle", "home.valuesTitle",
+             "home.loopsTitle", "home.loopsLead", "home.hoodsTitle", "home.hoodsLead", "home.rajiTitle", "home.rajiLead", "home.myDayTitle", "home.myDayLead", "home.whoTitle", "home.safetyTitle", "home.howTitle", "home.valuesTitle",
              "home.langTitle", "home.langLead", "features.title", "features.lead", "company.privacyTitle", "company.aboutTitle", "company.helpTitle")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 def _plain(v: str, n: int) -> str:

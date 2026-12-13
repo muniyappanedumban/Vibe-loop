@@ -163,8 +163,8 @@ export function Advertisers() {
           </div>
           <div className="grid grid--2" style={{ marginTop: 'var(--s-6)' }}>
             {[
-              ['adforge-create', 'Create: ad campaign, post to Glow, app installs or a lead form'],
-              ['adforge-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices'],
+              ['ads-web-create', 'Create: ad campaign, post to Glow, app installs or a lead form'],
+              ['ads-web-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices'],
             ].map(([f, cap]) => (
               <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
                 <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Ads Manager on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
@@ -195,7 +195,7 @@ export function Advertisers() {
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
             <li><h3>Set up your business</h3><p>Create a business account in Ads Manager and start verification — you can draft campaigns while it's reviewed.</p></li>
-            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and LoopVib has opened payments. Billbook keeps your spend limit and invoices.</p></li>
+            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and LoopVib has opened payments. Billing keeps your spend limit and invoices.</p></li>
             <li><h3>Build a campaign</h3><p>Pick a post to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>

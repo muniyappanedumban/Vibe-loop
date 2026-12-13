@@ -7,7 +7,7 @@ const TERMS: [string, string][] = [
   ['NXA Ride Partner', '/products/nxa-ride-partner'], ['NXA Ride', '/products/nxa-ride'], ['Wellbeing', '/features/wellbeing'],
   ['Festcraft', '/features/festcraft'], ['Cinema Looks', '/features/vibe-studio'], ['Glassview', '/safety'], ['Glow', '/features/glow'], ['Hush', '/features/hush'],
   ['Stories', '/features/blinks'], ['stories', '/features/blinks'], ['Videos', '/features/loops'],
-  ['Local groups', '/features/hoods'], ['local groups', '/features/hoods'], ['Moods', '/features/moods'], ['Vault', '/features/vault'], ['Voice replies', '/features/echo'], ['voice replies', '/features/echo'],
+  ['RAJI', '/features/raji'], ['My Day', '/features/my-day'], ['Local groups', '/features/hoods'], ['local groups', '/features/hoods'], ['Moods', '/features/moods'], ['Vault', '/features/vault'], ['Voice replies', '/features/echo'], ['voice replies', '/features/echo'],
   ['Facets', '/features/personas'],
 ];
 const RE = new RegExp(`\\b(${TERMS.map(t => t[0].replace(/ /g, '\\s')).join('|')})\\b`, 'g');

@@ -12,7 +12,7 @@ const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 
 
 const SAFETY_GROUPS = [
   { icon: 'lock', title: 'Privacy controls', items: ['Private profile with follow requests', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for stories', 'For adults only: you must be 18 or older to create an account'] },
-  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, people and messages, with a Child safety option in Voiceup', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
+  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your feed and search results', 'Report posts, people and messages, with a Child safety option in Voiceup', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
   { icon: 'wellbeing', title: 'Wellbeing', items: ['See your daily time in the app', 'Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and a once-a-day digest'] },
   { icon: 'shield', title: 'Account security', items: ['Sign in with a one-time code to your phone or email — no password needed', 'Sign in on a new device with a rotating device code, or approve it from a device you trust', 'Two-step sign-in', 'Devices: see and sign out where you\'re signed in', 'Footprint: your account activity log', 'Standing: see if anything is affecting your account', 'New-device alerts'] },
   { icon: 'download', title: 'Your data', items: ['Glassview privacy dashboard showing what we hold about you', 'Download a copy of your data as a file (media files aren\'t included yet)', 'Delete your account, with a grace period to change your mind', 'Your consent records, kept and viewable'] },
@@ -199,7 +199,7 @@ export function Help() {
               ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and follow requests.'],
               ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush. Other members can’t see it.'],
               ['/features/echo', 'echo', 'Voice replies', 'React to a post with a 10-second voice clip.'],
-              ['/features/feed-dial', 'dial', 'Feed settings', 'Turn parts of your Glow Stream up or down.'],
+              ['/features/feed-dial', 'dial', 'Feed settings', 'Turn parts of your Glow feed up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
               ['/features/travel', 'pin', 'Travel guide', 'Area guides, real places, official links and day plans.'],

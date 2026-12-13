@@ -11,8 +11,8 @@ type Look = { banner: { text: string; link: string; until: number | null }; head
 const PATH = '/admin/site-look';
 /** B30: the landing website's own words (backend site_look.COPY_KEYS). Empty = the text the website was built with. */
 const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['home.heroLead', 'Home: first paragraph'], ['home.ecoTitle', 'Home: "inside" title'], ['home.tourTitle', 'Home: screens title'],
-  ['home.glowTitle', 'Home: Glow title'], ['home.glowLead', 'Home: Glow text'], ['home.hushTitle', 'Home: Hush title'], ['home.hushLead', 'Home: Hush text'], ['home.loopsTitle', 'Home: Loops title'],
-  ['home.loopsLead', 'Home: Loops text'], ['home.hoodsTitle', 'Home: Hoods title'], ['home.hoodsLead', 'Home: Hoods text'], ['home.whoTitle', 'Home: makers and business title'],
+  ['home.glowTitle', 'Home: Glow title'], ['home.glowLead', 'Home: Glow text'], ['home.hushTitle', 'Home: Hush title'], ['home.hushLead', 'Home: Hush text'], ['home.loopsTitle', 'Home: Videos title'],
+  ['home.loopsLead', 'Home: Videos text'], ['home.hoodsTitle', 'Home: Local groups title'], ['home.hoodsLead', 'Home: Local groups text'], ['home.rajiTitle', 'Home: RAJI title'], ['home.rajiLead', 'Home: RAJI text'], ['home.myDayTitle', 'Home: My Day title'], ['home.myDayLead', 'Home: My Day text'], ['home.whoTitle', 'Home: makers and business title'],
   ['home.safetyTitle', 'Home: safety title'], ['home.howTitle', 'Home: how it works title'], ['home.valuesTitle', 'Home: promises title'], ['home.langTitle', 'Home: language title'],
   ['home.langLead', 'Home: language text'], ['features.title', 'Features page: title'], ['features.lead', 'Features page: text'], ['company.privacyTitle', 'Safety page: title'],
   ['company.aboutTitle', 'About page: title'], ['company.helpTitle', 'Help page: title']];

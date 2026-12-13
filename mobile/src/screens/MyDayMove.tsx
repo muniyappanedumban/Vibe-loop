@@ -77,7 +77,7 @@ function Own({ act, busy }: { act: Act; busy: boolean }) {
   return <>
     <Card style={gap}><Text style={T.h3}>{$t(K + 'what_did', 'What did you do?')}</Text>
       <View style={wrap}>{picks.map(x => <Chip key={x} label={x} active={name === x} onPress={() => setName(x)} />)}</View>
-      <Field label={$t(K + 'own_name', 'Or type your own')} value={name} onChangeText={setName} maxLength={40} />
+      <View style={{ height: S.sm }} /><Field label={$t(K + 'own_name', 'Or type your own')} value={name} onChangeText={setName} maxLength={40} />
       <Field label={$t(K + 'how_long', 'Minutes')} value={min} onChangeText={setMin} keyboardType="number-pad" maxLength={3} />
       <Btn style={{ marginTop: S.md }} icon="plus" title={$t(K + 'add', 'Add')} disabled={busy || !name.trim() || n === null} onPress={add} /></Card>
     <DoneToday list={list} act={act} today={today} /></>;

@@ -148,7 +148,7 @@ function Header({ look }: { look: SiteLook | null }) {
 }
 
 const FOOT = [
-  { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Videos'], ['/features/hoods', 'Local groups'], ['/features/blinks', 'Stories']] },
+  { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Videos'], ['/features/hoods', 'Local groups'], ['/features/blinks', 'Stories'], ['/features/raji', 'RAJI'], ['/features/my-day', 'My Day']] },
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
   { h: 'Our other apps', links: [['/products/nxa-ride', 'NXA Ride'], ['/products/nxa-ride-partner', 'NXA Ride Partner'], ['/products', 'All our apps']] },
   { h: 'Company', links: [['/about', 'About LoopVib'], ['/help', 'Help'], ['/contact', 'Contact']] },
