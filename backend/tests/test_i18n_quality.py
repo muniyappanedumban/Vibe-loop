@@ -35,6 +35,7 @@ def test_tab_labels_fit():
 
 def test_app_config_serves_each_pack(client, admin):
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     for code, s in packs():
         cfg = client.get(f"/app-config?lang={code}").json()["languages"]
         served = cfg["strings"]; k = next(iter(s))

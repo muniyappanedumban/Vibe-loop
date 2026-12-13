@@ -14,7 +14,7 @@ import { At, INDIA, LAYER_NAMES, MapInfo, TILE, pan, pinsIn, tileUrl, tilesFor, 
 import { word } from './Travel';
 
 const H = 420;
-export function CityMap({ route }: any) {
+export function CityMap({ route, navigation }: any) {
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const canSave = useTravelOn('travelList', side);
   const [info, setInfo] = useState<MapInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [w, setW] = useState(0);
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
@@ -70,6 +70,7 @@ export function CityMap({ route }: any) {
           <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
           {info.googleLink ? <Btn small kind="ink" icon="compass" title={$t("app.screens.CityMap.google", "Open in Google Maps")} onPress={() => openLinkSafely(mapLink(sel.lat, sel.lng))} /> : null}
+          {info.sendPlace ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
           {canSave ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View></Card> : null}
       {info.cities.length ? <View style={{ marginTop: S.md }}><Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.CityMap.cities", "Cities")}</Text>

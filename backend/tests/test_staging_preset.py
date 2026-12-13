@@ -22,3 +22,32 @@ def test_money_cash_and_protected_stay_off(client):
         assert k in SP.ALWAYS or (META.get(k) or ("", "", "normal"))[2] not in SP.SKIP_KINDS, k
         assert not SP.SKIP_NAME.search(k), k
     assert {"rewardCash", "demoMode"} <= set(kept)
+
+
+def test_english_only_and_the_old_preset_is_put_right_once(client, monkeypatch):
+    """Owner, 13 Dec: other languages stay OFF until an admin turns them on; what an earlier preset turned on goes back OFF, once."""
+    from sqlalchemy import delete
+    from app import models as M
+    from app.db import SessionLocal
+    from app.routes_config import bump
+    monkeypatch.setenv("ENV", "staging"); lang = ("languagePacks", "langDrafts", "pushInLanguage")
+
+    def features():
+        with SessionLocal() as db: return (db.get(M.KV, ("config", "base")).value or {}).get("features") or {}
+
+    def put(db, value):
+        db.merge(M.KV(ns="config", key="base", value=value)); bump(db); db.commit()
+    with SessionLocal() as db:
+        on, kept = SP.plan(db); assert not set(lang) & set(on) and all(kept[k] == "English only" for k in lang)
+        row = db.get(M.KV, ("config", "base")); first = dict(row.value) if row else None
+        put(db, {**(first or {}), "features": {**((first or {}).get("features") or {}), **{k: True for k in lang}}})
+    try:
+        assert SP.main(["--apply"]) == 0 and all(features()[k] is False for k in lang)
+        with SessionLocal() as db:      # an admin turns one on afterwards: the next preset leaves it
+            v = dict(db.get(M.KV, ("config", "base")).value); put(db, {**v, "features": {**v["features"], "languagePacks": True}})
+        assert SP.main(["--apply"]) == 0 and features()["languagePacks"] is True and features()["langDrafts"] is False
+    finally:
+        with SessionLocal() as db:
+            db.execute(delete(M.KV).where(M.KV.ns == SP.NS))
+            if first is None: db.execute(delete(M.KV).where(M.KV.ns == "config", M.KV.key == "base")); bump(db); db.commit()
+            else: put(db, first)

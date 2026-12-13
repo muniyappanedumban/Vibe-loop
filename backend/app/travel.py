@@ -25,7 +25,7 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
          "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)", "travelGoogleMap": "Google Maps inside the app (needs the owner's key; Google bills past its free allowance)"}
 MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap")
-NOT_BUILT = {"travelSendPlace", "travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
+NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
 ALONE = {"view360"}   # works without Places and travel, and for every age: it only turns a picture

@@ -164,7 +164,7 @@ function Footer({ look }: { look: SiteLook | null }) {
             <Brand compact />
             <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in Hoods.</p>
           </div>
-          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => ({ ...col, links: col.links.filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
+          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
               <h2>{col.h}</h2>
               <ul>{col.links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul>

@@ -28,6 +28,9 @@ test('every wired key is in the catalogue and has a drawing', () => {
   const onetap = at('../src/screens/OneTap.tsx'); assert.match(onetap, /<MomentArt motionKey=\{stateMotion\(o\.app, o\.state\)\} trigger=\{o\.state\} \/>/);
   for (const m of onetap.matchAll(/'(both\.moment_onetap_(?:40|42|43|44|48|50|51|61))'/g)) wired.add(m[1]);
   for (const m of at('../src/screens/WorthIt.tsx').matchAll(/<MomentArt motionKey="(both\.moment_[a-z]+_\d\d)"/g)) wired.add(m[1]);
-  assert.equal(wired.size, 10);
+  for (const f of ['../src/screens/OneTap.tsx', '../src/components/HomeDistrict.tsx', '../src/components/Sponsored.tsx']) for (const m of at(f).matchAll(/<MomentArt motionKey="(both\.moment_[a-z]+_\d\d)"/g)) wired.add(m[1]);
+  for (const m of at('../src/screens/Nearby.tsx').matchAll(/['"](both\.moment_[a-z]+_\d\d)['"]/g)) wired.add(m[1]);
+  assert.equal(wired.size, 23);
+  const none = at('../src/lib/motionNoScreen.ts'); for (const k of wired) assert.ok(!none.includes(`'${k}'`), `${k} has a screen now`);
   for (const k of wired) { assert.ok(KEYS.has(k), k); assert.ok(sceneOf(k), k); }
 });

@@ -8,6 +8,9 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip } from './UI';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { useConsents, DOCS } from '../lib/consents';
+import { mayAskPlace } from '../lib/locationConsent';
+import { useRoute } from '../lib/guard';
 import { locationNotice, NOTICE_VERSION, notNowKey, sendPoint, shouldAsk, type Choice, type ConsentState } from '../lib/locationConsent';
 
 /** Only for this account, and only what the phone already allows. */
@@ -22,16 +25,20 @@ export function LocationConsentHost() {
   const on = useConfig(x => (x.cfg.features as any).location_consent === true);
   const precise = useConfig(x => (x.cfg.features as any).location_precise === true);
   const account = useSession(s => s.activeId); const seen = useRef<string | null>(null); const [ask, setAsk] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  /* APK215 fault 7: never on top of the Terms page. Wait until the papers are loaded and none that must be accepted is open;
+     a server that never answers about the papers (old one) stops the wait after 4 seconds. */
+  const [waited, setWaited] = useState(false); useEffect(() => { setWaited(false); const t = setTimeout(() => setWaited(true), 4000); return () => clearTimeout(t); }, [account]);
+  const ready = useConsents(x => mayAskPlace(x.c, d => DOCS[d as keyof typeof DOCS]?.required === true, waited)); const papers = useRoute(x => x.overlay === 'consent');
   useEffect(() => {
     setAsk(null); setErr(null);   // a question for one account is never answered by another
-    if (!on || !account || !online()) return; const trigger: 'login' | 'switch' = seen.current ? 'switch' : 'login'; seen.current = account; let live = true;
+    if (!on || !account || !ready || !online()) return; const trigger: 'login' | 'switch' = seen.current ? 'switch' : 'login'; seen.current = account; let live = true;
     (async () => {
       const s = await call<ConsentState>('GET', '/me/location-consent').catch(() => null); if (!live || useSession.getState().activeId !== account) return;
       const notNow = Number(await AsyncStorage.getItem(notNowKey(account)).catch(() => null)) || null; if (!live) return;
       if (shouldAsk(on, s, notNow)) setAsk(account); else if (s) send(account, s.choice, trigger).catch(() => {});
     })();
     return () => { live = false; };
-  }, [on, account]);
+  }, [on, account, ready]);
   /** Closes only when the answer is saved: a lost "don't use" must never look done. */
   const decide = async (choice: Choice | 'later') => {
     const who = ask; const mine = () => useSession.getState().activeId === who; if (!who || busy || !mine()) return; setBusy(true); setErr(null);
@@ -42,7 +49,7 @@ export function LocationConsentHost() {
     setBusy(false); setAsk(a => (a === who ? null : a));
     if ((choice === 'approx' || choice === 'precise') && mine()) { const r = await require('expo-location').requestForegroundPermissionsAsync().catch(() => null); if (r?.granted) send(who, choice, 'login').catch(() => {}); }
   };
-  if (!ask) return null;
+  if (!ask || papers) return null;
   return <MoModal transparent animationType="fade" visible onRequestClose={() => decide('later')}>
     <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.45)', justifyContent: 'flex-end' }}>
       <View style={{ backgroundColor: C.surface, padding: S.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} accessibilityViewIsModal>

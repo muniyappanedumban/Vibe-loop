@@ -951,6 +951,13 @@
   "place": "Glow",
   "status": "development"
  },
+ "campaignMirror": {
+  "name": "Campaign Mirror",
+  "purpose": "A campaign placed on the web also shows on the public website",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
  "adsMoreBids": {
   "name": "More ways to pay for ads",
   "purpose": "Advertisers can pay per action, per engagement, a flat price per day or for the whole run",

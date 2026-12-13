@@ -37,6 +37,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'well', t: 'Wellbeing', d: 'Daily limit, break reminders, bedtime', route: 'Wellbeing', words: 'screen time sleep' },
   { id: 'feed', t: 'Stream preferences', d: 'Interests, hidden posts, search history', route: 'FeedPrefs', words: 'not interested topics' },
   { id: 'ads', t: 'Ad preferences', d: 'Personalised ads, hide & report', route: 'AdPreferences' },
+  { id: 'adsmanager', t: 'Ads Manager', d: 'Promote your business, campaigns and leads', route: 'Business', words: 'advertise advertising promote business campaign advertiser ads vigyapan vilambaram' },
   { id: 'outbox', t: 'Outbox', d: 'Offline posts, messages & uploads', route: 'Outbox', words: 'pause upload retry' },
   { id: 'accounts', t: 'Five Faces', d: 'Switch between up to 5 @IDs', route: 'Accounts', words: 'switch account' },
   { id: 'hush', t: 'Hush settings', d: 'Everything for private chats', route: 'HushSettings' },

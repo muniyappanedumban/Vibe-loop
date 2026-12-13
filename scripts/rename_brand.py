@@ -20,6 +20,7 @@ SKIP_FILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "test_brand_na
 KEEP = [r"X-VibeLoop-[A-Za-z]+",                 # webhook header names partners already read
         r"VibeLoop-Webhooks/\d+", r"VibeLoopLinkPreview/[\d.]+",   # our User-Agent strings (other sites' allow-lists)
         r"-//VibeLoop//[A-Za-z]+//EN",           # calendar file product id
+        r"[\w.]+@VibeLoop\.app",                # an address is not the name: the old domain still receives mail
         r"offByVibeLoop",                        # API field name
         r"VibeLoop_Complete_Requirements_Document",
         r"VIBELOOP-DOCUMENTATION", r"VIBELOOP_[A-Z0-9_]+", r"[A-Z0-9]+_VIBELOOP\b"]   # folder and environment names

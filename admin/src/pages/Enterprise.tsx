@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { ask, sure } from '../Ask';
-import { TYPES, LIMIT_NAMES, featureName, limitsPatch, reasonOk, rupees, stateActions, statusWords, type EntCompany, type EntRequest, type EntTemplate } from '../enterpriseDesk';
+import { keptName, TYPES, LIMIT_NAMES, featureName, limitsPatch, reasonOk, rupees, stateActions, statusWords, type EntCompany, type EntRequest, type EntTemplate } from '../enterpriseDesk';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const failed = (e: unknown) => (e instanceof Error ? e.message : 'the server refused');
@@ -28,7 +28,7 @@ function Requests({ say }: { say: Say }) {
     {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">No requests here.</p> :
       <table><thead><tr><th>Company</th><th>Type</th><th>Brands</th><th>Branches</th><th>What they need</th><th>Asked</th><th>Status</th><th /></tr></thead><tbody>
         {q.data.items.map(r => <tr key={r.id}>
-          <td><b>{r.companyName}</b><small>{r.handle ? `@${r.handle} · ` : ''}{r.email}{r.gstin ? ` · GSTIN ${r.gstin}` : ''}</small></td>
+          <td><b>{r.companyName}</b>{keptName(r) ? <small>Existing business: {keptName(r)}. The panel keeps this name.</small> : null}<small>{r.handle ? `@${r.handle.replace(/^@/, '')} · ` : ''}{r.email}{r.gstin ? ` · GSTIN ${r.gstin}` : ''}</small></td>
           <td>{r.type}</td><td>{r.brands}</td><td>{r.branches}</td><td style={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{r.need}{r.note ? <small>Staff note: {r.note}</small> : null}</td><td>{when(r.at)}</td>
           <td><Pill tone={r.status === 'rejected' ? 'red' : r.status === 'approved' ? 'mint' : 'gray'}>{r.status === 'more' ? 'asked for more' : r.status === 'rejected' ? 'not approved' : r.status}</Pill></td>
           <td>{r.status === 'new' || r.status === 'more' ? <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -91,6 +91,9 @@ function Companies({ say }: { say: Say }) {
   </>;
 }
 
+/** The server refuses these two in a template (400): a new company always starts at 0. */
+const SPEND = ['monthlySpend', 'approvalAbove'];
+
 function TemplateEdit({ type, name, t, all, say, done }: { type: string; name: string; t: EntTemplate; all: string[]; say: Say; done: () => void }) {
   const [feats, setFeats] = useState<string[]>(t.features); const [km, setKm] = useState(String(t.radiusM / 1000)); const [typed, setTyped] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -99,7 +102,7 @@ function TemplateEdit({ type, name, t, all, say, done }: { type: string; name: s
     const reason = (await ask(`Reason for changing the ${name} template (kept in the audit log)`) ?? '').trim();
     if (!reasonOk(reason)) { say('Not changed: a reason of at least 3 characters is needed.'); return; }
     setBusy(true);
-    try { await api(`/admin/ent/templates/${type}`, { method: 'PUT', body: { features: feats, radiusM, limits: { ...t.limits, ...(p ?? {}) }, reason } }); say(`${name} template saved. It applies to companies opened from now on.`); done(); }
+    try { await api(`/admin/ent/templates/${type}`, { method: 'PUT', body: { features: feats, radiusM, limits: Object.fromEntries(Object.entries({ ...t.limits, ...(p ?? {}) }).filter(([k]) => !SPEND.includes(k))), reason } }); say(`${name} template saved. It applies to companies opened from now on.`); done(); }
     catch (e) { say(`The ${name} template was not changed: ${failed(e)}`); } finally { setBusy(false); }
   };
   return <div className="reviewbox">
@@ -107,9 +110,26 @@ function TemplateEdit({ type, name, t, all, say, done }: { type: string; name: s
     <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 8 }}>{all.map(k => <label key={k} className="small"><input type="checkbox" checked={feats.includes(k)} onChange={e => setFeats(e.target.checked ? [...feats, k] : feats.filter(x => x !== k))} /> {featureName(k)}</label>)}</div>
     <div className="row" style={{ flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
       <label className="small">Radius (km)<input inputMode="decimal" value={km} style={{ width: 110 }} onChange={e => setKm(e.target.value)} /></label>
-      {LIMIT_NAMES.map(([k, label, money]) => <label key={k} className="small">{label}<small>Now {money ? rupees(t.limits[k]) : t.limits[k]}</small><input inputMode={money ? 'decimal' : 'numeric'} placeholder="New value" value={typed[k] ?? ''} style={{ width: 150 }} onChange={e => setTyped({ ...typed, [k]: e.target.value })} /></label>)}</div>
+      {LIMIT_NAMES.filter(([k]) => !SPEND.includes(k)).map(([k, label, money]) => <label key={k} className="small">{label}<small>Now {money ? rupees(t.limits[k]) : t.limits[k]}</small><input inputMode={money ? 'decimal' : 'numeric'} placeholder="New value" value={typed[k] ?? ''} style={{ width: 150 }} onChange={e => setTyped({ ...typed, [k]: e.target.value })} /></label>)}</div>
+    <p className="muted small">Spending limits are not part of a template. Every new company starts at ₹0 and finance staff set them on the company.</p>
     <div className="row" style={{ gap: 8, marginTop: 10 }}><button className="btn sm" disabled={busy} onClick={save}>Save template</button><button className="btn sm ghost" onClick={done}>Cancel</button></div>
   </div>;
+}
+
+/** Enterprise help pages are ordinary Help Centre articles in the "LoopVib for Enterprise" category: staff edit them and turn each one on or off in Help Centre. */
+function HelpPages({ say }: { say: Say }) {
+  const { Card } = KIT; const [busy, setBusy] = useState(false);
+  const add = async () => {
+    if (!await sure('Add the starter Enterprise help pages? Pages that already exist are left as they are.')) return;
+    setBusy(true);
+    try { const r = await api<{ pages: string[]; shown: boolean }>('/admin/ent/help/starter', { method: 'POST' }); say(`${r.pages.length ? `${r.pages.length} help pages added.` : 'No pages were added: they are all there already.'} ${r.shown ? 'People can read them now.' : 'People cannot read them yet: the "entHelp" switch is off.'}`); }
+    catch (e) { say(`The help pages were not added: ${failed(e)}`); } finally { setBusy(false); }
+  };
+  return <Card title="Help pages">
+    <p className="muted small">Step-by-step pages for companies: asking for a panel, branches, adding many branches from a file, people, limits, and a frozen company. They are shown to people only while the "entHelp" switch is on.</p>
+    <p className="muted small">To change a page or turn one page off, open Help Centre and choose the category "LoopVib for Enterprise". This needs the content permission.</p>
+    <div className="row" style={{ gap: 8, marginTop: 10 }}><button className="btn sm" disabled={busy} onClick={add}>Add starter help pages</button></div>
+  </Card>;
 }
 
 function Templates({ say }: { say: Say }) {
@@ -125,12 +145,12 @@ function Templates({ say }: { say: Say }) {
 }
 
 export function Enterprise() {
-  const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates'>('requests'); const [msg, setMsg] = useState<string | null>(null);
+  const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates' | 'help'>('requests'); const [msg, setMsg] = useState<string | null>(null);
   const probe = useApi<unknown>('/admin/ent/templates');
   if (probe.error) return <Card title="LoopVib for Enterprise"><p className="muted">Enterprise is switched off on the server, or your account may not open it. Turn on the "enterprise" switch in Switch desk to use this page. ({probe.error})</p></Card>;
   return <>
-    <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates'], ['help', 'Help pages']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
     {msg ? <p className="muted" role="status">{msg}</p> : null}
-    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : <Templates say={setMsg} />}
+    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : tab === 'templates' ? <Templates say={setMsg} /> : <HelpPages say={setMsg} />}
   </>;
 }

@@ -512,7 +512,7 @@ export function Home({ navigation }: any) {
         </LinearGradient>
       </Pressable> : null}</>,
   };
-  const rest = <><Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.glow_extras_time_capsules_kudos", "Glowplus · Capsules, Kudos →")}</Text></Pressable>
+  const rest = <><Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.screens.Social.glow_extras_time_capsules_kudos", "Glowplus · time capsules, thanks →")} /></Text></Pressable>
       <OurApps /></>;
   return (
     <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} background={<HomeBg />} glassUnder onRefresh={online() ? () => fetchTab(null) : undefined}>

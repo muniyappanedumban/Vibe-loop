@@ -76,13 +76,15 @@ export async function loadAppliedTheme(): Promise<Theme | null> {
 }
 let reloading = false;
 /** Called when a new /app-config arrives. Returns true if the app is reloading to apply a new theme. */
-export async function syncTheme(t: Theme | undefined) {
+export async function syncTheme(t: Theme | undefined, skyline = false) {
   if (!t?.hash || reloading) return false;
   const cur = await loadAppliedTheme();
   if (cur?.hash === t.hash) return false;
   await AsyncStorage.setItem(KEY, JSON.stringify(t));
   // first run: the screens' styles already exist; put dark mode back on top, or a dark phone gets light pages with dark cards
-  if (!cur) { applyTheme(dressed(t)); require('./appearance').applyAppearance(); return false; }
+  // APK 215 faults 4 and 5: with Skyline on, Boot has already dressed the tokens in Skyline (index.ts). The server's older colours
+  // (grey page, pink and teal) must not be laid on top of it for the first session; they are only saved for a Skyline-off start.
+  if (!cur) { if (!skyline) { applyTheme(dressed(t)); require('./appearance').applyAppearance(); } return false; }
   reloading = true;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
   try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }

@@ -32,6 +32,7 @@ import { same, scope } from '../lib/accountScope';
 import { joinResult } from '../lib/publicGroups';
 import { useMoney } from '../screens/Money2';
 import { Fx, useMotion } from '../lib/motion';
+import { MomentArt } from './MomentArt';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
 export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | HushPlace;
@@ -129,10 +130,11 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
   if (part === 'trigger') return trigger;
   if (part === 'panel') return open ? (
     <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: K.line, backgroundColor: K.bg }}>
+      {open === 'why' ? <View style={{ paddingHorizontal: 12 }}><MomentArt motionKey="both.moment_adsloc_35" size={28} /></View> : null}
       {open === 'why' ? <Text style={[T.small, { color: K.ink, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
         <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.why_this_ad", "Why this ad")}</Text></Pressable>
         <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.hide_this_ad", "Hide this ad")}</Text></Pressable>
-        <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text></Pressable>
+        <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>
         {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
       </>)}
     </View>) : null;
@@ -141,10 +143,11 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
       <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.Sponsored.ad_options", "Ad options")}><Icon name="more" size={20} color={soft} /></Pressable>
       {open ? (
         <View style={[st.menu, dark && { backgroundColor: 'rgba(14,24,56,.92)', borderColor: 'transparent' }]}>
+          {open === 'why' ? <View style={{ paddingHorizontal: 12 }}><MomentArt motionKey="both.moment_adsloc_35" size={28} /></View> : null}
           {open === 'why' ? <Text style={[T.small, { color: fg, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
             <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.why_this_ad", "Why this ad")}</Text></Pressable>
             <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.hide_this_ad", "Hide this ad")}</Text></Pressable>
-            <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text></Pressable>
+            <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>
         {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
           </>)}
         </View>) : null}

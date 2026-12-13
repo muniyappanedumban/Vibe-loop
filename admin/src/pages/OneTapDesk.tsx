@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 
-type AppRow = { app: string; name: string; connected: boolean; counts: Record<string, number> | null; people: number | null };
+type AppRow = { app: string; name: string; connected: boolean; counts: Record<string, number> | null; people: number | null; states?: string[] };
 type Order = { id: string; app: string; state: string; total: number | null; currency: string | null; ref: string | null; at: number; person: string; text?: string | null };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -25,13 +25,19 @@ export function OneTapDesk() {
     try { setOpen(await api<Order>(`/admin/onetap/orders/${encodeURIComponent(o.id)}/details`, { method: 'POST', body: { reason: reason.trim() } })); setMsg(null); }
     catch (e) { setMsg((e as Error).message); }
   };
+  const areas = async (a: AppRow) => {
+    const s = await ask(`${a.name}: states where it is open, as short codes with commas (TN, KL). Leave empty for all of India.`, (a.states ?? []).join(', ')); if (s === null) return;
+    const reason = await ask('Why? (5–300, kept in the audit log)') ?? ''; if (reason.trim().length < 5) return;
+    try { await api(`/admin/onetap/${a.app}/areas`, { method: 'PUT', body: { states: s.split(',').map(x => x.trim()).filter(Boolean), reason: reason.trim() } }); setMsg('Saved.'); load(); }
+    catch (e) { setMsg((e as Error).message); }
+  };
   if (!apps) return <Card title="OneTap"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   return <div className="grid">
     <Card title="OneTap partners" extra={<Pill tone="gray">OFF until switched on</Pill>}>
       <p className="muted small">Orders and rides placed in partner apps from inside LoopVib. LoopVib takes no money here. Switches: features.oneTapOrders, oneTapFood, oneTapRide (adults only).</p>
-      <table className="tbl"><thead><tr><th>App</th><th>Partner</th><th>Orders by state</th><th>People</th></tr></thead><tbody>
+      <table className="tbl"><thead><tr><th>App</th><th>Partner</th><th>Orders by state</th><th>People</th><th>Open in</th></tr></thead><tbody>
         {apps.map(a => <tr key={a.app}><td>{a.name}</td><td><Pill tone={a.connected ? 'mint' : 'gray'}>{a.connected ? 'connected' : 'not connected'}</Pill></td>
-          <td>{a.counts ? Object.entries(a.counts).map(([s, n]) => `${s}: ${n}`).join(' · ') : '—'}</td><td>{a.people ?? '—'}</td></tr>)}
+          <td>{a.counts ? Object.entries(a.counts).map(([s, n]) => `${s}: ${n}`).join(' · ') : '—'}</td><td>{a.people ?? '—'}</td><td>{a.states?.length ? a.states.join(', ') : 'All of India'} <button className="btn sm ghost" onClick={() => areas(a)}>Change…</button></td></tr>)}
       </tbody></table>
     </Card>
     <Card title={`Orders · ${orders.length}`} extra={<select aria-label="App" value={app} onChange={e => setApp(e.target.value)}><option value="">All apps</option>{apps.map(a => <option key={a.app} value={a.app}>{a.name}</option>)}</select>}>

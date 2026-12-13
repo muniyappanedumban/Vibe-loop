@@ -96,6 +96,8 @@ def limit_left(db: Session, adv_id: str, now: int) -> int | None:
 
 def can_spend(db: Session, adv_id: str, amount: int, now: int) -> int:
     """How much of `amount` may be charged now: capped by wallet + credit and the monthly spend limit."""
+    from .enterprise import stopped
+    if stopped(db, adv_id): return 0      # a company staff froze: nothing is charged, so nothing is shown
     left = limit_left(db, adv_id, now)
     return max(0, min(amount, spendable(db, adv_id), amount if left is None else left))
 

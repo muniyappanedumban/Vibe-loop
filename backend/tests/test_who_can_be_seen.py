@@ -12,13 +12,13 @@ def test_the_quick_question_gives_the_same_answer(client, riya):
     with SessionLocal() as db:
         try:
             for k in kinds:
-                x = M.User(id=tag + k, handle=tag + k, name=k, social={"privacy": {"privateAccount": True}} if k.startswith("private") else {"privacy": "odd"} if k == "odd_privacy" else {},
+                x = M.User(id=tag + k, handle=tag + k, name=k, email=f"{tag}{k}@example.com", password_hash="x", social={"privacy": {"privateAccount": True}} if k.startswith("private") else {"privacy": "odd"} if k == "odd_privacy" else {},
                            settings={"deletedAt": "1"} if k == "erased" else {}, suspended=k == "suspended")
                 db.add(x)
             db.flush()
             for k, kind in (("private_followed", "follow"), ("i_blocked", "block")): db.add(M.Edge(user_id=rid, kind=kind, target=tag + k))
             db.add(M.Edge(user_id=tag + "blocked_me", kind="block", target=rid)); db.add(M.KV(ns=LIST, key=tag + "leaving", value={}))
-            for k in kinds: db.add(M.Post(id=tag + k, author_id=tag + k, kind="photo", caption="", at=M.now_ms()))
+            for k in kinds: db.add(M.Post(id=tag + k, author_id=tag + k, kind="photo", text="x", at=M.now_ms()))
             db.flush(); db.execute(update(M.User).where(M.User.id == tag + "null_social").values(social=None) if M.User.__table__.c.social.nullable else select(1))
             for u in (db.get(M.User, rid), db.get(M.User, tag + "private"), db.get(M.User, tag + "blocked_me")):
                 ids = lambda q: set(db.scalars(q))   # noqa: E731

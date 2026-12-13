@@ -1,0 +1,42 @@
+// APK 215 walk (vibeloop1, 13 Dec), faults 4, 7 and 8.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mayAskPlace } from '../src/lib/locationConsent.ts';
+import { skyName } from '../src/lib/lexicon.ts';
+
+const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+const req = (d: string) => d === 'terms' || d === 'privacy';
+
+test('the place question waits for the Terms page', () => {
+  assert.equal(mayAskPlace(null, req), false, 'papers not loaded: wait');
+  assert.equal(mayAskPlace(null, req, true), true, 'an old server never answers: the wait ends');
+  assert.equal(mayAskPlace({ needsConsent: ['terms'] }, req), false);
+  assert.equal(mayAskPlace({ needsConsent: ['terms'] }, req, true), false, 'an open Terms page is never skipped by the wait');
+  assert.equal(mayAskPlace({ needsConsent: ['marketing'] }, req), true, 'an optional paper does not hold it');
+  assert.equal(mayAskPlace({ needsConsent: [] }, req), true);
+  const h = src('components/LocationConsentHost.tsx');
+  assert.match(h, /!ready \|\| !online\(\)/); assert.match(h, /if \(!ask \|\| papers\) return null/);
+});
+
+test('the Glow/Hush switch and the floating Hush button take Skyline colours', () => {
+  const m = src('components/ModuleSwitch.tsx');
+  assert.match(m, /skG \? skG\.c\.gradient : VIVID/); assert.match(m, /skH \? skH\.c\.gradient : AQUA/);
+  assert.match(m, /shadowColor: skH\.c\.accent/);
+  assert.ok(!/noGreen\('#00806F'\)/.test(m));
+});
+
+test('plain words for the feed controls and the Glow extras', () => {
+  assert.equal(skyName('Streamdial'), 'Feed settings'); assert.equal(skyName('Glowplus'), 'More in Glow');
+  assert.ok(!src('components/Signature.tsx').includes('you own your algorithm'));
+  assert.ok(!src('screens/Social.tsx').includes('Capsules, Kudos'));
+});
+
+test('vibeloop7 sweep: Hush pages keep Hush colours, the title comes first, notes are not cut', () => {
+  assert.match(src('theme/skylineHooks.ts'), /useContext\(SkySide\) \?\? asked/);
+  const h = src('chat/screens/HushSettings.tsx');
+  assert.match(h, /<SkySide\.Provider value="hush"><SettingsFinder/); assert.match(h, /<SkySide\.Provider value="hush"><FeedbackPrompt/);
+  const c = src('chat/screens/Chats.tsx');
+  assert.ok(c.indexOf('app.chat.screens.Chats.start_a_hush') < c.indexOf('app.chat.screens.Chats.message_yourself'));
+  assert.match(src('chat/ui.tsx'), /numberOfLines=\{2\}>\{lexText\(sub\)\}/);
+});

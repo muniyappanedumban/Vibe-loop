@@ -240,7 +240,7 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 :root[data-skyline="glass"]{--ok:#8DB8FF;--warn:#f0b35a;--bad:#ff8a80;--bg:#0A0C1E;--surface:rgba(255,255,255,.13);--text:#FFFFFF;--muted:rgba(255,255,255,.80);--line:rgba(255,255,255,.24);--brand:#D6E4FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}
 :root[data-skyline] body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;background:var(--bg)}
 :root[data-skyline] h1,:root[data-skyline] h2,:root[data-skyline] h3{font-family:Manrope,"Plus Jakarta Sans",system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}
-:root[data-skyline="glass"] body{background:radial-gradient(42% 42% at 12% 10%,rgba(59,130,246,.35),transparent 70%),radial-gradient(40% 40% at 92% 38%,rgba(139,92,246,.35),transparent 70%),radial-gradient(46% 46% at 28% 96%,rgba(34,211,238,.35),transparent 70%),#0A0C1E;background-attachment:fixed}
+:root[data-skyline="glass"] body{background:radial-gradient(42% 42% at 12% 10%,rgba(59,130,246,.35),transparent 70%),radial-gradient(40% 40% at 92% 38%,rgba(139,92,246,.35),transparent 70%),radial-gradient(46% 46% at 28% 96%,rgba(59,130,246,.28),transparent 70%),#0A0C1E;background-attachment:fixed}
 :root[data-skyline="glass"] .card{backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 :root[data-skyline] .card{border-radius:var(--radius)}
 :root[data-skyline] .btn--primary{background:var(--sky-grad);color:var(--brand-ink);border-color:transparent}
@@ -259,3 +259,13 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 /* R191 part 5: the 21-step guide over the campaign form */
 .guidebar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:12px 0;padding:12px 14px;border:1px solid var(--line,#d5ddec);border-radius:14px;background:var(--surface,#fff);position:sticky;top:72px;z-index:3}
 .guide-on{outline:2px solid var(--brand);outline-offset:6px;border-radius:10px}
+
+/* 13 Dec Skyline check of every Ads page (vibeloop4) */
+:root[data-skyline] .auth--hush{background:var(--sky-grad)}      /* the Hush page for businesses was still green */
+.preview__frame{color:#15172a}.preview figcaption{text-transform:capitalize}      /* the frame is always white: in dark and glass its words were white on white */
+.list.ai{list-style:none;padding:0}
+button.card{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start}
+.check-line{display:inline-flex;align-items:center;gap:8px}.check-line input{width:20px;min-height:20px;height:20px;flex:none}
+.row>.field{margin-bottom:0}.row:has(>.field){align-items:flex-end;margin-bottom:12px}
+.top .switcher>.btn--link{color:var(--muted)}
+@media (max-width:560px){.btn,.steps button,input:not([type=checkbox]):not([type=radio]),select,.tabs button,.tab{min-height:44px}.btn--icon{min-width:44px}.th-sort{min-height:44px}.check-line{min-height:44px}}

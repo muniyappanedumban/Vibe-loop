@@ -4,15 +4,22 @@ type Features = Record<string, unknown> | null | undefined;
 export const OUTCOME_FLAG = 'adsOutcomeBilling';
 export const outcomeBillingOn = (f: Features) => f?.[OUTCOME_FLAG] === true;
 
-export type BidType = 'cpm' | 'cpc' | 'cpv' | 'cpl' | 'cpi' | 'cpd';
+export type BidType = 'cpm' | 'cpc' | 'cpv' | 'cpl' | 'cpi' | 'cpd' | 'cpa' | 'cpe' | 'day' | 'dur';
 export const BASE_BIDS: BidType[] = ['cpm', 'cpc', 'cpv'];
 export const OUTCOME_BIDS: BidType[] = ['cpl', 'cpi', 'cpd'];
+/** #44 (features.adsMoreBids, OFF): per action, per engagement, a flat day, the whole run. */
+export const MORE_BIDS: BidType[] = ['cpa', 'cpe', 'day', 'dur'];
+export const moreBidsOn = (f: Features) => f?.adsMoreBids === true;
+export const isMoreBid = (t: string) => MORE_BIDS.includes(t as BidType);
+export const MORE_NOTE: Record<string, string> = { cpa: 'You pay once for each conversion your site or app reports and we accept.', cpe: "The most you pay for a person's first tap or view in a day.",
+  day: 'You pay this once for each day the ad is shown.', dur: 'The price for the whole run, taken in equal daily parts on the days the ad is shown.' };
 export const BID_LABEL: Record<BidType, string> = { cpm: 'Per 1,000 views (CPM)', cpc: 'Per click (CPC)', cpv: 'Per video view (CPV)',
-  cpl: 'Per lead (CPL)', cpi: 'Per app install (CPI)', cpd: 'Per download (CPD)' };
+  cpl: 'Per lead (CPL)', cpi: 'Per app install (CPI)', cpd: 'Per download (CPD)',
+  cpa: 'Per action (CPA)', cpe: 'Per engagement (CPE)', day: 'Flat price per day', dur: 'Flat price for the whole run' };
 /** Bid types to offer: outcome types only while the switch is on. A campaign already on an outcome type keeps it listed so it isn't silently changed. */
 export function offeredBids(f: Features, current?: string | null): BidType[] {
-  const out = outcomeBillingOn(f) ? [...BASE_BIDS, ...OUTCOME_BIDS] : [...BASE_BIDS];
-  return current && OUTCOME_BIDS.includes(current as BidType) && !out.includes(current as BidType) ? [...out, current as BidType] : out;
+  const out = [...BASE_BIDS, ...(outcomeBillingOn(f) ? OUTCOME_BIDS : []), ...(moreBidsOn(f) ? MORE_BIDS : [])];
+  return current && (OUTCOME_BIDS.includes(current as BidType) || isMoreBid(current)) && !out.includes(current as BidType) ? [...out, current as BidType] : out;
 }
 /** vibeloop8 4a7f5e0d8: an outcome is billed only at the full bid; if the wallet can't cover it, it isn't billed at all. */
 export const FULL_BID_NOTE = "Each outcome is billed at exactly this amount. If your wallet can't cover it, that outcome isn't billed.";
@@ -26,10 +33,10 @@ export function bidMinimum(type: BidType, ...sources: unknown[]): number | null 
   return null;
 }
 
-export type OutcomeKind = 'lead' | 'install' | 'download';
+export type OutcomeKind = 'lead' | 'install' | 'download' | 'action';
 export type EventStatus = 'billed' | 'disputed' | 'refunded' | 'kept';
 export type BillingEvent = { id: string; kind: OutcomeKind; ref: string; amount: number; status: EventStatus; at: number; dedupKey: string };
-export const KIND_TEXT: Record<OutcomeKind, string> = { lead: 'Lead', install: 'App install', download: 'Download' };
+export const KIND_TEXT: Record<OutcomeKind, string> = { lead: 'Lead', install: 'App install', download: 'Download', action: 'Action' };
 export const STATUS_PILL: Record<EventStatus, [string, 'ok' | 'warn' | 'muted' | 'bad']> = { billed: ['Billed', 'ok'], disputed: ['Disputed', 'warn'], refunded: ['Refunded', 'muted'], kept: ['Charge kept', 'bad'] };
 
 /** Every row the server returns is shown; pages merge by id only (a newer copy of the same id replaces the old one). */
@@ -50,7 +57,7 @@ export const dupReason = (dedupKey: string) => `${DUP_TEXT} for ${dedupKey}`;
 export type Totals = { count: number; billed: number; refunded: number };
 /** Client sum over ALL rows (duplicates included): used only when the server sends no totals. */
 export function eventTotals(rows: BillingEvent[]) {
-  const t = { count: 0, billed: 0, refunded: 0, lead: 0, install: 0, download: 0 };
+  const t = { count: 0, billed: 0, refunded: 0, lead: 0, install: 0, download: 0, action: 0 };
   for (const r of rows) { t.count++; t[r.kind]++; if (r.status === 'refunded') t.refunded += r.amount; else t.billed += r.amount; }
   return t;
 }

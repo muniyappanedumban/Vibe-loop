@@ -36,3 +36,14 @@ def test_five_wrong_codes_burn_it(client, sent):
     wrong = "123456" if code != "123456" else "654321"
     for _ in range(5): client.post("/auth/password-forgot/reset", json={"identifier": ident, "code": wrong, "new": "NewPass1234"})
     assert client.post("/auth/password-forgot/reset", json={"identifier": ident, "code": code, "new": "NewPass1234"}).status_code == 400
+
+
+def test_a_handle_names_the_account_and_a_number_is_one_spelling(client, sent):
+    from app.db import SessionLocal
+    from app import models as M, password_forgot as F
+    from sqlalchemy import select
+    with SessionLocal() as db: h = db.scalar(select(M.User.handle).where(M.User.email == "u6@demo.vibeloop.app"))
+    client.post("/auth/password-forgot", json={"identifier": h.upper()})
+    assert sent[-1][:2] == ("email", "u6@demo.vibeloop.app")
+    assert client.post("/auth/password-forgot/reset", json={"identifier": h, "code": sent[-1][2], "new": "NewPass1234"}).status_code == 200
+    assert F._key("98765 43210") == F._key("+91 98765-43210") == "+919876543210"

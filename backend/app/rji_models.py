@@ -21,7 +21,7 @@ router = APIRouter(tags=["rji-ai"])
 log = logging.getLogger("vibeloop.rji")
 NS = "rji"
 DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"), "serverModel": "qwen2.5:1.5b-instruct", "serverOn": True, "externalOn": False,
-            "externalModel": "", "disabledModels": [], "serverDevice": "cpu", "hfAccount": "",
+            "externalModel": "", "disabledModels": [], "modelByLang": {}, "serverDevice": "cpu", "hfAccount": "",
             # the model a phone may download and run by itself (owner go, 12 Dec): OFF until the admin enters a file and turns it on
             "phoneOn": False, "phoneModelName": "", "phoneModelUrl": "", "phoneModelMb": 0, "phoneModelMd5": "", "phoneMinRamGb": 4, "phoneWifiOnly": True, "timeoutSec": 20, "maxTokens": 400,
             "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
@@ -30,6 +30,7 @@ DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"),
 MODELS = {
     "qwen2.5:1.5b-instruct": {"size": "1.0 GB", "ram": "~2.5 GB", "offline": True, "note": "Default free model — fast, multilingual, runs on most phones and small servers."},
     "qwen2.5:3b-instruct":   {"size": "1.9 GB", "ram": "~4 GB",   "offline": True, "note": "Sharper replies; a bit more RAM."},
+    "gemma3:4b": {"size": "3.4 GB", "ram": "~6 GB", "offline": True, "note": "Server model under Google's Gemma Terms of Use (not open source): better Indian-language replies in our 13 Dec test; for the server, not for phones."},
     "qwen2.5:7b":            {"size": "4.7 GB", "ram": "~8 GB",   "offline": True, "note": "Server model (Apache-2.0): best replies of this list; for the server, not for phones."},
     "llama3.2:1b":           {"size": "1.3 GB", "ram": "~2.5 GB", "offline": True, "note": "Very light; good for low-end phones."},
     "llama3.2:3b":           {"size": "2.0 GB", "ram": "~4 GB",   "offline": True, "note": "Balanced quality and size."},
@@ -40,14 +41,6 @@ SYSTEM = ("You are RJI AI, the assistant inside LoopVib, an Indian social and bu
           "You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. "
           "You never send, publish, pay or change anything yourself: when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
 
-def reply_rule(text: str) -> str:
-    """One plain order about the reply language, decided in code from the person's last message (13 Dec real-model test: a 7B model
-    told to 'match the language' answered English in Hindi). Script decides; Latin letters are English unless the words are Hinglish."""
-    from .rji_lang import WRITE, detect
-    k = detect(text, "en")
-    if k == "hi-Latn": return "Reply in Hinglish: Hindi written in English letters, the way the person wrote."
-    if k == "en": return "Reply in English only. If the message is another Indian language written in English letters, reply the same way in English letters."
-    return f"Reply only in {WRITE[k][0]}, in its own script."
 
 
 def config(db: Session) -> dict:
@@ -58,17 +51,87 @@ def _scrub(text: str) -> str:
     from .claude_ai import scrub
     return scrub(text)
 
+TANGLISH = {"naalaikku", "nalaikku", "inniku", "innaiku", "enna", "eppadi", "epdi", "irukku", "iruku", "illa", "illai", "sollu", "sollunga", "venum", "vendum", "theriyuma", "kadai", "romba", "panna", "pannu", "pannunga", "evlo", "evvalavu", "enga", "inga", "anga", "seri", "aama", "thirakkuma", "varuma", "vaanga", "ponga"}
+EXTRA_PLACES = ("RJI AI", "Settings", "Help", "Me", "Search", "Notifications", "Ads Manager")
+
+def places() -> list[str]:
+    """The names of app sections a reply may use: the single plain-names list (owner 13 Dec) plus a few fixed ones."""
+    from .plain_names import LIST
+    return sorted({*(v for v in (LIST.get("names") or {}).values() if isinstance(v, str)), *EXTRA_PLACES})
+
+def reply_plan(text: str) -> dict:
+    """What the reply must be, decided in code from the person's last message (13 Dec real-model tests: 'match the language' made
+    one model answer English in Hindi; another ignored 'reply in Hinglish'). lang = detect(); script = the letters allowed."""
+    import re
+    from .rji_lang import WRITE, detect
+    k = detect(text, "en"); words = set(re.findall(r"[a-z]+", (text or "").lower()))
+    if k == "hi-Latn": return {"lang": k, "script": "latin", "rule": "Reply in Hinglish: Hindi written in English letters, the way the person wrote. Do not use Devanagari.", "note": None}
+    if k == "en":
+        tanglish = len(words & TANGLISH) >= 2
+        return {"lang": "ta-Latn" if tanglish else "en", "script": "latin", "rule": "Reply in simple English only.",
+                "note": "(I have answered in English. Write in Tamil letters and I will reply in Tamil.)" if tanglish else None}
+    return {"lang": k, "script": "hi" if k in ("hi", "mr") else k, "rule": f"Reply only in {WRITE[k][0]}, in its own script.", "note": None}
+
+def reply_rule(text: str) -> str: return reply_plan(text)["rule"]
+
+OK_LATIN = {"loopvib", "vibeloop", "rji", "ai", "otp", "upi", "pin", "sms", "ok", "app", "glow", "hush"}
+CANT_READ = "I could not understand that well enough to answer. Please write it in Tamil letters or in English."
+
+SECTION_WORDS = ("सेक्शन", "अनुभाग", "विभाग", "टैब", "टॅब", "मेनू", "मेन्यू", "பிரிவ", "தாவல்", "மெனு", "செக்ஷன்", "విభాగ", "సెక్షన్", "ట్యాబ్", "మెను", "మెనూ",
+                 "ವಿಭಾಗ", "ಸೆಕ್ಷನ್", "ಟ್ಯಾಬ್", "ಮೆನು", "വിഭാഗ", "സെക്ഷൻ", "ടാബ്", "മെനു", "বিভাগ", "সেকশন", "ট্যাব", "মেনু")   # section, tab, menu: stems, so endings match too
+
+def reply_faults(answer: str, plan: dict) -> list[str]:
+    """Checks made in code on what the model wrote (second Gemma run, 13 Dec: given the list of sections it picked wrong ones, so a reply may
+    name NO section). script: a letter of another writing system. place: quotation marks, an English name inside an Indian-language reply, or
+    the words section/tab/screen/page/menu. lang: a Hinglish reply with no Hinglish words."""
+    import re
+    from .rji_lang import HINGLISH
+    from .text_script import SCRIPTS
+    out = []; want = plan["script"]
+    def foreign(ch):
+        o = ord(ch)
+        if o < 0x0250: return False                                    # ASCII and Latin letters are judged below
+        if o in (0x0964, 0x0965): return False                         # the danda is the full stop of every Indian script, though it sits in the Devanagari block (it had every Bengali reply rejected)
+        if 0x2000 <= o <= 0x206F or not ch.isalpha() and not (0x0900 <= o <= 0x0D7F): return False   # punctuation, joiners, digits
+        return not any(k == want and a <= o <= b for k, a, b in SCRIPTS)
+    if any(foreign(ch) for ch in answer): out.append("script")
+    words = re.findall(r"[A-Za-z]{2,}", answer)
+    if re.search(r"[‘’“”\"]|(?<![A-Za-z])'|'(?![A-Za-z])", answer): out.append("place")
+    elif want != "latin" and (re.search(r"[A-Za-z]{2,}[ -]+[A-Za-z]{2,}", answer) or any(w[0].isupper() and w.lower() not in OK_LATIN for w in words)): out.append("place")   # a name (capital letter) or an English phrase; one everyday word in small letters (order, payment) is how people write
+    elif want == "latin" and re.search(r"\b(section|tab|screen|page|menu)s?\b", answer, re.I): out.append("place")
+    elif want != "latin" and any(w in answer for w in SECTION_WORDS): out.append("place")   # the same words written in an Indian script (Telugu run, 13 Dec)
+    if plan["lang"] == "hi-Latn" and sum(w.lower() in HINGLISH for w in words) < 2: out.append("lang")
+    return out
+
+def _ask(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
+    import httpx
+    body = {"model": model, "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
+            "messages": [{"role": "system", "content": system}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:] if m["from"] != "system"]]}
+    r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))
+    if r.status_code != 200: log.info("server model answered %s", r.status_code); return None
+    return (((r.json().get("message") or {}).get("content") or "").strip())[:2000] or None
+
 def server_reply(cfg: dict, messages: list[dict]) -> str | None:
-    """One call to the Ollama chat API. None when it is off, unreachable, has no such model, or times out."""
-    if not cfg["serverOn"] or not cfg["serverModel"] or cfg["serverModel"] in (cfg.get("disabledModels") or []): return None      # a model the admin disabled never answers
+    """A reply from the Ollama chat API, checked in code. None when it is off, unreachable, has no such model, times out, or fails the checks twice.
+    A caller that sends its own system message (assist, translate, tools) gets one plain call with that message added; RJI chat gets the language plan,
+    the real list of app sections, the checks, one retry, then None (the caller's rules answer instead of a wrong reply)."""
+    off = cfg.get("disabledModels") or []
+    if not cfg["serverOn"] or not cfg["serverModel"] or cfg["serverModel"] in off: return None      # a model the admin disabled never answers
     try:
-        import httpx
-        body = {"model": cfg["serverModel"], "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
-                "messages": [{"role": "system", "content": SYSTEM + ("" if any(m["from"] == "system" for m in messages) else " " + reply_rule(next((m["text"] for m in reversed(messages) if m["from"] != "rji"), "")))}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:]]]}
-        r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))
-        if r.status_code != 200: log.info("server model answered %s", r.status_code); return None
-        t = ((r.json().get("message") or {}).get("content") or "").strip()
-        return t[:2000] or None
+        own = [m["text"] for m in messages if m["from"] == "system"]
+        if own: return _ask(cfg, cfg["serverModel"], SYSTEM + " " + " ".join(own), messages)
+        plan = reply_plan(next((m["text"] for m in reversed(messages) if m["from"] != "rji"), ""))
+        by = cfg.get("modelByLang") or {}; model = by.get(plan["lang"]) or cfg["serverModel"]
+        if model in off: model = cfg["serverModel"]
+        if plan["lang"] == "ta-Latn": return CANT_READ             # 13 Dec: both free models misread Tamil in English letters; an honest line beats a wrong answer
+        system = f'{SYSTEM} Never name an app screen, section, tab or menu: say only that it is in the app. Use no quotation marks. {plan["rule"]}'
+        for strict in ("", " Your last answer broke a rule. Name no app section at all, use no quotation marks and no English words, and use only the letters of the language asked for."):
+            t = _ask(cfg, model, system + strict, messages)
+            if not t: return None
+            faults = reply_faults(t, plan)
+            if not faults: return t
+            log.info("server model reply rejected: %s", ",".join(faults))
+        return None
     except Exception as e:
         log.info("server model not used: %s", type(e).__name__); return None
 
@@ -105,6 +168,7 @@ class ModelsIn(BaseModel):
     serverDevice: Literal["cpu", "gpu", "phone"] | None = None; hfAccount: str | None = Field(default=None, max_length=120)
     phoneOn: bool | None = None; phoneModelName: str | None = Field(default=None, max_length=80); phoneModelUrl: str | None = Field(default=None, max_length=300, pattern=r"^(https://\S+\.gguf)?$")
     phoneModelMb: int | None = Field(default=None, ge=0, le=8000); phoneModelMd5: str | None = Field(default=None, pattern=r"^([0-9a-f]{32})?$"); phoneMinRamGb: int | None = Field(default=None, ge=2, le=32); phoneWifiOnly: bool | None = None
+    modelByLang: dict[str, str] | None = None      # e.g. {"hi-Latn": "qwen2.5:7b"}: a language answered by another installed model; empty = serverModel for all
     disabledModels: list[str] | None = Field(default=None, max_length=50)      # owner 13 Dec: the admin picks, enables and disables local models
     timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
 
@@ -131,6 +195,9 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
     if b.serverUrl and _cloud_internal(b.serverUrl): raise HTTPException(422, "That address is a hosting provider's internal service, not a model server")
     row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
+    if "modelByLang" in d:
+        from .rji_lang import WRITE
+        if any((k not in WRITE and k != "hi-Latn") or not (0 < len(m) <= 80) for k, m in d["modelByLang"].items()): raise HTTPException(422, "modelByLang: a language code and a model name")
     if "disabledModels" in d: d["disabledModels"] = sorted({m.strip()[:80] for m in d["disabledModels"] if m.strip()})
     off = d.get("disabledModels", (v.get("disabledModels") or [])); pick = d.get("serverModel")
     if pick and pick in off: raise HTTPException(409, "That model is disabled. Enable it first.")

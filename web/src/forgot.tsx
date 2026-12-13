@@ -16,7 +16,7 @@ export function ForgotPassword({ back }: { back: () => void }) {
     if (step === 'ask') { await api('/auth/password-forgot', { method: 'POST', body: { identifier: ident.trim() } }); setStep('code'); return; }
     await api('/auth/password-forgot/reset', { method: 'POST', body: { identifier: ident.trim(), code: code.trim(), new: pw } }); setStep('done'); })}>
     <h2>Forgot your password?</h2>
-    {step === 'ask' ? <label className="field"><span className="field__label">Email or mobile number</span><input value={ident} onChange={e => setIdent(e.target.value)} autoComplete="username" required /></label>
+    {step === 'ask' ? <label className="field"><span className="field__label">Email, mobile number or @handle</span><input value={ident} onChange={e => setIdent(e.target.value)} autoComplete="username" required /></label>
       : <><p className="muted small">If that matches an account, a 6-digit code is on its way. It works once, for 30 minutes.</p>
         <label className="field"><span className="field__label">6-digit code</span><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" maxLength={6} autoComplete="one-time-code" required /></label>
         <label className="field"><span className="field__label">New password</span><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" required minLength={8} /></label></>}

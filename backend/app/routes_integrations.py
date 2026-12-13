@@ -58,6 +58,8 @@ def get_config(db: Session, name: str) -> dict | None:
     plain, secret, req = SPEC[name]; raw = _raw(db, name)
     cfg = {k: raw.get(k, DEFAULTS[name].get(k)) for k in plain}
     for k in secret: cfg[k] = C.decrypt(raw.get(k))
+    from .pay_live import from_env
+    cfg |= from_env(name)      # payment gateways: the server's secrets win over stored keys
     if name == "turn" and not (cfg.get("credential") or cfg.get("sharedSecret")): return None
     return cfg if all(cfg.get(k) for k in req) else None
 

@@ -85,7 +85,7 @@ def test_staff_unlock_is_off_by_default_and_needs_security_and_a_pause(client, a
     for _ in range(ato.ACCOUNT_FAILS):
         RL.limiter.reset(); assert wrong(client).status_code == 401
     RL.limiter.reset()
-    st = client.get("/admin/security/account-locks", params={"identifier": " Riya@LoopVib.app "}, headers=admin).json()
+    st = client.get("/admin/security/account-locks", params={"identifier": " Riya@VibeLoop.app "}, headers=admin).json()
     assert st["locked"] is True and st["wrongPasswordsLastHour"] >= ato.ACCOUNT_FAILS and st["networksLastHour"] == 3
     assert client.post("/admin/security/account-locks/unlock", json={"identifier": EMAIL, "reason": "no"}, headers=admin).status_code == 422   # a real reason
     assert client.post("/admin/security/account-locks/unlock", json={"identifier": EMAIL, "reason": "asked support"}, headers=riya).status_code in (401, 403)

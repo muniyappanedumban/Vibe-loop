@@ -624,6 +624,9 @@ shopShipping|Shop delivery|Physical goods from a chat order: address, shipped wi
 earlyAccess|Creator early access|Fans pay the admin-set price to see a creator's Drop before everyone else
 adsPerson|Ads for this person|Staff can switch advertising off for one person, a region or a role
 taxRules|Tax rules|TDS/TCS rates, SAC per category and promo credit booking, set by finance
+campaignMirror|Campaign Mirror|A campaign placed on the web also shows on the public website
+adsMoreBids|More ways to pay for ads|Advertisers can pay per action, per engagement, a flat price per day or for the whole run
+forgotPassword|Forgot password|People reset a forgotten password with a code sent to their email or phone
 leadChat|Chat with leads|Open a chat with a lead who agreed to be contacted, and a Hush group per lead form
 invoicePdf|Invoice PDF|Download a receipt or tax invoice as an A4 PDF
 adsPrepayFull|Pay before the ad starts|A campaign starts only when the ad wallet covers its whole budget
@@ -820,6 +823,18 @@ supportProblems|Support patterns|Problems that keep coming to support become a h
 vibemojiPictures|VibeMoji pictures|Our own drawn emoji pictures in pickers
 videoControls|Video controls|Playback speed, skip and captions on videos
 watchHistory|Watch history|The Drops one watched, kept for the person and clearable by them
+enterprise|LoopVib for Enterprise|Master switch for the company panel: one company with its brands, branches, people, campaigns and bills. Each company also has its own switches
+entBulkSetup|Enterprise bulk setup|Add branches from a CSV file, checked row by row, with undo for 24 hours
+entCampaigns|Enterprise campaigns|One campaign for a whole company, chosen brands, branches or zones
+entBudgets|Enterprise budgets|Total, daily and monthly limits by company, brand, branch and zone that stop at the limit
+entPayments|Enterprise bulk payments|One test-mode payment and one invoice split by brand
+entDeals|Enterprise bulk deals|One deal across many branches with dates and a spending limit
+entSlabs|Enterprise slabs and prices|Prices by company, brand, module, zone and date, each on or off
+entBranchMap|Enterprise branch map|A company's branches on Vibe Map
+entRji|Enterprise RJI help|RJI answers a company from its help pages and what the person may see
+entRequestForm|Enterprise request form|A business asks for a company panel; staff approve each one
+entHelp|Enterprise help pages|Step-by-step pages for companies
+entSso|Enterprise company sign-in|Sign in with the company's own system; nothing is built behind it yet
 businessAppeals|Business appeals|A business whose account staff refused can appeal once; staff decide in the one Appeals desk and a reversal only sends it back to review
 featureRulesBusiness|Rules by business|Feature Centre rules can include or leave out businesses by their category or by the business itself
 postVersions|Media versions after posting|Replacing a posted Drop's media keeps its id, likes and comments; the old media is kept as a version the author can see

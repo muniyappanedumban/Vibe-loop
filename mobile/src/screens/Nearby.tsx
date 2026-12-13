@@ -8,18 +8,21 @@ import { View, Text, ActivityIndicator } from 'react-native';
 import * as Location from 'expo-location';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag } from '../components/UI';
+import { MomentArt } from '../components/MomentArt';
 import { PostCard } from './Social';
 import { useWatch } from './useWatch';
 import { call, online } from '../lib/api';
 import { Mo } from '../lib/motionKit';
 
 const RADII = [1, 3, 5, 10, 25];
+/** The rings settle when the page opens; after that they answer the radius, with a stop of their own at the smallest. */
+export const radiusArt = (r: number, moved: boolean) => (!moved ? 'both.moment_adsloc_61' : r === RADII[0] ? 'both.moment_adsloc_63' : 'both.moment_adsloc_62');
 type Item = any & { distanceKm: number };
 
 export function Nearby({ navigation }: any) {
   const [radius, setRadius] = useState(5); const [pos, setPos] = useState<{ lat: number; lng: number } | null>(null);
   const [items, setItems] = useState<Item[] | null>(null); const [next, setNext] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [refused, setRefused] = useState(false); const [moved, setMoved] = useState(false);
 
   // Each fresh (cursor 0) load starts a new generation; responses from an older radius or an in-flight "Load more" are dropped.
   const gen = useRef(0);
@@ -34,16 +37,16 @@ export function Nearby({ navigation }: any) {
     finally { if (my === gen.current) setBusy(false); }
   };
   const start = async () => {
-    setErr('');
+    setErr(''); setRefused(false);
     const perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) { setErr('Location permission is off. Nearby needs it only while you use this screen — everything else works without it.'); return; }
+    if (!perm.granted) { setRefused(true); setErr('Location permission is off. Nearby needs it only while you use this screen — everything else works without it.'); return; }
     setBusy(true);
     try {
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const p = { lat: Math.round(c.coords.latitude * 100) / 100, lng: Math.round(c.coords.longitude * 100) / 100 }; setPos(p); await load(p, radius);
     } catch { setErr("Couldn't get your location. Try again in a moment."); setBusy(false); }
   };
-  const pickRadius = (r: number) => { if (r === radius) return; setRadius(r); setNext(null); if (pos) load(pos, r); };
+  const pickRadius = (r: number) => { if (r === radius) return; setRadius(r); setMoved(true); setNext(null); if (pos) load(pos, r); };
 
   const w = useWatch(navigation, { list: items ?? [], more: next != null && !!pos, loading: busy, failed: !!err, loadMore: () => { if (pos && next != null) load(pos, radius, next); } });
   return (
@@ -52,13 +55,16 @@ export function Nearby({ navigation }: any) {
       <Header title={$t("app.screens.Nearby.nearby", "Nearby")} sub={$t("app.screens.Nearby.public_posts_tagged_around_you", "Public posts tagged around you")} />
       {!online() ? <Text style={T.small}>{$t("app.screens.Nearby.sign_in_to_see_what_s_nearby", "Sign in to see what’s nearby.")}</Text> : !pos ? (
         <Card>
+          <MomentArt motionKey="both.moment_adsloc_47" />
           <Text style={T.h3}>{$t("app.screens.Nearby.see_what_s_happening_around_you", "See what’s happening around you")}</Text>
           <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Nearby.we_use_your_approximate_area_about_1_km_", "We use your approximate area (about 1 km) only while this screen is open. Nothing is saved, and nobody can see where you are.")}</Text>
           <Drop motionKey="glow.nearby" style={{ marginTop: S.md }}><Btn title={busy ? 'Locating…' : 'Show what’s near me'} icon="pin" onPress={start} disabled={busy} /></Drop>
         </Card>) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
           {RADII.map(r => <Mo key={r} motionKey="glow.r72_discover_search_radius_ring_expand" trigger={radius === r && radius}><Chip label={`${r} km`} active={radius === r} onPress={() => pickRadius(r)} /></Mo>)}
+          <MomentArt motionKey={radiusArt(radius, moved)} trigger={radius} />
         </View>)}
+      {err && refused ? <MomentArt motionKey="both.moment_adsloc_51" /> : null}
       {err ? <Text style={[T.small, { color: C.danger, marginTop: S.md }]}>{err}</Text> : null}
       {busy && !items ? <ActivityIndicator color={C.violet} style={{ marginTop: S.xl }} /> : null}
       {items && !items.length && !busy ? <Text style={[T.small, { textAlign: 'center', marginTop: S.xl }]}>{$t("app.screens.Nearby.no_public_posts_tagged_within", "No public posts tagged within")} {radius} {$t("app.screens.Nearby.km_yet_try_a_wider_radius", "km yet. Try a wider radius.")}</Text> : null}

@@ -217,11 +217,17 @@ def my_adv(db: Session, u: M.User) -> A.Advertiser:
     from .biz_access import resolve
     return resolve(db, u)
 
+NOT_OPEN = "Payments are not open yet on LoopVib. Nothing was charged. You can prepare campaigns now; they are kept as drafts."
+
 def drafts_open(db: Session, u: M.User):
     """vibeloop1 4 Dec, after the real-user check: a business, campaigns, creatives and lead forms can be made as drafts while ads is ON, also with
     payments OFF; only sending for review, resuming and spending need money (submit and the money routes ask gate(.., "money") as before)."""
     from . import config_resolver as CR
-    if CR.resolve(db, u)["features"].get("ads") is not True: raise HTTPException(403, "Ads are switched off by LoopVib at the moment. Nothing was saved.")
+    from .first_release import no_payments
+    f = CR.resolve(db, u)["features"]
+    # NO_PAYMENTS forces "ads" off with the money switches (first_release.overlay). Preparing costs nothing, so the admin's own Ads Manager switches decide then;
+    # with payments open, "ads" off is the admin's stop for every advertiser write (A13), as before.
+    if f.get("ads") is not True and not (no_payments() and f.get("adsManager") is True and f.get("adsManagerApp") is True): raise HTTPException(403, "Ads are switched off by LoopVib at the moment. Nothing was saved.")
 
 def spending_open(db: Session, u: M.User):
     from .routes_money import feature_on
@@ -254,8 +260,8 @@ class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider:
 @router.post("/business/wallet/topup")
 def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
-    from .routes_money import create_order, gate
-    gate(db, u, "money"); gate(db, u, "ads")      # off means off: no order and no payment page, also for a business that already has an account
+    from .routes_money import create_order, feature_on
+    if not feature_on(db, u, "ads"): raise HTTPException(403, NOT_OPEN)      # off means off: no order and no payment page, also for a business that already has an account
     a = my_adv(db, u); pol = policy(db)
     if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
@@ -592,10 +598,25 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         from .interests import for_ads
         mine = for_ads(u)
         if not mine & {str(x).lower() for x in t["interests"]}: return False
-    if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
-    if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
-    if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1 and not AP.is_house(db, c): return False  # no wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
+    if c.pricing != "cpm" and _ent_stopped(db, c.advertiser_id): return False      # cpm asks the same in can_spend
+    # a fixed price is taken whole at the start: it runs until its end date. No wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
+    if (c.pricing == "cpm" and c.spent >= c.budget) or (c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap) or (c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1 and not AP.is_house(db, c)):
+        return day_is_paid(db, c, now) and not _ent_stopped(db, c.advertiser_id)      # a flat day is bought whole: shown until midnight, also when it was the last of the money
     return True
+
+def _ent_stopped(db: Session, adv_id: str) -> bool:
+    from .enterprise import stopped as s; return s(db, adv_id)
+
+def day_is_paid(db: Session, c: A.Campaign, now: int) -> bool:
+    """A flat bid (per day, whole run; features.adsMoreBids) whose India day is charged already."""
+    if c.pricing != "cpm": return False
+    from . import ads_auction as AU
+    from .ad_outcomes import more_on, paid_today
+    return AU.bid_of(db, c).bid_type in AU.FLAT_BIDS and more_on(db) and paid_today(db, c, now)
+
+def spent_out(db: Session, c: A.Campaign, now: int) -> bool:
+    """The budget is used up, and no day that was paid for is still running."""
+    return c.pricing == "cpm" and c.spent >= c.budget and not day_is_paid(db, c, now)
 
 def prepaid_enough(db: Session, c: A.Campaign, now: int) -> bool:
     """R191 addendum (features.adsPrepayFull, OFF: as today): a per-impression campaign starts only when the wallet can pay its whole
@@ -624,9 +645,9 @@ def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
         if not prepaid_enough(db, c, now): return False      # R191: pay before the ad starts (adsPrepayFull): it stays approved until funded
         db.flush()      # a pause committed since it was read is never overwritten
         went = db.execute(A.Campaign.__table__.update().where(A.Campaign.id == c.id, A.Campaign.status == "approved").values(status="active")).rowcount; db.refresh(c)
-        if went and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+        if went and (now >= c.end_at or spent_out(db, c, now)): c.status = "completed"
         return True
-    if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+    if c.status == "active" and (now >= c.end_at or spent_out(db, c, now)): c.status = "completed"
     return False
 
 def _hold_start(db: Session, c: A.Campaign) -> bool:
@@ -668,7 +689,7 @@ def running(db: Session) -> list[A.Campaign]:
 def would_run(db: Session, c: A.Campaign, now: int) -> bool:
     """What start_if_due would make of it, without doing it: looking starts and charges nothing."""
     from .reach_stop import stopped
-    if stopped(db) or prohibited((c.targeting or {}).get("category")) or now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget): return False
+    if stopped(db) or prohibited((c.targeting or {}).get("category")) or now >= c.end_at or spent_out(db, c, now): return False
     return c.status == "active" or (now >= c.start_at and prepaid_enough(db, c, now) and (c.pricing != "fixed" or c.spent >= c.budget or BILL.can_spend(db, c.advertiser_id, c.budget, now) >= c.budget))
 
 
@@ -784,7 +805,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
         book_revenue(db, c, cost, f"ev:{ev.id}")
         BILL.after_spend(db, c.advertiser_id)
-        if c.spent >= c.budget: c.status = "completed"
+        if spent_out(db, c, now): c.status = "completed"
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
 

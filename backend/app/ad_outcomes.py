@@ -67,6 +67,10 @@ def room_any(db: Session, c: A.Campaign, now: int) -> int:
     if c.daily_cap: left = min(left, c.daily_cap - spent_on(db, c.id, day(now)))
     return BILL.can_spend(db, c.advertiser_id, left, now) if left > 0 else 0
 
+def paid_today(db: Session, c: A.Campaign, now: int) -> bool:
+    from .routes_advertisers import day
+    return db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now), A.AdEvent.cost > 0).limit(1)) is not None
+
 def more_on(db: Session) -> bool:
     from .realtime import feature
     return bool(feature(db, None, "adsManager") and feature(db, None, "adsMoreBids"))
@@ -88,7 +92,7 @@ def bill(db: Session, c: A.Campaign | None, kind: str, ref: str) -> AdBillingEve
     db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
     if db.scalar(select(AdBillingEvent.id).where(AdBillingEvent.advertiser_id == c.advertiser_id, AdBillingEvent.dedup_key == key)): return None
     amount = b.max_bid
-    if room(db, c, M.now_ms()) < amount: return None                           # not enough money: the outcome is free, never part-billed
+    if (room_any if b.bid_type == "cpa" else room)(db, c, M.now_ms()) < amount: return None                           # not enough money: the outcome is free, never part-billed
     e = AdBillingEvent(advertiser_id=c.advertiser_id, campaign_id=c.id, kind=kind, ref=ref, dedup_key=key, amount=amount)
     try:
         with db.begin_nested(): db.add(e); db.flush()

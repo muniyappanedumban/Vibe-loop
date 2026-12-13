@@ -178,6 +178,7 @@ def test_module_names_layers(client, admin):
     assert client.put("/admin/config/lang:ta", json={"languages": {"strings": {"module.chat": "Ragasiyam"}}}, headers=admin).status_code == 200
     assert client.get("/app-config?lang=ta").json()["languages"]["strings"]["module.chat"] == "Whisper"     # R100: other languages OFF → English stays (CE 3 Dec)
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     assert client.get("/app-config?lang=ta").json()["languages"]["strings"]["module.chat"] == "Ragasiyam"   # languages ON: the lang layer wins, as before
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": False}}).status_code == 200   # back to the default
     client.delete("/admin/config/lang:ta", headers=admin); client.delete("/admin/config/country:IN", headers=admin)

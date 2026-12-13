@@ -261,6 +261,7 @@ KEPT = {
         "POST /status/{sid}/reply",
     ],
     "one's own workspace": [
+        "GET /ent/people", "GET /ent/activity", "POST /ent/rji/ask",      # the company panel: the same member list as GET /org, the company's own log; RJI answers with counts
         "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
     ],
     "loop_sessions.hidden_from (gone_for per host) before a session is shown (VibeSync)": [
@@ -296,8 +297,12 @@ KEPT = {
         "POST /addons/b4/photo-prompt/entries", "POST /addons/b4/recipes", "POST /addons/b5/missions", "POST /addons/b5/missions/{mid}/close", "POST /addons/b5/moodboards",
         "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
     ],
+    "not a person: a company's brands and branches, and the brand of a web campaign": [
+        "GET /ent/brands", "GET /ent/branches", "GET /ent/branches.csv", "GET /ent/dashboard", "POST /ent/branches", "POST /ent/branches/check", "POST /ent/branches/import", "PUT /ent/branches/{bid}",
+        "GET /public/promos/web",
+    ],
     'a public place has a name too': [
-        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places",
+        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places", "GET /travel/map/places",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",

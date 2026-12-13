@@ -159,3 +159,81 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
     if b.greeting is not None: v["greeting"] = {k[:8]: x.strip()[:300] for k, x in b.greeting.items() if x.strip()}
     if b.escalateWords is not None: v["escalateWords"] = [w.strip().lower()[:40] for w in b.escalateWords if w.strip()][:100]
     row.value = v; audit(db, staff.handle, "rji.support.config", ",".join(k for k in ("autoTicket", "greeting", "escalateWords") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
+
+
+# ---------------- RJI help for a company (LoopVib for Enterprise, features.entRji, OFF) ----------------
+# Answers come from two places only: the company's OWN figures, read through the same role and scope rules as its panel (enterprise.ctx_of,
+# branch_where, my_brands), and the published Enterprise help pages (enterprise_help). No model is called, so nothing is made up and nothing
+# is spent. The company comes from the signed-in person's membership, never from the request. OFF = 404.
+ENT_FACTS = (  # (topic, permission as in enterprise.allowed, words that ask for it)
+    ("branches", "campaigns.read", ("branch", "branches", "outlet", "outlets", "store", "stores", "shop", "shops")),
+    ("brands", "brands.read", ("brand", "brands")),
+    ("people", "manage", ("people", "member", "members", "staff", "seat", "seats", "team", "invite", "invites")),
+    ("limits", "billing.read", ("limit", "limits", "spend", "spending", "budget cap")),
+    ("status", "", ("frozen", "freeze", "closed", "status", "active")),
+    ("role", "", ("my role", "my access", "can i", "what can i", "allowed", "my scope")),
+)
+ENT_ASKS = ("how many", "how much", "count", "number of", "total", "kitne", "kitna", "kitni", "ethana", "evvalavu", "what is our", "what are our", "is our", "are we", "list", "show")
+
+def _ent(u: M.User, db: Session):
+    from .enterprise import ctx_of
+    from .realtime import feature
+    if feature(db, u, "rji") is not True: raise HTTPException(404, "Not found")
+    return ctx_of(db, u, "entRji")
+
+def _ent_topic(q: str) -> str | None:
+    import re
+    low = " " + re.sub(r"[^\w ]+", " ", q.lower()) + " "
+    if any(f" {w} " in low for w in ENT_FACTS[5][2]): return "role"
+    if not any(a in low for a in ENT_ASKS): return None             # "how do I add a branch" is a help question, not a figure
+    for topic, _, words in ENT_FACTS:
+        if any(f" {w} " in low for w in words): return topic
+    return None
+
+def _ent_fact(x, topic: str) -> str:
+    from sqlalchemy import func, select
+    from .enterprise import EntBranch, allowed, branch_where, my_brands
+    part = " in the part of the company you look after" if x.scope else ""
+    if topic == "role":
+        s = x.scope; seen = "the whole company" if not s else ", ".join(f"{len(v)} {n}" for n, v in (("brands", s.brand_ids), ("branches", s.branch_ids), ("zones", s.zones)) if v) or "nothing yet (ask the company owner to choose your part)"
+        return f"Your role is {x.role.replace('_', ' ')}. You see {seen}."
+    need = next(n for t, n, _ in ENT_FACTS if t == topic)
+    if need and not allowed(x, need) or topic == "limits" and x.scope: raise PermissionError      # the limits are the whole company's: not for someone who looks after one part
+    if topic == "status": return {"on": "Your company is active.", "frozen": "Your company is frozen. Ask LoopVib support."}.get(x.co.status, "Your company is closed.")
+    if topic == "branches":
+        rows = x.db.execute(select(EntBranch.status, func.count()).where(*branch_where(x)).group_by(EntBranch.status)).all(); n = dict(rows)
+        return f"{sum(n.values())} branches{part}: {n.get('open', 0)} open, {n.get('closed', 0)} closed."
+    if topic == "brands":
+        b = my_brands(x); return f"{len(b)} brands{part}" + (": " + ", ".join(i.name for i in b[:20]) + ("…" if len(b) > 20 else "") if b else "") + "."
+    if topic == "people":
+        from .routes_org import _org, _view
+        v = _view(x.db, x.adv, _org(x.db, x.id), x.role); return f"{len(v['members'])} people, {v['seatsUsed']} of {v['seats']} seats used, {len(v['invites'])} invites waiting."
+    lim = x.co.limits or {}                                          # limits: money is stored in whole paise
+    return (f"Limits: {lim.get('brands', 0)} brands, {lim.get('branches', 0)} branches, {lim.get('people', 0)} people. "
+            f"Monthly spending limit: ₹{int(lim.get('monthlySpend') or 0) // 100:,}" + (". Nothing can be spent until LoopVib finance sets it." if not lim.get("monthlySpend") else "."))
+
+def _ent_pages(db: Session, u: M.User) -> list[dict]:
+    from .enterprise import on
+    if not on(db, u, "entHelp"): return []
+    from .enterprise_help import ent_help
+    return ent_help(u, db)["items"]
+
+@router.get("/ent/rji")
+def ent_rji(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .enterprise import allowed
+    x = _ent(u, db)
+    return {"on": True, "helpPages": len(_ent_pages(db, u)), "topics": [t for t, n, _ in ENT_FACTS if (not n or allowed(x, n)) and not (t == "limits" and x.scope)], "automated": True,
+            "note": "Answers come from your company's own figures and the Enterprise help pages. No AI model writes them."}
+
+class EntAskIn(BaseModel): question: str = Field(min_length=2, max_length=500)
+
+@router.post("/ent/rji/ask")
+def ent_rji_ask(b: EntAskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    from .public_help_ask import answer
+    x = _ent(u, db); q = b.question.strip(); topic = _ent_topic(q)
+    if topic:
+        try: return {"kind": "data", "topic": topic, "answer": _ent_fact(x, topic), "sources": [], "automated": True}
+        except PermissionError: return {"kind": "refused", "topic": topic, "answer": f"Your role ({x.role.replace('_', ' ')}) can't see that. Ask the company owner.", "sources": [], "automated": True}
+    out = answer(q, _ent_pages(db, u))
+    if not out.get("answer"): return {"kind": "none", "answer": None, "sources": [], "contact": True, "automated": True, "say": "I have no help page on that yet. Ask your LoopVib support contact."}
+    return {"kind": "help", **out}
