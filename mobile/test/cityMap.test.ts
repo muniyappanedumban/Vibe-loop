@@ -24,10 +24,11 @@ test('only pins inside the view, nearest first, capped', () => {
   assert.deepEqual(got.map(p => p.i.id), ['a', 'b']);
   assert.equal(pinsIn(Array.from({ length: 80 }, (_, k) => mk(`p${k}`, k * 1e-5)), chennai, 12, 360, 600).length, 40);
 });
-test('the screen asks the server, shows the credit, and never asks for the phone position', () => {
+test('the screen asks the server, shows the credit, and asks for the phone position only on the Near me button (owner 13 Dec)', () => {
   const s = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
   assert.ok(s.includes('/travel/map') && s.includes('credit') && s.includes("useTravelOn('travelMap'"));
-  assert.ok(!/expo-location|getCurrentPosition|maplibre/i.test(s));
+  assert.ok(!/maplibre/i.test(s)); assert.equal(s.split('expo-location').length - 1, 1); assert.ok(s.indexOf('expo-location') > s.indexOf('const toMe'));   // nothing asks on opening the map
+  assert.ok(!/useEffect\([^)]*toMe/.test(s) && !/Background|watchPosition/.test(s));
 });
 test('a place from the map goes to a chat as a place card, only when the server says it may', () => {
   const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8'), c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
@@ -62,4 +63,12 @@ test('ads: the circle fits the box at every admin radius, and never asks for loc
   assert.ok(fitCircle({ lat: 11, lng: 77 }, 1, 180).z > fitCircle({ lat: 11, lng: 77 }, 100, 180).z);
   const { readFileSync } = await import('node:fs'); const src = readFileSync(new URL('../src/components/RadiusMap.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /expo-location|getCurrentPosition/); assert.match(src, /if \(!bg\?\.url\) return null/);
+});
+
+test('near me: chips only when the server lists groups, and the place of the person only moves the map', async () => {
+  const { nearLayer, NEAR_ICON } = await import('../src/lib/cityMap'); const { readFileSync } = await import('node:fs');
+  assert.equal(nearLayer('food'), 'near:food'); for (const k of ['food', 'shops', 'fuel', 'money', 'health', 'views']) assert.ok(NEAR_ICON[k], k);
+  const src = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
+  assert.match(src, /info\.near\?\.length && !off \?/); assert.match(src, /requestForegroundPermissionsAsync/); assert.doesNotMatch(src, /requestBackgroundPermissionsAsync|watchPositionAsync/);
+  assert.doesNotMatch(src.split('const toMe')[1].split('finally')[0], /call\(|AsyncStorage|setItem/);      // the fix is not sent or kept by this button
 });

@@ -96,3 +96,20 @@ def test_offline_pack_never_passes_the_limit():
     for lat, lng in ((28.61, 77.21), (9.96, 76.24), (34.08, 74.8)):
         for rules in ({"radiusKm": 25, "maxZoom": 16, "maxTiles": 3000}, {"radiusKm": 8, "maxZoom": 14, "maxTiles": 800}, {"radiusKm": 1, "maxZoom": 11, "maxTiles": 50}):
             p = T.offline_pack(lat, lng, rules); assert 0 < p["count"] <= rules["maxTiles"] and all(q["x0"] <= q["x1"] and q["y0"] <= q["y1"] for q in p["zooms"])
+
+
+def test_near_me_groups_are_their_own_switch_and_keep_nothing(client, riya, admin, on):
+    near = {"area": "Testpur", "places": KOCHI["places"] + [{"id": "f1", "name": "Anna Tea Stall", "kind": "tea_stall", "lat": 9.9671, "lng": 76.2401},
+            {"id": "s1", "name": "Selvi Stores", "kind": "convenience", "lat": 9.9669, "lng": 76.2403}, {"id": "p1", "name": "Testpur Fuel", "kind": "fuel", "lat": 9.9675, "lng": 76.2399},
+            {"id": "far", "name": "Far Cafe", "kind": "cafe", "lat": 10.20, "lng": 76.24}]}
+    assert client.post("/admin/travel/places", headers=admin, json=near).status_code == 200
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelNearMe", "on": False}).status_code == 200; cache.clear()
+    assert client.get("/travel/map", headers=riya).json()["near"] == []
+    assert client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:food", headers=riya).status_code == 403
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelNearMe", "on": True}).status_code == 200; cache.clear()
+    assert [g["key"] for g in client.get("/travel/map", headers=riya).json()["near"]] == list(T.NEAR)
+    names = lambda g: [p["name"] for p in client.get(f"/travel/map/places?lat=9.967&lng=76.24&layer=near:{g}", headers=riya).json()["places"]]
+    assert "Anna Tea Stall" in names("food") and "Far Cafe" not in names("food")           # only within NEAR_KM
+    assert names("shops") == ["Selvi Stores"] and names("fuel") == ["Testpur Fuel"] and names("money") == []
+    assert client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:people", headers=riya).status_code == 422
+    assert all(p.get("km") is not None for p in client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:food", headers=riya).json()["places"])
