@@ -46,6 +46,7 @@ import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNo
 import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 import { ask, askText } from './ask';
+import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 
 const SUPPORT = 'support@dendo.store';
 
@@ -928,6 +929,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
         {gotPromo != null && <p className="small" role="status">{rupees(gotPromo)} of promo credit was added to your ad wallet.</p>}
         <FormError err={top.err} />
       </div>
+      <AutoTopup min={adv.policy?.minTopup ?? 50000} />
       <Gate q={b}>{bd => (
         <form className="card" onSubmit={e => { e.preventDefault(); save.run(async () => {
           b.setData(await api<Billing>('/business/billing', { method: 'PUT', body: { gstin: gstin ?? bd.gstin ?? '', stateCode: bd.stateCode ?? '', spendLimitMonth: bd.spendLimitMonth ?? null,
@@ -1084,6 +1086,8 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
         <FormError err={a.err} />
       </div>
       <Devices signOut={signOut} />
+      <PublicPage />
+      <BusinessEvents />
       <MotionChoice />
       {looks && <LookPicker />}
     </section>
