@@ -288,6 +288,7 @@ export function CreateTown({ navigation }: any) {
 }
 export function TownRoom({ route, navigation }: any) {
   const id = route?.params?.id; const st = useChat(); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
+  const simple = useSimple();   // simple version: one name on the whole page, Local group
   const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch'); const boardOn = useConfig(x => (x.cfg.features as any).townBoard === true);
   const [no, setNo] = useState<string | null>(null); const [shut, setShut] = useState(false); const code: string | undefined = route?.params?.code || undefined;
   const open = () => { setNo(null); setShut(false); if (!useChat.getState().towns.some(x => x.id === id)) chat.ensure();   // the town is already in the store: no full reload (call budget)
@@ -302,20 +303,20 @@ export function TownRoom({ route, navigation }: any) {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Hood · ${t.members} members · you are ${t.role ?? 'visitor'}`} /></Mo>
+      <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={simple ? `${t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")} · ${t.members} ${$t("app.chat.screens.People.members_word", "members")}${t.role ? ` · ${t.role === 'owner' ? $t("app.chat.screens.People.you_own_it", "you own it") : t.role === 'member' ? $t("app.chat.screens.People.you_are_a_member", "you are a member") : $t("app.chat.screens.People.you_help_run_it", "you help run it")}` : ''}` : `${t.open ? 'Open' : 'Secret'} Hood · ${t.members} members · ${t.role === 'owner' ? 'you are the owner' : `you are ${/^[aeiou]/i.test(t.role ?? 'visitor') ? 'an' : 'a'} ${t.role ?? 'visitor'}`}`} /></Mo>
       {t.role ? <HoodIdentity id={id} admin={admin} show={show} /> : null}
       <TownCover tid={id} role={t.role} show={show} />
       {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}
       {boardOn && t.role ? <TownBoardCard tid={id} role={t.role} show={show} /> : null}
       {!(boardOn && t.role) && (t.board.length || admin) ? (
         <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>{$t("app.chat.screens.People.hood_board", "Hood Board")}</Text></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>{simple ? $t("app.chat.screens.People.board", "Board") : $t("app.chat.screens.People.hood_board", "Hood Board")}</Text></View>
           {t.board.map(b => <View key={b.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: S.sm, marginBottom: S.xs }}><Text style={{ fontWeight: '600', flex: 1, color: CC.ink }}>• {b.text}</Text>
             {isMod ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/towns/${id}/board/${b.id}`).then(() => { show('Board post removed'); chat.town(id).catch(() => {}); }).catch(e => show(e.message, true))} hitSlop={8} accessibilityLabel={$t("app.chat.screens.People.remove_board_post", "Remove board post")}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}</View>)}
           {admin ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.post_an_announcement", "Post an announcement")} value={board} onChangeText={setBoard} /></View><CBtn small title={$t("app.chat.screens.People.post", "Post")} kind="ink" style={{ height: 50 }} onPress={() => board.trim() && chat.townBoard(id, board.trim()).then(() => setBoard('')).catch(e => show(e.message, true))} /></View> : null}
         </CCard>) : null}
       <HoodEventsRow id={id} navigation={navigation} />
-      {!admin ? <CBtn small kind="ghost" style={{ marginBottom: S.md }} title={$t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show($t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}{/* roadmap M83: report a community, through the one report queue */}
+      {!admin ? <CBtn small kind="ghost" style={{ marginBottom: S.md }} title={simple ? $t("app.chat.screens.People.report_group", "Report this group") : $t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show(simple ? $t("app.chat.screens.People.group_reported", "Thanks. Our team will look at this group.") : $t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}{/* roadmap M83: report a community, through the one report queue */}
       {t.role ? <TownPollsCard tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownMediaTab tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownFilesCard tid={id} role={t.role} show={show} /> : null}
@@ -327,15 +328,15 @@ export function TownRoom({ route, navigation }: any) {
       {t.role ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={`Message #${t.channels.find(c => c.id === ch)?.name ?? ''}`} value={txt} onChangeText={setTxt} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" style={{ height: 50 }} onPress={() => ch && txt.trim() && chat.townSend(id, ch, txt.trim()).then(() => setTxt('')).catch(e => show(e.message, true))} /></View> : null}
       {admin ? (
         <CCard style={{ marginTop: 14 }}>
-          <Text style={ct.h3}>{$t("app.chat.screens.People.hood_guard_admin_tools", "Hood Guard · admin tools")}</Text>
+          <Text style={ct.h3}>{simple ? $t("app.chat.screens.People.admin_tools", "Tools for admins") : $t("app.chat.screens.People.hood_guard_admin_tools", "Hood Guard · admin tools")}</Text>
           {watchOn ? <HoodRules tid={id} t={t} show={show} /> : null}
           {t.role === 'owner' ? <HoodPaid tid={id} show={show} /> : null}
-          {require('../../lib/config').feature('regionalCommunities') ? <CRow icon="pin" title={$t("app.chat.screens.People.hood_region", "Hood region")} sub={$t("app.chat.screens.People.tag_a_state_so_people_nearby_can_find_th", "Tag a state so people nearby can find this Hood")} right={<CBtn small kind="ghost" title={$t("app.chat.screens.People.set", "Set")} onPress={() => navigation.navigate('RegionalHoods', { townId: id })} />} /> : null}
+          {require('../../lib/config').feature('regionalCommunities') ? <CRow icon="pin" title={simple ? $t("app.chat.screens.People.group_region", "Where this group is") : $t("app.chat.screens.People.hood_region", "Hood region")} sub={simple ? $t("app.chat.screens.People.group_region_why", "Pick a state so people nearby can find it") : $t("app.chat.screens.People.tag_a_state_so_people_nearby_can_find_th", "Tag a state so people nearby can find this Hood")} right={<CBtn small kind="ghost" title={$t("app.chat.screens.People.set", "Set")} onPress={() => navigation.navigate('RegionalHoods', { townId: id })} />} /> : null}
           <CRow icon="link" title={t.invite ? `Invite code: ${t.invite}` : 'No invite code yet'} sub={$t("app.chat.screens.People.rotating_revokes_the_old_code", "Rotating revokes the old code")} right={<CBtn small kind="ghost" title={t.invite ? 'Rotate' : 'Create'} onPress={() => chat.townInvite(id).then(() => show('Invite code updated')).catch(e => show(e.message, true))} />} />
           {t.invite ? <CBtn small kind="ghost" title={$t("app.chat.screens.People.end_code", "End this code")} onPress={endCode} /> : null}
           <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.new_topic_room_name", "New topic room name")} value={newCh} onChangeText={setNewCh} /></View><CBtn small title={$t("app.chat.screens.People.add_room", "Add room")} kind="ink" style={{ height: 50 }} onPress={() => newCh.trim() && chat.townChannel(id, newCh.trim()).then(() => setNewCh('')).catch(e => show(e.message, true))} /></View>
         </CCard>) : null}
-      {t.role && t.role !== 'owner' ? <CBtn kind="ghost" title={$t("app.chat.screens.People.leave_hood", "Leave Hood")} icon="close" style={{ marginTop: S.md }} onPress={() => chat.leaveTown(id).then(() => show('Left town')).catch(e => show(e.message, true))} /> : null}
+      {t.role && t.role !== 'owner' ? <CBtn kind="ghost" title={simple ? $t("app.chat.screens.People.leave_group", "Leave group") : $t("app.chat.screens.People.leave_hood", "Leave Hood")} icon="close" style={{ marginTop: S.md }} onPress={() => chat.leaveTown(id).then(() => show($t("app.chat.screens.People.left_group", "You left the group"))).catch(e => show(e.message, true))} /> : null}
       {watchOn && isMod && (t.pending ?? 0) > 0 ? <HoodRequests tid={id} show={show} /> : null}
       {t.role ? <HoodMembers tid={id} myRole={t.role} show={show} /> : null}
     </CScreen>{toast}</View>

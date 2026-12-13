@@ -19,3 +19,8 @@ test('the simple Mood page folds the rarer choices away but never one that is in
   const s = rd('chat/screens/People.tsx');
   for (const w of ["more || kind === 'mood'", "more || aud === 'ghost'", 'more || hideIds.length', 'Goes away after']) assert.ok(s.includes(w), w);
 });
+test('only one swiped row stays open', () => { assert.match(rd('components/SwipeRow.tsx'), /onPanResponderGrant: \(\) => \{ if \(shutOpen && shutOpen !== mine\) shutOpen\(\); shutOpen = mine; \}/); });
+test('the simple group page never says Hood', () => {
+  const s = rd('chat/screens/People.tsx'); const room = s.slice(s.indexOf('export function TownRoom'), s.indexOf('/** Hood Watch'));
+  for (const m of room.matchAll(/\$t\("[^"]+", "([^"]*\bHood\b[^"]*)"\)/g)) assert.ok(room.slice(Math.max(0, m.index! - 160), m.index!).includes('simple ?'), m[1]);
+});
