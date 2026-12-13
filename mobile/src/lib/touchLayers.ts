@@ -31,8 +31,21 @@ export function hit(list: EdLayer[], at: { x: number; y: number }, W: number, H:
   }
   return -1;
 }
+/** Text never runs off the picture: made smaller until it fits (as it is turned), then its centre moves in. Other kinds may hang over the edge. */
+export function fitted(l: EdLayer, W: number, H: number, aspect: number): EdLayer {
+  if (l.kind !== 'text' || !l.size) return l;
+  const wide = (q: EdLayer) => { const p = place(q, W, H, aspect), t = (p.rot * Math.PI) / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)); return { p, w: p.w * c + p.h * s, h: p.w * s + p.h * c }; };
+  const a = wide(l), k = Math.min(1, (0.96 * W) / Math.max(1, a.w), (0.96 * H) / Math.max(1, a.h)); const fit = k < 1 ? { ...l, scale: Math.max(MIN_SCALE, Math.floor((l.scale ?? 1) * k * 100) / 100) } : l;
+  const b = k < 1 ? wide(fit) : a, in1 = (v: number, half: number, all: number) => clamp(v, Math.min(half, all / 2), Math.max(all - half, all / 2)); const x = in1(b.p.cx, b.w / 2, W), y = in1(b.p.cy, b.h / 2, H);
+  return Math.abs(x - b.p.cx) < 0.5 && Math.abs(y - b.p.cy) < 0.5 ? fit : { ...fit, anchor: undefined, x: r4(x / W), y: r4(y / H) };
+}
+/** A new text shows a hint until something is typed. The unseen mark at its end tells it from real words; a hint is never posted or kept in a draft. */
+export const HINT = '\u200B';
+export const isHint = (l: { kind: string; value: string } | undefined): boolean => !!l && l.kind === 'text' && l.value.endsWith(HINT);
+/** The bin stands in the photo's bottom edge; a low, wide photo has no room for that, so there it stands under the photo. */
 export const BIN = 64;
-export const overBin = (at: { x: number; y: number }, W: number, H: number): boolean => Math.abs(at.x - W / 2) <= BIN / 2 + 8 && at.y >= H - BIN - 20;
+export const binTop = (H: number): number => (H < 320 ? H + 8 : H - BIN - 12);
+export const overBin = (at: { x: number; y: number }, W: number, H: number): boolean => Math.abs(at.x - W / 2) <= BIN / 2 + 8 && at.y >= binTop(H) - (H < 320 ? 0 : 8);
 /** The frame the fingers work in has the photo's own shape, so what is seen is what is saved; a tall one gets narrower instead of being cut. */
 export function frame(ratio: number | null | undefined, avail: number, most = 520): Box {
   const r = ratio && Number.isFinite(ratio) && ratio > 0 ? clamp(ratio, 0.4, 2.5) : 0.8; const w = Math.min(avail, most * r); return { w: Math.round(w), h: Math.round(w / r) };

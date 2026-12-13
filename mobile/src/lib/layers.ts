@@ -43,7 +43,7 @@ export const layerBody = (l: Layer): Layer => ({ kind: l.kind, value: l.value.tr
 export const typed = (v: string, ms: number): string => { const seg = typeof (Intl as any).Segmenter === 'function' ? Array.from(new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' }).segment(v), (x: any) => x.segment) : null; return seg ? seg.slice(0, Math.max(0, Math.floor(ms / 60))).join('') : v; };
 
 /** R187: the layers a post or Blink gets: hidden ones are left out, so the saved file and the posted view match what was on screen. */
-export const postedLayers = (list: Layer[]): Layer[] => list.filter(l => !l.hidden);
+export const postedLayers = (list: Layer[]): Layer[] => list.filter(l => !l.hidden && !(l.kind === 'text' && l.value.endsWith('\u200B')));      // a text nobody typed in (touchLayers HINT) isn't posted
 export const LAYER_NAME_MAX = 40;
 /** A layer name as stored in the draft: plain text, trimmed, at most LAYER_NAME_MAX letters; empty = no name. */
 export const layerName = (v: string): string | undefined => { const t = v.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, LAYER_NAME_MAX); return t || undefined; };

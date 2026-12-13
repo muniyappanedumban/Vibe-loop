@@ -20,7 +20,7 @@ import { useSimple } from '../lib/simple';
 import { frame as frameOf } from '../lib/touchLayers';
 import { available } from '../lib/layerDoc';
 import { problem } from '../lib/layers';
-import { TouchBar, TouchLayers } from '../components/TouchLayers';
+import { TouchBar, BinSpot, TouchLayers } from '../components/TouchLayers';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { Mo } from '../lib/motionKit';
@@ -41,7 +41,8 @@ import { LENSES, Media } from '../components/Lens';
 import { STRENGTHS, lensWith, recipeOf } from '../lib/recipe';
 import { CATS as FCATS, rowOf, keyOf, type CatalogItem } from '../lib/filterCatalog';
 import { MAX_BLINK, MAX_DROP, layerBody, postedLayers, type Layer } from '../lib/layers';
-import { lNew, lSet, lUndo, lRedo, canUndo, canRedo, type LHist, type EdLayer } from '../lib/layerDoc';
+import { HINT, isHint } from '../lib/touchLayers';
+import { lNew, lSet, lUndo, lRedo, lBegin, lEnd, sameList, canUndo, canRedo, type LHist, type EdLayer } from '../lib/layerDoc';
 import { MagicPick } from '../components/MagicPick';
 import { LayerEditor } from '../components/LayerEditor';
 import { StyleLocks } from '../components/StyleLocks'; import { usable, type Lock } from '../lib/styleLockRule';
@@ -136,8 +137,8 @@ export function NewPost({ navigation, route }: any) {
   useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit(v => ({ trimStart: 0, trimEnd: d, speed: startSpeed(presetRef.current, first?.file.kind), captions: [], coverAt: undefined, ...(v.voice ? { voice: v.voice } : {}) })); }, [first?.id]);
   const simple = useSimple(); const [open, setOpen] = useState<'edit' | 'more' | null>(null); const [tool, setTool] = useState<string | null>(null);   // simple LoopVib (OFF): one share page; a short list of tools, one open at a time, each opening under its list. What was set in a closed one still counts
   const adv = (k: string) => !simple || tool === k;
-  const tools = (which: 'edit' | 'more', icon: 'wand' | 'gear', title: string, sub: string, list: [string, string, boolean][]) => !simple ? null : <Card style={{ marginTop: S.md, marginBottom: S.sm }}>
-    <Row icon={icon} title={title} sub={sub} onPress={() => { setTool(null); setOpen(o => (o === which ? null : which)); }} />
+  const tools = (which: 'edit' | 'more', icon: 'wand' | 'gear', title: string, list: [string, string, boolean][]) => !simple ? null : <Card style={{ marginTop: S.md, marginBottom: S.sm }}>
+    <Row icon={icon} title={title} sub={list.filter(x => x[2]).map(x => x[1]).join(', ')} onPress={() => { setTool(null); setOpen(o => (o === which ? null : which)); }} />
     {open === which ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{list.filter(x => x[2]).map(([k, label]) => <Chip key={k} label={label} active={tool === k} onPress={() => setTool(x => (x === k ? null : k))} />)}</View> : null}
   </Card>;
   const { toast, show } = useToast();
@@ -147,7 +148,7 @@ export function NewPost({ navigation, route }: any) {
   // Draftbox: autosave to the server so the draft follows you to another device (features.drafts). Media stays local.
   const restore = (b: any) => { if (Array.isArray(b.layers)) setLayers(b.layers as Layer[]); setAiText(b.ai === true); if (b.mode) setMode(b.mode); setText(b.text ?? ''); setLens(b.lens ?? 'none'); setPower(typeof b.power === 'number' ? b.power : 1); setVEdit(v => ({ ...v, voice: voiceOf(b) ?? v.voice })); if (b.hue != null) setHue(b.hue); if (b.bg) setBg(b.bg); setPlace(b.place ?? '');
     setCollab(b.collab ?? ''); setSound(b.sound ?? null); setHeldChoice(draftHasChoice(b)); if (b.audience === 'public' || b.audience === 'circle' || b.audience === 'quiet') setAudience(b.audience); else if (b.audience === 'chosen') { setAudience('chosen'); setChosen(chosenFrom(b.chosen)); } else if (b.audience) setAudience('circle'); if (b.hours) setHours(b.hours); setPollQ(b.pollQ ?? ''); setPollO(b.pollO ?? ''); setSchedAt(b.schedAt ?? null); };
-  const draftBody = { mode, text, lens, ...(layers.length ? { layers } : {}),   // R187: the draft keeps the layers, with their draft-only name and hidden
+  const draftBody = { mode, text, lens, ...(layers.some(l => !isHint(l)) ? { layers: layers.filter(l => !isHint(l)) } : {}),   // R187: the draft keeps the layers, with their draft-only name and hidden
   ...(looks && power < 1 ? { power } : {}), ...(voiceOf(vEdit) ? { voice: vEdit.voice } : {}), hue, bg, place, collab, sound, audience, ...(audience === 'chosen' ? { chosen } : {}), hours, pollQ, pollO, schedAt, ...(heldChoice ? { held: true } : {}), ...(aiText ? { ai: true } : {}) };
   // Opening a saved draft: don't autosave over it until it has loaded (a failed load shows a retry instead of an empty composer).
   const [draftLoad, setDraftLoad] = useState<'idle' | 'loading' | 'failed'>(route?.params?.draftId ? 'loading' : 'idle');
@@ -239,8 +240,13 @@ export function NewPost({ navigation, route }: any) {
   const touch = useConfig(c => available(c.cfg.features as any)) && simple && textOk && !!local; const [tAt, setTAt] = useState(-1); const [tEdit, setTEdit] = useState(false); const held = useState<string[]>([]); const win = useWindowDimensions();
   const apiEdit = first && !isNoEdit(first.edit) ? toApiEdit(first.edit, first.file.width, first.file.height) : null;
   const tf = frameOf(mode === 'story' ? win.width / win.height : apiEdit ? ((apiEdit.crop?.w ?? 1) * (apiEdit.srcAr ?? 1)) / (apiEdit.crop?.h ?? 1) : first?.file.width && first.file.height ? first.file.width / first.file.height : null, win.width - 2 * (S.lg + 4));
-  const addWords = () => { const no = problem(layers, { kind: 'text', value: 'Aa', x: 0.5, y: 0.5 }, { max: mode === 'story' ? MAX_BLINK : MAX_DROP, teenPublic: false }); if (no) return show(no, 'err'); setLayers(v => [...v, { kind: 'text', value: $t("app.screens.Studio.your_text", "Your text"), x: 0.5, y: 0.5 }]); setTAt(layers.length); setTEdit(true); };
-  const touchOn = touch ? <TouchLayers list={layers} onChange={setLayers} w={tf.w} h={tf.h} at={tAt} setAt={i => { setTAt(i); setTEdit(false); }} onUndo={() => setLh(lUndo)} locked={held[0]} onEdit={() => setTEdit(true)} onSize={l => setLh(h => ({ ...h, now: h.now.map(x => (x.id === l.id ? l : x)) }))} /> : null;
+  const fit = useState<{ current: (l: EdLayer) => EdLayer }>(() => ({ current: l => l }))[0]; const [bin, setBin] = useState<boolean | null>(null);
+  // Typing one text is one undo step; a text nobody typed in goes away again.
+  const tidy = (h: LHist): LHist => (h.now.some(l => isHint(l as unknown as Layer)) ? { ...h, now: h.now.filter(l => !isHint(l as unknown as Layer)) } : h);
+  const undo = () => { setTEdit(false); setLh(h => { const c = tidy(h); return h.live && sameList(c.start ?? c.now, c.now) ? lEnd(c) : lUndo(c); }); };
+  React.useEffect(() => { if (tEdit) { setLh(lBegin); return; } const k = layers.findIndex(isHint); if (k >= 0) setTAt(a => (a === k ? -1 : a > k ? a - 1 : a)); setLh(h => lEnd(tidy(h))); }, [tEdit]);
+  const addWords = () => { const no = problem(layers, { kind: 'text', value: 'Aa', x: 0.5, y: 0.5 }, { max: mode === 'story' ? MAX_BLINK : MAX_DROP, teenPublic: false }); if (no) return show(no, 'err'); if (tEdit && isHint(layers[tAt])) return; setLh(lBegin); setLayers(v => [...v, { kind: 'text', value: $t("app.screens.Studio.your_text", "Your text") + HINT, x: 0.5, y: 0.5 }]); setTAt(layers.length); setTEdit(true); };
+  const touchOn = touch ? <TouchLayers list={layers} onChange={setLayers} w={tf.w} h={tf.h} at={tAt} setAt={i => { setTAt(i); setTEdit(false); }} onUndo={undo} onBin={setBin} fit={fit} locked={held[0]} onEdit={() => setTEdit(true)} onSize={l => setLh(h => ({ ...h, now: h.now.map(x => (x.id === l.id ? l : x)) }))} /> : null;
   const blinkLayers = mode === 'story' && textOk && layers.length ? { layers: postedLayers(layers).map(layerBody) } : {};
   // Dual camera (features.dualCamera, OFF): two photos shown as one picture
   const dualOn = useConfig(c => c.cfg.features.dualCamera === true); const [pair, setPair] = useState<Pair | null>(null); const fromDual = route?.params?.fromDual;
@@ -374,10 +380,12 @@ export function NewPost({ navigation, route }: any) {
   const wrapFoot = (btns: React.ReactNode) => swipeOn ? <View style={{ flex: 1, gap: S.sm }}>
     <Segmented options={MODES.map(m => ({ key: m, label: m === 'post' ? lxDrop : m === 'story' ? lxBlink : lxThought }))} value={mode as any} onChange={k => setMode(k as any)} />
     <View style={{ flexDirection: 'row', gap: S.sm }}>{btns}</View></View> : btns;
+  // Simple: the words come right under the photo, where they are seen without scrolling.
+  const captionUp = simple && !!local && mode !== 'thought'; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><MojiKeyboard f={mf} /></View>;
   return (
     <FooterHost>
       <Screen bottom={200} noTop>
-        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={simple ? (mode === 'story' ? $t("app.screens.Studio.new_story", "New story") : $t("app.screens.Studio.new_post", "New post")) : $t("app.screens.Studio.make", "Make")} sub={simple ? (draft.state === 'saved' ? $t("app.screens.Studio.draft_saved", "Draft saved") : undefined) : draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : narrow ? undefined : 'Drop, thought or Blink'} right={<View style={{ flexDirection: 'row', gap: S.xs, alignItems: 'center' }}>{swipeOn && !simple ? <Btn small iconOnly kind="ghost" title={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}{!simple || touch || tool ? <><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="back" disabled={!canUndo(lh)} onPress={() => setLh(lUndo)} /><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => setLh(lRedo)} /></> : null}{draftsOn && isOnline && !swipeOn && !simple ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.save_draft", "Save draft")} icon="check" disabled={draft.state === 'saving'} onPress={() => void draft.saveNow()} /> : null}{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
+        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={simple ? (mode === 'story' ? $t("app.screens.Studio.new_story", "New story") : $t("app.screens.Studio.new_post", "New post")) : $t("app.screens.Studio.make", "Make")} sub={simple ? (draft.state === 'saved' ? $t("app.screens.Studio.draft_saved", "Draft saved") : undefined) : draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : narrow ? undefined : 'Drop, thought or Blink'} right={<View style={{ flexDirection: 'row', gap: S.xs, alignItems: 'center' }}>{swipeOn && !simple ? <Btn small iconOnly kind="ghost" title={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}{!simple || touch || tool ? <><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="undo" disabled={!canUndo(lh) && !lh.live} onPress={undo} /><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => { setTEdit(false); setLh(h => lRedo(tidy(h))); }} /></> : null}{draftsOn && isOnline && !swipeOn && !simple ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.save_draft", "Save draft")} icon="check" disabled={draft.state === 'saving'} onPress={() => void draft.saveNow()} /> : null}{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
         {simple && mode !== 'story' && !tray.items.length ? <Btn small kind="ghost" icon={mode === 'thought' ? 'image' : 'text'} title={mode === 'thought' ? $t("app.screens.Studio.with_photo", "Add a photo or video") : $t("app.screens.Studio.words_only", "Write words only")} onPress={() => { if (mode === 'post') return setMode('thought'); setMode('post'); void fromGallery('all'); }} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
         {(oneTap || (simple && !tray.items.length)) && mode !== 'thought' ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{/* R171: one tap to the camera or the gallery (features.makeOneTap, OFF) */}
           <Btn title={$t("app.screens.Studio.camera", "Camera")} icon="camera" style={{ flex: 1 }} onPress={() => camOn ? navigation.navigate('MakeCamera') : pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
@@ -400,14 +408,14 @@ export function NewPost({ navigation, route }: any) {
           <Chip label={$t("app.screens.Studio.blink", "Blink")} icon="clock" active={mode === 'story'} onPress={() => setMode('story')} />
         </View>}
 
-        <View style={swipeOn ? { marginTop: S.sm, marginHorizontal: -(S.lg + 4) } : { marginTop: S.lg }} {...(swipeOn && !simple ? swipe.panHandlers : {})}>
+        <View style={swipeOn ? { marginTop: S.sm, marginHorizontal: -(S.lg + 4) } : { marginTop: S.lg, ...(touch ? { zIndex: 2 } : null) }} {...(swipeOn && !simple ? swipe.panHandlers : {})}>
           {mode === 'thought' ? (
             <View><Mo motionKey="glow.r72_create_make_aspect_ratio_morph" trigger={tAspect}><View style={[s.thought, { backgroundColor: bg, overflow: 'hidden' }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}>{skyGrad && bg === BGS[0] ? <LinearGradient colors={[skyGrad.c.accent, skyGrad.c.accent2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}<Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View></Mo>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
           ) : (
-            touch && local ? <View style={{ alignSelf: 'center', width: tf.w, height: tf.h, borderRadius: 26, overflow: 'hidden' }}>
+            touch && local ? <View style={{ alignSelf: 'center', width: tf.w, height: tf.h }}><View style={{ width: tf.w, height: tf.h, borderRadius: 26, overflow: 'hidden' }}>
               {local.kind === 'video' ? <VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} h={tf.h} /> : apiEdit ? <EditedMedia uri={local.uri} edit={apiEdit} width={tf.w} height={tf.h} /> : <Media uri={local.uri} hue={hue} lens={drawn} city={place.split(',').pop()?.trim()} h={tf.h} />}
-              {drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}{touchOn}</View> :
+              {drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}{touchOn}</View><BinSpot over={bin} w={tf.w} h={tf.h} /></View> :
             local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 380} />{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</View> :
             local && first && !isNoEdit(first.edit) ? <EditedMedia uri={local.uri} edit={toApiEdit(first.edit, first.file.width, first.file.height)} radius={26}>{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</EditedMedia> :
             <Media uri={local?.uri} hue={hue} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26}>
@@ -417,7 +425,8 @@ export function NewPost({ navigation, route }: any) {
           )}
         </View>
 
-        {touch ? <TouchBar list={layers} onChange={setLayers} at={tAt} setAt={setTAt} onAddText={addWords} editing={tEdit} setEditing={setTEdit} locked={held[0]} /> : null}
+        {touch ? <TouchBar list={layers} onChange={setLayers} at={tAt} setAt={setTAt} onAddText={addWords} editing={tEdit} setEditing={setTEdit} locked={held[0]} fit={fit} /> : null}
+        {captionUp ? captionBox : null}
         {mode !== 'thought' ? (<>
           <View style={{ marginTop: S.md }}>
             {mode === 'post' && local?.kind === 'video' && vTypes.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }} accessibilityLabel={$t("app.screens.Studio.video_type", "Video type")}>
@@ -440,7 +449,7 @@ export function NewPost({ navigation, route }: any) {
             {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
           </View>
           {!isOnline && local ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.sign_in_to_upload_this_photo", "Sign in to upload this photo.")}</Text> : null}
-          {local ? tools('edit', 'wand', $t("app.screens.Studio.edit", "Edit"), $t("app.screens.Studio.edit_sub", "Looks, text, stickers and drawing"), [['video', $t("app.screens.Studio.tool_video", "Trim, speed, captions"), local.kind === 'video'], ['looks', $t("app.screens.Studio.tool_looks", "Looks"), true], ['layers', $t("app.screens.Studio.tool_layers", "Text and stickers"), textOk], ['draw', $t("app.screens.Studio.tool_draw", "Draw"), drawOk]]) : null}
+          {local ? tools('edit', 'wand', $t("app.screens.Studio.edit", "Edit"), [['video', $t("app.screens.Studio.tool_video", "Trim, speed, captions"), local.kind === 'video'], ['looks', $t("app.screens.Studio.tool_looks", "Looks"), true], ['layers', $t("app.screens.Studio.tool_layers", "Text and stickers"), textOk], ['draw', $t("app.screens.Studio.tool_draw", "Draw"), drawOk]]) : null}
           {adv('video') && local?.kind === 'video' ? (
             <Card style={{ marginTop: S.md }}>
               <Text style={T.h3}>{$t("app.screens.Studio.auto_edit", "Auto Edit")}</Text>
@@ -539,8 +548,8 @@ export function NewPost({ navigation, route }: any) {
           <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>{(swipeOn ? BGS.map(x => x === '#14B88D' ? '#38BDF8' : x) : BGS).map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, swipeOn && { borderWidth: 1, borderColor: C.line }, bg === b && { borderColor: swipeOn ? C.violet : C.lime, borderWidth: 3 }]} />)}</View>
         )}
 
-        <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><MojiKeyboard f={mf} /></View>
-        {tools('more', 'gear', $t("app.screens.Studio.more_tools", "More"), $t("app.screens.Studio.more_list_sub", "Mood, poll, sound and help with words"), [['words', $t("app.screens.Studio.tool_words", "Help with words"), mode === 'post' || sugOn], ['about', mode === 'story' ? $t("app.screens.Studio.tool_timer", "How long it stays") : $t("app.screens.Studio.tool_about", "Mood, poll, sound"), true], ['canvas', $t("app.screens.Studio.tool_canvas", "Audio and big caption"), canvasOn && mode === 'post' && isOnline], ['studio', $t("app.screens.Studio.tool_studio", "Studio"), true]])}
+        {captionUp ? null : captionBox}
+        {tools('more', 'gear', $t("app.screens.Studio.more_tools", "More"), [['words', $t("app.screens.Studio.tool_words", "Help with words"), mode === 'post' || sugOn], ['about', mode === 'story' ? $t("app.screens.Studio.tool_timer", "How long it stays") : $t("app.screens.Studio.tool_about", "Mood, poll, sound"), true], ['canvas', $t("app.screens.Studio.tool_canvas", "Audio and big caption"), canvasOn && mode === 'post' && isOnline], ['studio', $t("app.screens.Studio.tool_studio", "Studio"), true]])}
         {simple && adv('studio') ? <Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}
         {adv('words') && mode === 'post' ? <WriteHelp idea={text} kinds={['caption', 'description', 'title']} use={$t("app.screens.Studio.use_text", "Add to my text")} onUse={v => { setText(x => (x.trim() ? `${x.trimEnd()}\n\n${v}` : v).slice(0, 2200)); setAiText(true); }} /> : null}
         {tags.length ? <Mo motionKey="glow.r72_create_make_hashtag_suggest_fan" trigger={tags.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: -4, marginBottom: S.sm }}>{tags.map(t => <Tag key={t} label={t} color={t.startsWith('@') ? C.pink : C.violet} bg={t.startsWith('@') ? C.pinkSoft : C.violetSoft} />)}</View></Mo> : null}
