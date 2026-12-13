@@ -86,7 +86,7 @@ def test_replies_are_checked_in_code_retried_once_then_dropped(monkeypatch):
     import httpx
     from app import rji_models as R
     te = R.reply_plan("నా ఆర్డర్ ఎక్కడ ఉంది?"); kn = R.reply_plan("ನನ್ನ ಆರ್ಡರ್ ಎಲ್ಲಿದೆ?"); en = R.reply_plan("where is my money"); hl = R.reply_plan("Kal payment aayega kya? Mera payout pending hai")
-    assert R.reply_faults("క్షమించండి, VibeLoop యాప్‌లో చూడండి. 2 నిమిషాలు.", te) == []            # own script, the brand name, digits and joiners are fine
+    assert R.reply_faults("క్షమించండి, LoopVib యాప్‌లో చూడండి. 2 నిమిషాలు.", te) == []            # own script, the brand name, digits and joiners are fine
     assert R.reply_faults("ನಿಮ್ಮ ಆર્ડರ್ ನೋಡಿ", kn) == ["script"]                                   # Gujarati letters inside Kannada
     assert R.reply_faults("మీ ఆర్డర్ల విభాగంలో చూడండి", te) == ["place"] and R.reply_faults("ಆರ್ಡರ್ ಟ್ಯಾಬ್ ನೋಡಿ", kn) == ["place"]   # a section named in the language's own letters
     assert R.reply_faults("ನಿಮ್ಮ разрешение ನೋಡಿ", kn) == ["script"]                              # any other writing system

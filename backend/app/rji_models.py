@@ -74,7 +74,7 @@ def reply_plan(text: str) -> dict:
 
 def reply_rule(text: str) -> str: return reply_plan(text)["rule"]
 
-OK_LATIN = {"vibeloop", "rji", "ai", "otp", "upi", "pin", "sms", "ok", "app", "glow", "hush"}
+OK_LATIN = {"loopvib", "vibeloop", "rji", "ai", "otp", "upi", "pin", "sms", "ok", "app", "glow", "hush"}
 CANT_READ = "I could not understand that well enough to answer. Please write it in Tamil letters or in English."
 
 SECTION_WORDS = ("सेक्शन", "अनुभाग", "विभाग", "टैब", "टॅब", "मेनू", "मेन्यू", "பிரிவ", "தாவல்", "மெனு", "செக்ஷன்", "విభాగ", "సెక్షన్", "ట్యాబ్", "మెను", "మెనూ",
