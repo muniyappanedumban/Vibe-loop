@@ -1,5 +1,5 @@
 // R180: the Ads Manager section inside the main app. The entry shows to every signed-in person while the admin switch
-// adsManagerApp is exactly true and the Business screen is open (money and ads, sectionSwitches). A person who is not an
+// adsManagerApp is exactly true, also while payments are closed (sectionSwitches). A person who is not an
 // advertiser yet lands on the existing business sign-up (Business), then its dashboard; an advertiser goes to the More pages.
 // The server keeps every business permission (adults only, region, role, person) on each call.
 import { useEffect, useState } from 'react';

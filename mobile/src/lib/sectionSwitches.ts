@@ -31,7 +31,8 @@ export const DEFAULT_OFF = ['nearby', 'hoodPlus', 'assessments', 'socOriginals',
  *  opt-in here; their entry points are hidden while money is off and the server answers them read-only. */
 export const MONEY_STAYS_REACHABLE = ['Payments', 'Payouts', 'PayoutDetails', 'BusinessBilling', 'Earnings', 'CashFlow', 'BackstagePass', 'Props'];
 export const OPT_IN_ROUTES: Record<string, string[]> = {
-  Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
+  // Ads Manager pages also open on the admin's own switch (adsManagerApp) while payments are closed: drafts only, the server refuses spending
+  Business: ['money|adsManagerApp', 'ads|adsManagerApp'], BusinessCampaignNew: ['money|adsManagerApp', 'ads|adsManagerApp'], BusinessCampaign: ['money|adsManagerApp', 'ads|adsManagerApp'], BusinessLeads: ['money|adsManagerApp', 'ads|adsManagerApp'],
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough

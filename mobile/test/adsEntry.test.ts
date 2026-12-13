@@ -12,7 +12,8 @@ test('the entry shows on the switch alone (not only for advertisers), in Profile
   assert.match(s, /return \{ show: on,/);
   assert.match(src('../src/screens/Money.tsx'), /navigation\.navigate\(ads\.route\)/);
   assert.match(src('../src/screens/Earn.tsx'), /ads\.show \? <Card[^]*navigation\.navigate\(ads\.route\)/);
-  assert.match(src('../src/screens/MeSections.tsx'), /key: 'money'[^\n]*route: 'Business', label: 'Ads Manager'/);
+  assert.match(src('../src/screens/MeSections.tsx'), /key: 'ads', label: 'Ads Manager'[^\n]*route: 'Business', label: 'Ads Manager'/);
+  assert.match(src('../src/screens/SettingsFinder.tsx'), /t: 'Ads Manager'[^\n]*route: 'Business'/);
 });
 test('any personal account can start advertising; switching account mode stays optional', () => {
   const b = src('../src/screens/Business.tsx');
