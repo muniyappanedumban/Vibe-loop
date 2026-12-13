@@ -16,7 +16,7 @@ type V = {
   redis: Probe & { memoryBytes?: number; keys?: number };
   realtime: { socketsThisProcess: number; usersThisProcess: number; usersOnline: number; scope: string };
   media: Probe & { path: string; totalBytes?: number; usedBytes?: number; freeBytes?: number };
-  backups: Probe & { newest?: string; ageHours?: number; sizeBytes?: number; count?: number };
+  backups: Probe & { newest?: string; ageHours?: number; sizeBytes?: number; count?: number; drill?: { ok: boolean; ageDays: number; stale: boolean; dump?: string; users?: number; error?: string } | null };
   work: { key: string; label: string; byStatus: Record<string, number> | null }[];
   push: { ok: boolean | null; last24h?: Record<string, number>; total?: number; failureRate?: number };
   rtc: { turnConfigured: boolean; note: string };
@@ -72,7 +72,7 @@ export function VitalsPage() {
       {svc('Redis', v.redis, [['Round trip', v.redis.ms != null ? v.redis.ms + ' ms' : '—'], ['Memory', bytes(v.redis.memoryBytes)], ['Keys', String(v.redis.keys ?? '—')]])}
       {svc('Realtime', { ok: true }, [['Users online', String(v.realtime.usersOnline)], ['Sockets (this process)', String(v.realtime.socketsThisProcess)], ['Scope', v.realtime.scope]])}
       {svc('Media disk', v.media, [['Used', `${bytes(v.media.usedBytes)}${pct != null ? ` (${pct}%)` : ''}`], ['Free', bytes(v.media.freeBytes)]])}
-      {svc('Backups', v.backups, [['Newest', v.backups.newest ?? '—'], ['Age', v.backups.ageHours != null ? v.backups.ageHours + ' h' : '—'], ['Kept', String(v.backups.count ?? '—')]])}
+      {svc('Backups', v.backups, [['Newest', v.backups.newest ?? '—'], ['Age', v.backups.ageHours != null ? v.backups.ageHours + ' h' : '—'], ['Kept', String(v.backups.count ?? '—')], ['Size', v.backups.sizeBytes != null ? (v.backups.sizeBytes / 1048576).toFixed(1) + ' MB' : '—'], ['Last restore drill', v.backups.drill ? `${v.backups.drill.ok ? 'passed' : 'FAILED' + (v.backups.drill.error ? ' (' + v.backups.drill.error + ')' : '')} · ${v.backups.drill.ageDays} days ago${v.backups.drill.stale ? ' · due' : ''}` : 'none reported']])}
       {svc('Push (24 h)', { ok: v.push.ok === null ? null : (v.push.failureRate ?? 0) < 0.05 }, [['Sent', String(v.push.last24h?.sent ?? 0)], ['Failed', String(v.push.last24h?.failed ?? 0)], ['Failure rate', ((v.push.failureRate ?? 0) * 100).toFixed(1) + '%']])}
       {v.sms && svc('SMS codes (today)', v.sms, [['Sent', String(v.sms.sent)], ['Failed', String(v.sms.failed)]])}
       {v.email && svc('Email (today)', v.email, [['Sent', String(v.email.sent)], ['Failed', String(v.email.failed)]])}
