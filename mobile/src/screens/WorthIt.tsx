@@ -8,6 +8,7 @@ import { Screen, Header, Card, Btn, Chip, Field, LoadState, Toggle } from '../co
 import { call, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
+import { MomentArt } from '../components/MomentArt';
 import { sendReport, ReportState, reportWords } from '../lib/report';
 import { barcode, bestPick, cleanLink, Want } from '../lib/worthitRules';
 import { chosenOf, NO_BEST, Product, ratingLine, Reviews, shared, toItem, useCompare } from '../lib/worthitApp';
@@ -89,7 +90,7 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Ev key={n} motionKey="both.moment_worthit_57" kind="pop" when={stars === n} trigger={stars}><Chip label={`${n}`} active={stars === n} onPress={() => setStars(n)} /></Ev>)}</View>
         <Field label="What you found (optional)" value={text} onChangeText={setText} maxLength={1000} multiline />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Toggle value={gifted} onChange={setGifted} label="I got it for free" /><Text style={[T.body, { flex: 1 }]}>I got it for free</Text></View>
-        <Ev motionKey="both.moment_worthit_60" kind="rise" when={said?.t === SENT} trigger={said}><Ev motionKey="both.moment_worthit_64" kind="slide" when={said?.t === GONE} trigger={said}><Saying text={said?.t ?? null} bad={said?.bad} /></Ev></Ev>
+        {said?.t === SENT ? <MomentArt motionKey="both.moment_worthit_60" trigger={said} /> : null}<Ev motionKey="both.moment_worthit_60" kind="rise" when={said?.t === SENT} trigger={said}><Ev motionKey="both.moment_worthit_64" kind="slide" when={said?.t === GONE} trigger={said}><Saying text={said?.t ?? null} bad={said?.bad} /></Ev></Ev>
         <Btn title={busy ? 'Working…' : 'Post review'} disabled={busy || !stars} onPress={() => run(async () => { await call('POST', `/posts/${id}/worthit/reviews`, { rating: stars, text: text.trim(), gifted }); setStars(0); setText(''); setGifted(false); return SENT; })} />
       </>}
     </Ev>
@@ -115,7 +116,7 @@ export function WorthItCompare({ navigation }: any) {
         <Text accessibilityRole="header" style={T.h3}>What matters to you</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{keys.map(k => { const w = live.find(x => x.key === k); return <Ev key={k} motionKey="both.moment_worthit_38" kind="pop" when={!!w} trigger={w?.better}><Ev motionKey="both.moment_worthit_39" kind="slide" when={!w} trigger={!!w}><Chip label={w ? `${k}: ${w.better}` : k} active={!!w} onPress={() => turn(k)} /></Ev></Ev>; })}</View>
         {!keys.length ? <Text style={T.small}>They state no fact as a number in the same unit, so none can be called best.</Text>
-          : <Ev motionKey="both.moment_worthit_41" kind="stamp" when={!!pick.best} trigger={pick.best?.id}><Ev motionKey="both.moment_worthit_43" kind="wobble" when={!pick.best && live.length > 0} trigger={pick.best ? null : pick.reason}><Card><Text style={T.h3}>{pick.best ? `Best for what you chose: ${pick.best.name}` : NO_BEST[pick.reason]}</Text>{pick.best ? pick.why.map(w => <Ev key={w} motionKey="both.moment_worthit_42" kind="rise"><Text style={T.small}>{w}</Text></Ev>) : null}</Card></Ev></Ev>}
+          : <Ev motionKey="both.moment_worthit_41" kind="stamp" when={!!pick.best} trigger={pick.best?.id}><Ev motionKey="both.moment_worthit_43" kind="wobble" when={!pick.best && live.length > 0} trigger={pick.best ? null : pick.reason}><Card>{pick.best ? <MomentArt motionKey="both.moment_worthit_41" trigger={pick.best.id} /> : null}<Text style={T.h3}>{pick.best ? `Best for what you chose: ${pick.best.name}` : NO_BEST[pick.reason]}</Text>{pick.best ? pick.why.map(w => <Ev key={w} motionKey="both.moment_worthit_42" kind="rise"><Text style={T.small}>{w}</Text></Ev>) : null}</Card></Ev></Ev>}
       </>}
     </Screen>
   );
