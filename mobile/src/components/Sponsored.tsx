@@ -30,6 +30,7 @@ import { useConfig } from '../lib/config';
 import { same, scope } from '../lib/accountScope';
 import { joinResult } from '../lib/publicGroups';
 import { useMoney } from '../screens/Money2';
+import { Fx, useMotion } from '../lib/motion';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
 export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | HushPlace;
@@ -154,6 +155,7 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' | 'settings' }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
   const cards = useConfig(s => (s.cfg.features as any).adCards === true);
+  const moLabel = useMotion('glow.sponsored_label'); const moCta = useMotion('glow.ad_card_cta');   // R124: both default OFF in the catalogue
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
@@ -164,7 +166,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' 
     <View ref={ev.box} collapsable={false}><Card style={{ marginBottom: 16, padding: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
         <View style={st.logo}><Icon name="shop" size={16} color={C.violet} /></View>
-        <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Seals of={ad} /></View><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></View>
+        <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Seals of={ad} /></View><Fx on={moLabel} kind="shimmer"><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></Fx></View>
         <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
@@ -174,7 +176,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' 
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}
         {cards ? <AdEventLine e={(cr as any)?.event} /> : null}
-        {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /> : null}
+        {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Fx on={moCta} kind="pop" trigger={ad.campaignId ?? ad.id}><Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /></Fx> : null}
         {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }, textAd && { color: ts.fg }]}>{go.under}</Text> : null}
       </View>
     </Card></View>

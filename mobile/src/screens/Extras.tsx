@@ -173,7 +173,7 @@ export function Trust({ navigation }: any) {
         <TrustScoreCard />
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.Extras.private_account", "Private account")} sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
-            right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label={$t("app.screens.Extras.private_account", "Private account")} />} />
+            right={live && typeof priv !== 'boolean' ? undefined : <Ev motionKey="both.r132_settings_privacy_toggle" kind="pop" trigger={live ? !!priv : p.privateAccount}><Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label={$t("app.screens.Extras.private_account", "Private account")} /></Ev>} />
           <Row icon="heart" title={$t("app.screens.Extras.hide_reaction_counts", "Hide reaction counts")} sub={$t("app.screens.Extras.others_don_t_see_how_many_reactions_your", "Others don’t see how many reactions your posts have; you still do")} right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label={$t("app.screens.Extras.hide_reaction_counts_from_others", "Hide reaction counts from others")} />} />
           <PostDefaults />
           <CommentRules />
@@ -266,7 +266,7 @@ function ResetCard() {
   </Card></Mo>;
 }
 function AppearanceCard() {
-  const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
+  const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle'); const moLook = useMotion('both.appearance');   // R124 (OFF)
   const blackOn = useConfig(x => (x.cfg.features as any).amoledTheme === true);   // R90 AMOLED (OFF by default)
   // R114 port of APPEAR-2/3: everything new shows only when the admin turned it on (strict === true; missing = today's card).
   const a = useConfig(x => x.cfg.appearance as any);
@@ -281,7 +281,7 @@ function AppearanceCard() {
   const fix = (v: string) => (blackOn || v !== 'black' ? v : 'dark');
   return (
     <Card style={{ marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Fx on={moLook} kind="rise" trigger={shown}><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></Fx></View>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.light_dark_or_follow_your_phone_the_app_", "Light, Dark or follow your phone. The app restarts once to apply it.")}</Text>
       <Choices options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
       {splitOn ? <View style={{ marginTop: 12 }}>
@@ -391,7 +391,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('DataUse') ? <Row icon="lock" tint={C.violet} title={$t("app.screens.Extras.what_uses_your_data", "What uses your data")} sub={$t("app.screens.Extras.optional_features_and_whether_their_data", "Optional features and whether their data stays on this phone")} onPress={() => navigation.navigate('DataUse')} /> : null}
         {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title={$t("app.screens.Extras.privacy_dashboard", "Privacy dashboard")} sub={$t("app.screens.Extras.what_we_hold_about_you_devices_who_saw_y", "What we hold about you, devices, who saw your Blinks")} onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
         {growthOn ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_growth", "Creator Growth")} sub={$t("app.screens.Extras.guides_reach_over_time_audience_growth", "Guides, reach over time, audience growth")} onPress={() => navigation.navigate('CreatorGrowth', { mode: 'glow' })} /> : null}
-        {gamesHubOn ? <Row icon="star" tint={C.violet} title={$t("app.screens.Extras.games", "Games")} sub="30 classic and new games" onPress={() => navigation.navigate('GamesHub')} /> : null}
+        {gamesHubOn ? <Ev motionKey="both.r132_settings_gaming_section_open" kind="rise"><Row icon="star" tint={C.violet} title={$t("app.screens.Extras.games", "Games")} sub="30 classic and new games" onPress={() => navigation.navigate('GamesHub')} /></Ev> : null}
         {keep('Wellbeing') ? <Row icon="clock" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.wellbeing", "Wellbeing")} sub={$t("app.screens.Extras.daily_limit_break_reminders_bedtime_quie", "Daily limit, break reminders, bedtime, quiet mode")} onPress={() => navigation.navigate('Wellbeing')} /> : null}
         {vibePulseOn ? <Row icon="chart" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.vibe_pulse", "VibePulse")} sub={$t("app.screens.Extras.vibe_pulse_sub", "Your week: what you made, replies, time, focus")} onPress={() => navigation.navigate('VibePulse')} /> : null}
         {keep('FocusModes') ? <Row icon="bell" tint={C.violet} title="Focus modes" sub="Work, study, sleep — hold back notifications" onPress={() => navigation.navigate('FocusModes')} /> : null}

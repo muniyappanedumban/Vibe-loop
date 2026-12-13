@@ -1,6 +1,6 @@
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
-import { ListSkeleton } from '../../lib/motion';
+import { Fx, ListSkeleton, useMotion } from '../../lib/motion';
 // Group invitations from lead forms (owner spec §11): you joined nothing yet — accept or decline each one. Server: /me/group-invites.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View, ActivityIndicator } from 'react-native';
@@ -11,7 +11,7 @@ type Inv = { formId: string; kind: 'group' | 'town'; title: string; expiresAt: n
 
 export function GroupInvites() {
   const [items, setItems] = useState<Inv[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null);
-  const { toast, show } = useCToast();
+  const { toast, show } = useCToast(); const moGroup = useMotion('both.lead_to_group');   // R124 (OFF): an invitation from a lead form
   const load = useCallback(() => { setErr(null); call<Inv[]>('GET', '/me/group-invites').then(setItems).catch(e => setErr(e?.message ?? "Couldn't load invitations")); }, []);
   usePulled(() => load());
   useEffect(load, [load]);
@@ -32,7 +32,7 @@ export function GroupInvites() {
           <Text style={ct.small}>{i.kind === 'group' ? 'Hush group' : 'Glow Town'} · expires {new Date(i.expiresAt).toLocaleDateString('en-IN')}</Text>
           <Text style={ct.small}>{$t("app.chat.screens.GroupInvites.members_won_t_see_your_phone_number", "Members won't see your phone number.")}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <CBtn small title={$t("app.chat.screens.GroupInvites.join", "Join")} disabled={busy === i.formId} onPress={() => answer(i, 'accept')} />
+            <Fx on={moGroup} kind="pop"><CBtn small title={$t("app.chat.screens.GroupInvites.join", "Join")} disabled={busy === i.formId} onPress={() => answer(i, 'accept')} /></Fx>
             <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInvites.decline", "Decline")} disabled={busy === i.formId} onPress={() => answer(i, 'decline')} />
           </View>
         </CCard>))}

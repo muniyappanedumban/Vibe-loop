@@ -10,6 +10,7 @@ import { useGet } from '../lib/useGet';
 import { openLinkSafely } from '../lib/linkSafety';
 import { ist } from '../lib/locale';
 import { MyMeetings } from './Jobs';
+import { Fx, useMotion } from '../lib/motion';
 import { canJoin, handles, istDay, istTime, link, open, over, soon, started, type Item, type Meeting, type Person } from '../lib/meetings';
 
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md } as const;
@@ -71,6 +72,7 @@ export function MeetingView({ route }: any) {
     try { setD(await call<Meeting>('POST', `/meetings/${id}/${what}`, body)); setMove(false); setSure(false); load(); return true; }   // load: a reload that began before this change is dropped
     catch (e: any) { show(e.message, 'err'); return false; } finally { setBusy(false); }
   };
+  const moLink = useMotion('both.meeting_link');   // R124 (OFF)
   if (!m) return <Screen><Header title={$t("app.screens.Meetings.meeting", "Meeting")} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const host = m.myRole === 'host', asked = m.myResponse === 'pending' && host, on = started(m, now), url = link(m.place);
   const other = () => { const at = istTime(day, time); if (!at || !soon(at, Date.now())) return show(badTime(), 'err'); run(host ? 'reschedule' : 'respond', host ? { startsAt: at } : { response: 'propose', proposeAt: at }); };
@@ -84,7 +86,7 @@ export function MeetingView({ route }: any) {
       {m.agenda ? <Text style={[T.body, { marginTop: 8 }]}>{m.agenda}</Text> : null}
       {m.recording ? <Text style={[T.small, { marginTop: 8 }]}>{m.recordingAllowed ? $t("app.screens.Meetings.rec_yes", "Everybody agreed to a recording.") : $t("app.screens.Meetings.rec_no", "The host asked to record. Not everybody has agreed, so recording isn’t allowed.")}</Text> : null}
       {m.recording && !host && open(m) && !over(m, now) ? <Row title={$t("app.screens.Meetings.agree", "I agree to a recording")} sub={$t("app.screens.Meetings.agree_sub", "You can change this until the meeting ends")} right={<Toggle label={$t("app.screens.Meetings.agree", "I agree to a recording")} value={m.myRecordingConsent === true} onChange={recordingConsent => { run('respond', { recordingConsent }); }} />} /> : null}
-      {canJoin(m, now) ? <Btn title={url ? $t("app.screens.Meetings.join", "Join") : $t("app.screens.Meetings.here", "I’m here")} disabled={busy} onPress={join} style={{ marginTop: S.md }} /> : null}
+      {canJoin(m, now) ? <Fx on={moLink && !!url} kind="nudge" loop={false}><Btn title={url ? $t("app.screens.Meetings.join", "Join") : $t("app.screens.Meetings.here", "I’m here")} disabled={busy} onPress={join} style={{ marginTop: S.md }} /></Fx> : null}
     </Card>
     {(!host || asked) && open(m) && !on ? <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{$t("app.screens.Meetings.your_answer", "Your answer")}</Text>
