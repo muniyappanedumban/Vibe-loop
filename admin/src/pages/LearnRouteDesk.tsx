@@ -10,7 +10,11 @@ type Status = 'pending' | 'verified' | 'rejected' | 'archived';
 type Listing = { id: string; category: string; kind: 'physical' | 'online'; name: string; address: string; url: string; price: 'free' | 'paid' | 'external';
   status: Status; published: boolean; featured: boolean; summary: string };
 const TONE: Record<Status, string> = { pending: 'amber', verified: 'green', rejected: 'red', archived: 'gray' };
-const blank = { category: '', kind: 'physical' as 'physical' | 'online', name: '', address: '', url: '', price: 'free' as 'free' | 'paid' | 'external', summary: '', pins: '' };
+/** The optional map point of a place: both numbers or neither, inside India (the server checks the same). '' = fine. */
+export const pointErr = (lat: string, lng: string): string => { const a = lat.trim(), b = lng.trim(); if (!a && !b) return '';
+  if (!a || !b) return 'A map point needs both numbers.'; const x = Number(a), y = Number(b);
+  return Number.isFinite(x) && Number.isFinite(y) && x >= 6 && x <= 37.6 && y >= 68 && y <= 97.5 ? '' : 'The map point must be inside India (latitude 6 to 37.6, longitude 68 to 97.5).'; };
+const blank = { category: '', kind: 'physical' as 'physical' | 'online', name: '', address: '', url: '', price: 'free' as 'free' | 'paid' | 'external', summary: '', pins: '', lat: '', lng: '' };
 
 export function LearnRouteDesk() {
   const { Card, Pill } = KIT;
@@ -33,10 +37,10 @@ export function LearnRouteDesk() {
   const decide = async (l: Listing, to: 'verify' | 'reject' | 'archive' | 'restore') => { const reason = await why(`${to} “${l.name}”`); if (!reason) return;
     run(() => api(`/admin/learn-route/listings/${l.id}/${to}`, { method: 'POST', body: { reason } }), `${l.name}: done`); };
   const pins = f.pins.split(',').map(p => p.trim()).filter(Boolean);
-  const ready = !!f.category && f.name.trim().length >= 2 && (f.kind === 'physical' ? f.address.trim().length >= 8 : /^https:\/\//.test(f.url.trim()));
+  const ready = !!f.category && f.name.trim().length >= 2 && (f.kind === 'physical' ? f.address.trim().length >= 8 : /^https:\/\//.test(f.url.trim())) && !(f.kind === 'physical' && pointErr(f.lat, f.lng));
   const add = async () => { const reason = await why(`add “${f.name.trim()}”`); if (!reason) return;
     run(() => api('/admin/learn-route/listings', { method: 'POST', body: { category: f.category, kind: f.kind, name: f.name, address: f.address, url: f.url.trim(), price: f.price,
-      summary: f.summary, area: { pins }, published: true, reason } }).then(() => setF(blank)), 'Added. It shows to people only after it is verified.'); };
+      summary: f.summary, area: { pins }, published: true, reason, ...(f.kind === 'physical' && f.lat.trim() && f.lng.trim() ? { lat: Number(f.lat), lng: Number(f.lng) } : {}) } }).then(() => setF(blank)), 'Added. It shows to people only after it is verified.'); };
   const addStarter = async () => { const reason = await why('add the 20 starter categories'); if (!reason) return;
     run(() => api('/admin/learn-route/categories/starter', { method: 'POST', body: { reason } }), 'Starter categories added (unpublished)'); };
   const catName = (id: string) => (cats.data?.items ?? []).find(c => c.id === id)?.name ?? id;
@@ -80,7 +84,10 @@ export function LearnRouteDesk() {
       </div>
       <input className="mt" aria-label="Name" placeholder="Name" maxLength={120} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
       {f.kind === 'physical'
-        ? <input className="mt" aria-label="Full address" placeholder="Full address" maxLength={300} value={f.address} onChange={e => setF({ ...f, address: e.target.value })} />
+        ? <><input className="mt" aria-label="Full address" placeholder="Full address" maxLength={300} value={f.address} onChange={e => setF({ ...f, address: e.target.value })} />
+          <div className="row mt"><input aria-label="Latitude" inputMode="decimal" placeholder="Map point: latitude (optional)" value={f.lat} onChange={e => setF({ ...f, lat: e.target.value })} />
+            <input aria-label="Longitude" inputMode="decimal" placeholder="longitude" value={f.lng} onChange={e => setF({ ...f, lng: e.target.value })} /></div>
+          {pointErr(f.lat, f.lng) ? <p className="small muted" role="alert">{pointErr(f.lat, f.lng)}</p> : null}</>
         : null}
       <input className="mt" aria-label="Link" placeholder={f.kind === 'online' ? 'Course link (https)' : 'Website (https, optional)'} maxLength={2000} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} />
       <input className="mt" aria-label="Summary" placeholder="One line about it" maxLength={200} value={f.summary} onChange={e => setF({ ...f, summary: e.target.value })} />

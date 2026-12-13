@@ -28,6 +28,7 @@ OLD_APPS = {"demoMode": "SignIn in released apps up to android-prod-2026120202"}
 
 QUOTED = re.compile(r"""(?=(["'`])((?:glow|hush)\.)?([\w.]+)\1)""")      # lookahead: overlapping quotes are all seen, as re.search per key saw them
 INDEXED = re.compile(r"""features\[["']([\w.]+)["']\]""")
+ALIASED = re.compile(r"""\w\??\.(\w+)\s*[!=]==\s*(?:true|false)\b""")      # the features object under a short name: `f?.adsManagerApp === true` (audit 13 Dec: this shape was missed)
 
 
 def _found(blob: str) -> set[str]:
@@ -45,6 +46,7 @@ def _found(blob: str) -> set[str]:
                 if ch == "." and n: out.add(tok[:n])
             out.add(tok.rstrip("."))
     out |= set(INDEXED.findall(blob))
+    out |= set(ALIASED.findall(blob))
     return out
 
 
@@ -79,6 +81,11 @@ def test_dead_list_is_true_both_ways():
 
 def test_the_scan_finds_readers_and_non_readers():
     assert dead_features({"zzRead", "zzDead", "zzProp", "zzSide"}, 'x = feature(db, u, "zzRead")\nconst on = cfg.features?.zzProp === true\nuseFeature("glow.zzSide")') == ["zzDead"]
+
+
+def test_a_read_through_a_short_name_counts():
+    """The features object held in a variable: mobile/src/ads/section.ts reads `f?.adsManagerApp === true`. A plain field of another object does not count without the comparison."""
+    assert dead_features({"zzAlias", "zzNot", "zzField"}, "const on = f?.zzAlias === true && open;\nif (cfg.zzNot !== false) go();\nconst n = row.zzField + 1;") == ["zzField"]
 
 
 def test_a_parent_of_a_read_key_is_read():

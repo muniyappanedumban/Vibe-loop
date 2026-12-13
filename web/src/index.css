@@ -256,3 +256,6 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .areamap__bg { fill: #F4F7FD; } .areamap__grid { stroke: #DCE3F2; stroke-width: 1; } .areamap__tick { font-size: 9px; fill: #8A93AD; } .areamap__city { fill: #69718C; } .areamap__name { font-size: 10px; fill: #3B4466; }
 .areamap__area { fill: rgba(31, 86, 214, .22); stroke: #1F56D6; stroke-width: 2; } .areamap__draft { fill: none; stroke: #1F56D6; stroke-width: 2; stroke-dasharray: 5 4; }
 .areamap__dot { fill: #1F56D6; } .areamap__corner { fill: #fff; stroke: #1F56D6; stroke-width: 2; } .areamap .row { margin-top: 6px; align-items: center; }
+/* R191 part 5: the 21-step guide over the campaign form */
+.guidebar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:12px 0;padding:12px 14px;border:1px solid var(--line,#d5ddec);border-radius:14px;background:var(--surface,#fff);position:sticky;top:72px;z-index:3}
+.guide-on{outline:2px solid var(--brand);outline-offset:6px;border-radius:10px}

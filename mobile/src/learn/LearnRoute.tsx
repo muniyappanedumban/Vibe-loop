@@ -6,7 +6,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Tag } from '../components/UI';
 import { ApiError, call } from '../lib/api';
 import { t as $t } from '../lib/config';
-import { actions, listingsPath, PRICE_WORD, type LrCategory, type LrListing } from './learnRouteModel';
+import { actions, listingsPath, PRICE_WORD, routeLink, withoutStop, withStop, type LrCategory, type LrListing } from './learnRouteModel';
 
 function useGet<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -17,6 +17,14 @@ function useGet<T>(path: string | null) {
 }
 
 const Note = ({ text }: { text: string }) => <Card><Text style={T.body}>{text}</Text></Card>;
+/** A part with its own switch (saved, my route): a closed one answers 404 and simply isn't drawn. */
+function usePart<T>(path: string) {
+  const [data, setData] = useState<T | null>(null);
+  const load = useCallback(() => { call<T>('GET', path).then(setData).catch(() => setData(null)); }, [path]);
+  useEffect(load, [load]);
+  return { data, load };
+}
+type Plan = { stops: LrListing[]; route?: string };
 
 export function LearnRouteHome({ navigation }: any) {
   const q = useGet<{ items: LrCategory[] }>('/learn-route/categories');
@@ -26,7 +34,21 @@ export function LearnRouteHome({ navigation }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         {q.data.items.map(c => <Chip key={c.id} label={c.name} onPress={() => navigation.navigate('LearnRouteList', { id: c.id, name: c.name })} />)}
       </View>}
+    <SavedAndRoute navigation={navigation} />
   </Screen>;
+}
+
+function SavedAndRoute({ navigation }: any) {
+  const saved = usePart<{ items: LrListing[] }>('/learn-route/saved'); const plan = usePart<Plan>('/learn-route/plan');
+  useEffect(() => navigation?.addListener?.('focus', () => { saved.load(); plan.load(); }), [navigation, saved.load, plan.load]);
+  const link = routeLink(plan.data);
+  return <>
+    {saved.data?.items.length ? <Card><Text style={T.h3}>{$t("app.learn.LearnRoute.saved", "Saved")}</Text>
+      {saved.data.items.map(l => <Text key={l.id} style={[T.body, { marginTop: S.xs }]} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>{l.name}</Text>)}</Card> : null}
+    {plan.data?.stops.length ? <Card><Text style={T.h3}>{$t("app.learn.LearnRoute.my_route", "My route")}</Text>
+      {plan.data.stops.map((l, i) => <Text key={l.id} style={[T.body, { marginTop: S.xs }]} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>{i + 1}. {l.name}</Text>)}
+      {link ? <Btn small kind="prism" title={$t("app.learn.LearnRoute.open_route", "Open the route in Maps")} onPress={() => { Linking.openURL(link).catch(() => undefined); }} style={{ marginTop: S.sm }} /> : null}</Card> : null}
+  </>;
 }
 
 export function LearnRouteList({ navigation, route }: any) {
@@ -50,6 +72,18 @@ export function LearnRouteList({ navigation, route }: any) {
   </Screen>;
 }
 
+/** Save, and add to My route: each shows only while its part is on (the server answers 404 otherwise). */
+function KeepButtons({ l }: { l: LrListing }) {
+  const saved = usePart<{ items: LrListing[] }>('/learn-route/saved'); const plan = usePart<Plan>('/learn-route/plan');
+  const isSaved = !!saved.data?.items.some(x => x.id === l.id); const ids = plan.data?.stops.map(x => x.id) ?? []; const inPlan = ids.includes(l.id);
+  return <>
+    {saved.data ? <Btn small kind="ghost" title={isSaved ? $t("app.learn.LearnRoute.unsave", "Remove from saved") : $t("app.learn.LearnRoute.save", "Save")}
+      onPress={() => { call(isSaved ? 'DELETE' : 'PUT', `/learn-route/saved/${encodeURIComponent(l.id)}`).then(saved.load).catch(() => undefined); }} /> : null}
+    {plan.data && l.kind === 'physical' ? <Btn small kind="ghost" title={inPlan ? $t("app.learn.LearnRoute.remove_stop", "Remove from my route") : $t("app.learn.LearnRoute.add_stop", "Add to my route")}
+      onPress={() => { call('PUT', '/learn-route/plan', { stops: inPlan ? withoutStop(ids, l.id) : withStop(ids, l.id) }).then(plan.load).catch(() => undefined); }} /> : null}
+  </>;
+}
+
 export function LearnRouteDetail({ route }: any) {
   const r = useGet<LrListing>(route?.params?.id ? `/learn-route/listings/${encodeURIComponent(route.params.id)}` : null);
   const l = r.data;
@@ -63,6 +97,7 @@ export function LearnRouteDetail({ route }: any) {
       {l.languages.length ? <Text style={T.small}>{l.languages.join(' · ')}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
         {actions(l).map(a => <Btn key={a.kind} small kind={a.kind === 'navigate' ? 'prism' : 'ghost'} title={word[a.kind]} onPress={() => { Linking.openURL(a.url).catch(() => a.kind === 'app' && l.open ? Linking.openURL(l.open) : undefined); }} />)}
+        <KeepButtons l={l} />
       </View>
     </Card>}
   </Screen>;

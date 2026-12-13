@@ -76,6 +76,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "hoodrules", "hoodrsvp", "quiet_held", "themereport",   # audit A Hood extras (vibeloop8)
                                 "acadone",   # R90 Admin Academy passes (vibeloop5)
                                 "flamewarn",   # L1567 a Flame reminder was sent (vibeloop7)
+                                "learnRouteSaved", "learnRoutePlan",   # R186 Learn Route saved listings and stops (vibeloop5)
                                 "frankproof",   # L1531 proven report text (vibeloop7)
                                 "ssaccess", "ssbox", "ssshare",   # L1514 sealed sender (vibeloop7)
                                 "blinkrepost",   # R187 s21 Blink reposts (vibeloop7)

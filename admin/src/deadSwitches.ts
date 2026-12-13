@@ -1,6 +1,15 @@
 // R114 / Question 61: features no server, app or web code reads (a parent of a read key counts as read). Kept true both ways by backend/tests/test_dead_switches.py.
-export const DEAD_FEATURES: string[] = ["adsManagerApp", "draftBridge", "focusSwitch", "langDrafts", "learnRouteAds", "learnRouteAdsMobile", "learnRouteAdsWeb", "learnRouteGlow", "learnRouteHush", "learnRouteLanding", "learnRouteMap", "learnRouteNotify", "learnRoutePlanner", "learnRouteSaved", "oneTapDeals", "oneTapFlights", "oneTapGifts", "oneTapGrocery", "oneTapHotels", "oneTapParcel", "swipeWorlds"];
+export const DEAD_FEATURES: string[] = ["draftBridge", "focusSwitch", "langDrafts", "learnRouteAds", "learnRouteAdsMobile", "learnRouteAdsWeb", "learnRouteGlow", "learnRouteHush", "learnRouteNotify", "oneTapDeals", "oneTapFlights", "oneTapGifts", "oneTapGrocery", "oneTapHotels", "oneTapParcel", "swipeWorlds"];
 
+/** Registered switches whose part is not built yet (audit 13 Dec): the admin says so instead of leaving a switch that looks ready. */
+export const NOT_BUILT: Record<string, string> = {
+  learnRouteAds: 'Learn Route ads (a campaign that promotes a verified listing) are not built yet',
+  learnRouteAdsWeb: 'Learn Route ads on the Ads website are not built yet',
+  learnRouteAdsMobile: 'Learn Route ads in the app\'s Ads Manager are not built yet',
+  learnRouteHush: 'sharing a Learn Route listing into a Hush chat is not built yet',
+  learnRouteGlow: 'a Learn Route entry inside Glow is not built yet; the app opens Learn Route from its own screen',
+  learnRouteNotify: 'notices about saved Learn Route listings are not built yet',
+};
 /** L1792 (vibeloop5 bg, 5 Dec): admin switch names the server doesn't know yet. Shown NOT CONNECTED with what each is for and who owns it;
  *  none is deleted. vibeloop3, 12 Dec: 'no feature' — hidden from the admin lists (featureKeys and the Feature switches card); the other six of L1792 are read today. When a lane connects one, it adds the key to the server registry (BASE + META) and takes it out of here. */
 export const PLANNED_SWITCHES: Record<string, string> = {

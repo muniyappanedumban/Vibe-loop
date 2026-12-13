@@ -16,3 +16,12 @@ test('never a script, a file, an intent or one of our own screens, and only http
   for (const appLink of ['javascript://x', 'intent://x', 'file://x', 'vibeloop://open/Payout']) assert.deepEqual(actions({ ...base, appLink }), []);
   assert.deepEqual(actions({ ...base, open: 'http://x.in', navigate: 'javascript:alert(1)' }), []);
 });
+import { MAX_STOPS, routeLink, withStop, withoutStop } from '../src/learn/learnRouteModel.ts';
+test('stops: added once, at most ten, removed by id', () => {
+  assert.deepEqual(withStop(['a'], 'a'), ['a']); assert.deepEqual(withStop(['a'], 'b'), ['a', 'b']);
+  assert.equal(withStop(Array.from({ length: MAX_STOPS }, (_, i) => `s${i}`), 'x').length, MAX_STOPS); assert.deepEqual(withoutStop(['a', 'b'], 'a'), ['b']);
+});
+test('the route link is only the maps link the server gave', () => {
+  assert.equal(routeLink({ route: 'https://www.google.com/maps/dir/?api=1&destination=x' }), 'https://www.google.com/maps/dir/?api=1&destination=x');
+  assert.equal(routeLink({ route: 'https://evil.example/maps/dir/' }), null); assert.equal(routeLink({}), null); assert.equal(routeLink(null), null);
+});

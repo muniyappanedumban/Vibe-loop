@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ArrowLink, CtaBand, CtaLink, Faq, FeatureCard, Visual } from '../components/ui';
 import { ScreenTour } from '../components/ScreenTour';
+import { LearnRouteSection } from '../components/LearnRouteSection';
 import { ECOSYSTEM, featureBySlug, type Feature } from '../content/features';
 import { say, useSiteLook, withText } from '../lib/siteLook';
 import { HOME_FAQ } from '../content/faq';
@@ -158,6 +159,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <LearnRouteSection />
 
       {/* N. How it works */}
       <section className="section" aria-labelledby="how-title">
