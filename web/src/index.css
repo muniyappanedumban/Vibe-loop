@@ -259,3 +259,13 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 /* R191 part 5: the 21-step guide over the campaign form */
 .guidebar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:12px 0;padding:12px 14px;border:1px solid var(--line,#d5ddec);border-radius:14px;background:var(--surface,#fff);position:sticky;top:72px;z-index:3}
 .guide-on{outline:2px solid var(--brand);outline-offset:6px;border-radius:10px}
+
+/* 13 Dec Skyline check of every Ads page (vibeloop4) */
+:root[data-skyline] .auth--hush{background:var(--sky-grad)}      /* the Hush page for businesses was still green */
+.preview__frame{color:#15172a}.preview figcaption{text-transform:capitalize}      /* the frame is always white: in dark and glass its words were white on white */
+.list.ai{list-style:none;padding:0}
+button.card{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start}
+.check-line{display:inline-flex;align-items:center;gap:8px}.check-line input{width:20px;min-height:20px;height:20px;flex:none}
+.row>.field{margin-bottom:0}.row:has(>.field){align-items:flex-end;margin-bottom:12px}
+.top .switcher>.btn--link{color:var(--muted)}
+@media (max-width:560px){.btn,.steps button,input:not([type=checkbox]):not([type=radio]),select,.tabs button,.tab{min-height:44px}.btn--icon{min-width:44px}.th-sort{min-height:44px}.check-line{min-height:44px}}
