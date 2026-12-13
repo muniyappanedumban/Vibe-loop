@@ -1,0 +1,21 @@
+/** A flat map for picking an ad's area: degrees to drawing units and back, and the outline of a circle. Same maths as the
+ *  Admin Panel's zone map (admin/src/mapShapes.ts); the two apps are built separately, so each carries its own copy. */
+export type View = { lat: number; lng: number; span: number };      // centre, and the view's height in degrees of latitude
+export const W = 640, H = 460;
+export const INDIA: View = { lat: 21.8, lng: 82.7, span: 33 };
+const rad = (d: number) => d * Math.PI / 180;
+const r4 = (x: number) => Math.round(x * 1e4) / 1e4;       // 4 decimals, as the server stores a radius centre
+const kx = (v: View) => Math.cos(rad(v.lat));
+export const toXY = (v: View, lat: number, lng: number): [number, number] => [W / 2 + (lng - v.lng) * kx(v) * H / v.span, H / 2 - (lat - v.lat) * H / v.span];
+export const toLatLng = (v: View, x: number, y: number): [number, number] => [r4(v.lat - (y - H / 2) * v.span / H), r4(v.lng + (x - W / 2) * v.span / (H * kx(v)))];
+export const ring = (lat: number, lng: number, km: number, n = 48): [number, number][] =>
+  Array.from({ length: n }, (_, i) => { const a = rad(360 / n * i); return [lat + km * Math.sin(a) / 111.32, lng + km * Math.cos(a) / (111.32 * Math.max(0.2, Math.cos(rad(lat))))] as [number, number]; });
+/** A view that shows a circle of km around a point with room to spare. */
+export const viewFor = (lat: number, lng: number, km: number): View => ({ lat, lng, span: Math.min(33, Math.max(0.05, km * 4 / 111.32)) });
+export const CITIES: [string, number, number][] = [
+  ['Delhi', 28.61, 77.21], ['Mumbai', 19.08, 72.88], ['Kolkata', 22.57, 88.36], ['Chennai', 13.08, 80.27], ['Bengaluru', 12.97, 77.59], ['Hyderabad', 17.39, 78.49],
+  ['Ahmedabad', 23.02, 72.57], ['Jaipur', 26.91, 75.79], ['Lucknow', 26.85, 80.95], ['Patna', 25.59, 85.14], ['Bhopal', 23.26, 77.41], ['Raipur', 21.25, 81.63],
+  ['Bhubaneswar', 20.3, 85.82], ['Ranchi', 23.34, 85.31], ['Guwahati', 26.14, 91.74], ['Thiruvananthapuram', 8.52, 76.94], ['Chandigarh', 30.73, 76.78], ['Dehradun', 30.32, 78.03],
+  ['Srinagar', 34.08, 74.8], ['Panaji', 15.49, 73.83], ['Imphal', 24.82, 93.94], ['Port Blair', 11.62, 92.73], ['Puducherry', 11.94, 79.81], ['Coimbatore', 11.02, 76.96],
+  ['Madurai', 9.93, 78.12], ['Dharmapuri', 12.12, 78.16], ['Pune', 18.52, 73.86], ['Nagpur', 21.15, 79.09], ['Visakhapatnam', 17.69, 83.22], ['Kochi', 9.93, 76.27], ['Surat', 21.17, 72.83], ['Varanasi', 25.32, 82.97],
+];

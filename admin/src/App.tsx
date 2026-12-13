@@ -612,7 +612,7 @@ function Login() {
   const mins = paused ? Math.ceil(paused / 60) : 0;
   return <div className="login">
     <div className="login-art"><div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-      <div><span className="eyebrow">Staff console</span><h2>Keep the Loop safe, fair and fun.</h2><p>Moderation, payouts, flags and platform settings — every action is written to the append-only audit log.</p></div><span /></div>
+      <div><span className="eyebrow">Admin Panel</span><h2>Manage VibeLoop in one place.</h2><p>People, safety, payments and settings. Every change is written to Change history.</p></div><span /></div>
     <div className="login-form"><form onSubmit={async e => {
       e.preventDefault(); setBusy(true); setErr(null);
       try {
@@ -625,7 +625,7 @@ function Login() {
         if (e2.status === 401 && ticket) setTicket('');
       } finally { setBusy(false); }
     }}>
-      <h1>Sign in</h1><p className="muted">Staff accounts only — owner, admins, moderators, support and analysts.</p>
+      <h1>Sign in</h1><p className="muted">For staff accounts only.</p>
       <label className="lbl" htmlFor="em">Email</label><input id="em" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@vibeloop.app" />
       <label className="lbl" htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} placeholder="••••••••" />
       {ticket && <><label className="lbl" htmlFor="mfa">Two-factor code</label><input id="mfa" autoFocus autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} placeholder="123456 or recovery code" /></>}

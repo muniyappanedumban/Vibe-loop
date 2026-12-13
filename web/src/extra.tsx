@@ -10,6 +10,7 @@ import { MemberRole } from './portal';
 import { delivered, hiddenNote } from './dashboard';
 import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
+import { AreaMap } from './areaMap';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
 import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
@@ -269,6 +270,7 @@ function RadiusPicker({ r, set, minKm, maxKm }: { r: ExtraTargeting['radius']; s
         <button type="button" className="btn btn--link" onClick={here}>Use my location</button></div>
       {hits.length > 0 && <ul className="thumbs">{hits.map(h => <li key={`${h.lat},${h.lng}`}><span>{h.name}<span className="muted small"> {h.address}</span></span>
         <button type="button" className="btn btn--link" onClick={() => { set({ lat: +h.lat.toFixed(4), lng: +h.lng.toFixed(4), km: clampKm(r?.km ?? 10, minKm, maxKm), label: h.name.slice(0, 80) }); setHits([]); }}>Use</button></li>)}</ul>}
+      <AreaMap mode="radius" radius={r} corners={[]} onPick={(lat, lng) => set({ lat, lng, km: clampKm(r?.km ?? 10, minKm, maxKm), minKm: r?.minKm, label: `${lat}, ${lng}` })} />
       {r && <div className="row"><label className="check"><input type="radio" checked={unit === 'km'} onChange={() => setUnit('km')} /> km</label><label className="check"><input type="radio" checked={unit === 'mi'} onChange={() => setUnit('mi')} /> miles</label></div>}
       {r && <Field label={`Radius: ${show(r.km)}`}><div className="row"><input type="range" min={minKm} max={maxKm} step={1} value={r.km} onChange={e => set({ ...r, km: +e.target.value, minKm: Math.min(r.minKm ?? 0, +e.target.value - 1) })} />
         <input type="number" min={unit === 'km' ? minKm : Math.ceil(minKm / 1.609)} max={unit === 'km' ? maxKm : Math.floor(maxKm / 1.609)} step={1} style={{ width: 80 }} aria-label={`Radius in ${unit}`} value={unit === 'km' ? r.km : Math.round(r.km / 1.609)} onChange={e => { const km = Math.max(minKm, Math.min(maxKm, Math.round(unit === 'km' ? +e.target.value : +e.target.value * 1.609))); set({ ...r, km, minKm: Math.min(r.minKm ?? 0, km - 1) }); }} /></div></Field>}
@@ -289,6 +291,8 @@ function PolygonPicker({ g, set }: { g: ExtraTargeting['polygon']; set: (g: Extr
       {g && <p className="small">Area <b>{g.label || 'unnamed'}</b> with {g.points.length} corners <button type="button" className="btn btn--link" onClick={() => { set(null); setTxt(''); }}>Remove</button></p>}
       <Field label="Name (optional)"><input value={label} onChange={e => setLabel(e.target.value)} maxLength={80} /></Field>
       <Field label="Corners — one “lat, lng” per line" hint="Copy points from any map app, in order around the area."><textarea rows={4} value={txt} onChange={e => setTxt(e.target.value)} placeholder={'11.05, 76.90\n11.05, 77.05\n10.95, 77.05\n10.95, 76.90'} /></Field>
+      <AreaMap mode="polygon" radius={null} corners={txt.split('\n').map(l => l.split(',').map(v => parseFloat(v.trim()))).filter(p => p.length === 2 && p.every(Number.isFinite)) as [number, number][]}
+        onPick={(lat, lng) => setTxt(t => (t.trim() ? t.trim() + '\n' : '') + `${lat}, ${lng}`)} />
       <button type="button" className="btn" onClick={apply}>Use this area</button>{err && <p className="muted small" role="status">{err}</p>}
     </details>
   );
