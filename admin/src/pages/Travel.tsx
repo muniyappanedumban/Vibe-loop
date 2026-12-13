@@ -6,8 +6,8 @@ import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean };
-type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string };
+type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
+type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; googleKeySet?: boolean };
 
 export function TravelPage() {
   const { Card, Pill, Toggle, Gate } = KIT;
@@ -21,6 +21,7 @@ export function TravelPage() {
   };
   const flip = (s: Row, side: 'glow' | 'hush' | undefined, on: boolean) =>
     run(() => api('/admin/travel/switch', { method: 'PUT', body: { key: s.key, ...(side ? { side } : {}), on } }), `${s.title}${side ? ` in ${side === 'glow' ? 'Glow' : 'Hush'}` : ''} is ${on ? 'on' : 'off'}`);
+  const reach = (s: Row, v: string) => run(() => api('/admin/travel/audience', { method: 'PUT', body: { key: s.key, who: v } }), `${s.title}: ${v === 'paid' ? 'paid plan only' : 'everyone'}`);
   const file = async (f?: File) => { if (f) await run(async () => api('/admin/travel/places', { method: 'POST', body: JSON.parse(await f.text()) }), 'Places loaded'); };
 
   return <Gate rs={[r]}>{() => {
@@ -29,12 +30,15 @@ export function TravelPage() {
       {msg && <p className="note" role="status">{msg}</p>}
       <Card title="Switches" extra={<Pill tone={all ? 'mint' : 'gray'}>{all ? 'on' : 'off'}</Pill>}>
         <p className="note">Off here means off for everybody. When something is on, each person can still switch it off for themselves, in Glow and in Hush apart. “Everything” must be on for the others to work, except 360°, which works alone.</p>
-        <table><thead><tr><th>What</th><th>Everyone</th><th>In Glow</th><th>In Hush</th></tr></thead><tbody>
-          {r.data!.switches.map(s => <tr key={s.key}><td><b>{s.title}</b></td>
+        <table><thead><tr><th>What</th><th>Everyone</th><th>In Glow</th><th>In Hush</th><th>Who</th></tr></thead><tbody>
+          {r.data!.switches.map(s => <tr key={s.key}><td><b>{s.title}</b>{s.built === false ? <> <Pill tone="gray">not built yet</Pill></> : null}</td>
             <td><Toggle label={`${s.title} for everyone`} on={s.on} onClick={() => flip(s, undefined, !s.on)} /></td>
             <td><Toggle label={`${s.title} in Glow`} on={s.glow} onClick={() => flip(s, 'glow', !s.glow)} /></td>
-            <td><Toggle label={`${s.title} in Hush`} on={s.hush} onClick={() => flip(s, 'hush', !s.hush)} /></td></tr>)}
+            <td><Toggle label={`${s.title} in Hush`} on={s.hush} onClick={() => flip(s, 'hush', !s.hush)} /></td>
+            <td>{r.data!.audience?.[s.key] ? <select aria-label={`Who can use ${s.title}`} value={r.data!.audience[s.key]} disabled={busy}
+              onChange={e => reach(s, e.target.value)}><option value="everyone">Everyone</option><option value="paid">Paid plan only</option></select> : null}</td></tr>)}
         </tbody></table>
+        <p className="note">The map parts (City view, metro, buses, airports, send a place, Google Maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. Google Maps inside the app also needs your own Google key ({r.data!.googleKeySet ? 'entered' : 'not entered'}); Google bills past its free allowance. The plain “Open in Google Maps” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
         <p className="note">For one state, city, plan or language, or a share of people: <a className="link" href="#/registry">Feature registry</a>. Partner keys: <a className="link" href="#/plugs">Plugs</a>.</p>
       </Card>
       <div className="grid g2">

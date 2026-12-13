@@ -7869,5 +7869,17 @@
   "app.screens.RjiPanel.voiceover": "Voice-over",
   "app.screens.Extras.look_live": "Light, Dark or follow your phone. It changes straight away.",
   "app.screens.Extras.apply_look": "Apply",
-  "app.screens.Extras.mode_glass": "Glass"
+  "app.screens.Extras.mode_glass": "Glass",
+  "app.screens.CityMap.title": "City view",
+  "app.screens.CityMap.off": "The map isn't available right now.",
+  "app.screens.CityMap.saved": "Saved to your travel list",
+  "app.screens.CityMap.sub": "Public places on a map. Drag to move.",
+  "app.screens.CityMap.map": "Map",
+  "app.screens.CityMap.no_ground": "The map background isn't set yet, so only the places are shown.",
+  "app.screens.CityMap.zoom_in": "Zoom in, or pick a city, to see places.",
+  "app.screens.CityMap.none_here": "No places here yet.",
+  "app.screens.CityMap.google": "Open in Google Maps",
+  "app.screens.CityMap.save": "Save",
+  "app.screens.CityMap.cities": "Cities",
+  "app.screens.CityMap.no_cities": "No city has been added yet."
 }

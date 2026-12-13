@@ -18,14 +18,20 @@ from .security import audit, current_user
 router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
-for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360"): BASE["features"].setdefault(_k, False)
+for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
-         "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos"}
+         "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
+         "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
+         "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)", "travelGoogleMap": "Google Maps inside the app (needs the owner's key; Google bills past its free allowance)"}
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap")
+NOT_BUILT = {"travelSendPlace", "travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
+LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
 ALONE = {"view360"}   # works without Places and travel, and for every age: it only turns a picture
 KINDS = {"travelSights": ("attraction", "museum", "gallery", "viewpoint"), "travelStays": ("hotel", "guest_house", "hostel"), "travelFood": ("restaurant", "cafe"),
          "travelWays": ("ferry_terminal", "bus_station", "station", "metro"), "travelHelp": ("hospital", "pharmacy", "police", "fuel", "charging_station", "atm", "toilets")}
-ALL_KINDS = {k for v in KINDS.values() for k in v}
+ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"}
 Side = Literal["glow", "hush"]
 REACH = {"travelWays": 5.0, "travelHelp": 5.0}   # km; the others 2
 SHOWN, SAVES = 10, 300
@@ -56,19 +62,33 @@ class TravelSave(Base):
 def _off(u: M.User) -> set:
     v = ((u.settings or {}).get("travel") or {}).get("off"); return {x for x in v if isinstance(x, str)} if isinstance(v, list) else set()
 
+AUDIENCES = ("everyone", "paid")
+def audience(db: Session) -> dict:
+    """Who may use each map part (Admin Panel, Places and travel: settings / travelMapAudience). "everyone" or "paid" (an active plan).
+    One plan, state or city only: the config layers, as for every switch."""
+    r = db.get(M.KV, ("settings", "travelMapAudience")); v = r.value if r is not None and isinstance(r.value, dict) else {}
+    return {k: v.get(k) if v.get(k) in AUDIENCES else "everyone" for k in MAP_KEYS}
+
+def _in_audience(db: Session, u: M.User, key: str) -> bool:
+    if audience(db)[key] == "everyone": return True
+    from .config_resolver import plan_of
+    return bool(plan_of(db, u))
+
 def closed_by(db: Session, u: M.User, key: str, side: str) -> str | None:
-    """None = open. "admin" | "age" | "you"."""
+    """None = open. "admin" | "age" | "plan" | "you"."""
     from .adult import is_known_adult
     from .realtime import feature
     free = key in ALONE
     if not (free or feature(db, u, "travel", side)) or not feature(db, u, key, side): return "admin"
     if not free and not is_known_adult(u): return "age"
+    if key in MAP_KEYS and not _in_audience(db, u, key): return "plan"
+    if key in LAYERS and closed_by(db, u, "travelMap", side): return "admin"
     off = _off(u); return "you" if f"{side}.{key}" in off or (not free and f"{side}.travel" in off) else None
 
 def may(db: Session, u: M.User, key: str, side: str) -> bool: return closed_by(db, u, key, side) is None
 
 def _need(db: Session, u: M.User, key: str, side: str):
-    if w := closed_by(db, u, key, side): raise HTTPException(403, {"admin": "This isn't available right now", "age": "This is for people over 18", "you": "You turned this off in Places and travel"}[w])
+    if w := closed_by(db, u, key, side): raise HTTPException(403, {"admin": "This isn't available right now", "age": "This is for people over 18", "plan": "This comes with a paid plan", "you": "You turned this off in Places and travel"}[w])
 
 
 # ---------- places ----------
@@ -142,7 +162,7 @@ def of_spot(b: SpotIn, u: M.User = Depends(current_user), db: Session = Depends(
 # ---------- the person's own switches ----------
 def _mine(db: Session, u: M.User) -> dict:
     off = _off(u); why = {s: {k: closed_by(db, u, k, s) for k in KEYS} for s in ("glow", "hush")}
-    return {s: [{"key": k, "title": "Places and travel" if k == "travel" else PARTS[k], "on": f"{s}.{k}" not in off} for k in KEYS if why[s][k] in (None, "you")] for s in why}
+    return {s: [{"key": k, "title": "Places and travel" if k == "travel" else PARTS[k], "on": f"{s}.{k}" not in off} for k in KEYS if k not in NOT_BUILT and why[s][k] in (None, "you")] for s in why}
 
 @router.get("/travel/me")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _mine(db, u)   # a switch the admin closed isn't listed at all
@@ -153,7 +173,7 @@ class MineIn(BaseModel): side: Side; key: str; on: bool
 def set_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.key not in KEYS: raise HTTPException(422, "Unknown switch")
     from .private_account import fresh_settings
-    if b.on and closed_by(db, u, b.key, b.side) in ("admin", "age"): raise HTTPException(403, "This isn't available right now")
+    if b.on and closed_by(db, u, b.key, b.side) in ("admin", "age", "plan"): raise HTTPException(403, "This isn't available right now")
     fresh_settings(db, u); off = _off(u)   # the settings are read anew under the row lock: a change made meanwhile is kept
     name = f"{b.side}.{b.key}"
     off = off - {name} if b.on else off | {name}
@@ -162,6 +182,29 @@ def set_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends
 
 
 # ---------- travel list ----------
+def _google(db: Session) -> bool:
+    """Google Maps inside the app works only with the key the owner enters (settings / travelGoogleKey, never in the code): without one it stays shut."""
+    r = db.get(M.KV, ("settings", "travelGoogleKey")); return bool(r is not None and isinstance(r.value, dict) and str(r.value.get("key") or "").strip())
+
+@router.get("/travel/map")
+def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What this person's map may show. The background is the one the admin chose for every map (settings / mapTiles); none chosen = no map."""
+    _need(db, u, "travelMap", side)
+    from .map_shapes import map_tiles
+    mids = {x: (la, lo) for x, la, lo in db.execute(select(TravelPlace.area, func.avg(TravelPlace.lat), func.avg(TravelPlace.lng)).group_by(TravelPlace.area))} if areas(db) else {}
+    return {"tiles": map_tiles(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
+            "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db)}
+
+@router.get("/travel/map/places")
+def map_places(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), layer: str = Query("places", max_length=20), side: Side = "glow",
+               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The places around the middle of the map, or one layer's stops. Only imported public places: never a person, never a live position."""
+    _need(db, u, "travelMap", side)
+    if layer == "places": kinds = tuple(k for key, ks in KINDS.items() if may(db, u, key, side) for k in ks)
+    elif layer in LAYERS: _need(db, u, layer, side); kinds = LAYERS[layer]
+    else: raise HTTPException(422, "Unknown layer")
+    return {"places": near(db, lat, lng, kinds, 10.0, n=60) if kinds else []}
+
 def _save_json(s: TravelSave) -> dict: return {"id": s.id, "place": s.place, "area": s.area, "note": s.note, "budget": s.budget, "month": s.month, "visited": s.visited}
 
 @router.get("/travel/list")
@@ -226,8 +269,8 @@ def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .config_resolver import resolve
     f = resolve(db, None)["features"]
     rows = db.execute(select(TravelPlace.area, func.count(), func.max(TravelPlace.at)).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
-    return {"switches": [{"key": k, "title": "Everything" if k == "travel" else PARTS[k], "on": f.get(k) is True, "glow": f.get(f"glow.{k}") is not False, "hush": f.get(f"hush.{k}") is not False} for k in KEYS],
-            "areas": [{"area": x, "places": n, "at": t} for x, n, t in rows], "starter": "Fort Kochi"}
+    return {"switches": [{"key": k, "title": "Everything" if k == "travel" else PARTS[k], "on": f.get(k) is True, "glow": f.get(f"glow.{k}") is not False, "hush": f.get(f"hush.{k}") is not False, "built": k not in NOT_BUILT} for k in KEYS],
+            "areas": [{"area": x, "places": n, "at": t} for x, n, t in rows], "starter": "Fort Kochi", "audience": audience(db), "audiences": list(AUDIENCES), "googleKeySet": _google(db)}
 
 class SwitchIn(BaseModel): key: str; side: Side | None = None; on: bool
 
@@ -247,6 +290,14 @@ def switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db
     """All of India. One state, city, plan or language: the config layers; a share of people, a hold or a timetable: the feature registry. Same switches, no second system."""
     if b.key not in KEYS: raise HTTPException(422, "Unknown switch")
     _set(db, "base", f"{b.side}.{b.key}" if b.side else b.key, b.on, a); return overview(a, db)
+
+class AudienceIn(BaseModel): key: str; who: Literal["everyone", "paid"]
+
+@router.put("/admin/travel/audience")
+def set_audience(b: AudienceIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    if b.key not in MAP_KEYS: raise HTTPException(422, "Unknown switch")
+    v = {**audience(db), b.key: b.who}; db.merge(M.KV(ns="settings", key="travelMapAudience", value=v))
+    audit(db, a.handle, "travel.audience", f"{b.key}: {b.who}"); db.commit(); return overview(a, db)
 
 class CloseIn(BaseModel): userId: str = Field(min_length=2, max_length=40, pattern=r"^\w+$"); closed: bool
 
