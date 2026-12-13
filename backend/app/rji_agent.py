@@ -229,3 +229,70 @@ def ev_put(b: EvIn, db: Session = Depends(get_db), staff=Depends(perm("config"))
         if any(t.route and not SCREEN.match(t.route) for t in b.tips): raise HTTPException(422, "A tip opens a screen by its name")
         cur["tips"] = [{"id": t.id, "title": " ".join(t.title.split()), "text": " ".join(t.text.split()), "route": t.route, "on": t.on, "from": t.from_ or 0} for t in b.tips]
     kv_put(db, NS, "everywhere", cur); audit(db, staff.handle, "rji.everywhere", f"places off {len(cur['places'])}, tips {len(cur['tips'])}"); db.commit(); return cur
+
+
+# ---------- RJI everywhere, part 3 (first slice): "do it for me" for the person's own settings ----------
+# RJI only PLANS. It names the one setting from the settings list (settings_registry), says what it is now and what it would become, and hands the app
+# the owning route to call after the person confirms, plus the body that undoes it. RJI never writes a setting itself, so every existing check stays.
+# No model: fixed commands. A command must START with an action word, so words inside a pasted message or page cannot start anything.
+import re as _re
+BASE["features"].setdefault("rjiDoIt", False)
+META["rjiDoIt"] = ("rji", "vibeloop10", "high", ["rji", "rjiEverywhere"])
+_START = _re.compile(r"^(please\s+)?(turn|switch|make|set|enable|disable|stop|start|allow|block|show|hide|lock|unlock|pause|resume|silence|use|hold|don'?t|do not)\b", _re.I)
+_OFF = _re.compile(r"\b(turn off|switch off|disable|stop|don'?t|do not|never|no more)\b", _re.I)
+_OPP = {"show": "hide", "hide": "show", "pause": "resume", "lock": "unlock", "allow": "block", "silence": "unsilence", "use": "stop using", "hold": "release"}
+_SKIP = {"my", "the", "for", "who", "can", "may", "me", "in", "i'm", "im", "when", "with", "a", "an", "to", "of", "on", "off", "is", "sees", "see", "after", "new", "please", "account"}
+_words = lambda s: [w for w in _re.findall(r"[a-z']+", s.lower()) if w not in _SKIP]
+
+def _body(r: dict, v):
+    """The owning route's own body for this one value, for the two plain setting routes; None when the person has to use the page itself."""
+    st = r["store"]
+    if r["change"] == "/me/hush-settings" and st.startswith("settings.hush."):
+        path = st[len("settings.hush."):].split("."); out = v
+        for p in reversed(path): out = {p: out}
+        return {"method": "PATCH", "path": "/me/hush-settings", "body": out}
+    if r["change"] == "/social-prefs" and st.startswith("social.privacy."):
+        return {"method": "PUT", "path": "/social-prefs", "body": {"privacy": {st.rsplit(".", 1)[1]: v}}}
+    return None
+
+def plan_setting(db: Session, u: M.User, text: str) -> dict:
+    from .settings_registry import ROWS, rules_of, state, server_version
+    t = " ".join(text.split())
+    if not _START.match(t): return {"kind": "unknown", "say": "Tell me what to change, starting with the action. For example: turn on screenshot protection."}
+    low = t.lower(); have = set(_words(low)); scored = []
+    for r in ROWS:
+        if r["kind"] not in ("bool", "enum"): continue
+        name = _words(r["name"]); lead = name[0] if name and name[0] in _OPP else None
+        core = [w for w in name if w != lead] or name
+        if lead and lead not in have and not _re.search(r"\b" + _OPP[lead] + r"\b", low): core = name      # "Lock Hush" needs its own verb, or "… in Hush" would match it
+        hit = sum(1 for w in core if w in have) / len(core)
+        if hit >= 0.6: scored.append((hit, r, lead))
+    if "private" in have and "reactions" not in have: scored = [(1.0, next(r for r in ROWS if r["id"] == "shield.private"), None)]
+    elif "public" in have: scored = [(1.0, next(r for r in ROWS if r["id"] == "shield.private"), "public")]
+    if not scored: return {"kind": "unknown", "say": "I could not find that setting. Open Settings to see the full list.", "open": "VibeControl"}
+    top = max(h for h, _, _ in scored); best = [x for x in scored if x[0] == top]
+    if len(best) > 1: return {"kind": "choose", "say": "Which one do you mean?", "options": [{"id": r["id"], "name": r["name"]} for _, r, _ in best[:5]]}
+    _, r, lead = best[0]; s = state(db, u, r, rules_of(db), server_version())
+    if not s["may"]: return {"kind": "blocked", "id": r["id"], "name": r["name"], "say": f"{r['name']} cannot be changed here: {s['why']}."}
+    if r["kind"] == "bool":
+        to = not _OFF.search(low)
+        if lead == "public": to = False
+        elif lead and _re.search(r"\b" + _OPP[lead] + r"\b", low): to = False      # "hide last seen" turns "Show last seen" off
+    else:
+        allowed = [a for a in (s.get("allowed") or []) if isinstance(a, str)]; said = [a for a in allowed if a.lower() in have]
+        if len(said) != 1: return {"kind": "value", "id": r["id"], "name": r["name"], "say": f"{r['name']}: which one?", "options": allowed, "open": "VibeControl"}
+        to = said[0]
+    if s["value"] == to: return {"kind": "same", "id": r["id"], "name": r["name"], "say": f"{r['name']} is already {'on' if to is True else 'off' if to is False else to}."}
+    word = lambda v: "on" if v is True else "off" if v is False else str(v)
+    return {"kind": "plan", "id": r["id"], "name": r["name"], "from": s["value"], "to": to, "high": bool(r["high"]),
+            "say": f"{r['name']}: {word(s['value'])} → {word(to)}." + (" This is a privacy or safety setting." if r["high"] else "") + " Confirm to change it.",
+            "do": _body(r, to), "undo": _body(r, s["value"]), "open": "VibeControl"}      # do is None: the app opens the page; nothing is changed by RJI itself
+
+class DoIn(BaseModel):
+    text: str = Field(min_length=3, max_length=200)
+
+@router.post("/rji/do")
+def do_it(b: DoIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    _door(db, u)
+    if feature(db, u, "rjiDoIt") is not True: raise HTTPException(404, "Not available")
+    return {"needsConfirm": True, **plan_setting(db, u, b.text)}
