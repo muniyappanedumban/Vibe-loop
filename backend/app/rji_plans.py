@@ -9,6 +9,7 @@ the person pays each period through a provider link (create_order, kind "rji"); 
   POST /rji/trial {tier}              once per person per tier, when the admin set trialDays > 0
   POST /rji/cancel                    nothing renews anyway: this ends the plan at its end date and says so
   GET/PUT /admin/rji/plans            prices, yearly, trialDays, on/off, name (finance perm, audited). Free is edited like the others; staff accounts are never asked to pay."""
+import re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -48,9 +49,14 @@ class RjiSub(Base):
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 
+NO_PROMISE = re.compile(r"life[ -]?time|life[ -]?long|for ?ever\b|for life\b", re.I)   # owner, 13 Dec: no lifetime promise anywhere a person can read
+
 def plans(db: Session) -> dict:
     r = db.get(M.KV, (NS, "plans")); over = (r.value if r else None) or {}
     out = {t: {**DEFAULT_PLANS[t], **{k: v for k, v in (over.get(t) or {}).items() if k in DEFAULT_PLANS[t]}} for t in TIERS}
+    for t in TIERS:                                          # a name or line saved before the rule (staging still had the old Free name) is shown as today's default
+        for k in ("name", "blurb"):
+            if NO_PROMISE.search(str(out[t][k])): out[t][k] = DEFAULT_PLANS[t][k]
     return out
 
 def current(db: Session, uid: str) -> RjiSub | None:
@@ -196,6 +202,7 @@ def admin_plans(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return
 def put_plans(b: dict[str, PlanIn], a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     for t, x in b.items():
         if t not in TIERS: raise HTTPException(422, f"unknown tier {t}")
+        if NO_PROMISE.search(f"{x.name or ''} {x.blurb or ''}"): raise HTTPException(400, "A plan name or line can't promise lifetime or forever. Say what the plan gives today.")
     row = kv_lock(db, NS, "plans", {}); cur = dict(row.value or {})
     for t, x in b.items(): cur[t] = {**(cur.get(t) or {}), **x.model_dump(exclude_none=True)}
     row.value = cur; audit(db, a.handle, "rji.plans", ",".join(sorted(b))); db.commit()
