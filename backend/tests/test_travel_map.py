@@ -113,3 +113,21 @@ def test_near_me_groups_are_their_own_switch_and_keep_nothing(client, riya, admi
     assert names("shops") == ["Selvi Stores"] and names("fuel") == ["Testpur Fuel"] and names("money") == []
     assert client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:people", headers=riya).status_code == 422
     assert all(p.get("km") is not None for p in client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:food", headers=riya).json()["places"])
+
+
+def test_place_reviews_are_customers_own_one_each_and_their_own_switch(client, riya, admin, on):
+    assert client.post("/admin/travel/places", headers=admin, json=KOCHI).status_code == 200
+    pid = KOCHI["places"][0]["id"]; url = f"/travel/places/{pid}/reviews"
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelReviews", "on": False}).status_code == 200; cache.clear()
+    assert client.get("/travel/map", headers=riya).json()["reviews"] is False
+    assert client.get(url, headers=riya).status_code == 403 and client.post(url, headers=riya, json={"rating": 4}).status_code == 403
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelReviews", "on": True}).status_code == 200; cache.clear()
+    assert client.get(url, headers=riya).json() == {"avg": None, "count": 0, "items": [], "mine": None}      # nothing copied from anywhere: a place starts empty
+    assert client.post(url, headers=riya, json={"rating": 6}).status_code == 422 and client.post("/travel/places/nope/reviews", headers=riya, json={"rating": 4}).status_code == 404
+    r = client.post(url, headers=riya, json={"rating": 4, "text": " Good tea "}); assert r.status_code == 200 and r.json()["text"] == "Good tea" and r.json()["type"] == "place"
+    assert client.post(url, headers=riya, json={"rating": 2, "text": "Closed early"}).json()["id"] == r.json()["id"]      # one per person per place: the second changes the first
+    d = client.get(url, headers=riya).json(); assert (d["avg"], d["count"], d["mine"]["rating"]) == (2.0, 1, 2)
+    rows = client.get("/admin/reviews?type=place", headers=admin).json(); rows = rows["items"] if isinstance(rows, dict) else rows
+    assert [x["id"] for x in rows] == [r.json()["id"]]
+    assert client.patch(f"/admin/reviews/{r.json()['id']}", headers=admin, json={"status": "hidden"}).status_code == 200      # staff hide it; it leaves the count too
+    assert client.get(url, headers=riya).json()["count"] == 0
