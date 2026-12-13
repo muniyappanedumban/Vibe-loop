@@ -84,7 +84,7 @@ def parse(text: str, cfg: dict) -> dict | None:
         h, mi = hm; tomorrow = bool(TOMORROW.search(t)); when = f"{h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}" + (" tomorrow" if tomorrow else "")
         return {"kind": "alarm", "hour": h, "minute": mi, "tomorrow": tomorrow, "say": f"Set an alarm for {when}?",
                 "android": f"intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR={h};i.android.intent.extra.alarm.MINUTES={mi};B.android.intent.extra.alarm.SKIP_UI=false;S.android.intent.extra.alarm.MESSAGE=RJI%20AI;end",
-                "ios": None, "iosNote": "iPhone has no alarm API for apps. I can set an RJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
+                "ios": None, "iosNote": "iPhone does not let apps set alarms. I can set an RJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
     if a.get("openApp") and ((m := OPEN.search(t)) or (m := OPEN_HI.match(t))):
         name = m.group(1).strip().lower(); url = cfg["apps"].get(name)
         if url: return {"kind": "openApp", "app": name, "say": f"Open {name.title()}?", "android": url, "ios": url}
@@ -136,7 +136,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
             "callVoice": _call_voice(db, u, s),
             "limits": ["Wake word works only while the RJI AI screen is open and the mic is on; no always-on listening.",
                        "Every action opens on your screen for your tap; nothing runs by itself.", "UPI: your UPI app asks your PIN; RJI never pays, never sees the PIN, has no wallet.",
-                       "iPhone has no alarm API: RJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages need a model to be on."]}
+                       "iPhone does not let apps set alarms: RJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages need a model to be on."]}
 
 @router.post("/rji/phone/intent")
 def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

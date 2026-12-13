@@ -128,10 +128,10 @@ export function RjiSettings({ navigation }: any) {
       <View style={{ height: 8 }} />
       <ModelCard navigation={navigation} />
       <PhoneModelCard />
-      <Card><Text style={[T.tiny, { color: k.soft }]}>{$t("app.screens.RjiAi.approval_mode", "APPROVAL MODE")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['suggest', 'approve', 'chat', 'auto'] as const).map(m => <Chip key={m} label={m === 'suggest' ? 'Suggest only' : m === 'approve' ? 'Approve each' : m === 'chat' ? 'Only chats I pick' : 'Automatic'} active={s.approval === m} color={k.accent} onPress={() => save({ approval: m })} />)}</View>
+      <Card><Text style={[T.tiny, { color: k.soft }]}>{$t("app.screens.RjiAi.approval_mode", "APPROVAL MODE")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{(['suggest', 'approve', 'chat', 'auto'] as const).map(m => <Chip key={m} label={m === 'suggest' ? 'Suggest only' : m === 'approve' ? 'Approve each' : m === 'chat' ? 'Only chats I pick' : 'Automatic'} active={s.approval === m} color={k.accent} onPress={() => save({ approval: m })} />)}</View>
         <Text style={[T.small, { marginTop: 6, color: k.soft }]}>{$t('app.screens.RjiSettings.highrisk', 'Money, security and deletions always ask, whatever you choose.')}</Text></Card>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.lang', 'MY LANGUAGE')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{LANGS.map(([code, name]) => <Chip key={code} label={name} active={s.lang === code} color={k.accent} onPress={() => save({ lang: code })} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{LANGS.map(([code, name]) => <Chip key={code} label={name} active={s.lang === code} color={k.accent} onPress={() => save({ lang: code })} />)}</View>
         <ToggleRow label={$t('app.screens.RjiSettings.autodetect', 'Reply in the language I speak or write (Hinglish too)')} value={s.autoDetect !== false} onChange={v => save({ autoDetect: v })} />
         <Field label={$t('app.screens.RjiSettings.away', 'What RJI says when I miss a call (Call assistance on, Pro+)')} value={s.awayText ?? ''} onChangeText={v => setS({ ...s, awayText: v })} onEndEditing={() => save({ awayText: s.awayText ?? '' })} placeholder={$t('app.screens.RjiSettings.awayph', 'Empty: a default in the caller\'s language')} />
         <ToggleRow label={$t('app.screens.RjiSettings.transcripts', 'Keep transcripts of my voice chats')} value={s.saveVoiceTranscripts === true} onChange={v => save({ saveVoiceTranscripts: v })} />
@@ -212,7 +212,7 @@ function ModelCard({ navigation }: any) {
   useEffect(() => { call<MyModel>('GET', '/rji/model').then(setM).catch(() => {}); }, []);
   if (!m) return null;
   return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.model', 'MY AI MODEL')}</Text>
-    <Row title={`${m.free.model} · ${m.free.active ? 'on' : 'off right now'}`} sub={`${m.free.cost}${m.free.size ? ` · ${m.free.size}` : ''}${m.free.ram ? ` · RAM ${m.free.ram}` : ''}`} tint={k.accent} />
+    <Row title={`${$t('app.screens.RjiSettings.basicmodel', 'RJI AI basic model')} · ${m.free.active ? $t('app.screens.RjiSettings.modelon', 'on') : $t('app.screens.RjiSettings.modeloff', 'off right now')}`} sub={`${m.free.cost}${m.free.size ? ` · ${$t('app.screens.RjiSettings.download', 'download')} ${m.free.size}` : ''}`} tint={k.accent} />
     <Row title={m.advanced.availableToYou ? 'Advanced model: included in your plan' : m.advanced.adminEnabled && m.advanced.unlockTier && m.advanced.feeMonthPaise ? `Advanced model: from ₹${Math.round(m.advanced.feeMonthPaise / 100)} a month (${m.advanced.unlockTier})` : 'Advanced model: not offered right now'}
       sub={m.advanced.note} onPress={m.advanced.adminEnabled && !m.advanced.availableToYou ? () => navigation.navigate('RjiPlans') : undefined} /></Card>;
 }
@@ -239,7 +239,7 @@ function PhoneModelCard() {
   return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.phonemodel', 'RJI AI ON THIS PHONE')}</Text>
     <Text style={[T.small, { color: k.ink, marginTop: 4 }]}>{st === 'ready' ? `${m?.name ?? 'The model'} is on this phone. RJI AI can chat with no internet, and what you ask it then stays on the phone.`
       : st === 'no-engine' ? 'This app version cannot run a model on the phone yet. It comes with an app update; nothing is downloaded until then.'
-      : m ? `${m.name}: about ${m.sizeMb} MB, for phones with ${m.minRamGb} GB RAM or more. ${m.note}` : 'The model is not offered right now.'}</Text>
+      : m ? `${m.name}: about ${m.sizeMb} MB, for phones with ${m.minRamGb} GB of memory or more. ${m.note}` : 'The model is not offered right now.'}</Text>
     {st === 'not-downloaded' && m && !ask ? <Btn small title={$t('app.screens.RjiSettings.phoneget', 'Download')} style={{ marginTop: 8 }} onPress={() => setAsk(true)} /> : null}
     {st === 'not-downloaded' && m && ask ? <View style={{ marginTop: 8 }}><Text style={[T.small, { color: k.ink }]}>Download about {m.sizeMb} MB{m.wifiOnly ? ' over Wi-Fi' : ''}? You can delete it here any time.</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small title={busy ? 'Downloading…' : 'Yes, download'} disabled={busy} onPress={get} /><Btn small kind="ghost" title="Not now" disabled={busy} onPress={() => setAsk(false)} /></View></View> : null}
@@ -283,9 +283,9 @@ export function RjiRules({ navigation }: any) {
     <Header title={$t("app.screens.RjiAi.rji_ai_rules", "RJI AI Rules")} sub={$t('app.screens.RjiRules.sub', 'When RJI AI may draft or send a reply for you. Auto sends by itself only if your approval mode is also Auto.')} right={<Chip label={$t("app.screens.RjiAi.inbox", "Inbox")} color={k.accent} onPress={() => navigation.navigate('RjiInbox')} />} />
     <LoadState loading={!items && !err} err={err} />
     <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiRules.new', 'NEW RULE')} {typeof limit === 'number' ? `· ${items?.length ?? 0} of ${limit}` : ''}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['dm', 'comment'] as const).map(x => <Chip key={x} label={x === 'dm' ? 'Messages' : 'Comments'} active={draft.kind === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, kind: x }))} />)}</View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['suggest', 'approve', 'auto'] as const).map(x => <Chip key={x} label={x === 'suggest' ? 'Suggest' : x === 'approve' ? 'Ask me first' : 'Auto'} active={draft.mode === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, mode: x }))} />)}</View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['always', 'away', 'keywords'] as const).map(x => <Chip key={x} label={x === 'always' ? 'Always' : x === 'away' ? 'When I am away' : 'Keywords'} active={draft.when === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, when: x }))} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{(['dm', 'comment'] as const).map(x => <Chip key={x} label={x === 'dm' ? 'Messages' : 'Comments'} active={draft.kind === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, kind: x }))} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{(['suggest', 'approve', 'auto'] as const).map(x => <Chip key={x} label={x === 'suggest' ? 'Suggest' : x === 'approve' ? 'Ask me first' : 'Auto'} active={draft.mode === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, mode: x }))} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{(['always', 'away', 'keywords'] as const).map(x => <Chip key={x} label={x === 'always' ? 'Always' : x === 'away' ? 'When I am away' : 'Keywords'} active={draft.when === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, when: x }))} />)}</View>
       {draft.when === 'keywords' ? <Field label={$t('app.screens.RjiRules.kw', 'Keywords, comma separated')} value={kw} onChangeText={setKw} /> : null}
       <Field label={$t('app.screens.RjiRules.text', 'Reply text (empty: RJI AI writes one from your memory)')} value={draft.text ?? ''} onChangeText={v => setDraft(d => ({ ...d, text: v }))} multiline />
       <Btn small title={$t('app.screens.RjiRules.add', 'Add rule')} onPress={() => save({ ...draft, keywords: kw.split(',').map(s => s.trim()).filter(Boolean) })} /></Card>
@@ -342,7 +342,7 @@ export function RjiShield() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_shield", "RJI Shield")} sub={$t('app.screens.RjiShield.sub', 'Scam, phishing and threat signs in what you receive. Rules, not a model; nothing of yours is read beyond what VibeLoop already stores.')} />
     <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiShield.check', 'IS THIS REAL?')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['message', 'payment', 'document', 'link', 'contact'] as const).map(x => <Chip key={x} label={$t(`app.screens.RjiShield.kind_${x}`, x[0].toUpperCase() + x.slice(1))} active={kind === x} color={k.accent} onPress={() => setKind(x)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{(['message', 'payment', 'document', 'link', 'contact'] as const).map(x => <Chip key={x} label={$t(`app.screens.RjiShield.kind_${x}`, x[0].toUpperCase() + x.slice(1))} active={kind === x} color={k.accent} onPress={() => setKind(x)} />)}</View>
       <Field placeholder={$t('app.screens.RjiShield.paste', 'Paste the message, link or request here')} value={text} onChangeText={setText} multiline />
       <Btn small title={$t('app.screens.RjiShield.ask', 'Check')} disabled={!text.trim()} onPress={() => call<Verdict>('POST', '/rji/shield/check', { text: text.trim(), kind }).then(setV).catch(e => setErr(e?.message ?? 'Not checked'))} />
       {v ? <View style={{ marginTop: 8 }}><Tag label={v.level === 'none' ? 'No scam signs found' : v.level.toUpperCase()} color={v.level === 'none' ? k.accent : tone(v.level)} bg={k.surface} />
@@ -413,11 +413,11 @@ export function RjiStudio() {
     <LoadState loading={!cap && !err} err={err} />
     {cap ? <>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiStudio.new', 'NEW CLIP')} · {cap.usedThisMonth}/{cap.clipsPerMonth} {$t('app.screens.RjiStudio.month', 'this month')}</Text>
-        <Btn small kind="ghost" title={photo ? $t('app.screens.RjiStudio.photook', 'Photo chosen · change') : $t('app.screens.RjiStudio.photo', 'Choose my photo')} disabled={busy} onPress={pick} />
+        <Btn small kind="ghost" title={photo ? $t('app.screens.RjiStudio.photook', 'Photo chosen · change') : $t('app.screens.RjiStudio.photo', 'Choose my photo')} disabled={busy} onPress={pick} style={{ marginTop: 6, marginBottom: 8 }} />
         <Field placeholder={$t('app.screens.RjiStudio.script', 'What the clip should say (any Indian language)')} value={script} onChangeText={setScript} multiline />
         <ToggleRow label={$t('app.screens.RjiStudio.likeness', 'This is me, or a character I made')} value={likeness} onChange={setLikeness} />
         <ToggleRow label={$t('app.screens.RjiStudio.character', 'It is a drawn character, not a real face')} value={character} onChange={setCharacter} />
-        <Btn small title={$t('app.screens.RjiStudio.make', 'Make the clip')} disabled={busy || !photo || script.trim().length < 10 || !likeness} onPress={make} />
+        <Btn small style={{ marginTop: 8 }} title={$t('app.screens.RjiStudio.make', 'Make the clip')} disabled={busy || !photo || script.trim().length < 10 || !likeness} onPress={make} />
         {cap.limits.map(l => <Text key={l} style={[T.small, { color: k.soft, marginTop: 2 }]}>• {l}</Text>)}</Card>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiStudio.voice', 'MY VOICE')}</Text>
         <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{cap.voiceClone ? $t('app.screens.RjiStudio.cloneon', 'Voice clone is on.') : $t('app.screens.RjiStudio.cloneoff', 'Voice clone is not available yet (no engine installed). You may keep a 20–90 s sample of your own voice now; it is used only when the engine exists and you are asked again.')}</Text>
@@ -469,7 +469,7 @@ export function RjiAds({ navigation }: any) {
         {ov?.totals ? <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{$t("app.screens.RjiAi.spent", "Spent")} {ov.totals.spentText} · {ov.totals.impressions} {$t("app.screens.RjiAi.views", "views ·")} {ov.totals.clicks} {$t("app.screens.RjiAi.taps", "taps")}</Text> : null}
         <Text style={[T.tiny, { color: k.soft, marginTop: 4 }]}>{$t("app.screens.RjiAi.verified_counts_from_vibeloop_ad_events_", "Verified counts from VibeLoop ad events. No made-up numbers.")}</Text></Card>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiAds.draftnew', 'DRAFT A CAMPAIGN')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{AD_GOALS.map(([g, lbl]) => <Chip key={g} label={lbl} active={goal === g} color={k.accent} onPress={() => setGoal(g)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{AD_GOALS.map(([g, lbl]) => <Chip key={g} label={lbl} active={goal === g} color={k.accent} onPress={() => setGoal(g)} />)}</View>
         <Field label={$t('app.screens.RjiAds.idea', 'What is the ad about?')} value={idea} onChangeText={setIdea} multiline />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label={$t('app.screens.RjiAds.budget', 'Budget (₹)')} value={budget} onChangeText={setBudget} keyboardType="number-pad" /></View>
@@ -505,9 +505,9 @@ export function RjiWrite() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.writing_help", "Writing help")} sub={$t('app.screens.RjiWrite.sub', 'Paste text; RJI AI works only on what you paste and keeps none of it.')} />
     <Card><Field placeholder={$t('app.screens.RjiWrite.ph', 'Paste or type the text')} value={text} onChangeText={setText} multiline />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{[...ASSIST_KINDS, ...(xlateOn ? [['translate', 'Translate'], ['script', 'Hinglish to native script']] as [string, string][] : [])].map(([id, lbl]) => <Chip key={id} label={lbl} active={kind === id} color={k.accent} onPress={() => setKind(id)} />)}</View>
-      {isX ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{XLATE_LANGS.filter(([c]) => kind === 'translate' || c !== 'en').map(([c, n]) => <Chip key={c} label={n} active={to === c} color={k.accent} onPress={() => setTo(c)} />)}</View> : null}
-      {kind === 'tone' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{ASSIST_TONES.map(x => <Chip key={x} label={x} active={tone === x} color={k.accent} onPress={() => setTone(x)} />)}</View> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{[...ASSIST_KINDS, ...(xlateOn ? [['translate', 'Translate'], ['script', 'Hinglish to native script']] as [string, string][] : [])].map(([id, lbl]) => <Chip key={id} label={lbl} active={kind === id} color={k.accent} onPress={() => setKind(id)} />)}</View>
+      {isX ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{XLATE_LANGS.filter(([c]) => kind === 'translate' || c !== 'en').map(([c, n]) => <Chip key={c} label={n} active={to === c} color={k.accent} onPress={() => setTo(c)} />)}</View> : null}
+      {kind === 'tone' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{ASSIST_TONES.map(x => <Chip key={x} label={x} active={tone === x} color={k.accent} onPress={() => setTone(x)} />)}</View> : null}
       <Btn small title={busy ? '…' : $t('app.screens.RjiWrite.go', 'Go')} disabled={busy || text.trim().length < 2} style={{ marginTop: 8 }} onPress={go} /></Card>
     {out ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t("app.screens.RjiAi.rji_ai", "RJI AI")}</Text>
       {out.available && out.text ? <><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{out.text}</Text>
