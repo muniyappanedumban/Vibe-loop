@@ -57,6 +57,7 @@ class BridgeIn(BaseModel): handles: list[str] = Field(default_factory=list, max_
 def set_bridge(pid: str, b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); p = _post(db, pid)
     if p.author_id != u.id: raise HTTPException(403, "Only the Drop's author can do this")
+    if p.audience == "chosen": raise HTTPException(400, "A Drop for chosen people can't have collaborators")
     if p.audience == "quiet": raise HTTPException(400, "An Only-me Drop can't have collaborators")
     from .v2common import blocked_between
     want: dict[str, M.User] = {}

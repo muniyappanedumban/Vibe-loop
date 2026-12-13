@@ -79,15 +79,18 @@ def delete_data(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     _forget(db, u.id); db.commit(); return {"ok": True}
 
 @router.post("/me/contacts/match")
-def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return found(db, u, b.phones, req, "contact_match")
+
+def found(db: Session, u: M.User, phones: list[str], req: Request, count_as: str) -> dict:
+    """Also for picking one person by number (chosen_posts), which has a daily count of its own."""
     from .auth_otp import normalize_phone
     from .leaving import away_sql, leaving
     from .routes_search2 import is_here, person_json
     _on(db, u)
     keys = _keys()
     if not findable(db, u.id) or not u.phone_verified or not is_known_adult(u): raise HTTPException(403, "Let people find you by your number first. It works both ways")
-    enforce_daily("contact_match", u.id); enforce_daily("contact_match_ip", client_ip(req))
-    nums = {n for p in b.phones if len(p) <= 30 and (n := normalize_phone(p))} - {normalize_phone(u.phone or "")}
+    enforce_daily(count_as, u.id); enforce_daily("contact_match_ip", client_ip(req))
+    nums = {n for p in phones if len(p) <= 30 and (n := normalize_phone(p))} - {normalize_phone(u.phone or "")}
     if not nums: return {"items": []}
     hit = set(db.scalars(select(M.KV.value).where(M.KV.ns == HNS, M.KV.key.in_(_macs(nums, keys)))).all())
     if not hit: return {"items": []}

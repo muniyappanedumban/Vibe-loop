@@ -19,6 +19,9 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
     private profile, members); scheduling, the author's deletion and leaving still count."""
     if p.author_id == me.id: return True
     if p.audience == "quiet" and not skip_audience: return False      # "Only me" in the app: its author, nobody else by any read (staff only through a report or a case)
+    if p.audience == "chosen":      # chosen people (chosen_posts): asked first and also for a private link; what follows still counts
+        from .chosen_posts import may_see as chosen
+        if not chosen(db, p, me): return False
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
     from .v2common import pending
     if p.author_id in pending(db): return False  # the author's deletion is waiting: hidden, as if gone
@@ -88,6 +91,7 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     hid = hidden_private(db, u)
     FS.publish_due_now_and_then(db)      # scale: the worker's schedule loop publishes; a request only now and then (was: every request)
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None))  # noqa: E712
+    from .chosen_posts import sql as chosen_sql; q = q.where(chosen_sql(u.id))
     q = q.where(blocked_sql(M.Post.author_id, u.id))      # blocks, scheduled deletions, deactivated: inside the query
     if mode == "circle":
         from .v2common import followed_by, friends_of
@@ -282,8 +286,8 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     more = len(rows) > PAGE; rows = rows[:PAGE]
     vis = [p for p in rows if can_see(db, p, u)]
     total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
-                                                                   *(() if t.id == u.id else (M.Post.audience != "quiet",)))) or 0      # nobody else counts "Only me" posts
-    locked = t.id != u.id and any(p.audience != "quiet" for p in rows) and not vis      # "Only me" posts are nobody's reason to show a lock
+                                                                   *(() if t.id == u.id else (M.Post.audience.not_in(("quiet", "chosen")),)))) or 0      # nobody else counts "Only me" posts
+    locked = t.id != u.id and any(p.audience not in ("quiet", "chosen") for p in rows) and not vis      # "Only me" posts are nobody's reason to show a lock
     from .trust import add_seals
     from .multi_identity import overlay   # L1179: the creator presentation while it is active (features.multiIdentity)
     return {"user": {**overlay(db, u, t, add_seals(db, [creator_json(t, followers)], "glow")[0]), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),

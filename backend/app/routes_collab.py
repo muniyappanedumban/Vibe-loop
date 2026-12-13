@@ -33,7 +33,7 @@ def my_requests(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     out = []
     for r in rows[:100]:
         p = db.get(M.Post, r.key); a = db.get(M.User, r.value.get("by"))
-        if p and not p.hidden and p.audience != "quiet" and not gone_for(u, a):      # "Only me": nobody else is asked
+        if p and not p.hidden and p.audience not in ("quiet", "chosen") and not gone_for(u, a):      # "Only me": nobody else is asked
             out.append({"postId": p.id, "text": __import__("app.serial", fromlist=["post_label"]).post_label(p, 200), "at": r.value.get("at"), "from": {"id": a.id, "name": a.name, "handle": a.handle}})
     return out
 
