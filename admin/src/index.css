@@ -631,3 +631,5 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 
 /* Review and save: what will change, before it is saved */
 .reviewbox { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface); } .reviewbox table { margin-top: 8px; } .reviewbox td { padding: 8px 10px; overflow-wrap: anywhere; }
+/* owner: no green anywhere; a good total uses the Skyline blue */
+.kpi.good::before { background: #1F56D6; }
