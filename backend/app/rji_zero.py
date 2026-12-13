@@ -60,10 +60,11 @@ ASKED = [      # (fact, pattern): first match wins; only a direct question reach
     ("company", re.compile(r"\b(what is|what's|about|tell me about|who is|who are)\b.*\b" + OWNER_WORD + r"\b", re.I)),
 ]
 NEAR_ASK = re.compile(r"\b(near|nearby|nearest|around|close to|close by)\b", re.I)
+JOIN_WORD = re.compile(r"^((of|for|about|on|with|saying)\b|:) ?", re.I)
 NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "fuel": r"petrol|fuel|diesel|bunk",
               "money": r"atms?|banks?|cash", "health": r"hospitals?|clinics?|pharmac(y|ies)|medical|chemists?|doctors?", "views": r"view ?points?|hills?|sights?|places to (see|visit)"}
 TRIP_ASK = re.compile(r"\b(trip|travel|tour)\b.*\b(budget|cost|spend|estimate|total)\b|\b(budget|cost|total)\b.*\b(trip|travel|tour)\b", re.I)
-MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|card|flyer|video|reel|clip|story)s?\b\s*(of|for|about|on|with|saying|:)?\s*(?P<words>.*)$", re.I)
+MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
 ABOUT_APP = re.compile(r"\b" + APP + r"\b|\b(my (account|wallet|profile|chats?|posts?|plan|payout)|campaign|ads manager|reach|followers|reels?|story|stories|squad|verification|payout)\b", re.I)
 UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
 DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}, "linkCheck": False, "makers": True}
@@ -159,9 +160,9 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
 
 def make_answer(cfg: dict, q: str) -> dict | None:
     """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
-    m = MAKE_ASK.match(q)
+    m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
     if not m or not cfg["makers"]: return None
-    what = m["what"].lower(); words = " ".join(m["words"].split()).strip(" .!?")
+    what = m["what"].lower(); words = JOIN_WORD.sub("", m["words"].strip()).strip(" .!?")
     if what in ("video", "reel", "clip", "story"):
         return {"kind": "make", "tool": "story", "canMakeItself": False, "open": "NewPost", "params": {"mode": "story", "text": words[:300]},
                 "say": ("I can't make videos yet. " if what != "story" else "") + "I can open the Story maker with your words, and you add your own photos or clips there."}

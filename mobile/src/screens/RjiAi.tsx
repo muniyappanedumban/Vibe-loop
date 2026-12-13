@@ -4,6 +4,7 @@
 import { RjiOutreachEntry } from './RjiOutreach';
 import { RjiMoreEntries } from './RjiMore';
 import { useWakeWord } from '../lib/rjiWake';
+import { step, canUndo, optionNames, type Plan } from '../lib/rjiDoIt';
 import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
 import { t as $t } from '../lib/config';
@@ -367,10 +368,30 @@ export function RjiShield() {
 
 type AgentAnswer = { handledBy: 'rji' | 'person'; kind: string; say: string; lang: string; heard?: string; speak?: Speak | null; team?: { online: boolean }; ticket?: { code: string } | null; next?: SupportAnswer['next']; contacts?: any };
 type SupportAnswer = { answer: string | null; say: string; label: string; lang: string; escalate?: boolean; source?: { slug: string; title: string }; more?: { slug: string; title: string }[]; next?: { ticket: boolean; category: string; subject: string }; contacts?: any; speak?: Speak | null; heard?: string };
+/** "Do it for me": RAJI plans one setting change; the person confirms, and can undo. The request goes to the setting's own route. */
+function DoIt({ text, busy }: { text: string; busy: boolean }) {
+  const k = useSky(); const navigation = useNavigation<any>(); const [p, setP] = useState<Plan | null>(null); const [state, setState] = useState<'idle' | 'working' | 'done' | 'undone'>('idle'); const [err, setErr] = useState<string | null>(null);
+  const plan = () => { setErr(null); setState('working'); call<Plan>('POST', '/rji/do', { text }).then(r => { setP(r); setState('idle'); }).catch(e => { setP(null); setErr(e?.message ?? 'Not answered'); setState('idle'); }); };
+  const send = (which: 'do' | 'undo') => { const r = p?.[which]; if (!p || !r || !(which === 'do' ? step(p) === 'confirm' : canUndo(p))) return; setErr(null); setState('working');
+    call('' + r.method as any, r.path, r.body).then(() => setState(which === 'do' ? 'done' : 'undone')).catch(e => { setErr(e?.message ?? 'Not changed'); setState(which === 'do' ? 'idle' : 'done'); }); };
+  const s = p ? step(p) : 'none';
+  return <Card><Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiDoIt.sub', 'RAJI can change one setting for you. Start with the action, like “turn on screenshot protection”. Nothing changes until you confirm.')}</Text>
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind="ghost" title={$t('app.screens.RjiDoIt.plan', 'Change this setting')} disabled={busy || state === 'working' || text.length < 3} onPress={plan} /></View>
+    {p ? <View style={{ marginTop: 8 }}><Text style={[T.body, { color: k.ink }]}>{state === 'done' ? $t('app.screens.RjiDoIt.done', 'Changed.') + ' ' + (p.name ?? '') : state === 'undone' ? $t('app.screens.RjiDoIt.undone', 'Put back as it was.') + ' ' + (p.name ?? '') : p.say}</Text>
+      {state !== 'done' && state !== 'undone' && optionNames(p).length ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{optionNames(p).join(' · ')}</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+        {s === 'confirm' && state !== 'done' && state !== 'undone' ? <Btn small title={$t('app.screens.RjiDoIt.confirm', 'Confirm')} disabled={state === 'working'} onPress={() => send('do')} /> : null}
+        {state === 'done' && canUndo(p) ? <Btn small kind="ghost" title={$t('app.screens.RjiDoIt.undo', 'Undo')} onPress={() => send('undo')} /> : null}
+        {s === 'open' && p.open ? <Btn small kind="ghost" title={$t('app.screens.RjiDoIt.open', 'Open settings')} onPress={() => navigation.navigate(p.open as string)} /> : null}
+        {state !== 'done' && state !== 'undone' && s === 'confirm' ? <Btn small kind="ghost" title={$t('app.screens.RjiDoIt.cancel', 'Cancel')} onPress={() => setP(null)} /> : null}</View></View> : null}
+    {err ? <Text style={[T.small, { color: C.pink, marginTop: 4 }]}>{err}</Text> : null}</Card>;
+}
+
 export function RjiSupport({ route }: any) {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiSupport === true); const k = useSky(); const { toast, show } = useToast();
   const [q, setQ] = useState(''); const [a, setA] = useState<SupportAnswer | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [details, setDetails] = useState(''); const [url, setUrl] = useState<string | null>(null);
   const superOn = useConfig(x => (x.cfg.features as any).rjiSuperAgent === true);
+  const doIt = useConfig(x => (x.cfg.features as any).rjiEverywhere === true && (x.cfg.features as any).rjiDoIt === true);
   const everywhere = useConfig(x => (x.cfg.features as any).rjiEverywhere === true); const from: string | undefined = route?.params?.screen;   // the screen's name only, never what is on it
   useEffect(() => { const first = route?.params?.q; if (typeof first === 'string' && first) setQ(first); }, []);
   const ask = (text: string, voiceUrl?: string) => { setBusy(true); setErr(null);
@@ -391,6 +412,7 @@ export function RjiSupport({ route }: any) {
     <Card><Field placeholder={$t('app.screens.RjiSupport.ph', 'What do you need help with?')} value={q} onChangeText={setQ} multiline />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small title={$t('app.screens.RjiSupport.ask', 'Ask')} disabled={busy || q.trim().length < 2} onPress={() => ask(q.trim())} />
         <Btn small kind={rec.on ? 'danger' : 'ghost'} title={rec.on ? $t('app.screens.RjiSupport.stop', 'Stop') : $t('app.screens.RjiSupport.speak', 'Speak')} disabled={busy} onPress={() => rec.on ? rec.stop() : rec.start()} /></View></Card>
+    {doIt ? <DoIt text={q.trim()} busy={busy} /> : null}
     {a ? <Card><Text style={[T.tiny, { color: k.soft }]}>{a.label}</Text><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{a.say}</Text>
       {a.source ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiSupport.from', 'From the help page')} “{a.source.title}”</Text> : null}
       {a.next?.ticket ? <View style={{ marginTop: 8 }}><Field placeholder={$t('app.screens.RjiSupport.details', 'Add details for our team (optional)')} value={details} onChangeText={setDetails} multiline />

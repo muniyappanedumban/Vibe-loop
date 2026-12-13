@@ -324,8 +324,8 @@
 "line": "When choosing who sees a post, people can pick someone by their phone number."
 },
 "chosenPosts": {
-"name": "Posts for chosen people",
-"line": "People can show a post only to the people they pick."
+"name": "Drops for chosen people",
+"line": "People can show a Drop only to the people they pick."
 },
 "circleBridge": {
 "name": "Invite friends together",
@@ -2228,6 +2228,10 @@
 "travelRoadAlerts": {
 "name": "Road alerts on the map",
 "line": "The map can show speed cameras, speed breakers, toll gates and check posts, where open map data has them."
+},
+"travelDriveAlerts": {
+"name": "Drive alerts",
+"line": "While its page is open, the phone tells the driver of a marked camera, breaker or toll ahead. Needs road alerts on the map."
 },
  "accountTypes": {
  "name": "Change account type",

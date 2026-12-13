@@ -45,7 +45,7 @@ def test_blink_authors_read_once_and_budget(client, riya, admin):
     assert len(body["results"]["blinks"]) == 2
     _seed(rid, 12, "scb")
     many, body = _count(client, riya, {"q": "masala", "cats": "blinks", "limit": 20})
-    assert len(body["results"]["blinks"]) == 14 and many == few      # no extra statement per Blink
+    assert len(body["results"]["blinks"]) == 14 and many <= few      # no extra statement per Blink (one fewer when the settings were still warm)
     total, body = _count(client, riya, {"q": "masala", "limit": 20})
     assert total <= BUDGET and not body["failed"]
 

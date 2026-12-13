@@ -9145,5 +9145,16 @@
   "app.screens.Personal.sleep_nightly": "Every night, {a} to {b}",
   "app.screens.Personal.sleep_from": "From",
   "app.screens.Personal.sleep_to": "To",
-  "app.screens.Personal.sleep_saved": "Sleep time saved"
+  "app.screens.Personal.sleep_saved": "Sleep time saved",
+  "app.screens.CityMap.drive": "Drive alerts",
+  "app.screens.DriveAlerts.slow": "You are over the speed you chose",
+  "app.screens.DriveAlerts.no_perm": "Location is off for LoopVib. Turn it on in the phone settings to use drive alerts.",
+  "app.screens.DriveAlerts.no_fix": "Couldn't read your place. Try again outdoors.",
+  "app.screens.DriveAlerts.title": "Drive alerts",
+  "app.screens.DriveAlerts.sub": "Works while this page is open",
+  "app.screens.DriveAlerts.stop": "Stop drive alerts",
+  "app.screens.DriveAlerts.start": "Start drive alerts",
+  "app.screens.DriveAlerts.limit": "Tell me when I go over",
+  "app.screens.DriveAlerts.voice": "Say it aloud",
+  "app.screens.DriveAlerts.note": "Alerts use open map data and your phone. A road with nothing marked may still have a camera or a breaker, and the map holds no speed limits: you choose the speed. Your place is not saved. Keep your eyes on the road."
 }
