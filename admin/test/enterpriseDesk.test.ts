@@ -24,3 +24,10 @@ test('the page calls only the contract routes and sends a reason with every chan
   assert.match(src, /body: \{ \.\.\.body, reason \}/); assert.match(src, /filter\(\(\[k\]\) => !SPEND\.includes\(k\)\)\), reason \}/); assert.match(src, /const SPEND = \['monthlySpend', 'approvalAbove'\]/);   // vl4: a template with spending limits is refused assert.doesNotMatch(src, /VibeLoop/);
   assert.match(src, /if \(typed === null \|\| typed === undefined\) \{ say\('Cancelled/);      // vl6: Cancel on the note box must not approve
 });
+
+test('a request shows the existing business name only when it differs from the typed one', async () => {
+  const { keptName } = await import('../src/enterpriseDesk.ts');
+  assert.equal(keptName({ companyName: 'Test Foods Pvt Ltd', business: 'Local check shop' }), 'Local check shop');
+  assert.equal(keptName({ companyName: 'Nila Foods', business: ' nila foods ' }), null);
+  assert.equal(keptName({ companyName: 'Nila Foods' }), null); assert.equal(keptName({ companyName: 'Nila Foods', business: null }), null);
+});

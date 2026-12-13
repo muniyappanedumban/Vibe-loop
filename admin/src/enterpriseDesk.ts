@@ -1,6 +1,6 @@
 // LoopVib for Enterprise, staff desk (owner approved 13 Dec; server: backend/app/enterprise_admin.py, switch `enterprise`, OFF by default).
 // Pure helpers for pages/Enterprise.tsx: names, money in whole paise, and what may be done to a company in each state.
-export type EntRequest = { id: string; companyName: string; type: string; brands: number; branches: number; gstin: string; email: string; need: string; status: 'new' | 'more' | 'approved' | 'rejected'; note: string; companyId: string | null; at: number; handle: string | null };
+export type EntRequest = { id: string; companyName: string; type: string; brands: number; branches: number; gstin: string; email: string; need: string; status: 'new' | 'more' | 'approved' | 'rejected'; note: string; companyId: string | null; at: number; handle: string | null; business?: string | null };
 export type EntLimits = { brands: number; branches: number; people: number; monthlySpend: number; approvalAbove: number };
 export type EntCompany = { id: string; name: string; businessStatus: string | null; type: string; status: 'on' | 'frozen' | 'closed'; features: Record<string, boolean>; limits: EntLimits; settings: Record<string, unknown>; contract: { startAt?: number | null; endAt?: number | null; po?: string }; supportUser: string | null; branches: number; at: number };
 export type EntTemplate = { features: string[]; radiusM: number; limits: EntLimits };
@@ -33,3 +33,8 @@ export function stateActions(status: EntCompany['status']): ['freeze' | 'resume'
 }
 export const statusWords = (s: EntCompany['status']) => ({ on: 'Open', frozen: 'Frozen', closed: 'Closed' }[s] ?? s);
 export const reasonOk = (r: string | null | undefined) => (r ?? '').trim().length >= 3;
+
+/** A request from someone who already has a business: the panel keeps that business's own checked name, not the name typed in the request. The other name, when they differ. */
+export function keptName(r: { companyName: string; business?: string | null }): string | null {
+  const b = (r.business ?? '').trim(); return b && b.toLowerCase() !== r.companyName.trim().toLowerCase() ? b : null;
+}
