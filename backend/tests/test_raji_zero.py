@@ -3,6 +3,7 @@ the rest with an honest "I don't know", limits, and the admin's edits. The compa
 import pytest
 from app import rji_models, rji_zero as Z
 from app.config_resolver import BASE
+from tests.test_travel import on  # noqa: F401
 
 OWNER = Z.SEED["names"][0]      # the one word the fixed answers may say
 
@@ -85,3 +86,31 @@ def test_admin_edits_a_text_hides_a_card_and_opens_one(client, admin, riya, raji
     by = {c["id"]: c for c in ask(client, riya, "list your other apps").json()["cards"]}
     assert "delivery" not in by and by["zen"]["comingSoon"] is False and by["zen"]["googlePlay"].endswith("in.example.zen")
     assert client.put("/admin/raji", headers=admin, json={"facts": {"nope": "x"}}).status_code == 422 and client.put("/admin/raji", headers=admin, json={"cards": {"nope": {"hidden": True}}}).status_code == 422
+
+
+def test_places_near_me_from_saved_map_data_and_the_point_is_not_kept(client, riya, admin, raji, on):
+    from app import models as M
+    from app.cache import cache
+    from app.db import SessionLocal
+    near = {"area": "Testpur", "places": [{"id": "f1", "name": "Anna Tea Stall", "kind": "tea_stall", "lat": 9.9671, "lng": 76.2401}, {"id": "h1", "name": "Testpur Clinic", "kind": "clinic", "lat": 9.9673, "lng": 76.2404},
+                                         {"id": "far", "name": "Far Cafe", "kind": "cafe", "lat": 10.20, "lng": 76.24}]}
+    assert client.post("/admin/travel/places", headers=admin, json=near).status_code == 200
+    r = ask(client, riya, "food near me").json(); assert r["kind"] == "needPoint" and r["group"] == "food" and "not saved" in r["say"]
+    r = client.post("/raji/ask", headers=riya, json={"text": "any food near me?", "lat": 9.967, "lng": 76.24}).json()
+    assert r["kind"] == "places" and "Anna Tea Stall" in [p["name"] for p in r["places"]] and "Far Cafe" not in [p["name"] for p in r["places"]] and r["places"][0]["km"] < 1
+    r = client.post("/raji/ask", headers=riya, json={"text": "nearest hospital", "lat": 9.967, "lng": 76.24}).json(); assert [p["name"] for p in r["places"]] == ["Testpur Clinic"]
+    r = client.post("/raji/ask", headers=riya, json={"text": "petrol bunk nearby", "lat": 9.967, "lng": 76.24}).json(); assert r["kind"] == "places" and r["places"] == [] and "none" in r["say"]
+    with SessionLocal() as db:      # the point is nowhere in what RAJI keeps about this person
+        kept = str([x.value for x in db.query(M.KV).filter(M.KV.ns == "rji", M.KV.key.like("%usr_riya%"))]); assert "9.967" not in kept and "76.24" not in kept
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelNearMe", "on": False}).status_code == 200; cache.clear()
+    r = client.post("/raji/ask", headers=riya, json={"text": "food near me", "lat": 9.967, "lng": 76.24}).json(); assert r["kind"] == "unknown" and "places" not in r
+    assert raji == []      # never a model
+
+
+def test_trip_budget_is_the_persons_own_estimate_and_no_price_is_invented(client, riya, raji, on):
+    r = ask(client, riya, "what is my trip budget").json(); assert r["kind"] == "trip" and r["total"] is None and "prices or fares" in r["say"]
+    a = client.post("/travel/list", headers=riya, json={"place": "Munnar", "area": "Kerala"}).json(); b = client.post("/travel/list", headers=riya, json={"place": "Ooty", "area": "Tamil Nadu"}).json()
+    assert client.patch(f"/travel/list/{a['id']}", headers=riya, json={"budget": 12000}).status_code == 200 and client.patch(f"/travel/list/{b['id']}", headers=riya, json={"budget": 8000}).status_code == 200
+    r = ask(client, riya, "how much will my trip cost in total").json()
+    assert r["kind"] == "trip" and r["total"] == 20000 and r["estimate"] is True and "₹20,000" in r["say"] and "not prices or fares" in r["say"] and len(r["items"]) == 2
+    assert raji == []

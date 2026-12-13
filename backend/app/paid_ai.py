@@ -6,7 +6,9 @@ every plan. The connectors are kept, not deleted.
 It is not a feature switch on purpose: it lives in its own row (money / paidAi), so no layer, preset, rollout or bulk change can turn it on.
   GET /admin/paid-ai            config permission
   PUT /admin/paid-ai {on, reason}   ON: the owner alone, confirmed again (step-up, always), with a reason; OFF: anyone with config permission
-Free, self-hosted models (Ollama at the admin's serverUrl) are not covered: they cost nothing per use."""
+Free, self-hosted models (Ollama at the admin's serverUrl) cost nothing per use, so they stay open, but only at this machine or a private address:
+a public address is refused while the lock is off, when it is saved and again at every call (a name can start resolving elsewhere). Redirects are
+never followed."""
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -25,6 +27,22 @@ def on(db: Session) -> bool:
 
 def refuse(db: Session) -> None:
     if not on(db): raise HTTPException(403, "Paid AI services are locked off")
+
+def private_only(url: str) -> bool:
+    """True when the address is this machine or a private network on EVERY address its name resolves to. A public address could be a paid model
+    host under another name, so a model server there needs the lock open. A name that does not resolve is not private."""
+    import ipaddress, socket
+    from urllib.parse import urlparse
+    host = (urlparse(url).hostname or "").lower()
+    if not host: return False
+    try: addrs = {i[4][0].split("%")[0] for i in socket.getaddrinfo(host, None)}
+    except OSError: return False
+    def ok(a):
+        ip = ipaddress.ip_address(a); return (ip.is_loopback or ip.is_private) and not ip.is_link_local
+    return bool(addrs) and all(ok(a) for a in addrs)
+
+def url_allowed(open_: bool, url: str) -> bool:
+    return open_ or private_only(url)
 
 def _json(db: Session) -> dict:
     r = db.get(M.KV, ("money", "paidAi")); v = (r.value if r else None) or {}

@@ -45,7 +45,8 @@ SYSTEM = ("You are RAJI, the assistant inside LoopVib, an Indian social and busi
 
 def config(db: Session) -> dict:
     r = db.get(M.KV, (NS, "models")); v = (r.value if r else None) or {}
-    out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS}}; out["serverPerDay"] = {**DEFAULTS["serverPerDay"], **(v.get("serverPerDay") or {})}; return out
+    out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS}}; out["serverPerDay"] = {**DEFAULTS["serverPerDay"], **(v.get("serverPerDay") or {})}
+    from .paid_ai import on as paid_on; out["paidOpen"] = paid_on(db); return out      # the owner's lock: a public model address is called only while it is open
 
 def _scrub(text: str) -> str:
     from .claude_ai import scrub
@@ -107,7 +108,9 @@ def _ask(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None
     import httpx
     body = {"model": model, "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
             "messages": [{"role": "system", "content": system}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:] if m["from"] != "system"]]}
-    r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))
+    from .paid_ai import url_allowed
+    if not url_allowed(cfg.get("paidOpen") is True, cfg["serverUrl"]): log.info("server model not used: public address while paid AI is locked"); return None
+    r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))      # httpx follows no redirect unless asked: a 30x is no answer (test_paid_ai)
     if r.status_code != 200: log.info("server model answered %s", r.status_code); return None
     return (((r.json().get("message") or {}).get("content") or "").strip())[:2000] or None
 
@@ -194,6 +197,8 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     from .rji_plans import TIERS
     if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
     if b.serverUrl and _cloud_internal(b.serverUrl): raise HTTPException(422, "That address is a hosting provider's internal service, not a model server")
+    from . import paid_ai
+    if b.serverUrl and not paid_ai.url_allowed(paid_ai.on(db), b.serverUrl): raise HTTPException(422, "The free model must run on this server or a private address. A public address needs the owner to open the paid-AI lock.")
     row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
     if "modelByLang" in d:
         from .rji_lang import WRITE
@@ -224,6 +229,8 @@ def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
                              "disabledModels": cfg["disabledModels"], "currentDisabled": cfg["serverModel"] in cfg["disabledModels"]}
     try:
         import httpx
+        from .paid_ai import url_allowed
+        if not url_allowed(cfg["paidOpen"], cfg["serverUrl"]): raise PermissionError("public address while paid AI is locked")
         r = httpx.get(cfg["serverUrl"].rstrip("/") + "/api/tags", timeout=3.0)
         if r.status_code == 200:
             out["reachable"] = True; out["models"] = [m.get("name") for m in r.json().get("models") or []]

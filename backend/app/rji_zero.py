@@ -5,7 +5,10 @@
      2. fixed answers, ONLY when asked: who made or owns the app, the founder, the company, its ride app, its other apps (cards with store links).
         The texts are the owner's own (data/raji_facts.json); an admin may edit each one, hide a card or add its store links. Never written by a model.
         A card without a store link says "Coming soon" and has no button; no launch date is ever given.
-     3. a question about LoopVib: only from our own help pages; no page, then "I don't know that about LoopVib"
+     3. places near the person and their own trip budget, from the travel module's saved map data only (travel.py; no second store, no outside
+        lookup). The point sent with the question is used for this one answer and never kept. Budgets are the person's own estimates: said so,
+        and no fare or price is ever made up.
+     3b. a question about LoopVib: only from our own help pages; no page, then "I don't know that about LoopVib"
      4. anything else: the free model on our own server (never an outside paid one), told to say "I'm not sure"; no model, then "I don't know"
         A model answer that names the company or founder unasked is thrown away.
   GET /raji/status · PUT /raji/me {on}      a person's own switch
@@ -52,6 +55,10 @@ ASKED = [      # (fact, pattern): first match wins; only a direct question reach
     ("maker", re.compile(r"\b(who|which company|whose)\b.*\b(made|make|makes|built|build|created|developed|owns?|owner|behind|product|company)\b.*" + APP + r"|\b(who|which company) (made|built|created|developed|owns) you\b|\bwho is your (owner|maker|creator)\b|\b" + APP + r"\b.*\b(made by|owned by|product of|whose (app|product))", re.I)),
     ("company", re.compile(r"\b(what is|what's|about|tell me about|who is|who are)\b.*\b" + OWNER_WORD + r"\b", re.I)),
 ]
+NEAR_ASK = re.compile(r"\b(near|nearby|nearest|around|close to|close by)\b", re.I)
+NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "fuel": r"petrol|fuel|diesel|bunk",
+              "money": r"atms?|banks?|cash", "health": r"hospitals?|clinics?|pharmac(y|ies)|medical|chemists?|doctors?", "views": r"view ?points?|hills?|sights?|places to (see|visit)"}
+TRIP_ASK = re.compile(r"\b(trip|travel|tour)\b.*\b(budget|cost|spend|estimate|total)\b|\b(budget|cost|total)\b.*\b(trip|travel|tour)\b", re.I)
 ABOUT_APP = re.compile(r"\b" + APP + r"\b|\b(my (account|wallet|profile|chats?|posts?|plan|payout)|campaign|ads manager|reach|followers|reels?|story|stories|squad|verification|payout)\b", re.I)
 UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
 DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}}
@@ -100,8 +107,32 @@ def _left(db: Session, u: M.User, cfg: dict) -> int | None:
     from .rji_ai import usage
     return max(0, int(cfg["questionsPerDay"]) - int(usage(db, u.id).get("raji01") or 0))
 
+def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """Places of one group around the point the person sent, from the saved map data. The point is not stored or logged."""
+    if not NEAR_ASK.search(q): return None
+    group = next((g for g, rx in NEAR_WORDS.items() if re.search(r"\b(" + rx + r")\b", q, re.I)), None)
+    if not group: return None
+    from . import travel as T
+    if not T.may(db, u, "travelNearMe", "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
+    if lat is None or lng is None: return {"kind": "needPoint", "group": group, "say": "Share where you are for this answer. It is used once and not saved."}
+    found = T.near(db, lat, lng, T.NEAR[group], T.NEAR_KM, n=5); name = T.NEAR_NAMES[group]
+    return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
+            "say": f"{name}: {len(found)} within {T.NEAR_KM:g} km, nearest first." if found else f"{name}: I found none within {T.NEAR_KM:g} km in our map data."}
+
+def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
+    """The person's own saved places and the budgets they wrote. An estimate of theirs, never a price of ours."""
+    if not TRIP_ASK.search(q): return None
+    from sqlalchemy import select
+    from . import travel as T
+    rows = list(db.scalars(select(T.TravelSave).where(T.TravelSave.user_id == u.id, T.TravelSave.visited.is_(False)).order_by(T.TravelSave.at.desc()).limit(T.SAVES)))
+    if not rows and not T.may(db, u, "travelList", "glow"): return {"kind": "unknown", "say": "The travel list is not available right now."}
+    with_budget = [r for r in rows if r.budget]; total = sum(r.budget for r in with_budget)
+    if not with_budget: return {"kind": "trip", "total": None, "items": [], "open": "Travel", "say": "You have no saved places with a budget yet. Add your own estimate to a place in your travel list. I don't have prices or fares."}
+    return {"kind": "trip", "total": total, "estimate": True, "open": "Travel", "items": [{"place": r.place, "area": r.area, "budget": r.budget, "month": r.month} for r in with_budget],
+            "say": f"Your own estimate for {len(with_budget)} saved place{'s' if len(with_budget) != 1 else ''}: ₹{total:,}. These are the amounts you wrote, not prices or fares."}
+
 class AskIn(BaseModel):
-    text: str = Field(min_length=2, max_length=600)
+    text: str = Field(min_length=2, max_length=600); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180)
 
 @router.post("/raji/ask")
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
@@ -110,6 +141,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg)}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
+    if (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)): return {**out, **got}
     left = _left(db, u, cfg)
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
     from .rji_ai import count_use

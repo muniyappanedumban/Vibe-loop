@@ -75,3 +75,28 @@ def test_the_staging_preset_cannot_turn_it_on():
     spec = importlib.util.spec_from_file_location("staging_preset", p); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     with SessionLocal() as db:
         on, _kept = m.plan(db); assert "paidAi" not in on and paid_ai.on(db) is False
+
+
+def test_the_free_model_address_must_be_private_while_locked(client, admin, monkeypatch):
+    """vibeloop1: a public serverUrl could be a paid host under another name. Refused when saved and again at every call; redirects never followed."""
+    import socket
+    def dns(host, *a, **k):
+        table = {"models.internal": "10.0.0.7", "llm.example.com": "93.184.216.34", "mixed.example.com": ["10.0.0.7", "93.184.216.34"], "ollama": "172.18.0.5"}
+        if host not in table:
+            try: socket.inet_aton(host); return [(2, 1, 6, "", (host, 0))]
+            except OSError: raise socket.gaierror(host)
+        v = table[host]; return [(2, 1, 6, "", (x, 0)) for x in (v if isinstance(v, list) else [v])]
+    monkeypatch.setattr(socket, "getaddrinfo", dns)
+    for url, ok in (("http://127.0.0.1:11434", True), ("http://ollama:11434", True), ("http://models.internal:11434", True), ("http://10.1.2.3:11434", True),
+                    ("https://llm.example.com/v1", False), ("https://mixed.example.com", False), ("http://8.8.8.8:11434", False), ("http://no-such-name.invalid", False)):
+        assert paid_ai.private_only(url) is ok, url
+        assert (client.put("/admin/rji/models", headers=admin, json={"serverUrl": url}).status_code == 200) is ok, url
+    # saved while private, the name later resolves to a public address: the call is not made
+    sent = []
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: sent.append((url, kw)) or type("R", (), {"status_code": 302, "json": lambda self: {}})())
+    cfg = {**rji_models.DEFAULTS, "serverUrl": "https://llm.example.com/v1", "paidOpen": False}
+    assert rji_models.server_reply(cfg, [{"from": "user", "text": "hello"}]) is None and sent == []
+    cfg["serverUrl"] = "http://models.internal:11434"
+    assert rji_models.server_reply(cfg, [{"from": "user", "text": "hello"}]) is None      # a redirect answer is no answer
+    assert sent and all(kw.get("follow_redirects") in (None, False) for _, kw in sent)      # httpx follows none unless asked
+    h = client.get("/admin/rji/models/health", headers=admin).json(); assert "paidOpen" not in h
