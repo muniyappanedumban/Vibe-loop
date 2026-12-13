@@ -1,6 +1,6 @@
 // Emoji keyboard (owner, 4 Dec): drawn emojis inside text, with the normal emoji for older apps; search in English and Hindi; recent, favourites, packs.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { mojiToText, parseMoji, plainText, plainFor, insertAt, deleteBefore } from '../src/lib/mojiText';
+import { toBox, fromBox, mojiToText, parseMoji, plainText, plainFor, insertAt, deleteBefore } from '../src/lib/mojiText';
 import { mojiMatches } from '../src/lib/mojiSearch';
 import { cleanKeys, fromKey, keyOf, packOrder, shownPacks, toggleKey, useKey, MAX_KEY_FAVS, MAX_RECENT } from '../src/lib/mojiKeyRules';
 import { VIBEMOJI } from '../src/lib/vibemoji'; import { BUBBLEMOJI } from '../src/chat/bubblemoji';
@@ -52,4 +52,11 @@ test('recent and favourites keep their length and order', () => {
 test('packs: what staff left on, never none; the app\'s own first', () => {
   assert.deepEqual(shownPacks(['bubble']), ['bubble']); assert.deepEqual(shownPacks([]), ['vibe', 'bubble', 'icon']); assert.deepEqual(shownPacks(undefined), ['vibe', 'bubble', 'icon']); assert.deepEqual(shownPacks(['x']), ['vibe', 'bubble', 'icon']);
   assert.deepEqual(packOrder(['vibe', 'bubble'], true), ['bubble', 'vibe']); assert.deepEqual(packOrder(['vibe', 'bubble', 'icon'], false), ['vibe', 'bubble', 'icon']);
+});
+test('the text box never holds a tag letter (iOS 26 draws them as "?"), and what is sent is the same as before', () => {
+  for (const [pack, id, cat] of [['vibe', 1, 'Joy'], ['bubble', 1000, 'Chatty'], ['icon', 39, 'Icons']] as const) {
+    const m = mojiToText(pack, id, cat), t = `Hi ${m}${m} प्यार \u2764\uFE0F ok`, b = toBox(t);
+    assert.doesNotMatch(b, /[\u{E0000}-\u{E007F}]/u); assert.equal(b.length, t.length); assert.equal(fromBox(b), t); assert.equal(toBox(fromBox(b)), b);
+  }
+  assert.equal(fromBox('plain \u2764\uFE0F text'), 'plain \u2764\uFE0F text'); assert.equal(toBox(''), '');
 });

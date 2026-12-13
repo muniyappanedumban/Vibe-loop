@@ -1,4 +1,5 @@
 import { inkOn as readable } from '../lib/contrast';
+import { toBox, fromBox } from '../lib/mojiText';
 import { FlickSound, SwipeHint, useSwipeHint } from '../components/FlickParts';
 import { liveSheet } from '../theme/liveSheet';
 import { Lx } from '../lib/lexicon';
@@ -374,7 +375,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       })}
       {plainCard ? <View style={{ height: S.md }} /> : <><View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" f={mf} onPick={m => { const was = cm; st.comment(p.id, stickerToken('vibe', m), () => setCm(now => now || was)); setCm(''); }} /></View>
       {!canComment(p) ? <Text style={[T.small, { padding: S.md }]} accessibilityRole="text">{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md }}>
-        <TextInput keyboardAppearance={keyboardLook('social')} value={cm} onChangeText={setCm} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor={C.inkSoft} style={s.cIn} />
+        <TextInput keyboardAppearance={keyboardLook('social')} value={toBox(cm)} onChangeText={v => setCm(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor={C.inkSoft} style={s.cIn} />
         <MojiKeyButton f={mf} />
         <Pressable accessibilityRole="button" onPress={() => { const t = cm.trim(); if (t) { st.comment(p.id, t, () => setCm(now => now || t)); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
       </View>}
