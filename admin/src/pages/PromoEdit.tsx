@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, uploadFile } from '../api';
 import { sure } from '../Ask';
 import { promoBody, promoForm, type PromoFull } from '../promoEdit';
+import { ZoneMap } from './ZoneMap';
 
 export function PromoEdit({ p, go, reload }: { p: PromoFull & { id: string; status: string }; go: (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promise<void>; reload: () => void }) {
   const [f, setF] = useState(() => promoForm(p)); const [busy, setBusy] = useState(false); const draft = p.status === 'draft' || p.status === 'changes_requested';
@@ -18,5 +19,8 @@ export function PromoEdit({ p, go, reload }: { p: PromoFull & { id: string; stat
     <label className="small">Ends (India time) <input type="datetime-local" value={f.end} onChange={e => setF({ ...f, end: e.target.value })} /></label>
     {p.channel === 'card' && p.format !== 'text' ? <><label className="small">Picture or video <input type="file" accept="image/*,video/*" disabled={busy} onChange={e => { const x = e.target.files?.[0]; if (x) void pick(x); }} /></label>
       {f.media ? <span className="small">{f.media.kind} added <button className="btn sm ghost" onClick={() => setF({ ...f, media: null })}>Remove it</button></span> : null}</> : null}
-    <button className="btn sm" disabled={busy || !f.title.trim() || (!!f.link.trim() && !f.label.trim())} onClick={save}>Save changes</button></div></div>;
+    <button className="btn sm" disabled={busy || !f.title.trim() || (!!f.link.trim() && !f.label.trim())} onClick={save}>Save changes</button></div>
+    <details className="mt"><summary className="small">Show only inside a map area{f.shapes.length ? ` (${f.shapes.length})` : ''}</summary>
+      <ZoneMap zs={[['promo', { name: p.title, countries: [], shapes: f.shapes }]]} setShapes={(_k, sh) => setF({ ...f, shapes: sh })}
+        plain={{ title: 'Where this promotion is shown', note: 'With an area drawn, only people whose profile PIN code lies inside it see this promotion; someone with no PIN code does not. Leave it empty to use the states and PIN codes already set. Then press Save changes.' }} /></details></div>;
 }

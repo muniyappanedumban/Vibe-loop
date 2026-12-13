@@ -1496,6 +1496,7 @@ from . import vibe_forge; app.include_router(vibe_forge.router)  # R167-06 VibeF
 from . import loop_seasonal  # noqa: F401  festival Loop templates follow the admin festival theme (features.loopSeasonal, OFF)
 from . import r171_make  # noqa: F401  R171 Make/camera/editor switches (tab vibeloop6), all OFF
 from . import looks_meta  # noqa: F401  registry rows + per-person off for look switches (admin-switch audit)
+from . import low_battery  # noqa: F401  low-battery mode switch (features.lowBatteryMode, OFF)
 from . import map_shapes  # noqa: F401  drawn map areas for zones (features.mapZones, OFF)
 from . import admin_layout_v2  # noqa: F401  Admin Manager V2 layout switch (OFF; the owner turns it on)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)

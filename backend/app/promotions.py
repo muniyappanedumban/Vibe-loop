@@ -112,6 +112,9 @@ class Zone(BaseModel):
     # R90: districts (geo_india ids "TN:coimbatore"), include and exclude; a viewer's district comes from their PIN (or profile.district)
     districts: list[District] = Field(default_factory=list, max_length=800)
     excludeDistricts: list[District] = Field(default_factory=list, max_length=800)
+    # Owner 13 Dec: admin-posted promotions on a drawn map area (circle + km, hexagon, polygon: map_shapes). Only while features.mapZones is ON;
+    # a viewer is placed by their profile PIN's post-office location, and a promotion with areas is never shown to someone who cannot be placed.
+    shapes: list[dict] = Field(default_factory=list, max_length=10)
 class PromotionIn(BaseModel):
     brandId: str = Field(min_length=1, max_length=40); channel: str = Field(default="card", pattern="^(card|inapp)$")
     klass: str = Field(default="official", pattern="^(essential|official|internal|external|commercial)$"); priority: int = Field(default=0, ge=-100, le=1000)
@@ -148,6 +151,10 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
         from .safe_links import need
         need(db, b.cta.deepLink, b.cta.url)
     if b.startAt and b.endAt and b.endAt <= b.startAt: _bad("endAt must be after startAt")
+    from . import map_shapes as _MS
+    for sh in b.zone.shapes:
+        if (why := _MS.validate(sh)): _bad(f"Map area: {why}")
+    if b.zone.shapes and not _MS.is_on(__import__("app.config_resolver", fromlist=["layers"]).layers(db)): _bad("Drawn map areas are switched off (Drawn map areas switch)")
     if b.zone.strict and not (b.zone.states or b.zone.pins or b.zone.districts or b.segment.countries): _bad("Strict location needs countries, states, districts or PINs to match")
     if b.channel == "card":
         if b.format not in CARD_FORMATS: _bad(f"format: {', '.join(CARD_FORMATS)}")
@@ -189,7 +196,7 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly}
     up = lambda xs: sorted({x.upper() for x in xs})  # noqa: E731
     p.zone = {"strict": b.zone.strict, "states": up(b.zone.states), "pins": sorted(set(b.zone.pins)), "excludeStates": up(b.zone.excludeStates), "excludePins": sorted(set(b.zone.excludePins)),
-              "districts": sorted(set(b.zone.districts)), "excludeDistricts": sorted(set(b.zone.excludeDistricts))}
+              "districts": sorted(set(b.zone.districts)), "excludeDistricts": sorted(set(b.zone.excludeDistricts)), **({"shapes": b.zone.shapes} if b.zone.shapes else {})}
     full = card and b.format == "fullscreen"
     p.skippable, p.skip_after_sec, p.max_sec = b.skippable, (b.skipAfterSec if full else 0), (b.maxSec if full else 0)
     p.per_user_daily, p.start_at, p.end_at = b.perUserDaily, b.startAt, b.endAt
@@ -355,6 +362,13 @@ def district_of(u) -> str:
     return db.info[k]
 
 
+def _in_shapes(db: Session, shapes: list, pin: str, memo: dict) -> bool:
+    """A promotion with drawn areas: shown only while the switch is ON and the viewer's PIN lies inside one of them (fails closed)."""
+    from . import map_shapes as MS, config_resolver as R
+    if "on" not in memo: memo["on"] = MS.is_on(R.layers(db)); memo["pt"] = MS.pin_point(db, pin) if memo["on"] and pin else None
+    pt = memo["pt"]
+    return bool(memo["on"] and pt and any(MS.validate(s) is None and MS.contains(s, pt[0], pt[1]) for s in shapes))
+
 def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, district: str = "") -> bool:
     if hit(state, z.get("excludeStates")): return False
     if pin and pin in (z.get("excludePins") or []): return False
@@ -389,7 +403,7 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
     counts = dict(db.execute(select(PromotionEvent.promotion_id, func.count()).where(
         PromotionEvent.user_id == u.id, PromotionEvent.day == day, PromotionEvent.promotion_id.in_([p.id for p in rows]),
         PromotionEvent.type == ("serve" if channel == "card" else "render")).group_by(PromotionEvent.promotion_id)).all())
-    nonskip_today = None; out = []
+    nonskip_today = None; out = []; _pt: dict = {}      # the viewer's point, looked up at most once and only if a promotion has drawn areas
     for p in rows:
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
         seg = p.segment or {}
@@ -397,6 +411,7 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         if teen and not seg.get("includeTeens", True): continue
         if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
         if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin, district_of(u)): continue
+        if (p.zone or {}).get("shapes") and not _in_shapes(db, p.zone["shapes"], str(prof.get("pin") or "") or pin, _pt): continue      # the PIN on the profile; else the one the app sent
         from . import rji_match
         if not rji_match.audience_ok(db, p, u): continue      # R192: a matched audience (hashed phone numbers, floored) only narrows reach
         if counts.get(p.id, 0) >= p.per_user_daily: continue
