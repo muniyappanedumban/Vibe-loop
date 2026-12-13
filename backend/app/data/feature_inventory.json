@@ -3747,6 +3747,7 @@
   "photoReplyChain": {"name": "Photo chain", "purpose": "Start a prompt in a chat that friends answer with photos instead of words", "category": "social", "place": "Hush", "screen": "ChatRoom"},
   "signinCinema": {"name": "Cinematic sign-in", "purpose": "Moving light, bobbing moji and hover effects on the sign-in hero, with Sign in and Create account inside it", "category": "utility", "place": "Both", "screen": "SignIn"},
   "viewerVideoZoom": {"name": "Zoom and fill for videos", "purpose": "Pinch to zoom and switch between the whole video and filling the screen while a video plays", "category": "utility", "place": "Glow", "screen": "MediaViewer"},
+  "bootstrapBundle": {"name": "One-trip app start", "purpose": "The app's first-screen reads come back with /bootstrap in one round trip", "category": "core", "place": "App", "screen": "Home"},
   "sealedSender": {"name": "Sealed sender", "purpose": "Sealed Hush messages are delivered without the server learning who sent them", "category": "core", "place": "Hush", "screen": "ChatRoom"},
   "messageFranking": {"name": "Proven reports of sealed messages", "purpose": "Report a sealed Hush message with proof the sender really sent it; staff see only what the reporter shares", "category": "core", "place": "Hush", "screen": "ChatRoom"},
   "flameExpiryPush": {"name": "Flame ending reminder", "purpose": "One evening push when a Chat Flame ends tonight and you haven't sent anything today", "category": "social", "place": "Hush", "screen": "ChatRoom"},

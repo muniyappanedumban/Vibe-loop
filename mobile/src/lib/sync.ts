@@ -14,10 +14,16 @@ import { phoneKeys, keyFor, renewPhoneKey, dropPhoneKey } from './phoneKeys';
 import './sectionsOpenStore';  // registers its forget hook at start-up, before any sign-out or expired refresh (vibeloop5)
 
 let refreshing: Promise<void> | null = null; let turn = 0;
-onLeave(() => { refreshing = null; turn++; useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); });
+let bundledFor = '';   // the bundle rides only on an account's first /bootstrap, not on every refresh
+onLeave(() => { refreshing = null; turn++; bundledFor = ''; require('./bootBundle').clear(); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); });
 export async function bootstrap() {
   const mine = scope(), t = ++turn;
-  const d = await call<any>('GET', '/bootstrap'); if (!same(mine) || t !== turn) return;   // another account's, or an older answer than one that started later
+  const BB = require('./bootBundle'); let bundled = false;
+  try { bundled = require('./config').useConfig.getState().cfg?.features?.bootstrapBundle === true; } catch {}
+  const acct = String(useSession.getState().activeId ?? ''); if (bundledFor === acct) bundled = false;
+  const path = bundled ? BB.withQuery(BB.bootPaths(await require('./device').deviceId(), require('react-native').Platform.OS === 'ios' ? 'ios' : require('react-native').Platform.OS === 'android' ? 'android' : 'web')) : '/bootstrap';
+  const d = await call<any>('GET', path); if (!same(mine) || t !== turn) return;
+  if (bundled) { bundledFor = acct; BB.fill(d?.bundle, acct); }   // another account's, or an older answer than one that started later
   // An older server may leave out lists this app reads; missing or wrong-typed lists become empty so no screen crashes.
   const L = (v: any) => (Array.isArray(v) ? v : []);
   const O = (v: any) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
