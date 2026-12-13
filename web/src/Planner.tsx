@@ -28,7 +28,7 @@ export function Planner() {
       <h2 className="plan-month" aria-live="polite">{monthName(mo)}</h2>
       <button className="btn" onClick={() => setMo(shift(mo, 1))} aria-label="Next month">›</button>
       <button className="btn btn--link" onClick={() => setMo(monthOf(Date.now()))}>This month</button>
-      <label className="small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Show ended and rejected</label>
+      <label className="small check-line"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Show ended and rejected</label>
       <a className="btn" href="#/campaigns/new">New campaign</a>
     </div>
     <div className="plan-grid" aria-hidden="true">
