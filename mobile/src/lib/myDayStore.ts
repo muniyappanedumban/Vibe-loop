@@ -44,6 +44,8 @@ async function store(uid: string, name: string, text: string) {
 let line: Promise<unknown> = Promise.resolve();
 function next<T>(job: () => Promise<T>): Promise<T> { const p = line.then(job, job); line = p.catch(() => {}); return p; }
 const heard = new Set<(uid: string, name: string | null) => void>();
+/** Told after every save, with the account and what was saved ('d:<day>', 'l:<list>'); null = everything was deleted. */
+export const onMyDay = (f: (uid: string, name: string | null) => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
 
 /** Everything noted on a day, in time order; or one kind of it. */
 export async function readMyDay<T = any>(day: string = dayOf(), kind?: MyDayKind): Promise<MyDayEntry<T>[]> {
