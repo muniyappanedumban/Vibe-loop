@@ -10,6 +10,9 @@ export const NOT_BUILT: Record<string, string> = {
   learnRouteGlow: 'a Learn Route entry inside Glow is not built yet; the app opens Learn Route from its own screen',
   callSimpleBar: 'the simpler call buttons are not in the app yet; the phone part comes next',
   entSso: 'company sign-in (SSO) is not built yet',
+  soundWatch: 'the equaliser and louder sound while watching need a phone part that comes after launch',
+  headsetDetect: 'noticing a connected headset needs a phone part that comes after launch',
+  strongClean: 'the strongest voice clean-up needs a phone part that comes after launch',
   learnRouteNotify: 'notices about saved Learn Route listings are not built yet',
 };
 /** L1792 (vibeloop5 bg, 5 Dec): admin switch names the server doesn't know yet. Shown NOT CONNECTED with what each is for and who owns it;
