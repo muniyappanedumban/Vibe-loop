@@ -34,7 +34,7 @@ const rupees = (m: number) => m ? `₹${(m / 100).toLocaleString('en-IN')}` : '�
 function useSky() { const sky = useSkyline('glow'); return { sky, accent: sky?.c.accent ?? C.violet, ink: sky?.c.ink ?? C.ink, soft: sky?.c.inkSoft ?? C.inkSoft, surface: sky?.c.surface ?? C.surface, radius: sky?.radius.card ?? 16 }; }
 
 export function RjiAi({ navigation }: any) {
-  const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiChat === true);
+  const rjiOn = useConfig(x => (x.cfg.features as any).rji === true); const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiChat === true);
   const k = useSky(); const { toast, show } = useToast();
   const [st, setSt] = useState<Status | null>(null); const [cid, setCid] = useState<string | null>(null); const [lines, setLines] = useState<Line[]>([]); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (on) call<Status>('GET', '/rji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
@@ -58,7 +58,9 @@ export function RjiAi({ navigation }: any) {
     if (a.route) { const [r, p] = a.route.split(':'); navigation.navigate(r, (a as any).params ?? (p ? { slug: p } : undefined)); }
   };
   useEffect(() => () => { Speech.stop(); }, []);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai", "RJI AI")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
+  // Chat can be off while RJI AI is on: settings (and the stop button) must still be reachable.
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai", "RJI AI")} /><Text style={T.small}>{rjiOn ? $t('app.screens.RjiAi.chat_off', 'RJI AI chat is off right now. Your settings still work.') : $t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text>
+    {rjiOn ? <Btn title={$t('app.screens.RjiAi.open_settings', 'RJI AI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}</Screen>;
   const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai", "RJI AI")} sub={$t('app.screens.RjiAi.sub', 'Your assistant · automated · never shares passwords, OTPs or card numbers')}
