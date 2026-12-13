@@ -50,6 +50,16 @@ def test_paid_audience_and_own_switch(client, riya, admin, on):
 
 def test_parts_with_no_screen_yet_are_marked_and_not_offered(client, riya, admin, on):
     rows = {r["key"]: r["built"] for r in client.get("/admin/travel", headers=admin).json()["switches"]}
-    assert {k for k, b in rows.items() if not b} == T.NOT_BUILT == {"travelSendPlace", "travelGoogleMap"}
+    assert {k for k, b in rows.items() if not b} == T.NOT_BUILT == {"travelGoogleMap"}
     mine = {x["key"] for x in client.get("/travel/me", headers=riya).json()["glow"]}
     assert "travelMap" in mine and not (mine & T.NOT_BUILT)
+
+
+def test_a_place_from_the_map_can_be_sent_in_a_chat(client, riya, admin, on, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "placeDrop", False); cache.clear()
+    card = {"text": "[[place:9.9670,76.2400|Sunset View]]"}
+    assert client.post("/conv/cv_u1/messages", headers=riya, json=card).status_code == 200          # Send a place is on, Place Drop is off
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelSendPlace", "on": False}).status_code == 200
+    cache.clear()
+    assert client.post("/conv/cv_u1/messages", headers=riya, json=card).status_code == 403          # both off
+    assert client.get("/travel/map", headers=riya).json()["sendPlace"] is False

@@ -122,7 +122,7 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
   const h = sky ? (small ? 44 : 50) : small ? 42 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
   const off = !!sky && !!disabled && kind === 'prism';   // conform check 13 Dec: a main button that can't be pressed is a quiet flat pill, so its words stay readable in dark and glass
-  const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : '#fff') : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
+  const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : kind === 'prism' ? sky.c.onAccent : '#fff') : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}

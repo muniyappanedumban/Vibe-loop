@@ -27,6 +27,10 @@ CARD_SWITCH = {"mystery": "mysteryDrop", "timer": "togetherTimer", "place": "pla
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
+def _place_from_map(db: Session, u: M.User) -> bool:
+    """A public place picked on the map may be sent as a place card while "Send a place in a chat" is open for this person in Hush (travel.py), even with Place Drop off."""
+    from . import travel; return travel.may(db, u, "travelSendPlace", "hush")
+
 def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 # reactions marked "priv" (P17 private reaction mode) show as "someone" to everyone but the reactor
 
@@ -626,7 +630,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     _mx = int(_setting(db, "limits.messageTextMax", u) or 4000)   # R96: admins may lower it (4000 = the model's ceiling)
     if b.text and len(b.text) > _mx: raise HTTPException(422, f"A message is at most {_mx} characters")
     from .realtime import feature as _feature
-    if b.text and (card := CARD_SWITCH.get((re.match(r"^\[\[(mystery|timer|place):", b.text) or [None, ""])[1])) and not _feature(db, u, card): raise HTTPException(403, "This card is turned off")      # L1792: the admin's switch, on the server too
+    if b.text and (card := CARD_SWITCH.get((re.match(r"^\[\[(mystery|timer|place):", b.text) or [None, ""])[1])) and not _feature(db, u, card) and not (card == "placeDrop" and _place_from_map(db, u)): raise HTTPException(403, "This card is turned off")      # L1792: the admin's switch, on the server too
     from .review_account import NO, marked
     if b.kind == "contact" and marked(db, u.id): raise HTTPException(403, NO)
     if b.id and (ex := db.get(M.ChatMsg, b.id)):  # v4 idempotent re-send from the offline outbox

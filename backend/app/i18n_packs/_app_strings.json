@@ -1689,6 +1689,7 @@
   "app.components.Signature.record_in_the_app": "Record in the app",
   "app.components.Signature.show_boosted_posts": "Show boosted posts",
   "app.components.Signature.streamdial": "Streamdial",
+  "app.components.Signature.choose_what_you_see": "· choose what you see",
   "app.components.AdCards.card": "Card",
   "app.components.AdCards.open": "Open page",
   "app.components.AdLeadForm.kept": "Days until your details are deleted here:",
@@ -4464,7 +4465,7 @@
   "app.screens.Social.fewer_posts_about": "Fewer posts about",
   "app.screens.Social.find_people": "Find people to follow",
   "app.screens.Social.for_7_days": "for 7 days",
-  "app.screens.Social.glow_extras_time_capsules_kudos": "Glowplus · Capsules, Kudos →",
+  "app.screens.Social.glow_extras_time_capsules_kudos": "Glowplus · time capsules, thanks →",
   "app.screens.Social.hop_share": "Hop Share ·",
   "app.screens.Social.it_s_a_fresh_post_from_your_network": "It's a fresh post from your network.",
   "app.screens.Social.loading_more": "Loading more…",
@@ -7970,5 +7971,8 @@
   "app.screens.VibeBridge.all_jobs": "See all jobs",
   "app.screens.VibeBridge.shifts": "Shifts",
   "app.screens.VibeBridge.skills": "Skill swaps",
-  "app.screens.VibeBridge.empty": "No opportunities are open to you yet."
+  "app.screens.VibeBridge.empty": "No opportunities are open to you yet.",
+  "app.chat.screens.Chats.send_place": "Send a place",
+  "app.chat.screens.Chats.send_place_sub": "Pick a chat. It gets this place, never where you are.",
+  "app.screens.CityMap.send": "Send in Hush"
 }
