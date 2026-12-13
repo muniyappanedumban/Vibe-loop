@@ -12,14 +12,15 @@ test('inside copy only coined words change; everyday words stay', () => {
   assert.equal(skyName('Glow'), 'Glow');   // the app's name is not touched
 });
 test('no other platform section names among the new names', () => {
-  const banned = /^(Reels?|Stories|Story|Explore|Shorts|Snaps?|Feed|For You|Spaces|Duets?|Streaks?|Highlights|Discover|Status|Communities|Threads)$/;
+  // "Story" was on this list until the owner chose it as the one word for it (13 Dec, Simple LoopVib preview): an everyday English word.
+  const banned = /^(Reels?|Explore|Shorts|Snaps?|Feed|For You|Spaces|Duets?|Streaks?|Highlights|Discover|Status|Communities|Threads)$/;
   for (const v of Object.values(SKY_NAMES)) assert.doesNotMatch(v, banned, v);
   void LEXICON; void TERMS;
 });
 test('owner 12 Dec: the last coined labels are plain too; Drop stays', () => {
   assert.equal(skyName('Pings'), 'Notifications'); assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Kickoff'), 'New campaign');
   assert.equal(skyName('Seek people, Drops, #tags, Hoods…'), 'Search people, Drops, #tags, Hoods…');
-  assert.equal(skyName('Your Blink'), 'Your Today'); assert.equal(skyName('Glowplus'), 'More in Glow'); assert.equal(skyName('New Drop'), 'New Drop');
+  assert.equal(skyName('Your Blink'), 'Your Story'); assert.equal(skyName('Glowplus'), 'More in Glow'); assert.equal(skyName('New Drop'), 'New Drop');
 });
 test('owner 13 Dec: the creator area reads in plain words, as a tile label and inside a sentence', () => {
   assert.equal(skyName('Makerspace'), 'Creator Studio'); assert.equal(skyName('Bag Check'), 'Earnings'); assert.equal(skyName('Flop Files'), 'Lessons');

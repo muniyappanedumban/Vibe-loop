@@ -73,7 +73,7 @@ test('Control Room menu and Ads Manager are grouped; the main button is fixed at
   assert.ok(isSafety('SettingsHub', 'help-safety') && isSafety('SettingsHub', 'settings'));
   const b = __RFS('src/screens/Business.tsx', 'utf8');
   assert.match(b, /<\/Screen>\{a \? <FixedFooter><Btn title="New campaign"/);
-  assert.match(__RFS('src/components/UI.tsx', 'utf8'), /export function FixedFooter[\s\S]{0,900}kb \? 10 : Math\.max\(ins\.bottom, 10\)/);
+  assert.match(__RFS('src/components/UI.tsx', 'utf8'), /export function FixedFooter[\s\S]{0,1600}kb \? 10 : (floats \? [^:]+: )?Math\.max\(ins\.bottom, 10\)/);
 });
 import { seeReduce } from '../src/lib/sectionsOpen';
 test('toolbar bookkeeping: real index kept, two copies of a screen counted (vibeloop3 F1/F2)', () => {

@@ -23,7 +23,8 @@ export async function removeCity(area: string): Promise<SavedMap[]> {
 export async function saveCity(side: string, area: string, step: (done: number, total: number) => void, stopped: () => boolean = () => false): Promise<SavedMap[]> {
   const p = await call<Pack>('GET', `/travel/map/offline?side=${side}&area=${encodeURIComponent(area)}`);
   const list = packTiles(p.zooms); if (!list.length || list.length !== p.count) throw new Error('This city cannot be saved right now.');
-  const F = fs(); const d = dir(area); await F.deleteAsync(d, { idempotent: true }).catch(() => {}); await F.makeDirectoryAsync(d, { intermediates: true });
+  /* "Save again" (vibeloop8): fetch into a second folder and swap at the end, so a failed or stopped download leaves the saved map as it was */
+  const F = fs(); const home = dir(area); const d = home.replace(/\/$/, '.new/'); await F.deleteAsync(d, { idempotent: true }).catch(() => {}); await F.makeDirectoryAsync(d, { intermediates: true });
   let done = 0, failed = 0, next = 0;
   const worker = async () => { while (next < list.length && !stopped()) { const t = list[next++];
     try { const r = await F.downloadAsync(tileUrl(p.tiles.url, { ...t, left: 0, top: 0 }), `${d}${tileName(t)}.png`); if (r?.status && r.status >= 400) { failed++; await F.deleteAsync(r.uri, { idempotent: true }).catch(() => {}); } }
@@ -31,6 +32,7 @@ export async function saveCity(side: string, area: string, step: (done: number, 
     step(++done, list.length); } };
   await Promise.all([worker(), worker(), worker(), worker()]);
   if (stopped() || saveFailed(failed, list.length)) { await F.deleteAsync(d, { idempotent: true }).catch(() => {}); if (stopped()) return savedMaps(); throw new Error('The map could not be saved. Check your connection and try again.'); }
+  await F.deleteAsync(home, { idempotent: true }).catch(() => {}); await F.moveAsync({ from: d, to: home });
   const all = [...(await savedMaps()).filter(s => s.area !== area), { area, at: Date.now(), count: list.length - failed, mid: p.mid, credit: p.tiles.credit, zooms: p.zooms, places: p.places }];
   await keep(all); return all;
 }

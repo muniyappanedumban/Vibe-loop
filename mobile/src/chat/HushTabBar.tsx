@@ -22,13 +22,14 @@ const ICON: Record<string, ChatIconName> = { chats: 'chats', updates: 'bell', ca
 
 // The tabs that are screens of the Hush tab navigator. The others are app screens: navigate to them from the root.
 const TAB_SCREENS = new Set(['Chats', 'Towns', 'ChatMe', 'Vibes']);
+const SIMPLE_TAB_SCREENS = new Set(['Chats', 'Vibes', 'CallLog', 'ChatMe']);   // in Simple all four are tabs, so the bar stays
 
 export function HushTabBar({ state, navigation, simple }: { state: any; navigation: any; simple?: boolean }) {
   const HUSH_TABS = simple ? SIMPLE_HUSH_TABS : ALL_HUSH_TABS;   /* Simple LoopVib: Chats, Updates, Calls, Me */
   const current = HUSH_TABS.find(t => t.route === state?.routes?.[state?.index]?.name) ?? HUSH_TABS[0];
   const sky = useSkyline('hush'); const strings = useStrings();
   const vault = useVaultForCounts(); const unread = useChat(x => hushUnread(x.convs, vault));
-  const go = (t: HushTab) => pressTab(state, navigation, t.route, () => (TAB_SCREENS.has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(t.route));
+  const go = (t: HushTab) => pressTab(state, navigation, t.route, () => ((simple ? SIMPLE_TAB_SCREENS : TAB_SCREENS).has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(t.route));
   if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : (strings[`nav.hush.${t.key}`] ?? t.label), focused: t.key === current.key,
     badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;
   return (

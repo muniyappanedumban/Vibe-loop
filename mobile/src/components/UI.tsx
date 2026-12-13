@@ -416,8 +416,9 @@ export function Choices<K extends string>({ options, value, onChange }: { option
 export function StatStrip({ items, style, motionKey, wrap }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string; wrap?: boolean }) {
   // wrap: a label may take two lines instead of being cut (narrow phones; adjustsFontSizeToFit does nothing on web)
   // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
+  const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1 } : null;   // glass: the numbers sit on a frosted panel like the cards below them
   return (
-    <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style]}>
+    <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style, frost]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: 6 }]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={[seg.statL, items.length > 3 && { fontSize: 12 }, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{/* four in a row at 360: a word is never split ("Reques/ted") */}{lexText(it.label)}</Text>

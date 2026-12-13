@@ -13,9 +13,9 @@ test('the three web helpers are one file, and they swap whole words only', async
   assert.equal(readFileSync('../web/src/plainNames.ts', 'utf8'), a); assert.equal(readFileSync('../landing/src/lib/plainNames.ts', 'utf8'), a);
   const { plainText } = await import('../../admin/src/plainNames.ts');
   const L = { names: SKY_NAMES, inText: SKY_IN_TEXT };
-  assert.equal(plainText('Blinks', L), 'Today'); assert.equal(plainText(' My Stash ', L), ' My Shop ');
+  assert.equal(plainText('Blinks', L), 'Stories'); assert.equal(plainText(' My Stash ', L), ' My Shop ');
   for (const plain of ['Updates', 'You', 'Rename', 'Stream', 'Mix']) assert.equal(plainText(plain, L), plain);      // everyday words in a table cell or on a button stay
-  assert.equal(plainText('Only Fans you approve can see your Blinks.', L), 'Only Followers you approve can see your Today.');
+  assert.equal(plainText('Only Fans you approve can see your Blinks.', L), 'Only Followers you approve can see your Stories.');
   assert.equal(plainText('Updates to your order', L), 'Updates to your order');      // an everyday word changes only as a whole label
   assert.equal(plainText('VibeLink codes', L), 'Circuit Mode codes'); assert.equal(plainText('Fansite', L), 'Fansite');
   assert.equal(plainText('Open Adforge', L), skyName('Open Adforge'));

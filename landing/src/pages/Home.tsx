@@ -62,7 +62,7 @@ export default function Home() {
           <div>
             <div className="phones">
               <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in LoopVib, Dark look: who can Whisper you, last seen and read receipts" />
-              <AppPhone file="make" look="light" alt="The Make screen in LoopVib, Light look: a Drop, a Thought or a Today post" eager />
+              <AppPhone file="make" look="light" alt="The Make screen in LoopVib, Light look: a Drop, a Thought or a Story" eager />
               <AppPhone file="search" look="glass" alt="Search in LoopVib, Glass look: people, Drops, Hoods and messages" />
             </div>
             <p className="phones-caption">Real screens, in the Dark, Light and Glass looks.</p>

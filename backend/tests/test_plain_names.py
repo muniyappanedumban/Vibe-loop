@@ -7,7 +7,7 @@ from tests.conftest import login
 def test_the_list_is_served_while_skyline_is_on_and_empty_when_off(client):
     admin = login(client, "admin@vibeloop.app")
     r = client.get("/plain-names"); assert r.status_code == 200
-    j = r.json(); assert j["on"] is True and j["names"]["Blinks"] == "Today" and j["names"]["VibeLink"] == "Circuit Mode" and "Adforge" in j["inText"]
+    j = r.json(); assert j["on"] is True and j["names"]["Blinks"] == "Stories" and j["names"]["VibeLink"] == "Circuit Mode" and "Adforge" in j["inText"]
     assert j["names"] == json.loads((pathlib.Path(__file__).parent.parent / "app/data/plain_names.json").read_text())["names"]
     cfg(client, admin, {"features": {"skyline": False}}); cache.clear()
     try: assert client.get("/plain-names").json() == {"on": False, "names": {}, "inText": []}

@@ -7,7 +7,7 @@ export type SideKey = typeof SIDES[number][0];
 export type AppShot = { file: string; side: Exclude<SideKey, 'all'>; title: string; caption: string; to: string; tag: string; icon: string };
 
 export const APP_SHOTS: AppShot[] = [
-  { file: 'make', side: 'glow', title: 'Make', caption: 'A Drop, a Thought or a Today post, with Looks for the cover.', to: '/features/vibe-studio', tag: 'Create', icon: 'studio' },
+  { file: 'make', side: 'glow', title: 'Make', caption: 'A Drop, a Thought or a Story, with Looks for the cover.', to: '/features/vibe-studio', tag: 'Create', icon: 'studio' },
   { file: 'search', side: 'glow', title: 'Search', caption: 'People, Drops, Hoods, messages and VibeMoji in one place.', to: '/features/glow', tag: 'Find', icon: 'glow' },
   { file: 'saved', side: 'glow', title: 'Saved', caption: 'Keep Drops in stacks you name yourself.', to: '/features/glow', tag: 'Stacks', icon: 'pin' },
   { file: 'earn', side: 'glow', title: 'Earn', caption: 'Every rupee and every fee shown, with Ads Manager one tap away.', to: '/creators', tag: 'Creators', icon: 'creator' },

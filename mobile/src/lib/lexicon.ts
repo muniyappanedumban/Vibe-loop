@@ -218,14 +218,14 @@ export const lexText = (s: string) => s.replace(TERM_RX, w => TERMS[w] ?? w);
 /** Owner, 12 Dec (R190 names): while Skyline is ON, simple everyday English replaces the coined names. Display only: routes,
  *  keys and analytics keep the old names, and with Skyline OFF nothing changes. Translations use `name.<PlainName>`. */
 export const SKY_NAMES: Record<string, string> = {
-  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Clips', Flick: 'Clip', Blinks: 'Today', Blink: 'Today', Loops: 'Posts', Loop: 'Post',
+  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Clips', Flick: 'Clip', Blinks: 'Stories', Blink: 'Story', Loops: 'Posts', Loop: 'Post',
   Vibes: 'Now', Stream: 'Latest', Glows: 'Cheers', Glints: 'Pinned', Nooks: 'Lounges', Nook: 'Lounge', Pairclips: 'Side by Side',
   Pairclip: 'Side by Side', Twists: 'Remakes', Twist: 'Remake', Flames: 'Chains', Flame: 'Chain', Mix: 'Picked for You',
-  Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ads Manager', 'My Stash': 'My Shop', 'Save your Blinks as Glints': 'Pin your Today posts',
-  Updates: "What's New", Communities: 'Groups', You: 'Me',
+  Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ads Manager', 'My Stash': 'My Shop', 'Save your Blinks as Glints': 'Pin your stories',
+  Communities: 'Groups', You: 'Me',   // Updates stays "Updates" (owner's Simple plan, 13 Dec): the bar, the page and the plan say one word
   // owner 12 Dec ("go your recommend"): the last coined labels. Drop stays: it is the app's word for a post everywhere.
   Pings: 'Notifications', Seek: 'Search', Stash: 'Saved', 'Save Stack': 'Saved', Streamdial: 'Feed settings', Glowplus: 'More in Glow',
-  Hushplus: 'More in Hush', Kickoff: 'New campaign', 'New Blink': 'Add to Today', 'Stream prefs': 'Feed settings',
+  Hushplus: 'More in Hush', Kickoff: 'New campaign', 'New Blink': 'New story', 'Stream prefs': 'Feed settings',
   // owner 13 Dec ("easy for anyone, our own simple names"): the creator area's coined names, in both the Lexicon form and the form some screens still write.
   Makerspace: 'Creator Studio', Looplab: 'Drafts', 'Loop Lab': 'Drafts', Mindmap: 'What Works', 'Brain Map': 'What Works', Flopfiles: 'Lessons', 'Flop Files': 'Lessons',
   Bagcheck: 'Earnings', 'Bag Check': 'Earnings', Levelup: 'Learn', 'Level Up': 'Learn', Trendcheck: 'Features', "What's In": 'Features', Cashout: 'Withdraw', Payinfo: 'Payout Details',
