@@ -27,6 +27,7 @@ PUBLIC = {
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
     "GET /public/help/ask", "GET /public/help/ask/status", "POST /public/help/ask/vote",      # owner 4 Dec: the website help box, answers from published help only, nothing about the asker; 404 while off; per-IP limit (public_help_ask)
     "GET /public/ads/library",      # gap L1552: ads shown in the last 90 days, ranges only, adults-only and restricted ones left out; 404 while off; per-IP limit (routes_ad_measure)
+    "GET /public/promos/web",      # owner 41 decisions #32: one open-to-all campaign for the public site, nothing about the visitor read or kept; 404 while off; per-IP limit (promotions.mirror)
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
     "GET /legal/company",      # Company & legal details: published by law (IT Rules 2021 / DPDP): business name, grievance officer name, email, postal address, support email, court city, refund policy; never the registered address, CIN, nodal contact or a private phone (legal_settings.public_company, test_company_legal)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
