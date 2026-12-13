@@ -15,3 +15,7 @@ test('nothing from the old pages is lost', () => {
   for (const w of ['chat.answer(r.id, true)', 'chat.answer(r.id, false)', 'chat.unfriend(', "'wave'", "'heart'", 'bestie: !', 'close: !', 'FriendCodeCard', 'VibeLinkCard', "'VibeCircle'", "'Orbit'", "'HushBlocked'", "'FollowRequests'", '/me/followers/', '/me/friend-requests/', "'MyCode'", 'Share.share']) assert.ok(s.includes(w), w);
 });
 test('"Unfollowed" is said only when the server says so', () => { assert.match(rd('chat/screens/PeopleSimple.tsx'), /r\?\.state === 'following'\) throw/); });
+test('the simple Mood page folds the rarer choices away but never one that is in use', () => {
+  const s = rd('chat/screens/People.tsx');
+  for (const w of ["more || kind === 'mood'", "more || aud === 'ghost'", 'more || hideIds.length', 'Goes away after']) assert.ok(s.includes(w), w);
+});
