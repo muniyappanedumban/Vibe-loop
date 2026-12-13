@@ -8,7 +8,7 @@ export function MapGraphic() {
           <linearGradient id="mapg-route" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#7c6cff" /><stop offset="1" stopColor="#2bd9a8" /></linearGradient>
         </defs>
         <rect width="420" height="420" rx="36" fill="url(#mapg-land)" />
-        <path d="M-10 330 C80 300 150 360 250 320 S400 300 440 250 V440 H-10z" fill="rgb(43 217 168 / 0.10)" />
+        <path d="M-10 330 C80 300 150 360 250 320 S400 300 440 250 V440 H-10z" fill="rgb(124 108 255 / 0.14)" />
         <g stroke="rgb(255 255 255 / 0.10)" strokeWidth="10" fill="none" strokeLinecap="round">
           <path d="M-10 110 H430" /><path d="M-10 230 H430" /><path d="M110 -10 V430" /><path d="M290 -10 V430" /><path d="M-10 20 L430 400" strokeWidth="6" />
         </g>

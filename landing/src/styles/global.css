@@ -520,17 +520,17 @@ a.card .card__more { color: var(--accent); }
 .seg__btn:focus-visible { outline: none; box-shadow: var(--ring); }
 .seg__n { font-size: 0.72rem; opacity: 0.7; }
 .seg__dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgb(127 127 127 / 0.5); }
-.seg__dot--light { background: #fff; } .seg__dot--dark { background: #0f0d1d; } .seg__dot--glass { background: linear-gradient(135deg, #7c6cff, #2bd9a8); }
-.ttour__grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--s-6) var(--s-4); }
+.seg__dot--light { background: #fff; } .seg__dot--dark { background: #0f0d1d; } .seg__dot--glass { background: linear-gradient(135deg, #2f6bff, #a58bff); }
+.ttour__grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-6) var(--s-4); }
 .ttour__item { display: grid; }
 .ttour__link { display: grid; justify-items: center; text-align: center; text-decoration: none; color: inherit; border-radius: var(--r-lg); padding-bottom: var(--s-2); }
 .ttour__link:focus-visible { outline: none; box-shadow: var(--ring); }
-.ttour .shot-stage .phone { width: min(100%, 176px); transition: transform var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease); }
+.ttour .shot-stage .phone { width: 176px; max-width: 100%; transition: transform var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease); }
 .ttour__link:hover .phone, .ttour__link:focus-visible .phone { transform: translateY(-8px) rotate(-1.5deg); box-shadow: 0 40px 70px -30px rgb(91 76 245 / 0.7); }
 .ttour__link:hover .shot-tag { scale: 1.06; }
 .ttour .shot-tag { right: 0; }
 .ttour__note { text-align: center; margin-top: var(--s-6); color: var(--ink-soft); font-size: var(--fs-label); }
-.phone--glass { background: linear-gradient(145deg, #8f86ff 0%, #2a2650 40%, #123a3a 100%); }
+.phone--glass { background: linear-gradient(145deg, #8f86ff 0%, #2a2650 40%, #16245a 100%); }
 .phone--light { background: linear-gradient(145deg, #f4f3fb 0%, #c9c6dd 45%, #8f8ca8 100%); }
 .trio { list-style: none; display: grid; gap: var(--s-6); grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-block: var(--s-6); }
 .trio__item { display: grid; justify-items: center; text-align: center; gap: var(--s-2); }

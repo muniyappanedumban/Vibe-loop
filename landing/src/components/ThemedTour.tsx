@@ -16,7 +16,7 @@ export function AppPhone({ file, look, alt, eager, className = '' }: { file: str
   );
 }
 
-/** Real screens of the app, by side (Glow, Hush, Adworks) and by look (Light, Dark, Glass). */
+/** Real screens of the app, by side (Glow, Hush, Ads Manager) and by look (Light, Dark, Glass). */
 export function ThemedTour() {
   const [look, setLook] = useState<LookKey>('light'); const [side, setSide] = useState<SideKey>('all');
   const items = shotsFor(side); const lookName = LOOKS.find(l => l[0] === look)![1];

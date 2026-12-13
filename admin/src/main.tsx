@@ -18,4 +18,5 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-void startPlainNames(API_URL)
+// The same server switch turns on the Skyline look of this panel (index.css, :root[data-skyline]); off or offline keeps the earlier look.
+void startPlainNames(API_URL).then(on => { if (on) document.documentElement.dataset.skyline = '1' })

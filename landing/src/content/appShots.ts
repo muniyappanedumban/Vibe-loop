@@ -2,7 +2,7 @@
 // people, no made-up numbers. Files: /screens/app/<file>-<light|dark|glass>.jpg (+ .webp), made from the app's own screenshot set.
 export const LOOKS = [['light', 'Light'], ['dark', 'Dark'], ['glass', 'Glass']] as const;
 export type LookKey = typeof LOOKS[number][0];
-export const SIDES = [['all', 'Everything'], ['glow', 'Glow'], ['hush', 'Hush'], ['ads', 'Adworks']] as const;
+export const SIDES = [['all', 'Everything'], ['glow', 'Glow'], ['hush', 'Hush'], ['ads', 'Ads Manager']] as const;
 export type SideKey = typeof SIDES[number][0];
 export type AppShot = { file: string; side: Exclude<SideKey, 'all'>; title: string; caption: string; to: string; tag: string; icon: string };
 
@@ -16,10 +16,9 @@ export const APP_SHOTS: AppShot[] = [
   { file: 'start-a-hush', side: 'hush', title: 'Start a Hush', caption: 'Find people by their exact @ID, or pick friends for a group.', to: '/features/hush', tag: 'Private', icon: 'hush' },
   { file: 'hush-privacy', side: 'hush', title: 'Hush privacy', caption: 'Who can Whisper you, last seen, ghost hours and read receipts.', to: '/features/hush', tag: 'Your rules', icon: 'lock' },
   { file: 'hush-notifications', side: 'hush', title: 'Hush notifications', caption: 'Pause for 30 minutes or a day, and hide message previews.', to: '/features/hush', tag: 'Pause', icon: 'bell' },
-  { file: 'star-box', side: 'hush', title: 'Star Box', caption: 'Long-press a message and star it to find it again.', to: '/features/hush', tag: 'Starred', icon: 'spark' },
   { file: 'ring-log', side: 'hush', title: 'Ring Log', caption: 'Voice and face calls, started from any one-to-one chat.', to: '/features/hush', tag: 'Calls', icon: 'phone' },
   { file: 'security', side: 'hush', title: 'Security', caption: 'Two-factor sign-in, your devices and account activity.', to: '/safety', tag: 'Safety', icon: 'shield' },
-  { file: 'ads-create', side: 'ads', title: 'Create a campaign', caption: 'A sponsored post, an app install campaign or a lead form.', to: '/advertisers', tag: 'Adworks', icon: 'megaphone' },
+  { file: 'ads-create', side: 'ads', title: 'Create a campaign', caption: 'A sponsored post, an app install campaign or a lead form.', to: '/advertisers', tag: 'Ads Manager', icon: 'megaphone' },
   { file: 'ads-audiences', side: 'ads', title: 'Audiences', caption: 'Built only from what people chose: interests, region, language.', to: '/advertisers', tag: 'Targeting', icon: 'people' },
   { file: 'ads-policy', side: 'ads', title: 'Ad policy', caption: 'What is never allowed, and what is shown to adults only.', to: '/advertisers', tag: 'Rules', icon: 'flag' },
 ];

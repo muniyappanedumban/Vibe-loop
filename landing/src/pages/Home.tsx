@@ -102,7 +102,7 @@ export default function Home() {
         lead={say(look, "home.glowLead", "Glow is the public side of VibeLoop. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on.")}
         points={['Drops: photos, short videos, thoughts and polls', 'Roam: a discovery grid with search and #tags', 'Private profiles with Knocks (follow requests)', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
 
-      <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in VibeLoop, Glass look'], ['star-box', 'light', 'The Star Box in Hush, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
+      <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in VibeLoop, Glass look'], ['hush-notifications', 'light', 'Hush notification settings, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
         lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your Fans in the room.")}
         points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
 
@@ -180,18 +180,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Glow Adworks */}
+      {/* Ads Manager */}
       <section className="section" aria-labelledby="adworks-title">
         <div className="container">
           <div className="section-head section-head--center">
-            <span className="eyebrow"><Icon name="megaphone" size={16} /> Glow Adworks</span>
+            <span className="eyebrow"><Icon name="megaphone" size={16} /> Ads Manager</span>
             <h2 id="adworks-title">Reach the right town, not the whole country.</h2>
-            <p>Glow Adworks is the Ads Manager for VibeLoop. Create a campaign, choose who should see it and follow the rules everyone can read.</p>
+            <p>Ads Manager is where a business advertises on VibeLoop. Create a campaign, choose who should see it and follow the rules everyone can read.</p>
           </div>
           <ul className="trio">
             {([['ads-create', 'Create', 'A sponsored post, an app install campaign or a lead form.'], ['ads-audiences', 'Choose who sees it', 'Audiences built only from what people chose to share.'], ['ads-policy', 'Clear rules', 'What is never allowed is written down for every advertiser.']] as const).map(([file, h, p], i) => (
               <li key={file} className="trio__item">
-                <span className="shot-stage"><span className="shot-glow" aria-hidden="true" /><AppPhone file={file} look={(['light', 'dark', 'glass'] as const)[i]} alt={`Glow Adworks in VibeLoop: ${h}. ${p}`} /></span>
+                <span className="shot-stage"><span className="shot-glow" aria-hidden="true" /><AppPhone file={file} look={(['light', 'dark', 'glass'] as const)[i]} alt={`Ads Manager in VibeLoop: ${h}. ${p}`} /></span>
                 <h3>{h}</h3><p>{p}</p>
               </li>
             ))}
