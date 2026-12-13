@@ -523,6 +523,11 @@ a.card .card__more { color: var(--accent); }
 .seg__dot--light { background: #fff; } .seg__dot--dark { background: #0f0d1d; } .seg__dot--glass { background: linear-gradient(135deg, #2f6bff, #a58bff); }
 .ttour__grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-6) var(--s-4); }
 .ttour__item { display: grid; }
+/* A phone never pushes its column wider than the grid gives it (360px wide: the page scrolled sideways by 44px). */
+.ttour__item, .ttour__link { min-width: 0; }
+.ttour .shot-stage { width: 100%; max-width: 212px; min-width: 0; box-sizing: border-box; grid-template-columns: minmax(0, 1fr); }
+.ttour .shot-stage .shot-tag { max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ttour .tour__cap { max-width: 100%; }
 .ttour__link { display: grid; justify-items: center; text-align: center; text-decoration: none; color: inherit; border-radius: var(--r-lg); padding-bottom: var(--s-2); }
 .ttour__link:focus-visible { outline: none; box-shadow: var(--ring); }
 .ttour .shot-stage .phone { width: 176px; max-width: 100%; transition: transform var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease); }
