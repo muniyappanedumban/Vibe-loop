@@ -7,12 +7,14 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 
 type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
-type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; googleKeySet?: boolean };
+type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; googleKeySet?: boolean; offline?: Off; offlineLimits?: Record<keyof Off, [number, number]> };
+type Off = { radiusKm: number; maxZoom: number; maxTiles: number };
+const OFF_NAMES: Record<keyof Off, string> = { radiusKm: 'Distance from the city centre (km)', maxZoom: 'Deepest map level (higher = more street detail)', maxTiles: 'Most map pictures for one city' };
 
 export function TravelPage() {
   const { Card, Pill, Toggle, Gate } = KIT;
   const r = useApi<View>('/admin/travel');
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [who, setWho] = useState(''); const [sure, setSure] = useState('');
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [who, setWho] = useState(''); const [sure, setSure] = useState(''); const [off, setOff] = useState<Partial<Off>>({});
   const run = async (f: () => Promise<unknown>, ok: string) => {
     if (busy) return;
     setBusy(true); setMsg('');
@@ -38,9 +40,15 @@ export function TravelPage() {
             <td>{r.data!.audience?.[s.key] ? <select aria-label={`Who can use ${s.title}`} value={r.data!.audience[s.key]} disabled={busy}
               onChange={e => reach(s, e.target.value)}><option value="everyone">Everyone</option><option value="paid">Paid plan only</option></select> : null}</td></tr>)}
         </tbody></table>
-        <p className="note">The map parts (City view, metro, buses, airports, send a place, Google Maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. Google Maps inside the app also needs your own Google key ({r.data!.googleKeySet ? 'entered' : 'not entered'}); Google bills past its free allowance. The plain “Open in Google Maps” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
+        <p className="note">The map parts (City view, metro, buses, airports, send a place, Google Maps, saved city maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. Google Maps inside the app also needs your own Google key ({r.data!.googleKeySet ? 'entered' : 'not entered'}); Google bills past its free allowance. The plain “Open in Google Maps” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
         <p className="note">For one state, city, plan or language, or a share of people: <a className="link" href="#/registry">Feature registry</a>. Partner keys: <a className="link" href="#/plugs">Plugs</a>.</p>
       </Card>
+      {r.data!.offline ? <Card title="Saved city maps (offline)">
+        <p className="note">How much of a city one phone may keep when “Save a city map on the phone” is on. The pictures come from your map background, so switch it on only if that provider's terms allow saving. A map server of your own has no such limit and no fee per picture.</p>
+        <div className="grid g3">{(Object.keys(OFF_NAMES) as (keyof Off)[]).map(k => { const lim = r.data!.offlineLimits?.[k]; return <label key={k} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}><span>{OFF_NAMES[k]}{lim ? ` (${lim[0]} to ${lim[1]})` : ''}</span>
+          <input type="number" min={lim?.[0]} max={lim?.[1]} value={off[k] ?? r.data!.offline![k]} disabled={busy} onChange={e => setOff({ ...off, [k]: Number(e.target.value) })} /></label>; })}</div>
+        <button className="btn" disabled={busy || !Object.keys(off).length} onClick={() => run(async () => { await api('/admin/travel/offline', { method: 'PUT', body: { ...r.data!.offline!, ...off } }); setOff({}); }, 'Saved city map limits kept')}>Save limits</button>
+      </Card> : null}
       <div className="grid g2">
         <Card title="One account">
           <p className="note">Close Places and travel for one account, or open it again. It cannot open what is off for everybody.</p>

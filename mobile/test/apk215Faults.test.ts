@@ -40,3 +40,16 @@ test('vibeloop7 sweep: Hush pages keep Hush colours, the title comes first, note
   assert.ok(c.indexOf('app.chat.screens.Chats.start_a_hush') < c.indexOf('app.chat.screens.Chats.message_yourself'));
   assert.match(src('chat/ui.tsx'), /numberOfLines=\{2\}>\{lexText\(sub\)\}/);
 });
+
+test('vibeloop9 phone check: sign-up button off state, label colour, no olive card', () => {
+  const p = src('screens/PhoneFirst.tsx');
+  assert.match(p, /backgroundColor: c\.surface2, borderWidth: 1, borderColor: c\.line \}\]\}><Text style=\{\[st\.ctaT, \{ color: c\.inkSoft \}\]\}>/);
+  assert.ok(!p.includes("opacity: busy || !ready ? 0.55")); assert.match(p, /st\.ctaT, \{ color: \(c as any\)\.onAccent/);
+  assert.match(src('screens/SkySignIn.tsx'), /type\.h3, \{ color: \(c as any\)\.onAccent/);
+  assert.match(src('screens/Onboarding.tsx'), /hue=\{sky \? 215 : 40\}/);
+});
+
+test('APK 215: quick-tap labels go through the plain-names list', () => {
+  assert.match(src('components/QuickTaps.tsx'), /<Lx s=\{t\.label\} \/>/);
+  assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Save Stack'), 'Saved'); assert.equal(skyName('New Blink'), 'Add to Today'); assert.equal(skyName('Stream prefs'), 'Feed settings');
+});
