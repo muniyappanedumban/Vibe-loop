@@ -3902,8 +3902,8 @@
     "place": "Posts and video"
   },
   "rjiSound": {
-    "name": "RJI changes sound",
-    "purpose": "RJI can change the sound after the person agrees",
+    "name": "RAJI changes sound",
+    "purpose": "RAJI can change the sound after the person agrees",
     "category": "core",
     "place": "RJI AI"
   },

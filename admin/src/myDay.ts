@@ -29,7 +29,7 @@ export const partLine = (_id: string, p: Part, plan: Plan): string => {
   return `${free}, then ${p.price ? `${rupeesOf(p.price)} for a day` : 'a price that is not set yet (nobody can buy it)'}, aged ${age}.`;
 };
 export type RecipeState = 'shown' | 'checked' | 'waiting';
-export const recipeState = (r: Recipe): RecipeState => r.checkedBy?.name ? (r.published ? 'shown' : 'checked') : 'waiting';
+export const recipeState = (r: Pick<Recipe, 'checkedBy' | 'published'>): RecipeState => r.checkedBy?.name ? (r.published ? 'shown' : 'checked') : 'waiting';
 export const RECIPE_WORDS: Record<RecipeState, string> = { shown: 'Shown to people', checked: 'Checked, not shown yet', waiting: 'Waiting for a check' };
 /** One ingredient per line: "1 cup Raw rice" or "Pepper". */
 export const ingredientsOf = (text: string) => text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
