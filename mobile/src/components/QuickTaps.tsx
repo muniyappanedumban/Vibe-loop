@@ -6,6 +6,7 @@ import { View, Text, Pressable, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Card, Chip } from './UI';
 import { Icon } from './Icon';
+import { Lx, skyName } from '../lib/lexicon';
 import { useStore } from '../store/useStore';
 
 export const TAPS: { key: string; label: string; icon: any; route: string; params?: any }[] = [
@@ -31,13 +32,13 @@ export const useQuickTaps = () => { const v = useStore(s => (s.settings as any).
   return (Array.isArray(v) ? v : DEFAULT).filter(k => TAPS.some(t => t.key === k) && (k !== 'note' || plansOn)).slice(0, MAX); };   // a note needs Notes & plans on
 
 export function QuickTapBar({ navigation }: { navigation: any }) {
-  const keys = useQuickTaps(); if (!keys.length) return null;
+  const sky = useConfig(c => (c.cfg.features as any).skyline === true); const keys = useQuickTaps(); if (!keys.length) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: S.sm }} accessibilityLabel={$t("app.components.QuickTaps.quick_taps", "Quick taps")}>
       {keys.map(k => { const t = TAPS.find(x => x.key === k)!; return (
-        <Pressable key={k} onPress={() => navigation.navigate(t.route, t.params)} accessibilityRole="button" accessibilityLabel={t.label}
+        <Pressable key={k} onPress={() => navigation.navigate(t.route, t.params)} accessibilityRole="button" accessibilityLabel={sky ? skyName(t.label) : t.label}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
-          <Icon name={t.icon} size={15} color={C.violet} /><Text style={[T.small, { color: C.ink, fontWeight: '600' }]}>{t.label}</Text>
+          <Icon name={t.icon} size={15} color={C.violet} /><Text style={[T.small, { color: C.ink, fontWeight: '600' }]}><Lx s={t.label} /></Text>{/* APK 215: a label drawn as bare text skipped the plain-names list (Seek, Save Stack) */}
         </Pressable>); })}
       <Pressable onPress={() => navigation.navigate('SettingsHub')} accessibilityRole="button" accessibilityLabel={$t("app.components.QuickTaps.edit_quick_taps", "Edit quick taps")} hitSlop={6} style={{ paddingHorizontal: 12, paddingVertical: 8 }}><Icon name="more" size={18} color={C.inkSoft} /></Pressable>
     </ScrollView>

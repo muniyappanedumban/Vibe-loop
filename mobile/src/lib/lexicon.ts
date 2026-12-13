@@ -225,7 +225,7 @@ export const SKY_NAMES: Record<string, string> = {
   Updates: "What's New", Communities: 'Groups', You: 'Me',
   // owner 12 Dec ("go your recommend"): the last coined labels. Drop stays: it is the app's word for a post everywhere.
   Pings: 'Notifications', Seek: 'Search', Stash: 'Saved', 'Save Stack': 'Saved', Streamdial: 'Feed settings', Glowplus: 'More in Glow',
-  Hushplus: 'More in Hush', Kickoff: 'New campaign',
+  Hushplus: 'More in Hush', Kickoff: 'New campaign', 'New Blink': 'Add to Today', 'Stream prefs': 'Feed settings',
   // owner 13 Dec ("easy for anyone, our own simple names"): the creator area's coined names, in both the Lexicon form and the form some screens still write.
   Makerspace: 'Creator Studio', Looplab: 'Drafts', 'Loop Lab': 'Drafts', Mindmap: 'What Works', 'Brain Map': 'What Works', Flopfiles: 'Lessons', 'Flop Files': 'Lessons',
   Bagcheck: 'Earnings', 'Bag Check': 'Earnings', Levelup: 'Learn', 'Level Up': 'Learn', Trendcheck: 'Features', "What's In": 'Features', Cashout: 'Withdraw', Payinfo: 'Payout Details',

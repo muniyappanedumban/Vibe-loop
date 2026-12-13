@@ -48,3 +48,8 @@ test('vibeloop9 phone check: sign-up button off state, label colour, no olive ca
   assert.match(src('screens/SkySignIn.tsx'), /type\.h3, \{ color: \(c as any\)\.onAccent/);
   assert.match(src('screens/Onboarding.tsx'), /hue=\{sky \? 215 : 40\}/);
 });
+
+test('APK 215: quick-tap labels go through the plain-names list', () => {
+  assert.match(src('components/QuickTaps.tsx'), /<Lx s=\{t\.label\} \/>/);
+  assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Save Stack'), 'Saved'); assert.equal(skyName('New Blink'), 'Add to Today'); assert.equal(skyName('Stream prefs'), 'Feed settings');
+});
