@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { liveSheet, rebuildSheets, keep, restore, relookTokens, setDresser, canRelook } from '../src/theme/liveSheet.ts';
+import { noteScroll, markLookChange, scrollAfterLook, liveSheet, rebuildSheets, keep, restore, relookTokens, setDresser, canRelook } from '../src/theme/liveSheet.ts';
 import { rootKey } from '../src/theme/themeVersion.ts';
 
 test('a live sheet keeps its identity and takes the new colours', () => {
@@ -32,7 +32,7 @@ test('the root is keyed by language and look version', () => { assert.equal(root
 
 test('wiring: a mode change dresses the tokens again and redraws; the app opens on the same screen; no module-level sheet is left static', () => {
   const ap = readFileSync('src/theme/appearance.ts', 'utf8'), app = readFileSync('App.tsx', 'utf8'), ix = readFileSync('index.ts', 'utf8');
-  assert.match(ap, /if \(restart\) applyNow\(\);/); assert.match(ap, /relookTokens\(\)\) \{ require\('\.\/themeVersion'\)\.remountTheme\(\); return; \}/);
+  assert.match(ap, /if \(restart\) applyNow\(\);/); assert.match(ap, /relookTokens\(\)\) \{ L\.markLookChange\(Date\.now\(\)\); require\('\.\/themeVersion'\)\.remountTheme\(\); return; \}/);
   assert.match(app, /key=\{rootKey\(uiLang, lookV\)\} initialState=\{lookState\.current\}/); assert.match(app, /lookState\.current = navRef\.isReady\(\) \? navRef\.getRootState\(\)/);
   assert.match(ix, /keep\(C, T, tok\.S, tok\.R, tok\.ICON, tok\.PRISM, tok\.VIVID, CC, cth\.AQUA, cth\.BUBBLE_THEMES, cui\.ct, at\.NAV, at\.TOKENS\)/); assert.match(ix, /setDresser\(\(\) => \{ dress\(\); applyA11y\(\); \}\)/);
   assert.match(ap, /function applyNow\(\) \{\n  began = null;/);      // isDark must answer from the new choice, not from the start of the app
@@ -41,4 +41,11 @@ test('wiring: a mode change dresses the tokens again and redraws; the app opens 
   const walk = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(n) && /^(export )?const \w+ = StyleSheet\.create\(/m.test(readFileSync(p, 'utf8'))) left.push(p); } };
   walk('src'); assert.deepEqual(left, []);
   assert.doesNotMatch(readFileSync('src/screens/Extras.tsx', 'utf8'), /restarts once to apply it\.\"\)\}<\/Text>\s*\n\s*<Choices options=\{opts\(\)\}/);
+});
+
+test('a page opens where it was scrolled to, only right after a look change and only for its own route', () => {
+  noteScroll('Settings-1', 640); noteScroll(undefined, 5);
+  assert.equal(scrollAfterLook('Settings-1', 1000), 0);                      // no look change yet
+  markLookChange(10_000);
+  assert.equal(scrollAfterLook('Settings-1', 10_500), 640); assert.equal(scrollAfterLook('Home-1', 10_500), 0); assert.equal(scrollAfterLook('Settings-1', 14_000), 0);
 });

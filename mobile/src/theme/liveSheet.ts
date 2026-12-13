@@ -40,3 +40,10 @@ export function relookTokens(): boolean {
   restore(); again(); rebuildSheets();
   return true;
 }
+
+// Where each page was scrolled to, by its route key, so a look change opens the page at the same place (the tree is redrawn).
+const at: Record<string, number> = {}; let changed = 0;
+export const noteScroll = (routeKey: string | undefined, y: number) => { if (routeKey) at[routeKey] = y; };
+export const markLookChange = (now: number) => { changed = now; };
+/** The place to go back to when a page is drawn again right after a look change (within 3 s); 0 otherwise. Pure. */
+export const scrollAfterLook = (routeKey: string | undefined, now: number): number => (routeKey && changed && now - changed < 3000 ? at[routeKey] ?? 0 : 0);
