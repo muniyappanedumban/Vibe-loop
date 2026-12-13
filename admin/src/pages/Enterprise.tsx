@@ -28,7 +28,7 @@ function Requests({ say }: { say: Say }) {
     {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">No requests here.</p> :
       <table><thead><tr><th>Company</th><th>Type</th><th>Brands</th><th>Branches</th><th>What they need</th><th>Asked</th><th>Status</th><th /></tr></thead><tbody>
         {q.data.items.map(r => <tr key={r.id}>
-          <td><b>{r.companyName}</b><small>{r.handle ? `@${r.handle} · ` : ''}{r.email}{r.gstin ? ` · GSTIN ${r.gstin}` : ''}</small></td>
+          <td><b>{r.companyName}</b><small>{r.handle ? `@${r.handle.replace(/^@/, '')} · ` : ''}{r.email}{r.gstin ? ` · GSTIN ${r.gstin}` : ''}</small></td>
           <td>{r.type}</td><td>{r.brands}</td><td>{r.branches}</td><td style={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{r.need}{r.note ? <small>Staff note: {r.note}</small> : null}</td><td>{when(r.at)}</td>
           <td><Pill tone={r.status === 'rejected' ? 'red' : r.status === 'approved' ? 'mint' : 'gray'}>{r.status === 'more' ? 'asked for more' : r.status === 'rejected' ? 'not approved' : r.status}</Pill></td>
           <td>{r.status === 'new' || r.status === 'more' ? <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
