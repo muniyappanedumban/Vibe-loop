@@ -163,18 +163,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Travel guide and Vibe Map */}
+      {/* Travel guide */}
       <section className="section section--alt" aria-labelledby="travel-title">
         <div className="container spot">
           <div className="spot__media spot__media--map"><MapGraphic /></div>
           <div>
-            <span className="eyebrow"><Icon name="pin" size={16} /> Travel guide and Vibe Map</span>
+            <span className="eyebrow"><Icon name="pin" size={16} /> Travel guide</span>
             <h2 id="travel-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Plan the trip where your people already are.</h2>
-            <p className="lead">Pick a place in India and VibeLoop shows the practical facts: an area guide, real places on the map, and a day plan ordered by distance.</p>
+            <p className="lead">Pick a place in India and VibeLoop shows the practical facts: an area guide, real places, and a day plan ordered by distance.</p>
             <ul className="checks">
-              {['An area guide with current alerts for the place', 'Real places on the map, with a card for each one', 'Official links for tickets and permits, never a made-up price or rating', 'Day plans ordered by distance, ready to share to a Hush chat'].map(t => <li key={t}><Icon name="check" size={18} /><span>{t}</span></li>)}
+              {['An area guide with current alerts for the place', 'Real places, with a card for each one', 'Official links for tickets and permits, never a made-up price or rating', 'Day plans ordered by distance from the middle of the area', 'Travel never reads your phone\'s location: you pick the place'].map(t => <li key={t}><Icon name="check" size={18} /><span>{t}</span></li>)}
             </ul>
-            <p className="fine"><Icon name="info" size={15} /> Travel is being switched on area by area in India.</p>
+            <p className="fine"><Icon name="info" size={15} /> Travel is being switched on area by area in India. The Vibe Map is coming soon.</p>
             <div className="btn-row" style={{ marginTop: 'var(--s-5)' }}><CtaLink to="/features/travel" id="home_travel" variant="primary">Explore the Travel guide <Icon name="arrow" size={16} /></CtaLink></div>
           </div>
         </div>

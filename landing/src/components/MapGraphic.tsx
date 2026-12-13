@@ -1,4 +1,4 @@
-/** A drawn picture of the Vibe Map: streets, a route and place pins. Decorative; it is not a capture of the app and shows no real place. */
+/** A drawn picture for the Travel guide: streets, a route and place pins. Decorative; it is not a capture of the app and shows no real place. */
 export function MapGraphic() {
   return (
     <div className="mapg" aria-hidden="true">
