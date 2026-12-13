@@ -5934,7 +5934,7 @@
   "app.screens.extras.B9.try_again": "Try again",
   "app.screens.extras.B9.unpin": "Unpin",
   "app.screens.extras.B9.unread": "Unread",
-  "app.screens.extras.B9.utc_offset_in_minutes_330_india": "UTC offset in minutes (330 = India)",
+  "app.screens.extras.B9.utc_difference": "Time difference from UTC (India is +5:30)",
   "app.screens.extras.B9.vote_to_pin": "Vote to Pin",
   "app.screens.extras.B9.wake_hour": "Wake hour",
   "app.screens.extras.B9.withdraw": "Withdraw",
