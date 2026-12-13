@@ -70,3 +70,15 @@ def test_resolver_uses_the_saved_pin_only_while_switched_on(client, admin):
     assert client.put("/admin/config/base", json={**base, "features": {**(base.get("features") or {}), "mapZones": True}}, headers=admin).status_code == 200
     with SessionLocal() as db:
         assert R.resolve(db, db.get(M.User, uid))["resolvedFor"]["zone"] == "MAPTEST"
+
+
+def test_the_ads_website_gets_the_admins_map_background_only_when_it_is_on_and_valid(client, admin):
+    from app.map_shapes import map_tiles
+    put = lambda v: client.put("/admin/kv/settings/mapTiles", json=v, headers=admin).status_code
+    with SessionLocal() as db: assert map_tiles(db) is None
+    good = "https://maps.example/{z}/{x}/{y}.png"
+    for v in ({"on": False, "url": good}, {"on": True, "url": "http://maps.example/{z}/{x}/{y}.png"}, {"on": True, "url": "https://maps.example/tiles.png"}, {"on": True, "url": 'https://maps.example/{z}/{x}/{y}.png" onerror="x'}):
+        assert put(v) == 200
+        with SessionLocal() as db: assert map_tiles(db) is None, v
+    assert put({"on": True, "url": good, "credit": "© Example maps"}) == 200
+    with SessionLocal() as db: assert map_tiles(db) == {"url": good, "credit": "© Example maps"}

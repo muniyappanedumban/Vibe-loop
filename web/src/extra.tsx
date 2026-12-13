@@ -11,6 +11,7 @@ import { delivered, hiddenNote } from './dashboard';
 import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { AreaMap } from './areaMap';
+import type { MapBg } from './mapMath';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
 import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
@@ -127,15 +128,15 @@ export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
   if (x.from && x.to) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
   return out;
 }
-export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void; radius?: { enabled?: boolean; minKm?: number; maxKm?: number } }) {
+export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void; radius?: { enabled?: boolean; minKm?: number; maxKm?: number; map?: MapBg | null } }) {
   const on = radiusOn(radius);
   const f = <K extends keyof ExtraTargeting>(k: K, v: ExtraTargeting[K]) => set({ ...x, [k]: v });
   return (
     <details data-mscreen="TargetingExtra" className="card card--flat">
       <summary><b>Location, language, app version and hours</b> <span className="muted small">(optional — leave empty to skip)</span></summary>
       <LocationPanel x={x} set={set} radiusOn={on} km={[radius?.minKm ?? 1, radius?.maxKm ?? 100]} />
-      {on && !x.polygon && <RadiusPicker r={x.radius} set={r => f('radius', r)} minKm={radius?.minKm ?? 1} maxKm={radius?.maxKm ?? 100} />}
-      {on && !x.radius && <PolygonPicker g={x.polygon} set={g => f('polygon', g)} />}
+      {on && !x.polygon && <RadiusPicker r={x.radius} set={r => f('radius', r)} minKm={radius?.minKm ?? 1} maxKm={radius?.maxKm ?? 100} bg={radius?.map} />}
+      {on && !x.radius && <PolygonPicker g={x.polygon} set={g => f('polygon', g)} bg={radius?.map} />}
       {!on && (x.radius || x.polygon) ? <p className="notice" role="status">This campaign uses an area around a place, which VibeLoop has turned off. Saving needs it removed. <button type="button" className="btn btn--link" onClick={() => set({ ...x, radius: null, polygon: null })}>Remove the area</button></p> : null}
       <label className="check"><input type="checkbox" checked={x.strict} onChange={e => f('strict', e.target.checked)} /> Strict: never show the ad to people whose location isn't known</label>
       <div className="grid2">
@@ -256,7 +257,7 @@ export function HushLanding() {
  *  district + state before adding it. Uses the existing /geo API; adds to the same include/exclude fields above. */
 /** Owner 28 Nov: "set location and radius". A centre point (search or this device) + km. People only see it when their
  *  app shares a coarse (~1 km) location for that request; the point is never stored for them. Admin sets the km range or turns it off. */
-function RadiusPicker({ r, set, minKm, maxKm }: { r: ExtraTargeting['radius']; set: (r: ExtraTargeting['radius']) => void; minKm: number; maxKm: number }) {
+function RadiusPicker({ r, set, minKm, maxKm, bg }: { bg?: MapBg | null; r: ExtraTargeting['radius']; set: (r: ExtraTargeting['radius']) => void; minKm: number; maxKm: number }) {
   const [q, setQ] = useState(''); const [hits, setHits] = useState<{ name: string; address: string; lat: number; lng: number }[]>([]); const [err, setErr] = useState('');
   const search = () => { setErr(''); api<{ items: { name: string; address: string; lat: number; lng: number }[] }>(`/places/search?q=${encodeURIComponent(q.trim())}`)
     .then(d => { setHits(d.items.slice(0, 6)); if (!d.items.length) setErr('No places found'); }).catch(e => setErr((e as Error).message)); };
@@ -270,7 +271,7 @@ function RadiusPicker({ r, set, minKm, maxKm }: { r: ExtraTargeting['radius']; s
         <button type="button" className="btn btn--link" onClick={here}>Use my location</button></div>
       {hits.length > 0 && <ul className="thumbs">{hits.map(h => <li key={`${h.lat},${h.lng}`}><span>{h.name}<span className="muted small"> {h.address}</span></span>
         <button type="button" className="btn btn--link" onClick={() => { set({ lat: +h.lat.toFixed(4), lng: +h.lng.toFixed(4), km: clampKm(r?.km ?? 10, minKm, maxKm), label: h.name.slice(0, 80) }); setHits([]); }}>Use</button></li>)}</ul>}
-      <AreaMap mode="radius" radius={r} corners={[]} onPick={(lat, lng) => set({ lat, lng, km: clampKm(r?.km ?? 10, minKm, maxKm), minKm: r?.minKm, label: `${lat}, ${lng}` })} />
+      <AreaMap bg={bg} mode="radius" radius={r} corners={[]} onPick={(lat, lng) => set({ lat, lng, km: clampKm(r?.km ?? 10, minKm, maxKm), minKm: r?.minKm, label: `${lat}, ${lng}` })} />
       {r && <div className="row"><label className="check"><input type="radio" checked={unit === 'km'} onChange={() => setUnit('km')} /> km</label><label className="check"><input type="radio" checked={unit === 'mi'} onChange={() => setUnit('mi')} /> miles</label></div>}
       {r && <Field label={`Radius: ${show(r.km)}`}><div className="row"><input type="range" min={minKm} max={maxKm} step={1} value={r.km} onChange={e => set({ ...r, km: +e.target.value, minKm: Math.min(r.minKm ?? 0, +e.target.value - 1) })} />
         <input type="number" min={unit === 'km' ? minKm : Math.ceil(minKm / 1.609)} max={unit === 'km' ? maxKm : Math.floor(maxKm / 1.609)} step={1} style={{ width: 80 }} aria-label={`Radius in ${unit}`} value={unit === 'km' ? r.km : Math.round(r.km / 1.609)} onChange={e => { const km = Math.max(minKm, Math.min(maxKm, Math.round(unit === 'km' ? +e.target.value : +e.target.value * 1.609))); set({ ...r, km, minKm: Math.min(r.minKm ?? 0, km - 1) }); }} /></div></Field>}
@@ -281,7 +282,7 @@ function RadiusPicker({ r, set, minKm, maxKm }: { r: ExtraTargeting['radius']; s
 }
 
 /** Enterprise Ads §07: a drawn area as corner points (3–50), India only. People are matched on their coarse ~1 km point. */
-function PolygonPicker({ g, set }: { g: ExtraTargeting['polygon']; set: (g: ExtraTargeting['polygon']) => void }) {
+function PolygonPicker({ g, set, bg }: { bg?: MapBg | null; g: ExtraTargeting['polygon']; set: (g: ExtraTargeting['polygon']) => void }) {
   const [txt, setTxt] = useState(g ? g.points.map(p => p.join(', ')).join('\n') : ''); const [label, setLabel] = useState(g?.label ?? ''); const [err, setErr] = useState('');
   const apply = () => { const pts = txt.split('\n').map(l => l.split(',').map(v => parseFloat(v.trim()))).filter(p => p.length === 2 && p.every(Number.isFinite)) as [number, number][];
     if (pts.length < 3 || pts.length > 50) return setErr('Add 3–50 corner points, one "lat, lng" per line');
@@ -291,7 +292,7 @@ function PolygonPicker({ g, set }: { g: ExtraTargeting['polygon']; set: (g: Extr
       {g && <p className="small">Area <b>{g.label || 'unnamed'}</b> with {g.points.length} corners <button type="button" className="btn btn--link" onClick={() => { set(null); setTxt(''); }}>Remove</button></p>}
       <Field label="Name (optional)"><input value={label} onChange={e => setLabel(e.target.value)} maxLength={80} /></Field>
       <Field label="Corners — one “lat, lng” per line" hint="Copy points from any map app, in order around the area."><textarea rows={4} value={txt} onChange={e => setTxt(e.target.value)} placeholder={'11.05, 76.90\n11.05, 77.05\n10.95, 77.05\n10.95, 76.90'} /></Field>
-      <AreaMap mode="polygon" radius={null} corners={txt.split('\n').map(l => l.split(',').map(v => parseFloat(v.trim()))).filter(p => p.length === 2 && p.every(Number.isFinite)) as [number, number][]}
+      <AreaMap bg={bg} mode="polygon" radius={null} corners={txt.split('\n').map(l => l.split(',').map(v => parseFloat(v.trim()))).filter(p => p.length === 2 && p.every(Number.isFinite)) as [number, number][]}
         onPick={(lat, lng) => setTxt(t => (t.trim() ? t.trim() + '\n' : '') + `${lat}, ${lng}`)} />
       <button type="button" className="btn" onClick={apply}>Use this area</button>{err && <p className="muted small" role="status">{err}</p>}
     </details>
