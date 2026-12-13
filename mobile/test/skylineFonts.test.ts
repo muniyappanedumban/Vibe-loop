@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 test('fonts load only on the Skyline boot path, and only three faces are bundled', () => {
   const idx = src('index.ts');
-  assert.match(idx, /loadSkyline\(\)\.then\(async on => \{ if \(on\) await loadSkyFonts\(\)/);
+  assert.match(idx, /loadSkyline\(\)\.then\(async on => \{ if \(on\) \{ await loadSkyFonts\(\); skyFontEverywhere\(\); \}/);
   const f = src('src/theme/skylineFonts.ts');
   assert.equal((f.match(/require\('@expo-google-fonts\//g) || []).length, 3);
   assert.match(f, /if \(!loaded\) return;/);

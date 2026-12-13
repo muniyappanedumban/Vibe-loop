@@ -18,7 +18,7 @@ test('glass mode: Screen paints the glowing ground and Card is frosted, from the
   const u = src('src/components/UI.tsx'), g = src('src/components/SkyGlassGround.tsx');
   assert.match(u, /const sky = useSkyline\('glow'\); const glass = sky\?\.glass \? sky : null;/);
   assert.match(u, /\{glass && \(!background \|\| glassUnder\) \? <SkyGlassGround glass=\{glass\.glass!\} base=\{glass\.c\.bg\} \/> : null\}/);
-  assert.match(u, /const frost = sky\?\.glass \? \{ backgroundColor: sky\.glass\.fill, borderColor: sky\.glass\.line, borderWidth: 1 \} : null;/);
+  assert.match(u, /const frost = sky\?\.glass \? \{ backgroundColor: sky\.glass\.fill, borderColor: sky\.glass\.line, borderWidth: 1, \.\.\.\(Platform\.OS === 'web' \?[^\n]*blur\(\$\{sky\.glass\.blur\}px\)/);
   assert.doesNotMatch(g, /#[0-9A-Fa-f]{6}/);
 });
 test('glass on phones: the tab bar veils and blurs what scrolls under it, and the ground glows fade at the rim', () => {
