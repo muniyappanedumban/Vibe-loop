@@ -7,6 +7,7 @@ import { AppPhone, ThemedTour } from '../components/ThemedTour';
 import { MapGraphic } from '../components/MapGraphic';
 import { StoreBadges } from '../components/StoreBadges';
 import { LearnRouteSection } from '../components/LearnRouteSection';
+import { WebPromo } from '../components/WebPromo';
 import { ECOSYSTEM, featureBySlug, type Feature } from '../content/features';
 import { say, useSiteLook, withText } from '../lib/siteLook';
 import { HOME_FAQ } from '../content/faq';
@@ -201,6 +202,7 @@ export default function Home() {
       </section>
 
       <LearnRouteSection />
+      <WebPromo />
 
       {/* N. How it works */}
       <section className="section" aria-labelledby="how-title">

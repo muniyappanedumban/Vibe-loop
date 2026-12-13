@@ -38,6 +38,7 @@ from . import models as M
 from .brands import Brand
 from .security import audit, current_user
 from .perms import perm
+from .ratelimit import ip_limit
 
 router = APIRouter()
 MKT = perm("marketing")
@@ -443,6 +444,31 @@ def slot(surface: str = Query(..., pattern="^(home|explore|launch|feed|flicks|bl
                      "label": label, "labelText": label if p.klass in OWN_CLASSES else f"{label} · {br.name}",
                      "format": p.format, "title": p.title, "text": p.text, "media": p.media, "cta": p.cta, "skippable": p.skippable,
                      "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass}, "reason": "ladder"}
+
+@router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
+def mirror(db: Session = Depends(get_db)):
+    """Campaign Mirror (41 decisions #32; features.campaignMirror, OFF): a live campaign whose places include "web" is also shown on the
+    public site, never in Hush. The visitor is unknown and may be a child, so a campaign with any audience, age or area rule, one that
+    can't be skipped, or one whose button only opens the app isn't given. Nothing about the visitor is read, stored or counted."""
+    from .realtime import feature
+    from .promo_settings import live, settings as promo_settings
+    if feature(db, None, "campaignMirror") is not True: raise HTTPException(404, "Not found")
+    if not live(db): return {"item": None}
+    s = promo_settings(db); now = M.now_ms(); ok = []
+    from .rji_match import NS as MATCH
+    r = db.get(M.KV, (MATCH, "audiences")); matched = set(((r.value if r else None) or {}).get("ids") or [])      # made for a matched audience: never public
+    for p in db.scalars(select(Promotion).where(Promotion.channel == "card", Promotion.status == "live")):
+        seg = p.segment or {}; z = p.zone or {}
+        if p.id in matched or "web" not in (p.surfaces or []) or effective(p, now) != "live" or not p.skippable or not s["formats"].get(p.format, True): continue
+        if seg.get("countries") or seg.get("adultsOnly") or not seg.get("includeTeens", True) or any(v for k, v in seg.items() if k not in ("countries", "adultsOnly", "includeTeens")): continue
+        if any(v for k, v in z.items() if k != "strict"): continue
+        if p.cta and not str(p.cta.get("url") or "").startswith("https://"): continue
+        br = db.get(Brand, p.brand_id)
+        if br and br.status == "active": ok.append((p, br))
+    if not ok: return {"item": None}
+    p, br = min(ok, key=lambda x: (LADDER[x[0].klass], -x[0].priority, x[0].at)); label = LABEL[p.klass]
+    return {"item": {"id": p.id, "brand": br.name, "label": label if p.klass in OWN_CLASSES else f"{label} · {br.name}", "title": p.title, "text": p.text,
+                     "cta": {"label": p.cta["label"], "url": p.cta["url"]} if p.cta else None}}
 
 @router.get("/inapp/messages")
 def inapp(screen: str = Query(..., max_length=60), module: str = Query("glow", pattern="^(glow|hush)$"), deviceId: str = Query("", max_length=64),

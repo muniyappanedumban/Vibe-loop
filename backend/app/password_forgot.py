@@ -24,15 +24,27 @@ def _on(db: Session):
     from .realtime import feature
     if not feature(db, None, "forgotPassword"): raise HTTPException(404, "Not found")
 
-def _key(ident: str) -> str: return ident.strip().lower()[:200]
+def _key(ident: str) -> str:
+    """One spelling per account: an @handle, an email in small letters, or an Indian number as +91…"""
+    from .auth_otp import normalize_phone
+    from .v2common import bare_handle
+    t = ident.strip().lower()[:200]
+    return "@" + bare_handle(t) if t.startswith("@") else t if "@" in t else (normalize_phone(t) or t)
 def _hash(code: str) -> str: return hashlib.sha256(code.encode()).hexdigest()
 
-def _find(db: Session, ident: str) -> tuple[M.User | None, str]:
+def _find(db: Session, ident: str) -> tuple[M.User | None, str, str]:
+    """(the account, email | sms, where the code goes). An email can hold several accounts: the @handle says which one is meant."""
     from . import pii
-    if "@" in ident: u = db.scalars(select(M.User).where(pii.email_is(db, ident)).order_by(M.User.created_at)).first(); ch = "email"
-    else: u = db.scalars(select(M.User).where(pii.phone_is(db, pii.norm_phone(ident))).order_by(M.User.created_at)).first(); ch = "sms"
+    from .auth_otp import is_nomail
+    if ident.startswith("@"): q = M.User.handle == ident
+    elif "@" in ident: q = pii.email_is(db, ident)
+    else: q = pii.phone_is(db, ident)
+    u = db.scalars(select(M.User).where(q).order_by(M.User.created_at)).first()
     if u and (u.role == "owner" or (u.settings or {}).get("deletedAt") or not u.password_hash): u = None
-    return u, ch
+    if not u: return None, "email", ""
+    if ident.startswith("+"): return u, "sms", ident
+    if u.email and not is_nomail(u.email): return u, "email", u.email
+    return None, "email", ""
 
 
 class AskIn(BaseModel):
@@ -42,7 +54,7 @@ class AskIn(BaseModel):
 def ask(b: AskIn, req: Request, db: Session = Depends(get_db)):
     _on(db); ident = _key(b.identifier); ip = client_ip(req)
     enforce("otp_request", ident, ip=ip); enforce_daily("otp_send", ident)
-    u, ch = _find(db, ident)
+    u, ch, to = _find(db, ident)
     if not u: return SENT
     if ch == "sms":
         from .auth_otp import sms_total; sms_total(db)
@@ -53,7 +65,7 @@ def ask(b: AskIn, req: Request, db: Session = Depends(get_db)):
     from .routes_security import event
     event(db, u, "password_forgot_code", ch, ip); db.commit()
     from .auth_otp import deliver
-    deliver(db, ch, ident, u.name or "", code, kind="password reset")
+    deliver(db, ch, to, u.name or "", code, kind="password reset")
     return SENT
 
 
@@ -76,5 +88,6 @@ def reset(b: ResetIn, req: Request, db: Session = Depends(get_db)):
     db.delete(r); _apply(db, u, b.new, "password_forgot_reset", ip)
     from .routes_recovery import start_cooldown
     start_cooldown(db, u.id, "password reset"); db.commit()
-    from . import ato; ato.unlock(ident)
+    from . import ato
+    for k in {ident, u.handle.lower(), (u.email or "").lower()} - {""}: ato.unlock(k)      # every spelling this person signs in with
     return {"ok": True, "message": "Password set. Every device was signed out. You can sign in now."}

@@ -34,7 +34,17 @@ def on(db: Session, u: M.User, app: str) -> bool:
     return feature(db, u, "oneTapOrders", "glow") is True and (feature(db, u, "oneTapFood", "glow") if app == "food" else feature(db, u, "oneTapRide", "glow")) is True and is_known_adult(u)
 
 def need(db: Session, u: M.User, app: str):
-    if not on(db, u, app): raise HTTPException(404, "Not found")
+    if not on(db, u, app) or not in_area(db, u, app): raise HTTPException(404, "Not found")
+
+def areas(db: Session, app: str) -> list[str]:
+    """The states staff opened this partner in; none listed = everywhere its switch is on. A row nobody can read opens nowhere."""
+    r = db.get(M.KV, ("onetap", "areas")); v = (r.value if r else {})
+    v = v.get(app, []) if isinstance(v, dict) else ["-"]
+    return [str(x) for x in v] if isinstance(v, list) else ["-"]
+
+def in_area(db: Session, u: M.User, app: str) -> bool:
+    """New orders, ride prices and the partner's entry follow the person's state. Orders already placed can still be looked at and asked about."""
+    a = areas(db, app); return not a or (u.state or "").upper() in a
 
 FINAL = ("delivered", "done", "cancelled", "refused")
 
@@ -137,7 +147,7 @@ def ask(oid: str, u: M.User = Depends(write_limit("post")), db: Session = Depend
 
 @router.get("/onetap/status")
 def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"apps": [{"app": a, "name": K.name_of(db, a), "connected": bool(K.connector(a).connected)} for a in APPS if on(db, u, a)]}
+    return {"apps": [{"app": a, "name": K.name_of(db, a), "connected": bool(K.connector(a).connected)} for a in APPS if on(db, u, a) and in_area(db, u, a)]}
 
 @router.get("/onetap/orders")
 def mine(before: int | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -184,7 +194,22 @@ def admin_view(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     by: dict = {}
     for app, st, n, p in db.execute(select(O.app, O.state, func.count(), func.count(func.distinct(O.user_id))).group_by(O.app, O.state)): by.setdefault(app, {})[st] = n
     people = dict(db.execute(select(O.app, func.count(func.distinct(O.user_id))).where(O.state.not_in(("unknown", "refused"))).group_by(O.app)).all())
-    return {"apps": [{"app": k, "name": n, "connected": bool(K.connector(k).connected), "counts": by.get(k) if K.connector(k).connected or by.get(k) else None, "people": people.get(k) if by.get(k) else None, "registered": None} for k, n in APPS.items()]}
+    return {"apps": [{"app": k, "name": n, "connected": bool(K.connector(k).connected), "counts": by.get(k) if K.connector(k).connected or by.get(k) else None, "people": people.get(k) if by.get(k) else None, "registered": None, "states": areas(db, k)} for k, n in APPS.items()]}
+
+class AreaIn(BaseModel):
+    states: list[str] = Field(default_factory=list, max_length=60); reason: str = Field(min_length=5, max_length=300)
+
+@router.put("/admin/onetap/{app}/areas")
+def put_areas(app: App, b: AreaIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    """Owner 13 Dec: each partner on or off per state. Its own switch (oneTapFood / oneTapRide) still comes first."""
+    from .geo_india import STATES
+    from .kvutil import kv_lock
+    want = sorted({s.strip().upper() for s in b.states}); bad = [s for s in want if s not in {x[0] for x in STATES}]
+    if bad: raise HTTPException(400, f"Unknown state: {', '.join(bad)}")
+    r = kv_lock(db, "onetap", "areas"); v = dict(r.value) if isinstance(r.value, dict) else {}
+    old = v.get(app, []); v[app] = want; r.value = v
+    audit(db, a.handle, "onetap.areas", f"{app}: {old} -> {want}: {b.reason.strip()}"); db.commit()
+    return {"app": app, "states": want}
 
 @router.get("/admin/onetap/orders")
 def admin_orders(app: App | None = None, state: str | None = Query(default=None, max_length=12), limit: int = Query(50, ge=1, le=100), a: M.User = Depends(READ), db: Session = Depends(get_db)):

@@ -1181,7 +1181,7 @@ function QuotePanel({ body }: { body: ReturnType<typeof quoteBody> }) {
 
 /** R67: how many times one person may see this ad in a day (server: /business/campaigns/{cid}/bid; the auction uses the smaller of this and LoopVib's own cap). */
 function FreqCap({ id }: { id: string }) {
-  const q = useLoad(() => api<{ bidType: 'cpm' | 'cpc' | 'cpv' | 'cpl' | 'cpi' | 'cpd'; maxBid: number; freqCapPerDay: number; pacing: 'even' | 'asap' }>(`/business/campaigns/${id}/bid`).catch(() => null), [id]);
+  const q = useLoad(() => api<{ bidType: 'cpm' | 'cpc' | 'cpv' | 'cpl' | 'cpi' | 'cpd' | 'cpa' | 'cpe' | 'day' | 'dur'; maxBid: number; freqCapPerDay: number; pacing: 'even' | 'asap' }>(`/business/campaigns/${id}/bid`).catch(() => null), [id]);
   const [v, setV] = useState(''); const a = useAction();
   if (!q.data) return null;
   const n = Number(v || q.data.freqCapPerDay);

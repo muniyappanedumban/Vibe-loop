@@ -89,7 +89,10 @@ UNSURE = "We couldn't confirm this payment yet. Check My payments before trying 
 def usable(db: Session, p: str | None) -> bool:
     """A gateway the server may use: keys stored AND switched on in Connect (and not under the emergency off)."""
     from . import connect
-    return p in ("razorpay", "cashfree") and bool(get_config(db, p)) and connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
+    from .pay_live import open_for
+    cfg = get_config(db, p) if p in ("razorpay", "cashfree") else None
+    if not cfg or not open_for(db, p, cfg): return False      # live keys take nothing until the owner allows live payments
+    return connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
 
 
 def checkout_provider(db: Session) -> str:
@@ -150,7 +153,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if old: raise PO.PayError(409, f"{UNSURE} ({PO.label(old)})", "order_unresolved", old.id)
     from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
-                test_mode=(cfg or {}).get("mode") != "live", note=note[:200], status="creating" if cfg else "created")
+                test_mode=not cfg or __import__("app.pay_live", fromlist=["mode"]).mode(provider, cfg) == "test", note=note[:200], status="creating" if cfg else "created")
     q = fee_quote(db, kind, amount, creator_id); o.fee = q["platformFee"]   # the quote; the paid path books the authoritative value
     db.add(o); db.flush(); PO.remember(db, u, o, *what)
     if on_created: on_created(o)
