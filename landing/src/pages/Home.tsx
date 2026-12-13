@@ -53,7 +53,7 @@ export default function Home() {
           <div>
             <span className="pill"><span className="pill__dot" aria-hidden="true" /> Crafted in Dharmapuri, Tamil Nadu</span>
             <h1 id="hero-title">{look?.texts?.["home.heroTitle"] || <><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></>}</h1>
-            <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest \u2014 built India-first.")}</p>
+            <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Short videos, stories and local groups fill in the rest \u2014 built India-first.")}</p>
             <div className="btn-row">
               <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
               <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>

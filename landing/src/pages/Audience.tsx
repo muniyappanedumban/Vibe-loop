@@ -111,7 +111,7 @@ export function Business() {
             { icon: 'people', title: 'Work with creators', body: 'Collaborate with creators on Drops and Loops, with both names on the work.', to: '/creators' },
             { icon: 'loops', title: 'Test before you launch', body: 'Use Looplab to get reactions from a small group before a campaign goes public.', to: '/features/loops' },
             { icon: 'persona', title: 'Keep work and personal apart', body: 'Use Facets so customers see your work face and friends see the rest.', to: '/features/personas' },
-            { icon: 'megaphone', title: 'Advertise with Adforge', body: 'Set up a business account in the app, fund an ad wallet and promote your Drops — with GST invoices and lead forms.', to: '/advertisers' },
+            { icon: 'megaphone', title: 'Advertise with Ads Manager', body: 'Set up a business account in the app, fund an ad wallet and promote your Drops — with GST invoices and lead forms.', to: '/advertisers' },
             { icon: 'spark', title: 'Festival posters', body: 'Make Diwali, Pongal, Onam or Eid offers and event invitations on your own photos with Festcraft.', to: '/features/festcraft' },
           ]} />
         </div>
@@ -141,15 +141,15 @@ export function Advertisers() {
       <section className="container page-hero">
         <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span>
         <h1>Advertising that respects the people you reach.</h1>
-        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the LoopVib Ads Manager inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
+        <p className="lead">Run ads yourself with the LoopVib <strong>Ads Manager</strong> inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
-          {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Adforge on the web</a> : null}
+          {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Ads Manager on the web</a> : null}
           <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
         </div>
       </section>
       <section className="section" aria-labelledby="aweb">
         <div className="container">
-          <H2 id="aweb">Adforge on the web</H2>
+          <H2 id="aweb">Ads Manager on the web</H2>
           <p className="lead">The same Ads Manager as in the app, on a bigger screen — for shop owners, creators and agencies who plan campaigns at a desk.</p>
           <div className="grid grid--3">
             {[
@@ -167,11 +167,11 @@ export function Advertisers() {
               ['adforge-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices'],
             ].map(([f, cap]) => (
               <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
-                <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Adforge on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
+                <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Ads Manager on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
                 <figcaption className="muted" style={{ padding: 'var(--s-3) var(--s-4)' }}>{cap}</figcaption>
               </figure>))}
           </div>
-          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Adforge on the web. Payments there run in test mode until LoopVib switches on live payments.</p>
+          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Ads Manager on the web. Payments there run in test mode until LoopVib switches on live payments.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="arules">
@@ -194,7 +194,7 @@ export function Advertisers() {
         <div className="container">
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
-            <li><h3>Set up your business</h3><p>Create a business account in Adforge and start verification — you can draft campaigns while it's reviewed.</p></li>
+            <li><h3>Set up your business</h3><p>Create a business account in Ads Manager and start verification — you can draft campaigns while it's reviewed.</p></li>
             <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and LoopVib has opened payments. Billbook keeps your spend limit and invoices.</p></li>
             <li><h3>Build a campaign</h3><p>Pick a Drop to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>

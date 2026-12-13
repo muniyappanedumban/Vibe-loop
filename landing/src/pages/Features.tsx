@@ -37,7 +37,7 @@ export function FeaturesIndex() {
           </div>
         </section>
       ))}
-      <CtaBand title="Find your side of LoopVib." body="One account for Glow, Hush, Loops, Blinks and Hoods." primary={{ to: '/signup', label: 'Join the loop', id: 'features_get_started' }} secondary={{ to: '/safety', label: 'Safety & privacy', id: 'features_safety' }} />
+      <CtaBand title="Find your side of LoopVib." body="One account for Glow, Hush, short videos, stories and local groups." primary={{ to: '/signup', label: 'Join the loop', id: 'features_get_started' }} secondary={{ to: '/safety', label: 'Safety & privacy', id: 'features_safety' }} />
     </>
   );
 }
