@@ -60,6 +60,15 @@ class MarkIn(BaseModel):
     cat: str = "adult"
 
 
+@router.get("/posts/{pid}/adult")
+def my_mark(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """For the author's Edit page: is my post marked, and did our team do it?"""
+    p = db.get(M.Post, pid)
+    if not on(db, u) or not p or p.author_id != u.id: raise HTTPException(404, "Not found")
+    k = db.get(M.KV, (NS, pid)); v = (k.value or {}) if k else {}
+    return {"adult": bool(k), "cat": v.get("cat", "adult") if k else None, "byTeam": v.get("by") == "staff"}
+
+
 @router.put("/posts/{pid}/adult")
 def mark(pid: str, b: MarkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)

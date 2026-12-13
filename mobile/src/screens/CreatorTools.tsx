@@ -32,7 +32,7 @@ export function CreatorTools({ navigation }: any) {
     {cs?.drops ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.your_caption_style", "Your caption style")}</Text>
       <Text style={T.small}>{$t("app.screens.CreatorTools.median", "Median")} {cs.medianChars} {$t("app.screens.CreatorTools.characters", "characters ·")} {cs.avgWords} {$t("app.screens.CreatorTools.words", "words ·")} {Math.round(cs.withEmoji * 100)}% with emoji · {cs.avgHashtags} {$t("app.screens.CreatorTools.hashtags_on_average", "hashtags on average (")}{cs.drops} {$t("app.screens.CreatorTools.drops", "Drops)")}</Text></Card> : null}
     {bt?.slots?.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.when_your_drops_do_best_ist", "When your Drops do best (IST)")}</Text>
-      {bt.slots.map((s: any) => <Row key={s.day + s.hour} icon="clock" title={`${s.day} ${String(s.hour).padStart(2, '0')}:00`} sub={`${s.avgEngagement} avg engagement · ${s.drops} Drops`} />)}
+      {bt.slots.map((s: any) => <Row key={s.day + s.hour} icon="clock" title={`${s.day} ${String(s.hour).padStart(2, '0')}:00`} sub={`${s.avgEngagement} avg engagement · ${s.drops} posts`} />)}
       <Text style={[T.small, { marginTop: 4 }]}>{bt.caveat}</Text></Card> : null}
     <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.CreatorTools.have_i_done_this_idea_before", "Have I done this idea before?")}</Text>
       <Field value={idea} onChangeText={setIdea} placeholder={$t("app.screens.CreatorTools.describe_the_idea_in_a_few_words", "Describe the idea in a few words")} maxLength={300} />
@@ -44,7 +44,7 @@ export function CreatorTools({ navigation }: any) {
     {edu.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.lesson_structures", "Lesson structures")}</Text>
       {edu.map(e => <Row key={e.key} icon="book" title={e.title} sub={e.steps.join(' → ')} />)}</Card> : null}
     {fans.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.closest_fans", "Closest fans")}</Text>{fans.slice(0, 5).map(f => <Row key={f.handle} icon="heart" title={f.name} sub={`${f.handle} · strength ${f.strength}`} />)}</Card> : null}
-    {gaps.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.topics_you_ve_drifted_from", "Topics you've drifted from")}</Text>{gaps.slice(0, 5).map(g => <Row key={g.tag} icon="clock" title={`#${g.tag}`} sub={`${g.drops} Drops · last ${g.daysSince} days ago`} />)}</Card> : null}
+    {gaps.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.topics_you_ve_drifted_from", "Topics you've drifted from")}</Text>{gaps.slice(0, 5).map(g => <Row key={g.tag} icon="clock" title={`#${g.tag}`} sub={`${g.drops} posts · last ${g.daysSince} days ago`} />)}</Card> : null}
     <Card><Row icon="film" title={$t("app.screens.CreatorTools.planning", "Planning")} sub={$t("app.screens.CreatorTools.series_outlines_reviews", "Series, outlines and reviews")} onPress={() => navigation.navigate('CreatorPlan')} />
       <LearnRows navigation={navigation} />
       <Row icon="flag" title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} sub={$t("app.screens.CreatorTools.people_asking_you_to_take_a_drop_down", "People asking you to take a Drop down")} onPress={() => navigation.navigate('RemovalRequests')} />
@@ -57,7 +57,7 @@ export function RemovalRequests() {
   const load = () => call<any>('GET', '/me/removal-requests').then(r => setRows(r.items)).catch(e => setErr(off(e)));
   usePulled(() => load());
   useEffect(() => { load(); }, []);
-  const decide = (id: string, status: 'removed' | 'kept') => call('POST', `/me/removal-requests/${id}`, { status }).then(() => { show(status === 'removed' ? 'Drop taken down' : 'Kept up — they were told'); load(); }).catch(e => show(off(e), 'err'));
+  const decide = (id: string, status: 'removed' | 'kept') => call('POST', `/me/removal-requests/${id}`, { status }).then(() => { show(status === 'removed' ? 'Post taken down' : 'Kept up — they were told'); load(); }).catch(e => show(off(e), 'err'));
   return (<View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} />
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : rows ? (rows.length ? rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{r.from?.name ?? 'Someone'} · {r.reason.replace(/_/g, ' ')}</Text>{r.note ? <Text style={T.body}>{r.note}</Text> : null}

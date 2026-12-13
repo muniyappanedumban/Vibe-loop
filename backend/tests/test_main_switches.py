@@ -174,3 +174,20 @@ def test_notices_of_a_side_that_is_off_wait_and_account_notices_stay(client, adm
     put(client, admin, "hush", False); assert seen() == {"sides like", "sides mention", "sides security"}
     put(client, admin, "hush", True); put(client, admin, "glow", False); assert seen() == {"sides message", "sides security"}
     put(client, admin, "glow", True); assert len(seen()) == 4
+
+
+def test_the_public_website_is_told_which_products_are_off(client, admin, monkeypatch):
+    """Owner 14 Dec: what is off is not shown. GET /web-properties names the products that are off; the website leaves out their pages, cards and links."""
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsManager", True)
+    assert client.put("/admin/web-properties/landing", headers=admin, json={"url": "https://www.loopvib.example/", "enabled": True, **WHY}).status_code == 200
+    off = lambda: next(p for p in client.get("/web-properties").json() if p["key"] == "landing").get("modulesOff", [])
+    for k in ("adsApp", "rji"): put(client, admin, k, False)
+    assert set(off()) == {"raji", "myDay", "ads", "adsApp", "adsWeb"}              # Glow and Hush are on
+    assert put(client, admin, "rji", True).json()["on"] and "raji" not in off()
+    assert put(client, admin, "adsApp", True).json()["on"]; assert "adsApp" not in off() and "ads" not in off() and "adsWeb" in off()
+    for key, name in (("hush", "hush"), ("glow", "glow")):
+        put(client, admin, key, False); assert name in off()
+        put(client, admin, key, True); assert name not in off()
+    assert client.put("/admin/web-properties/landing", headers=admin, json={"enabled": False, **WHY}).status_code == 200
+    assert all(p["key"] != "landing" for p in client.get("/web-properties").json())

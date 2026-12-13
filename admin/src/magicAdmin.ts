@@ -1,7 +1,7 @@
 // Magic Edit admin (owner, 13 Dec; features.magicEdit OFF): names and checks for pages/MagicAdmin.tsx. Server: magic_edit.py, text_styles.py. Pure.
 export const MAGIC_TEXT: Record<string, string> = { erase: 'Eraser', textRemove: 'Remove text', textFix: 'Fix spelling', sizes: 'Many sizes', ownMark: 'Remove own watermark', filters: 'Magic filters', fonts: 'Fonts and styles',
   icons: 'Icons', ownFonts: 'People’s own fonts', picture: 'Picture from words', change: 'Change a part' };
-export const PLACES = [['posts', 'Posts'], ['blinks', 'Blinks'], ['chat', 'Hush'], ['ads', 'Ads'], ['videos', 'Videos']] as const;
+export const PLACES = [['posts', 'Posts'], ['blinks', 'Stories'], ['chat', 'Hush'], ['ads', 'Ads'], ['videos', 'Videos']] as const;
 export type Place = (typeof PLACES)[number][0];
 export type MagicTool = Record<Place, boolean> & { perDay: number; feature: string; on: boolean; ready: boolean; canVideo: boolean; counted: boolean };
 export type Line = { id: string; code: string; on: boolean; price: number; slab: boolean };

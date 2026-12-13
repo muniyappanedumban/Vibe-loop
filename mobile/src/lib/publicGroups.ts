@@ -4,6 +4,6 @@ export const CATEGORIES = ['friends', 'study', 'work', 'neighbourhood', 'hobbies
 export type Category = typeof CATEGORIES[number];
 export const catLabel = (c?: string | null) => (c ? c.replace('_', ' ').replace(/^\w/, x => x.toUpperCase()) : 'Other');
 export const publicGroupsOn = (features: Record<string, unknown>) => features.publicGroups === true;
-export const LABEL_GROUP = 'Public group chat', LABEL_HOOD = 'Hood (community)';
+export const LABEL_GROUP = 'Public group chat', LABEL_HOOD = 'Local group (community)';
 /** What the join answer means for the screen: open the chat, or say the admins were asked. */
 export const joinResult = (r: any): { open: string } | { asked: true } => (r?.requested ? { asked: true } : { open: String(r?.id ?? '') });

@@ -43,7 +43,7 @@ def test_count_says_little(client, riya, on):
     """bg vibeloop4's read: one join must not show as 1, and a take-back must not show the same day."""
     _age("usr_riya", 300)
     mine = client.get("/me/invite", headers=riya).json(); code = mine["code"]
-    assert mine == {"code": code, "link": mine["link"], "joined": 0, "fewerThan5": True} and mine["link"].endswith("/join?i=" + code)
+    assert mine == {"code": code, "link": mine["link"], "joined": 0, "fewerThan5": True} and mine["link"].endswith("/signup?i=" + code)
     people = _people(client, 6)
     assert client.post("/me/invited-by", headers=people[0], json={"code": code.lower()}).json() == {"ok": True}
     assert client.post("/me/invited-by", headers=people[0], json={"code": code}).status_code == 409        # once
@@ -78,3 +78,8 @@ def test_erasure_and_export(client, riya, on):
     from app import erase_extra as E, export_kv as X
     assert {"invite_of", "invited_by"} <= set(E.BY_PERSON) and E.BY_OWNER["invite_code"] == "owner" and E.BY_OWNER["invited_by"] == "by"
     assert {"invite_of", "invited_by"} <= set(X.GIVEN) and any("invite_code" in v.split() for v in X.LEFT.values())
+
+
+def test_the_first_week_is_when_one_can_say(client, riya, on):
+    _age("usr_riya", 2); assert client.get("/me/invited-by", headers=riya).json()["canSay"] is True
+    _age("usr_riya", 30); assert client.get("/me/invited-by", headers=riya).json()["canSay"] is False

@@ -47,6 +47,7 @@ CATS = {
     "voiceover":   ("Voice-over from text (our voice, your language)", "ai-made", "studio_jobs tts (Piper)",                "studioJobs",     "Studio › Text to audio",         "free"),
     "voicefx":     ("Voice changer (deep, high, robot, echo)", "manual", "post edit voice (voiceEffects)",                    "voiceEffects",   "Compose › Edit",                 "free"),
     "denoise":     ("Clean noise / even loudness",       "ai-assisted", "mediaHelpers denoise / loudness",                     "mediaHelpers",   "Compose › Edit",                 "free"),
+    "clearsound":  ("Strong noise clean-up, equaliser, clearer picture", "ai-assisted", "clear_sound noise / eq / picture",       "clearEdit",      "Compose › Edit",                 "free"),
     "broll":       ("B-roll and overlays",               "manual",      "timeline broll / overlay / gfx tracks",               "videoTimeline",  "Post › Timeline",                "free"),
     "duet":        ("Duet (side by side)",               "manual",      "render.build_duet_cmd",                               "render",         "Drop › Duet",                    "free"),
     "stitch":      ("Stitch (their clip, then yours)",   "manual",      "render.build_stitch_cmd",                             "render",         "Drop › Stitch",                  "free"),

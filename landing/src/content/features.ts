@@ -16,6 +16,8 @@ export type Feature = {
   visuals: Visual[];
   related: string[];
   faq?: { q: string; a: string }[];
+  /** Built, but not yet on for everyone: the page and its card say so. */
+  soon?: boolean;
 };
 
 const S = (file: string, alt: string): Visual => ({ src: `/screens/${file}.jpg`, alt });
@@ -28,7 +30,7 @@ export const FEATURES: Feature[] = [
     whoFor: 'Anyone who wants to share with friends, followers or the wider community.',
     steps: ['Make a post: a photo, short video, thought or poll.', 'Choose who can see it and who can comment.', 'Add #tags, @mentions or a place if you want to.', 'Open Find to discover people, tags and local groups.'],
     controls: ['Private profile with follow requests', 'Choose who can comment on your posts', 'Save posts for later', 'Give cheers and VibeMoji reactions', 'Pin posts to your profile', 'Share a post into a Hush chat', 'Report or block from any post or profile'],
-    safety: 'Blocked accounts are filtered out of your Stream and search. Private profiles only show posts to approved followers, and reported posts go to LoopVib\'s moderation team.',
+    safety: 'Blocked accounts are filtered out of your home feed and search. Private profiles only show posts to approved followers, and reported posts go to LoopVib\'s moderation team.',
     visuals: [S('drift', 'The Find discovery grid in LoopVib, with search and #tag filters'), S('onboarding', 'The Glow welcome screen in LoopVib: Share your world. Let it glow.')],
     related: ['blinks', 'loops', 'feed-dial', 'echo'],
     faq: [{ q: 'Can I keep my Glow profile private?', a: 'Yes. With a private profile, only followers you approve can see your posts.' }],
@@ -66,6 +68,37 @@ export const FEATURES: Feature[] = [
     safety: 'Test videos are only visible to the people you invite.',
     visuals: [S('new-loop', 'Starting a new test in LoopVib: title, opening hook, template, group size and minimum score')],
     related: ['vibe-studio', 'glow', 'echo'],
+  },
+  {
+    slug: 'raji', name: 'RAJI', icon: 'spark', tile: '#2f6bff', soon: true,
+    tagline: 'Your personal agent, 24/7.',
+    summary: 'RAJI is the assistant inside LoopVib. Ask by typing or speaking: it sets reminders, remembers what you tell it, finds the right page, helps you write and translates messages. It asks before it sends, posts or pays, unless you made a rule for it.',
+    whoFor: 'Anyone who wants a hand with everyday things, in Indian languages and mixed ones like Hinglish.',
+    steps: ['Open RAJI from the menu or from Search.', 'Type your question, or tap Speak.', 'Read the answer, or what RAJI suggests doing.', 'Say yes before anything is sent, posted or changed.'],
+    controls: ['You switch RAJI on or off for yourself', 'See and delete everything it remembers', 'Choose whether it may speak its answers', 'It shows a change to your settings before it makes it', 'Alerts for scams, fake links and threats'],
+    safety: 'RAJI is automated and says so. It can make mistakes. Never give it a password, an OTP or a card number: it does not need them. It says when it does not know something.',
+    visuals: [S('app/raji-light', 'RAJI in LoopVib: ask a question by typing or speaking'), S('app/raji-settings-dark', 'RAJI settings in LoopVib: what it may do for you')],
+    related: ['hush', 'my-day', 'vibe-studio'],
+    faq: [
+      { q: 'Is RAJI available to everyone?', a: 'Not yet. It is being switched on step by step. If you do not see RAJI in the app, it has not reached you.' },
+      { q: 'Does RAJI send messages by itself?', a: 'Only if you made a rule that lets it. Otherwise it writes a draft and waits for your tap.' },
+      { q: 'Can I delete what RAJI remembers?', a: 'Yes. RAJI settings show everything it remembers, and you can delete any of it.' },
+    ],
+  },
+  {
+    slug: 'my-day', name: 'My Day', icon: 'wellbeing', tile: '#22b98c;--tile-ink:#0a0a0f', soon: true,
+    tagline: 'Move, eat, rest. One calm page.',
+    summary: 'My Day keeps your everyday health notes together: walks and activities, food and water, a habit check, how you feel, and reminders. What you note stays on your phone. LoopVib never sees it.',
+    whoFor: 'Adults who want a simple daily routine without sharing their health data.',
+    steps: ['Open My Day from Tools on your profile.', 'Start a walk, jog or ride, or note an activity.', 'Tap what you ate and drank.', 'Look back over your day, week or month.'],
+    controls: ['Your notes stay on your phone', 'Delete all of it in one tap', 'Your place is read only between Start and Stop', 'Set your own step goal, or none', 'No ads on any My Day page'],
+    safety: 'My Day gives general tips only. It is not a doctor. Workouts and yoga are shown only after a named person has checked them. For pain, pregnancy, illness or any medicine, see a doctor.',
+    visuals: [S('app/my-day-light', 'My Day in LoopVib: walks, food, habits and reminders'), S('app/my-day-habits-dark', 'Habit check in My Day: five short questions and your own habits')],
+    related: ['wellbeing', 'raji', 'travel'],
+    faq: [
+      { q: 'Is My Day available now?', a: 'Not yet. It is being switched on step by step.' },
+      { q: 'Can LoopVib see my steps or meals?', a: 'No. They are kept on your phone and are never sent to us. If you lose the phone or remove the app, they are gone.' },
+    ],
   },
   {
     slug: 'travel', name: 'Travel guide', icon: 'pin', tile: '#2bd9a8;--tile-ink:#0a0a0f',
@@ -152,10 +185,10 @@ export const FEATURES: Feature[] = [
   },
   {
     slug: 'feed-dial', name: 'Feed settings', icon: 'dial', tile: '#3d30e0',
-    tagline: 'Turn your Stream up or down.',
-    summary: 'Feed settings lets you nudge what your Glow Stream shows — more of some things, less of others — instead of leaving it all to the app.',
+    tagline: 'Turn your feed up or down.',
+    summary: 'Feed settings lets you nudge what your Glow feed shows — more of some things, less of others — instead of leaving it all to the app.',
     whoFor: 'Anyone who wants more say over what they see.',
-    steps: ['Open feed settings from Glow.', 'Turn up what you want more of and down what you want less of.', 'Your Stream follows your settings.'],
+    steps: ['Open feed settings from Glow.', 'Turn up what you want more of and down what you want less of.', 'Your feed follows your settings.'],
     controls: ['Your settings stay on your account'],
     safety: 'Your feed settings are private to you.',
     visuals: [],

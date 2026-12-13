@@ -91,7 +91,7 @@ export function TravelList({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.Travel.travel_list", "Travel list")} sub={$t("app.screens.Travel.places_you_want_to_see_only_you_can_see_", "Places you want to see. Only you can see this list.")} />
     {!open ? <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Travel.list_closed", "The travel list is off. You can still see and remove what you saved.")}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Travel.add_a_place", "Add a place")} value={name} onChangeText={setName} maxLength={120} /></View><Btn small title={$t("app.screens.Travel.add", "Add")} disabled={busy || name.trim().length < 2} onPress={() => run(() => call('POST', `/travel/list${at}`, { place: name.trim() }), () => setName(''))} /></View>}
-    <LoadState loading={!items && !err} err={err} onRetry={load} empty={items && !items.length ? 'Your list is empty. Add a place, or save one from a Drop.' : null} />
+    <LoadState loading={!items && !err} err={err} onRetry={load} empty={items && !items.length ? 'Your list is empty. Add a place, or save one from a post.' : null} />
     {total ? <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Travel.planned_budget", "Planned budget: ₹")}{total.toLocaleString('en-IN')}</Text> : null}
     {items?.map(i => <Card key={i.id} style={{ marginBottom: 10 }}>
       <Row icon={i.visited ? 'check' : 'pin'} title={i.place} sub={[i.area, monthName(i.month), i.budget ? `₹${i.budget.toLocaleString('en-IN')}` : '', i.visited ? 'Visited' : ''].filter(Boolean).join(', ') || undefined} onPress={() => setEdit(edit?.id === i.id ? null : { ...i })} />

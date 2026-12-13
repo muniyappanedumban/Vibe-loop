@@ -59,6 +59,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     cfg = {**cfg, "catalog": CATx.public(db)}
     from . import simple_places as SPx  # Simple LoopVib: the item on Home and the items under Tools, for this person
     cfg = {**cfg, "simple": SPx.public(db, cfg.get("features") or {})}
+    from . import clear_sound as CSx  # Clear sound and picture: what this person may use, and the admin's range
+    cfg = {**cfg, "sound": CSx.public(db, cfg.get("features") or {})}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.

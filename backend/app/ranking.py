@@ -241,6 +241,13 @@ def diversify(ranked: list[M.Post], cfg: dict) -> list[M.Post]:
 
 
 
+OWN_FIRST_MS = 3_600_000
+
+def own_first(ranked: list[M.Post], uid: str, now: int) -> list[M.Post]:
+    """A person who has just posted sees that post at the top of their own Home for an hour. `now` is the feed's own start time, so later pages keep their order."""
+    mine = max((p for p in ranked if p.author_id == uid and now - p.at < OWN_FIRST_MS), key=lambda p: p.at, default=None)
+    return [mine, *(p for p in ranked if p.id != mine.id)] if mine else ranked
+
 def attach_states(db: Session, posts, ctx: dict) -> None:
     """One query for the candidates' authors' states, only when the person uses location discovery."""
     if not ctx.get("state"): return

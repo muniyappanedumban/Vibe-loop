@@ -126,7 +126,7 @@ export function WorthItCompare({ navigation }: any) {
 export function WorthItEdit({ route, navigation }: any) {
   const id = String(route?.params?.id ?? '');
   const r = useFresh<{ p: Product | null }>(() => call<Product>('GET', `/posts/${id}/worthit`).then(p => ({ p }), (e: any) => { if (e?.status === 404) return { p: null }; throw e; }), id);
-  return <Screen><Header title="The product in this Drop" sub="What you state here is shown as yours" />{r.d ? <EditForm key={id} id={id} p={r.d.p} navigation={navigation} /> : <LoadState loading={!r.err} err={r.err} onRetry={r.load} />}</Screen>;
+  return <Screen><Header title="The product in this post" sub="What you state here is shown as yours" />{r.d ? <EditForm key={id} id={id} p={r.d.p} navigation={navigation} /> : <LoadState loading={!r.err} err={r.err} onRetry={r.load} />}</Screen>;
 }
 function EditForm({ id, p, navigation }: { id: string; p: Product | null; navigation: any }) {
   const [name, setName] = useState(p?.name ?? ''); const [url, setUrl] = useState(p?.url ?? ''); const [code, setCode] = useState(p?.code ?? ''); const [facts, setFacts] = useState(p?.facts ?? []);
@@ -146,6 +146,6 @@ function EditForm({ id, p, navigation }: { id: string; p: Product | null; naviga
     {p ? <Text style={[T.small, { marginTop: 10 }]}>If you change the name, the link or the barcode, earlier reviews are no longer shown: they were about what it was.</Text> : null}
     <Ev motionKey="both.moment_worthit_05" kind="wobble" when={no === BAD_LINK} trigger={no}><Ev motionKey="both.moment_worthit_09" kind="wobble" when={no === BAD_CODE} trigger={no}><Saying text={no} bad /></Ev></Ev>
     <Btn title={busy ? 'Working…' : 'Save'} disabled={busy} style={{ marginTop: 12 }} onPress={save} />
-    {p ? <Btn small kind="ghost" title={sure ? 'Yes, remove the product' : 'Remove the product from this Drop'} disabled={busy} style={{ marginTop: 10 }} onPress={() => (sure ? run(() => call('DELETE', `/posts/${id}/worthit`)) : setSure(true))} /> : null}
+    {p ? <Btn small kind="ghost" title={sure ? 'Yes, remove the product' : 'Remove the product from this post'} disabled={busy} style={{ marginTop: 10 }} onPress={() => (sure ? run(() => call('DELETE', `/posts/${id}/worthit`)) : setSure(true))} /> : null}
   </>;
 }

@@ -28,24 +28,24 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'ads', label: 'Ads Manager', icon: 'chart', module: 'social', rows: [{ route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // its own card, first in Library > Tools (owner: easy to find)
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
     { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
-    { route: 'Scheduled', label: 'Scheduled', sub: 'Drops set to go live later', icon: 'clock' },
-    { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved Drops', icon: 'bookmark' },
+    { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
+    { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved posts', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
     { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
     { route: 'CityMap', label: 'City view', sub: 'Public places on a map', icon: 'layers', needs: 'travelMap' },
     { route: 'Trips', label: 'Trips', sub: 'Days, stops and friends', icon: 'compass', needs: 'travelTrips' },
     { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },
-    { route: 'MoodDrop', label: 'Mood Drop', sub: "Today's vibe · 24h", icon: 'smile' }] },
+    { route: 'MoodDrop', label: 'Mood post', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
     { route: 'VibeMarket', label: 'VibeMarket', sub: 'Sessions, services and things people offer', icon: 'shop', needs: 'vibeMarket' },
     { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
-    { route: 'CreatorHub', label: 'Creator Studio', sub: 'Looplab, Cutroom, Mindmap & more', icon: 'wand' },
+    { route: 'CreatorHub', label: 'Creator Studio', sub: 'Drafts, Video Editor, What Works & more', icon: 'wand' },
     { route: 'RjiAi', label: 'RAJI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },   // R192: the hub had no way in (vibeloop9 device check, 13 Dec)
     { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
-  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
-  { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your Drops', icon: 'chart' }] },
+  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Shop · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
+  { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your posts', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
-    { route: 'FollowRequests', label: 'Follow Knocks', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },
+    { route: 'FollowRequests', label: 'Follow requests', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },
     { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'Trust', label: 'Privacy & Safety', sub: 'Blocks, limits, data', icon: 'shield' }] },
   { key: 'help', label: 'Help', icon: 'bulb', module: 'social', rows: [
@@ -63,8 +63,8 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [
     { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
-  { key: 'hush-moments', label: 'Zaps', icon: 'camera', module: 'chat', rows: [
-    { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }, { route: 'CreatorTeam', label: 'Creator team', icon: 'users', needs: 'creatorTeams' }, { route: 'ScriptTogether', label: 'Script Together', icon: 'text', needs: 'scriptTogether' }, { route: 'DropSeries', label: 'My series', icon: 'book', needs: 'dropSeries' }, { route: 'StickerStore', label: 'Sticker packs', icon: 'smile', needs: 'stickerStore' }] },
+  { key: 'hush-moments', label: 'Quick Looks', icon: 'camera', module: 'chat', rows: [
+    { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Quick Looks', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }, { route: 'CreatorTeam', label: 'Creator team', icon: 'users', needs: 'creatorTeams' }, { route: 'ScriptTogether', label: 'Script Together', icon: 'text', needs: 'scriptTogether' }, { route: 'DropSeries', label: 'My series', icon: 'book', needs: 'dropSeries' }, { route: 'StickerStore', label: 'Sticker packs', icon: 'smile', needs: 'stickerStore' }] },
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
     { route: 'RjiAi', label: 'RAJI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },

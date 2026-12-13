@@ -100,7 +100,7 @@ def invite(pid: str, b: InviteIn, u: M.User = Depends(write_limit("post")), db: 
     if r and (r.value or {}).get("status") == "declined": raise nope          # they said no: not again on this Drop
     if sum(1 for x in _rows(db, p.id) if (x.value or {}).get("status") != "declined") >= MAX: raise HTTPException(409, f"Up to {MAX} editors")
     db.add(M.KV(ns=NS, key=f"{p.id}:{t.id}", value={"status": "invited", "by": u.id, "at": M.now_ms()}))
-    db.add(M.Notice(user_id=t.id, kind="social", title=f"{u.name} invites you to create a Drop together"[:200], body="Open it to say yes or no.", route="PostDetail", params={"id": p.id, "forgeAsk": True}))
+    db.add(M.Notice(user_id=t.id, kind="social", title=f"{u.name} invites you to create a post together"[:200], body="Open it to say yes or no.", route="PostDetail", params={"id": p.id, "forgeAsk": True}))
     db.commit(); return {"status": "invited"}
 
 

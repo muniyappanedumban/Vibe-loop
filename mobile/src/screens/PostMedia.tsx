@@ -1,4 +1,5 @@
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
+import { AdultMark } from '../components/AdultMark';
 import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
 import { TryOutCard } from './CreatorMemory';
 import { liveSheet } from '../theme/liveSheet';
@@ -286,6 +287,7 @@ export function EditPost({ navigation, route }: any) {
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionTracksCard postId={p.id} /> : null}
           {p.mediaKind === 'video' && p.mediaUrl ? <CoverPicker postId={p.id} mediaUrl={p.mediaUrl} /> : null}
           {p.mediaKind === 'video' && timelineOn ? <Card style={{ marginBottom: 12 }}><Row icon="scissors" title={$t("app.screens.PostMedia.timeline", "Timeline")} sub={$t("app.screens.PostMedia.timeline_sub", "Cut parts, find pauses, add captions")} onPress={() => navigation.navigate('VideoTimeline', { id: p.id, mode: 'glow' })} /></Card> : null}
+          <AdultMark postId={p.id} fail={e => show(e.message, 'err')} />
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
           <PostTermsPick postId={p.id} say={show} /><TryOutCard postId={p.id} say={show} />
@@ -373,7 +375,7 @@ export function Scheduled({ navigation }: any) {
         <Card key={p.id} style={{ marginBottom: S.md }}>
           {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
           <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={2}>{p.text}</Text>
-          {waitsForVoice(p) ? <View style={{ marginTop: 8 }}><VoiceWait post={p} onDone={load} show={show} /><Btn small kind="ghost" icon="close" title={$t("app.screens.PostMedia.cancel", "Cancel")} disabled={busy === p.id} onPress={() => act(p.id, () => call('DELETE', `/posts/${p.id}/schedule`), 'Scheduled Drop cancelled')} /></View> : <>
+          {waitsForVoice(p) ? <View style={{ marginTop: 8 }}><VoiceWait post={p} onDone={load} show={show} /><Btn small kind="ghost" icon="close" title={$t("app.screens.PostMedia.cancel", "Cancel")} disabled={busy === p.id} onPress={() => act(p.id, () => call('DELETE', `/posts/${p.id}/schedule`), 'Scheduled post cancelled')} /></View> : <>
           <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.PostMedia.goes_live", "Goes live")} {fmt(p.publishAt!)}{p.media && p.media.length > 1 ? ` · ${p.media.length} photos` : ''}</Text>
           {editing === p.id ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -383,7 +385,7 @@ export function Scheduled({ navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
               <Btn small kind="ink" icon="clock" title={$t("app.screens.PostMedia.change_time", "Change time")} disabled={busy === p.id} onPress={() => setEditing(p.id)} style={{ flex: 1 }} />
               <Btn small icon="send" title={$t("app.screens.PostMedia.post_now", "Post now")} disabled={busy === p.id} onPress={() => act(p.id, async () => { const r = await call<Post>('POST', `/posts/${p.id}/publish-now`); useSocial.setState(s => ({ posts: [r, ...s.posts.filter(x => x.id !== r.id)] })); }, 'Posted')} style={{ flex: 1 }} />
-              <Btn small kind="ghost" icon="close" title={$t("app.screens.PostMedia.cancel", "Cancel")} disabled={busy === p.id} onPress={() => act(p.id, () => call('DELETE', `/posts/${p.id}/schedule`), 'Scheduled Drop cancelled')} />
+              <Btn small kind="ghost" icon="close" title={$t("app.screens.PostMedia.cancel", "Cancel")} disabled={busy === p.id} onPress={() => act(p.id, () => call('DELETE', `/posts/${p.id}/schedule`), 'Scheduled post cancelled')} />
             </View>)}</>}
         </Card>))}
       {toast}

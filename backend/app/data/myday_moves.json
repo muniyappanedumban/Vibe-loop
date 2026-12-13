@@ -1,0 +1,474 @@
+{
+ "workouts": [
+  {
+   "slug": "first-steps",
+   "title": "First steps",
+   "level": "easy",
+   "seated": false,
+   "care": "Stop if anything hurts or you feel dizzy. If you are pregnant, ill, injured or new to exercise, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Warm-up: march on the spot",
+     "how": "Lift your feet gently and swing your arms. Breathe easily.",
+     "seconds": 60
+    },
+    {
+     "name": "Heel taps",
+     "how": "Put one heel forward, then the other, at your own speed.",
+     "seconds": 45
+    },
+    {
+     "name": "Wall push",
+     "how": "Stand an arm away from a wall, hands on it. Bend your elbows, then push back.",
+     "seconds": 40
+    },
+    {
+     "name": "Rest",
+     "how": "Stand easy and breathe.",
+     "seconds": 30
+    },
+    {
+     "name": "Sit and stand",
+     "how": "Sit on a firm chair, then stand up. Use your hands if you need to.",
+     "seconds": 40
+    },
+    {
+     "name": "Slow down",
+     "how": "Walk slowly on the spot and let your breath settle.",
+     "seconds": 60
+    }
+   ]
+  },
+  {
+   "slug": "chair-moves",
+   "title": "Moves on a chair",
+   "level": "easy",
+   "seated": true,
+   "care": "Stop if anything hurts or you feel dizzy. If you are pregnant, ill, injured or new to exercise, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Warm-up: shoulder rolls",
+     "how": "Sit tall. Roll both shoulders back slowly, then forward.",
+     "seconds": 60
+    },
+    {
+     "name": "Knee lifts",
+     "how": "Lift one knee a little, lower it, then the other.",
+     "seconds": 45
+    },
+    {
+     "name": "Arm reaches",
+     "how": "Reach one arm up, then the other. Keep your back away from the chair.",
+     "seconds": 45
+    },
+    {
+     "name": "Rest",
+     "how": "Sit easy and breathe.",
+     "seconds": 30
+    },
+    {
+     "name": "Ankle circles",
+     "how": "Lift one foot and draw circles. Change foot halfway.",
+     "seconds": 40
+    },
+    {
+     "name": "Slow down",
+     "how": "Let your arms hang and breathe slowly.",
+     "seconds": 60
+    }
+   ]
+  },
+  {
+   "slug": "morning-ten",
+   "title": "Morning stretch",
+   "level": "easy",
+   "seated": false,
+   "care": "Stop if anything hurts or you feel dizzy. If you are pregnant, ill, injured or new to exercise, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Warm-up: march on the spot",
+     "how": "Lift your feet gently and swing your arms. Breathe easily.",
+     "seconds": 60
+    },
+    {
+     "name": "Reach up",
+     "how": "Stretch both arms up, then let them fall slowly.",
+     "seconds": 40
+    },
+    {
+     "name": "Side bend",
+     "how": "One hand on your hip, reach the other arm over. Change side halfway.",
+     "seconds": 60
+    },
+    {
+     "name": "Hip circles",
+     "how": "Hands on hips, draw slow circles. Change direction halfway.",
+     "seconds": 60
+    },
+    {
+     "name": "Calf stretch",
+     "how": "One foot back, heel down, lean forward gently. Change foot halfway.",
+     "seconds": 60
+    },
+    {
+     "name": "Slow down",
+     "how": "Walk slowly on the spot and let your breath settle.",
+     "seconds": 60
+    }
+   ]
+  },
+  {
+   "slug": "steady-legs",
+   "title": "Steady legs",
+   "level": "medium",
+   "seated": false,
+   "care": "Stop if anything hurts or you feel dizzy. If you are pregnant, ill, injured or new to exercise, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Warm-up: march on the spot",
+     "how": "Lift your feet gently and swing your arms. Breathe easily.",
+     "seconds": 60
+    },
+    {
+     "name": "Half squats",
+     "how": "Feet under your hips. Sit back a little as if to a chair, then stand.",
+     "seconds": 45
+    },
+    {
+     "name": "Rest",
+     "how": "Walk slowly on the spot.",
+     "seconds": 30
+    },
+    {
+     "name": "Step back",
+     "how": "Step one foot back, bend both knees a little, come back. Change foot each time.",
+     "seconds": 45
+    },
+    {
+     "name": "Rest",
+     "how": "Walk slowly on the spot.",
+     "seconds": 30
+    },
+    {
+     "name": "Heel raises",
+     "how": "Hold a wall. Rise on your toes, then lower slowly.",
+     "seconds": 45
+    },
+    {
+     "name": "Slow down",
+     "how": "Walk slowly on the spot and let your breath settle.",
+     "seconds": 60
+    }
+   ]
+  },
+  {
+   "slug": "dance-break",
+   "title": "Dance break",
+   "level": "medium",
+   "seated": false,
+   "care": "Stop if anything hurts or you feel dizzy. If you are pregnant, ill, injured or new to exercise, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Warm-up: march on the spot",
+     "how": "Lift your feet gently and swing your arms. Breathe easily.",
+     "seconds": 60
+    },
+    {
+     "name": "Side steps",
+     "how": "Step to one side, bring the feet together, then the other side.",
+     "seconds": 60
+    },
+    {
+     "name": "Step and clap",
+     "how": "Two steps to the side, then clap. Back again.",
+     "seconds": 60
+    },
+    {
+     "name": "Arms up",
+     "how": "Keep stepping and wave both arms above your head.",
+     "seconds": 45
+    },
+    {
+     "name": "Rest",
+     "how": "Sway slowly from side to side.",
+     "seconds": 30
+    },
+    {
+     "name": "Your own steps",
+     "how": "Move any way you like. Keep your knees soft.",
+     "seconds": 90
+    },
+    {
+     "name": "Slow down",
+     "how": "Walk slowly on the spot and let your breath settle.",
+     "seconds": 60
+    }
+   ]
+  },
+  {
+   "slug": "strong-ten",
+   "title": "Strong and steady",
+   "level": "hard",
+   "seated": false,
+   "care": "Stop if anything hurts or you feel dizzy. If you are pregnant, ill, injured or new to exercise, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Warm-up: march on the spot",
+     "how": "Lift your feet gently and swing your arms. Breathe easily.",
+     "seconds": 60
+    },
+    {
+     "name": "Squats",
+     "how": "Feet under your hips. Sit back, knees behind your toes, then stand.",
+     "seconds": 45
+    },
+    {
+     "name": "Rest",
+     "how": "Walk slowly on the spot.",
+     "seconds": 30
+    },
+    {
+     "name": "Push-ups",
+     "how": "Hands under your shoulders, body straight. Knees on the floor is fine.",
+     "seconds": 40
+    },
+    {
+     "name": "Rest",
+     "how": "Kneel and breathe.",
+     "seconds": 30
+    },
+    {
+     "name": "Plank",
+     "how": "On your forearms, body straight. Keep breathing. Knees down is fine.",
+     "seconds": 30
+    },
+    {
+     "name": "Rest",
+     "how": "Kneel and breathe.",
+     "seconds": 30
+    },
+    {
+     "name": "Fast feet",
+     "how": "Quick small steps on the spot.",
+     "seconds": 40
+    },
+    {
+     "name": "Slow down",
+     "how": "Walk slowly on the spot and let your breath settle.",
+     "seconds": 60
+    }
+   ]
+  }
+ ],
+ "yoga": [
+  {
+   "slug": "calm-breath",
+   "title": "Calm breathing",
+   "level": "easy",
+   "seated": true,
+   "care": "Never push into pain. If you are pregnant, had an operation, or have a back, neck or knee injury, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Sit and breathe",
+     "how": "Sit comfortably with a straight back. Breathe in and out through your nose.",
+     "seconds": 60
+    },
+    {
+     "name": "Long breath out",
+     "how": "Breathe in for a count of four and out for a count of six. Never hold your breath.",
+     "seconds": 120
+    },
+    {
+     "name": "Rest",
+     "how": "Breathe as you like and notice how you feel.",
+     "seconds": 60
+    }
+   ]
+  },
+  {
+   "slug": "chair-yoga",
+   "title": "Yoga on a chair",
+   "level": "easy",
+   "seated": true,
+   "care": "Never push into pain. If you are pregnant, had an operation, or have a back, neck or knee injury, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Sit and breathe",
+     "how": "Sit comfortably with a straight back. Breathe in and out through your nose.",
+     "seconds": 60
+    },
+    {
+     "name": "Neck turns",
+     "how": "Look slowly to one side, come back, then the other side.",
+     "seconds": 60
+    },
+    {
+     "name": "Seated cat and cow",
+     "how": "Hands on your knees. Round your back, then open your chest.",
+     "seconds": 60
+    },
+    {
+     "name": "Seated twist",
+     "how": "Turn gently to one side, hand on the chair back. Change side halfway.",
+     "seconds": 60
+    },
+    {
+     "name": "Rest",
+     "how": "Sit tall and breathe.",
+     "seconds": 60
+    }
+   ]
+  },
+  {
+   "slug": "evening-wind-down",
+   "title": "Evening wind-down",
+   "level": "easy",
+   "seated": false,
+   "care": "Never push into pain. If you are pregnant, had an operation, or have a back, neck or knee injury, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Sit and breathe",
+     "how": "Sit comfortably with a straight back. Breathe in and out through your nose.",
+     "seconds": 60
+    },
+    {
+     "name": "Cat and cow",
+     "how": "On hands and knees. Round your back, then let it sink a little, with your breath.",
+     "seconds": 60
+    },
+    {
+     "name": "Child's pose",
+     "how": "Knees wide, sit back on your heels, arms forward, head down. A pillow under the knees helps.",
+     "seconds": 60
+    },
+    {
+     "name": "Legs up the wall",
+     "how": "Lie down with your legs resting up a wall.",
+     "seconds": 120
+    },
+    {
+     "name": "Lie still",
+     "how": "Lie on your back, arms loose by your sides. Let every part rest.",
+     "seconds": 120
+    }
+   ]
+  },
+  {
+   "slug": "mountain-and-tree",
+   "title": "Standing and balance",
+   "level": "medium",
+   "seated": false,
+   "care": "Never push into pain. If you are pregnant, had an operation, or have a back, neck or knee injury, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Sit and breathe",
+     "how": "Sit comfortably with a straight back. Breathe in and out through your nose.",
+     "seconds": 60
+    },
+    {
+     "name": "Mountain pose",
+     "how": "Stand tall, feet together or a little apart, arms by your sides.",
+     "seconds": 45
+    },
+    {
+     "name": "Tree pose",
+     "how": "Put one foot against the other ankle or calf, never the knee. Hold a wall if you like. Change foot halfway.",
+     "seconds": 80
+    },
+    {
+     "name": "Forward fold",
+     "how": "Bend forward from the hips with soft knees. Let your head hang.",
+     "seconds": 45
+    },
+    {
+     "name": "Lie still",
+     "how": "Lie on your back, arms loose by your sides. Let every part rest.",
+     "seconds": 120
+    }
+   ]
+  },
+  {
+   "slug": "sun-salutation-slow",
+   "title": "Sun salutation, slowly",
+   "level": "medium",
+   "seated": false,
+   "care": "Never push into pain. If you are pregnant, had an operation, or have a back, neck or knee injury, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Sit and breathe",
+     "how": "Sit comfortably with a straight back. Breathe in and out through your nose.",
+     "seconds": 60
+    },
+    {
+     "name": "Reach and fold",
+     "how": "Reach up as you breathe in, fold forward as you breathe out.",
+     "seconds": 40
+    },
+    {
+     "name": "Step back",
+     "how": "Step one foot back, knee on the floor. Look forward. Change foot halfway.",
+     "seconds": 60
+    },
+    {
+     "name": "Downward dog",
+     "how": "Hands and feet on the floor, hips up, knees soft.",
+     "seconds": 40
+    },
+    {
+     "name": "Low cobra",
+     "how": "Lie on your front, hands by your chest. Lift your chest a little.",
+     "seconds": 40
+    },
+    {
+     "name": "Child's pose",
+     "how": "Sit back on your heels, head down, and rest.",
+     "seconds": 45
+    },
+    {
+     "name": "Lie still",
+     "how": "Lie on your back, arms loose by your sides. Let every part rest.",
+     "seconds": 120
+    }
+   ]
+  },
+  {
+   "slug": "strong-standing",
+   "title": "Strong standing poses",
+   "level": "hard",
+   "seated": false,
+   "care": "Never push into pain. If you are pregnant, had an operation, or have a back, neck or knee injury, ask a doctor first.",
+   "steps": [
+    {
+     "name": "Sit and breathe",
+     "how": "Sit comfortably with a straight back. Breathe in and out through your nose.",
+     "seconds": 60
+    },
+    {
+     "name": "Warrior two",
+     "how": "Feet wide, one knee bent over its ankle, arms out to the sides. Change side halfway.",
+     "seconds": 90
+    },
+    {
+     "name": "Triangle",
+     "how": "Legs straight, reach one hand to your shin and the other up. Change side halfway.",
+     "seconds": 90
+    },
+    {
+     "name": "Chair pose",
+     "how": "Feet together, sit back as if to a chair, arms up.",
+     "seconds": 40
+    },
+    {
+     "name": "Bridge",
+     "how": "Lie on your back, knees bent, lift your hips.",
+     "seconds": 45
+    },
+    {
+     "name": "Lie still",
+     "how": "Lie on your back, arms loose by your sides. Let every part rest.",
+     "seconds": 120
+    }
+   ]
+  }
+ ]
+}

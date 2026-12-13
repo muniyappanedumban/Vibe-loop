@@ -80,7 +80,7 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
     row = db.get(M.KV, (render.NS, out["id"]))
     if row: row.value = {**row.value, "duet": {"other": orig.media_url, "layout": b.layout, **({"secs": b.stitchSec} if b.layout == "stitch" else {})}}
     if author.id != u.id:
-        db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120] or "A video Drop", route="PostDetail", params={"id": out["id"]}))
+        db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120] or "A video post", route="PostDetail", params={"id": out["id"]}))
     audit(db, u.handle, "post.duet", f"{out['id']} of {orig.id}"); db.commit()
     from .post_edit import edit_json
     out["edit"] = edit_json(np.edit, orig.media_url)

@@ -72,7 +72,7 @@ def set_bridge(pid: str, b: BridgeIn, u: M.User = Depends(current_user), db: Ses
     for uid, t in want.items():
         if uid not in people:
             people[uid] = {"s": "pending", "at": M.now_ms()}; _inbox(db, uid, p.id, True)
-            activity(db, uid, u, "collab", "asked you to be a creator on their Drop", "CollabRequests", {"id": p.id}, p.text or "")
+            activity(db, uid, u, "collab", "asked you to be a creator on their post", "CollabRequests", {"id": p.id}, p.text or "")
     _put(db, "bridge", p.id, {"by": u.id, "people": people} if people else {})
     audit(db, u.handle, "bridge.set", f"{p.id} {len(people)}"); db.commit()
     return get_bridge(p.id, u, db)

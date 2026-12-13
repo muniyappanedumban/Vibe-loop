@@ -20,6 +20,6 @@ test('every like and comment entry point asks', () => {
   assert.match(s, /\.\.\.\(canLike\(p\) \? \[\{ i: mine/);                         // Flicks rail
   assert.match(s, /!canComment\(p\) \? <Text[^\n]*COMMENTS_OFF/);                   // card composer
   assert.match(src('screens/Micro.tsx'), /commentsOff \? <Text style=\{T\.small\}>\{COMMENTS_OFF\}/);   // Comments screen
-  assert.equal(COMMENTS_OFF, 'Comments are turned off for this Drop');             // the server's words
+  assert.equal(COMMENTS_OFF, 'Comments are turned off for this post');             // the server's words
 });
 test('account defaults for new Drops: shown only when the server says available', () => { const e = fs.readFileSync(new URL('../src/screens/Extras.tsx', import.meta.url), 'utf8'); assert.match(e, /'GET', '\/me\/post-defaults'/); assert.match(e, /if \(!d\?\.available\) return null;/); assert.match(e, /'PUT', '\/me\/post-defaults'/); });

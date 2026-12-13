@@ -5,11 +5,12 @@ import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, FeatureCard, Visual, useSeo } from '../components/ui';
 import { FEATURES, featureBySlug } from '../content/features';
 import { ScreenTour } from '../components/ScreenTour';
-import { say, useSiteLook, withText } from '../lib/siteLook';
+import { pathHidden, say, useSiteLook, withText } from '../lib/siteLook';
 
 const GROUPS: { title: string; slugs: string[] }[] = [
   { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'festcraft', 'echo', 'feed-dial'] },
   { title: 'Talk and gather', slugs: ['hush', 'moods', 'hoods', 'vault'] },
+  { title: 'Your everyday', slugs: ['raji', 'my-day', 'travel'] },
   { title: 'You in control', slugs: ['personas', 'wellbeing'] },
 ];
 
@@ -29,7 +30,7 @@ export function FeaturesIndex() {
         <ScreenTour />
       </section>
       </On>
-      {GROUPS.map(g => (
+      {GROUPS.filter(g => g.slugs.some(s => !look?.hideFeatures?.includes(s))).map(g => (
         <section key={g.title} className="section section--tight" aria-labelledby={`g-${g.title}`}>
           <div className="container">
             <h2 id={`g-${g.title}`} style={{ fontSize: '1.5rem', marginBottom: 'var(--s-5)' }}>{g.title}</h2>
@@ -47,7 +48,7 @@ export function FeatureDetail() {
   const look = useSiteLook(); const built = featureBySlug(slug); const f = built ? withText(look, built) : built;      // B30: staff's tagline/summary
   useSeo(f ? `/features/${f.slug}` : '/404');
   if (!f) return <Navigate to="/404" replace />;
-  const related = f.related.map(featureBySlug).filter(Boolean);
+  const related = f.related.filter(s => !pathHidden(look, `/features/${s}`)).map(featureBySlug).filter(Boolean);
   return (
     <>
       <Crumbs trail={[{ to: '/features', label: 'Features' }, { label: f.name }]} />
@@ -56,6 +57,7 @@ export function FeatureDetail() {
           <span className="eyebrow"><Icon name={f.icon} size={16} /> {f.name}</span>
           <h1>{f.tagline}</h1>
           <p className="lead"><Linked text={f.summary} skip={`/features/${f.slug}`} /></p>
+          {f.soon ? <p className="fine"><Icon name="info" size={15} /> {f.name} is being switched on step by step. If you don't see it in the app yet, it has not reached you.</p> : null}
           <p className="muted" style={{ marginTop: 'var(--s-4)' }}><strong>Who it's for:</strong> {f.whoFor}</p>
           <div className="btn-row">
             <CtaLink to="/signup" id={`feature_${f.slug}_get_started`} variant="prism">Join the loop</CtaLink>

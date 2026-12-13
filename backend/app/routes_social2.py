@@ -207,7 +207,7 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
     if dur > mx + 0.5: raise HTTPException(400, f"Echoes are up to {mx} seconds")
     if db.scalar(select(func.count()).select_from(M.Echo).where(M.Echo.post_id == p.id, M.Echo.by == u.id)) >= 3: raise HTTPException(429, "Up to 3 Echoes per post")
     e = M.Echo(post_id=p.id, by=u.id, url=b.url, duration_sec=int(round(dur))); db.add(e)
-    if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left an Echo on your Drop", body="10-second voice reaction", route="Comments", params={"id": p.id}))
+    if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left a voice reply on your post", body="10-second voice reaction", route="Comments", params={"id": p.id}))
     db.commit(); return _echo_json(db, e, u)
 
 @router.get("/posts/{pid}/echoes")
@@ -315,7 +315,7 @@ def hood_owner(tid: str, b: HoodOwnerIn, u: M.User = Depends(current_user), db: 
     from .v2common import blocked_between
     if not new or not who or new.role != "admin" or who.suspended or blocked_between(db, u.id, who.id) or gone_for(u, who): raise HTTPException(409, "Pick one of the Hood's admins")
     mem.role, new.role, t.owner_id = "admin", "owner", who.id
-    db.add(M.Notice(user_id=who.id, kind="system", title=f"You now own the Hood {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
+    db.add(M.Notice(user_id=who.id, kind="system", title=f"You now run the local group {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
     from .routes_chat import town_json
     return town_json(db, t, u)
 

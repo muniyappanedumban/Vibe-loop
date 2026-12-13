@@ -8,7 +8,7 @@ import { useSkyline } from '../../theme/skylineHooks';
 import { Mo } from '../../lib/motionKit';
 import { maySignOut } from '../../lib/maySignOut';
 import { dropPhoneKey } from '../../lib/phoneKeys';
-import { t as $t } from '../../lib/config';
+import { plain, t as $t } from '../../lib/config';
 import { linkKey } from '../../lib/linkKey';
 import { date } from '../../lib/locale';
 import { R, S } from '../../theme/tokens';
@@ -65,8 +65,8 @@ function ChatMeFull({ navigation }: any) {
       <CollapsibleSection hush screen="ChatMe" id="profile" index={0} title={$t("app.chat.screens.Me.profile", "Profile")}>
       {sky ? <SkylineProfileCard sky={sky} name={p?.name ?? me?.name ?? ''} handle={p?.handle ?? me?.handle ?? ''} bio={p?.chat_bio ?? undefined} hue={me?.hue ?? 180}
         avatar={(p as any)?.avatar_chat ?? (p as any)?.avatar_social} onAvatar={() => navigation.navigate('EditProfile', { module: 'chat' })}
-        stats={[{ label: lexName('Squad'), value: st.friends.length }, { label: 'Groups', value: st.convs.filter(c => shown(c.id) && c.group).length },      // a hidden-vault chat isn't counted
-                { label: lexName('Hoods'), value: st.towns.length }]}
+        stats={[{ label: plain(lexName('Squad')), value: st.friends.length }, { label: 'Groups', value: st.convs.filter(c => shown(c.id) && c.group).length },      // a hidden-vault chat isn't counted
+                { label: plain(lexName('Hoods')), value: st.towns.length }]}
         primary={$t("app.chat.screens.Me.edit", "Edit")} onPrimary={() => navigation.navigate('EditProfile', { module: 'chat' })}
         secondary={$t("app.chat.screens.Me.share", "Share")} onSecondary={() => navigation.navigate('MyCode')} />
       : <>

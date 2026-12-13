@@ -18,7 +18,7 @@ test('only languagePacks === true opens the packs (truthy strings do not)', () =
   for (const v of ['true', 1, 'yes', null]) assert.deepEqual(offeredLangs({ ...server, features: { languagePacks: v } }), ['en']);
 });
 test('t() and useT() never show pack text while packs are off; the picker, RTL and the language banner follow the switch', () => {
-  assert.match(cfgSrc, /export const t = \(key: string, fallback: string\) => packText\(/); assert.match(cfgSrc, /packText\(cfg, key\) \?\? fallback/);
+  assert.match(cfgSrc, /export const t = \(key: string, fallback: string\) => said\(/); assert.match(cfgSrc, /const said = [\s\S]{0,120}const p = packText\(cfg, key\);\s+if \(cfg\.features\?\.skyline !== true\) return p \?\? fallback;/);   // the pack is still read in one place, behind its switch
   assert.match(cfgSrc, /langPacksOn\(cfg\.features as any\) \? cfg\.languages\.strings\[key\] : undefined/); assert.match(cfgSrc, /syncRtl\(shownLang\(/);
   const me = rd('src/chat/screens/Me.tsx'); assert.match(me, /langsFirst\(offeredLangs\(cfg\), placeLangs\)\.map/); assert.doesNotMatch(me, /cfg\.languages\.available\.map/);
   assert.match(rd('src/screens/CreatorHub.tsx'), /banner\.suggestLang && online\(\) && langPacksOn\(/);

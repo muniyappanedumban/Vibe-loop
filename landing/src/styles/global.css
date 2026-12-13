@@ -583,3 +583,12 @@ a.card .card__more { color: var(--accent); }
 @keyframes mapg-go { 0% { offset-distance: 0%; } 60%, 100% { offset-distance: 100%; } }
 @keyframes mapg-pulse { 0% { transform: scale(0.5); opacity: 0.9; } 100% { transform: scale(2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mapg:hover .mapg__svg, .ttour__link:hover .phone, .trio__item:hover .phone, .card:hover .card__icon, .seg__btn:hover { transform: none; } }
+
+/* A product the admin switched off: hidden from the first paint (the server writes data-off on <html>), before the script takes it out. */
+html[data-off~="glow"] :is(a[href="/features/glow"], a[href="/features/blinks"], a[href="/features/loops"], a[href="/features/vibe-studio"], a[href="/features/festcraft"], a[href="/features/feed-dial"], a[href="/creators"], [aria-labelledby="spot-glow"], [aria-labelledby="spot-loops"]),
+html[data-off~="hush"] :is(a[href="/features/hush"], a[href="/features/vault"], a[href="/features/moods"], a[href="/features/hoods"], [aria-labelledby="spot-hush"], [aria-labelledby="spot-hoods"]),
+html[data-off~="raji"] :is(a[href="/features/raji"], [aria-labelledby="spot-raji"]),
+html[data-off~="myDay"] :is(a[href="/features/my-day"], [aria-labelledby="spot-my-day"]),
+html[data-off~="ads"] a[href="/advertisers"],
+html[data-off~="adsApp"] [aria-labelledby="adworks-title"],
+html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }

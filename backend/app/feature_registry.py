@@ -176,6 +176,7 @@ META["joinAlerts"] = ("hush", "vibeloop7", "normal", [])     # R71 join_alerts.p
 META["businessPlans"] = ("core", "vibeloop7", "normal", [])     # R153
 META["phoneAccounts"] = ("core", "vibeloop7", "normal", [])     # R153 up to 5 accounts with one mobile number (phone_accounts.py). ON needs the app that knows chooseAccount
 META["businessPage"] = ("core", "vibeloop7", "normal", [])     # R153
+META["accountTypes"] = ("core", "vibeloop7", "normal", [])     # R153 a person may move to a professional or organisation account (routes_account_mode.py), ON as released
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])

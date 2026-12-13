@@ -33,7 +33,10 @@ def tray_filter(db: Session, u: M.User, sparks: list, hidden_private: set) -> li
     rank = lambda s: (0 if s.author_id == u.id else 1 if s.author_id in follows and s.id not in seen else 2 if s.author_id in follows else 3, -s.at)  # noqa: E731
     return sorted(ok, key=rank)
 
-def prefs(u: M.User) -> dict: return {"suggestions": bool(((u.settings or {}).get("stories") or {}).get("suggestions", True))}
+def prefs(u: M.User) -> dict:
+    """"No strangers in my story row" (blink_order) also means no suggested stories: one choice for the person."""
+    st = u.settings or {}
+    return {"suggestions": st.get("blinkStrangers", True) is not False and bool(((u.settings or {}).get("stories") or {}).get("suggestions", True))}
 
 class PrefsIn(BaseModel): suggestions: bool
 

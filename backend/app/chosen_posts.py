@@ -118,7 +118,7 @@ def tell(db: Session, p: M.Post, by: M.User, ids: list[str] | None = None):
     from .social_notify import activity
     from .v2common import are_friends
     for x in db.scalars(select(M.User).where(M.User.id.in_(ids if ids is not None else v["ids"]))):
-        if can_see(db, p, x) and (db.get(M.Edge, (x.id, "follow", by.id)) or are_friends(db, x.id, by.id)): activity(db, x.id, by, "shared", "shared a Drop with you", "PostDetail", {"id": p.id}, "")
+        if can_see(db, p, x) and (db.get(M.Edge, (x.id, "follow", by.id)) or are_friends(db, x.id, by.id)): activity(db, x.id, by, "shared", "shared a post with you", "PostDetail", {"id": p.id}, "")
 
 def forget_person(db: Session, uid: str):
     """Erasure: taken off everybody's lists and groups."""

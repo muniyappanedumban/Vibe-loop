@@ -119,7 +119,7 @@ def embed_allowed(db: Session, p: M.Post | None, u: M.User | None) -> bool:
 def snippet(req: Request, db: Session, p: M.Post, u: M.User) -> str:
     """The code to copy, on the Drop's own page."""
     if not embed_on(db) or not embed_allowed(db, p, u): return ""
-    code = f'<iframe src="{S.cfg(req)["base"]}/embed/p/{p.id}" width="400" height="560" style="border:0" loading="lazy" title="LoopVib Drop"></iframe>'
+    code = f'<iframe src="{S.cfg(req)["base"]}/embed/p/{p.id}" width="400" height="560" style="border:0" loading="lazy" title="LoopVib post"></iframe>'
     return f"<details class='card'><summary>Put this Drop on your website</summary><p><code>{E(code)}</code></p></details>"
 
 

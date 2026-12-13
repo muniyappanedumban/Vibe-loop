@@ -7,7 +7,7 @@ import { FeeLine } from '../components/FeeLine';
 import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
-import { useSwitch } from '../lib/config';
+import { plain, useSwitch } from '../lib/config';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
 import { PassportRow } from './Competitions';
@@ -57,6 +57,7 @@ import { VoiceIntroPlayer } from '../components/VoiceBits';
 import { ContactNoteRow } from './GlowCreator';
 import { SearchEntry } from '../components/SearchEntry';
 
+const plainPage = (p: Page): Page => ({ ...p, title: plain(p.title), summary: p.summary && plain(p.summary), body: p.body && plain(p.body) });   // help articles use the app's own names
 type Page = { slug: string; module: string; kind: string; title: string; summary?: string; body?: string; coverUrl?: string | null; items?: any[]; updatedAt?: number; version?: number };
 const ICON: Record<string, IconName> = { 'help-hub': 'bulb', 'hit-us-up': 'chat', 'house-rules': 'book', 'privacy-promise': 'lock', 'data-receipt': 'archive', 'our-story': 'star', 'sos-lane': 'shield', 'glow-guide': 'spark', 'hush-guide': 'chat', 'get-the-apps': 'download' };
 
@@ -79,7 +80,7 @@ export function ContentHub({ navigation, route }: any) {
   const module: 'glow' | 'hush' = route?.params?.module === 'hush' ? 'hush' : 'glow'; const f = useConfig(s => s.cfg.features);
   const [pages, setPages] = useState<Page[]>([]); const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<'all' | 'glow' | 'hush'>('all'); const [inMod, setInMod] = useState<Record<string, string[]>>({});   // features.hubTabs (OFF)
-  useEffect(() => { Promise.all([call<Page[]>('GET', '/pages?module=glow'), call<Page[]>('GET', '/pages?module=hush')]).then(([a, b]) => { const seen = new Set<string>(); setInMod({ glow: a.map(p => p.slug), hush: b.map(p => p.slug) }); setPages([...a, ...b].filter(p => (seen.has(p.slug) ? false : (seen.add(p.slug), true)))); }).catch(e => setErr(e.message)); }, []);
+  useEffect(() => { Promise.all([call<Page[]>('GET', '/pages?module=glow'), call<Page[]>('GET', '/pages?module=hush')]).then(([a, b]) => { const seen = new Set<string>(); setInMod({ glow: a.map(p => p.slug), hush: b.map(p => p.slug) }); setPages([...a, ...b].filter(p => (seen.has(p.slug) ? false : (seen.add(p.slug), true))).map(plainPage)); }).catch(e => setErr(e.message)); }, []);
   const info = pages.filter(p => !['blog', 'news'].includes(p.kind) && (p.kind !== 'links' || f.appLinks !== false));
   return (
     <Screen>
@@ -116,7 +117,7 @@ export function PageView({ navigation, route }: any) {
   useEffect(() => { setFollows(null); if (followOn && slug && online()) call<any>('GET', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch(() => setFollows(null)); }, [slug, followOn]);
   const flipFollow = () => { const want = !follows; call<any>(want ? 'POST' : 'DELETE', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch(() => {}); };
   const readOn = useSwitch('blogReadProgress'); const rp = useReadProgress(readOn && !!p && ['blog', 'news'].includes(p.kind));   // R72 slice 3 (OFF = as before)
-  const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
+  const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(x => setP(plainPage(x))).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
   if (slug === 'sos-lane' && !p) return (
     <Screen>
       <Header title={$t("app.screens.Hub.sos_lane", "SOS Lane")} />
@@ -148,7 +149,7 @@ export function PageView({ navigation, route }: any) {
 
 export function Blog({ navigation, route }: any) {
   const module = route?.params?.module ?? 'glow'; const [items, setItems] = useState<Page[]>([]); const [kind, setKind] = useState<'blog' | 'news'>('blog');
-  useEffect(() => { call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(setItems).catch(() => setItems([])); }, [module, kind]);
+  useEffect(() => { call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(l => setItems(l.map(plainPage))).catch(() => setItems([])); }, [module, kind]);
   return (
     <Screen>
       <Header title={kind === 'blog' ? (module === 'hush' ? 'Hush Notes' : 'The Loopdown') : 'Fresh Wire'} sub={kind === 'blog' ? 'Notes from the LoopVib team' : 'Product news & updates'} />
@@ -213,7 +214,7 @@ function CreatorProfileShown({ navigation, route }: any) {
   // Signed in: profile header, follow state and the full Drops grid come from /users/{id}/posts.
   const [srv, setSrv] = useState<{ user: any; items: any[]; locked: boolean } | null>(null);
   const [srvErr, setSrvErr] = useState<string | null>(null);   // a profile that didn't load says so, instead of looking like an empty one
-  const loadSrv = () => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(r => { setSrv(r); setSrvErr(null); }).catch((e: any) => setSrvErr(e?.message || 'Could not load Drops')); };
+  const loadSrv = () => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(r => { setSrv(r); setSrvErr(null); }).catch((e: any) => setSrvErr(e?.message || 'Could not load posts')); };
   useEffect(loadSrv, [id, so.following.length, (so.requested ?? []).length]);
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
   const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(posts, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
@@ -287,7 +288,7 @@ function CreatorProfileShown({ navigation, route }: any) {
           <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4, color: C.ink }} numberOfLines={1}>{h.title}</Text>
         </Pressable>)}
       </ScrollView> : null}
-      <CollapsibleSection screen="CreatorProfile" id="drops" index={0} title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
+      <CollapsibleSection screen="CreatorProfile" id="drops" index={0} title={`Posts · ${srv?.user?.posts ?? posts.length}`}>
         {!srv && online() ? <LoadState loading={!srvErr} err={srvErr} onRetry={loadSrv} /> : null}
         {srv?.locked ? <Text style={T.small}>{$t("app.screens.Hub.this_profile_is_private_follow_to_see_th", "This profile is private — follow to see their Drops.")}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, '32%') as any }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 130)} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>

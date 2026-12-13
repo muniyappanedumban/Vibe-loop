@@ -29,7 +29,7 @@ export const partLine = (_id: string, p: Part, plan: Plan): string => {
   return `${free}, then ${p.price ? `${rupeesOf(p.price)} for a day` : 'a price that is not set yet (nobody can buy it)'}, aged ${age}.`;
 };
 export type RecipeState = 'shown' | 'checked' | 'waiting';
-export const recipeState = (r: Recipe): RecipeState => r.checkedBy?.name ? (r.published ? 'shown' : 'checked') : 'waiting';
+export const recipeState = (r: Pick<Recipe, 'checkedBy' | 'published'>): RecipeState => r.checkedBy?.name ? (r.published ? 'shown' : 'checked') : 'waiting';
 export const RECIPE_WORDS: Record<RecipeState, string> = { shown: 'Shown to people', checked: 'Checked, not shown yet', waiting: 'Waiting for a check' };
 /** One ingredient per line: "1 cup Raw rice" or "Pepper". */
 export const ingredientsOf = (text: string) => text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
@@ -37,3 +37,19 @@ export const ingredientsOf = (text: string) => text.split('\n').map(l => l.trim(
 });
 export const ingredientsText = (r: Recipe) => r.ingredients.map(i => i.qty != null ? `${i.qty} ${i.unit} ${i.name}` : i.name).join('\n');
 export const slugOf = (title: string) => title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+
+// Workouts and yoga (myday_moves.py)
+export type Move = { slug: string; title: string; level: 'easy' | 'medium' | 'hard'; seated: boolean; care: string; steps: { name: string; how: string; seconds: number }[]; checkedBy: Recipe['checkedBy']; published: boolean };
+export type MoveForm = { title: string; level: Move['level']; seated: boolean; care: string; steps: string };
+export const EMPTY_MOVE: MoveForm = { title: '', level: 'easy', seated: false, care: '', steps: '' };
+export const moveForm = (m: Move): MoveForm => ({ title: m.title, level: m.level, seated: m.seated, care: m.care, steps: m.steps.map(s => `${s.seconds} | ${s.name} | ${s.how}`).join('\n') });
+/** The form as the server wants it, or a sentence saying which line is wrong. */
+export function moveBody(f: MoveForm): Omit<Move, 'slug' | 'checkedBy' | 'published'> | string {
+  const lines = f.steps.split('\n').map(x => x.trim()).filter(Boolean), steps: Move['steps'] = [];
+  for (const [i, l] of lines.entries()) {
+    const [sec, name, ...how] = l.split('|').map(x => x.trim()), n = Number(sec);
+    if (!Number.isInteger(n) || n < 10 || n > 900 || !name || !how.join('')) return `Step ${i + 1}: write seconds (10 to 900), name and how, with | between them.`;
+    steps.push({ seconds: n, name, how: how.join(' | ') });
+  }
+  return steps.length ? { title: f.title.trim(), level: f.level, seated: f.seated, care: f.care.trim(), steps } : 'Write at least one step.';
+}

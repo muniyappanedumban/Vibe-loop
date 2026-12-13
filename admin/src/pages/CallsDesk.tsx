@@ -4,6 +4,7 @@ import { KIT } from '../App';
 import { api, ApiError } from '../api';
 import { GroupCallsNow } from './SmallCards';
 import { RoomThemes } from './RoomThemes';
+import { ClearSound } from './ClearSound';
 import { was } from '../settingsTag';
 import { CALLS, SCOPES, choiceOf, withChoice, type Choice, type Layer } from '../callSwitches';
 
@@ -27,5 +28,5 @@ export function CallsDesk() {
     {ls ? <table className="tbl"><thead><tr><th>For</th>{CALLS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead><tbody>
       {[...SCOPES, ...plans].map(([s, l]) => <tr key={s}><td>{l}</td>{CALLS.map(([k, n]) => <td key={k}><select aria-label={`${l}: ${n}`} disabled={busy} value={choiceOf(ls[s], k)} onChange={e => set(s, k, e.target.value as Choice)}>
         <option value="same">No rule</option><option value="on">On</option><option value="off">Off</option></select></td>)}</tr>)}</tbody></table> : <p className="muted">Loading…</p>}
-  </Card><RoomThemes /></div>;
+  </Card><RoomThemes /><ClearSound /></div>;
 }

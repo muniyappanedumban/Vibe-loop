@@ -54,6 +54,10 @@ import { ViewerMark } from '../../components/ViewerMark';
 import { holdUntilAnswered, rtcConfig } from '../../lib/callIce';
 import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { applyHold } from '../../lib/callHold';
+import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
+import { useSound } from '../../lib/soundPrefs';
+import { useHeadset } from '../../lib/soundNative';
+import { hasControls, SoundSheet } from '../../components/SoundControls';
 import { LiveShot, handOver, type LiveShotState } from '../../lib/liveShot';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
@@ -132,7 +136,7 @@ function CallRoom({ navigation, route }: any) {
     const p = new RTC.RTCPeerConnection(rtcConfig(ice)); pc.current = p;
     const saver = useHushPrefs.getState().prefs.callDataSaver;  // Hush: Call data saver → 320x240@15fps video, capped bitrates
     const video = media === 'video' ? (saver ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } } : { facingMode: 'user' }) : false;
-    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video });
+    const s = await RTC.mediaDevices.getUserMedia({ audio: micNow(), video });
     if (mine !== tries.current || gone.current || stateRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); p.close(); throw new Error('Call ended'); }   // hung up while the phone asked for the microphone
     stream.current = s; setLocal(s);
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
@@ -214,6 +218,9 @@ function CallRoom({ navigation, route }: any) {
   useEffect(() => { const of = (s: any, k: 'getAudioTracks' | 'getVideoTracks') => s?.[k]?.() ?? [];
     if (onHold) stopShare(); applyHold({ held: onHold, muted, camOff }, { mic: of(local, 'getAudioTracks'), cam: of(local, 'getVideoTracks') }, [...of(remote, 'getAudioTracks'), ...of(remote, 'getVideoTracks')]); }, [onHold, muted, camOff, local, remote]);
   useEffect(() => { if (rt === 'live' && live && (canHold || everHeld.current)) { tell({ held }); tell({ ask: true }); } }, [rt]);   // a hold or its end, on either side, may have been lost with the connection
+  const [sndCfg, snd] = useSound(); const [sndOpen, setSndOpen] = useState(false); const loudOut = useHeadset() === 'none' && speaker;   // clear sound (clearSound, OFF): the person's choices act on the call that is on
+  useEffect(() => { tuneHeard(remote, sndCfg, snd, loudOut); }, [remote, remoteN, state, sndCfg, snd, loudOut]);
+  useEffect(() => { tuneMine(local, sndCfg, snd); if (state === 'connected' && !sharing && !useHushPrefs.getState().prefs.callDataSaver) tuneCamera(pc.current, sndCfg, snd); }, [local, localN, state, sharing, sndCfg, snd]);
   const toggleHold = () => { setHeld(!held); tell({ held: !held }); };
   const toggleMute = () => { setMuted(!muted); if (v2) tell({ muted: !muted }); };
   const toggleCam = () => { setCamOff(!camOff); if (v2 && !screen.current) tell({ camOff: !camOff }); };
@@ -260,7 +267,7 @@ function CallRoom({ navigation, route }: any) {
   };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${media} call · not in your Squad` : `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
+  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${media} call · not your friend` : `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
   const first = (who?.name ?? 'Friend').split(' ')[0];
   const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, held && $t("app.chat.screens.Parity.you_hold", "On hold. Neither of you can hear the other."), peerSt.held && `${first} put the call on hold`, peerSt.muted && `${first} is muted`, peerSt.sharing && `${first} is sharing their screen`, sharing && 'You are sharing your screen', media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
   // callSimpleBar (OFF): Mute, Camera, Speaker, More and End stay; hold, switch to video, camera look, share screen and switch camera open under More.
@@ -294,6 +301,7 @@ function CallRoom({ navigation, route }: any) {
         {state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer label={$t("app.chat.screens.Parity.slide_to_answer", "Slide to answer")} onAnswer={answer} /> : null}
         {state === 'incoming' && !swipeAnswerOn ? <Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
         {live ? <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /> : null}
+        {live && xtra && hasControls(sndCfg, media === 'video') ? <Btn on={sndOpen} icon="tune" label={$t("app.components.SoundControls.title", "Sound")} onPress={() => setSndOpen(true)} /> : null}
         {live && xtra && (canHold || held) ? <Btn on={held} icon={held ? 'play' : 'pause'} label={held ? $t("app.chat.screens.Parity.resume", "Resume call") : $t("app.chat.screens.Parity.hold", "Hold call")} onPress={toggleHold} /> : null}
         {live && v2 && Platform.OS !== 'web' ? <Mo motionKey="hush.r72_hush_calls_speaker_toggle_wave" trigger={speaker}><Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /></Mo> : null}
         {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
@@ -304,6 +312,7 @@ function CallRoom({ navigation, route }: any) {
         {live && simpleBar ? <Btn on={more} icon="more" label={more ? $t('app.chat.screens.Parity.less', 'Fewer buttons') : $t('app.chat.screens.Parity.more', 'More')} onPress={() => setMore(v => !v)} /> : null}
         {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
       </View></Ev>
+      {sndCfg ? <SoundSheet open={sndOpen && live} onClose={() => setSndOpen(false)} c={sndCfg} p={snd} speaker={loudOut} live video={media === 'video'} /> : null}
     </View>
   );
 }
@@ -435,7 +444,7 @@ function LiveCameraScreen({ navigation, route }: any) {
         {count > 0 ? <Mo motionKey="glow.r72_create_make_timer_count_ring" now trigger={count}><Text style={{ color: '#fff', fontSize: 72, fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text></Mo> : null}
         {tools && !shot && (convId || Platform.OS !== 'web') ? <ZapTools lens={Platform.OS !== 'web'} zoom={zoom} onZoom={setZoom} flash={flash} onFlash={setFlash} onGallery={convId ? gallery : undefined} busy={count > 0 || cam.capturing} /> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
-          {shot ? <><CBtn title={$t("app.chat.screens.Parity.retake", "Retake")} kind="ghost" disabled={busy} onPress={() => { live.retake(); }} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a Drop'} disabled={busy || !!magicBusy} onPress={send} /></>
+          {shot ? <><CBtn title={$t("app.chat.screens.Parity.retake", "Retake")} kind="ghost" disabled={busy} onPress={() => { live.retake(); }} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a post'} disabled={busy || !!magicBusy} onPress={send} /></>
             : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
               <Pressable onPress={shoot} disabled={count > 0 || cam.capturing} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.take_photo", "Take photo")} style={lc.shutter} /></>}
         </View>
@@ -461,7 +470,7 @@ function SnapViewScreen({ navigation, route }: any) {
   const full = url?.startsWith('/') ? base + url : url; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
   return (
     <Animated.View style={{ flex: 1, opacity: fade }}><Pressable {...HOLDS} onAccessibilityEscape={close} style={{ flex: 1, backgroundColor: '#000' }} onPress={close} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
-      {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Zap is no longer available')}</Text>
+      {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Quick Look is no longer available')}</Text>
         : kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
       {ready && look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look.lens} /><CanvasText stickers={look.layers} /></View> : null}
@@ -538,7 +547,7 @@ export const needs = (flag: string, Comp: React.ComponentType<any>) => function 
 };
 
 /** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */
-const MC_DEFAULT = { labelHush: 'Zaps', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
+const MC_DEFAULT = { labelHush: 'Quick Looks', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
 let mcCache: typeof MC_DEFAULT | null = null;
 export function useMomentsConfig() {
   const [c, setC] = useState(mcCache ?? MC_DEFAULT);

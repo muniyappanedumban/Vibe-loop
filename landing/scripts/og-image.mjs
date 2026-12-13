@@ -15,7 +15,7 @@ p{font-size:28px;color:#cdc9e6;margin-top:28px}
 .rings{position:absolute;right:70px;bottom:60px;width:300px;height:220px}
 </style></head><body><div class="g1"></div><div class="g2"></div><div class="dots"></div>
 <div class="wrap"><div class="brand">${mark}<div>Loop<b>Vib</b><div class="by">Crafted in Dharmapuri, Tamil Nadu</div></div></div>
-<h1>Post loud. Talk quiet.<br><span>Stay in the loop.</span></h1><p>Glow · Hush · Loops · Blinks · Hoods</p></div>
+<h1>Post loud. Talk quiet.<br><span>Stay in the loop.</span></h1><p>Glow · Hush · Stories · Videos · RAJI</p></div>
 <svg class="rings" viewBox="0 0 64 64" fill="none" stroke-linecap="round"><g transform="rotate(-24 30 36)"><rect x="10" y="24" width="40" height="24" rx="12" stroke="rgba(124,108,255,.85)" stroke-width="6.5"/></g><path d="M46 12q6 2 8 8M49 4q10 3 13 13" stroke="rgba(47,107,255,.8)" stroke-width="4.5"/></svg>
 </body></html>`;
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 630 } });

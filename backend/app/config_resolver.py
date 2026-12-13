@@ -270,7 +270,7 @@ BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on
 for _k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"): BASE["features"].setdefault(_k, True)
 BASE["features"].setdefault("landingSkyline", False)   # R190: the public website in the Skyline design; OFF by default (needs skyline)
 BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
-BASE.setdefault("limits", {}).update({"businessPlanSeats": 5, "businessPlanUpdates": 5, "accountsPerPhone": 5}); BASE["features"].setdefault("phoneAccounts", False); BASE["features"].setdefault("businessPlans", False); BASE["features"].setdefault("businessPage", False)  # R153 business profile (business_page.py)
+BASE.setdefault("limits", {}).update({"businessPlanSeats": 5, "businessPlanUpdates": 5, "accountsPerPhone": 5}); BASE["features"].setdefault("phoneAccounts", False); BASE["features"].setdefault("accountTypes", True); BASE["features"].setdefault("businessPlans", False); BASE["features"].setdefault("businessPage", False)  # R153 business profile (business_page.py)
 BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
 BASE["features"].setdefault("viewOnceMark", False)  # the viewer's own name, faint across view-once photos and videos
 BASE["features"].setdefault("callRelay", False)  # people may hide their network address in calls (needs a TURN relay)

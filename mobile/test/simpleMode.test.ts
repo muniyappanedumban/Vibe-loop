@@ -48,7 +48,7 @@ test('owner rule: Simple deletes nothing. Every screen stays registered and reac
   const fc = src('../backend/app/feature_center.py'); assert.match(fc, /setdefault\("simpleMode", False\)/); assert.match(fc, /setdefault\("appLayoutV2", False\)/);
 });
 test('Glow has its own door to messages, with the unread count, beside the bell', () => {
-  assert.match(src('src/screens/Social.tsx'), /simpleShell && msgsOn \? <IconBtn name="chat"[^\n]*badge=\{both\['chat'\]\}[^\n]*switchModule\(navigation, 'chat'\)/);
+  assert.match(src('src/screens/Social.tsx'), /simpleShell && msgsOn \? <IconBtn name="chat"[^\n]*badge=\{glowMsgs \? msgUnread : both\['chat'\]\}[^\n]*navigate\('GlowMessages'\) : switchModule\(navigation, 'chat'\)/);
 });
 test('owner 13 Dec: "Story" is the one word; "Today" is no longer a name for it anywhere in the list', () => {
   const L = JSON.parse(src('../backend/app/data/plain_names.json'));

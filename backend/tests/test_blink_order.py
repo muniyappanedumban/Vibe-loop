@@ -47,3 +47,8 @@ def test_the_authors_choice_of_people_is_no_way_in(client, three, on, who):
     """Hidden from one person: still a stranger's. Chosen by a stranger: not for an under-18."""
     with SessionLocal() as db: s = db.get(M.Spark, "bo_s"); [setattr(s, k, v) for k, v in who.items()]; db.commit()
     assert "s" not in ids(teen=ME) and "s" in ids() and ("s" in ids(teen=STRANGER)) == ("include_ids" in who)      # an under-18 may choose an adult
+
+def test_no_strangers_also_means_no_suggested_stories(client, riya, three, on):
+    client.put("/me/blink-prefs", headers=riya, json={"strangers": False})
+    assert client.get("/blinks/suggested", headers=riya).json() == {"items": [], "off": True}
+    client.put("/me/blink-prefs", headers=riya, json={"strangers": True}); assert "off" not in client.get("/blinks/suggested", headers=riya).json()

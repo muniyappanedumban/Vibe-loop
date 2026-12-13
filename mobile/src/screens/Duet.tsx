@@ -15,7 +15,7 @@ import { Ev } from '../lib/motionEvent';
 import { mediaUri } from './Studio';
 import { VideoClip } from '../components/VideoClip';
 
-const why = (e: any) => e?.status === 503 ? 'Pairclips are switched off right now.' : e?.status === 403 ? 'The creator doesn\'t allow pairclips on this video.' : e?.status === 404 ? 'This video isn\'t available.' : e?.message ?? 'Something went wrong';
+const why = (e: any) => e?.status === 503 ? 'Side by Side are switched off right now.' : e?.status === 403 ? 'The creator doesn\'t allow pairclips on this video.' : e?.status === 404 ? 'This video isn\'t available.' : e?.message ?? 'Something went wrong';
 
 /** Side-by-side player for a duet Drop that hasn't been rendered yet. Returns null for anything else. */
 export function DuetPlayer({ post, h = 360 }: { post: any; h?: number }) {
@@ -39,7 +39,7 @@ export function Duet({ navigation, route }: any) {
       const m = await pickMedia(src, 'videos'); if (!m) return;
       setBusy('Uploading…'); const up = await uploadMedia(m.uri, m.mime, m.name, p => setBusy(`Uploading ${Math.round(p * 100)}%`));
       setBusy('Posting…'); const d = await call<any>('POST', `/posts/${pid}/duet`, { mediaUrl: up.url, text: text.trim(), layout, ...(layout === 'stitch' ? { stitchSec: secs } : {}) });
-      show('Pairclip posted'); navigation.replace?.('PostDetail', { id: d.id }) ?? navigation.goBack();
+      show('Side by Side posted'); navigation.replace?.('PostDetail', { id: d.id }) ?? navigation.goBack();
     } catch (e: any) { show(why(e), 'err'); } finally { setBusy(null); }
   };
   return (
@@ -68,7 +68,7 @@ export function Duet({ navigation, route }: any) {
 /** Settings → who can duet my videos (account-wide; teens are always off on the server). */
 export function DuetSettings() {
   const saved = useStore(s => (s.settings as any).allowDuets !== false); const [allow, setAllow] = useState(saved); const { toast, show } = useToast();
-  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => { useStore.setState(s => ({ settings: { ...s.settings, allowDuets: v } as any })); show(v ? 'Pairclips allowed' : 'Pairclips turned off'); }).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
+  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => { useStore.setState(s => ({ settings: { ...s.settings, allowDuets: v } as any })); show(v ? 'Side by Side allowed' : 'Side by Side turned off'); }).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Duet.duets", "Pairclips")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} />

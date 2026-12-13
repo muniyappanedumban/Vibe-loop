@@ -123,7 +123,7 @@ class SecurityMiddleware:
         if scope["type"] != "http": return await self.app(scope, receive, send)
         headers = dict(scope.get("headers") or [])
         path, meth = route_path(scope), scope.get("method")
-        if path == "/media" and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
+        if path in ("/media", "/sound/note") and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
         elif meth == "PUT" and path.startswith("/uploads/") and path.endswith("/chunk"): cap = CHUNK_BODY  # resumable upload chunks
         elif meth == "POST" and path == "/me/trust/files": cap = DOC_BODY  # one ID document (trust.py checks the exact 10 MB)
         else: cap = MAX_BODY

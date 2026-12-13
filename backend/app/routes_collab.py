@@ -23,7 +23,7 @@ def ask(db: Session, p: M.Post, u: M.User):
     if blocked_between(db, u.id, t.id): raise HTTPException(404, 'Collab partner @ID not found')
     db.add(M.KV(ns="collab", key=p.id, value={"partner": t.id, "status": "pending", "by": u.id, "at": M.now_ms()}))
     from .social_notify import activity
-    activity(db, t.id, u, "collab", "wants you as a collaborator on a Drop", "CollabRequests", {"id": p.id}, p.text or "")
+    activity(db, t.id, u, "collab", "wants you as a collaborator on a post", "CollabRequests", {"id": p.id}, p.text or "")
 
 
 @router.get("/me/collab-requests")

@@ -52,7 +52,7 @@ type Nav = { navigate: (r: string, p?: any) => void };
 const pick = (items: Item[] | undefined, module: string | null) =>
   (items ?? []).filter(i => i.enabled !== false && (!i.module || i.module === 'both' || i.module === (module === 'chat' ? 'chat' : 'social') || i.module === (module === 'chat' ? 'hush' : 'glow')))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-const DEFAULT_TOP: Item[] = [{ key: 'search', label: 'Search', icon: 'search', route: 'Search' }, { key: 'notifications', label: 'Pings', icon: 'bell', route: 'Notifications' }];
+const DEFAULT_TOP: Item[] = [{ key: 'search', label: 'Search', icon: 'search', route: 'Search' }, { key: 'notifications', label: 'Notifications', icon: 'bell', route: 'Notifications' }];
 
 export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unread?: number; IconBtn: React.ComponentType<any> }) {
   const menus = useConfig(s => (s.cfg as any).menus) as { top?: Item[]; drawer?: Item[]; allowedDomains?: string[] } | undefined;

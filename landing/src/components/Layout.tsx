@@ -5,9 +5,9 @@ import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
-import { pageHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
-const shows = (look: SiteLook | null) => (to: string) => !pageHidden(look, to.split(/[/#]/)[1] ?? '');
+const shows = (look: SiteLook | null) => (to: string) => !pathHidden(look, to);
 
 const NAV = [
   { to: '/features', label: 'Features' },
@@ -148,7 +148,7 @@ function Header({ look }: { look: SiteLook | null }) {
 }
 
 const FOOT = [
-  { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Videos'], ['/features/hoods', 'Local groups'], ['/features/blinks', 'Stories']] },
+  { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Videos'], ['/features/hoods', 'Local groups'], ['/features/blinks', 'Stories'], ['/features/raji', 'RAJI'], ['/features/my-day', 'My Day']] },
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
   { h: 'Our other apps', links: [['/products/nxa-ride', 'NXA Ride'], ['/products/nxa-ride-partner', 'NXA Ride Partner'], ['/products', 'All our apps']] },
   { h: 'Company', links: [['/about', 'About LoopVib'], ['/help', 'Help'], ['/contact', 'Contact']] },

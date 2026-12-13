@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { SoundModeBar } from '../components/SoundControls';
 import { liveSheet } from '../theme/liveSheet';
 import { Lx } from '../lib/lexicon';
 import { spotlightOn } from './Spotlight';
@@ -75,6 +76,7 @@ export function Explore({ navigation }: any) {
       <Text style={[T.h1, { marginBottom: S.md }, sk ? { fontFamily: sk.title.fontFamily, color: sk.title.color } : null]}><Lx s={tr('nav.Explore', 'Drift')} /></Text>
       {sk ? null : <View style={{ alignItems: 'flex-end', marginTop: -S.md }}><SearchEntry navigation={navigation} from="explore" /></View>}{/* Skyline: the search bar below is the one search control */}
       <Pressable onPress={() => navigation.navigate('Search')} style={sk ? sk.bar : s.search} accessibilityRole="search"><Icon name="search" size={18} color={sk ? sk.icon : C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}><Lx s={$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")} /></Text></Pressable>
+      <SoundModeBar navigation={navigation} />
       <GlowFinds navigation={navigation} />
       {spot ? <Row icon="star" title={$t("app.screens.Spotlight.title", "Stage")} sub={$t("app.screens.Spotlight.sub", "Most-watched short videos")} onPress={() => navigation.navigate('Spotlight')} /> : null}
       {vid ? <Row icon="user" title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} onPress={() => navigation.navigate('VibeId')} /> : null}

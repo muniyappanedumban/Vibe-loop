@@ -15,7 +15,7 @@ export function AudioPost({ url, text, durationSec }: { url: string; text?: stri
   if (!on) return <View style={{ margin: 12, padding: 14, borderRadius: R.md, backgroundColor: C.violetSoft }}><Text style={{ color: C.inkSoft }}>{$t("app.components.AudioPost.audio_drops_are_switched_off", "Audio Drops are switched off.")}</Text></View>;
   return (
     <View style={{ marginHorizontal: 12, marginTop: 10 }} accessibilityLabel={$t("app.components.AudioPost.audio_drop", "Audio Drop")}>
-      <AudioPlayer url={url} title={text ? text.slice(0, 60) : 'Audio Drop'} sub={$t("app.components.AudioPost.audio_drop", "Audio Drop")} durationSec={durationSec ?? undefined} dark />
+      <AudioPlayer url={url} title={text ? text.slice(0, 60) : 'Audio post'} sub={$t("app.components.AudioPost.audio_drop", "Audio Drop")} durationSec={durationSec ?? undefined} dark />
     </View>
   );
 }

@@ -24,6 +24,7 @@ export function ProfileTools({ navigation }: any) {
     [on && reel, $t('app.screens.ProfileTools.year', 'My year'), 'spark', 'LifeReel'],
     [on && learnA && learnB, $t('app.screens.ProfileTools.learn', 'Learn'), 'book', 'LearnRouteHome'],
     [on && spark, $t('app.screens.ProfileTools.question', 'Question of the day'), 'spark', 'DailySpark'],
+    [on && f.myDay === true, $t('app.screens.MyDay.title', 'My Day'), 'calendar', 'MyDay'],
     [true, $t('app.screens.ProfileTools.code', 'My code'), 'link', 'MyCode'],
     [true, $t('app.screens.ProfileTools.extras', 'More in Glow'), 'layers', 'GlowExtras'],
   ];

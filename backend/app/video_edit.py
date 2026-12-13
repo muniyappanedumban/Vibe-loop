@@ -197,7 +197,7 @@ def render_edit(pid: str, b: RenderIn, u: M.User = Depends(current_user), db: Se
     if e.get("duetOf"): raise HTTPException(400, "A duet can't be edited on the timeline")
     if e.get("render") in ("queued", "running"): raise HTTPException(409, "The video is still being prepared. Try again in a minute")
     if not R.enabled(db, u): raise HTTPException(403, "Video editing isn't available right now")
-    if not e.get("rendered") and (e.get("trimStart") or e.get("trimEnd") or e.get("denoise") or e.get("loudness") or float(e.get("speed") or 1) != 1):   # its trim and sound must be in the file first, or it would come back
+    if not e.get("rendered") and (e.get("trimStart") or e.get("trimEnd") or e.get("denoise") or e.get("loudness") or e.get("noise") in ("less", "least") or any(e.get("eq") or []) or e.get("picture") or float(e.get("speed") or 1) != 1):   # its trim and sound must be in the file first, or it would come back
         R.enqueue(db, p, u); db.commit(); raise HTTPException(409, "The video is still being prepared. Try again in a minute")
     cuts = TR.cuts_of(doc); base = _state(p)["base"]
     if len(cuts) > TR.MAX_CUTS: raise HTTPException(400, f"At most {TR.MAX_CUTS} cuts in one video")
