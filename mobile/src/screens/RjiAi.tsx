@@ -62,6 +62,7 @@ export function RjiAi({ navigation }: any) {
       else if (r.speak?.engine === 'server' && r.speak.url) setHeardUrl(r.speak.url);
     } catch (e: any) { setErr(e?.message ?? 'Not sent. Please try again.'); } finally { setBusy(false); } };
   const rec = useVoiceRecorder(voiceTurn, m => setErr(m));
+  const raji01 = useConfig(c => (c.cfg.features as any).raji01 === true);   // RAJI 1.0 questions (OFF): one entry here, no floating button
   // A phone action from RAJI is a link the person taps; nothing opens by itself. iOS has no alarm link: RAJI offers its reminder instead.
   const openAction = (a: Reply['actions'][number]) => {
     const ask = (a as any).sound; if (ask) {   // clear sound: changed only by this tap, only what the admin and the person allow; else their own page
@@ -86,6 +87,7 @@ export function RjiAi({ navigation }: any) {
     {st?.stopped ? <Tag label={$t("app.screens.RjiAi.paused_by_vibeloop", "Paused by LoopVib")} color={C.pink} bg={C.dangerSoft} /> : null}
     {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.ownoff', 'AI features are off in your settings. Turn them on under Settings → AI to use RAJI.')}</Text></Card> : null}
     <BriefCard navigation={navigation} />
+    {raji01 ? <Card onPress={() => navigation.navigate('RajiAsk')}><Row icon="spark" title={$t('app.screens.RajiAsk.open', 'Ask RAJI anything')} sub={$t('app.screens.RajiAsk.open_sub', 'Basic questions, and how LoopVib works')} /></Card> : null}
     {chat ? <Text style={[T.small, { color: k.soft, marginBottom: 6 }]}>{typeof chat.value === 'number' ? `${chat.used} of ${chat.value} messages today` : ''}</Text> : null}
     {lines.length === 0 ? <Card><Text style={[T.body, { color: k.ink }]}>{$t('app.screens.RjiAi.hello', 'Hi, I am RAJI. I can set reminders, remember things for you, find help, and chat. Anything that sends, posts or pays waits for your OK.')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{QUICK.map(q => <Chip key={q} label={q} color={k.accent} onPress={() => send(q)} />)}</View></Card> : null}

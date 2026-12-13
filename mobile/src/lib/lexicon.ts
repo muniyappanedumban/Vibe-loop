@@ -221,7 +221,7 @@ export const lexText = (s: string) => { const t = lexWords(s); return typeof s =
 /** Owner, 12 Dec (R190 names): while Skyline is ON, simple everyday English replaces the coined names. Display only: routes,
  *  keys and analytics keep the old names, and with Skyline OFF nothing changes. Translations use `name.<PlainName>`. */
 export const SKY_NAMES: Record<string, string> = {
-  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Videos', Flick: 'Video', Drops: 'Posts', Drop: 'Post', Blinks: 'Stories', Blink: 'Story', Loops: 'Posts', Loop: 'Post', Hoods: 'Local groups', Hood: 'Local group', Squads: 'Groups', Squad: 'Group', Clips: 'Videos', Clip: 'Video',
+  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Videos', Flick: 'Video', Drops: 'Posts', Drop: 'Post', Blinks: 'Stories', Blink: 'Story', Loops: 'Posts', Loop: 'Post', Hoods: 'Local groups', Hood: 'Local group', Squads: 'Friends', Squad: 'Friends', Clips: 'Videos', Clip: 'Video',
   Vibes: 'Now', Stream: 'Latest', Glows: 'Cheers', Glints: 'Pinned', Nooks: 'Lounges', Nook: 'Lounge', Pairclips: 'Side by Side',
   Pairclip: 'Side by Side', Twists: 'Remakes', Twist: 'Remake', Flames: 'Chains', Flame: 'Chain', Mix: 'Picked for You',
   Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ads Manager', 'My Stash': 'My Shop', 'Save your Blinks as Glints': 'Pin your stories',

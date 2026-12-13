@@ -54,7 +54,7 @@ test('notes under titles: the Lexicon words go back to plain ones', async () => 
 });
 
 test('owner 13 Dec, the one word list: Story, Video, Post, Local group, Group; never LoopVib or "the loop"', () => {
-  assert.equal(skyName('Hood'), 'Local group'); assert.equal(skyName('Start a Hood'), 'Start a Local group'); assert.equal(skyName('Squads'), 'Groups'); assert.equal(skyName('Clips'), 'Videos');
+  assert.equal(skyName('Hood'), 'Local group'); assert.equal(skyName('Start a Hood'), 'Start a Local group'); assert.equal(skyName('Squads'), 'Friends'); assert.equal(skyName('Squad only'), 'Friends only'); assert.equal(skyName('Clips'), 'Videos');
   assert.equal(skyName('Welcome to LoopVib'), 'Welcome to LoopVib'); assert.equal(skyName('Join the loop'), 'Join the loop'); assert.equal(skyName('Stay in the loop'), 'Stay in the loop');
   assert.equal(skyName('Loop'), 'Post'); assert.equal(skyName('Loop Battles'), 'Loop Battles');   // Loop and Clip change as a whole label only: inside a sentence they are also feature names
 });

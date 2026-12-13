@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { looksLikeLink, fit, posterLines, storyText, leftLine, canMake } from '../src/lib/maker';
+import { looksLikeLink, fit, posterLines, storyText, leftLine, canMake, newIdem, askFrom, canPay, askLine } from '../src/lib/maker';
 import type { LinkRead, MakerStatus } from '../src/lib/maker';
 
 const R: LinkRead = { title: 'Monsoon trek in Munnar: a three day plan for first timers', about: 'Three days in the hills. What to pack. Where to stay.',
@@ -42,4 +42,16 @@ test('the screen takes no picture from the link and the tools sit behind their s
   const hub = readFileSync(new URL('../src/screens/StudioHub.tsx', import.meta.url), 'utf8');
   assert.match(hub, /useFeature\('makerFromLink'\)/); assert.match(hub, /route: fromLink && \(designOn \|\| storyOn\) \? 'MakerLink' : undefined/);
   const sw = readFileSync(new URL('../src/lib/sectionSwitches.ts', import.meta.url), 'utf8'); assert.match(sw, /MakerLink: 'makerFromLink'/);
+});
+
+test('a paid extra: the price is asked first, paid only on the second tap, and one id per item', () => {
+  assert.equal(canMake(S({ freeLeft: 0, paid: true, buyReady: true, nextPaise: 500 })), true); assert.equal(canMake(S({ freeLeft: 0, paid: true, buyReady: false, nextPaise: 0 })), false);
+  assert.deepEqual(askFrom(402, { detail: { message: 'x', paise: 500, balancePaise: 1200 } }), { paise: 500, balancePaise: 1200 });
+  assert.equal(askFrom(402, { detail: 'Not enough credits' }), null); assert.equal(askFrom(429, { detail: { paise: 500 } }), null); assert.equal(askFrom(402, { detail: { paise: 0 } }), null);
+  assert.equal(canPay({ paise: 500, balancePaise: 499 }), false); assert.match(askLine({ paise: 500, balancePaise: 499 }), /₹5\. Your credits: ₹4\.99, which is not enough/);
+  assert.equal(askLine({ paise: 500, balancePaise: 1200 }), 'This one costs ₹5. Your credits: ₹12.');
+  const a = newIdem(1, 0), b = newIdem(2, 0.5); assert.ok(a !== b && a.length >= 8 && a.length <= 60 && b.length <= 60);
+  const scr = readFileSync(new URL('../src/screens/MakerLink.tsx', import.meta.url), 'utf8');
+  assert.match(scr, /onPress=\{\(\) => make\(\)\}/); assert.match(scr, /onPress=\{\(\) => make\(ask\.paise\)\}/);          // payPaise is only ever the price that was shown
+  assert.match(scr, /status === 409\) \{ idem\.current = newIdem\(\); setAsk\(null\)/); assert.doesNotMatch(scr.split('status === 409')[1].split('else show')[0], /make\(/);   // never resent by itself
 });
