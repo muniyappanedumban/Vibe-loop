@@ -32,4 +32,4 @@ export const deadNote = (k: string): string => PLANNED_SWITCHES[k] ? `NOT CONNEC
 export const DEAD_NOTE = 'NOT CONNECTED: nothing in the server, app or web reads this switch, so changing it would do nothing.';
 
 /** The Games filter: `games`, `game_chess`, `gameRewards`, `brandGames`; not a word that only starts the same way (`gamerTag`). */
-export const isGameSwitch = (k: string): boolean => /^games?(?![a-z])|Games?(?![a-z])/.test(k);
+export const isGameSwitch = (k: string): boolean => /(?:^games?|Games?)(?![a-z])/.test(k);

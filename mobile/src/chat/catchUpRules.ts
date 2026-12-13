@@ -15,7 +15,7 @@ const ASK = /\b(can|could|will|would) (you|u)\b|\b(please|pls|plz)\b|\bdon['’]
 const WHEN = /\b(today|tonight|tomorrow|kal|aaj|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b\d{1,2}([:.]\d{2})? ?(am|pm)\b|\b\d{1,2}[-/]\d{1,2}([-/]\d{2,4})?\b/i;
 export function why(t: string, handle: string): Why | null {
   const h = handle.replace(/^@/, '').toLowerCase();
-  if (h && new RegExp(`@${h.replace(/[^a-z0-9_.]/g, '').replace(/\./g, '\\.')}(?![a-z0-9_])`, 'i').test(t)) return 'mention';
+  if (h && new RegExp(`@${h.replace(/[^a-z0-9_.]/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_])`, 'i').test(t)) return 'mention';
   return ASK.test(t) ? 'ask' : WHEN.test(t) ? 'when' : /https?:\/\//i.test(t) ? 'link' : null;
 }
 /** Chats either feature may read, beside shown() (the vault): not locked, not a request, not archived, Hush only. */
