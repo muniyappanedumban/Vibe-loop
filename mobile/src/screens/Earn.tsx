@@ -222,7 +222,7 @@ function LoopMetrics() {
   if (!m) return null;
   const pct = (x: number | null) => (x == null ? '—' : `${Math.round(x * 100)}%`);
   return (
-    <Section title={$t("app.screens.Earn.loops_supporters", "Loops & supporters")}>
+    <Section title={$t("app.screens.Earn.loops_supporters", "Posts and supporters")}>
       <StatStrip wrap items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
       <Card style={{ marginTop: 8 }}>
         <Row icon="users" title={$t("app.screens.Earn.paying_supporters", "Paying supporters")} sub={$t("app.screens.Earn.people_who_have_paid_you_at_least_once", "People who have paid you at least once")} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.verifiedRelationships}</Text>} />
