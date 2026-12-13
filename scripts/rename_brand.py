@@ -12,7 +12,7 @@ import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TREES = ("mobile", "admin", "web", "landing", "backend")
-SKIP_DIRS = ("node_modules/", "backend/alembic/", "mobile/android/", "mobile/ios/", "/dist/", "/build/", "/.expo/", "__pycache__/")
+SKIP_DIRS = ("node_modules/", "backend/alembic/", "backend/migrations/", "mobile/android/", "mobile/ios/", "/dist/", "/build/", "/.expo/", "__pycache__/")
 TEXT = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".py", ".html", ".css", ".md", ".txt", ".svg", ".xml", ".yml", ".yaml", ".webmanifest", ".astro", ".mdx"}
 SKIP_FILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml"}
 
@@ -28,6 +28,7 @@ KEEP_RE = re.compile("|".join(f"(?:{k})" for k in KEEP))
 # unless KEEP lists it. "\nVibeLoop" in a string is a line break then the name, so n and t after a backslash do not count.
 NAME = re.compile(r"(?:(?<![A-Za-z0-9_])|(?<=\\[nt]))(VibeLoop|VIBELOOP)(?![A-Za-z0-9_])")
 ANY = re.compile(r"VibeLoop|VIBELOOP")
+SPLIT = re.compile(r"vibe<[^>]{1,40}>loop", re.I)      # the name in two colours (Vibe<b>Loop</b>): reported, changed by hand
 # The new name must be as protected as the old one: nobody may take it as a handle, and no advert may pose as it. The old name stays protected too.
 ALSO = [("backend/app/v2common.py", '"support", "vibeloop", "staff"', '"support", "vibeloop", "loopvib", "staff"'),
         ("backend/app/system_voice.py", '_BRANDS = ("vibeloop", "vibel00p")', '_BRANDS = ("vibeloop", "vibel00p", "loopvib", "l00pvib")')]
@@ -58,6 +59,7 @@ def main() -> int:
         p = ROOT / f
         try: text = p.read_text(encoding="utf-8")
         except (UnicodeDecodeError, FileNotFoundError): continue
+        odd += [f"{f}: …{m.group(0)}…" for m in SPLIT.finditer(text) if f != "backend/tests/test_brand_name.py"]
         if not ANY.search(text): continue
         new, left = renamed(text)
         odd += [f"{f}: …{x}…" for x in left]

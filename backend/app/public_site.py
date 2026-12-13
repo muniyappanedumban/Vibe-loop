@@ -181,7 +181,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
 <style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>{f'<p class="muted" role="note" style="text-align:center;margin:0;padding:10px">{words}</p>' if words else ""}"""
     watch = f'<a href="{E(c["base"])}/watch">Watch</a>' if getattr(req.state, "discover", False) else ""
-    nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">vibe<b>loop</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
+    nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">loop<b>vib</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
 <a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a>{watch}{more("header")}</nav>
 <form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form></header><main>"""
     foot = f"""</main><footer><div><b>VibeLoop</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a>{"".join(f' · <a href="{E(c["base"])}/legal/{k}">{n}</a>' for k, n in (("privacy", "Privacy"), ("terms", "Terms")) if k in legal_live())}{more("footer")}</div>{f'<p class="muted">{E(look["note"])}</p>' if look.get("note") else ""}<p class="credit">{E(CREDIT)}</p></footer></body></html>"""

@@ -29,7 +29,7 @@ export function Brand(_props: { compact?: boolean }) {   // compact used to hide
     <Link to="/" className="brand">
       <img src="/loopvib-mark.svg" alt="" width={34} height={34} />
       <span>
-        <span className="brand__name">Vibe<b>Loop</b></span>
+        <span className="brand__name">Loop<b>Vib</b></span>
         <span className="visually-hidden"> home</span>
       </span>
     </Link>
