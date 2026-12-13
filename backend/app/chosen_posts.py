@@ -26,7 +26,7 @@ WHO = "Somebody you picked can't be added. Take them out and try again"      # t
 
 class ChosenIn(BaseModel): mode: str = Field(default="only", pattern="^(only|except)$"); ids: list[str] = Field(min_length=1, max_length=500)
 class NumberIn(BaseModel): phone: str = Field(min_length=8, max_length=30)
-class GroupIn(BaseModel): name: str = Field(min_length=1, max_length=40); ids: list[str] = Field(min_length=1, max_length=500)
+class GroupIn(BaseModel): name: str = Field(min_length=1, max_length=40); ids: list[str] = Field(max_length=500)      # empty: everybody in it is hidden just now (put_groups keeps them)
 class GroupsIn(BaseModel): items: list[GroupIn] = Field(max_length=20)
 
 def open_for(db: Session, u: M.User, video: bool) -> bool:
@@ -60,12 +60,33 @@ def check(db: Session, u: M.User, c: ChosenIn | None, video: bool) -> dict:
     if len(ids) > (mx := _most(db, u)): raise HTTPException(400, f"Up to {mx} people")
     return {"mode": c.mode, "ids": ids}
 
+def _gone(db: Session, ids: list[str]) -> list[str]:
+    from .leaving import gone_for
+    rows = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}; return [i for i in ids if i in rows and gone_for(None, rows[i])]
+
+def _hidden(db: Session, uid: str, ids: list[str]) -> list[str]:
+    """Those of a saved group its owner isn't shown now (leaving, blocked…)."""
+    u = db.get(M.User, uid); seen = set(picked(db, u, ids, strict=False)) if u else set(ids); return [i for i in ids if i not in seen]
+
+def _carry(db: Session, p: M.Post, was: dict, v: dict) -> dict:
+    """Left out once, and not shown to the author since because they are leaving: they stay left out, in "only" and "Only me" set aside as `left`, until an "except" takes them back
+    in and the author can see and remove them. A saved group picked whole for "except" leaves out its hidden members too."""
+    ids = list(v["ids"]); left = [*was.get("left", []), *(_gone(db, [i for i in was.get("ids", []) if i not in ids]) if was.get("mode") == "except" else [])]
+    if v["mode"] == "except":
+        g = db.get(M.KV, (GROUPS, p.author_id))
+        for x in ((g.value if g else None) or {}).get("items", []):
+            away = _hidden(db, p.author_id, x["ids"])
+            if away and len(away) < len(x["ids"]) and set(x["ids"]) - set(away) <= set(ids): left += away
+        return {"mode": "except", "ids": list(dict.fromkeys([*ids, *left]))}
+    left = [i for i in dict.fromkeys(left) if i not in ids]; return {"mode": v["mode"], "ids": ids, **({"left": left} if left else {})}
+
 def remember(db: Session, p: M.Post, v: dict | None):
-    r = db.get(M.KV, (NS, p.id))
+    r = db.get(M.KV, (NS, p.id)); was = r.value if r and isinstance(r.value, dict) else {}
     if p.audience == AUD and v:
+        v = _carry(db, p, was, v)
         if r: r.value = v
         else: db.add(M.KV(ns=NS, key=p.id, value=v))
-    elif p.audience != AUD and r and not (p.audience == "quiet" and _answered(db, p)): db.delete(r)      # "Only me" keeps the list while others' words are there, so stays_closed() still knows where they come from
+    elif p.audience != AUD and r and not (p.audience == "quiet" and (_answered(db, p) or was.get("left") or (was.get("mode") == "except" and _gone(db, was["ids"])))): db.delete(r)      # "Only me" keeps the list while others' words are there, so stays_closed() still knows where they come from
 
 def _answered(db: Session, p: M.Post) -> bool:
     return any(db.scalar(select(X.id).where(X.post_id == p.id, X.by != p.author_id).limit(1)) for X in (M.Comment, M.Echo))
@@ -101,7 +122,7 @@ def tell(db: Session, p: M.Post, by: M.User, ids: list[str] | None = None):
 
 def forget_person(db: Session, uid: str):
     """Erasure: taken off everybody's lists and groups."""
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, cast(M.KV.value, JSONB)["ids"].contains(cast(literal(f'["{uid}"]', String), JSONB)))): r.value = {**r.value, "ids": [i for i in r.value["ids"] if i != uid]}
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, or_(*(cast(M.KV.value, JSONB)[k].contains(cast(literal(f'["{uid}"]', String), JSONB)) for k in ("ids", "left"))))): r.value = {**r.value, **{k: [i for i in r.value[k] if i != uid] for k in ("ids", "left") if k in r.value}}
     for r in db.scalars(select(M.KV).where(M.KV.ns == GROUPS, cast(M.KV.value, String).contains(f'"{uid}"', autoescape=True))):
         r.value = {"items": [g for x in r.value.get("items", []) if (g := {**x, "ids": [i for i in x["ids"] if i != uid]})["ids"]]}
 
@@ -124,7 +145,6 @@ def get_list(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.put("/posts/{pid}/chosen")
 def put_list(pid: str, b: ChosenIn, u: M.User = Depends(write_limit("chosen")), db: Session = Depends(get_db)):
     """Works while the switch is off too, but then only to take people off a list ("only"), never to add."""
-    from .leaving import gone_for
     p = _mine(db, u, pid, lock=True); r = db.get(M.KV, (NS, p.id), populate_existing=True); was = r.value if r else {"mode": "only", "ids": []}
     if not open_for(db, u, p.kind == "motion" or p.media_kind == "video"):
         if b.mode != "only" or was["mode"] != "only" or not set(b.ids) <= set(was["ids"]): raise HTTPException(403, "Sharing with chosen people isn't available. You can still take people off")
@@ -132,10 +152,9 @@ def put_list(pid: str, b: ChosenIn, u: M.User = Depends(write_limit("chosen")), 
     else:
         keep = [i for i in b.ids if b.mode == was["mode"] and i in was["ids"]]; new = [i for i in b.ids if i not in keep]      # somebody on it already is never a reason to refuse taking another off
         v = check(db, u, ChosenIn(mode=b.mode, ids=new), p.kind == "motion" or p.media_kind == "video") if new else {"mode": b.mode, "ids": []}
-        away = [i for i in was["ids"] if i not in b.ids and gone_for(u, db.get(M.User, i))] if b.mode == was["mode"] == "except" else []      # left out, but not named to the author now: they stay left out should they come back
-        v["ids"] = list(dict.fromkeys([*keep, *v["ids"], *away]))
+        v["ids"] = list(dict.fromkeys([*keep, *v["ids"]]))
         if len(v["ids"]) > max(_most(db, u), len(was["ids"])): raise HTTPException(400, f"Up to {_most(db, u)} people")
-    remember(db, p, v); db.flush()
+    remember(db, p, v); db.flush(); v = db.get(M.KV, (NS, p.id)).value
     tell(db, p, u, [i for i in v["ids"] if was["mode"] != v["mode"] or i not in was["ids"]]); db.commit(); return {"mode": v["mode"], "people": _people(db, u, v["ids"])}
 
 def _any(db: Session, u: M.User) -> bool:
@@ -158,6 +177,11 @@ def groups(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def put_groups(b: GroupsIn, u: M.User = Depends(write_limit("chosen")), db: Session = Depends(get_db)):
     if not _any(db, u): raise HTTPException(404, "Not available")
     mx = _most(db, u); items = [{"name": " ".join(g.name.split()) or "Group", "ids": picked(db, u, g.ids)} for g in b.items]
+    r = db.get(M.KV, (GROUPS, u.id)); old = ((r.value if r else None) or {}).get("items", []); named = {x["name"]: x for x in old}      # whom its owner isn't shown now stays in the group
+    for n, g in enumerate(items):
+        x = named.get(g["name"]) or (old[n] if len(old) == len(items) and old[n]["name"] not in {i["name"] for i in items} else None)      # or renamed, at the same place
+        if x: g["ids"] = list(dict.fromkeys([*g["ids"], *_hidden(db, u.id, x["ids"])]))
+    items = [g for g in items if g["ids"]]
     if any(len(g["ids"]) > mx for g in items): raise HTTPException(400, f"Up to {mx} people")
     from .kvutil import kv_put
     kv_put(db, GROUPS, u.id, {"items": items}); db.commit(); return groups(u, db)
