@@ -67,3 +67,11 @@ test('glass: the chosen tab, the other side of the switch and the Home header st
   assert.match(home, /skyHome\?\.glass \? \{ backgroundColor: skyHome\.glass\.fill/);
   assert.match(home, /paddingTop: S\.sm, paddingBottom: 2 \}\} style=\{\{ marginHorizontal: -20, marginTop: -S\.sm \}\}/);
 });
+
+test('glass: the Hush header card is frosted and the strip behind the clock fades out', () => {
+  const ui = readFileSync(new URL('../src/chat/ui.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /s\.topCard[^\n]*skyT\?\.glass \? \{ backgroundColor: skyT\.glass\.fill/);
+  const veil = readFileSync(new URL('../src/components/StatusVeil.tsx', import.meta.url), 'utf8');
+  assert.match(veil, /if \(!sky\?\.glass\) return <View/); assert.match(veil, /bg \+ '00'/);
+  for (const f of ['../src/components/UI.tsx', '../src/chat/ui.tsx']) assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /<StatusVeil top=\{ins\.top\}/);
+});
