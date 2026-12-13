@@ -20,10 +20,12 @@ from . import models as M
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
+from .perms import perm
 from .ratelimit import write_limit
 from .security import current_user
 
 BASE["features"].setdefault("callSchedule", False); META["callSchedule"] = ("hush", "vibeloop10", "normal", ["calls"])
+BASE["features"].setdefault("callSimpleBar", False); META["callSimpleBar"] = ("hush", "vibeloop10", "normal", ["calls"])   # app only: a call shows Mute, Camera, Speaker, More, End; the rest sits under More
 router = APIRouter(tags=["calls"]); log = logging.getLogger("vibeloop")
 NS, MIN, DAY = "callplan_due", 60_000, 86_400_000
 MOST_AHEAD, MOST_PER_CHAT, OPEN_FOR = 90 * DAY, 5, 60 * MIN      # a card's Join works from 5 min before until an hour after
@@ -135,3 +137,44 @@ def loop(stop, every_sec: int = 20):
         try: run(db)
         except Exception: log.exception("planned calls failed"); db.rollback()
         finally: db.close()
+
+
+# ---------------- call smoothness numbers (features.callStats, OFF) ----------------
+# The app counts, on the phone, how long a 1:1 call took to connect after it was answered and how many received video frames were dropped, and sends
+# that once when the call ends. Kept: daily totals per platform and kind of call (KV "callstats", key "day:<yyyymmdd>:<platform>:<media>").
+# Not kept: who, which call, or with whom. Only a person who was in that call, within ten minutes of its end, can add to the totals.
+BASE["features"].setdefault("callStats", False); META["callStats"] = ("hush", "vibeloop10", "normal", ["calls"])
+SNS = "callstats"; JOIN_STEPS = (1000, 2000, 4000, 8000)      # buckets: under 1 s, 2 s, 4 s, 8 s, and slower
+
+class StatsIn(BaseModel):
+    joinMs: int = Field(ge=0, le=120_000); framesDecoded: int = Field(default=0, ge=0, le=10_000_000); framesDropped: int = Field(default=0, ge=0, le=10_000_000)
+    rttMs: int | None = Field(default=None, ge=0, le=10_000); media: Literal["audio", "video"]; platform: Literal["ios", "android", "web"]
+
+def _day(ms: int) -> str:
+    import time
+    return time.strftime("%Y%m%d", time.gmtime(ms / 1000 + 19_800))      # the day in India
+
+@router.post("/calls/{call_id}/stats")
+def add_stats(call_id: str, b: StatsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    from .ratelimit import limiter
+    from .realtime import feature
+    if feature(db, u, "calls") is False or feature(db, u, "callStats") is not True: raise HTTPException(404, "Not found")
+    c = db.get(M.Call, call_id); now = M.now_ms()
+    if not c or u.id not in (c.caller_id, c.callee_id) or not c.answered_at or (c.ended_at and now - c.ended_at > 10 * MIN): raise HTTPException(404, "Not found")
+    if limiter.hit(f"callstats:{u.id}:{call_id}", 1, 3600): return {"ok": True}      # once a call for each person; a repeat changes nothing
+    row = kv_lock(db, SNS, f"day:{_day(now)}:{b.platform}:{b.media}", {}); v = dict(row.value or {})
+    step = next((i for i, s in enumerate(JOIN_STEPS) if b.joinMs < s), len(JOIN_STEPS)); steps = list(v.get("join") or [0] * (len(JOIN_STEPS) + 1)); steps[step] += 1
+    v.update(n=v.get("n", 0) + 1, joinSum=v.get("joinSum", 0) + b.joinMs, join=steps, decoded=v.get("decoded", 0) + b.framesDecoded, dropped=v.get("dropped", 0) + min(b.framesDropped, b.framesDecoded + b.framesDropped),
+             rttSum=v.get("rttSum", 0) + (b.rttMs or 0), rttN=v.get("rttN", 0) + (b.rttMs is not None))
+    row.value = v; db.commit(); return {"ok": True}
+
+@router.get("/admin/calls/stats")
+def admin_stats(days: int = 7, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    """Daily totals, newest first. avgJoinMs and droppedPct are worked out from the totals; a day with no calls is not listed."""
+    days = max(1, min(90, days)); first = _day(M.now_ms() - (days - 1) * DAY); out = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == SNS, M.KV.key >= f"day:{first}", M.KV.key < "day:~").order_by(M.KV.key.desc())):
+        _, day, platform, media = r.key.split(":"); v = r.value or {}; n = v.get("n", 0); frames = v.get("decoded", 0) + v.get("dropped", 0)
+        out.append({"day": day, "platform": platform, "media": media, "calls": n, "avgJoinMs": round(v.get("joinSum", 0) / n) if n else None, "join": dict(zip(("under1s", "under2s", "under4s", "under8s", "slower"), v.get("join") or [])),
+                    "droppedPct": round(100 * v.get("dropped", 0) / frames, 2) if frames else None, "avgRttMs": round(v["rttSum"] / v["rttN"]) if v.get("rttN") else None})
+    return {"on": BASE["features"].get("callStats") is True, "days": days, "items": out}
