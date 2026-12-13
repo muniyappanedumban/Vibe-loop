@@ -126,6 +126,7 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
+import { STARTER, countOpen, mostUsed, switchWords, switchFind, type About } from './easyAdmin';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
 import { diff as settingsDiff, plainPath } from './settingsDiff';
@@ -658,6 +659,14 @@ function Login() {
 }
 
 /* ---------- pages ---------- */
+/** Easy admin: the pages this person opens most, on top of the first page. Counted on this browser; a starter list until then. */
+function MostUsed() {
+  const mine = useContext(PermCtx); const ok = PAGES.filter(([k]) => !HIDDEN_PAGES.includes(k) && k !== 'dashboard' && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mine?.perms.includes(x))));
+  const top = mostUsed(ok.map(p => p[0]), STARTER, localStorage); if (!top.length) return null;
+  return <section className="easytop" aria-label="Pages you use most"><h3>Pages you use most</h3>
+    <div className="easytop__grid">{top.map(k => <a key={k} href={'#/' + k} className="easytop__card"><Icon name={k} /><span><b>{ok.find(p => p[0] === k)![1]}</b><small>{HELP[k] ?? ''}</small></span></a>)}</div></section>;
+}
+
 function Dashboard() {
   const ov = useApi<Overview>('/admin/overview');
   const health = useApi<{ ok: boolean; db: string; version: string }>('/health');
@@ -672,6 +681,7 @@ function Dashboard() {
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
       <div className="frow"><div className="grow"><b>New to this panel?</b><small>A short tour opens the main pages one by one and says what each is for. It changes nothing.</small></div><button className="btn sm" onClick={startTour}>Take the tour</button></div>
+      <MostUsed />
       {may('config.read') ? <MainSwitches /> : null}
       <div className="kpis">
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
@@ -2950,6 +2960,7 @@ function useCfgSearch(t: string) {
   const tp = useApi<Record<string, Preset[]>>(on ? '/admin/theme/presets' : null);
   const ot = useApi<OtpRow[]>(on ? '/admin/otp' : null);
   const rg = useApi<RegRow[]>(on ? '/admin/features/registry' : null); const mine = useContext(PermCtx)?.perms ?? [];
+  const fc = useApi<{ items: About[] }>(on && mine.includes('config.read') ? '/admin/features/center' : null); const about = useMemo(() => Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i])), [fc.data]);
   const sreg = useApi<{ sections: { id: string; name: string }[]; rows: { id: string; section: string; name: string; default: unknown; rule?: { enabled?: boolean } }[] }>(on && mine.includes('config.read') ? '/admin/settings-registry' : null);
   const ads = useApi<{ id: string; name: string; advertiser: string; status: string }[]>(on && mine.some(x => x.startsWith('adreview')) ? '/admin/ad-campaigns' : null);
   const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
@@ -2968,7 +2979,7 @@ function useCfgSearch(t: string) {
     ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow / Hush per layer — moduleNames, module.social, module.chat', href: '#/navigation' }] : []],
     ['Screens', 'screens', SCREEN_KEYS.filter(k => has(k, SCREEN_DESC[k] ?? '')).slice(0, 10).map(k => ({ k, title: k, sub: `screens.${k}${SCREEN_DESC[k] ? ' · ' + SCREEN_DESC[k] : ''}`, href: '#/screens' }))],
     ['Live & reach', 'realtime', LIVE_PAGES.filter(x => has(...x)).map(([slug, title, sub]) => ({ k: slug, title, sub, href: '#/' + slug }))],
-    ['Settings', 'switchdesk', (rg.data ?? []).filter(x => has(x.key, FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? '')).slice(0, 20).map(x => { const on = featureOn(lr.data?.layers.base?.features?.[x.key], x.key, rg.data); return { k: x.key, title: FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? x.key, sub: <>{sectionOf('switchdesk')} · <code>{x.key}</code></>, tag: <Pill tone={on ? 'violet' : 'gray'}>{on ? 'ON' : 'OFF'}</Pill>, href: '#/switchdesk?q=' + encodeURIComponent(x.key) }; })],
+    ['Settings', 'switchdesk', switchFind(rg.data ?? [], t, k => switchWords(k, about[k], FEATURE_DESC[k])).slice(0, 20).map(x => ({ x, w: switchWords(x.key, about[x.key], FEATURE_DESC[x.key]) })).map(({ x, w }) => { const on = featureOn(lr.data?.layers.base?.features?.[x.key], x.key, rg.data); return { k: x.key, title: w.name, sub: <>{w.notice ? <>{w.notice} · </> : null}{sectionOf('switchdesk')} · <code>{x.key}</code></>, tag: <Pill tone={on ? 'violet' : 'gray'}>{on ? 'ON' : 'OFF'}</Pill>, href: '#/switchdesk?q=' + encodeURIComponent(x.key) }; })],
     ['People\'s settings', 'settingsregistry', (sreg.data?.rows ?? []).filter(x => has(x.name, x.id)).slice(0, 12).map(x => { const off = x.rule?.enabled === false; return { k: 'sr' + x.id, title: x.name, sub: `${sectionOf('settingsregistry')} · ${sreg.data!.sections.find(s => s.id === x.section)?.name ?? x.section}`, tag: <Pill tone={off ? 'gray' : 'violet'}>{off ? 'Hidden from people' : 'Shown to people'}</Pill>, href: '#/settingsregistry?q=' + encodeURIComponent(x.id) }; })],
     ['Ads', 'adsdesk', (ads.data ?? []).filter(c => has(c.name, c.advertiser, c.id)).slice(0, 10).map(c => ({ k: 'ad' + c.id, title: c.name, sub: `${c.advertiser} · ${sectionOf('adsdesk')}`, tag: <Pill tone={c.status === 'active' ? 'violet' : 'gray'}>{c.status}</Pill>, href: '#/adsdesk' }))],
     ['Zones', 'zones', Object.entries(zs.data ?? {}).filter(([k, z]) => has(k, z.name, z.countries.join(' '))).map(([k, z]) => ({ k, title: `${k} · ${z.name}`, sub: z.countries.join(', ') || 'no countries', href: '#/zones' }))],
@@ -3196,6 +3207,7 @@ function Console() {
   // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
   const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
+  useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off
   useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);
   useEffect(() => { wireTableCards(); }, []);   // phone: tables become cards   // admin-panel-web motions (all OFF by default)

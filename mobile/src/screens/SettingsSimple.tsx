@@ -43,11 +43,11 @@ export function SettingsSimple({ navigation, side = 'glow' }: { navigation: any;
     <Screen>
       <Header title={title} />
       <SettingsFinder navigation={navigation} side="glow" />
-      {groups.map(g => <Card key={g.key}>
+      {groups.map(g => <Card key={g.key} style={{ marginBottom: 12 }}>
         <Text style={[T.small, { marginBottom: 4 }]} accessibilityRole="header">{gName(g.key, g.label)}</Text>
         {g.rows.map(r => <Row key={r.e.id} icon={g.icon as any} title={rName(r.e.id, r.title)} onPress={() => open(r.e)} />)}
       </Card>)}
-      <Card>
+      <Card style={{ marginBottom: 12 }}>
         <Row icon="bulb" title={helpT} onPress={() => navigation.navigate('ContentHub')} />
         <Row icon="gear" title={allT} sub={allSub} onPress={all} />
       </Card>

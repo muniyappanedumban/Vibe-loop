@@ -99,3 +99,19 @@ def test_nothing_comes_back_on_by_accident(client, admin):      # needs a databa
     v, rules = now(); assert rules[A] == {"enabled": False} and rules[B] == {} and rules[D] == {"minAge": 18}
     assert bulk(category="nonessential", enabled=True)["changed"] == [] and client.put(f"{C}/{A}", headers=admin, json={"rule": {}, "reason": why}).status_code == 422
     assert back(v1, v) == 200 and now()[1][D] == {}
+
+
+def test_every_switch_has_a_plain_line_and_none_uses_old_or_machine_words():
+    """Easy admin (13 Dec): the admin shows each switch with a name and one line on what people notice."""
+    import re
+    from app import feature_center as FC, feature_registry as FR
+    lines = FC.switch_lines(); assert lines
+    bad = re.compile(r"\b(Blink|Flick|Squad|Hood|Adworks|Adforge|VibeLoop|endpoint|flag|cache|layer|lifetime)\b", re.I)
+    for k, v in lines.items():
+        assert set(v) == {"name", "line"} and 3 <= len(v["name"]) <= 40 and 10 <= len(v["line"]) <= 140, k
+        assert not bad.search(v["name"] + " " + v["line"]), k
+    keys = [e["key"] for e in FR.registry() if e["key"] in FC.ids()]
+    assert [k for k in keys if not FC.about(k)["purpose"]] == []
+    inv = FC.inventory(); k = next(k for k in inv if inv[k].get("purpose"))
+    assert FC.about(k)["purpose"] == inv[k]["purpose"]                      # Part A's list wins where it has the switch
+    assert FC.about("entSso")["purpose"].startswith("Not built yet")
