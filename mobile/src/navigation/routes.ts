@@ -243,6 +243,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ReachWindows', folder: '246d-reach-windows' },
   { name: 'ProfileTools', folder: '15t-profile-tools' },
   { name: 'SoundSettings', folder: '64s-sound-settings' },
+  { name: 'InviteLink', folder: '64t-invite-link' },
   { name: 'AudienceGrowth', folder: '246e-audience-growth' },
   { name: 'GameDots', folder: '207g-dots-boxes' },
   { name: 'GameSnakes', folder: '207h-snakes-ladders' },

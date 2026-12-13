@@ -1,4 +1,5 @@
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
+import { AdultMark } from '../components/AdultMark';
 import { liveSheet } from '../theme/liveSheet';
 import { PhotoTags, Reposts } from '../components/PostR72';
 import { PostSelfie } from '../components/PostSelfie';
@@ -283,6 +284,7 @@ export function EditPost({ navigation, route }: any) {
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionTracksCard postId={p.id} /> : null}
           {p.mediaKind === 'video' && p.mediaUrl ? <CoverPicker postId={p.id} mediaUrl={p.mediaUrl} /> : null}
           {p.mediaKind === 'video' && timelineOn ? <Card style={{ marginBottom: 12 }}><Row icon="scissors" title={$t("app.screens.PostMedia.timeline", "Timeline")} sub={$t("app.screens.PostMedia.timeline_sub", "Cut parts, find pauses, add captions")} onPress={() => navigation.navigate('VideoTimeline', { id: p.id, mode: 'glow' })} /></Card> : null}
+          <AdultMark postId={p.id} fail={e => show(e.message, 'err')} />
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
           {(p.mediaKind === 'video' || p.kind === 'motion') && catalogOn(itemId(51, 2, 1), 'glow') ? <CoverCard postId={p.id} /> : null}

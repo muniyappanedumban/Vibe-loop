@@ -12,7 +12,7 @@ export function SoundSettings() {
   return <Screen><Header title={$t('app.screens.SoundSettings.title', 'Sound and picture')} sub={$t('app.screens.SoundSettings.sub', 'Kept on this phone')} />
     {!any && !c?.rji ? <Text style={T.small}>{$t('app.screens.SoundSettings.off', 'These settings are not available right now.')}</Text> : null}
     {c && any ? <Card><SoundControls c={c} p={p} place="all" /></Card> : null}
-    {c?.rji ? <Card style={{ marginTop: S.md }}><ToggleRow label={$t('app.screens.SoundSettings.rji', 'RJI may change my sound')} value={p.rji} onChange={v => setSound({ ...p, rji: v })} />
-      <Text style={T.small}>{$t('app.screens.SoundSettings.rji_note', 'RJI always asks first. You tap yes or no.')}</Text></Card> : null}
+    {c?.rji ? <Card style={{ marginTop: S.md }}><ToggleRow label={$t('app.screens.SoundSettings.rji', 'RAJI may change my sound')} value={p.rji} onChange={v => setSound({ ...p, rji: v })} />
+      <Text style={T.small}>{$t('app.screens.SoundSettings.rji_note', 'RAJI always asks first. You tap yes or no.')}</Text></Card> : null}
   </Screen>;
 }

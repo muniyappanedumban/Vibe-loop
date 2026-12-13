@@ -48,6 +48,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'hn-quiet', t: 'Quiet hours', d: 'Hush notifications · silence alerts at night', route: 'HushNotifications', reveal: ['HushNotifications', 'quiet-hours'], words: 'dnd do not disturb night sleep silent' },
   { id: 'hc-who', t: 'Who can call me', d: 'Hush calls · everyone, friends or nobody', route: 'HushCalls', reveal: ['HushCalls', 'who-can-call'], words: 'callers ring calls stop' },
   { id: 'hcalls', t: 'Hush calls', d: 'Who can ring you, data saver', route: 'HushCalls' },
+  { id: 'invite', t: 'Invite friends', d: 'Your own invite link and code', route: 'InviteLink', words: 'invite friends refer code link share' },
   { id: 'sound', t: 'Sound and picture', d: 'Clear voice, travel mode, volume, picture', route: 'SoundSettings', words: 'noise background headphones volume loud bass equaliser clear video quality awaaz shor' },
   { id: 'hsec', t: 'Hush security', d: 'Encryption key, chat lock, sessions', route: 'HushSecurity', words: 'lock fingerprint e2ee' },
   { id: 'seccenter', t: 'Security centre', d: 'Security check-up and alerts', route: 'SecurityCenter', words: 'hacked safe checkup' },
