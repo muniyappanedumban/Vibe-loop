@@ -47,7 +47,7 @@ export default function MeSimple({ navigation }: any) {
           <CRow icon="bell" title={$t(K + 'notifications', 'Notifications')} onPress={go('HushNotifications')} />
           <CRow icon="chats" title={$t(K + 'chats', 'Chats')} sub={$t(K + 'chats_sub', 'Text size, background, backup')} onPress={go('HushChats')} />
           <CRow icon="folder" title={$t(K + 'storage', 'Storage and data')} onPress={go('HushStorage')} />
-          <CRow icon="gear" title={$t(K + 'all_settings', 'All settings')} onPress={go('HushSettings')} />
+          <CRow icon="gear" title={$t(K + 'settings', 'Settings')} onPress={go('HushSettings')} />
         </> : <CRow icon="lock" title={$t(K + 'security', 'Security')} onPress={go('ChatSecurity')} />}
         {help ? <CRow icon="user" title={$t(K + 'help', 'Help')} onPress={go('ContentHub', { module: 'hush' })} /> : null}
       </CCard>
