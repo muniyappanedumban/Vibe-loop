@@ -17,7 +17,7 @@ Status today (26 Nov 2026): staging only. Production (vlq #4) is parked until th
 | 6 | Google Cloud project (Maps SDK + Places) | Location picker, Orbit Map | Maps features |
 | 7 | Firebase project (`google-services.json` for prod package) | Android push (FCM) | Push notifications |
 | 8 | Expo account (optional access token) | Push via Expo | Push at scale |
-| 9 | Google Play Console (package `app.vibeloop.mobile`) | Store release | Public Android app |
+| 9 | Google Play Console (package `app.loopvib.mobile`) | Store release | Public Android app |
 | 10 | Apple Developer + App Store Connect API key | iOS release | TestFlight / App Store (vlq #42) |
 | 11 | Content-safety scanner (optional, e.g. image hash/NSFW API) | Auto-scan uploads | Scan Queue automation |
 | 12 | Error tracking (Sentry-compatible DSN) | Crash + error reports | vlq #93 |

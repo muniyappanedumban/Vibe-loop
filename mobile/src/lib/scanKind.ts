@@ -4,8 +4,8 @@
 import { parseIncoming } from './incoming';
 
 export type Scan = { kind: 'join'; token: string } | { kind: 'link'; url: string } | { kind: 'pair'; id: string; n: string } | null;
-const PAIR = /^vibeloop:\/\/pair\/([A-Za-z0-9_-]{3,40})\.([A-Za-z0-9_-]{8,40})$/;   // owner 12 Dec (e): a computer asking to sign in (qrPair)
-const JOIN = /(?:vibeloop:\/\/qr\/|\/qr\/)([A-Za-z0-9_-]{10,64})$/;
+const PAIR = /^(?:loopvib|vibeloop):\/\/pair\/([A-Za-z0-9_-]{3,40})\.([A-Za-z0-9_-]{8,40})$/;   // owner 12 Dec (e): a computer asking to sign in (qrPair)
+const JOIN = /(?:(?:loopvib|vibeloop):\/\/qr\/|\/qr\/)([A-Za-z0-9_-]{10,64})$/;
 const BARE = /^[A-Za-z0-9_-]{10,64}$/;
 
 export function scanKind(data: string, postQr: boolean, qrPair = false): Scan {

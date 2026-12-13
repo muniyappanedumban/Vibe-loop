@@ -5,7 +5,7 @@ import ipaddress, re
 from urllib.parse import urlsplit
 from sqlalchemy.orm import Session
 
-IN_APP = re.compile(r"^vibeloop://open/([A-Za-z][A-Za-z0-9]{0,40})(\?[\w\-.%=&]*)?$")
+IN_APP = re.compile(r"^(?:loopvib|vibeloop)://open/([A-Za-z][A-Za-z0-9]{0,40})(\?[\w\-.%=&]*)?$")
 # With OPEN, every name of SENSITIVE in mobile/src/lib/quietRules.ts (tests/test_safe_links.py compares them), so a new one has to be decided here.
 NEVER = frozenset({"Call", "GroupCall", "CallLinkOpen", "LiveCamera", "DualCamera", "SnapView", "SignIn", "Onboarding", "AccountRecovery", "GuardianConsent",
                    "TwoFactor", "Devices", "DeviceCode", "DeviceApprovals", "DeleteAccount", "DeactivateAccount", "ChangeEmail", "ChangePassword", "ChangeHandle", "AddPhone", "AppPin", "Passkeys", "PhoneAccounts",

@@ -49,7 +49,7 @@ CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen")  # wha
 INAPP_FORMATS = ("toast_top", "toast_bottom", "banner", "card", "popup", "fullscreen")
 STATES = ("draft", "in_review", "changes_requested", "approved", "scheduled", "live", "paused", "on_hold", "completed", "rejected", "stopped", "archived")
 EVENT_CAP = 20  # client events of one type, per promotion, per person, per day (= the highest per-person daily cap)
-DEEP = r"^vibeloop://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?$"  # in-app links; same rule as the app
+DEEP = r"^(?:loopvib|vibeloop)://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?$"  # in-app links; same rule as the app
 
 
 class Promotion(Base):

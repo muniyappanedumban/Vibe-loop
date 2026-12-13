@@ -34,7 +34,7 @@ test('the native plugin adds ML Kit once, registers vlBlur once, and the app ask
   const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url);
   const { addDep, register, MLKIT } = req('../plugins/withCallBlur.js')._test;
   const g = addDep('android {}\ndependencies {\n  implementation "x"\n}'); assert.ok(g.includes(MLKIT)); assert.equal(addDep(g), g);
-  const m = register('package app.vibeloop.mobile\nclass MainApplication { override fun onCreate() { super.onCreate() } }');
+  const m = register('package app.loopvib.mobile\nclass MainApplication { override fun onCreate() { super.onCreate() } }');
   assert.match(m, /ProcessorProvider\.addProcessor\("vlBlur", VlBlurFactory\(\)\)/); assert.equal(register(m), m);
   const kt = readFileSync(new URL('../plugins/callBlur/VlBlurProcessor.kt', import.meta.url), 'utf8'), objc = readFileSync(new URL('../plugins/callBlur/VlBlurProcessor.m', import.meta.url), 'utf8');
   assert.match(kt, /class VlBlurFactory : VideoFrameProcessorFactoryInterface/); assert.match(objc, /forName:@"vlBlur"/);

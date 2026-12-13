@@ -13,7 +13,7 @@ export function listingsPath(category: string, q: string, price: '' | LrListing[
   return `/learn-route/listings?${p.toString()}`;
 }
 
-const NO_SCHEMES = new Set(['javascript', 'data', 'file', 'intent', 'content', 'vbscript', 'about', 'blob', 'vibeloop', 'http']);
+const NO_SCHEMES = new Set(['javascript', 'data', 'file', 'intent', 'content', 'vbscript', 'about', 'blob', 'vibeloop', 'loopvib', 'http']);
 /** An app link the phone may open: an app's own scheme, never a script, a file or one of our own screens. */
 export const safeApp = (u: string) => /^[a-z][a-z0-9+.-]{1,30}:\/\//i.test(u) && !NO_SCHEMES.has(u.split(':', 1)[0].toLowerCase());
 

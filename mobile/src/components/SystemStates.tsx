@@ -32,7 +32,7 @@ export function SlowNetworkPill() {
   );
 }
 
-const STORE: Record<string, string> = { android: 'https://play.google.com/store/apps/details?id=app.vibeloop.mobile', ios: 'https://apps.apple.com/' };  // fallback for older servers
+const STORE: Record<string, string> = { android: 'https://play.google.com/store/apps/details?id=app.loopvib.mobile', ios: 'https://apps.apple.com/' };  // fallback for older servers
 type Upd = { updateAvailable: boolean; required: boolean; latest: string; url?: string; message?: string };
 /** The store page of this phone: what Admin → Our Apps says, else the one built in. */
 export async function openStore() {

@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.vibeloop.mobile",
+      "bundleIdentifier": "app.loopvib.mobile",
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
         "UIViewControllerBasedStatusBarAppearance": false,
@@ -24,7 +24,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.vibeloop.mobile",
+      "package": "app.loopvib.mobile",
       "versionCode": 1
     },
     "web": {
@@ -173,7 +173,7 @@
         ]
       ]
     ],
-    "scheme": "vibeloop",
+    "scheme": ["loopvib", "vibeloop"],
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",

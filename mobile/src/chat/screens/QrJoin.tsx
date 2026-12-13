@@ -13,7 +13,7 @@ import { scanKind } from '../../lib/scanKind';
 import { openIncoming } from '../../lib/links';
 import { useSwitch } from '../../lib/config';
 
-const tokenOf = (s: string) => { const m = s.trim().match(/(?:vibeloop:\/\/qr\/|\/qr\/)?([A-Za-z0-9_-]{10,64})$/); return m ? m[1] : null; };
+const tokenOf = (s: string) => { const m = s.trim().match(/(?:(?:loopvib|vibeloop):\/\/qr\/|\/qr\/)?([A-Za-z0-9_-]{10,64})$/); return m ? m[1] : null; };
 type Preview = { kind: 'join' | 'request'; target: { kind: 'town' | 'group'; id: string; name: string; rules?: boolean; members?: number; purpose?: string }; alreadyMember: boolean; expiresAt: number };
 
 export function QrJoin({ navigation, route }: any) {
