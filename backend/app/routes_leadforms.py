@@ -207,7 +207,9 @@ def public_form(code: str, authorization: str = Header(default=""), db: Session 
     u = _viewer(db, authorization); _on(db, u); x, f = _by_code(db, code)
     db.execute(update(LeadPlacement).where(LeadPlacement.id == x.id).values(views=LeadPlacement.views + 1)); db.commit()
     from . import lead_billing as LB
-    return {**form_json(f, owner=db.get(M.User, f.owner_id)), "placement": x.kind, "applyFeePaise": LB.apply_fee(db, f) or None}   # the fee is shown before anyone answers
+    fee = LB.apply_fee(db, f) or None
+    return {**form_json(f, owner=db.get(M.User, f.owner_id)), "placement": x.kind, "applyFeePaise": fee,   # the fee is shown before anyone answers
+            **({"myFee": LB.my_fee(db, u.id, f.id)} if fee and u else {})}   # the fee is shown before anyone answers
 
 class AnswerIn(BaseModel):
     values: dict[str, str] = Field(default_factory=dict); consent: bool = False; marketingOptIn: bool = False

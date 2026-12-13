@@ -43,9 +43,11 @@ def test_default_is_free(client, admin, riya):
 def test_pay_then_answer_once_and_idempotent(client, admin, riya, fee_on):
     f, code = setup(client, admin, riya); fee_on()
     assert answer(client, code["web"], 1).status_code == 402                       # not paid yet: nothing stored
+    assert client.get(f"/f/{code['web']}", headers=person("resp_b1")).json()["myFee"] == {"paid": False, "refund": None}
     h = {**person("resp_b1"), "Idempotency-Key": "applyfee-test-0001"}
     a = client.post(f"/f/{code['web']}/fee", headers=h, json={}).json()
     assert client.post(f"/f/{code['web']}/fee", headers=h, json={}).json()["orderId"] == a["orderId"]   # same key: the same order, never a second
+    assert client.post(f"/f/{code['web']}/fee", headers=person("resp_b1"), json={}).json()["orderId"] == a["orderId"]   # no key (the app): still the open one
     oid = _pay(client, code["web"], 1)
     assert client.post(f"/f/{code['web']}/fee", headers=person("resp_b1"), json={}).status_code == 409   # already paid
     assert answer(client, code["web"], 1).status_code == 200
@@ -58,6 +60,8 @@ def test_turned_down_gets_the_fee_back_once(client, admin, riya, fee_on):
     assert client.patch(f"/lead-forms/{f['id']}/responses/{rid}", headers=riya, json={"status": "no_interest"}).status_code == 200
     client.patch(f"/lead-forms/{f['id']}/responses/{rid}", headers=riya, json={"status": "invalid"})
     assert [a for a, _ in _refunds(oid)] == [4900]                                  # once, whatever happens next
+    mine = client.get(f"/f/{code['web']}", headers=person("resp_b3")).json()["myFee"]
+    assert mine["paid"] is True and mine["refund"] == {"status": "requested", "amount": 4900}
 
 
 def test_closing_returns_fees_not_taken_up(client, admin, riya, fee_on):
