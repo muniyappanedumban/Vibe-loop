@@ -1,3 +1,4 @@
+import { Lx } from '../lib/lexicon';
 // LoopVib signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
 //  • Streamdial — the user tunes their own For You (Friends to Discover, Calm to Hype).
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
@@ -47,7 +48,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
-        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.Signature.streamdial", "Streamdial")}</Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>· you own your algorithm</Text>
+        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.components.Signature.streamdial", "Streamdial")} /></Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>{$t("app.components.Signature.choose_what_you_see", "· choose what you see")}</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
         {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}

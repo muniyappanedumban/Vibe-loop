@@ -29,3 +29,8 @@ test('the screen asks the server, shows the credit, and never asks for the phone
   assert.ok(s.includes('/travel/map') && s.includes('credit') && s.includes("useTravelOn('travelMap'"));
   assert.ok(!/expo-location|getCurrentPosition|maplibre/i.test(s));
 });
+test('a place from the map goes to a chat as a place card, only when the server says it may', () => {
+  const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8'), c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
+  assert.ok(m.includes("info.sendPlace ?") && m.includes("navigate('ShareToChat', { type: 'place'"));
+  assert.ok(c.includes('tok.place(place.lat, place.lng'));
+});
