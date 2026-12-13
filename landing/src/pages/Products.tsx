@@ -31,7 +31,7 @@ export function ProductsIndex() {
           <div className="stack">
             <span className="eyebrow">Social</span>
             <H2 id="social">LoopVib</H2>
-            <p className="lead">Our social app: Glow for sharing with everyone, Hush for talking with the few who matter, plus Loops, Blinks and Hoods.</p>
+            <p className="lead">Our social app: Glow for sharing with everyone, Hush for talking with the few who matter, plus short videos, stories and local groups.</p>
             <div className="btn-row"><Link to="/" className="btn btn--prism">Discover LoopVib</Link><Link to="/features" className="btn">All features</Link></div>
           </div>
           <ProductGraphic kind="people" label="You, sharing with everyone on Glow and with close friends on Hush" />

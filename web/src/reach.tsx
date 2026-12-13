@@ -14,7 +14,7 @@ import { useKept } from './kept';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
-    ['/campaigns/new', 'Ad campaign', 'Sponsored post or profile on Glow feed, Explore, Flicks or Blinks. Quick or advanced setup.'],
+    ['/campaigns/new', 'Ad campaign', 'Sponsored post or profile on Glow feed, Explore, short videos or stories. Quick or advanced setup.'],
     ['/compose', 'Post to Glow', 'An ordinary (organic) post from your business — no payment.'],
     ['/installs', 'App install campaign', 'Send people to your app store page; installs are reported only when verified.'],
     ...(forms ? [['/forms', 'Lead form', 'A consented enquiry form you can place in posts, groups, a web link or a QR code.'] as [string, string, string]] : []),
@@ -86,7 +86,7 @@ function FormGroup({ id, join, changed }: { id: string; join: Join | null; chang
     setDone([`${r.queued} invited`, ...Object.entries(r.skipped).filter(([, k]) => k).map(([w, k]) => `${k} ${SKIPPED[w] ?? w}`)].join(' · ')); n.reload(); });
   return (
     <div data-mscreen="FormGroup" className="card"><h2>Group</h2>
-      <Gate q={t}>{ts => <Field label="People who answer can join" hint={ts.length ? 'Each person chooses. Nobody is added without agreeing.' : 'You don’t run a group or Hood yet.'}><select value={val(join)} disabled={a.busy} onChange={e => set(e.target.value)}><option value="">No group</option>
+      <Gate q={t}>{ts => <Field label="People who answer can join" hint={ts.length ? 'Each person chooses. Nobody is added without agreeing.' : 'You don’t run a group yet.'}><select value={val(join)} disabled={a.busy} onChange={e => set(e.target.value)}><option value="">No group</option>
         {join && !ts.some(x => val(x) === val(join)) ? <option value={val(join)}>A group you no longer run</option> : null}{ts.map(x => <option key={val(x)} value={val(x)}>{x.title}</option>)}</select></Field>}</Gate>
       {join || n.data?.pending ? <div className="row">{join ? <button className="btn" disabled={a.busy} onClick={async () => { if (await ask('Invite everybody who answered this form and agreed to be contacted?', 'Invite')) invite(); }}>Invite people who answered</button> : null}
         {n.data?.pending ? <button className="btn btn--link" disabled={a.busy} onClick={() => a.run(async () => { await api(`/lead-forms/${id}/invites`, { method: 'DELETE' }); setDone(null); n.reload(); })}>Take back open invitations</button> : null}
