@@ -16,7 +16,11 @@ const KIND: Record<string, string> = { play_store: 'Google Play', app_store: 'Ap
 const when = (t?: number) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const blank = (): App => ({ name: '', tagline: '', iconUrl: '', enabled: false, order: 10, android: { url: '', enabled: true }, ios: { url: '', enabled: true }, web: { url: '', enabled: false }, where: { scope: 'global', states: [], cities: [] } });
 
-const img = (u?: string) => (u ? (u.startsWith('/media/') ? API_URL + u : /^https:\/\//.test(u) ? u : '') : '');   // CodeQL xss-through-dom: only our /media/ or https
+const img = (u?: string): string => {   // CodeQL xss-through-dom: our /media/ behind the API address, or a parsed https link rebuilt behind a fixed "https://"
+  if (!u) return '';
+  if (u.startsWith('/media/')) return API_URL + '/media/' + encodeURI(u.slice(7));
+  try { const x = new URL(u); return x.protocol === 'https:' ? 'https://' + x.host + x.pathname + x.search : ''; } catch { return ''; }
+};   // CodeQL xss-through-dom: only our /media/ or https
 function LogoField({ label, value, onChange }: { label: string; value?: string; onChange: (u: string) => void }) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const pick = async (f?: File | null) => { if (!f) return; setBusy(true); setErr(null);

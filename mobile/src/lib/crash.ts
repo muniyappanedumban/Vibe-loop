@@ -2,6 +2,8 @@
 // signed-in server (scrubbed there; no auth needed, rate-limited per IP). Chains React Native's default handler so the
 // red box / native crash behaviour is unchanged. Imported once from index.ts, before the app loads.
 import { AppState, Platform } from 'react-native';
+import nacl from 'tweetnacl';
+import './installRandom';
 import { useSession, APP_VERSION } from './api';
 
 // EM-25-028 crash-free sessions: a session is one app start, or a return after 30 min in the background. It is reported
@@ -9,7 +11,10 @@ import { useSession, APP_VERSION } from './api';
 let sessionId = '';
 let lastActive = 0;
 const SESSION_GAP_MS = 30 * 60_000;
-function newId() { return 's' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+function newId() {   // secure random through tweetnacl: a phone's engine has no globalThis.crypto
+  const b = nacl.randomBytes(8);
+  return 's' + Array.from(b, x => x.toString(36).padStart(2, '0')).join('').slice(0, 10) + Date.now().toString(36);
+}
 export function startSession() {
   const { apiUrl } = useSession.getState(); if (!apiUrl) return;
   sessionId = newId(); lastActive = Date.now();

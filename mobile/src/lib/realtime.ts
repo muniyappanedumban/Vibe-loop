@@ -40,8 +40,11 @@ export function connectRealtime() {
     if (ev.type === 'hello') { clearTimeout(helloTimer); const full = needFullResync(askedSince, ev); reloaded = ownResync(askedSince, ev); emit('reconnected', { full }); }
     if (ev.type === 'resync' && reloaded) { reloaded = false; return; }   // the one that comes with hello: read anew already
     if ([ev.convId, ev.userId].some(k => k === '__proto__' || k === 'constructor' || k === 'prototype')) return;   // CodeQL remote property injection
-    if (ev.type === 'typing') useRealtime.setState(s => ({ typing: { ...s.typing, [ev.convId]: { ...(s.typing[ev.convId] ?? {}), [ev.userId]: ev.on ? Date.now() : 0 } } }));
-    if (ev.type === 'presence') useRealtime.setState(s => ({ presence: { ...s.presence, [ev.userId]: { online: !!ev.online, lastSeen: ev.lastSeen ?? null } } }));
+    // CodeQL remote property injection: remote ids never become a computed property write; the maps are rebuilt from entries
+    const cid = String(ev.convId ?? ''), uid = String(ev.userId ?? '');
+    if (ev.type === 'typing') useRealtime.setState(s => ({ typing: Object.fromEntries([...Object.entries(s.typing).filter(([k]) => k !== cid),
+      [cid, Object.fromEntries([...Object.entries(new Map(Object.entries(s.typing)).get(cid) ?? {}).filter(([k]) => k !== uid), [uid, ev.on ? Date.now() : 0]])]]) }));
+    if (ev.type === 'presence') useRealtime.setState(s => ({ presence: Object.fromEntries([...Object.entries(s.presence).filter(([k]) => k !== uid), [uid, { online: !!ev.online, lastSeen: ev.lastSeen ?? null }]]) }));
     handlers.get(ev.type)?.forEach(fn => { try { fn(ev); } catch {} }); handlers.get('*')?.forEach(fn => { try { fn(ev); } catch {} });
   };
   ws.onclose = (e: any) => {

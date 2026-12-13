@@ -11,6 +11,18 @@ on:
       confirm:
         description: 'Type DEPLOY to deploy develop to staging'
         required: true
+      preset:
+        description: 'Switch preset after the deploy (staging only): none, or all_on = every built feature ON; money, cash, payouts and legal holds stay OFF'
+        required: false
+        default: none
+        type: choice
+        options: [none, all_on]
+      owner_login:
+        description: 'Create or reset the owner staff account on staging from the STAGING_OWNER_HANDLE / STAGING_OWNER_PASSWORD secrets (yes/no)'
+        required: false
+        default: 'no'
+        type: choice
+        options: ['no', 'yes']
 
 # Least privilege: the token can only read the repo. Checkout, cache and upload-artifact need nothing more;
 # deploys use the SSH key secret, not the GitHub token.
@@ -56,6 +68,26 @@ jobs:
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps api python -m app.post_upgrade   # idempotent: convs.last_at left over, Game Rewards and adsOutcomeBilling OFF
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d
             docker image prune -f'
+      - name: Switch preset (all_on)
+        if: ${{ inputs.preset == 'all_on' }}
+        run: |
+          ssh -i ~/.ssh/deploy ubuntu@${{ secrets.STAGING_HOST }} 'set -e
+            cd ~/vibeloop
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps \
+              -v "$PWD/backend/scripts:/app/scripts:ro" -v "$PWD/admin/src/deadSwitches.ts:/admin/src/deadSwitches.ts:ro" \
+              api python scripts/staging_preset.py --apply'   # refuses unless ENV is dev/staging; prints switch names only, never a secret
+      - name: Owner login (staging)
+        if: ${{ inputs.owner_login == 'yes' }}
+        env:
+          OWNER_HANDLE: ${{ secrets.STAGING_OWNER_HANDLE }}
+          OWNER_PASSWORD: ${{ secrets.STAGING_OWNER_PASSWORD }}
+        run: |
+          if [ -z "$OWNER_HANDLE" ] || [ -z "$OWNER_PASSWORD" ]; then echo "Set the STAGING_OWNER_HANDLE and STAGING_OWNER_PASSWORD secrets first"; exit 1; fi
+          # the password goes over SSH on stdin, never as an argument (not in any process list or log)
+          printf '%s\n%s\n' "$OWNER_HANDLE" "$OWNER_PASSWORD" | ssh -i ~/.ssh/deploy ubuntu@${{ secrets.STAGING_HOST }} 'set -e
+            cd ~/vibeloop; IFS= read -r H; IFS= read -r P
+            STAGING_OWNER_HANDLE="$H" STAGING_OWNER_PASSWORD="$P" docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps \
+              -e STAGING_OWNER_HANDLE -e STAGING_OWNER_PASSWORD -v "$PWD/backend/scripts:/app/scripts:ro" api python scripts/staging_owner.py'
       - name: Health check
         run: |
           for _ in $(seq 1 30); do
