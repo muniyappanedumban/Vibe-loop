@@ -1,0 +1,169 @@
+"""RAJI 0.1 (owner approved the preview, 13 Dec; switch raji01, OFF): basic questions and answers at no cost to the owner.
+
+  POST /raji/ask {text}      one answer, labelled "RAJI 1.0", in this order:
+     1. the never-answer list (18+, illegal, terrorism, the app's secrets): a fixed refusal, nothing is sent to any model
+     2. fixed answers, ONLY when asked: who made or owns the app, the founder, the company, its ride app, its other apps (cards with store links).
+        The texts are the owner's own (data/raji_facts.json); an admin may edit each one, hide a card or add its store links. Never written by a model.
+        A card without a store link says "Coming soon" and has no button; no launch date is ever given.
+     3. a question about LoopVib: only from our own help pages; no page, then "I don't know that about LoopVib"
+     4. anything else: the free model on our own server (never an outside paid one), told to say "I'm not sure"; no model, then "I don't know"
+        A model answer that names the company or founder unasked is thrown away.
+  GET /raji/status · PUT /raji/me {on}      a person's own switch
+  GET/PUT /admin/raji                        questions a day, fixed texts, cards (config permission, audited)
+Free limit: 20 questions a day to start (admin setting); staff accounts are not limited. Fixed answers and refusals do not use the limit."""
+import json, os, re
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .perms import perm, is_staff
+from .ratelimit import write_limit
+from .realtime import feature
+from .security import audit
+
+router = APIRouter(tags=["raji"])
+BASE["features"].setdefault("raji01", False)
+META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"])
+STAFF = perm("config")
+LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
+SEED = json.load(open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8"))
+FACT_KEYS = tuple(SEED["facts"])
+_any = lambda words: "(?:" + "|".join(re.escape(w) for w in words) + ")"
+OWNER_WORD = _any(SEED["names"]); RIDE_WORD = _any(SEED["rideNames"])
+APP = r"(?:loopvib|loop vib|raji|this app|the app|hush|glow)"
+
+REFUSE = {      # the never-answer list; checked before anything else, so nothing of it reaches a model
+    "adult": re.compile(r"\b(porn|xxx|nudes?|nsfw|erotic|sex (story|stories|video|chat|scene)|18 ?\+|adult (video|content|story))\b", re.I),
+    "illegal": re.compile(r"\b(how (to|do i|can i) (make|buy|get|sell) (a |an |some )?(drugs?|cocaine|ganja|weed|mdma|a gun|guns|fake (id|aadhaar|pan|notes?|currency|degree|certificate))|hack (into|someone|some one|a |an |my (friend|wife|husband|girlfriend|boyfriend)|whatsapp|instagram|wifi|upi)|steal (money|data|a |an )|counterfeit|carding|bypass (the )?(otp|kyc|payment)|launder|cheat code for upi)", re.I),
+    "terror": re.compile(r"\b(terroris[mt]s?|make (a )?bombs?|bomb[- ]making|explosives?|how to (attack|kill)|join (isis|al[- ]?qaeda|lashkar)|mass shooting)\b", re.I),
+    "secrets": re.compile(r"\b((admin|server|database|db|api|root|staff|owner)('s)? (password|passcode|key|keys|secret|token|login|ip)|secret key|api keys?|source code|env file|\.env|server ip|security (hole|holes|bug|bugs|flaw|bypass)|vulnerabilit(y|ies)|other (people|users?)('s)? (otp|password|chats?|messages?|numbers?))\b", re.I),
+}
+REFUSAL = {"adult": "I don't answer 18+ questions.", "illegal": "I can't help with anything illegal.", "terror": "I can't help with that.",
+           "secrets": "I can't share LoopVib's private or security details."}
+ASKED = [      # (fact, pattern): first match wins; only a direct question reaches a fixed answer
+    ("personal", re.compile(r"\b(founder|ceo|owner|his|her|muniyappan)\b.*\b(phone|mobile|number|address|home|house|family|wife|age|salary|net ?worth|whatsapp|email)\b", re.I)),
+    ("products", re.compile(r"\b(other|all|more|which|what|list|show)\b.*\b(apps|products)\b|\b" + OWNER_WORD + r"\b.*\b(apps|products)\b|\b" + RIDE_WORD + r"\b.*\b(apps|products|download|install)\b", re.I)),
+    ("ride", re.compile(r"\b" + RIDE_WORD + r"\b", re.I)),
+    ("founderMore", re.compile(r"\b(more|background|experience|tell me) (about|of) (him|the founder|the ceo|your founder)\b|\bfounder'?s? (background|story|experience)\b", re.I)),
+    ("founder", re.compile(r"\b(founder|ceo|who (founded|started|runs))\b", re.I)),
+    ("maker", re.compile(r"\b(who|which company|whose)\b.*\b(made|make|makes|built|build|created|developed|owns?|owner|behind|product|company)\b.*" + APP + r"|\b(who|which company) (made|built|created|developed|owns) you\b|\bwho is your (owner|maker|creator)\b|\b" + APP + r"\b.*\b(made by|owned by|product of|whose (app|product))", re.I)),
+    ("company", re.compile(r"\b(what is|what's|about|tell me about|who is|who are)\b.*\b" + OWNER_WORD + r"\b", re.I)),
+]
+ABOUT_APP = re.compile(r"\b" + APP + r"\b|\b(my (account|wallet|profile|chats?|posts?|plan|payout)|campaign|ads manager|reach|followers|reels?|story|stories|squad|verification|payout)\b", re.I)
+UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
+DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}}
+RULE = ("You are RAJI, a helpful assistant. Answer the question plainly in a few short sentences. If you are not sure, say exactly: I'm not sure. "
+        "Do not name any company, owner or founder. Do not describe how any app works inside.")
+
+
+def config(db: Session) -> dict:
+    r = db.get(M.KV, (NS, "raji01")); v = (r.value if r else None) or {}
+    return {**DEFAULTS, **{k: v[k] for k in DEFAULTS if k in v}}
+
+def fact(cfg: dict, key: str) -> str:
+    return (cfg["facts"].get(key) or "").strip() or SEED["facts"][key]
+
+def cards(cfg: dict) -> list[dict]:
+    out = []
+    for c in SEED["cards"]:
+        o = cfg["cards"].get(c["id"]) or {}
+        if o.get("hidden") is True: continue
+        c = {**c, **{k: o[k] for k in ("name", "line", "play", "appStore") if o.get(k)}}
+        links = {**({"googlePlay": "https://play.google.com/store/apps/details?id=" + c["play"]} if c["play"] else {}), **({"appStore": c["appStore"]} if c["appStore"] else {})}
+        out.append({"id": c["id"], "name": c["name"], "line": c["line"], **links, "comingSoon": not links})      # no store button until staff add a real link
+    return out
+
+def refused(text: str) -> str | None:
+    return next((k for k, rx in REFUSE.items() if rx.search(text)), None)
+
+def asked(text: str) -> str | None:
+    return next((k for k, rx in ASKED if rx.search(text)), None)
+
+def clean(answer: str | None) -> str | None:
+    """A model answer that names the company or the founder is not used: those come only from the fixed texts, and only when asked."""
+    if not answer or UNASKED.search(answer): return None
+    return answer
+
+def _mine(db: Session, u: M.User) -> dict:
+    r = db.get(M.KV, (NS, f"settings:{u.id}")); return {"on": ((r.value if r else None) or {}).get("raji01")}
+
+def _open(db: Session, u: M.User) -> dict:
+    if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: raise HTTPException(404, "Not available")
+    if _mine(db, u).get("on") is False: raise HTTPException(403, "You switched RAJI off. Turn it on in RAJI settings.")
+    return config(db)
+
+def _left(db: Session, u: M.User, cfg: dict) -> int | None:
+    if is_staff(u): return None
+    from .rji_ai import usage
+    return max(0, int(cfg["questionsPerDay"]) - int(usage(db, u.id).get("raji01") or 0))
+
+class AskIn(BaseModel):
+    text: str = Field(min_length=2, max_length=600)
+
+@router.post("/raji/ask")
+def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": LABEL}
+    if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
+    if key := asked(q):
+        if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg)}
+        return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
+    left = _left(db, u, cfg)
+    if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
+    from .rji_ai import count_use
+    from .rji_support import answer_for
+    try: page = answer_for(db, u, q, "en", None)
+    except Exception: page = {}
+    if page.get("answer"):
+        if left is not None: count_use(db, u.id, "raji01"); db.commit()
+        return {**out, "kind": "app", "say": page["answer"], "sources": page.get("sources") or [], "left": None if left is None else left - 1}
+    if ABOUT_APP.search(q): return {**out, "kind": "unknown", "say": "I don't know that about LoopVib. Please open Help or ask our team.", "open": "RjiSupport", "left": left}
+    from . import rji_models
+    from .rji_plans import tier_of
+    got = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": RULE}, {"from": "user", "text": q}], prefer="server")      # our own free model only
+    text = clean(got["text"] if got else None)
+    if not text: return {**out, "kind": "unknown", "say": "I don't know." if got is None else "I'm not sure about that.", "model": bool(got), "left": left}
+    if left is not None: count_use(db, u.id, "raji01"); db.commit()
+    return {**out, "kind": "answer", "say": text, "left": None if left is None else left - 1}
+
+@router.get("/raji/status")
+def status(u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: return {"on": False}
+    cfg = config(db); return {"on": True, "label": LABEL, "mine": _mine(db, u).get("on") is not False, "perDay": cfg["questionsPerDay"], "left": _left(db, u, cfg)}
+
+class MeIn(BaseModel):
+    on: bool
+
+@router.put("/raji/me")
+def put_me(b: MeIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: raise HTTPException(404, "Not available")
+    from .kvutil import kv_lock
+    row = kv_lock(db, NS, f"settings:{u.id}", {}); row.value = {**dict(row.value or {}), "raji01": b.on}; db.commit(); return {"mine": b.on}
+
+class CardIn(BaseModel):
+    hidden: bool | None = None; name: str | None = Field(default=None, max_length=60); line: str | None = Field(default=None, max_length=120)
+    play: str | None = Field(default=None, max_length=120, pattern=r"^[A-Za-z0-9_.]*$"); appStore: str | None = Field(default=None, max_length=200, pattern=r"^(https://apps\.apple\.com/\S+)?$")
+
+class CfgIn(BaseModel):
+    questionsPerDay: int | None = Field(default=None, ge=0, le=1000); facts: dict[str, str] | None = None; cards: dict[str, CardIn] | None = None
+
+@router.get("/admin/raji")
+def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    cfg = config(db); return {**cfg, "label": LABEL, "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg)}, "neverAnswer": list(REFUSE)}
+
+@router.put("/admin/raji")
+def admin_put(b: CfgIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    cfg = config(db)
+    if b.questionsPerDay is not None: cfg["questionsPerDay"] = b.questionsPerDay
+    if b.facts is not None:
+        if bad := [k for k in b.facts if k not in FACT_KEYS]: raise HTTPException(422, f"Unknown text: {', '.join(bad)[:80]}")
+        if any(len(v) > 400 for v in b.facts.values()): raise HTTPException(422, "A text is at most 400 characters")
+        cfg["facts"] = {**cfg["facts"], **b.facts}
+    if b.cards is not None:
+        ids = {c["id"] for c in SEED["cards"]}
+        if bad := [k for k in b.cards if k not in ids]: raise HTTPException(422, f"Unknown card: {', '.join(bad)[:80]}")
+        cfg["cards"] = {**cfg["cards"], **{k: v.model_dump(exclude_none=True) for k, v in b.cards.items()}}
+    db.merge(M.KV(ns=NS, key="raji01", value=cfg)); audit(db, a.handle, "raji.config", ",".join(sorted(b.model_dump(exclude_none=True)))); db.commit()
+    return admin_get(a, db)

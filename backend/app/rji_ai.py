@@ -97,6 +97,8 @@ def entitlements(db: Session) -> dict:
         d = dict(zip(TIERS, vals)); d.update({t: v for t, v in (over.get(fid) or {}).items() if t in TIERS})
         if fid in LOCKED_FREE and d["free"] == "off": d["free"] = dict(zip(TIERS, vals))["free"]
         out[fid] = d
+    from .paid_ai import on as paid_on
+    if not paid_on(db): out["externalModels"] = {t: "off" for t in TIERS}      # not offered in any plan while the paid-AI lock is off
     return out
 
 def user_admin(db: Session, uid: str) -> dict:
