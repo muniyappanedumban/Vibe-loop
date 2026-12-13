@@ -111,7 +111,7 @@ export function Profile({ navigation }: any) {
           {adsOn && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
           {learnOn && online() ? <IconBtn size={42} name="book" label={$t("app.screens.Money.learn_route", "Learn Route")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
           {adsSection && online() ? <IconBtn size={42} name="shop" label={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate(ads.route)} /> : null}
-          <Btn small title={narrowMe ? 'New' : 'New Drop'} icon="plus" style={{ flex: 1, minWidth: 92 }} onPress={() => navigation.navigate('NewPost')} />
+          <Btn small title={narrowMe ? 'New' : 'New Drop'} icon="plus" style={{ flex: 1, minWidth: sky && !narrowMe ? 128 : 92 }} onPress={() => navigation.navigate('NewPost')} />
         </View>}
         <GetStartedCard navigation={navigation} />
         {hl.length ? <Section title={$t("app.screens.Money.highlights", "Glints")} action="Manage" onAction={() => navigation.navigate('Highlights')}>

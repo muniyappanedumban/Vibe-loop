@@ -68,7 +68,7 @@ export function Emoji({ route }: any) {
   const m = sel ? VIBEMOJI[sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160 }}
+      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.Extras.vibemoji", "VibeMoji")} sub={`${list.length} to choose from`} />
           <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.packHero}>

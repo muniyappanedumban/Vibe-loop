@@ -261,7 +261,7 @@ export function FanReact({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
-      <Screen style={{ backgroundColor: C.night }}>
+      <Screen style={{ backgroundColor: C.night }} background={<View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.night }]} />}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <IconBtn name="back" dark label={$t("app.screens.Loops.back", "Back")} onPress={() => navigation.goBack()} />
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Loops.private_draft_fan_view", "Private draft · fan view")}</Text></View>
