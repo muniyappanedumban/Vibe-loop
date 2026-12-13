@@ -256,3 +256,21 @@ def test_an_idle_number_whose_old_account_holds_money_goes_to_support(client, ad
         assert s.status_code == 409 and "support" in s.text.lower() and "phoneProof" not in s.text
         with SessionLocal() as db: assert db.query(M.User).filter(M.User.handle == "@richold").one().phone_verified      # nothing was taken from it
     finally: cfg(client, admin, {"access": {"emailRequiredAtSignup": True}}); cache.clear()
+
+
+def test_no_answer_to_a_number_only_account_carries_the_placeholder(client, admin):
+    cfg(client, admin, {"access": {"emailRequiredAtSignup": False}}); cache.clear()
+    try:
+        phone = "98111 64646"; v = prove(client, phone)
+        r = client.post("/auth/register", headers=DEV, json={"handle": "noleak", "name": "No Leak", "phone": phone, "birthDate": "1998-04-12", "phoneProof": v["phoneProof"]}); assert r.status_code == 200, r.text
+        assert "vibeloop.invalid" not in r.text
+        tok = {"Authorization": f"Bearer {r.json()['token']}", **DEV}
+        paths = sorted(k for k, v in client.app.openapi()["paths"].items() if "get" in v and "{" not in k and not k.startswith("/admin"))
+        seen = 0; codes = {}
+        for path in paths:
+            try: g = client.get(path, headers=tok)
+            except Exception: continue
+            codes[g.status_code] = codes.get(g.status_code, 0) + 1
+            if g.status_code == 200: seen += 1; assert "vibeloop.invalid" not in g.text, path
+        assert seen > 20, (len(paths), codes)
+    finally: cfg(client, admin, {"access": {"emailRequiredAtSignup": True}}); cache.clear()
