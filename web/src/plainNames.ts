@@ -19,7 +19,7 @@ export function plainText(s: string, list: PlainList): string {
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'PRE', 'NOSCRIPT']);
 const ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
-const kept = (n: Node | null): boolean => { for (let e = n instanceof Element ? n : n?.parentElement ?? null; e; e = e.parentElement) if (SKIP.has(e.tagName) || e.isContentEditable || e.hasAttribute('data-keep-names')) return true; return false; };
+const kept = (n: Node | null): boolean => { for (let e = n instanceof Element ? n : n?.parentElement ?? null; e; e = e.parentElement) if (SKIP.has(e.tagName) || (e as HTMLElement).isContentEditable || e.hasAttribute('data-keep-names')) return true; return false; };
 
 /** What people typed, code, and anything marked data-keep-names stay as written. */
 function swapIn(root: Node, list: PlainList) {
