@@ -144,6 +144,8 @@ def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
     if code_off(db, resolve(db, ident)): raise HTTPException(403, "Code sign-in is switched off right now")      # R185 item 2
     from .auth_otp import detect, issue
     kind, norm = detect(ident)  # 400 for something that's neither a phone, an email nor an @ID
+    if kind in ("phone", "email"):
+        from .sign_in_masters import need_way; need_way(db, "sms" if kind == "phone" else "email")      # owner 14 Dec: each way has its own switch; the same answer for every number or address
     if kind == "phone":  # #137: SMS code; unknown or unverified numbers get the same answer and nothing is sent
         from .user_app import setting as ua_setting
         if (cd := ua_setting(db, "limits.otpResendSec")) > 0:

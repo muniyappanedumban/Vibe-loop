@@ -445,6 +445,7 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     phone = normalize_phone(b.phone)
     if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
     from .botcheck import check as bot_check
+    from .sign_in_masters import need_way; need_way(db, "sms")      # owner 14 Dec: the SMS code has its own switch; the same answer for every number
     bot_check(db, req, b.bot, b.website, None)      # for every number, before anything depends on whether it has an account (vibeloop10: else the refusal told which numbers are registered)
     acct = RI.resolve(db, phone); idle = idle_number(db, acct, req)
     if acct and not idle: return RI.otp_request(RI.OtpReqIn(identifier=phone), req, db)      # it has an account: its sign-in code, as before
