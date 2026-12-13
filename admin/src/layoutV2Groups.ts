@@ -130,6 +130,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   earlyaccess: 'App',
   reach: 'Growth',
   enterprise: 'Growth',
+  simpleplaces: 'App',
   monetization: 'People',
   promocentre: 'Growth',
   approvals: 'People',

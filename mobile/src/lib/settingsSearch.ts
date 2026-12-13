@@ -62,6 +62,10 @@ const HUSH_SETTINGS = ['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocke
 export const NEEDS: Record<string, string> = Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings']));
 const routeOn = (route: string, f?: Record<string, boolean>) => sectionOn(route, f) && !(NEEDS[route] && f?.[NEEDS[route]] === false);
 
+/** Whether an entry may be listed at all for this person: its screen and its own switch are on, and the admin has not hidden the section it opens. */
+export const entryShown = (e: SettingEntry, features?: Record<string, boolean>, sections?: SectionCfg) =>
+  routeOn(e.route, features) && features?.[e.id] !== false && !(e.reveal && !sectionShownByAdmin(sections, e.reveal[0], e.reveal[1]));
+
 export type Opts = { side: Side; features?: Record<string, boolean>; sections?: SectionCfg; favs?: string[]; recent?: string[]; limit?: number };
 export function search(index: Index, query: string, o: Opts): Hit[] {
   const q = normalize(query).slice(0, 80); if (!q) return [];
