@@ -1,7 +1,7 @@
 """Payout amount as integer paise (was a float of rupees). Existing rows convert exactly: rupees x 100, rounded half-up.
 
 Revision ID: b4d6f8a0c2e4
-Revises: a9c1e3f5b7d2
+Revises: d3a5c7e9b1f4
 Create Date: 2026-12-13
 """
 from typing import Sequence, Union
@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'b4d6f8a0c2e4'
-down_revision: Union[str, Sequence[str], None] = 'a9c1e3f5b7d2'
+down_revision: Union[str, Sequence[str], None] = 'd3a5c7e9b1f4'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
