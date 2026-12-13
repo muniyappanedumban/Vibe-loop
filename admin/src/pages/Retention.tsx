@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { PrivacyDue } from './CareCards';
 import { api, useApi } from '../api';
+/** Counts by kind as words: "messages 12, drafts 3". */
+const plain = (v: unknown): string => v && typeof v === 'object' && !Array.isArray(v) ? (Object.entries(v as Record<string, unknown>).map(([k, n]) => `${k} ${typeof n === 'object' ? JSON.stringify(n) : String(n)}`).join(', ') || 'nothing') : String(v ?? 'nothing');
 
 type Policy = { readNoticesDays: number; searchHistoryDays: number; safetyAlertsDays?: number; securityLogsDays?: number; leadFormsDays?: number; tempGroupsDays?: number; cvAfterJobCloseDays?: number; meetingRecordsDays?: number;
   modules?: Record<string, { label: string; module: string; live: boolean }> };
@@ -18,7 +20,7 @@ export function Retention() {
   const run = async (dry: boolean) => {
     if (!dry && !await sure('Delete everything past its retention window now?')) return;
     try { const r = await api<{ wouldDelete?: Record<string, number>; deleted?: Record<string, number> }>(`/admin/retention/run?dryRun=${dry}`, { method: 'POST' });
-      setMsg(`${dry ? 'Would delete' : 'Deleted'}: ${JSON.stringify(r.wouldDelete ?? r.deleted)}`); } catch (e) { setMsg((e as Error).message); }
+      setMsg(`${dry ? 'Would delete' : 'Deleted'}: ${plain(r.wouldDelete ?? r.deleted)}`); } catch (e) { setMsg((e as Error).message); }
   };
   const save = async () => { try { await api('/admin/retention/policy', { method: 'PUT', body: edit }); setEdit({}); pol.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } };
   const exportUser = async () => {

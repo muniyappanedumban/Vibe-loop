@@ -564,7 +564,7 @@ const statusTone: Record<string, string> = { pending: 'amber', pending_review: '
 const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.replace('_', ' ')}</Pill>;
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry }: { msg: string; retry?: () => void }) {
-  return <Card className="apierr"><b>Couldn’t load data from the API</b><div className="errbox">{msg}</div>
+  return <Card className="apierr"><b>This could not be loaded</b><div className="errbox">{msg}</div>
     {retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
 }
 type Res<T> = { data: T | null; error: string | null; loading: boolean; reload: () => void };
