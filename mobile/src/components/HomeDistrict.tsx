@@ -7,6 +7,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { Btn, Chip, Field } from './UI';
+import { MomentArt } from './MomentArt';
 
 type Region = { state: string | null; district: string | null; pin?: string | null };
 type District = { id: string; name: string };
@@ -32,7 +33,7 @@ export function HomeDistrict({ state }: { state: string }) {
   return <View style={{ marginTop: 14 }}>
     <Text style={T.h3}>{$t("app.components.HomeDistrict.title", "District")}</Text>
     <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.components.HomeDistrict.why", "Optional. For local news and offers. Nobody sees it, and it is saved at once.")}</Text>
-    {cur ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}><Chip label={cur.name} active onPress={() => {}} /><Btn small kind="ghost" disabled={busy} title={$t("app.components.HomeDistrict.remove", "Remove")} onPress={() => put(null)} /></View> : null}
+    {cur ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}><Chip label={cur.name} active onPress={() => {}} /><MomentArt motionKey="both.moment_adsloc_55" trigger={cur.id} /><Btn small kind="ghost" disabled={busy} title={$t("app.components.HomeDistrict.remove", "Remove")} onPress={() => put(null)} /></View> : null}
     {all.length > 8 ? <Field label={$t("app.components.HomeDistrict.find", "Find a district")} value={q} onChangeText={setQ} maxLength={60} autoCorrect={false} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hits.map(d => <Chip key={d.id} label={d.name} onPress={() => put(d.id)} />)}</View>
     {cur ? <PinPicker district={cur.id} pin={mine?.pin ?? null} busy={busy} onPick={p => put(cur.id, p)} /> : null}
@@ -50,10 +51,11 @@ function PinPicker({ district, pin, busy, onPick }: { district: string; pin: str
   useEffect(() => { setNext(null); if (!q.trim()) { if (pins !== null) load(null); return; } const t = setTimeout(() => load(null), 250); return () => clearTimeout(t); }, [q]);      // cleared: back to the plain list, so More never mixes two lists
   return <View style={{ marginTop: 12 }}>
     <Text style={T.h3}>{$t("app.components.HomeDistrict.pin_title", "Area (PIN code)")}</Text>
-    {pin ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginVertical: 6 }}><Chip label={pin} active onPress={() => {}} /><Btn small kind="ghost" disabled={busy} title={$t("app.components.HomeDistrict.remove", "Remove")} onPress={() => onPick(null)} /></View> : null}
+    {pin ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginVertical: 6 }}><Chip label={pin} active onPress={() => {}} /><MomentArt motionKey="both.moment_adsloc_53" trigger={pin} /><Btn small kind="ghost" disabled={busy} title={$t("app.components.HomeDistrict.remove", "Remove")} onPress={() => onPick(null)} /></View> : null}
     <Field label={$t("app.components.HomeDistrict.find_pin", "PIN code or post office")} value={q} onChangeText={setQ} maxLength={60} autoCorrect={false} />
     {pins === null ? <Btn small kind="ghost" title={$t("app.components.HomeDistrict.show_pins", "Show PIN codes")} onPress={() => load(null)} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(pins ?? []).filter(p => p.pin !== pin).map(p => <Chip key={p.pin} label={`${p.pin} · ${p.office}`} onPress={() => onPick(p.pin)} />)}</View>
+    {pins && !pins.length ? <MomentArt motionKey="both.moment_adsloc_54" /> : null}
     {pins && !pins.length ? <Text style={T.small}>{$t("app.components.HomeDistrict.no_pins", "No PIN code matches.")}</Text> : null}
     {next ? <Btn small kind="ghost" title={$t("app.components.HomeDistrict.more", "More")} onPress={() => load(next)} /> : null}
   </View>;
