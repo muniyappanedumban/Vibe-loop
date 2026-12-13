@@ -2,7 +2,7 @@
 // Each tab hides behind the switch its server route checks (features.rji master; memory and history need only rji so people can always see and delete their rows; rjiVoice, rjiEditor). All OFF until the owner turns them on.
 // Deleting asks first with the app's own dialog (lib/dialog confirm), never the phone's pop-up.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Share } from 'react-native';
+import { View, Text, Share, ScrollView } from 'react-native';
 import * as Speech from 'expo-speech';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadState } from '../components/UI';
@@ -10,6 +10,7 @@ import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { useSkyline } from '../theme/skylineHooks';
+import { SkylinePills } from '../components/SkylinePills';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { dateTime } from '../lib/locale';
 
@@ -27,14 +28,17 @@ const when = (ms?: number) => ms ? dateTime(ms) : '';
 const Off = () => <Card><Text style={T.small}>{$t('app.screens.RjiPanel.off', 'This is not switched on yet.')}</Text></Card>;
 
 export function RjiPanel() {
-  const on = useFlag('rji'); const [tab, setTab] = useState<Tab>('activity'); const { toast, show } = useToast();
+  const sky = useSkyline('glow'); const on = useFlag('rji'); const [tab, setTab] = useState<Tab>('activity'); const { toast, show } = useToast();
   if (!on) return <Screen><Header title={$t('app.screens.RjiPanel.title', 'RJI AI: my data')} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.RjiPanel.title', 'RJI AI: my data')} sub={$t('app.screens.RjiPanel.sub', 'What RJI AI did, remembers and keeps for you')} />
-    <Segmented<Tab> value={tab} onChange={setTab} style={{ marginBottom: S.md }} options={[
+    {(() => { const opts = [
       { key: 'activity', label: $t('app.screens.RjiPanel.tab_activity', 'Activity') }, { key: 'memory', label: $t('app.screens.RjiPanel.tab_memory', 'Memory') },
       { key: 'history', label: $t('app.screens.RjiPanel.tab_history', 'History') }, { key: 'reminders', label: $t('app.screens.RjiPanel.tab_reminders', 'Reminders') },
-      { key: 'voice', label: $t('app.screens.RjiPanel.tab_voice', 'Read aloud') }, { key: 'plan', label: $t('app.screens.RjiPanel.tab_plan', 'Plan an edit') }]} />
+      { key: 'voice', label: $t('app.screens.RjiPanel.tab_voice', 'Read aloud') }, { key: 'plan', label: $t('app.screens.RjiPanel.tab_plan', 'Plan an edit') }] as { key: Tab; label: string }[];
+      // six tabs do not fit a segmented control at phone width: Skyline shows scrolling pills, the old look scrolls sideways
+      return sky ? <View style={{ marginBottom: S.md }}><SkylinePills sky={sky} options={opts} value={tab} onChange={k => setTab(k as Tab)} /></View>
+        : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.md }}><Segmented<Tab> value={tab} onChange={setTab} options={opts} /></ScrollView>; })()}
     {tab === 'activity' ? <ActivityTab show={show} /> : tab === 'memory' ? <MemoryTab show={show} /> : tab === 'history' ? <HistoryTab show={show} />
       : tab === 'reminders' ? <RemindersTab show={show} /> : tab === 'voice' ? <VoiceTab /> : <PlanTab />}
   </Screen>{toast}</View>;
