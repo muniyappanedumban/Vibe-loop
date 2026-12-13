@@ -2,7 +2,8 @@
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text } from 'react-native';
-import { Screen, Header, Card, Btn, Field, Row, Section, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Btn, Field, Row, Section, ToggleRow, useToast } from '../components/UI';
+import { Card } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { call } from '../lib/api';

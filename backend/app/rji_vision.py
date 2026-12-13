@@ -88,7 +88,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     if not on_for(db, u) or feature(db, u, "rjiVision") is not True: raise HTTPException(404, "Not available")
     cfg = config(db)
     items = [{"key": k, "name": FEATURES[k]["name"], "needs": FEATURES[k]["needs"], "status": status_of(db, cfg, k)} for k in FEATURES]
-    return {"items": items, "note": "Features marked 'waiting_model' need an image/audio model the owner installs; nothing is faked and no cloud is paid. The rest run on your device / our server at no cost."}
+    return {"items": items, "note": "A tool marked Waiting needs a picture or sound model that is not installed yet. Nothing is faked and no paid cloud is used. The rest run on your phone or our server at no cost."}
 
 
 class VisionIn(BaseModel):
