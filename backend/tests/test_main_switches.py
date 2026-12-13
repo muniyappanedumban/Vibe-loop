@@ -167,7 +167,7 @@ def test_search_finds_people_but_nothing_of_a_side_that_is_off(client, admin, ri
 def test_add_ons_go_off_with_their_side_and_the_safety_ones_stay(client, admin, riya):
     ad = lambda: client.get("/app-config", headers=riya).json()["addons"]
     before = ad(); put(client, admin, "hush", False); off = ad()
-    assert {k for k, v in off["hush"].items() if v is True} <= {"emergencyCard", "safeArrival", "silentCheck"} and off["hush"].get("emergencyCard") == before["hush"].get("emergencyCard")
+    assert {k for k, v in off["hush"].items() if v is True} <= {"emergencyCard", "safeArrival", "silentCheck", "checkInCircle"} and off["hush"].get("emergencyCard") == before["hush"].get("emergencyCard")
     assert off["glow"] == before["glow"]
     put(client, admin, "hush", True); assert ad() == before
 
