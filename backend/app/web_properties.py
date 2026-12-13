@@ -19,6 +19,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Resp
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
+from .host_aliases import same_site
 from .perms import perm
 from .security import audit
 
@@ -107,5 +108,5 @@ def landing_skyline(db: Session) -> bool:
 def gate(prop: str = Query(..., max_length=20), x_forwarded_host: str = Header(default=""), host: str = Header(default=""), db: Session = Depends(get_db)):
     p = state(db).get(prop)
     want = (x_forwarded_host or host).split(",")[0].strip().lower().split(":")[0]
-    if not p or not live(p) or urlparse(p["url"]).hostname != want: raise HTTPException(404, "Not found")
+    if not p or not live(p) or not same_site(urlparse(p["url"]).hostname, want): raise HTTPException(404, "Not found")
     return Response(status_code=204, headers={"Cache-Control": "no-store"})

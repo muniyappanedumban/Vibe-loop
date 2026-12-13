@@ -13,6 +13,16 @@ Confirm the SNS e-mail subscription mail sent to support@dendo.store.
 ## 2. DNS (owner, Hostinger)
 A records → the Elastic IP: `api.vibeloop.dendoadd.in`, `admin.vibeloop.dendoadd.in`, `vibeloop.dendoadd.in`.
 
+**LoopVib addresses, beside the old ones.** In Hostinger, zone `dendoadd.in`, add type A records (name → value, TTL 300). Keep every old record.
+Staging first: `api-staging.loopvib`, `admin-staging.loopvib`, `www-staging.loopvib` → the address `api-staging.vibeloop.dendoadd.in` has today.
+Then production: `api.loopvib`, `admin.loopvib`, `loopvib` → the Elastic IP (the address `api.vibeloop.dendoadd.in` has today).
+Order on each host, with the owner's approval for each deploy:
+1. Every new name answers (`dig +short <name>`). Then set `API_HOST_NEW`, `ADMIN_HOST_NEW`, `WEB_HOST_NEW` in `.env` and deploy. Caddy gets the certificates.
+2. Open the new pages and sign in (sign-in is kept per address, so everyone signs in once more there). Add the new admin address to Google's allowed sign-in origins.
+3. Set `LINK_WEB_HOST` and `LINK_ADMIN_HOST` to the new names, so emails and shared links use them, and rebuild `web`.
+4. Set `OLD_PAGES_REDIRECT=on`. Page views move (302); the API, `/api/` and `/.well-known/` stay on the old address for installed apps and payment callbacks.
+Undo at any step by emptying the setting. Passkeys belong to the old domain (`PASSKEY_RP_ID`): people who use one add a new one after that setting changes.
+
 ## 3. Host .env (never committed)
 On the host, write `deploy/production/.env` from the Secrets Manager secret `vibeloop/prod/app` (the instance role can read it):
 API_HOST, ADMIN_HOST, WEB_HOST, DB_HOST (RDS endpoint), DB_USER=vibeloop, DB_NAME=vibeloop, DB_PASSWORD, JWT_SECRET, APPROVAL_SECRET,

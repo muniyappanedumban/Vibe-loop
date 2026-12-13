@@ -41,3 +41,15 @@ def test_every_site_that_imports_a_csp_snippet_sets_hsts(caddy):
     for name, body in site_blocks(text):
         if name.startswith("(") or not any(f"import {sn[1:-1]}" in body for sn in snippets): continue
         assert re.search(r'header\s+Strict-Transport-Security\s+"max-age=(\d+)', body), f"{name} imports a CSP snippet but sends no HSTS"
+
+
+@pytest.mark.parametrize("caddy", CADDYFILES, ids=lambda p: p.parent.name)
+def test_new_addresses_sit_beside_the_old_and_the_api_is_never_redirected(caddy):
+    sites = {n: b for n, b in site_blocks(caddy.read_text()) if not n.startswith("(")}
+    for k in ("API", "ADMIN", "WEB"): assert sum(f"{{${k}_HOST" in n and f"{{${k}_HOST_NEW}}" in n for n in sites) == 1, k
+    for name, body in sites.items():
+        assert ("redir @oldpage" in body) == ("API_HOST" not in name), name
+        if "redir @oldpage" in body:
+            assert "{$OLD_PAGES_REDIRECT:off}" in body and "not path /api/* /.well-known/*" in body and "method GET HEAD" in body
+    compose = (caddy.parent / "docker-compose.yml").read_text()
+    assert "PUBLIC_API_URL: https://${API_HOST}" in compose      # installed apps and payment callbacks keep the old API address
