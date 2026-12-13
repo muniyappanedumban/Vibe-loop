@@ -153,6 +153,7 @@ import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
 import { TravelPage } from './pages/Travel';
+import { MakerPage } from './pages/Maker';
 import { VitalsPage } from './pages/Vitals';
 import { WebPropertiesPage } from './pages/WebProperties';
 import { limitRows } from './limitRows';
@@ -206,6 +207,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['appfeedback', 'App Feedback'],
   ['location', 'Map and location'],
   ['travel', 'Places and travel'],
+  ['maker', 'Design and Story maker'],
   ['announcements', 'Announcements'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Roles and permissions'],
@@ -483,6 +485,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfeedback: 'analytics.read',
   location: 'privacy.read',
   travel: 'config.read',
+  maker: 'config.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
   uploadrights: 'rights.read',
@@ -3049,6 +3052,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   limits: LimitsPage,
   location: LocationPage,
   travel: TravelPage,
+  maker: MakerPage,
   moderation: Moderation,
   connections: ConnectionsDesk,
   money: MoneyPage,

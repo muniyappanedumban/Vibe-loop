@@ -1422,6 +1422,7 @@ from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # w
 from . import routes_copyright; app.include_router(routes_copyright.router)  # copyright notice-and-takedown
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (LoopVib Earn)
+from . import maker; app.include_router(maker.router)  # Design maker + Story maker (owner 13 Dec), OFF
 from . import travel; app.include_router(travel.router)  # R154 places and travel, OFF
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF

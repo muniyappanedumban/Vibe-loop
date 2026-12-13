@@ -62,7 +62,7 @@ export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 
         {on ? <Fx on={moSw} kind="pop" trigger={module} style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? (skG ? skG.c.gradient : VIVID) : (skH ? skH.c.gradient : AQUA)) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {!wide ? null : m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
           <Text style={s.onT}>{label}</Text></LinearGradient></Fx>
-          : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }]}>{label}</Text></View>}
+          : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }, (skG ?? skH) ? { color: (skG ?? skH)!.c.inkSoft } : null]}>{label}</Text></View>}
         {badge ? <View style={[s.badge, { backgroundColor: skG ? skG.c.danger : m === 'social' ? '#E5006E' : '#00806F' }]}><Text style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );

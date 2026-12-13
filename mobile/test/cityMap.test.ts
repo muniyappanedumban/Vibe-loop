@@ -48,3 +48,10 @@ test('VibeMap offline: the pictures of a pack, its folder and which saved city h
   assert.equal(M.packMb(10), 1); assert.equal(M.packMb(800), 16);
   assert.equal(M.saveFailed(0, 100), false); assert.equal(M.saveFailed(5, 100), false); assert.equal(M.saveFailed(6, 100), true); assert.equal(M.saveFailed(0, 0), true);
 });
+
+test('VibeMap offline: "Save again" keeps the old map until the new one is complete', async () => {
+  const { readFileSync } = await import('node:fs'); const s = readFileSync(new URL('../src/lib/offlineMap.ts', import.meta.url), 'utf8');
+  const fail = s.indexOf('if (stopped() || saveFailed('), swap = s.indexOf('F.moveAsync({ from: d, to: home })');
+  assert.ok(s.includes(".replace(/\\/$/, '.new/')") && fail > 0 && swap > fail, 'the old folder is replaced only after the failure check');
+  assert.ok(!/const d = dir\(area\); await F\.deleteAsync\(d/.test(s));
+});

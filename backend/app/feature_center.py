@@ -211,6 +211,7 @@ BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsight
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
 # Simple LoopVib (owner 13 Dec): an easy app for everyone. OFF = today's app, unchanged. A person can turn "More tools" on for themselves (settings.moreTools).
 BASE["features"].setdefault("simpleMode", False); META.setdefault("simpleMode", ("both", "vibeloop2", "normal", []))
+for _mk in ("designMaker", "storyMaker", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false

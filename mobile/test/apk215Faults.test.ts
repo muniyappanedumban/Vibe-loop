@@ -51,5 +51,5 @@ test('vibeloop9 phone check: sign-up button off state, label colour, no olive ca
 
 test('APK 215: quick-tap labels go through the plain-names list', () => {
   assert.match(src('components/QuickTaps.tsx'), /<Lx s=\{t\.label\} \/>/);
-  assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Save Stack'), 'Saved'); assert.equal(skyName('New Blink'), 'Add to Today'); assert.equal(skyName('Stream prefs'), 'Feed settings');
+  assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Save Stack'), 'Saved'); assert.equal(skyName('New Blink'), 'New story'); assert.equal(skyName('Stream prefs'), 'Feed settings');
 });

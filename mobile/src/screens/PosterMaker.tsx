@@ -30,10 +30,11 @@ const FEST: Record<string, string[]> = { diwali: ['🪔', '✨', '🎆', '🍬',
   onam: ['🌼', '🛶', '🍌', '🌺', '🐘'], ugadi: ['🌿', '🥭', '🌸', '🎊', '🌞'], eid: ['🌙', '⭐', '🕌', '🍲', '🤲'], wedding: ['💍', '💐', '💖', '🎶', '🥂'], birthday: ['🎂', '🎈', '🎁', '🥳', '🕯️'] };
 const SPOTS: [number, number][] = [[0.12, 0.3], [0.88, 0.3], [0.15, 0.62], [0.85, 0.62], [0.5, 0.36], [0.5, 0.7]];
 
-export function PosterMaker({ navigation }: any) {
+export function PosterMaker({ navigation, route }: any) {
+  const got: { title?: string; detail?: string; from?: string } | undefined = route?.params?.lines;   // Make from a link: the words the page showed, to change freely
   const [tpl, setTpl] = useState<Tpl>(TPLS[0]);
   const [photo, setPhoto] = useState<{ uri: string; mime: string; name: string } | null>(null);
-  const [title, setTitle] = useState(TPLS[0].title); const [detail, setDetail] = useState(TPLS[0].detail); const [from, setFrom] = useState('');
+  const [title, setTitle] = useState((got?.title ?? TPLS[0].title).slice(0, MAX)); const [detail, setDetail] = useState((got ? got.detail ?? '' : TPLS[0].detail).slice(0, MAX)); const [from, setFrom] = useState((got?.from ?? '').slice(0, MAX));
   const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const [emo, setEmo] = useState<string[]>([]);
   // switching template only replaces text you haven't changed yourself
   const choose = (t: Tpl) => { if (title === tpl.title) setTitle(t.title); if (detail === tpl.detail) setDetail(t.detail); setTpl(t); setEmo([]); };

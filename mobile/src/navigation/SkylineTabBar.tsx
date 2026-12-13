@@ -34,11 +34,11 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
           </Pressable>
         ) : (
           <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={say(t.label)} style={st.item}>
-            <View>
+            <View style={[st.pill, t.focused ? { backgroundColor: glass ? glass.fillStrong : c.surface2, borderColor: glass ? glass.line : 'transparent' } : null]}>
               {t.iconEl ? t.iconEl(t.focused ? c.accent : c.inkSoft, 22) : <Icon name={t.icon} size={22} color={t.focused ? c.accent : c.inkSoft} stroke={2} />}
               {t.badge ? <View style={[st.badge, { backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}
             </View>
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[st.lbl, { color: t.focused ? c.accent : c.inkSoft, fontFamily: font.body }]}>{say(t.label)}</Text>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[st.lbl, { color: t.focused ? c.accent : c.inkSoft, fontFamily: font.body }, t.focused ? st.lblOn : null]}>{say(t.label)}</Text>
           </Pressable>
         ))}
       </View>
@@ -50,7 +50,8 @@ const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14 },
   bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6, width: '100%', maxWidth: 692, alignSelf: 'center' },
   item: { alignItems: 'center', gap: 3, minWidth: 48, minHeight: 44, justifyContent: 'center' },
-  lbl: { fontSize: 10, fontWeight: '700' },
+  lbl: { fontSize: 10, fontWeight: '600' }, lblOn: { fontWeight: '800' },
+  pill: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
   centreWrap: { marginTop: -18, minWidth: 50, alignItems: 'center' },
   badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   badgeT: { fontSize: 10, fontWeight: '800' },
