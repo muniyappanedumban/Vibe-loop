@@ -1,9 +1,9 @@
 // RJI AI: phone actions, vision tools, team seats and learning (R192 audit rows 14, 18, 11, 16). Each has its own server switch, OFF by default;
 // the screen says "not available" while it is off. Nothing here runs by itself: a phone action opens on the person's screen for their tap.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Linking, Platform } from 'react-native';
+import { View, Linking, Platform } from 'react-native';
 import { Screen, Header, Btn, Chip, Field, Row, Tag, useToast, LoadState } from '../components/UI';
-import { Card } from './rjiKit';
+import { Card, Text } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';

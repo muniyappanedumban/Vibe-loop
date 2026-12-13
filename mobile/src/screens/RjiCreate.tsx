@@ -2,10 +2,10 @@
 // Nothing is posted without the person's tap; every result says whether a model wrote it or it is built from their own words.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Btn, Chip, Field, Row, Section, Segmented, useToast } from '../components/UI';
-import { Card } from './rjiKit';
+import { Card, Text } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { call } from '../lib/api';
