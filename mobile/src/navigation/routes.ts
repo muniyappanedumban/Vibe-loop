@@ -124,6 +124,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'NewChat', folder: '54-new-chat-id-finder' },
   { name: 'ChatSearch', folder: '55-chat-search' },
   { name: 'Starred', folder: '56-star-box' },
+  { name: 'GlowMessages', folder: '56c-glow-messages' },
   { name: 'HushCatchUp', folder: '56b-hush-catch-up' },
   { name: 'Friends', folder: '57-friends' },
   { name: 'MyCode', folder: '58-my-id-qr' },

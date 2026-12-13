@@ -108,6 +108,7 @@ import { startImportantDigest } from './src/chat/importantDigest';
 import { PostQr } from './src/screens/PostQr';
 import { SendToDevices } from './src/screens/SendToDevices';
 import { QrPairApprove } from './src/screens/QrPairApprove';
+import { GlowMessages } from './src/chat/screens/ChatListSimple';
 import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions } from './src/chat/screens/Chats';
 import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
@@ -185,6 +186,7 @@ const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, F
 // (tabAlias lives in src/lib/tabs.ts so screens can use it too)
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
 const STACK: Record<string, React.ComponentType<any>> = {
+  GlowMessages: needs('glowMessages', GlowMessages),   // owner 13 Dec: Glow's own inbox on the one chat engine (glowMessages, OFF)
   HushFriendsPage: gate('Friends', Friends), HushVibesPage: gate('Vibes', Vibes),      // a Friends/Vibes link when they aren't bottom tabs (appLayoutV2): open the page, not Chats
   LearnRouteHome, LearnRouteList, LearnRouteDetail,      // R186 Learn Route (learnRoute + learnRouteMobile, OFF; the server decides)
   AdsMore: adsScreens.AdsMore, AdsCreatives: adsScreens.AdsCreatives, AdsReports: adsScreens.AdsReports, AdsLibrary: adsScreens.AdsLibrary, AdsAi: adsScreens.AdsAi, AdsLearn: adsScreens.AdsLearn, AdsNotifications: adsScreens.AdsNotifications,
@@ -270,7 +272,7 @@ function ChatTabsOpen() {
   useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );

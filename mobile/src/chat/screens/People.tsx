@@ -37,6 +37,9 @@ import { MediaTray } from '../../components/MediaTray';
 import { useMediaTray } from '../../lib/media';
 import { AppState, Image, Platform } from 'react-native';
 import { SignInNeeded } from './Chats';
+import UpdatesSimple from './UpdatesSimple';
+import { PeopleFinder } from '../PeopleFinder';
+import { useSimple } from '../../lib/simple';
 import { audienceName, loadMoodRules, MoodRules } from './Mood';
 import { HoodBadges, HoodEventsRow } from './HoodEvents';
 import { Mo } from '../../lib/motionKit';
@@ -52,7 +55,7 @@ import { TownFilesCard } from '../TownFiles';
 
 export function Friends({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
-  const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
+  const st = useChat(); const tr = useT(); const { toast, show } = useCToast();
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
   const moReq = useMotion('hush.friend_request'); const moAccept = useMotion('hush.accept'); const moSquad = useMotion('hush.squad_list');
   const [sentN, setSentN] = useState(0); const [acceptN, setAcceptN] = useState(0);
@@ -64,8 +67,10 @@ export function Friends({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.Friends', 'Squad')} right={<View style={{ flexDirection: 'row', gap: 6 }}>{connOn ? <CIconBtn name="friends" label={$t("app.chat.screens.People.connections", "Connections")} onPress={() => navigation.navigate('Connections')} /> : null}<CIconBtn name="qr" label={$t("app.chat.screens.People.my_code", "My code")} onPress={() => navigation.navigate('MyCode')} /></View>} />
-      <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.add_by_exact_id", "Add by exact @ID")} value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" /></View>
-        <Fx on={moReq} kind="pop" changesOnly trigger={sentN}><CBtn title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => { const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { run(Promise.reject(new Error('Type their @ID first')), ''); return; } chat.friendRequest('@' + v).then(() => { show('Friend request sent'); setH(''); setSentN(n => n + 1); }).catch(e => show(e.message, true)); }} /></Fx></View>
+      <Fx on={moReq} kind="pop" changesOnly trigger={sentN}><PeopleFinder navigation={navigation} known={false} right={p => st.friends.some(f => f.id === p.id) ? undefined
+        : st.outgoing.some(o => o.to.id === p.id) ? <Text style={ct.small}>{$t('app.chat.screens.People.asked', 'Asked')}</Text>
+        : <CBtn small title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => chat.friendRequest('@' + p.handle.replace(/^@/, '')).then(() => { show($t('app.chat.screens.People.sent', 'Friend request sent')); setSentN(n => n + 1); }).catch(e => show(e.message, true))} />}
+        onPick={p => navigation.navigate('CreatorProfile', { id: p.id })} /></Fx>
       <FriendCodeCard show={show} />
       <VibeLinkCard show={show} navigation={navigation} />
       {circleOn ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t("app.screens.VibeCircle.title", "My Circle")} sub={$t("app.screens.VibeCircle.sub", "The friends you trust most")} onPress={() => navigation.navigate('VibeCircle')} /></CCard> : null}
@@ -99,7 +104,7 @@ export function Friends({ navigation }: any) {
             <CChip label={$t("app.chat.screens.People.remove_friend", "Remove friend")} icon="close" onPress={() => asker.ask(`Remove ${f.name} as a friend? They aren't told.`, 'Remove friend', 'Remove').then(yes => { if (yes && !going.has(f.id)) leave(f.id, () => run(chat.unfriend(f.id), `${f.name.split(' ')[0]} was removed`)); })} />
           </View>
         </CCard></Leaving>))}</Fx>
-      {!st.friends.length ? <Text style={ct.small}>{$t("app.chat.screens.People.no_friends_yet_add_someone_by_id", "No friends yet — add someone by @ID.")}</Text> : null}
+      {!st.friends.length ? <Text style={ct.small}>{$t('app.chat.screens.People.no_friends_yet', 'No friends yet. Find someone with the box above.')}</Text> : null}
     </CScreen>{toast}</View>
   );
 }
@@ -123,7 +128,8 @@ export function MyCode() {
 }
 
 const BGS = ['#00B39B', '#14A8E6', '#FF6B5A', '#0B1F24', '#7B5CFF', '#FFC93C'];
-export function Vibes({ navigation }: any) {
+export function Vibes(p: any) { const simple = useSimple(); return simple && online() ? <UpdatesSimple {...p} /> : <VibesFull {...p} />; }   // simple version: Updates = Moods, then channels
+function VibesFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
   const st = useChat(); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
   const moRing = useMotion('hush.moods_ring');

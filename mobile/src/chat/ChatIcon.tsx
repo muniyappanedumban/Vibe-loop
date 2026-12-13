@@ -3,7 +3,7 @@ import React from 'react';
 import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { AQUA } from './theme';
 export type ChatIconName = 'chats' | 'speaker' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
-  | 'unlock' | 'poll' | 'forward' | 'search' | 'mute' | 'bell' | 'plus' | 'back' | 'qr' | 'wave' | 'heart' | 'shield' | 'switch' | 'eye' | 'check' | 'close' | 'clock'
+  | 'unlock' | 'poll' | 'forward' | 'search' | 'mute' | 'bell' | 'plus' | 'back' | 'qr' | 'scan' | 'wave' | 'heart' | 'shield' | 'switch' | 'eye' | 'check' | 'close' | 'clock'
   | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark' | 'trash' | 'pause' | 'play';
 const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   chats: (c, f) => <><Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h8A2.5 2.5 0 0 1 17 6.5v5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3v-3.2A2.5 2.5 0 0 1 4 11.5z" fill={f} stroke={c} /><Path d="M19 9.5a2 2 0 0 1 1 1.7V15a2 2 0 0 1-1 1.7V19l-3-2h-3.5" stroke={c} /></>,
@@ -14,6 +14,7 @@ const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   send: (c, f) => <Path d="M4 11.5 20 4l-5.5 16-3-6.5z" fill={f} stroke={c} />,
   mic: (c, f) => <><Rect x="9" y="3.5" width="6" height="11" rx="3" fill={f} stroke={c} /><Path d="M6 11a6 6 0 0 0 12 0M12 17v3.5" stroke={c} /></>,
   clip: (c) => <Path d="m19 11.5-6.8 6.8a4.5 4.5 0 0 1-6.4-6.4l7.4-7.4a3 3 0 0 1 4.3 4.3l-7.4 7.4a1.5 1.5 0 0 1-2.1-2.1l6.7-6.7" stroke={c} />,
+  scan: (c) => <Path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M4 12h16" stroke={c} />,
   camera: (c, f) => <><Rect x="3.5" y="7" width="17" height="12.5" rx="3.5" fill={f} stroke={c} /><Path d="M9 7l1.5-2.5h3L15 7" stroke={c} /><Circle cx="12" cy="13.2" r="3.2" stroke={c} /></>,
   reply: (c) => <Path d="M10 6 4.5 11.5 10 17M5 11.5h8.5a6 6 0 0 1 6 6V19" stroke={c} />,
   star: (c, f) => <Path d="m12 3.8 2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.7-5 2.7 1-5.6-4.1-3.9 5.6-.8z" fill={f} stroke={c} />,
