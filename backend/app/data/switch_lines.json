@@ -508,8 +508,8 @@
 "line": "The website's Enterprise page appears with a form for companies to ask to join."
 },
 "entRji": {
-"name": "RJI help for companies",
-"line": "People in a company can ask RJI about the company's own figures and the Enterprise help pages."
+"name": "RAJI help for companies",
+"line": "People in a company can ask RAJI about the company's own figures and the Enterprise help pages."
 },
 "entSlabs": {
 "name": "Company agreed prices",
@@ -517,7 +517,8 @@
 },
 "entSso": {
 "name": "Company sign-in",
-"line": "Not built yet: turning it on changes nothing."
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
 },
 "enterprise": {
 "name": "LoopVib for Enterprise",
@@ -921,15 +922,18 @@
 },
 "learnRouteAds": {
 "name": "Learn Route ads",
-"line": "Not built yet: turning it on changes nothing."
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
 },
 "learnRouteAdsMobile": {
 "name": "Learn Route ads (app)",
-"line": "Not built yet: turning it on changes nothing."
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
 },
 "learnRouteAdsWeb": {
 "name": "Learn Route ads (website)",
-"line": "Not built yet: turning it on changes nothing."
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
 },
 "learnRouteFeatured": {
 "name": "Featured learning listings",
@@ -941,11 +945,13 @@
 },
 "learnRouteGlow": {
 "name": "Learn Route in Glow",
-"line": "Not built yet: turning it on changes nothing."
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
 },
 "learnRouteHush": {
 "name": "Learn Route in Hush",
-"line": "Not built yet: turning it on changes nothing."
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
 },
 "learnRouteLanding": {
 "name": "Learn Route on website",
@@ -965,7 +971,8 @@
 },
 "learnRouteNotify": {
 "name": "Learn Route notices",
-"line": "Not built yet: turning it on changes nothing."
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
 },
 "learnRouteOnline": {
 "name": "Online courses",
@@ -1404,160 +1411,160 @@
 "line": "Adults see a list of Glow creators who are gaining followers and are not big yet."
 },
 "rji": {
-"name": "RJI AI (main switch)",
-"line": "The RJI AI assistant appears in LoopVib; when off it is hidden everywhere and every part of it stops."
+"name": "RAJI (main switch)",
+"line": "The RAJI assistant appears in LoopVib; when off it is hidden everywhere and every part of it stops."
 },
 "rjiAdmin": {
-"name": "RJI AI for staff",
-"line": "Staff get an RJI AI desk with read-only insights and suggestions; each suggestion needs a staff click."
+"name": "RAJI for staff",
+"line": "Staff get an RAJI desk with read-only insights and suggestions; each suggestion needs a staff click."
 },
 "rjiAds": {
-"name": "RJI ad help",
-"line": "Advertisers get help from RJI AI with their ads, within what their plan allows."
+"name": "RAJI ad help",
+"line": "Advertisers get help from RAJI with their ads, within what their plan allows."
 },
 "rjiAssist": {
-"name": "RJI writing help",
-"line": "People can ask RJI AI to summarise, suggest a reply, polish, change tone or pull reminders from text."
+"name": "RAJI writing help",
+"line": "People can ask RAJI to summarise, suggest a reply, polish, change tone or pull reminders from text."
 },
 "rjiAutomation": {
-"name": "RJI automation rules",
-"line": "People can set up rules that let RJI AI do routine tasks for them, up to their plan's limit."
+"name": "RAJI automation rules",
+"line": "People can set up rules that let RAJI do routine tasks for them, up to their plan's limit."
 },
 "rjiBrief": {
-"name": "RJI daily brief",
-"line": "People can ask RJI AI 'what's my day?' and get drafted replies, reminders and safety alerts in one read."
+"name": "RAJI daily brief",
+"line": "People can ask RAJI 'what's my day?' and get drafted replies, reminders and safety alerts in one read."
 },
 "rjiBusinessFacts": {
-"name": "RJI uses business page",
-"line": "RJI AI's drafted replies for a business may use that business's own public page and product list."
+"name": "RAJI uses business page",
+"line": "RAJI's drafted replies for a business may use that business's own public page and product list."
 },
 "rjiCallVoice": {
-"name": "RJI in calls",
-"line": "People can choose to let RJI AI speak inside their live calls; off for each person until they turn it on."
+"name": "RAJI in calls",
+"line": "People can choose to let RAJI speak inside their live calls; off for each person until they turn it on."
 },
 "rjiChat": {
-"name": "RJI chat",
-"line": "People can chat with RJI AI, up to the number of messages their plan allows."
+"name": "RAJI chat",
+"line": "People can chat with RAJI, up to the number of messages their plan allows."
 },
 "rjiDocuments": {
-"name": "RJI document summary",
-"line": "People can paste a document's text and get a summary and its key lines from RJI AI."
+"name": "RAJI document summary",
+"line": "People can paste a document's text and get a summary and its key lines from RAJI."
 },
 "rjiDuet": {
-"name": "RJI in private chat",
-"line": "Two people in a Hush chat can bring RJI AI into that chat as a third voice."
+"name": "RAJI in private chat",
+"line": "Two people in a Hush chat can bring RAJI into that chat as a third voice."
 },
 "rjiEditor": {
-"name": "RJI video editor list",
-"line": "People see RJI AI's list of editing tools and can get an edit plan from a script or idea."
+"name": "RAJI video editor list",
+"line": "People see RAJI's list of editing tools and can get an edit plan from a script or idea."
 },
 "rjiExternalModels": {
-"name": "RJI advanced model",
-"line": "RJI AI may use a stronger outside AI model, for plans that include it and once staff connect one."
+"name": "RAJI advanced model",
+"line": "RAJI may use a stronger outside AI model, for plans that include it and once staff connect one."
 },
 "rjiInsights": {
-"name": "RJI insights for staff",
-"line": "Staff see counts of what people use in RJI AI, where they stop, and content by language and state."
+"name": "RAJI insights for staff",
+"line": "Staff see counts of what people use in RAJI, where they stop, and content by language and state."
 },
 "rjiIntegrations": {
-"name": "RJI connected accounts",
-"line": "People can connect outside accounts for RJI AI to work with, up to their plan's limit."
+"name": "RAJI connected accounts",
+"line": "People can connect outside accounts for RAJI to work with, up to their plan's limit."
 },
 "rjiLangDetect": {
-"name": "RJI language detection",
-"line": "RJI AI detects the language spoken or written (Hinglish too) and replies in that language."
+"name": "RAJI language detection",
+"line": "RAJI detects the language spoken or written (Hinglish too) and replies in that language."
 },
 "rjiLeads": {
-"name": "RJI lead replies",
-"line": "When someone fills a lead form, RJI AI drafts the owner's first message; it is sent only on a tap."
+"name": "RAJI lead replies",
+"line": "When someone fills a lead form, RAJI drafts the owner's first message; it is sent only on a tap."
 },
 "rjiLearning": {
-"name": "RJI lessons",
-"line": "People see short 'how to use RJI AI' lessons, each with a button that takes them to the right screen."
+"name": "RAJI lessons",
+"line": "People see short 'how to use RAJI' lessons, each with a button that takes them to the right screen."
 },
 "rjiMatchedAudience": {
 "name": "Matched audience promotions",
 "line": "Staff can show a promotion only to people matching an uploaded number list; only a count is ever shown."
 },
 "rjiMeeting": {
-"name": "RJI meeting summary",
-"line": "People can paste meeting notes and get a summary, action lines and times from RJI AI."
+"name": "RAJI meeting summary",
+"line": "People can paste meeting notes and get a summary, action lines and times from RAJI."
 },
 "rjiMemory": {
-"name": "RJI memory",
-"line": "RJI AI can remember things people tell it, up to their plan's limit; people can see and delete them."
+"name": "RAJI memory",
+"line": "RAJI can remember things people tell it, up to their plan's limit; people can see and delete them."
 },
 "rjiMessaging": {
-"name": "RJI chat replies",
-"line": "RJI AI can draft replies to messages, and send them without asking only where the person and plan allow."
+"name": "RAJI chat replies",
+"line": "RAJI can draft replies to messages, and send them without asking only where the person and plan allow."
 },
 "rjiOutreach": {
-"name": "RJI business offers",
-"line": "RJI AI drafts a person's offer to businesses on LoopVib whose page has a gap; nothing is sent without a tap."
+"name": "RAJI business offers",
+"line": "RAJI drafts a person's offer to businesses on LoopVib whose page has a gap; nothing is sent without a tap."
 },
 "rjiPhone": {
-"name": "RJI phone actions",
-"line": "People can ask RJI AI to set an alarm, open an app, call, message or prepare a UPI payment link."
+"name": "RAJI phone actions",
+"line": "People can ask RAJI to set an alarm, open an app, call, message or prepare a UPI payment link."
 },
 "rjiScheduling": {
-"name": "RJI scheduling",
-"line": "People can have RJI AI schedule items for later, up to their plan's limit."
+"name": "RAJI scheduling",
+"line": "People can have RAJI schedule items for later, up to their plan's limit."
 },
 "rjiShield": {
-"name": "RJI scam check",
-"line": "RJI AI checks what people receive for scams, fake links and threats, and alerts them."
+"name": "RAJI scam check",
+"line": "RAJI checks what people receive for scams, fake links and threats, and alerts them."
 },
 "rjiSocial": {
-"name": "RJI post help",
-"line": "RJI AI can draft posts and comment replies for people, and post for them where their plan allows."
+"name": "RAJI post help",
+"line": "RAJI can draft posts and comment replies for people, and post for them where their plan allows."
 },
 "rjiStudio": {
-"name": "RJI avatar studio",
+"name": "RAJI avatar studio",
 "line": "People can make a short talking clip from their own photo and a script, with a voice and subtitles."
 },
 "rjiSuperAgent": {
 "name": "One help desk",
-"line": "People ask for help in one place; RJI AI answers what it can and passes the rest to the support team."
+"line": "People ask for help in one place; RAJI answers what it can and passes the rest to the support team."
 },
 "rjiSupport": {
-"name": "RJI help answers",
-"line": "RJI AI answers people's help and support questions from the help pages."
+"name": "RAJI help answers",
+"line": "RAJI answers people's help and support questions from the help pages."
 },
 "rjiTeam": {
-"name": "RJI team seats",
-"line": "The owner of a Business or Enterprise RJI AI plan can share it with people they invite."
+"name": "RAJI team seats",
+"line": "The owner of a Business or Enterprise RAJI plan can share it with people they invite."
 },
 "rjiTools": {
-"name": "RJI tools hub",
-"line": "People get a page listing the RJI AI tools, plus a research tool that answers from their memory and help pages."
+"name": "RAJI tools hub",
+"line": "People get a page listing the RAJI tools, plus a research tool that answers from their memory and help pages."
 },
 "rjiTranslate": {
-"name": "RJI translation",
-"line": "In chats, RJI AI can translate messages and turn Hinglish typing into native script."
+"name": "RAJI translation",
+"line": "In chats, RAJI can translate messages and turn Hinglish typing into native script."
 },
 "rjiVideo": {
-"name": "RJI video help",
-"line": "RJI AI helps people plan a video, within what their plan allows."
+"name": "RAJI video help",
+"line": "RAJI helps people plan a video, within what their plan allows."
 },
 "rjiVideoSearch": {
-"name": "RJI video search",
-"line": "People can ask RJI AI to find videos whose caption or tags match what they describe."
+"name": "RAJI video search",
+"line": "People can ask RAJI to find videos whose caption or tags match what they describe."
 },
 "rjiVision": {
-"name": "RJI photo, video tools",
-"line": "People see RJI AI's photo and video tools, each marked ready or waiting; staff switch each one."
+"name": "RAJI photo, video tools",
+"line": "People see RAJI's photo and video tools, each marked ready or waiting; staff switch each one."
 },
 "rjiVoice": {
-"name": "RJI voice assistant",
-"line": "People can talk to RJI AI and hear its answers spoken."
+"name": "RAJI voice assistant",
+"line": "People can talk to RAJI and hear its answers spoken."
 },
 "rjiVoiceActions": {
 "name": "Voice note action list",
-"line": "Under a voice note's written text, people can tap to have RJI AI make a list of actions."
+"line": "Under a voice note's written text, people can tap to have RAJI make a list of actions."
 },
 "rjiWakeWord": {
-"name": "Hello RJI",
-"line": "With the RJI AI screen open, people can say 'Hello RJI' to start; each person turns it on themselves."
+"name": "Hello RAJI",
+"line": "With the RAJI screen open, people can say 'Hello RAJI' to start; each person turns it on themselves."
 },
 "saathiClaude": {
 "name": "Smarter help answers",
@@ -1713,7 +1720,8 @@
 },
 "storeRevoke": {
 "name": "Take back shop access",
-"line": "The server can take back a buyer's access to a shop file, but no admin page uses it yet."
+"line": "The server can take back a buyer's access to a shop file, but no admin page uses it yet.",
+"ready": false
 },
 "storiesDownloads": {
 "name": "Save own stories",
@@ -1789,7 +1797,8 @@
 },
 "townLibrary": {
 "name": "Local group library",
-"line": "The server keeps a local group's list of shared links, but no app screen shows it yet."
+"line": "The server keeps a local group's list of shared links, but no app screen shows it yet.",
+"ready": false
 },
 "townMedia": {
 "name": "Local group cover",
@@ -1829,7 +1838,8 @@
 },
 "travelGoogleMap": {
 "name": "Google map in Travel",
-"line": "Not built yet: turning it on changes nothing."
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
 },
 "travelGuide": {
 "name": "Area guide",

@@ -26,6 +26,7 @@ import { EarlyAccess } from './pages/EarlyAccess';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
+import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { GameRewards } from './pages/GameRewards';
 import { Competitions } from './pages/Competitions';
 import { Internships } from './pages/Internships';
@@ -851,6 +852,7 @@ function MaintenanceCard() {
 }
 
 function Flags() {
+  const may = useMay();
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
@@ -863,6 +865,7 @@ function Flags() {
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
         <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The server enforces all of them; every change is written to the audit log.</p></Card>
+      {may('config.read') ? <div id="location-stop"><EmergencyLocationStop /></div> : null}
     </div>;
   }}</Gate>;
 }

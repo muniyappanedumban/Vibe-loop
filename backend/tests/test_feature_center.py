@@ -108,10 +108,12 @@ def test_every_switch_has_a_plain_line_and_none_uses_old_or_machine_words():
     lines = FC.switch_lines(); assert lines
     bad = re.compile(r"\b(Blink|Flick|Squad|Hood|Adworks|Adforge|VibeLoop|endpoint|flag|cache|layer|lifetime)\b", re.I)
     for k, v in lines.items():
-        assert set(v) == {"name", "line"} and 3 <= len(v["name"]) <= 40 and 10 <= len(v["line"]) <= 140, k
+        assert set(v) - {"ready"} == {"name", "line"} and v.get("ready", False) is False and 3 <= len(v["name"]) <= 40 and 10 <= len(v["line"]) <= 140, k
         assert not bad.search(v["name"] + " " + v["line"]), k
     keys = [e["key"] for e in FR.registry() if e["key"] in FC.ids()]
     assert [k for k in keys if not FC.about(k)["purpose"]] == []
     inv = FC.inventory(); k = next(k for k in inv if inv[k].get("purpose"))
     assert FC.about(k)["purpose"] == inv[k]["purpose"]                      # Part A's list wins where it has the switch
     assert FC.about("entSso")["purpose"].startswith("Not built yet")
+    assert FC.about("entSso").get("notReady") is True and "notReady" not in FC.about("storyMaker")
+    assert not re.search(r"\bRJI\b", json_text := " ".join(v["name"] + " " + v["line"] for v in lines.values())) and "RAJI" in json_text
