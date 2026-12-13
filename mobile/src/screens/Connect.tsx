@@ -19,7 +19,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Row, IconBtn, NotReady, useToast, Field } from '../components/UI';
 import { Icon } from '../components/Icon';
-import { useSkyline } from '../theme/skylineHooks';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI } from '../lib/vibemoji';
 import { useSocial, creator, compact, followLabel } from '../store/useSocial';
@@ -85,7 +84,6 @@ export function Search({ navigation, route }: any) {
       .catch(() => { if (!on) return; setV3(null); call<any>('GET', `/search/v2?q=${encodeURIComponent(k)}&type=all&limit=8`).then(x => { if (on) setV2(x); }).catch(() => { if (on) setV2(null); }); }), 300);      // v2 only where v3 is off
     return () => { on = false; clearTimeout(t); };
   }, [k, ty, again, unified]);
-  const sky = useSkyline('glow');   // Skyline ON: a post's sub is its author's raw id (usr_riya, u1): never shown
   const subOf = (x: any) => (sky && x.type === 'posts' && x.authorId && x.sub === x.authorId ? null : x.sub);
   const MATCH: Record<string, string> = { exact: 'Exact', phrase: 'Phrase', prefix: 'Starts with', synonym: 'Also known as', title: 'In title', hashtag: 'Hashtag', partial: 'Partial', typo: 'Close spelling' };
   const openV3 = (x: any) => x.type === 'people' ? navigation.navigate('CreatorProfile', { id: x.id }) : x.type === 'posts' ? navigation.navigate('PostDetail', { id: x.id })

@@ -364,7 +364,6 @@ export function AvailabilityBadge({ department }: { department?: string }) {
   const moHours = useMotion('both.support_hours');
   const sky = useSkyline('glow');   // Skyline: the clock already marks the state (no extra dot) and a server time string reads as a day and time
   const [a, setA] = useState<Avail | null>(null);
-  const sky = useSkyline('glow');   // Skyline ON: an ISO nextOpen (2026-12-14T09:00) is shown as a day and time, not raw
   useEffect(() => { call<Avail>('GET', `/support/availability${department ? `?department=${department}` : ''}`).then(setA).catch(() => setA(null)); }, [department]);
   if (!a) return null;
   const on = a.status === 'available';

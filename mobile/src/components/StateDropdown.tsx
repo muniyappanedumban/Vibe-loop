@@ -1,7 +1,8 @@
 // Owner 12 Dec (simulator screenshot): the state / union territory choice is a dropdown, not a wall of 36 chips.
 // One field shows the choice; tapping it opens a searchable list (states, then union territories). Pure UI, no network.
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { MoModal } from '../lib/motion';
 import { IN_STATES, filterStates } from '../lib/india';
 import { t as $t } from '../lib/config';
 import { C, S } from '../theme/tokens';
@@ -39,7 +40,7 @@ export function StateDropdown({ value, suggested, onChange, disabled, colors }: 
       </Text>
       <View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={18} color={c.soft} /></View>
     </Pressable>
-    <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
+    <MoModal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(10,14,30,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel={$t('app.components.StateDropdown.close', 'Close')} />
       <View style={{ maxHeight: '78%', backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: S.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: S.lg, gap: S.sm }}>
@@ -56,6 +57,6 @@ export function StateDropdown({ value, suggested, onChange, disabled, colors }: 
           {!list.length ? <Text style={{ padding: S.lg, color: c.soft }}>{$t('app.components.StateDropdown.none', 'No match. Try another spelling.')}</Text> : null}
         </ScrollView>
       </View>
-    </Modal>
+    </MoModal>
   </>;
 }
