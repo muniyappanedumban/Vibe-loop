@@ -151,7 +151,8 @@ def charge(db: Session, b: SparkBoost, viewer: M.User) -> bool:
         from . import models_ads as A
         from .routes_advertisers import wallet
         if not db.scalar(select(A.Advertiser.id).where(A.Advertiser.id == b.advertiser_id).with_for_update(skip_locked=True)) or not may_spend(db, b): return False
-        if b.budget - b.spent < cost or wallet(db, b.advertiser_id) < cost: return False
+        from .enterprise_budgets import room
+        if b.budget - b.spent < cost or wallet(db, b.advertiser_id) < cost or room(db, b.advertiser_id, cost, now) < cost: return False
     elif b.max_impressions is not None and b.impressions >= b.max_impressions: return False
     imp = BoostImpression(boost_id=b.id, viewer_id=viewer.id, day=_day(now), cost=cost)
     try:

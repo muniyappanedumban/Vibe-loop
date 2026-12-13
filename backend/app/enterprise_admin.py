@@ -57,7 +57,8 @@ def cj(db: Session, c: EntCompany) -> dict:
 def requests(status: str = Query("new", pattern="^(new|more|approved|rejected|all)$"), a: M.User = Depends(staff), db: Session = Depends(get_db)):
     q = select(EntRequest).order_by(EntRequest.at.desc()).limit(200); rows = list(db.scalars(q if status == "all" else q.where(EntRequest.status == status)))
     hs = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_([r.user_id for r in rows]))).all())
-    return {"items": [{**rj(r), "handle": hs.get(r.user_id)} for r in rows], "waiting": db.scalar(select(func.count()).select_from(EntRequest).where(EntRequest.status == "new")) or 0}
+    own = dict(db.execute(select(A.Advertiser.owner_id, A.Advertiser.business_name).where(A.Advertiser.owner_id.in_([r.user_id for r in rows]))).all())      # the panel keeps this name
+    return {"items": [{**rj(r), "handle": hs.get(r.user_id), "business": own.get(r.user_id)} for r in rows], "waiting": db.scalar(select(func.count()).select_from(EntRequest).where(EntRequest.status == "new")) or 0}
 
 @router.post("/admin/ent/requests/{rid}")
 def decide(rid: str, b: DecideIn, a: M.User = Depends(staff), db: Session = Depends(get_db)):

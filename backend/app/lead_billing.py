@@ -145,10 +145,11 @@ def go_live(db: Session, f) -> int:
     if not billing_on(db) or when(db) == "after" or _dep(db, f.id)[0]: return 0
     if not f.target_count: raise HTTPException(409, "Set how many leads you expect (target) so the deposit can be worked out")
     from .routes_advertisers import wallet_add, wallet
+    from .enterprise_budgets import room
     from . import journal, models_ads as A
     amt = f.target_count * price(db)
     a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == f.owner_id).with_for_update())
-    if not a or a.status != "verified" or wallet(db, a.id) < amt: raise HTTPException(409, f"Your ad wallet needs ₹{amt / 100:g} for this form's deposit before it can go live")
+    if not a or a.status != "verified" or wallet(db, a.id) < amt or room(db, a.id, amt, M.now_ms()) < amt: raise HTTPException(409, f"Your ad wallet needs ₹{amt / 100:g} for this form's deposit before it can go live")
     if wallet_add(db, a.id, "spend", -amt, idem=f"leaddep:{f.id}", note=f"lead deposit {f.id}"[:200]) is None: return 0
     journal.post(db, "lead_deposit", [("advertiser_wallet", a.id, amt), ("deferred_revenue", None, -amt)], idem=f"leaddep:{f.id}", ref=f.id, memo="lead deposit")
     db.add(M.KV(ns=DEP, key=f.id, value={"adv": a.id, "amount": amt, "used": 0, "draws": {}, "closed": False})); db.flush()
@@ -163,7 +164,7 @@ def refund_deposit(db: Session, f) -> int:
     from .routes_advertisers import wallet_add
     from . import journal
     back = _left(d)
-    if back > 0 and wallet_add(db, d["adv"], "refund", back, idem=f"leaddepback:{f.id}", note=f"unused lead deposit {f.id}"[:200]):
+    if back > 0 and wallet_add(db, d["adv"], "refund", back, idem=f"leaddepback:{f.id}", of=f"leaddep:{f.id}", note=f"unused lead deposit {f.id}"[:200]):
         journal.post(db, "lead_deposit_back", [("deferred_revenue", None, back), ("advertiser_wallet", d["adv"], -back)], idem=f"leaddepback:{f.id}", ref=f.id, memo="unused lead deposit")
     r.value = {**d, "closed": True, "refunded": back}; return back
 
@@ -194,6 +195,7 @@ def charge(db: Session, f, resp) -> int:
     """One charge per valid response (idempotent). Returns paise charged (0 when billing is off)."""
     if not billing_on(db): return 0
     from .routes_advertisers import wallet_add, wallet
+    from .enterprise_budgets import room
     from . import journal, models_ads as A
     amt = price(db)
     if when(db) != "after":
@@ -206,7 +208,7 @@ def charge(db: Session, f, resp) -> int:
         if when(db) == "before": raise HTTPException(409, "This form isn't accepting responses right now")
     # Lock the advertiser row so two leads at the same moment can't both pass the balance check (no overspend).
     a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == f.owner_id).with_for_update())
-    if not a or a.status != "verified" or wallet(db, a.id) < amt:
+    if not a or a.status != "verified" or wallet(db, a.id) < amt or room(db, a.id, amt, M.now_ms()) < amt:
         raise HTTPException(409, "This form isn't accepting responses right now")  # request rolls back: nothing stored
     if wallet_add(db, a.id, "spend", -amt, idem=f"lead:{resp.id}", note=f"lead {f.id}"[:200]) is None: return 0
     journal.post(db, "lead_spend", [("advertiser_wallet", a.id, amt), ("revenue_ads", None, -amt)], idem=f"lead:{resp.id}", ref=f.id, memo="valid lead")
@@ -430,7 +432,7 @@ def resolve_dispute(rid: str, b: dict = Body(...), a: M.User = Depends(FIN), db:
         from .routes_advertisers import wallet_add
         from . import journal
         spent = db.scalar(select(A.AdWalletEntry).where(A.AdWalletEntry.idem == f"lead:{r.id}"))
-        if spent and wallet_add(db, spent.advertiser_id, "refund", -spent.amount, idem=f"leadrefund:{r.id}", note=f"invalid lead {f.id}"[:200]):
+        if spent and wallet_add(db, spent.advertiser_id, "refund", -spent.amount, idem=f"leadrefund:{r.id}", of=spent.idem, note=f"invalid lead {f.id}"[:200]):
             journal.post(db, "lead_refund", [("advertiser_wallet", spent.advertiser_id, spent.amount), ("revenue_ads", None, -spent.amount)],
                          idem=f"leadrefund:{r.id}", ref=f.id, memo="invalid lead refund")
             refunded = -spent.amount
@@ -438,7 +440,7 @@ def resolve_dispute(rid: str, b: dict = Body(...), a: M.User = Depends(FIN), db:
             k, dd = _dep(db, f.id, lock=True)
             if dd and (amt := (dd.get("draws") or {}).get(r.id)):
                 if not dd.get("closed"): k.value = {**dd, "used": dd["used"] - amt, "draws": {x: v for x, v in dd["draws"].items() if x != r.id}}; refunded = amt
-                elif wallet_add(db, dd["adv"], "refund", amt, idem=f"leadrefund:{r.id}", note=f"invalid lead {f.id}"[:200]):
+                elif wallet_add(db, dd["adv"], "refund", amt, idem=f"leadrefund:{r.id}", of=f"leaddep:{f.id}", note=f"invalid lead {f.id}"[:200]):
                     journal.post(db, "lead_refund", [("revenue_ads", None, amt), ("advertiser_wallet", dd["adv"], -amt)], idem=f"leadrefund:{r.id}", ref=f.id, memo="invalid lead refund"); refunded = amt
         r.status = "invalid"
     else: r.status = "new"

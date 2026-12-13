@@ -126,7 +126,7 @@ def test_freeze_stops_spending_and_closing_takes_two_steps(client, admin, riya, 
     from app import routes_ad_billing as BILL
     from app.routes_advertisers import wallet_add
     cid = open_company(client, admin, riya); u = f"/admin/ent/companies/{cid}"; now = M.now_ms()
-    with SessionLocal() as db: wallet_add(db, cid, "topup", 50000, "t:1"); db.commit(); assert BILL.can_spend(db, cid, 100, now) == 100
+    with SessionLocal() as db: c = db.get(EntCompany, cid); c.limits = {**c.limits, "monthlySpend": 1000}; wallet_add(db, cid, "topup", 50000, "t:1"); db.commit(); assert BILL.can_spend(db, cid, 100, now) == 100
     assert client.post(f"{u}/close", json={"reason": "leaving"}, headers=admin).status_code == 409
     assert client.post(f"{u}/freeze", json={"reason": "unpaid bill"}, headers=admin).json()["status"] == "frozen"
     with SessionLocal() as db: assert BILL.can_spend(db, cid, 100, now) == 0

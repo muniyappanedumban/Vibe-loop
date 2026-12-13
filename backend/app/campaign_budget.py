@@ -59,7 +59,7 @@ def check_raise(db: Session, c: A.Campaign, adv: A.Advertiser, actor: M.User, bu
         remaining_after = max(0, pricing_need(c, budget) - (c.spent or 0))
         if committed + remaining_after > BILL.spendable(db, adv.id):
             raise HTTPException(402, f"Your wallet and credit line don't cover this raise with your other campaigns. Add at least ₹{(committed + remaining_after) / 100:g} first")
-        if BILL.can_spend(db, adv.id, extra, now) < extra: raise HTTPException(402, "This raise is over your monthly spend limit")
+        if BILL.can_spend(db, adv.id, extra, now, c.id) < extra: raise HTTPException(402, "This raise is over your monthly spend limit")
 
 
 def apply_change(db: Session, c: A.Campaign, adv: A.Advertiser, budget: int, actor: M.User, reason: str) -> None:
