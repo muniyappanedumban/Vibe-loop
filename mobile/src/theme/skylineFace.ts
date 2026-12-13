@@ -16,7 +16,7 @@ export function withSkyFont<F extends (...a: any[]) => any>(make: F, isText: (ty
   const inner = (c: any): any => {
     if (Array.isArray(c)) { let same = true; const out = c.map(x => { const y = inner(x); if (y !== x) same = false; return y; }); return same ? c : out; }
     const was = c && typeof c === 'object' && c.props ? OURS.get(c.props) : undefined;
-    return was && (flatten(was.style) || {}).fontWeight == null ? make(c.type, was, c.key) : c;
+    return was && (flatten(was.style) || {}).fontWeight == null ? (c.key == null ? make(c.type, was) : make(c.type, { ...was, key: c.key })) : c;   // the key goes in the props: jsx's third argument is a key (null would become "null"), createElement's is a child
   };
   return function (this: unknown, type: unknown, props: any, ...rest: unknown[]) {
     if (props && isText(type)) {

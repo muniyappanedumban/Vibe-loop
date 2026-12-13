@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { skyFaceFor, withSkyFont } from '../src/theme/skylineFace.ts';
 
 const Text = () => null, View = () => null;
@@ -38,4 +39,13 @@ test('a text inside a text keeps its parent face unless it sets its own weight',
   assert.equal(flat(outer.props.children[2].props.style).fontFamily, 'Manrope');            // its own weight, its own face
   assert.equal(flat(outer.props.style).fontFamily, 'PlusJakartaSans-Bold');
   assert.equal(flat(w(Text, plain).props.style).fontFamily, 'PlusJakartaSans');             // the same text on its own still gets the font
+});
+test('giving a nested text back keeps its key and its words, with the real React functions', () => {
+  const React = createRequire(import.meta.url)('react'), rt = createRequire(import.meta.url)('react/jsx-runtime'); const T = () => null;
+  for (const make of [rt.jsx, React.createElement]) {
+    const w: any = withSkyFont(make, (t: unknown) => t === T, (x: any) => Object.assign({}, ...[x].flat(9).filter(Boolean)), 'ios');
+    const one = w(T, { children: 'Riya' }), two = w(T, { children: 'Arun' }), keyed = w(T, { key: 'k1', children: 'Meena' });
+    const kids = w(T, { style: { fontWeight: '700' }, children: [one, two, keyed] }).props.children;
+    assert.deepEqual(kids.map((k: any) => [k.key, k.props.children]), [[null, 'Riya'], [null, 'Arun'], ['k1', 'Meena']]);
+  }
 });
