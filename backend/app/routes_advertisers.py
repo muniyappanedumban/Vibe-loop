@@ -269,6 +269,9 @@ def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(g
     a = my_adv(db, u); pol = policy(db)
     if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
+    from .enterprise import on as _ent_on; from .enterprise_models import EntCompany
+    if _ent_on(db, None, "entPayments") and ((_co := db.get(EntCompany, a.id)) and (_co.features or {}).get("payments")):      # a company that pays from its Company page: the same limit for one person here
+        from .enterprise_budgets import alone; alone(db, u, a.id, b.amount, M.nid("topup"))
     return create_order(db, u, kind="ad_topup", ref_id=a.id, creator_id=None, amount=b.amount, currency="INR", provider=b.provider, description=f"Ad wallet top-up · {a.business_name}")
 
 def on_topup_paid(db: Session, o: M.Order) -> bool:

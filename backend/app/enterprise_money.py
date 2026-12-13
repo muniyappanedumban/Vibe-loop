@@ -106,6 +106,10 @@ def cpm(db: Session, c: A.Campaign) -> int | None:
     if p.model["type"] == "per_unit": return int(p.model["unit"])
     t = p.model["tiers"]; return int(next((s["unit"] for s in reversed(t) if s["unit"] and c.budget // s["unit"] >= s["from"]), t[0]["unit"]))
 
+def lapsed(db: Session, c: A.Campaign) -> bool:
+    """A company with a price per views on file that no longer holds (ended or switched off). Asked only when cpm() found none."""
+    return bool(db.get(EntCompany, c.advertiser_id)) and db.scalar(select(P.id).where(P.charge == "view", or_(P.company_id == c.advertiser_id, P.company_id.is_(None)), P.start_at.is_(None) | (P.start_at <= M.now_ms())).limit(1)) is not None
+
 # ---------------- one payment for all brands ----------------
 class PayIn(BaseModel):
     model_config = ConfigDict(extra="forbid")

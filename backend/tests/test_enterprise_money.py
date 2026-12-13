@@ -7,7 +7,7 @@ from app.enterprise_models import EntPrice
 from app.routes_advertisers import wallet
 from tests.test_enterprise import brand, member, on as _on      # noqa: F401
 from tests.test_enterprise_budgets import campaign, co, limits, spend      # noqa: F401
-from tests.test_enterprise_campaigns import branch, scoped
+from tests.test_enterprise_campaigns import branch, camp, made, plan, scoped      # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated"); on = _on
 DAY = 86_400_000
 
@@ -89,3 +89,20 @@ def test_a_deal_takes_two_people_and_stops_at_its_limit(client, riya, biz):
 def test_money_is_written_the_way_people_read_it():
     from app.enterprise import rs
     assert [rs(p) for p in (None, 0, 50, 100_000, 10_000_000, 125_000_000_00, -150)] == ["no limit", "₹0", "₹0.50", "₹1,000", "₹1,00,000", "₹12,50,00,000", "-₹1.50"]
+
+def test_an_ordinary_top_up_keeps_the_companys_second_person(client, admin, riya, biz, monkeypatch):
+    from app.config_resolver import BASE
+    limits(client, admin, biz, approvalAbove=0); top = lambda: client.post("/business/wallet/topup", json={"amount": 60_000}, headers=riya)      # noqa: E731
+    r = top(); assert r.status_code == 403 and "second person" in r.text, r.text
+    limits(client, admin, biz, approvalAbove=100_000); assert top().status_code == 200; assert top().status_code == 403      # two together pass the limit
+    monkeypatch.setitem(BASE["features"], "entPayments", False); assert top().status_code == 200
+
+def test_a_smaller_budget_loses_a_volume_price_that_is_over(client, admin, riya, camp, monkeypatch):      # noqa: F811
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "entSlabs", True); monkeypatch.setitem(BASE["features"], "adsBudgetChange", True); b = brand(camp, "Aa Foods")
+    with SessionLocal() as db: p = EntPrice(company_id=camp, charge="view", on=True, model={"type": "volume", "tiers": [{"from": 1, "to": 99, "unit": 9000}, {"from": 100, "unit": 200}]}); db.add(p); db.commit(); pid = p.id
+    i = client.post("/ent/campaigns", json=plan(1_000_000, brandIds=[b]), headers=riya).json()["id"]; assert client.post(f"/ent/campaigns/{i}/send", headers=riya).status_code == 200
+    k = made(camp)[0].id; assert client.post(f"/admin/campaigns/{k}/review", json={"action": "approve", "note": "ok"}, headers=admin).status_code == 200; assert made(camp)[0].cpm_rate == 200
+    with SessionLocal() as db: db.get(EntPrice, pid).on = False; db.commit()
+    r = client.put(f"/business/campaigns/{k}/budget", json={"budget": 100_000, "reason": "smaller please"}, headers=riya); assert r.status_code == 200, r.text
+    assert made(camp)[0].cpm_rate > 200
