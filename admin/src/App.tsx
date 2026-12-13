@@ -26,6 +26,7 @@ import { EarlyAccess } from './pages/EarlyAccess';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
+import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { GameRewards } from './pages/GameRewards';
 import { Competitions } from './pages/Competitions';
 import { Internships } from './pages/Internships';
@@ -677,7 +678,7 @@ function Dashboard() {
     const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
     return <>
       <div className="hero">
-        <div><h2>Today on LoopVib</h2><p>Counts and queues below come from the server ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
+        <div><h2>Today on LoopVib</h2><p>Every number below is real and comes from the server. {health.data ? 'The server is working.' : health.error ? 'The server did not answer the health check.' : 'Checking the server…'}</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
       <div className="frow"><div className="grow"><b>New to this panel?</b><small>A short tour opens the main pages one by one and says what each is for. It changes nothing.</small></div><button className="btn sm" onClick={startTour}>Take the tour</button></div>
@@ -851,6 +852,7 @@ function MaintenanceCard() {
 }
 
 function Flags() {
+  const may = useMay();
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
@@ -863,6 +865,7 @@ function Flags() {
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
         <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The server enforces all of them; every change is written to the audit log.</p></Card>
+      {may('config.read') ? <div id="location-stop"><EmergencyLocationStop /></div> : null}
     </div>;
   }}</Gate>;
 }
@@ -1972,18 +1975,20 @@ function ChatPage() {
     </>; }}</Gate>;
 }
 
+/** A saved settings group in words: "base" is everyone, "zone:IN-SOUTH" a zone, "lang:ta" a language, "slab:pro" a creator tier. */
+export const layerWords = (k: string) => { const [kind, v = ''] = k.split(':'); return k === 'base' ? 'Everyone' : kind === 'zone' ? `Zone ${v}` : kind === 'lang' ? `Language ${v}` : kind === 'slab' ? `Creator tier ${v}` : kind === 'country' ? (v === 'IN' ? 'India' : `Country ${v}`) : k; };
 function DashConfig() {
   const lr = useApi<LayersRes>('/admin/config/layers');
   const cs = useApi<ChatStats>('/admin/chat-stats');
   return <div className="grid g1-2">
-    <Card title={lr.data ? `App config v${lr.data.version}` : 'App config'} extra={<a className="link" href="#/preview">Preview →</a>}>
+    <Card title="App settings" extra={<a className="link" href="#/preview">See the app as people do →</a>}>
       {lr.error ? <span className="red small">{lr.error}</span> : !lr.data ? <p className="loading">Loading…</p> : <>
-        <div className="cfgv"><strong>v{lr.data.version}</strong><span>{Object.keys(lr.data.layers).length} layers saved</span></div>
-        <div className="chips">{Object.keys(lr.data.layers).sort().map(k => <a key={k} className="chip mono" href={'#/navigation' + (k === 'base' ? '' : '?layer=' + k)}>{k}</a>)}</div></>}
+        <div className="cfgv"><strong>{lr.data.version}</strong><span>saves so far · settings are kept for {Object.keys(lr.data.layers).length} groups of people. Tap one to open it.</span></div>
+        <div className="chips">{Object.keys(lr.data.layers).sort().map(k => <a key={k} className="chip" href={'#/navigation' + (k === 'base' ? '' : '?layer=' + k)}>{layerWords(k)}</a>)}</div></>}
     </Card>
-    <Card title="Chat" extra={<a className="link" href="#/chat">Chat & Towns →</a>}>
+    <Card title="Hush chat" extra={<a className="link" href="#/chat">Open chat settings →</a>}>
       {cs.error ? <span className="red small">{cs.error}</span> : !cs.data ? <p className="loading">Loading…</p> :
-        <div className="minis">{([['Convs', cs.data.convs], ['Messages', cs.data.messages], ['Requests', cs.data.requestsPending], ['Vibes 24h', cs.data.statuses24h], ['Towns', cs.data.towns]] as [string, number][]).map(([l, v]) => <div key={l}><strong>{v}</strong><span>{l}</span></div>)}</div>}
+        <div className="minis">{([['Chats', cs.data.convs], ['Messages', cs.data.messages], ['Requests waiting', cs.data.requestsPending], ['Statuses today', cs.data.statuses24h], ['Local groups', cs.data.towns]] as [string, number][]).map(([l, v]) => <div key={l}><strong>{v}</strong><span>{l}</span></div>)}</div>}
     </Card>
   </div>;
 }

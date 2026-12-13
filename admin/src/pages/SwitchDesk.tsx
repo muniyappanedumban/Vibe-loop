@@ -11,11 +11,11 @@ import { api, ApprovalPending } from '../api';
 import { ask } from '../Ask';
 import { RolloutCard, type Rollout } from './RolloutCard';
 import { LocationRulesCard } from './LocationRulesCard';
-import { EmergencyStopCard } from './EmergencyStopCard';
+import { DEAD_FEATURES, NOT_BUILT } from '../deadSwitches';
 import { KIT } from '../App';
 import { MODE_WORDS, stateLine, switchFind, switchWords, type About } from '../easyAdmin';
 
-type Item = About & { switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean };
+type Item = About & { notReady?: boolean; switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean };
 
 type Reg = { key: string; module?: string; default?: boolean; sensitivity?: string; dependsOn?: string[]; sides?: string[] };
 type Mode = { mode: string; platforms?: string[]; minAppVersion?: string; reason?: string; by?: string; at?: number };
@@ -53,11 +53,14 @@ export function SwitchDesk() {
     catch (e) { setErr((e as Error).message); }
   }, []);
   useEffect(() => { if (key) load(key); }, [key, load]);
-  const [about, setAbout] = useState<Record<string, Item>>({}); const [more, setMore] = useState(false); const [flip, setFlip] = useState<string | null>(null); const [note, setNote] = useState<string | null>(null);      // plain names and what people notice, from the server's feature list
+  const [about, setAbout] = useState<Record<string, Item>>({}); const [more, setMore] = useState(false); const [unready, setUnready] = useState(false); const [flip, setFlip] = useState<string | null>(null); const [note, setNote] = useState<string | null>(null);      // plain names and what people notice, from the server's feature list
   const loadAbout = useCallback(() => api<{ items: Item[] }>('/admin/features/center').then(r => setAbout(Object.fromEntries((r.items ?? []).map(i => [i.id, i])))).catch(() => {}), []);
   useEffect(() => { void loadAbout(); }, [loadAbout]);
   const words = useCallback((k: string) => switchWords(k, about[k], KIT.FEATURE_DESC[k]), [about]);
-  const found = useMemo(() => switchFind(reg ?? [], q, words), [reg, q, words]); const shown = found.slice(0, more ? 300 : 12);
+  /** Registered, but nothing is built behind it or no screen uses it: kept out of the main list so nobody turns it on by mistake. */
+  const notReady = useCallback((k: string) => about[k]?.notReady === true || DEAD_FEATURES.includes(k) || k in NOT_BUILT, [about]);
+  const waiting = useMemo(() => (reg ?? []).filter(r => notReady(r.key)).length, [reg, notReady]);
+  const found = useMemo(() => switchFind((reg ?? []).filter(r => notReady(r.key) === unready), q, words), [reg, q, words, notReady, unready]); const shown = found.slice(0, more ? 300 : 12);
   /** The big switch in the list: the feature's own switch for everyone. A reason is asked; the server may send it to a second person. */
   const turn = async (k: string, on: boolean) => {
     const w = words(k); const why = await ask(`Turn ${on ? 'ON' : 'OFF'}: ${w.name}.${w.notice ? ` ${w.notice}` : ''}\nIt can take up to a minute to reach everyone.\nWhy? (5 characters or more, kept in the history)`);
@@ -72,10 +75,6 @@ export function SwitchDesk() {
     if (!key) return; setBusy(true); setMsg(null);
     try { await f(); setMsg(done); setReason(''); await load(key); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  const runAny = async (f: () => Promise<unknown>, done: string) => {      // the emergency stop needs no chosen switch
-    setBusy(true); setMsg(null);
-    try { await f(); setMsg(done); setReason(''); if (key) await load(key); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
-  };
   const bulk = async (m: 'on' | 'off') => {
     setBusy(true); setBulkMsg(null);
     try {
@@ -88,9 +87,12 @@ export function SwitchDesk() {
   const { Toggle } = KIT;
   return (
     <div className="grid">
-      <Card title="Find a switch" extra={<a className="link" href="#emergency-stop">Emergency stop ↓</a>}>
+      <Card title="Find a switch" extra={<a className="link" href="#/flags">Emergency stop →</a>}>
         <input className="easyfind" type="search" aria-label="Search switches" placeholder="Search by name, for example story, call, payment" value={q} onChange={e => { setQ(e.target.value); setMore(false); }} />
-        <p className="muted small" role="status">{reg ? `${found.length} of ${reg.length} switches` : 'Loading…'}{note ? ` · ${note}` : ''}</p>
+        <div className="tabs" style={{ margin: '8px 0' }}><button className={unready ? '' : 'on'} aria-pressed={!unready} onClick={() => { setUnready(false); setMore(false); }}>Ready to use</button>
+          <button className={unready ? 'on' : ''} aria-pressed={unready} onClick={() => { setUnready(true); setMore(false); }}>Not ready ({waiting})</button></div>
+        {unready ? <p className="muted small">These are not built yet, or no screen uses them. Turning one on changes nothing for people, so they have no switch here unless one is already on.</p> : null}
+        <p className="muted small" role="status">{reg ? `${found.length} of ${reg.length - (unready ? reg.length - waiting : waiting)} switches` : 'Loading…'}{note ? ` · ${note}` : ''}</p>
         {err && !v ? <p className="muted">{err}</p> : null}
         <ul className="easyrows">
           {shown.map(r => { const w = words(r.key); const it = about[r.key]; const picked = many ? many.includes(r.key) : r.key === key;
@@ -98,7 +100,7 @@ export function SwitchDesk() {
               {many ? <input type="checkbox" aria-label={`Choose ${w.name}`} checked={picked} onChange={() => setMany(picked ? many.filter(k => k !== r.key) : [...many, r.key])} /> : null}
               <button className="easyrow__text" onClick={() => { setKey(r.key); setMsg(null); }} aria-current={r.key === key ? 'true' : undefined}>
                 <b>{w.name}</b><span>{w.notice || 'No description is written for this switch yet.'}</span>{it && !['On', 'Off'].includes(stateLine(it)) ? <small>{stateLine(it)}</small> : null}</button>
-              {it ? <span className="easyrow__sw"><Toggle on={it.switchOn} label={`${w.name}: turn ${it.switchOn ? 'off' : 'on'}`} disabled={flip !== null || !!it.essential} onClick={() => void turn(r.key, !it.switchOn)} /></span> : null}
+              {it && (!unready || it.switchOn) ? <span className="easyrow__sw"><Toggle on={it.switchOn} label={`${w.name}: turn ${it.switchOn ? 'off' : 'on'}`} disabled={flip !== null || !!it.essential} onClick={() => void turn(r.key, !it.switchOn)} /></span> : null}
             </li>; })}
         </ul>
         {found.length > shown.length ? <button className="btn sm ghost" onClick={() => setMore(true)}>Show {Math.min(found.length, 300) - shown.length} more</button> : null}
@@ -167,13 +169,6 @@ export function SwitchDesk() {
           </div>
         </details>
       </> : null}
-      <details className="easymore" id="emergency-stop">
-        <summary>Emergency stop: turn everything, or one feature, off everywhere</summary>
-        <label className="small">Reason (5–300 characters, kept in the history)
-          <input aria-label="Reason for the emergency stop" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
-        {!v && msg ? <p className="muted" role="status">{msg}</p> : null}
-        <EmergencyStopCard keys={(reg ?? []).map(x => x.key)} reason={ok ? reason.trim() : ''} run={runAny} off={busy} />
-      </details>
     </div>
   );
 }

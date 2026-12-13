@@ -50,7 +50,7 @@ def inventory() -> dict:
 @functools.lru_cache(maxsize=1)
 def switch_lines() -> dict:
     """Easy admin (13 Dec): a plain name and one line on what people notice, for the switches Part A's list does not describe.
-    {id: {name, line}}, written from what the code does (data/switch_lines.json). Part A's list wins where it has the switch."""
+    {id: {name, line, ready?}}, written from what the code does; ready false = registered but not built, or no screen uses it (data/switch_lines.json). Part A's list wins where it has the switch."""
     try:
         with open(os.path.join(os.path.dirname(__file__), "data", "switch_lines.json"), encoding="utf-8") as f: d = json.load(f)
     except FileNotFoundError: return {}
@@ -81,7 +81,7 @@ def about(key: str, rule: dict | None = None) -> dict:
     if mod := MODULES.get(key): name = mod[0]      # R155
     if (ln := switch_lines().get(key)) and not (inv.get("purpose") or purpose):
         name, purpose = (name if name != key else ln["name"]), ln["line"]
-    return {"id": key, "name": inv.get("name") or name, "purpose": inv.get("purpose") or purpose, "place": inv.get("place"),
+    return {"id": key, "name": inv.get("name") or name, "purpose": inv.get("purpose") or purpose, "place": inv.get("place"), **({"notReady": True} if (ln or {}).get("ready") is False else {}),
             "category": cat if cat in CATEGORIES else "utility" if key in addons() else "core",
             **({"module21": True, "builtOn": mod[1], "built": key in FUNCTIONS, "functions": FUNCTIONS.get(key, {})} if mod else {})}
 
