@@ -239,7 +239,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
   ['accessdesk', 'Access & Credits'],
-  ['rjiai', 'RJI AI'],
+  ['rjiai', 'RAJI'],
   ['subsdesk', 'Subscriptions'],
   ['safetyrules', 'Blocked content'],
   ['callsdesk', 'Call switches'],

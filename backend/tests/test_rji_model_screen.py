@@ -75,7 +75,7 @@ def test_reply_language_is_decided_in_code_and_sent_to_the_model(monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda url, json, timeout: (sent.update(json) or Resp()))
     cfg = {**R.DEFAULTS, "serverOn": True, "serverModel": "stub"}
     assert R.server_reply(cfg, [{"from": "user", "text": "hello"}, {"from": "rji", "text": "नमस्ते"}, {"from": "user", "text": "నా ఆర్డర్ ఎక్కడ ఉంది?"}]) == "ok"
-    assert sent["messages"][0]["content"].endswith("Reply only in Telugu, in its own script.")          # the person's LAST message decides, not RJI's
+    assert sent["messages"][0]["content"].endswith("Reply only in Telugu, in its own script.")          # the person's LAST message decides, not RAJI's
     R.server_reply(cfg, [{"from": "system", "text": "Translate to Hindi."}, {"from": "user", "text": "Good morning"}])
     assert "Reply in simple English" not in sent["messages"][0]["content"] and "Translate to Hindi." in sent["messages"][0]["content"]   # a caller with its own instructions is not overruled
     assert [m["role"] for m in sent["messages"]] == ["system", "user"]

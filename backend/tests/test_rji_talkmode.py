@@ -1,4 +1,4 @@
-"""L1621 extended to RJI AI: with features.regionalTalkModes on, the person's own settings.talkMode shapes RJI's free-model reply; off, nothing changes."""
+"""L1621 extended to RAJI: with features.regionalTalkModes on, the person's own settings.talkMode shapes RAJI's free-model reply; off, nothing changes."""
 import pytest
 from app.config_resolver import BASE
 from app.rji_ai import ENGINES

@@ -6,7 +6,7 @@ export type Me = { company: { id: string; name: string; type: string; status: st
 export const companyOn = (f?: Record<string, unknown> | null) => f?.enterprise === true;
 export const requestOn = (f?: Record<string, unknown> | null) => companyOn(f) && f?.entRequestForm === true;
 
-export const SECTION: Record<string, string> = { dashboard: 'Company', brands: 'Brands', branches: 'Branches', map: 'Branch map', people: 'People', ads: 'Campaigns', budgets: 'Budgets', deals: 'Deals', payments: 'Payments', invoices: 'Bills', activity: 'Activity', rji: 'RJI answers', settings: 'Settings' };
+export const SECTION: Record<string, string> = { dashboard: 'Company', brands: 'Brands', branches: 'Branches', map: 'Branch map', people: 'People', ads: 'Campaigns', budgets: 'Budgets', deals: 'Deals', payments: 'Payments', invoices: 'Bills', activity: 'Activity', rji: 'RAJI answers', settings: 'Settings' };
 export const PLACE: Record<string, string> = { brands: 'branches' };      // one page for both
 /** Only sections this site has a page for, in the server's order. */
 export const tabs = (s: string[]) => [...new Set(s.map(k => PLACE[k] ?? k))].filter(k => SECTION[k]);

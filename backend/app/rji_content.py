@@ -1,14 +1,14 @@
-"""RJI AI content, video and advertising assistance (R192 phase 4, owner GO 12 Dec). Everything OFF: features.rji + rjiSocial / rjiVideo / rjiAds.
+"""RAJI content, video and advertising assistance (R192 phase 4, owner GO 12 Dec). Everything OFF: features.rji + rjiSocial / rjiVideo / rjiAds.
 
 COMPOSE   POST /rji/compose {kind: caption|hashtags|title|script|description|promo|announcement, idea, lang?}: a draft in the person's language from
           the self-hosted model (rji_models) with Indian formats; without a model, rules (hashtags from the idea's own words, a caption from the idea) and
           the answer says source "rules". Nothing is posted here; the person edits and posts. Counts one "chat" use.
 POST      POST /rji/posts {text, mediaUrl?, kind?, audience?, publishAt?, confirm?}: through main.create_post as the person, every check of theirs
           (safety, schedule switch, limits). gate "autoPost" (medium): approval mode "approve"/"suggest" needs confirm=true, "auto" posts at once.
-          Scheduling = publishAt (routes_schedule, defaults.glow.schedulePosts). The post is marked aiMade when RJI AI wrote the text.
+          Scheduling = publishAt (routes_schedule, defaults.glow.schedulePosts). The post is marked aiMade when RAJI wrote the text.
 VIDEO     POST /rji/video/plan {idea, durationSec, lang?}: script, storyboard shots with timings, subtitle lines (SRT), thumbnail text ideas, and how
           the voice-over is spoken (rji_voice.speech_for: our Piper or the phone's voice). Rendering, captions on a real post and dubbing stay the
-          existing tools (captions.py, dubbing.py, render); RJI AI prepares, the person records and posts. gate "video" (low).
+          existing tools (captions.py, dubbing.py, render); RAJI prepares, the person records and posts. gate "video" (low).
 ADS       GET /rji/ads/overview: the person's campaigns (routes_advertisers.my_adv) with CPM, CPC, CTR, CPV from the campaign's own verified numbers
           and rule-based recommendations; never a number that was not counted. POST /rji/ads/draft {goal, idea, budget, days, postId?}: a campaign
           DRAFT through routes_advertisers.create_campaign (never submitted, never spends); the headline and body are drafted the same way as compose.
@@ -49,7 +49,7 @@ def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str) ->
     from .rji_ai import settings_of
     try:
         from . import rji_models
-        steer = {"from": "system", "text": f"You are RJI AI writing for a LoopVib creator or small business in India. Write {KINDS[kind]} in {_lang_name(lang)}. Use only what the idea says; "
+        steer = {"from": "system", "text": f"You are RAJI writing for a LoopVib creator or small business in India. Write {KINDS[kind]} in {_lang_name(lang)}. Use only what the idea says; "
                                            f"never invent prices, offers, places, numbers, dates or quotes. Rupees as ₹ with Indian grouping, lakh and crore. No links or phone numbers. Answer with the text only."}
         ans = rji_models.generate(db, u, tier, [steer, {"from": "user", "text": idea}], settings_of(db, u).get("model") or "auto")
         if ans and ans["text"].strip(): return {"text": ans["text"].strip()[:1500], "source": ans["source"], "model": ans["model"]}
@@ -120,7 +120,7 @@ def video_plan(b: VideoIn, u: M.User = Depends(write_limit("assistant")), db: Se
         from .rji_voice import speech_for
         speak = speech_for(db, u, " ".join(lines), lang)
     return {"lang": lang, "durationSec": b.durationSec, "script": script, "storyboard": shots, "subtitlesSrt": _srt(lines, float(b.durationSec)), "thumbnailTexts": [t for t in dict.fromkeys(thumbs) if t],
-            "voiceOver": speak, "title": title["text"], "next": ["Record the shots in order", "Add captions on the post: Captions → Auto", "Post or schedule it with RJI AI"],
+            "voiceOver": speak, "title": title["text"], "next": ["Record the shots in order", "Add captions on the post: Captions → Auto", "Post or schedule it with RAJI"],
             "note": "A plan from your idea. The video is yours to record; nothing here is generated footage."}
 
 
@@ -136,7 +136,7 @@ def metrics(c) -> dict:
 
 def recommend(c, m: dict) -> list[dict]:
     out = []
-    if c.status == "draft": out.append({"kind": "status", "text": "This is a draft. Send it for review from Ads Manager when it is ready; RJI AI never submits for you."})
+    if c.status == "draft": out.append({"kind": "status", "text": "This is a draft. Send it for review from Ads Manager when it is ready; RAJI never submits for you."})
     if c.status in ("active", "paused") and m["impressions"] == 0: out.append({"kind": "delivery", "text": "No impressions yet. Check the start date, placements and budget."})
     if m["ctr"] is not None and m["impressions"] >= 500 and m["ctr"] < 0.005: out.append({"kind": "creative", "text": f"CTR is {m['ctr'] * 100:.2f}%. Try a clearer first line or a different image."})
     if m["ctr"] is not None and m["ctr"] >= 0.02: out.append({"kind": "creative", "text": f"CTR is {m['ctr'] * 100:.2f}%: this creative works. Keep it."})
@@ -152,7 +152,7 @@ def _ads_access(db: Session, u: M.User, perm: str) -> tuple:
     a, role = role_in(db, u)
     if not a: return None, None
     ok = role in ("owner", "admin") if perm == "owner" else perm in GRANTS.get(role, set())
-    if not ok: raise HTTPException(403, {"owner": "Only the business owner or an admin can change an RJI AI campaign's budget.", "campaigns.write": "Your business role may not create campaigns.", "campaigns.read": "Your business role may not see this business's campaigns."}[perm])
+    if not ok: raise HTTPException(403, {"owner": "Only the business owner or an admin can change a RAJI campaign's budget.", "campaigns.write": "Your business role may not create campaigns.", "campaigns.read": "Your business role may not see this business's campaigns."}[perm])
     return a, role
 
 @router.get("/rji/ads/overview")
@@ -161,7 +161,7 @@ def ads_overview(u: M.User = Depends(current_user), db: Session = Depends(get_db
     g = gate(db, u, "ads", risk="low", count=False)
     from . import models_ads as A
     a, _role = _ads_access(db, u, "campaigns.read")
-    if a is None: return {"business": None, "campaigns": [], "message": "You have no business account yet. Open Ads Manager to create one; RJI AI can then draft campaigns for you.", "tier": g["tier"]}
+    if a is None: return {"business": None, "campaigns": [], "message": "You have no business account yet. Open Ads Manager to create one; RAJI can then draft campaigns for you.", "tier": g["tier"]}
     rows = db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status != "archived").order_by(A.Campaign.at.desc()).limit(50)).all()
     items = []
     for c in rows:

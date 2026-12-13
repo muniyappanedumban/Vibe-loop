@@ -1,5 +1,5 @@
-"""RJI AI team seats (R192, audit row 11). features.rjiTeam OFF by default; needs the master features.rji.
-The owner of a Business or Enterprise RJI AI plan shares it with people they invite. The number of seats is the "team" entitlement of the
+"""RAJI team seats (R192, audit row 11). features.rjiTeam OFF by default; needs the master features.rji.
+The owner of a Business or Enterprise RAJI plan shares it with people they invite. The number of seats is the "team" entitlement of the
 owner's OWN tier (admin-set per tier: Business 5, Enterprise 500 by default). A seat is taken only when the invited person accepts: nobody is
 put in a team without their own yes, and anyone can leave. A person holds one seat at a time. A seated member gets the owner's tier while the
 owner's plan carries seats; when the plan ends or the member is removed, they fall back to their own tier at once. No money moves here.
@@ -74,7 +74,7 @@ def my_team(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"ownTier": own_tier(db, u)[0], "seats": n, "used": len(ms), "members": [{**_who(db, m["id"]), "status": m["status"], "at": m["at"]} for m in ms],
             "invites": [_who(db, o) for o in _doc(db, f"teaminv:{u.id}").get("owners") or [] if not gone_for(u, db.get(M.User, o))],
             "memberOf": ({**_who(db, seat["owner"]), "tier": st, "active": st is not None} if seat.get("owner") else None),
-            "note": "Team seats come with RJI AI Business and Enterprise. A person joins only when they accept, and can leave at any time."}
+            "note": "Team seats come with RAJI Business and Enterprise. A person joins only when they accept, and can leave at any time."}
 
 
 class InviteIn(BaseModel): handle: str = Field(min_length=1, max_length=40)
@@ -83,7 +83,7 @@ class OwnerIn(BaseModel): ownerId: str = Field(min_length=1, max_length=64)
 @router.post("/rji/team/invite")
 def invite(b: InviteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); n = seats_of(db, u)
-    if not n: raise HTTPException(403, "Team seats come with RJI AI Business. Your plan has none.")
+    if not n: raise HTTPException(403, "Team seats come with RAJI Business. Your plan has none.")
     h = b.handle.strip().lstrip("@").lower(); t = db.scalars(select(M.User).where(M.User.handle.in_((h, "@" + h)))).first()
     if not t or t.id == u.id: raise HTTPException(404, "No such person")
     row = kv_lock(db, NS, f"team:{u.id}", {}); ms = list((row.value or {}).get("members") or [])

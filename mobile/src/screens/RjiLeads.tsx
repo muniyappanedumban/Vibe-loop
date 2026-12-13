@@ -1,4 +1,4 @@
-// RJI lead replies (features.rjiLeads, OFF): the form owner's own switch. Drafts wait in the RJI inbox; nothing is sent without a tap.
+// RAJI lead replies (features.rjiLeads, OFF): the form owner's own switch. Drafts wait in the RAJI inbox; nothing is sent without a tap.
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text } from 'react-native';
@@ -20,7 +20,7 @@ export function RjiLeadsCard() {
   const save = (v: boolean) => { setBusy(true); call<Mine>('PUT', '/rji/leads', { on: v, text }).then(setD).catch(() => {}).finally(() => setBusy(false)); };
   return <Card>
     <ToggleRow label={$t('app.screens.RjiLeads.on', 'Draft my first message to new leads')} value={d.me.on} onChange={save} />
-    <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiLeads.note', 'Drafts wait in your RJI inbox. Nothing is sent until you tap Send.')}</Text>
+    <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiLeads.note', 'Drafts wait in your RAJI inbox. Nothing is sent until you tap Send.')}</Text>
     {d.me.on ? <>
       <Field placeholder={$t('app.screens.RjiLeads.line', 'A line to add, for example: We reply within an hour.')} value={text} onChangeText={setText} maxLength={300} />
       <Btn small kind="ghost" title={$t('app.screens.RjiLeads.save', 'Save my line')} disabled={busy} onPress={() => save(true)} />

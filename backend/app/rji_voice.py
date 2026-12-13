@@ -1,4 +1,4 @@
-"""RJI AI voice (R192 phase 2, owner GO 12 Dec; Indian users first). Everything OFF: features.rji, rjiVoice; rjiLangDetect (auto-detect of the
+"""RAJI voice (R192 phase 2, owner GO 12 Dec; Indian users first). Everything OFF: features.rji, rjiVoice; rjiLangDetect (auto-detect of the
 language spoken or written, admin ON/OFF; the person has their own autoDetect switch too).
 
 POST /rji/voice/turn {url, conversationId?, lang?, speak?}: the person's own short clip (an upload, ≤ maxClipSec) → text with the same self-hosted
@@ -8,7 +8,7 @@ app's own speech voice reads it, in the language's Indian tag (hi-IN, ta-IN …)
 conversation only when the person turned saveVoiceTranscripts on (consent, owner rule); otherwise the turn is answered and forgotten.
 POST /rji/voice/say {text, lang}: speak a text (voice notes, read aloud) the same way. GET /rji/voice/capabilities: what works here.
 Admin: GET/PUT /admin/rji/voice {maxClipSec, languages (which of rji_lang.LANGS are offered), deviceSpeech, disclosure}. The disclosure
-(rji_lang.DISCLOSURE) opens every call or chat RJI AI has with somebody else; it cannot be turned off (owner rule), only its wording seen."""
+(rji_lang.DISCLOSURE) opens every call or chat RAJI has with somebody else; it cannot be turned off (owner rule), only its wording seen."""
 import os, secrets, subprocess
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -81,7 +81,7 @@ def turn(b: TurnIn, req: Request, u: M.User = Depends(write_limit("rji_voice")),
     from .rji_chat import respond
     from .speech import clip_to_text
     g = gate(db, u, "voice"); s = settings_of(db, u); cfg = config(db)
-    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RJI AI settings")
+    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
     want = base(b.lang or s.get("lang")); whisper_lang = "auto" if (s.get("autoDetect", True) and b.lang is None) else want
     text, heard = clip_to_text(db, u, b.url, whisper_lang if whisper_lang in ("auto", *LANGS) else "auto", cfg["maxClipSec"])
     if not text: return {"heard": "", "reply": None, "speak": None, "stored": False, "message": "I did not catch that. Please try again or type."}
@@ -99,7 +99,7 @@ class SayIn(BaseModel):
 def say(b: SayIn, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
     from .rji_ai import gate, settings_of
     gate(db, u, "voice"); s = settings_of(db, u); cfg = config(db)
-    if not s["switches"].get("voiceReplies", True): raise HTTPException(403, "Voice replies are off in your RJI AI settings")
+    if not s["switches"].get("voiceReplies", True): raise HTTPException(403, "Voice replies are off in your RAJI settings")
     lang = b.lang if b.lang in LANGS or b.lang == "hi-Latn" else base(s.get("lang"))
     return speech_for(db, u, b.text[:cfg["maxSayChars"]], lang, float(s.get("speechRate") or 1.0))
 

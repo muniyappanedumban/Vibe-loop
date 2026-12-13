@@ -1,4 +1,4 @@
-"""RJI help for a company (features.entRji, OFF): 404 until every switch and the company's own switch are on; figures follow the asker's role
+"""RAJI help for a company (features.entRji, OFF): 404 until every switch and the company's own switch are on; figures follow the asker's role
 and part of the company; another company's figures are never reached; help answers come only from published Enterprise help pages."""
 import pytest
 from app.db import SessionLocal
@@ -34,7 +34,7 @@ def test_off_until_every_switch_and_the_company_say_yes(client, turn):
     assert BASE["features"]["entRji"] is False and client.get("/ent/rji", headers=riya).status_code == 404 and ask(client, riya, "how many branches").status_code == 404
     turn(entRji=True); assert client.get("/ent/rji", headers=riya).status_code == 404      # the company's own switch is still off
     rji_for(cid); assert client.get("/ent/rji", headers=riya).status_code == 200
-    turn(rji=False); assert ask(client, riya, "how many branches").status_code == 404      # RJI AI itself off
+    turn(rji=False); assert ask(client, riya, "how many branches").status_code == 404      # RAJI itself off
     turn(rji=True, enterprise=False); assert ask(client, riya, "how many branches").status_code == 404
     turn(enterprise=True); assert ask(client, login(client, "u3@demo.vibeloop.app"), "how many branches").status_code == 404      # not a member of any company
     assert client.post("/ent/rji/ask", json={"question": "how many branches"}).status_code in (401, 403)

@@ -123,7 +123,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
                     from .routes_subs import event
                     s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by)
         if o.kind == "rji" and o.status == "refunded":
-            from .rji_plans import on_money_back; on_money_back(db, o)      # the RJI AI plan this order bought ends with a full refund
+            from .rji_plans import on_money_back; on_money_back(db, o)      # the RAJI plan this order bought ends with a full refund
         if o.kind == "service":
             from . import price_book as PB; PB.on_refunded(db, o, r, o.status == "refunded")
         from .routes_earn import on_membership_back; on_membership_back(db, o)

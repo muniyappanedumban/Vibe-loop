@@ -1,4 +1,4 @@
-"""RJI Intelligence tools (owner 13 Dec): one hub, OFF by default, the shared engine, nothing guessed without a model, search keeps visibility rules."""
+"""RAJI Intelligence tools (owner 13 Dec): one hub, OFF by default, the shared engine, nothing guessed without a model, search keeps visibility rules."""
 import pytest
 from app import models as M
 from app.config_resolver import BASE
@@ -89,7 +89,7 @@ def test_duet_needs_both_people_and_never_guesses(client, riya, admin, on, monke
     assert client.post("/rji/duet/cvduet1/ask", headers=riya, json={"q": "Where should we eat tonight?"}).status_code == 409      # one yes is not enough
     assert client.put("/rji/duet/cvduet1", headers=admin, json={"on": True}).json()["active"] is True
     a = client.post("/rji/duet/cvduet1/ask", headers=riya, json={"q": "Where should we eat tonight?"}).json()
-    assert a["available"] is False and a["text"] is None and a["label"] == "RJI AI (AI-written)" and a["stored"] is False
+    assert a["available"] is False and a["text"] is None and a["label"] == "RAJI (AI-written)" and a["stored"] is False
     assert client.put("/rji/duet/cvduet1", headers=admin, json={"on": False}).json()["active"] is False                         # either person ends it
     assert client.post("/rji/duet/cvduet1/ask", headers=riya, json={"q": "Still there?"}).status_code == 409
     monkeypatch.setitem(BASE["features"], "rjiDuet", False)

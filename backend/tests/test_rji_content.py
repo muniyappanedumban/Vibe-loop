@@ -70,7 +70,7 @@ def test_ads_assistant_reads_real_numbers_drafts_but_never_submits(client, riya,
     client.put(f"/admin/rji/users/{client.get('/me', headers=riya).json()['id']}", headers=admin, json={"tier": "pro", "until": M.now_ms() + 86_400_000})
     assert client.post(f"/rji/ads/{cid}/budget", headers=riya, json={"budget": 200000}).status_code == 409                      # high risk: confirm
     r = client.post(f"/rji/ads/{cid}/budget", headers=riya, json={"budget": 200000, "confirm": True}).json(); assert r["campaign"]["budget"] == 200000 and r["budgetText"] == "₹2,000"
-    assert client.get(f"/business/campaigns", headers=riya).json()[0]["status"] == "draft"                                        # still a draft: RJI AI never submitted it
+    assert client.get(f"/business/campaigns", headers=riya).json()[0]["status"] == "draft"                                        # still a draft: RAJI never submitted it
     t = client.post("/rji/tasks", headers=riya, json={"action": "adsAlert", "when": "in 1 hours", "trigger": "daily"}).json(); assert t["action"] == "adsAlert"
 
 

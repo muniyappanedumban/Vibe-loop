@@ -171,7 +171,7 @@ def test_wake_word_needs_the_admin_switch_and_the_persons_own_opt_in(client, riy
 
 
 def test_no_lifetime_promise_in_any_rji_text_or_saved_plan(client, riya, admin, on):
-    """Owner 13 Dec: no "Free Lifetime". None in what RJI's code, screens or English strings say; an admin can't save one; one saved before the rule is not shown."""
+    """Owner 13 Dec: no "Free Lifetime". None in what RAJI's code, screens or English strings say; an admin can't save one; one saved before the rule is not shown."""
     import json, pathlib, re
     from app import models as M
     from app.db import SessionLocal

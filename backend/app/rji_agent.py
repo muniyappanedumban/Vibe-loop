@@ -1,10 +1,10 @@
-"""RJI super agent (R192, owner 12 Dec): ONE entry point for help — chat, account questions, enquiries — routed inside. features.rjiSuperAgent OFF.
+"""RAJI super agent (R192, owner 12 Dec): ONE entry point for help — chat, account questions, enquiries — routed inside. features.rjiSuperAgent OFF.
 
-People and RJI work the same desk. Nothing new is invented here: the answer is rji_support's (help pages), the hours are help_center.availability
+People and RAJI work the same desk. Nothing new is invented here: the answer is rji_support's (help pages), the hours are help_center.availability
 (the admin's support hours), the case is support_desk's real ticket. This module only decides WHO takes a question:
   1. a topic the admin marked "always a person" (humanOnly), or words that call for a person  → a ticket for the team, always;
   2. a question about the asker's OWN account ("my plan", "my payment"; not one with refund/safety words) → the person's own account summary (rji_support.account), if their accountChecks switch is on;
-  3. a topic with an admin playbook → that saved reply, word for word;   4. otherwise RJI's help-page answer.
+  3. a topic with an admin playbook → that saved reply, word for word;   4. otherwise RAJI's help-page answer.
 When no answer is found: a ticket. The reply says honestly whether the team is in its hours now ("online") or the case waits in the queue.
 Payments and account deletion are never done here; they keep their own confirmations.
   POST /rji/agent {text, lang?, module?}   ·   POST /rji/agent/voice {url, module?}   ·   admin GET/PUT /admin/rji/agent {humanOnly, playbooks, tone, langs, autoQueue}
@@ -49,7 +49,7 @@ def _queue(db: Session, req: Request, u: M.User, module: str | None, cat: str, q
     """The real support ticket, as the person would file it. None when it could not be filed (the reply then says so)."""
     from .support_desk import NewIn, create
     try:
-        t = create(NewIn(module=module or "glow", category=cat, subject=q[:120] if len(q) >= 4 else "Help needed", details=f"[asked RJI AI first] {q}".ljust(10, ".")), req, u, db)
+        t = create(NewIn(module=module or "glow", category=cat, subject=q[:120] if len(q) >= 4 else "Help needed", details=f"[asked RAJI first] {q}".ljust(10, ".")), req, u, db)
         return {"code": t.get("ticket"), "id": t.get("id")}
     except HTTPException as e: db.rollback(); log.info("rji agent could not queue: %s", e.detail); return None
 
@@ -68,7 +68,7 @@ def _route(db: Session, req: Request, u: M.User, q: str, lang: str | None, modul
     human = base["escalate"] or (cat in cfg["humanOnly"] and not mine)
     if not human and mine:
         if s["switches"].get("accountChecks", True) is False:
-            return {**out, "handledBy": "rji", "kind": "answer", "say": "Account checks are off in your RJI AI settings. Turn them on there and ask again."}
+            return {**out, "handledBy": "rji", "kind": "answer", "say": "Account checks are off in your RAJI settings. Turn them on there and ask again."}
         return {**out, "handledBy": "rji", "kind": "account", "account": account(u, db), "say": "Here is your own account, from the records named below."}
     if not human and cfg["playbooks"].get(cat):
         return {**out, "handledBy": "rji", "kind": "playbook", "say": cfg["playbooks"][cat], "source": "Saved reply from the LoopVib team"}
@@ -104,7 +104,7 @@ def agent_voice(b: VoiceIn, req: Request, u: M.User = Depends(write_limit("rji_v
     from .rji_voice import config as vcfg, speech_for
     from .speech import clip_to_text
     s = settings_of(db, u)
-    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RJI AI settings")
+    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
     text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
     if not text: return {"heard": "", "handledBy": "rji", "kind": "answer", "say": "I did not catch that. Please try again or type."}
     out = _route(db, req, u, text[:500], None, b.module, heard)
@@ -119,7 +119,7 @@ class CfgIn(BaseModel):
 @router.get("/admin/rji/agent")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     return {**config(db), "categories": CATS, "tones": TONES, "languages": sorted(LANGS),
-            "note": "Agent hours are your Support hours (Help Centre). humanOnly topics always go to a person. A playbook is sent word for word. Payments and deletions are never done by RJI."}
+            "note": "Agent hours are your Support hours (Help Centre). humanOnly topics always go to a person. A playbook is sent word for word. Payments and deletions are never done by RAJI."}
 
 @router.put("/admin/rji/agent")
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):

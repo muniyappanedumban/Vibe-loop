@@ -1,5 +1,5 @@
-"""R192 preview #6 Elder mode: a per-user RJI setting (bigger text + slower voice + double-confirm).
-The app reads it; the server also slows the spoken voice. Admin-off of RJI still gates it."""
+"""R192 preview #6 Elder mode: a per-user RAJI setting (bigger text + slower voice + double-confirm).
+The app reads it; the server also slows the spoken voice. Admin-off of RAJI still gates it."""
 import pytest
 from app.config_resolver import BASE
 from app.rji_ai import ENGINES

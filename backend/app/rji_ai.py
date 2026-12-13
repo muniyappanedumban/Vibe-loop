@@ -1,12 +1,12 @@
-"""RJI AI (owner GO 12 Dec 2026): the assistant inside LoopVib. This file is the core: switches, the entitlement engine, the person's own
-controls, the ten-check gate every RJI AI route passes, usage counting and the Super Admin desk. Chat lives in rji_chat, plans and the
-separate RJI AI subscription in rji_plans, models in rji_models. Preview the owner approved: VIBELOOP-DOCUMENTATION/SCREENSHOTS/RJI-AI/.
+"""RAJI (owner GO 12 Dec 2026): the assistant inside LoopVib. This file is the core: switches, the entitlement engine, the person's own
+controls, the ten-check gate every RAJI route passes, usage counting and the Super Admin desk. Chat lives in rji_chat, plans and the
+separate RAJI subscription in rji_plans, models in rji_models. Preview the owner approved: VIBELOOP-DOCUMENTATION/SCREENSHOTS/RJI-AI/.
 
 Switches (features.*, all OFF until the owner turns them on; the registry test keeps a row for each):
   rji (master; off = hidden everywhere, every job refused) and one per engine: rjiChat rjiVoice rjiAutomation rjiSocial rjiMessaging
   rjiPhone rjiAds rjiVideo rjiScheduling rjiIntegrations rjiMemory rjiLearning rjiExternalModels rjiStudio rjiSupport (all depend on rji).
 Order of checks in gate() (spec section 20), the first "no" wins:
-  1 signed in · 2 not suspended for RJI AI · 3 tier entitlement (rji_plans.tier_of: admin override > paid RJI AI plan > bundled in the
+  1 signed in · 2 not suspended for RAJI · 3 tier entitlement (rji_plans.tier_of: admin override > paid RAJI plan > bundled in the
   LoopVib plan > Free) · 4 the person's own switch for the feature (and "pause all" for anything that acts) · 5 the admin switch of
   the engine and the master · 6 connection (the caller checks its own integration) · 7 usage limit of the day · 8 policy (AI stop,
   the person's AI switch) · 9 risk: high always needs a fresh confirm · 10 the caller validates its input.
@@ -15,8 +15,8 @@ Nothing here trains on anything. Admin controls can only take away; they never t
   GET/PUT /rji/settings                 my switches, approval mode, language, voice, model
   POST /rji/pause {on}                  pause all automations (nothing that acts runs)
   POST /rji/stop                        stop everything of mine now (pause + every engine switch off)
-  GET  /rji/activity                    what RJI AI did for me (audit rows)
-  GET  /rji/export                      my RJI AI data
+  GET  /rji/activity                    what RAJI did for me (audit rows)
+  GET  /rji/export                      my RAJI data
   GET  /admin/rji/overview              counts
   GET/PUT /admin/rji/entitlements       feature × tier values (config perm, audited)
   GET/PUT /admin/rji/users/{uid}        tier override, limits, per-feature off, suspend (config perm, audited)"""
@@ -35,8 +35,8 @@ from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["rji-ai"])
-NAME = "RJI AI"
-ENGINES = {"rjiShield": "RJI Shield (scam and safety checks)", "rjiChat": "AI Chat", "rjiVoice": "Voice assistant", "rjiAutomation": "Automation engine", "rjiSocial": "Social media automation",
+NAME = "RAJI"
+ENGINES = {"rjiShield": "RAJI Shield (scam and safety checks)", "rjiChat": "AI Chat", "rjiVoice": "Voice assistant", "rjiAutomation": "Automation engine", "rjiSocial": "Social media automation",
            "rjiMessaging": "Messaging automation", "rjiPhone": "Phone assistant", "rjiAds": "Advertising assistant", "rjiVideo": "Video assistance",
            "rjiScheduling": "Scheduling", "rjiIntegrations": "External integrations", "rjiMemory": "AI memory", "rjiLearning": "AI learning",
            "rjiExternalModels": "External AI models", "rjiStudio": "Avatar video and voice studio", "rjiSupport": "AI support desk"}
@@ -66,11 +66,11 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
     "integrations":  ("Connected accounts",           "rjiIntegrations","medium", (2, 4, 8, 25, 250)),
     "phone":         ("Phone actions (alarm, open app, call, message, UPI link)", "rjiPhone", "medium", ("basic", "basic", "advanced", "advanced", "advanced")),
     "autoAnswer":    ("Auto call accept",             "rjiPhone",       "medium", ("off", "off", "basic", "advanced", "advanced")),
-    "support":       ("Help and support by RJI AI",   "rjiSupport",     "low",    ("basic", "advanced", "advanced", "advanced", "advanced")),
+    "support":       ("Help and support by RAJI",   "rjiSupport",     "low",    ("basic", "advanced", "advanced", "advanced", "advanced")),
     "team":          ("Team seats",                   "rjiAutomation",  "medium", (0, 0, 0, 5, 500)),
     "externalModels":("Advanced cloud model",         "rjiExternalModels","low",  ("off", "basic", "advanced", "advanced", "advanced")),
-    "payments":      ("Payments through RJI AI",      "rjiAutomation",  "high",   ("off", "off", "off", "basic", "advanced")),
-    "shield":        ("RJI Shield scam and safety check", "rjiShield",   "low",    ("basic", "advanced", "advanced", "advanced", "advanced")),
+    "payments":      ("Payments through RAJI",      "rjiAutomation",  "high",   ("off", "off", "off", "basic", "advanced")),
+    "shield":        ("RAJI Shield scam and safety check", "rjiShield",   "low",    ("basic", "advanced", "advanced", "advanced", "advanced")),
 }
 LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # the Free plan's core: never "off" on Free
 USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "autoComments", "autoPost", "scheduling", "video", "messaging",
@@ -135,8 +135,8 @@ def on_for(db: Session, u: M.User | None) -> bool:
     return feature(db, u, "rji") is True
 
 def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: bool = False, count: bool = True, switches: bool = True) -> dict:
-    """Every RJI AI action passes here first. Returns {tier, value, risk}; raises with one plain sentence otherwise."""
-    if fid not in CATALOGUE: raise HTTPException(500, f"unknown RJI AI feature {fid}")
+    """Every RAJI action passes here first. Returns {tier, value, risk}; raises with one plain sentence otherwise."""
+    if fid not in CATALOGUE: raise HTTPException(500, f"unknown RAJI feature {fid}")
     name, engine, base_risk, _ = CATALOGUE[fid]; risk = risk or base_risk
     from .realtime import feature
     if not on_for(db, u) or feature(db, u, engine) is not True: raise HTTPException(404, "Not available")                       # 5 admin
@@ -183,10 +183,10 @@ class SettingsIn(BaseModel):
     approval: Literal["suggest", "approve", "chat", "auto"] | None = None      # chat: by itself only in the 1:1 chats I picked (rji_auto autochat)
     lang: str | None = Field(default=None, max_length=10); voice: str | None = Field(default=None, max_length=40); model: str | None = Field(default=None, max_length=40)
     autoDetect: bool | None = None; saveVoiceTranscripts: bool | None = None; speechRate: float | None = Field(default=None, ge=0.5, le=2.0)
-    callVoice: bool | None = None      # owner 13 Dec: let RJI speak inside my live calls; the person's own opt-in, OFF by default (needs features.rjiCallVoice)
-    wakeWord: bool | None = None       # audit row 13: "Hello RJI" listening on this phone; the person's own opt-in, OFF by default (needs features.rjiWakeWord)
-    elderMode: bool | None = None      # preview #6: bigger text + slower voice + double-confirm (the app reads this; RJI also slows the spoken voice)
-    awayText: str | None = Field(default=None, max_length=300)      # what RJI says for a missed call (autoAnswer); empty = the default in the caller's language
+    callVoice: bool | None = None      # owner 13 Dec: let RAJI speak inside my live calls; the person's own opt-in, OFF by default (needs features.rjiCallVoice)
+    wakeWord: bool | None = None       # audit row 13: "Hello RAJI" listening on this phone; the person's own opt-in, OFF by default (needs features.rjiWakeWord)
+    elderMode: bool | None = None      # preview #6: bigger text + slower voice + double-confirm (the app reads this; RAJI also slows the spoken voice)
+    awayText: str | None = Field(default=None, max_length=300)      # what RAJI says for a missed call (autoAnswer); empty = the default in the caller's language
 
 @router.get("/rji/settings")
 def get_settings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

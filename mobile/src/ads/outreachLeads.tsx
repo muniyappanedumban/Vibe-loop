@@ -1,4 +1,4 @@
-// RJI Outreach leads inside the Ads Manager Leads screen. Read from GET /rji/outreach/leads;
+// RAJI Outreach leads inside the Ads Manager Leads screen. Read from GET /rji/outreach/leads;
 // the server answers 404 while rjiOutreach is OFF, and then nothing shows here.
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
@@ -17,7 +17,7 @@ export function OutreachLeads() {
   useEffect(() => { let live = true; loadOutreachLeads().then(r => { if (live) setItems(r.items); }).catch(() => { if (live) setItems(null); }); return () => { live = false; }; }, []);
   if (!items) return null;
   return <Card style={{ marginBottom: S.md }}>
-    <Text style={T.h3}>RJI Outreach</Text>
+    <Text style={T.h3}>RAJI Outreach</Text>
     {!items.length ? <Text style={T.small}>Nobody reached yet.</Text> : items.map(l =>
       <Text key={l.id} style={T.body}>{l.name} {l.handle} · {dayText(l.sentAt)} · {OUTREACH_STAGE[l.stage] ?? l.stage}</Text>)}
   </Card>;

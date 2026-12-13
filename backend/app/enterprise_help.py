@@ -1,7 +1,7 @@
 """LoopVib for Enterprise, the help pages: ordinary Help Centre articles in one category ("enterprise"), so staff edit them and turn each
 one on or off where they edit every other help page (admin Help). The category follows features.entHelp (OFF), which needs features.enterprise.
   POST /admin/ent/help/starter  (content)   adds the category and the starter pages; a page that exists is never overwritten
-  GET  /ent/help                (signed in) the published pages of the category: the company panel and RJI answer from these. 404 while off.
+  GET  /ent/help                (signed in) the published pages of the category: the company panel and RAJI answer from these. 404 while off.
 The starter pages describe only what is built (requests, the panel, branches, people, limits); pages for later parts come with those parts."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select

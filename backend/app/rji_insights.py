@@ -1,10 +1,10 @@
-"""RJI AI admin Insights (R192, audit row 17). features.rjiInsights OFF; config perm. Read-only, counts only, never one person's rows.
-Everything comes from rows already kept: RJI use counters (KV rji "use:<uid>:<day>"), posts (lang, author's state from the profile) and
-RJI subscriptions. A group smaller than MIN_GROUP is folded into "other", so a count never points at one person.
+"""RAJI admin Insights (R192, audit row 17). features.rjiInsights OFF; config perm. Read-only, counts only, never one person's rows.
+Everything comes from rows already kept: RAJI use counters (KV rji "use:<uid>:<day>"), posts (lang, author's state from the profile) and
+RAJI subscriptions. A group smaller than MIN_GROUP is folded into "other", so a count never points at one person.
   GET /admin/rji/insights?days=7&write=0
-    features : per RJI feature: uses and people this period and the one before, and the drop-off (people who used it before, not now)
+    features : per RAJI feature: uses and people this period and the one before, and the drop-off (people who used it before, not now)
     content  : posts of the period by language and by state
-    segments : people who used RJI AI, by tier; new, returning and lapsed
+    segments : people who used RAJI, by tier; new, returning and lapsed
     improve  : this week's "what to improve" list, worked out by fixed rules from the numbers above (source "rules").
                With write=1 and the free server model (Ollama) on, the same list is also put into plain words by that model (source
                "model"); with no model it says so. The model sees only the totals, never a person's text. No outside AI spend."""
@@ -80,8 +80,8 @@ def build(db: Session, days: int, a: M.User) -> dict:
             improve.append({"rule": "unused", "text": f"{name} is switched on but nobody used it in {days} days. Check that people can find it, or switch it off."})
     if hit >= MIN_GROUP: improve.append({"rule": "limit", "text": f"{hit} people reached the free chat limit of {free_chat} a day. Consider a higher free limit or a clearer Plus offer."})
     top = max(by_lang.items(), key=lambda x: x[1], default=None)
-    if top and top[0] not in ("en", "unknown") and top[1] >= MIN_GROUP: improve.append({"rule": "language", "text": f"Most posts of the period are in “{top[0]}” ({top[1]}). Check that RJI AI's replies and lessons read well in that language."})
-    if not feats: improve.append({"rule": "no-data", "text": f"Nobody used RJI AI in the last {days} days, so there is nothing to compare yet."})
+    if top and top[0] not in ("en", "unknown") and top[1] >= MIN_GROUP: improve.append({"rule": "language", "text": f"Most posts of the period are in “{top[0]}” ({top[1]}). Check that RAJI's replies and lessons read well in that language."})
+    if not feats: improve.append({"rule": "no-data", "text": f"Nobody used RAJI in the last {days} days, so there is nothing to compare yet."})
     return {"days": days, "from": a0.isoformat(), "to": today.isoformat(), "features": feats,
             "content": {"byLanguage": _fold(by_lang), "byState": _fold(by_state)},
             "segments": {"byTier": _fold(tiers) if sum(tiers.values()) >= MIN_GROUP else [], "active": len(act), "new": len(act - old), "returning": len(act & old), "lapsed": len(old - act), "reachedFreeChatLimit": hit},
@@ -92,7 +92,7 @@ def build(db: Session, days: int, a: M.User) -> dict:
 @router.get("/admin/rji/insights")
 def insights(days: int = Query(7, ge=1, le=31), write: bool = False, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .realtime import feature
-    if feature(db, a, "rjiInsights") is not True: raise HTTPException(404, "RJI Insights is off")
+    if feature(db, a, "rjiInsights") is not True: raise HTTPException(404, "RAJI Insights is off")
     out = build(db, days, a)
     if write:
         from . import rji_models

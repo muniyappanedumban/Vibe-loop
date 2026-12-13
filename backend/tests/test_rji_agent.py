@@ -42,7 +42,7 @@ def test_account_question_reads_my_own_account_and_my_switch_wins(client, riya, 
     on(); j = _ask(client, riya, "what is my plan?").json()
     assert j["handledBy"] == "rji" and j["kind"] == "account" and j["account"]["account"]["handle"] and "your account" in j["account"]["sources"]
     client.put("/rji/settings", headers=riya, json={"switches": {"accountChecks": False}})
-    j = _ask(client, riya, "what is my plan?").json(); assert j["kind"] == "answer" and "account" not in j and "off in your RJI AI settings" in j["say"]
+    j = _ask(client, riya, "what is my plan?").json(); assert j["kind"] == "answer" and "account" not in j and "off in your RAJI settings" in j["say"]
     assert client.get("/rji/support/account", headers=riya).status_code == 403
     client.put("/rji/settings", headers=riya, json={"switches": {"support": False}})
     assert _ask(client, riya, "what is my plan?").status_code == 403                 # the person's whole-support OFF wins over the admin's ON

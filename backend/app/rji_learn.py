@@ -1,8 +1,8 @@
-"""RJI AI Learning (R192, audit row 16). features.rjiLearning (declared in rji_ai, OFF) AND the master features.rji.
+"""RAJI Learning (R192, audit row 16). features.rjiLearning (declared in rji_ai, OFF) AND the master features.rji.
 Two honest parts, no model needed and nothing guessed:
-  1. Lessons: short "how to use RJI AI" cards, each with a "Take me there" screen. The admin edits the list; a lesson whose own switch is off
+  1. Lessons: short "how to use RAJI" cards, each with a "Take me there" screen. The admin edits the list; a lesson whose own switch is off
      is not shown. The person can mark a lesson done.
-  2. "What RJI AI has learned about you": only counts read from the person's OWN rows (which RJI features they used in the last 7 days, how
+  2. "What RAJI has learned about you": only counts read from the person's OWN rows (which RAJI features they used in the last 7 days, how
      many notes it remembers, their chosen language), shown only while their own Memory switch is on. Nothing is inferred about them and
      nothing here trains a model. DELETE clears their lesson marks; memory itself is deleted on the memory routes.
   GET /rji/learning · POST /rji/learning/{id}/done · DELETE /rji/learning · admin GET/PUT /admin/rji/learning (config perm, audited)"""
@@ -23,13 +23,13 @@ ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks"
           "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
-    {"id": "chat",     "title": "Ask RJI AI anything",          "body": "Type or speak a question. RJI AI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
+    {"id": "chat",     "title": "Ask RAJI anything",          "body": "Type or speak a question. RAJI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
     {"id": "remind",   "title": "Reminders in plain words",     "body": "Say “remind me to call the customer at 5 pm”. It appears under Tasks and you can cancel it there.", "route": "RjiTasks", "needs": "rjiScheduling"},
-    {"id": "replies",  "title": "Reply ideas you approve",      "body": "RJI AI drafts a reply to a message. Nothing is sent until you tap Send, unless you turn on automatic replies for that chat.", "route": "RjiInbox", "needs": "rjiMessaging"},
-    {"id": "shield",   "title": "Check a message for scams",    "body": "Paste a message or link. RJI AI tells you which warning signs it found and why. It never asks for an OTP, PIN or card number.", "route": "RjiShield", "needs": "rjiShield"},
+    {"id": "replies",  "title": "Reply ideas you approve",      "body": "RAJI drafts a reply to a message. Nothing is sent until you tap Send, unless you turn on automatic replies for that chat.", "route": "RjiInbox", "needs": "rjiMessaging"},
+    {"id": "shield",   "title": "Check a message for scams",    "body": "Paste a message or link. RAJI tells you which warning signs it found and why. It never asks for an OTP, PIN or card number.", "route": "RjiShield", "needs": "rjiShield"},
     {"id": "write",    "title": "Captions and posts in your language", "body": "Give a few words; get a caption and hashtags in the language you write. You edit and post it yourself.", "route": "RjiWrite", "needs": "rjiSocial"},
     {"id": "phone",    "title": "Alarms, calls and apps by voice", "body": "“Set alarm 6 am tomorrow”, “call Amma”, “open Maps”. Each action opens on your screen for your tap; nothing runs by itself.", "route": "RjiPhone", "needs": "rjiPhone"},
-    {"id": "stop",     "title": "Pause or stop everything",     "body": "One button pauses all automations; another stops all RJI AI activity. Both are at the top of RJI AI settings.", "route": "RjiSettings", "needs": ""},
+    {"id": "stop",     "title": "Pause or stop everything",     "body": "One button pauses all automations; another stops all RAJI activity. Both are at the top of RAJI settings.", "route": "RjiSettings", "needs": ""},
     {"id": "plans",    "title": "Plans and what each adds", "body": "See what your plan includes and what the others add. You are never charged without your OK, and nothing renews by itself.", "route": "RjiPlans", "needs": ""},
 ]
 
@@ -66,7 +66,7 @@ def learning(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         about = {"usedThisWeek": [{"feature": k, "name": CATALOGUE[k][0] if k in CATALOGUE else k, "times": n} for k, n in sorted(w.items(), key=lambda x: -x[1])[:5]],
                  "notesRemembered": len(memory_items(db, u)), "language": s["lang"]}
     return {"lessons": items, "doneCount": sum(1 for x in items if x["done"]), "aboutYou": about,
-            "note": "These are counts from your own use, shown only to you. RJI AI does not guess things about you and does not train a model on your messages."}
+            "note": "These are counts from your own use, shown only to you. RAJI does not guess things about you and does not train a model on your messages."}
 
 @router.post("/rji/learning/{lid}/done")
 def mark_done(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

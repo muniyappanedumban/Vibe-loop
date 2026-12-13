@@ -20,7 +20,7 @@ test('any personal account can start advertising; switching account mode stays o
   assert.match(b, /any_account_can_advertise/);
   assert.match(b, /navigation\.navigate\('AccountMode'\)/);
 });
-test('RJI helps inside Ads Manager only while rji and rjiAds are ON', () => {
+test('RAJI helps inside Ads Manager only while rji and rjiAds are ON', () => {
   const b = src('../src/screens/Business.tsx');
   assert.match(b, /rji === true && \(x\.cfg\.features as any\)\?\.rjiAds === true/);
   assert.match(b, /rjiAds \? <Card[^\n]*navigate\('RjiAds'\)/);

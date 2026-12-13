@@ -1,10 +1,10 @@
-"""RJI AI Chat: conversations, memory, reminders and the first tools. Every message passes rji_ai.gate("chat"). Replies are labelled automated
+"""RAJI Chat: conversations, memory, reminders and the first tools. Every message passes rji_ai.gate("chat"). Replies are labelled automated
 and say which model answered (or that rules did). Tools act only on the person's own data in LoopVib; anything that would send, publish or
 pay is drafted and waits for the person's OK in the app (approval mode), never done from a chat line.
 Intents before any model: remember (memory), remind (reminder), my reminders / my memory, help (the help centre, as Saathi did), stop.
   POST /rji/chat {text, conversationId?, lang?}      → {conversationId, reply: {text, model, source, intent, actions}}
   GET  /rji/conversations · GET/DELETE /rji/conversations/{id} · DELETE /rji/conversations
-  GET/POST/DELETE /rji/memory[/{id}]                  what RJI AI remembers (counted against the tier's memory items)
+  GET/POST/DELETE /rji/memory[/{id}]                  what RAJI remembers (counted against the tier's memory items)
   GET/POST/DELETE /rji/reminders[/{id}]               reminders (counted against scheduled items)"""
 import re
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -30,9 +30,9 @@ HELP = re.compile(r"\b(how do i|how to|help|where is|kaise|eppadi|settings?|payo
 FIND = re.compile(r"^(?:search(?:\sfor)?|find|look\sfor)\s(.{2,80})$|^(.{2,80})\s(?:dhundo|dhoondo|khojo|ढूंढो|खोजो)$", re.I)
 GOTO = re.compile(r"^(?:open|go to|show(?: me)?|take me to)\s(?:my\s|the\s)?(.{2,40})$|^(?:mera\s|meri\s)?(.{2,40})\s(?:kholo|dikhao|खोलो|दिखाओ)$", re.I)
 NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip planner": ("TripPlanner", "the trip planner"), "travel": ("TravelList", "your travel list"), "travel list": ("TravelList", "your travel list"),
-       "towns": ("Towns", "Towns"), "ads manager": ("Business", "Ads Manager"), "ads": ("RjiAds", "your ads with RJI AI"), "campaigns": ("RjiAds", "your ads with RJI AI"),
+       "towns": ("Towns", "Towns"), "ads manager": ("Business", "Ads Manager"), "ads": ("RjiAds", "your ads with RAJI"), "campaigns": ("RjiAds", "your ads with RAJI"),
        "notifications": ("Notifications", "your notifications"), "earnings": ("Earnings", "your earnings"), "explore": ("Explore", "Explore"), "safe arrival": ("SafeArrival", "Safe Arrival"),
-       "plans": ("RjiPlans", "RJI AI plans"), "inbox": ("RjiInbox", "your RJI AI inbox"), "reminders": ("RjiTasks", "your reminders"), "tasks": ("RjiTasks", "your tasks"), "support": ("RjiSupport", "Help by RJI AI")}
+       "plans": ("RjiPlans", "RAJI plans"), "inbox": ("RjiInbox", "your RAJI inbox"), "reminders": ("RjiTasks", "your reminders"), "tasks": ("RjiTasks", "your tasks"), "support": ("RjiSupport", "Help by RAJI")}
 
 def take_me(text: str) -> dict | None:
     """{label, route, params?, say} for a search or a named screen; None for anything else."""
@@ -138,7 +138,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     reply = {"from": "rji", "at": now, "automated": True, "label": LABEL.get(lang, LABEL["en"]), "lang": lang, "actions": [], "model": None, "source": "rules", "intent": "chat"}
     parts = ["Please don't share passwords, OTPs or card numbers; LoopVib never asks for them. I hid what you typed."] if had_secret else []
     if STOP.search(text):
-        from .rji_ai import stop_all; stop_all(u, db); reply["intent"] = "stop"; parts.append("Done. All your RJI AI automations are paused and the acting switches are off. Chat stays on.")
+        from .rji_ai import stop_all; stop_all(u, db); reply["intent"] = "stop"; parts.append("Done. All your RAJI automations are paused and the acting switches are off. Chat stays on.")
     elif (m := REMEMBER.match(_flat(text))):
         it = add_memory(db, u, m.group(1)); reply["intent"] = "remember"; parts.append(f"Remembered: “{it['text']}”. You can see and delete it under Memory & data.")
     elif (m := REMIND.match(_flat(text))):
@@ -149,7 +149,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.parse(text, rji_phone.config(db))):
         reply["intent"] = "phone"; reply["phone"] = it; parts.append(it["say"])
         if it.get("android") or it.get("ios"): reply["actions"].append({"label": "Yes, open it", "url": it.get("android") or it.get("ios"), "ios": it.get("ios"), "android": it.get("android")})
-        if it.get("fallback"): reply["actions"].append({"label": "Set an RJI reminder instead", "route": "RjiTasks", "fallback": it["fallback"]})
+        if it.get("fallback"): reply["actions"].append({"label": "Set a RAJI reminder instead", "route": "RjiTasks", "fallback": it["fallback"]})
     elif LIST_REM.search(text):
         items = [x for x in reminder_items(db, u) if not x.get("done")]; reply["intent"] = "reminders"
         parts.append("Your open reminders: " + " · ".join(f"{x['text']}{(' (' + x['when'] + ')') if x.get('when') else ''}" for x in items) if items else "You have no open reminders.")
@@ -159,7 +159,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     else:
         from . import rji_models
         from .rji_lang import LANGS, base
-        steer = {"from": "system", "text": f"You are RJI AI, LoopVib's assistant. Answer in {'Hindi written in Latin letters (Hinglish)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}. Use Indian formats: ₹, lakh and crore, dd-mm-yyyy, IST. Be brief and natural."}
+        steer = {"from": "system", "text": f"You are RAJI, LoopVib's assistant. Answer in {'Hindi written in Latin letters (Hinglish)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}. Use Indian formats: ₹, lakh and crore, dd-mm-yyyy, IST. Be brief and natural."}
         if feature(db, u, "regionalTalkModes") is True:      # L1621: the person's own conversation style (settings.talkMode), same list Saathi uses
             from .claude_ai import TALK_MODES
             steer["text"] += " " + TALK_MODES.get(str((u.settings or {}).get("talkMode") or "auto"), "")

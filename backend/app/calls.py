@@ -50,7 +50,7 @@ def missed(db: Session, c: M.Call):
     caller = db.get(M.User, c.caller_id); who = "" if hides(db, c.callee_id, c.caller_id) else f" from {caller.name if caller else 'someone'}"
     chat_notice(db, c.callee_id, "call", f"Missed {'video' if c.media == 'video' else 'voice'} call{who}", "", "Calls", {"callId": c.id})
     db.commit()
-    from .rji_phone import on_missed; on_missed(db, c)      # RJI AI auto-answer in chat (rjiPhone + the person's calls switch); never raises
+    from .rji_phone import on_missed; on_missed(db, c)      # RAJI auto-answer in chat (rjiPhone + the person's calls switch); never raises
 
 def sweep(db: Session) -> int:
     """Nobody answered and neither phone said so (no battery, no network): the person still hears about the missed call. Runs every few seconds (chat_due.due_loop)."""
@@ -98,7 +98,7 @@ def _invite(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
     silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
     try:
-        from .rji_shield import caller_summary; shield = caller_summary(db, u, to)      # R192 RJI Shield: what the callee sees before accept (OFF unless rjiShield and their switch)
+        from .rji_shield import caller_summary; shield = caller_summary(db, u, to)      # R192 RAJI Shield: what the callee sees before accept (OFF unless rjiShield and their switch)
     except Exception: shield = None
     publish_as(publish, [to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent, **({"shield": shield} if shield else {})}, "from", u)
     if not hub.online(to.id) and not silent:

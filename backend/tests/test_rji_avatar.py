@@ -55,13 +55,13 @@ def test_clone_needs_fresh_yes_and_lipsync_runs_when_installed(client, riya, adm
         db.commit()
     client.put("/rji/settings", headers=riya, json={"switches": {"avatarVideo": True, "voiceClone": True}})
     # give the current pro tier: force entitlement by admin plan is complex; instead check the allow-clone gate path
-    s = client.post("/rji/studio/voice-sample", headers=riya, json={"url": "/media/rjivoc1.m4a", "consentText": "This is my own voice and I allow RJI AI to clone it."})
+    s = client.post("/rji/studio/voice-sample", headers=riya, json={"url": "/media/rjivoc1.m4a", "consentText": "This is my own voice and I allow RAJI to clone it."})
     # voice-sample may 403 on Free; only continue the clone-consent assertions when the plan allows it
     cap = client.get("/rji/studio/capabilities", headers=riya).json()
     assert cap["lipSync"] is True and cap["voiceClone"] is True   # engines are live for everyone's capability view
     if s.status_code == 200:
         assert cap["cloneAllowed"] is False
-        a = client.post("/rji/studio/voice-sample/allow-clone", headers=riya, json={"consentText": "This is my own voice and I allow RJI AI to clone it."})
+        a = client.post("/rji/studio/voice-sample/allow-clone", headers=riya, json={"consentText": "This is my own voice and I allow RAJI to clone it."})
         assert a.status_code == 200 and a.json()["cloneReady"] is True
 
 
@@ -114,7 +114,7 @@ def test_text_to_video_waits_until_an_engine_is_installed_then_renders(client, r
 
 
 def test_call_voice_needs_admin_person_and_bridge(client, riya, on, monkeypatch):
-    """RJI speaking in a live call: off by default; the person's opt-in alone is not enough; ready only with admin switch + opt-in + a configured bridge."""
+    """RAJI speaking in a live call: off by default; the person's opt-in alone is not enough; ready only with admin switch + opt-in + a configured bridge."""
     cv = client.get("/rji/phone/capabilities", headers=riya).json()["callVoice"]
     assert cv == {**cv, "adminOn": False, "yours": False, "ready": False} and "Waiting" in cv["note"]
     assert client.put("/rji/settings", headers=riya, json={"callVoice": True}).status_code == 200

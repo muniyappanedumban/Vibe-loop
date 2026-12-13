@@ -1,4 +1,4 @@
-// RJI AI Insights (features.rjiInsights, OFF). Counts only: feature use and drop-off, content by language and state, segments, and the
+// RAJI Insights (features.rjiInsights, OFF). Counts only: feature use and drop-off, content by language and state, segments, and the
 // weekly "what to improve" list worked out by fixed rules. "Put in plain words" uses the free server model only; with none it says so.
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
@@ -24,7 +24,7 @@ export default function RjiInsightsCard() {
       <button type="button" className="btn sm" disabled={busy || !d} onClick={() => load(true)}>Put the list in plain words (free server model)</button></div>
     {msg ? <p>{msg}</p> : null}
     {d ? <>
-      <p>{d.from} to {d.to}. {d.segments.active} people used RJI AI: {d.segments.new} new, {d.segments.returning} returning; {d.segments.lapsed} used it before and not now. {d.segments.reachedFreeChatLimit} reached the free chat limit.</p>
+      <p>{d.from} to {d.to}. {d.segments.active} people used RAJI: {d.segments.new} new, {d.segments.returning} returning; {d.segments.lapsed} used it before and not now. {d.segments.reachedFreeChatLimit} reached the free chat limit.</p>
       <b>What to improve this week</b>
       <ul>{d.improve.map((x, i) => <li key={i}>{x.text}</li>)}</ul>
       {d.written ? (d.written.text ? <p><Pill tone="mint">written by {d.written.model ?? 'the server model'}</Pill> {d.written.text}</p> : <p>{d.written.note}</p>) : null}
