@@ -57,3 +57,7 @@ export function state(p: EntPrice, now: number): 'on' | 'off' | 'not started' | 
   if (p.endAt && p.endAt <= now) return 'ended'; if (!p.on) return 'off'; if (p.startAt && p.startAt > now) return 'not started'; return 'on';
 }
 export const dayMs = (d: string): number | null => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(d + 'T00:00:00+05:30').getTime() : null;
+/** The brands a price may name: only the chosen company's own (the server refuses any other). */
+export const brandsOf = <B extends { id: string; advertiserId: string | null }>(all: B[] | null | undefined, company: string): B[] => company ? (all ?? []).filter(b => b.advertiserId === company) : [];
+/** What part of a company a price covers, in words; empty when it covers everything. */
+export const partWords = (brand: string, zone: string, module: string) => [brand && `brand ${brand}`, zone.trim() && `zone ${zone.trim()}`, module === 'glow' ? 'Glow only' : module === 'hush' ? 'Hush only' : ''].filter(Boolean).join(', ');
