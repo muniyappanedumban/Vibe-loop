@@ -91,12 +91,13 @@ def reply_faults(answer: str, plan: dict) -> list[str]:
     def foreign(ch):
         o = ord(ch)
         if o < 0x0250: return False                                    # ASCII and Latin letters are judged below
+        if o in (0x0964, 0x0965): return False                         # the danda is the full stop of every Indian script, though it sits in the Devanagari block (it had every Bengali reply rejected)
         if 0x2000 <= o <= 0x206F or not ch.isalpha() and not (0x0900 <= o <= 0x0D7F): return False   # punctuation, joiners, digits
         return not any(k == want and a <= o <= b for k, a, b in SCRIPTS)
     if any(foreign(ch) for ch in answer): out.append("script")
     words = re.findall(r"[A-Za-z]{2,}", answer)
     if re.search(r"[‘’“”\"]|(?<![A-Za-z])'|'(?![A-Za-z])", answer): out.append("place")
-    elif want != "latin" and any(w.lower() not in OK_LATIN for w in words): out.append("place")
+    elif want != "latin" and (re.search(r"[A-Za-z]{2,}[ -]+[A-Za-z]{2,}", answer) or any(w[0].isupper() and w.lower() not in OK_LATIN for w in words)): out.append("place")   # a name (capital letter) or an English phrase; one everyday word in small letters (order, payment) is how people write
     elif want == "latin" and re.search(r"\b(section|tab|screen|page|menu)s?\b", answer, re.I): out.append("place")
     elif want != "latin" and any(w in answer for w in SECTION_WORDS): out.append("place")   # the same words written in an Indian script (Telugu run, 13 Dec)
     if plan["lang"] == "hi-Latn" and sum(w.lower() in HINGLISH for w in words) < 2: out.append("lang")

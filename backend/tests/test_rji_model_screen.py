@@ -89,7 +89,9 @@ def test_replies_are_checked_in_code_retried_once_then_dropped(monkeypatch):
     assert R.reply_faults("క్షమించండి, LoopVib యాప్‌లో చూడండి. 2 నిమిషాలు.", te) == []            # own script, the brand name, digits and joiners are fine
     assert R.reply_faults("ನಿಮ್ಮ ಆર્ડರ್ ನೋಡಿ", kn) == ["script"]                                   # Gujarati letters inside Kannada
     assert R.reply_faults("మీ ఆర్డర్ల విభాగంలో చూడండి", te) == ["place"] and R.reply_faults("ಆರ್ಡರ್ ಟ್ಯಾಬ್ ನೋಡಿ", kn) == ["place"]   # a section named in the language's own letters
-    assert R.reply_faults("ನಿಮ್ಮ разрешение ನೋಡಿ", kn) == ["script"]                              # any other writing system
+    assert R.reply_faults("ನಿಮ್ಮ разрешение ನೋಡಿ", kn) == ["script"]
+    bn = R.reply_plan("আমার অর্ডার কোথায়?"); assert R.reply_faults("আপনার অর্ডার অ্যাপে দেখুন। আমি এটি দেখতে পারি না।", bn) == [] and R.reply_faults("ಕ್ಷಮಿಸಿ, ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡಿ।", kn) == []   # the danda belongs to every Indian script
+    assert R.reply_faults("আপনার order অ্যাপে আছে।", bn) == [] and R.reply_faults("আপনার Orders এ দেখুন", bn) == ["place"] and R.reply_faults("আপনার order history দেখুন", bn) == ["place"]   # one everyday word passes; a name or a phrase does not                              # any other writing system
     assert R.reply_faults("ನೀವು Account Activity ವಿಭಾಗದಲ್ಲಿ ನೋಡಬಹುದು", kn) == ["place"]            # an English name inside an Indian-language reply
     assert R.reply_faults("Check the 'Payments' part", en) == ["place"] and R.reply_faults("Go to the Payout Details section", en) == ["place"]
     assert R.reply_faults("I can't see your payments. Please look in the app.", en) == []          # an apostrophe is not a quotation mark
