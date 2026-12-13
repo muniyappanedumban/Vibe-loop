@@ -17,7 +17,7 @@ EVENTS = {  # SecurityEvent.kind -> (title, body)
     "email_change_started": ("Someone asked to change your sign-in email", NOT_YOU), "email_changed": ("Your sign-in email was changed", NOT_YOU),
     "phone_added": ("A phone number was added to your account", NOT_YOU), "phone_changed": ("Your sign-in phone number was changed", NOT_YOU),
     "own_email_confirmed": ("Your email was confirmed and other devices were signed out", NOT_YOU),
-    "password_changed": ("Your password was changed", NOT_YOU), "password_reset": ("Your password was reset", NOT_YOU), "password_reset_issued": ("A password reset code was made for your account", NOT_YOU),
+    "password_changed": ("Your password was changed", NOT_YOU), "password_reset": ("Your password was reset", NOT_YOU), "password_forgot_code": ("Someone asked to reset your password", NOT_YOU), "password_reset_issued": ("A password reset code was made for your account", NOT_YOU),
     "refresh_token_reuse": ("We signed out a device to protect you", NOT_YOU), "deletion_scheduled": ("Your account is scheduled to be deleted", "Sign in to cancel. " + NOT_YOU),
     "data_exported": ("A copy of your data was downloaded", NOT_YOU), "account_recovered": ("Your account was recovered", NOT_YOU),
     "suspicious_sign_in": ("Someone signed in after several wrong passwords", NOT_YOU),
