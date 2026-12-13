@@ -12,12 +12,15 @@ import { useConfig } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
 import { GAMES, gamesOn, gridPlay, gridWinner, hunch, memoryDeck, isPair, QUIZ, quizStep } from '../lib/games';
 import { Mo } from '../lib/motionKit';
+import nacl from 'tweetnacl';
+import '../lib/installRandom';
 
 const useOn = () => useConfig(x => gamesOn(x.cfg.features));
 const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><OffNote text={$t("app.screens.Games.games_are_turned_off", "Games are turned off.")} /></Screen>;
 const cell = { width: 84, height: 84, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const };
 
-const roll100 = () => 1 + (globalThis.crypto.getRandomValues(new Uint32Array(1))[0] % 100);   // CodeQL insecure randomness
+// 1-100 with no bias (bytes of 200 and over are drawn again); tweetnacl, as a phone's engine has no globalThis.crypto
+const roll100 = () => { let n = 255; while (n >= 200) n = nacl.randomBytes(1)[0]; return 1 + (n % 100); };
 
 export function GameConsole({ navigation }: any) {
   const on = useOn(); if (!on) return <Off />;
