@@ -11,10 +11,10 @@ session names), old migrations, and the technical names in KEEP below. Those are
 import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TREES = ("mobile", "admin", "web", "landing", "backend")
+TREES = ("mobile", "admin", "web", "landing", "backend", "docs/legal", "docs/guides", "docs/product", "docs/booklets")   # the docs a person outside the team may be given; the rest of docs/ is the team's own record
 SKIP_DIRS = ("node_modules/", "backend/alembic/", "backend/migrations/", "mobile/android/", "mobile/ios/", "/dist/", "/build/", "/.expo/", "__pycache__/")
 TEXT = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".py", ".html", ".css", ".md", ".txt", ".svg", ".xml", ".yml", ".yaml", ".webmanifest", ".astro", ".mdx"}
-SKIP_FILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml"}
+SKIP_FILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "test_brand_name.py", "test_brand_name_db.py"}   # the two tests must write the old name to test the change
 
 # Technical names that stay. Each is matched as a whole; the name inside it is not touched.
 KEEP = [r"X-VibeLoop-[A-Za-z]+",                 # webhook header names partners already read
@@ -39,7 +39,7 @@ def files():
     out = subprocess.run(["git", "ls-files", "-z", "--", *TREES], cwd=ROOT, capture_output=True, check=True).stdout.decode().split("\0")
     for f in out:
         p = pathlib.PurePosixPath(f)
-        if not f or p.suffix not in TEXT or p.name in SKIP_FILES or any(d in f"{f}" or f.startswith(d) for d in SKIP_DIRS) or f in ("scripts/rename_brand.py", "backend/tests/test_brand_name.py"): continue      # both must write the old name
+        if not f or p.suffix not in TEXT or p.name in SKIP_FILES or any(d in f"{f}" or f.startswith(d) for d in SKIP_DIRS) or f == "scripts/rename_brand.py": continue
         yield f
 
 
