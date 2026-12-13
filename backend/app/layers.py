@@ -14,6 +14,7 @@ ART = ("marigold", "diya", "kolam", "lotus", "kite", "chai", "rain", "star",
        "pongal", "holi", "rakhi", "crescent")   # L1009 festival stickies (tab vibeloop6), drawn the same way   # drawn in mobile/src/components/CanvasArt.tsx
 THEME = ("petals", "rain", "diyas", "confetti", "stars", "grain")   # moving backgrounds over the picture, drawn live: mobile/src/components/Theme.tsx
 EXTRA = ("anim", "align", "outline", "tag")
+STYLED = ("font", "style", "color2")      # features.magicFonts: refused unless text_styles.allowed() says so
 PLACED = ("anchor", "size", "src", "opacity", "flipX", "flipY")      # R187 (features.exportLayers, OFF): one placement rule (placement.py) for preview and export
 MEDIA = re.compile(r"^/media/[\w.-]{1,60}$")
 BLINK_MAX = 10
@@ -38,7 +39,7 @@ class Stroke(BaseModel):
 
 
 class Sticker(BaseModel):
-    kind: str = Field(pattern=r"^(emoji|moji|text|art|theme|image|draw)$"); value: str = Field(min_length=1, max_length=40)   # image (R187): its short description, read aloud
+    kind: str = Field(pattern=r"^(emoji|moji|text|art|theme|image|draw|icon)$"); value: str = Field(min_length=1, max_length=40)   # image (R187): its short description, read aloud
     x: float = Field(ge=0, le=1, allow_inf_nan=False); y: float = Field(ge=0, le=1, allow_inf_nan=False)
     scale: float = Field(default=1, ge=0.3, le=4, allow_inf_nan=False); rot: float = Field(default=0, ge=-180, le=180, allow_inf_nan=False)
     color: str = "#FFFFFF"; photo: int = Field(default=0, ge=0, lt=20)
@@ -46,6 +47,9 @@ class Sticker(BaseModel):
     align: Literal["left", "right"] | None = None      # none = centred, as before
     outline: Literal[True] | None = None
     tag: Literal["place"] | None = None
+    font: str | None = Field(default=None, pattern=r"^([a-z]{2,20}|own:[0-9a-f]{24})$")      # text_styles.FONTS, or a font file of the person
+    style: Literal["shadow", "glow", "label", "stacked", "curve"] | None = None
+    color2: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")                    # a blend: from color to color2, left to right
     anchor: Literal["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"] | None = None     # R187: none = x/y is the centre, as before
     size: float | None = Field(default=None, ge=0.02, le=1, allow_inf_nan=False)              # R187: a part of the picture's width
     src: str | None = Field(default=None, max_length=80)                                       # R187: an image layer's own /media/ file
@@ -64,14 +68,23 @@ def place_ok(v: str) -> bool:
     import unicodedata
     return bool(v.strip(" .,-'’")) and all(c in " .,-'’‌‍" or unicodedata.category(c)[0] in "LM" for c in v)
 
-def check(items: list[Sticker], extras: bool, teen_public: bool = False, placed: bool = False, draw: bool = False) -> list[dict]:
+def check(items: list[Sticker], extras: bool, teen_public: bool = False, placed: bool = False, draw: bool = False, styled: dict | None = None) -> list[dict]:
     """What is stored. extras: features.lookRecipes for the author. teen_public: an under-18's post that anyone can see.
     placed: features.exportLayers (R187): anchors, sizes and image layers; off = refused, as before.
-    draw: features.drawLayers (R187): a drawing layer (strokes and shapes); off = refused."""
+    draw: features.drawLayers (R187): a drawing layer (strokes and shapes); off = refused.
+    styled: text_styles.allowed(): the fonts, styles and icons this person may use; None = refused, as before."""
     out = []
     for s in items:
         v = s.value.strip(); new = {k: getattr(s, k) for k in EXTRA if getattr(s, k) is not None}
         pl = {k: getattr(s, k) for k in PLACED if getattr(s, k) is not None}
+        sy = {k: getattr(s, k) for k in STYLED if getattr(s, k) is not None}
+        if sy or s.kind == "icon":
+            from .text_styles import ICONS, OWN
+            own = OWN.match(s.font or ""); ok = styled or {"fonts": (), "styles": (), "own": (), "blend": False, "icons": False}
+            if sy and s.kind != "text": raise HTTPException(400, "Fonts and styles are for text")
+            if s.kind == "icon" and (not ok["icons"] or v not in ICONS): raise HTTPException(400, "That icon isn't available")
+            if s.font and not (own[1] in ok["own"] if own else s.font in ok["fonts"]): raise HTTPException(400, "That font isn't available")
+            if (s.style and s.style not in ok["styles"]) or (s.color2 and not ok["blend"]): raise HTTPException(400, "That text style isn't available")
         if (pl or s.kind in ("image", "draw")) and not placed: raise HTTPException(400, "That layer isn't available")
         if (s.kind == "image") != bool(s.src) or (s.src and not MEDIA.match(s.src)): raise HTTPException(400, "An image layer is one of your own files")
         if not HEX.match(s.color): raise HTTPException(400, "Sticker colour must be #RRGGBB")
@@ -95,7 +108,7 @@ def check(items: list[Sticker], extras: bool, teen_public: bool = False, placed:
         if s.tag:
             if s.kind != "text" or not place_ok(v): raise HTTPException(400, "A place is the name of a town or district, letters only")
             if teen_public: raise HTTPException(400, "Place tags aren't available on public posts for under-18s")
-        out.append({"kind": s.kind, "value": v, "x": round(s.x, 4), "y": round(s.y, 4), "scale": s.scale, "rot": s.rot, "color": s.color, "photo": s.photo, **new, **pl})
+        out.append({"kind": s.kind, "value": v, "x": round(s.x, 4), "y": round(s.y, 4), "scale": s.scale, "rot": s.rot, "color": s.color, "photo": s.photo, **new, **sy, **pl})
     if sum(x["kind"] == "theme" for x in out) > 1: raise HTTPException(400, "One theme per picture")
     for ph in {x.get("photo", 0) for x in out if x["kind"] == "draw"}:    # per photo: each picture keeps up to DRAW_LAYERS_MAX drawings
         if sum(x["kind"] == "draw" and x.get("photo", 0) == ph for x in out) > DRAW_LAYERS_MAX: raise HTTPException(400, f"At most {DRAW_LAYERS_MAX} drawings on one photo")

@@ -7,7 +7,8 @@ import { useLooksOn } from '../lib/config';
 import { useStillFor } from '../lib/motion';
 import { shownLayers, themeOf, typed, type Layer } from '../lib/layers';
 import { CanvasArt } from './CanvasArt';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
+import { StyledText, isStyled } from './StyledText';
 import { Theme } from './Theme';
 import Svg, { Path, G } from 'react-native-svg';
 import { place } from '../lib/placement';
@@ -36,6 +37,7 @@ function Pin({ size, color }: { size: number; color: string }) {
 function Typed({ l, style, lines }: { l: Layer; style: any; lines: number }) {
   const rm = useStillFor('both.canvas_text_anim'); const on = l.anim === 'type' && !rm; const [ms, setMs] = useState(0);
   useEffect(() => { if (!on) return; setMs(0); const t0 = Date.now(); const h = setInterval(() => { const d = Date.now() - t0; setMs(d); if (typed(l.value, d) === l.value) clearInterval(h); }, 60); return () => clearInterval(h); }, [on, l.value]);
+  if (isStyled(l) && l.tag !== 'place') { const f = StyleSheet.flatten(style); return <StyledText l={l} text={on ? typed(l.value, ms) : l.value} label={l.value} size={f.fontSize ?? 26} style={{ marginLeft: f.marginLeft }} />; }
   return <Text style={style} numberOfLines={lines} accessibilityLabel={l.tag === 'place' ? `Place: ${l.value}` : l.value}>{l.tag === 'place' ? <><Pin size={Math.round((StyleSheet.flatten(style).fontSize ?? 18) * 0.9)} color={l.color ?? '#FFFFFF'} />{' '}</> : null}{on ? typed(l.value, ms) : l.value}</Text>;
 }
 
@@ -89,6 +91,7 @@ export function CanvasText({ stickers, photo = 0, base = 26, play = true }: { st
         <View key={i} style={[{ position: 'absolute', left: 0, right: 0, alignItems: 'center', transform: [{ rotate: `${s.rot ?? 0}deg` }], ...(s.opacity != null && s.opacity < 1 ? { opacity: Math.max(0.05, s.opacity) } : {}) },
           s.y > 0.5 ? { bottom: `${(1 - s.y) * 100}%` } : { top: `${s.y * 100}%` }]}>
           <Anim l={s}>{s.kind === 'art' ? <View style={{ marginLeft: `${(s.x - 0.5) * 200}%` as any }}><CanvasArt art={s.value} size={base * 2.4 * (s.scale ?? 1)} /></View>
+            : s.kind === 'icon' ? <View style={{ marginLeft: `${(s.x - 0.5) * 200}%` as any }}><Icon name={s.value as IconName} size={base * 2.4 * (s.scale ?? 1)} color={s.color ?? '#FFFFFF'} duo={false} /></View>
             : <Typed l={s} lines={2} style={[st.t, { fontSize: base * (s.scale ?? 1), color: s.color ?? '#FFFFFF', marginLeft: `${(s.x - 0.5) * 200}%` as any }, s.align ? { textAlign: s.align } : null, s.outline ? st.o : null]} />}</Anim>
         </View>))}
     </View>

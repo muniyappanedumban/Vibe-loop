@@ -26,7 +26,7 @@ def test_appendix_b_seeded_active(client, riya, admin):
     r = client.get("/pricing").json()
     codes = {i["code"]: i for i in r["items"]}
     every = {i["code"]: i for i in client.get("/admin/prices", headers=admin).json()["items"]}
-    live = [x for x in PB.SEED if PB.status_of(x[0], PB.code_of(x[0], x[2])) == "approved"]
+    live = [x for x in PB.SEED if PB.status_of(x[0], PB.code_of(x[0], x[2])) == "approved" and x[0] != "magic"]   # Magic Edit has no price yet, so it is off
     assert len(every) == len(PB.SEED) and len(codes) == len(live) and r["gstInclusive"] and r["minDirect"] == 1000
     # only the approved amounts are live (owner spec 28 Nov, develop's tests/test_pricing_policy.py); the rest exist as disabled sandbox SKUs
     assert set(codes) == {c for c, i in every.items() if i["active"]} and set(codes) < set(every)

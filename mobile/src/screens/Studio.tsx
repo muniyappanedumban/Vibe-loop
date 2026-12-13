@@ -433,7 +433,7 @@ export function NewPost({ navigation, route }: any) {
               <Chip label={`Drop · ${fmtDur(postVidMax)}`} active={!videoType} onPress={() => setVideoType(null)} />
               {vTypes.map(t => <Chip key={t.key} label={`${t.label} · ${fmtDur(videoMaxSec(t.key, limits, postVidMax))}`} active={videoType === t.key} onPress={() => setVideoType(t.key)} />)}
             </View> : null}
-            <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            <MediaTray magic={mode === 'story' ? 'blink' : 'post'} onSwap={(was, now) => setAlts(a => moved(a, was, now))} tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
             {dualOn && mode === 'post' && isOnline && Platform.OS !== 'web' && !tray.items.length ? <View style={{ marginTop: S.sm, flexDirection: 'row' }}><Chip icon="camera" label={$t("app.screens.Studio.front_and_back", "Front and back photo")} onPress={() => navigation.navigate('DualCamera')} /></View> : null}
             {twoPhotos ? <View style={{ marginTop: S.sm, gap: S.sm }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{([[null, $t("app.screens.Studio.frame_two", "Two photos")], ['side', $t("app.screens.Studio.frame_side", "Side by side")], ['stack', $t("app.screens.Studio.frame_stack", "One above the other")], ['corner', $t("app.screens.Studio.frame_corner", "One in the corner")]] as const).map(([k, t]) => <Chip key={t} label={t} active={frame === k} onPress={() => setFrame(k)} />)}</View>
@@ -542,7 +542,7 @@ export function NewPost({ navigation, route }: any) {
           </> : null}
           {textOk && adv('layers') ? <MagicPick mode="glow" list={layers} onChange={setLayers} before={magic} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} place={place}
             onLens={k => { if (lenses.some(l => l.key === k) && offeredFor(k, local?.kind)) { setLens(k); setPower(1); } }} onError={m => show(m, 'err')} /> : null}
-          {textOk && adv('layers') ? <LayerEditor held={held} color={styleColor || undefined} list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
+          {textOk && adv('layers') ? <LayerEditor use={mode === 'story' ? 'blink' : 'post'} held={held} color={styleColor || undefined} list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
           {drawOk && adv('draw') ? <><Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Studio.drawing", "DRAWING")}</Text><DrawPad strokes={drawing} onChange={setDrawing} /></> : null}
         </>) : (
           <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>{(swipeOn ? BGS.map(x => x === '#14B88D' ? '#38BDF8' : x) : BGS).map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, swipeOn && { borderWidth: 1, borderColor: C.line }, bg === b && { borderColor: swipeOn ? C.violet : C.lime, borderWidth: 3 }]} />)}</View>

@@ -4,13 +4,14 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, Pressable, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
+import { useSwitch } from '../lib/config';
 import { uploadMedia } from '../lib/uploads';
 
 export function MagicFilters({ tray, onError, onSwap }: { tray: any; onError: (m: string) => void; onSwap?: (was: string, now: string) => void }) {
-  const [list, setList] = useState<{ id: string; label: string }[]>([]); const [busy, setBusy] = useState<string | null>(null);
+  const [list, setList] = useState<{ id: string; label: string }[]>([]); const [busy, setBusy] = useState<string | null>(null); const inMagic = useSwitch('magicEdit');   // Magic Edit has the filters in its own screen
   useEffect(() => { if (online()) call<any[]>('GET', '/media/magic/filters').then(setList).catch(() => setList([])); }, []);
   const target = (tray.items as any[]).find(x => x.file?.kind === 'image');
-  if (!list.length || !target) return null;
+  if (inMagic || !list.length || !target) return null;
   const apply = async (f: string) => {
     if (tray.isLocked()) return;
     setBusy(f);

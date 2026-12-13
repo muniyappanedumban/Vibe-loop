@@ -13,12 +13,15 @@ import { Icon, IconName } from './Icon';
 import { pickMany, PickOpts, useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
 import { EditedMedia } from './EditedMedia';
 import { MediaEditor } from './MediaEditor';
+import { MagicEdit } from './MagicEdit';
+import type { Use } from '../lib/textFonts';
 
 type Tray = ReturnType<typeof useMediaTray>;
 const fmtDur = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
 
-export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onError, size = 84, camera = true, editable = true, allowedFilters }: {
+export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onError, size = 84, camera = true, editable = true, allowedFilters, magic, onSwap }: {
   tray: Tray; allow?: PickOpts['allow']; maxVideoSec?: number; tone?: 'glow' | 'hush'; onError?: (msg: string) => void; size?: number; camera?: boolean; editable?: boolean; allowedFilters?: string[] | null;
+  /** Magic Edit (features.magicEdit, OFF) under the photos: where the result goes */ magic?: Use; onSwap?: (was: string, now: string) => void;
 }) {
   const [editId, setEditId] = useState<string | null>(null);
   const k = tone === 'hush' ? { brand: CC.teal, soft: CC.tealSoft, ink: CC.ink, muted: CC.inkSoft, line: CC.line, surface: CC.surface, bad: '#D93B4C' }
@@ -74,6 +77,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
         </View>) : null}
       {editable ? <MediaEditor visible={!!editId && !tray.locked} items={tray.items} startId={editId ?? undefined} onClose={() => setEditId(null)} tone={tone} allowedFilters={allowedFilters}
         onSave={tray.setEdit} onSaveAll={tray.editAll} onReplace={id => run('gallery', undefined, id)} onBaked={async (id, f) => { let size = 0; try { const F: any = await import('expo-file-system/legacy'); size = (await F.getInfoAsync(f.uri))?.size ?? 0; } catch {} if (!tray.replace(id, { uri: f.uri, name: `look-${Date.now()}.jpg`, mime: 'image/jpeg', size, kind: 'image', width: f.w, height: f.h })) onError?.('Your media is being posted, so it was not changed'); }} onRemove={tray.remove} key={editId ?? 'none'} /> : null}
+      {magic && tray.items.length ? <MagicEdit tray={tray} use={magic} onError={m => onError?.(m)} onSwap={onSwap} /> : null}
       {tray.items.some(x => x.status === 'failed') ? <Text style={[st.hint, { color: k.bad }]}>{$t("app.components.MediaTray.some_uploads_failed_tap_retry_on_the_ite", "Some uploads failed — tap Retry on the item, or remove it.")}</Text>
         : tray.items.length ? <Text style={[st.hint, { color: k.muted }]}>{editable ? 'Tap to edit size, crop & filter' : 'Tap to replace'}{tray.items.length > 1 ? ' · ‹ › to reorder' : ''}</Text> : null}
     </View>

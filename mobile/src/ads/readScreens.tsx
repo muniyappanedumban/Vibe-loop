@@ -10,6 +10,7 @@ import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
 import { OutreachLeads } from './outreachLeads';
 import { LeadChatBtn, FormGroups } from './leadChat';
+import { AdPicture } from './adPicture';
 import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
@@ -234,6 +235,7 @@ export function CreativesView({ onBack }: { onBack: () => void }) {
   return <Screen>
     <Header title="Creatives" back={false} />
     <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <AdPicture />
     {err ? <Note text={err} /> : null}
     {done && !rows.length ? <Note text="No creatives yet." /> : null}
     {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusLabel(c.status)} · {dayText(c.at)}</Text></Card>)}

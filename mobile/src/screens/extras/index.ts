@@ -338,6 +338,9 @@ import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events
 Object.assign(ADDON_SCREENS, { HoodEvents });
 import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChatTools';
 Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
+import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';
+import { HushBusiness } from '../../chat/screens/HushBusiness';
+Object.assign(ADDON_SCREENS, { BizInbox, BizInboxChat, HushBusiness });   // features.bizInbox / hushBusiness, OFF
 
 import { SearchAll } from '../SearchAll';   // R165 one search over every category (unifiedSearch OFF)
 Object.assign(ADDON_SCREENS, { SearchAll });

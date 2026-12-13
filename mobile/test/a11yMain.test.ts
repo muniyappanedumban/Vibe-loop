@@ -1,5 +1,5 @@
 // Curated #043 (vl1, 13 Dec): on the main screens every tappable thing tells a screen reader what it is.
-// Reading order follows the layout order in React Native; this keeps each control named. Chats/ChatRoom: vl3 (their files).
+// Reading order follows the layout order in React Native; this keeps each control named.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ export const unnamed = (src: string) => {
   }
   return out;
 };
-const MAIN: [string, string | null][] = [['src/screens/Social.tsx', 'Home'], ['src/screens/Money.tsx', 'Profile'], ['src/screens/System.tsx', 'Settings'], ['src/screens/Studio.tsx', null], ['src/screens/SkySignIn.tsx', null]];
+const MAIN: [string, string | null][] = [['src/screens/Social.tsx', 'Home'], ['src/screens/Money.tsx', 'Profile'], ['src/screens/System.tsx', 'Settings'], ['src/screens/Studio.tsx', null], ['src/screens/SkySignIn.tsx', null], ['src/chat/screens/Chats.tsx', null], ['src/chat/screens/BizInbox.tsx', null], ['src/chat/screens/HushBusiness.tsx', null]];
 test('main screens: every tappable control has a role or a label', () => {
   for (const [f, fn] of MAIN) { const s = rd(f); assert.deepEqual(unnamed(fn ? body(s, fn) : s), [], f); }
 });

@@ -220,7 +220,7 @@ export function BusinessCampaignNew({ navigation, route }: any) {
         <Field label={$t("app.screens.Business.button", "Button")} value={cta} onChangeText={setCta} maxLength={30} />
         <Field label={$t("app.screens.Business.link_https_optional", "Link (https://, optional)")} value={url} onChangeText={v => setUrl(v.trim())} autoCapitalize="none" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.image_or_video_optional", "IMAGE OR VIDEO (OPTIONAL)")}</Text>
-        <MediaTray tray={tray} onError={m => show(m, 'err')} editable={false} />
+        <MediaTray magic="ads" tray={tray} onError={m => show(m, 'err')} editable={false} />
         {leads ? <View style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.Business.how_people_reach_you", "How people reach you")}</Text>
           {!forms ? null : <Segmented options={[{ key: 'chat', label: $t("app.screens.Business.message_us", "Message us") }, { key: 'form', label: $t("app.screens.Business.a_form", "A form") }]} value={enq.how} onChange={(how: any) => setEnq({ ...enq, how })} style={{ marginVertical: 8 }} />}
           {enq.how === 'chat' ? <Text style={T.small}>{$t("app.screens.Business.they_write_to_your_account", "They write to the account that owns this business, so they see that account’s name.")}</Text> : <>
@@ -253,7 +253,7 @@ function FixPart({ p, onSent, onFail }: { p: Part; onSent: () => void; onFail: (
     catch (e: any) { setErr(e.message); onFail(); } finally { release(); setBusy(false); } };
   return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{p.status === 'draft' ? $t("app.screens.Business.part_not_sent", "The ad’s button hasn’t been sent yet") : $t("app.screens.Business.part_not_approved", "The ad’s button wasn’t approved")}</Text>{p.reviewNote ? <Text style={T.small}>{p.reviewNote}</Text> : null}
     <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} /><Field label={$t("app.screens.Business.text", "Text")} value={body} onChangeText={setBody} maxLength={200} multiline />
-    {p.media.length === 1 ? <><Text style={T.small}>{$t("app.screens.Business.another_picture", "Another picture (optional)")}</Text><MediaTray tray={tray} onError={setErr} editable={false} /></> : null}
+    {p.media.length === 1 ? <><Text style={T.small}>{$t("app.screens.Business.another_picture", "Another picture (optional)")}</Text><MediaTray magic="ads" tray={tray} onError={setErr} editable={false} /></> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <Btn small title={busy ? '…' : $t("app.screens.Business.send_again", "Send again")} disabled={busy || !title.trim()} onPress={send} style={{ marginTop: S.sm }} /></Card>;
 }

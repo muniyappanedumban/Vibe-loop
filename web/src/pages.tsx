@@ -15,6 +15,7 @@ import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn
 import { leadRow } from './csv';
 import { LeadChatBtn } from './leadChat';
 import { ForgotPassword } from './forgot';
+import { MagicPicture } from './magicPicture';
 import { StudioCreatives, StudioPick } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
@@ -685,7 +686,7 @@ type CreativePage = { items: Creative[]; next: number | string | null } | null;
 const creativePage = (before: number | string | null) => api<Creative[] | { items: Creative[]; next: number | string | null }>(`/business/creatives?limit=60${before != null ? `&before=${encodeURIComponent(String(before))}` : ''}`)
   .then(r => Array.isArray(r) ? { items: r, next: null } : { items: r.items ?? [], next: r.next ?? null })
   .catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; });
-export function Library({ studio = false }: { studio?: boolean } = {}) {   // R132: Studio creatives only while adworks.studioCreatives is on
+export function Library({ studio = false, magic = false }: { studio?: boolean; magic?: boolean } = {}) {   const [made, setMade] = useState(0);   // R132: Studio creatives only while adworks.studioCreatives is on
   const q = useLoad<CreativePage>(() => creativePage(null), []);
   const cs = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   const a = useAction(); const more = useAction(); const [msg, setMsg] = useState<string | null>(null);
@@ -694,7 +695,8 @@ export function Library({ studio = false }: { studio?: boolean } = {}) {   // R1
   return (
     <section data-mscreen="Library" className="page">
       <h1>Creative library</h1>
-      {studio && <StudioCreatives />}
+      {magic && <MagicPicture onSaved={() => setMade(n => n + 1)} />}
+      {studio && <StudioCreatives key={made} />}
       {q.error ? <Gate q={q}>{() => null}</Gate> : q.loading && !q.data ? <Loading rows={4} label="Loading your creatives" />
       : !q.data ? <p className="muted">Your creatives are in each campaign.</p>
       : !q.data.items.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (<>
