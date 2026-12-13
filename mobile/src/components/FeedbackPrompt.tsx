@@ -6,12 +6,13 @@ import { View, Text, Pressable, TextInput } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Card, Btn } from './UI';
 import { call, online } from '../lib/api';
+import { pageSideOpen } from '../lib/sides';
 
 export function FeedbackPrompt({ app }: { app: 'glow' | 'hush' }) {
   const [due, setDue] = useState(false); const [score, setScore] = useState<number | null>(null); const [note, setNote] = useState(''); const [done, setDone] = useState(false);
   useEffect(() => { if (online()) call<{ due: boolean }>('GET', `/feedback/due?app=${app}`).then(r => setDue(r.due)).catch(() => {}); }, [app]);
   const sky = useSkyline(app); const on = sky ? sky.c.accent : C.violet, off = sky ? sky.c.surface2 : C.line, ink = sky ? sky.c.ink : C.ink;   /* the score dots follow the side the card is on */
-  if (!due) return null;
+  if (!due || !pageSideOpen(app)) return null;      // that side is switched off
   const send = (s: number | null) => call('POST', '/feedback', { app, score: s, note: s ? note : '' }).catch(() => {}).finally(() => (s ? setDone(true) : setDue(false)));
   if (done) return <Card style={{ marginBottom: 12 }}><Text style={T.body}>Thank you — a person on our team reads these.</Text></Card>;
   return (

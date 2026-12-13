@@ -8,7 +8,7 @@ export const otherSide = (s: Side): Side => (s === 'chat' ? 'social' : 'chat');
 export const landOn = (m: Modules, want: Side): Side | null => (sideOpen(m, want) ? want : sideOpen(m, otherSide(want)) ? otherSide(want) : null);
 /** Pages that belong to one side only. Account, safety, privacy, money owed, downloads of one's own data and settings are never here:
  *  they stay reachable whatever is off. */
-const GLOW = `Sparks NewPost PostDetail Scheduled EditPost Drafts BlinkChain WatchParty PublishPreview PostQr GlowExtras GlowMessages DailySpark Spotlight Comments SaveStack
+const GLOW = `Highlights Sparks NewPost PostDetail Scheduled EditPost Drafts BlinkChain WatchParty PublishPreview PostQr GlowExtras GlowMessages DailySpark Spotlight Comments SaveStack
   Loops NewLoop LoopDetail JoinLoop LoopBattles LoopRules CreateHub Copilot StudioHub MemeMaker PosterMaker MakerLink LiveRoom Live CreatorHub CreatorInsights CreatorTools EchoChain
   BlinkStickersEdit DropSeries MakeCamera GreenScreen SlowMagic PlaceBlinks FeedPrefs MyAlgorithm GlowBusiness CreatorProfile Saved MoodDrop LoveTrail Vault Editor Audio OneTap WorthIt WorthItCompare WorthItEdit FanReact ReleaseGate PostArchive BlinkArchive Highlights Duet
   ThoughtChain JoinClips StudioFx StudioTools VideoTimeline DiscoveryReset TopicPage FestivalFlow FoodieStreets MostLists LookSearch DesiVibes Premieres PremiereView Recall CollabRequests BoostCreate`.split(/\s+/);
@@ -22,4 +22,6 @@ export const SIDE_ROUTES = Object.keys(SIDE);
 let now: Modules;
 export const setSides = (m: Modules) => { now = m; };
 export const routeShown = (route: string): boolean => routeSideOpen(now, route);
+/** A help page about one side ("glow", "hush") goes with that side; "both" and anything else stays. */
+export const pageSideOpen = (module?: string): boolean => (module === 'glow' ? sideOpen(now, 'social') : module === 'hush' ? sideOpen(now, 'chat') : true);
 export const hushShown = (): boolean => sideOpen(now, 'chat');

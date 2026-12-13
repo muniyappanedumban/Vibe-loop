@@ -1,3 +1,4 @@
+import { pageSideOpen } from '../lib/sides';
 import { SkylineButton } from '../components/SkylineButtons';
 import { SkyGlyph, SkyStars } from '../components/SkyGlyph';
 import { CreatorCards } from '../components/CreatorCards';
@@ -81,7 +82,7 @@ export function ContentHub({ navigation, route }: any) {
   const [pages, setPages] = useState<Page[]>([]); const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<'all' | 'glow' | 'hush'>('all'); const [inMod, setInMod] = useState<Record<string, string[]>>({});   // features.hubTabs (OFF)
   useEffect(() => { Promise.all([call<Page[]>('GET', '/pages?module=glow'), call<Page[]>('GET', '/pages?module=hush')]).then(([a, b]) => { const seen = new Set<string>(); setInMod({ glow: a.map(p => p.slug), hush: b.map(p => p.slug) }); setPages([...a, ...b].filter(p => (seen.has(p.slug) ? false : (seen.add(p.slug), true))).map(plainPage)); }).catch(e => setErr(e.message)); }, []);
-  const info = pages.filter(p => !['blog', 'news'].includes(p.kind) && (p.kind !== 'links' || f.appLinks !== false));
+  const info = pages.filter(p => pageSideOpen(p.module) && !['blog', 'news'].includes(p.kind) && (p.kind !== 'links' || f.appLinks !== false));
   return (
     <Screen>
       <Header title={$t("app.screens.Hub.help_support", "Help & Support")} sub={$t("app.screens.Hub.help_hub_rules_privacy_guides_support_up", "Help Hub, rules, privacy, guides, support & updates")} />

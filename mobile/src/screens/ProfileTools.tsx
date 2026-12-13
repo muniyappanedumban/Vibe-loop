@@ -7,6 +7,7 @@ import { useMoney } from './Money2';
 import { S } from '../theme/tokens';
 import { online } from '../lib/api';
 import { MeSectionCards } from './MeSections';
+import { sectionOn } from '../lib/sectionSwitches';
 import { toolsFrom, PLACED_ROUTES } from '../lib/simplePlaces';
 import type { IconName } from '../components/Icon';
 
@@ -30,7 +31,7 @@ export function ProfileTools({ navigation }: any) {
   ];
   return <Screen><Header title={$t('app.screens.ProfileTools.title', 'Tools')} sub={$t('app.screens.ProfileTools.sub', 'Business, creating and extras')} />
     {placed.length ? <Card style={{ paddingVertical: 4, marginBottom: S.md }}>{placed.map(x => <Row key={x.route} icon={x.icon as IconName} title={x.title} onPress={() => navigation.navigate(x.route)} />)}</Card> : null}
-    <Card style={{ paddingVertical: 4 }}>{rows.filter(r => r[0]).map(([, title, icon, to, params]) => <Row key={to} icon={icon} title={title} onPress={() => navigation.navigate(to, params)} />)}</Card>
+    <Card style={{ paddingVertical: 4 }}>{rows.filter(r => r[0] && sectionOn(r[3], f)).map(([, title, icon, to, params]) => <Row key={to} icon={icon} title={title} onPress={() => navigation.navigate(to, params)} />)}</Card>
     <Section title={$t('app.screens.ProfileTools.all', 'All sections')}><MeSectionCards module="social" navigation={navigation} skip={PLACED_ROUTES} /></Section>
   </Screen>;
 }
