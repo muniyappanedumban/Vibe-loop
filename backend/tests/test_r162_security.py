@@ -58,7 +58,7 @@ def test_daily_sms_total(client, monkeypatch):
     from app.ratelimit import limiter
     limiter.reset()
     with SessionLocal() as db:
-        auth_otp.sms_total(db)      # 0 = no total, the default
+        auth_otp.sms_total(db); limiter.reset()      # the default total is 3000 (owner 14 Dec): one SMS is far below it
         monkeypatch.setattr(user_app, "setting", lambda db, path, *a, **k: 2 if path == "limits.smsPerDayTotal" else None)
         auth_otp.sms_total(db); auth_otp.sms_total(db)
         with pytest.raises(HTTPException) as e: auth_otp.sms_total(db)
