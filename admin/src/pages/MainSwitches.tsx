@@ -9,7 +9,7 @@ import { ask, sure } from '../Ask';
 import { switchNote, type MainSwitch } from '../mainSwitchNote';
 
 export function MainSwitches() {
-  const { Card, Toggle, Pill } = KIT;
+  const { Card, Toggle } = KIT;
   const q = useApi<MainSwitch[]>('/admin/main-switches'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   if (q.error) return <Card title="Main switches"><p className="muted">{q.error}</p></Card>;
   if (!q.data) return null;
@@ -27,8 +27,8 @@ export function MainSwitches() {
   return <Card title="Main switches">
     <p className="muted">Each one turns a whole part of VibeLoop on or off for everyone. Staff still see it here.</p>
     {q.data.map(s => <div key={s.key} className="frow">
-      <div className="grow"><b>{s.label}</b> <Pill tone={s.on ? 'mint' : 'red'}>{s.on ? 'ON' : 'OFF'}</Pill><small>{switchNote(s)}</small></div>
-      <Toggle danger disabled={busy || (s.needsAddress && !s.on)} label={s.label} on={s.on || s.heldOff} onClick={() => flip(s)} />
+      <div className="grow"><b>{s.label}</b><small>{switchNote(s)}</small></div>
+      <Toggle disabled={busy || (s.needsAddress && !s.on)} label={s.label} on={s.on || s.heldOff} onClick={() => flip(s)} />
     </div>)}
     {msg ? <p className="muted" role="status">{msg}</p> : null}
   </Card>;
