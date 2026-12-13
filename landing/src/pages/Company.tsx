@@ -91,7 +91,7 @@ export function About() {
         <div>
           <span className="eyebrow">About</span>
           <h1>{say(look, "company.aboutTitle", "LoopVib is crafted in Dharmapuri.")}</h1>
-          <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now LoopVib, a social app for both sides of your life.</p>
+          <p className="lead">We are a small team from {COMPANY.home}, building everyday apps for South India — rides, parcels — and now LoopVib, a social app for both sides of your life.</p>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
           <img src="/brands/proudly-from-dharmapuri.png" alt="Proudly from Dharmapuri" width={360} height={170} style={{ maxWidth: '100%', background: '#fff', borderRadius: 'var(--r-lg)', padding: 'var(--s-4)', border: '1px solid var(--line)' }} />
@@ -143,7 +143,7 @@ export function About() {
           <div className="org">
             <dl className="org__facts">
               <div className="org__fact"><dt><span className="org__ic"><Icon name="store" size={20} /></span>Organisation</dt><dd>{COMPANY.name}</dd></div>
-              <div className="org__fact"><dt><span className="org__ic"><Icon name="spark" size={20} /></span>Founded</dt><dd>{COMPANY.founded}<small>{COMPANY.home}</small></dd></div>
+              <div className="org__fact"><dt><span className="org__ic"><Icon name="spark" size={20} /></span>Based in</dt><dd>{COMPANY.home}<small>India</small></dd></div>
               <div className="org__fact"><dt><span className="org__ic"><Icon name="mail" size={20} /></span>Email</dt><dd><a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a><small>Support, partnerships and press</small></dd></div>
             </dl>
             <div className="org__products">

@@ -5,7 +5,7 @@ export type FaqItem = { q: string; a: string; link?: { to: string; label: string
 
 export const HOME_FAQ_TEXT: FaqItem[] = [
   { q: 'What is LoopVib?', a: 'LoopVib is a social app with a public side and a private side. Glow is for posts and discovery, Hush is for private chats and calls, and videos, stories, local groups and Moods cover short video, disappearing moments, communities and status updates.', link: { to: '/features', label: 'See all features' } },
-  { q: 'Who makes LoopVib?', a: 'LoopVib is made by a team in Dharmapuri, Tamil Nadu, founded in March 2025.', link: { to: '/about', label: 'About LoopVib' } },
+  { q: 'Who makes LoopVib?', a: 'A small team in Dharmapuri, Tamil Nadu.', link: { to: '/about', label: 'About LoopVib' } },
   { q: 'Is LoopVib for creators?', a: 'Yes. Drafts lets you test a draft with a small group before publishing, and creator profiles support collaborations, vouches and insights.', link: { to: '/creators', label: 'For creators' } },
   { q: 'Can businesses use LoopVib?', a: 'Yes — share what you do in Glow, build a local group for your community and work with creators.', link: { to: '/business', label: 'For businesses' } },
   { q: 'How does Hush work?', a: 'Hush is LoopVib\'s private messaging space: one-to-one and group chats, message requests, voice notes, files, and voice and video calls. It has its own tab bar, so private conversations stay apart from Glow.', link: { to: '/features/hush', label: 'More about Hush' } },

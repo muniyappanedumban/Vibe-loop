@@ -11,7 +11,6 @@ export const COMPANY = {
   legalName: 'LoopVib',
   email: 'support@dendo.store',
   home: 'Dharmapuri, Tamil Nadu',
-  founded: 'March 2025',
 };
 
 /** Grievance Officer (IT Rules 2021 / DPDP Act 2023). Owner asked Claude to fill required details (2026-11-26);
