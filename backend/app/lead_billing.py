@@ -19,8 +19,10 @@
       Go-live points: create (status active) and staff approval of a held form; close points: owner close and Speak Up removal.
   * Applicant fee: applyFeeOn (default false), applyFeePaise (default 0). Lead-form responses only; NEVER a job
     application (rule #303, candidates never pay): the hiring module never calls it and a form with template "hiring" is exempt.
-    The public GET shows the fee before anyone answers. TODO: no test-mode-safe server-side verification exists for a
-    respondent's payment, so while the fee is on, POST /f/{code} refuses with 402 until such a path is wired in. No live payments.
+    The public GET shows the fee before anyone answers. Paying: POST /f/{code}/fee makes an ordinary order (kind apply_fee, paise,
+    paid to the form owner; GST and ledger as any sale; the money switch, gateways and test mode as every order). POST /f/{code}
+    refuses with 402 until that order is paid (server-verified webhook only). The fee goes back through the refund path when the
+    owner turns the application down (no_interest/invalid) or closes the form before taking it up.
 Settings: KV leads/settings, staff with finance (billing) or config (limits) permission, reason required, audited.
 """
 import io, json, time, zipfile
@@ -31,7 +33,8 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .perms import perm
-from .security import audit
+from .security import audit, current_user
+from pydantic import BaseModel, Field
 
 router = APIRouter(tags=["lead-billing"])
 FIN = perm("finance")
@@ -67,8 +70,54 @@ def apply_fee(db: Session, f) -> int:
     if not b["applyFeeOn"] or f.template == "hiring": return 0
     return int(b["applyFeePaise"] or 0)
 
-def require_fee_paid(db: Session, f) -> None:
-    if apply_fee(db, f): raise HTTPException(402, "This form asks for a fee to apply, and paying it isn't available yet. Please try again later.")
+FEE_KIND = "apply_fee"
+FEE_REFUND = "application fee returned"
+REJECTED = ("no_interest", "invalid")      # the owner turned the application down
+
+def fee_order(db: Session, uid: str, fid: str, status: str = "paid") -> M.Order | None:
+    return db.scalar(select(M.Order).where(M.Order.user_id == uid, M.Order.kind == FEE_KIND, M.Order.ref_id == fid, M.Order.status == status)
+                     .order_by(M.Order.at.desc()).limit(1))
+
+def require_fee_paid(db: Session, f, u: M.User | None = None) -> None:
+    """Fee on: the answer goes through only with a paid (server-verified) fee order for this form. Never for hiring (#303)."""
+    if not apply_fee(db, f): return
+    if not u or not fee_order(db, u.id, f.id): raise HTTPException(402, "This form asks for a fee to apply. Pay it first, then send your answers.")
+
+def refund_fee(db: Session, uid: str, fid: str, why: str) -> dict | None:
+    """Asks the normal refund path to return a paid application fee (models_recon.Refund "requested"; finance returns it through the
+    provider and marks it processed; the ledger reverses then). Once per order. Does not commit."""
+    o = fee_order(db, uid, fid)
+    if not o: return None
+    from . import models_recon as RR
+    from .pay_orders import locked
+    from .routes_recon import LIVE, refunded_sum
+    o = locked(db, o.id)
+    if not o or o.status != "paid" or db.scalar(select(RR.Refund.id).where(RR.Refund.order_id == o.id, RR.Refund.reason.like(FEE_REFUND + "%"))): return None
+    amount = o.amount - refunded_sum(db, o.id, LIVE)
+    if amount <= 0: return None
+    r = RR.Refund(order_id=o.id, amount=amount, reason=f"{FEE_REFUND}: {why}"[:200], requested_by="system:lead_billing"); db.add(r); db.flush()
+    audit(db, "system:lead_billing", "refund.request", f"{r.id} order {o.id} amount {amount} {why}")
+    db.add(M.Notice(user_id=uid, kind="account", title="Your application fee is being returned", body=f"₹{amount / 100:g} · {why}", route="MyReceipts"))
+    return {"refundId": r.id, "amount": amount}
+
+
+class FeeIn(BaseModel):
+    provider: str | None = Field(default=None, max_length=20)
+
+
+@router.post("/f/{code}/fee")
+def pay_fee(code: str, b: FeeIn = Body(default_factory=FeeIn), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The payment page for a form's applicant fee: an ordinary order (server-verified webhook, GST and ledger as any sale), paid to the
+    form's owner. One open order at a time (create_order replays it); once paid, the answer may be sent."""
+    from .routes_leadforms import _by_code, _on, _adult
+    _on(db, u); x, f = _by_code(db, code); _adult(u)
+    if u.id == f.owner_id: raise HTTPException(400, "You can't answer your own form")
+    fee = apply_fee(db, f)
+    if not fee: raise HTTPException(409, "This form has no fee")
+    if fee_order(db, u.id, f.id): raise HTTPException(409, "You've already paid. Send your answers now.")
+    from .routes_money import create_order
+    return create_order(db, u, kind=FEE_KIND, ref_id=f.id, creator_id=f.owner_id, amount=fee, currency="INR", provider=b.provider,
+                        description=f"Application fee · {f.name}"[:120])
 
 
 # ---------------------------------------------------------------- deposit (chargeWhen before / both)
@@ -222,6 +271,17 @@ def retention_days(db: Session) -> int:
     return days(db, "leadFormsDays")
 
 def on_close(db: Session, f) -> None:
+    _refund_open_fees(db, f)
+    _on_close_retention(db, f)
+
+def _refund_open_fees(db: Session, f) -> None:
+    """Form closed: every paid fee whose application wasn't taken up (no answer sent, or still new/assigned) is returned."""
+    from .routes_leadforms import LeadResponse
+    for o in db.scalars(select(M.Order).where(M.Order.kind == FEE_KIND, M.Order.ref_id == f.id, M.Order.status == "paid")).all():
+        r = db.scalar(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.user_id == o.user_id).limit(1))
+        if not r or r.status in ("new", "assigned", *REJECTED): refund_fee(db, o.user_id, f.id, "the form was closed")
+
+def _on_close_retention(db: Session, f) -> None:
     """Only ever sooner: who answered was told how long it is kept (the receipt), and closing again and again must not add time.
     Also returns an unused lead deposit to the wallet."""
     refund_deposit(db, f)

@@ -230,7 +230,7 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
     _adult(u)
     if u and u.id == f.owner_id: raise HTTPException(400, "You can't answer your own form")
     from . import lead_billing as LB
-    LB.require_fee_paid(db, f)      # applicant fee on: 402 until a server-verified payment path exists (never for hiring)
+    LB.require_fee_paid(db, f, u)      # applicant fee on: a paid, server-verified fee order first (POST /f/{code}/fee); never for hiring
     if not b.consent: raise HTTPException(400, "Tick the box to share your answers with this recipient")
     ans: dict[str, str] = {}
     for k in f.spec.get("fields", []):
@@ -345,6 +345,8 @@ def note_parts(note: str | None) -> tuple[str, str]:
     m = re.search(r"^\[(dispute|staff (valid|invalid))\] ", note or "", re.M); i = m.start() if m else len(note or "")
     return (note or "")[:i].strip(), (note or "")[i:].strip()
 
+LB_REJECTED = ("no_interest", "invalid")      # lead_billing.REJECTED
+
 @router.patch("/lead-forms/{fid}/responses/{rid}")
 def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); f, r = _resp(db, fid, rid, u)
@@ -360,6 +362,8 @@ def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), d
         r.assignee = who
         if who and r.status == "new" and not b.status: r.status = "assigned"
     if b.status: r.status = b.status
+    if b.status in LB_REJECTED and r.user_id:      # turned down: a paid applicant fee goes back
+        from . import lead_billing as LB; LB.refund_fee(db, r.user_id, f.id, "the application was turned down")
     if b.note is not None:      # only the owner's words: the lines of a check stay, also when staff decided after the page was opened
         r.note = "\n".join(x for x in (note_parts(b.note)[0], note_parts(r.note)[1]) if x)
     if b.followUpAt is not None:

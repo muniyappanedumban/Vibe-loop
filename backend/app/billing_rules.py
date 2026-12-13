@@ -16,7 +16,7 @@ from .security import audit
 
 router = APIRouter()
 FIN = perm("finance")
-ITEM_TYPES = ("subscription", "membership", "tip", "gift", "product", "coaching", "ad_topup", "service", "brief", "shop", "ticket", "rji", "early")   # early: paying to see a creator's Drop early (early_access.py)
+ITEM_TYPES = ("subscription", "membership", "tip", "gift", "product", "coaching", "ad_topup", "service", "brief", "shop", "ticket", "rji", "early", "apply_fee")   # early: paying to see a creator's Drop early (early_access.py)
 # shop: an order placed with a business in its chat (biz_tools bizCatalog/bizPay). brief: paid brand partnership (marketplace.py). service: VibeLoop's own services sold from the price book (/pricing/quotes). rji: an RJI AI plan subscription (rji_plans.py), kept as its own item so the owner can bill it store or direct and track RJI revenue separately
 DEFAULT = {"enabled": False, "rules": {k: None for k in ITEM_TYPES}}   # None = not decided by the owner yet (treated as direct)
 
@@ -38,7 +38,7 @@ def check(db: Session, kind: str):
 
 class RulesIn(BaseModel):
     enabled: bool | None = None
-    rules: dict[Literal["subscription", "membership", "tip", "gift", "product", "coaching", "ad_topup", "early"], Literal["store", "direct"] | None] = Field(default_factory=dict)
+    rules: dict[Literal["subscription", "membership", "tip", "gift", "product", "coaching", "ad_topup", "early", "apply_fee"], Literal["store", "direct"] | None] = Field(default_factory=dict)
     reason: str = Field(min_length=3, max_length=300)
 
 
