@@ -52,6 +52,9 @@ def start(req: Request, b: StartIn | None = None, u: M.User = Depends(current_us
     if len(starts) >= STARTS: raise HTTPException(429, "Too many tries today — try again tomorrow")
     p, e = (f"{secrets.randbelow(10**6):06d}" for _ in range(2))
     new = _new_address(db, u, b)
+    if new:      # a typed address: capped per address too, so a signed-in account can't have codes mailed to somebody without end (vibeloop10)
+        from .ratelimit import enforce_daily
+        enforce_daily("otp_send", new)
     v = {"sid": sid, "email": u.email, "phone": u.phone, "p": _h(u.id, sid, "p", p), "e": _h(u.id, sid, "e", e), "exp": now + TTL_MS, "tries": 0, "starts": [*starts, now], **({"new": new} if new else {})}
     if row: row.value = v
     else: db.add(M.KV(ns=NS, key=u.id, value=v))

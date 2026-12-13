@@ -43,8 +43,13 @@ def find_by_handle(db: Session, raw: str) -> M.User | None:
     if not HANDLE_RE.match(h): return None
     return db.scalar(select(M.User).where(M.User.handle == "@" + h))
 
+def real_email(e: str | None) -> str:
+    """The address to show or hand on: empty for an account made by its number alone (its column holds auth_otp.NOMAIL's placeholder)."""
+    return "" if (e or "").lower().endswith("@phone.vibeloop.invalid") else (e or "")
+
 def mask_email(e: str) -> str:
     local, _, dom = (e or "").partition("@")
+    if dom.lower() == "phone.vibeloop.invalid": return ""      # an account made by its number alone (auth_otp.NOMAIL): there is no address to show, anywhere
     return f"{local[:1]}***@{dom}" if dom else "***"
 
 def mask_ip(ip: str) -> str:

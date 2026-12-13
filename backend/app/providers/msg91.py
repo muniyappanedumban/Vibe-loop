@@ -17,6 +17,7 @@ def fully_configured(cfg: dict | None) -> bool:
     return bool(cfg and cfg.get("authKey") and email_template(cfg) and email_sender(cfg) and sms_template(cfg))
 
 def send_email_otp(cfg: dict, *, to: str, name: str, code: str) -> dict:
+    if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL); .invalid is never a real domain
     sender, tpl = email_sender(cfg), email_template(cfg)
     if not (cfg.get("authKey") and sender and tpl): return {"ok": False, "message": "MSG91 email template or sender is not set"}
     body = {"recipients": [{"to": [{"email": to, "name": name or to}], "variables": {"otp": code, "name": name or ""}}],

@@ -96,8 +96,10 @@ class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pa
 def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .config import DEMO_OTP
     enforce("otp_request", u.id, ip=client_ip(req))
+    from .auth_otp import is_nomail
+    if is_nomail(u.email): raise HTTPException(400, "Your account has no email yet. Add one first: Settings, Sign-in email.")      # no current address to send the first code to; own_email adds one with a phone code and an e-mail code
     new = b.newEmail.strip().lower(); now = M.now_ms()
-    if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
+    if new == (u.email or "").lower() or is_nomail(new): raise HTTPException(400, "That's already your email" if not is_nomail(new) else "Enter a valid email")
     from .signup_proof import room
     room(db, new)      # counted as at sign-up, and again when the codes come back: others may have moved there meanwhile
     from .kvutil import kv_lock
@@ -199,6 +201,8 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     if u.role in STAFF_ROLES and a.role != "owner": raise HTTPException(403, "Only the owner can recover an admin account")
     if u.id == a.id: raise HTTPException(403, "Nobody recovers their own account here")
     new = b.newEmail.strip().lower()
+    from .auth_otp import is_nomail
+    if is_nomail(new) or new.endswith(".invalid"): raise HTTPException(400, "Enter a valid email")      # nobody is given the no-address placeholder, staff included
     if new != (u.email or "").lower(): SP.room(db, new)
     SP.of_age(db, u)   # a recovery finishes an unfinished one; refused, the ticket stays open
     old = u.email; u.email = new; u.verified = True; u.email_verified = False   # finished, but the new address is proved only when a code sent to it comes back

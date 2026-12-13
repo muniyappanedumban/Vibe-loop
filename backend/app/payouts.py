@@ -269,7 +269,7 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(perm("payouts.approve")
         settle(db, p.id, "paid", ref, "sandbox"); db.commit()
         return {"id": p.id, "status": p.status, "provider": "sandbox", "ref": ref, "sandbox": True}
     u = db.get(M.User, p.creator_id); paise = p.amount_paise
-    args = dict(payout_id=p.id, amount=paise, name=k.legal_name, email=u.email if u else None, bank=json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None,
+    args = dict(payout_id=p.id, amount=paise, name=k.legal_name, email=(__import__("app.v2common", fromlist=["x"]).real_email(u.email) or None) if u else None, bank=json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None,
                 vpa=C.decrypt(k.vpa_enc) if k.vpa_enc else None, creator_id=p.creator_id)
     # Claimed and committed before the call: a second click, or the other provider, finds it "processing". One payout, one provider.
     db.merge(PayoutTransfer(payout_id=p.id, provider=b.provider, ref=None, status="processing", error="", settled_at=None, sent_by=a.handle, at=M.now_ms())); p.status = "processing"

@@ -148,3 +148,88 @@ def test_the_demo_code_shown_for_a_new_number_is_the_one_that_verifies(client, m
     assert r.json().get("demoCode") == SENT[-1][2]
     v = client.post("/auth/phone/verify", json={"phone": "98111 77665", "code": r.json()["demoCode"]}, headers=DEV)
     assert v.status_code == 200 and v.json().get("phoneProof"), v.text
+
+
+def test_a_number_only_account_shows_no_address_and_changes_none(client, admin):
+    cfg(client, admin, {"access": {"emailRequiredAtSignup": False}}); cache.clear()
+    try:
+        v = prove(client, "98111 55443")
+        r = client.post("/auth/register", headers=DEV, json={"handle": "nomailx", "name": "No Mail", "phone": "98111 55443", "birthDate": "1998-04-12", "phoneProof": v["phoneProof"]})
+        assert r.status_code == 200, r.text
+        tok = {"Authorization": f"Bearer {r.json()['token']}", **DEV}
+        me = client.get("/me", headers=tok).json(); assert "vibeloop.invalid" not in str(me) and (me.get("email") or me.get("user", {}).get("email") or "") == ""
+        assert "vibeloop.invalid" not in client.get("/me/accounts", headers=tok).text
+        c = client.post("/me/email/change/start", headers=tok, json={"newEmail": "x@example.com"}); assert c.status_code == 400 and "no email" in c.text
+        # staff: the users list, the user page and a search for the marker never show the placeholder
+        uid = r.json()["user"]["id"]
+        for path in ("/admin/users?q=nomailx", f"/admin/users/{uid}", "/admin/users?q=vibeloop.invalid"):
+            a = client.get(path, headers=admin); assert a.status_code == 200 and "vibeloop.invalid" not in a.text, path
+        # a lawful request for the address on file gets none
+        from app import lawful_requests as LR, v2common as V
+        assert V.real_email("ab12@phone.vibeloop.invalid") == "" and V.mask_email("ab12@phone.vibeloop.invalid") == "" and V.real_email("a@b.co") == "a@b.co"
+        assert 'real_email(u.email)' in open(LR.__file__).read()
+        # by its @ID nothing is mailed and nothing verifiable is made: it signs in with its number
+        n = len(SENT); assert client.post("/auth/otp/request", json={"identifier": "@nomailx"}, headers=DEV).status_code == 200; assert len(SENT) == n
+        # nobody can take the placeholder as an address
+        assert client.post("/auth/register", headers=DEV, json={"handle": "taker", "name": "T", "email": "a@phone.vibeloop.invalid", "phone": "98111 00001", "birthDate": "1998-04-12"}).status_code == 400
+    finally: cfg(client, admin, {"access": {"emailRequiredAtSignup": True}}); cache.clear()
+
+
+def test_no_sender_ever_mails_an_invalid_domain():
+    from app.providers import smtp, msg91
+    cfg = {"host": "127.0.0.1", "port": 1, "from": "a@b.co", "authKey": "k", "emailSender": "s", "emailTemplate": "t"}
+    to = "ab12cd@phone.vibeloop.invalid"
+    assert smtp.send_note(cfg, to=to, subject="s", body="b") == {"ok": False, "message": "no address"}
+    assert smtp.send_email_otp(cfg, to=to, name="N", code="123456") == {"ok": False, "message": "no address"}
+    assert msg91.send_email_otp(cfg, to=to, name="N", code="123456") == {"ok": False, "message": "no address"}
+
+
+def test_wrong_tries_are_capped_across_new_codes_for_a_number(client, monkeypatch):
+    monkeypatch.setattr(AO, "_pre_wait", lambda db, phone: 0)
+    phone = "98111 31313"
+    for _ in range(3):
+        assert client.post("/auth/phone/start", json={"phone": phone}, headers=DEV).status_code == 200
+        real = SENT[-1][2]; wrong = "000000" if real != "000000" else "111111"
+        for _ in range(4): client.post("/auth/phone/verify", json={"phone": phone, "code": wrong}, headers=DEV)
+    assert client.post("/auth/phone/start", json={"phone": phone}, headers=DEV).status_code == 200
+    r = client.post("/auth/phone/verify", json={"phone": phone, "code": SENT[-1][2]}, headers=DEV)
+    assert r.status_code == 429 and "phoneProof" not in r.text      # even the right code: ten wrong in the hour
+
+
+def test_a_long_unused_number_only_account_is_not_opened_from_a_new_phone(client, admin):
+    cfg(client, admin, {"access": {"emailRequiredAtSignup": False}}); cache.clear()
+    try:
+        phone = "98111 42424"; v = prove(client, phone)
+        r = client.post("/auth/register", headers=DEV, json={"handle": "oldowner", "name": "Old", "phone": phone, "birthDate": "1998-04-12", "phoneProof": v["phoneProof"]}); assert r.status_code == 200, r.text
+        NEW = {"x-device-id": "another-phone"}
+        # used lately: the number signs in to its account, from any phone
+        client.post("/auth/phone/start", json={"phone": phone}, headers=NEW); s = client.post("/auth/phone/verify", json={"phone": phone, "code": SENT[-1][2]}, headers=NEW)
+        assert s.status_code == 200 and s.json().get("user", {}).get("handle") == "@oldowner"
+        with SessionLocal() as db:      # a year unused
+            u = db.query(M.User).filter(M.User.handle == "@oldowner").one(); u.created_at -= 400 * 86_400_000; u.last_seen_at = u.created_at
+            for x in db.query(M.AuthSession).filter(M.AuthSession.user_id == u.id): x.last_seen = u.created_at
+            db.query(M.OtpRequest).filter(M.OtpRequest.identifier == AO.normalize_phone(phone)).delete(); db.commit(); uid = u.id
+        # the phone it was made on still opens it
+        client.post("/auth/phone/start", json={"phone": phone}, headers=DEV); s = client.post("/auth/phone/verify", json={"phone": phone, "code": SENT[-1][2]}, headers=DEV)
+        assert s.status_code == 200 and s.json().get("user", {}).get("handle") == "@oldowner"
+        with SessionLocal() as db:
+            for x in db.query(M.AuthSession).filter(M.AuthSession.user_id == uid): x.last_seen = 1
+            u = db.get(M.User, uid); u.last_seen_at = u.created_at; db.query(M.OtpRequest).filter(M.OtpRequest.identifier == AO.normalize_phone(phone)).delete(); db.commit()
+        # a phone it was never on: the new-number way, and the old account lets the number go when the new one is made
+        THIRD = {"x-device-id": "recycled-sim-phone"}
+        client.post("/auth/phone/start", json={"phone": phone}, headers=THIRD); s = client.post("/auth/phone/verify", json={"phone": phone, "code": SENT[-1][2]}, headers=THIRD)
+        assert s.status_code == 200 and s.json().get("signup") is True and "user" not in s.json()
+        n = client.post("/auth/register", headers=THIRD, json={"handle": "newholder", "name": "New", "phone": phone, "birthDate": "1998-04-12", "phoneProof": s.json()["phoneProof"]}); assert n.status_code == 200, n.text
+        with SessionLocal() as db:
+            old = db.get(M.User, uid); assert old is not None and old.phone is None and not old.phone_verified
+            assert db.query(M.User).filter(M.User.handle == "@newholder").one().phone_verified
+        # 0 days = never
+        cfg(client, admin, {"limits": {"phoneOnlyIdleDays": 0}}); cache.clear()
+        with SessionLocal() as db: assert AO.idle_number(db, db.query(M.User).filter(M.User.handle == "@newholder").one(), None) is False
+    finally: cfg(client, admin, {"access": {"emailRequiredAtSignup": True}, "limits": {"phoneOnlyIdleDays": 180}}); cache.clear()
+
+
+def test_staff_recovery_and_change_refuse_the_placeholder():
+    import inspect
+    from app import routes_recovery as RR
+    assert 'new.endswith(".invalid")' in inspect.getsource(RR) and "is_nomail(new)" in inspect.getsource(RR.change_start)

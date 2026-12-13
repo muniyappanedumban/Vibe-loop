@@ -98,7 +98,7 @@ def _collect(db: Session, u: M.User, fields: list[str]) -> dict:
     for f in fields:
         if f == "accountId": out[f] = {"id": u.id, "handle": u.handle}
         elif f == "displayName": out[f] = u.display_name
-        elif f == "emailOnFile": out[f] = u.email
+        elif f == "emailOnFile": out[f] = __import__("app.v2common", fromlist=["x"]).real_email(u.email) or None
         elif f == "phoneOnFile": out[f] = u.phone
         elif f == "profileState": out[f] = {"state": u.state, "town": getattr(u, "town", None)}
         elif f == "createdAt": out[f] = u.created_at

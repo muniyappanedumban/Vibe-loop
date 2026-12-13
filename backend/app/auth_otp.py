@@ -16,7 +16,7 @@ import hmac, re, secrets
 from .log_safe import one_line
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -335,6 +335,24 @@ def my_contact(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 # One door for sign-in and sign-up. A number that has an account gets its sign-in code and is signed in. A new number gets a code that proves the number only
 # (no account yet); proving it gives a ticket ("phoneProof") that /auth/register takes instead of sending a second SMS. Nothing of the sign-up engine is replaced.
 PRE, PROOF_NS, PROOF_TTL_MS = "pre_phone", "signup_phone", 30 * 60_000
+PRE_WRONG_PER_HOUR = 10
+
+def idle_number(db: Session, u: M.User | None, req: Request | None) -> bool:
+    """A recycled number (vibeloop10, medium): mobile numbers are given to new people after a long time unused, and for an account made by its number alone the SMS code is
+    the only key. So such an account (no address, no two-step sign-in, not staff) that nobody used for limits.phoneOnlyIdleDays is not opened from a phone it was never on:
+    the number goes the new-number way and, when that sign-up is made, the old account lets the number go (kept; staff can recover it). 0 days = never. A client that sends
+    no device id counts as a phone it was never on."""
+    if not u or not is_nomail(u.email): return False
+    from .user_app import setting
+    from .perms import STAFF_ROLES
+    from .routes_security import mfa_on
+    days = int(setting(db, "limits.phoneOnlyIdleDays") or 0)
+    if days <= 0 or u.role in STAFF_ROLES or mfa_on(db, u): return False
+    seen = db.scalar(select(func.max(M.AuthSession.last_seen)).where(M.AuthSession.user_id == u.id)) or 0
+    if M.now_ms() - max(seen, u.last_seen_at or 0, u.created_at or 0) < days * 86_400_000: return False
+    from .signup_proof import device
+    d = device(req)
+    return not (d and db.scalar(select(M.AuthSession.id).where(M.AuthSession.user_id == u.id, M.AuthSession.device_id == d).limit(1)))
 REMIND_AFTER_MS = 24 * 3600_000
 NOMAIL = "phone.vibeloop.invalid"      # an account made by its number alone (access.emailRequiredAtSignup OFF) has this in place of an address; nothing is ever mailed to it
 
@@ -349,7 +367,7 @@ def _proof_key(t: str) -> str:
     import hashlib; return hashlib.sha256(t.encode()).hexdigest()
 
 def take_proof(db: Session, req: Request, token: str, phone: str | None) -> bool:
-    """The ticket from /auth/phone/verify, once: for the number it was given for, on the phone that proved it, within 30 minutes. Deleted in the caller's transaction (a refused
+    """The ticket from /auth/phone/verify, once: for the number it was given for, on the phone that proved it, within 30 minutes. The phone is told by the client's X-Device-Id header: a client that sends none has no such tie, and the token alone decides (a bearer token). Deleted in the caller's transaction (a refused
     sign-up, say a taken @ID, rolls back and leaves it)."""
     from .signup_proof import device
     bad = HTTPException(400, "Verify your mobile number again")
@@ -357,6 +375,12 @@ def take_proof(db: Session, req: Request, token: str, phone: str | None) -> bool
     row = db.scalar(select(M.KV).where(M.KV.ns == PROOF_NS, M.KV.key == _proof_key(token or "")).with_for_update())
     v = row.value if row and isinstance(row.value, dict) else None
     if not v or not phone or v.get("phone") != phone or v.get("exp", 0) < M.now_ms() or v.get("d", "") != device(req): raise bad
+    if v.get("detach"):      # the number's old account was unused for long and this phone was never on it (idle_number): it lets the number go, and is kept
+        old = db.get(M.User, v["detach"], with_for_update=True, populate_existing=True)
+        if old and old.phone == phone and idle_number(db, old, req):
+            old.phone, old.phone_verified = None, False; old.token_version = (old.token_version or 0) + 1
+            audit(db, old.handle, "account.number_released", "unused number-only account; the number began a new account"); db.flush()
+        elif old and old.phone == phone: raise bad      # it came back in the meantime: the number is its own again
     db.delete(row); return True
 
 def finish_phone_only(db: Session, u: M.User, req: Request) -> dict:
@@ -380,12 +404,13 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     from .v2common import kill_on
     phone = normalize_phone(b.phone)
     if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
-    if RI.resolve(db, phone): return RI.otp_request(RI.OtpReqIn(identifier=phone), req, db)      # it has an account: its sign-in code, as before
-    ip = client_ip(req)
     from .botcheck import check as bot_check
-    bot_check(db, req, b.bot, b.website, None)
+    bot_check(db, req, b.bot, b.website, None)      # for every number, before anything depends on whether it has an account (vibeloop10: else the refusal told which numbers are registered)
+    acct = RI.resolve(db, phone); idle = idle_number(db, acct, req)
+    if acct and not idle: return RI.otp_request(RI.OtpReqIn(identifier=phone), req, db)      # it has an account: its sign-in code, as before
+    ip = client_ip(req)
     # Sign-ups shut, or the number is held by a sign-up that proved it this week: the same answer and no SMS, as for any number that can't be told about
-    open_ = not kill_on(db, "signups") and setting(db, "access.signupOpen") and free_phone_from_pending(db, phone, take=False)
+    open_ = not kill_on(db, "signups") and setting(db, "access.signupOpen") and (idle or free_phone_from_pending(db, phone, take=False))
     if not open_: return issue(db, None, channel="sms", purpose=PRE, target=phone, identifier=phone, ip=ip)
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
@@ -421,9 +446,14 @@ def phone_first_verify(b: PhoneFirstVerifyIn, req: Request, db: Session = Depend
     from .user_app import setting
     phone = normalize_phone(b.phone)
     if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
-    if RI.resolve(db, phone): return RI.otp_verify(RI.OtpVerifyIn(identifier=phone, code=b.code), req, db)      # an account: signed in (or its second step), as before
+    acct = RI.resolve(db, phone); idle = idle_number(db, acct, req)
+    if acct and not idle: return RI.otp_verify(RI.OtpVerifyIn(identifier=phone, code=b.code), req, db)      # an account: signed in (or its second step), as before
     ip = client_ip(req); enforce("otp_verify", f"pre:{phone}", ip=ip)
     bad = HTTPException(400, "Invalid or expired code")
+    # wrong tries are counted per code row, and a new code starts a new row: across this number's rows, ten in an hour and no more (vibeloop10)
+    wrong = db.scalar(select(func.coalesce(func.sum(M.OtpRequest.attempts), 0)).where(M.OtpRequest.user_id == None, M.OtpRequest.identifier == phone, M.OtpRequest.purpose == PRE,  # noqa: E711
+                                                                                      M.OtpRequest.at > M.now_ms() - 3600_000)) or 0
+    if wrong >= PRE_WRONG_PER_HOUR: raise HTTPException(429, "Too many wrong attempts. Try again in an hour.")
     r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == None, M.OtpRequest.identifier == phone, M.OtpRequest.purpose == PRE, M.OtpRequest.code_hash != None)  # noqa: E711
                   .order_by(M.OtpRequest.at.desc(), M.OtpRequest.id.desc()).limit(1).with_for_update().execution_options(populate_existing=True))
     if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
@@ -434,6 +464,8 @@ def phone_first_verify(b: PhoneFirstVerifyIn, req: Request, db: Session = Depend
         raise (HTTPException(429, "Too many wrong attempts — request a new code") if r.attempts >= OTP_MAX_ATTEMPTS else bad)
     r.used_at, r.verified = M.now_ms(), True
     t = secrets.token_urlsafe(32)
-    db.add(M.KV(ns=PROOF_NS, key=_proof_key(t), value={"phone": phone, "d": device(req), "exp": M.now_ms() + PROOF_TTL_MS}))
+    for old in db.scalars(select(M.KV).where(M.KV.ns == PROOF_NS).limit(50)):      # tickets nobody used: the oldest fifty are looked at each time one is made
+        if not isinstance(old.value, dict) or old.value.get("exp", 0) < M.now_ms(): db.delete(old)
+    db.add(M.KV(ns=PROOF_NS, key=_proof_key(t), value={"phone": phone, "d": device(req), "exp": M.now_ms() + PROOF_TTL_MS, **({"detach": acct.id} if acct and idle else {})}))
     db.commit()
     return {"signup": True, "phoneProof": t, "expiresIn": PROOF_TTL_MS // 1000, "emailRequired": bool(setting(db, "access.emailRequiredAtSignup"))}

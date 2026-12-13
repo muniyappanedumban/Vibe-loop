@@ -386,7 +386,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
-            "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
+            "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": __import__("app.v2common", fromlist=["x"]).real_email(u.email), "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
             "profile": u.profile or {}, "social": getattr(u, "social", None) or {}, "settings": settings,
             "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden, **_on_photo(p)} for p in posts],
             "comments": [{"id": c.id, "post": c.post_id, "text": c.text, "at": c.at} for c in comments],

@@ -144,6 +144,8 @@ SETTINGS = [
     _s("access.signupOpen", "global", "Sign-up open", "bool", True, True),
     _s("access.emailRequiredAtSignup", "global", "Sign-up asks for an e-mail address and its code (OFF: the mobile number alone opens a new account; the e-mail is asked for later)", "bool", True, True,
        "ON is the behaviour before 12 Dec. OFF: an account made with only a number has no way back if the number is lost until it adds an address."),
+    _s("limits.phoneOnlyIdleDays", "global", "A number-only account unused for this many days is not opened from a phone it has never been on; the number starts a new account instead (0 = never)", "int", 180, True,
+       "Mobile numbers are given to new people after a long time unused. Applies only to accounts with no e-mail and no two-step sign-in. The old account is kept; staff can recover it.", min=0, max=3650),
     _s("limits.handleChangeCooldownDays", "global", "Days between two @ID changes (0 = any time)", "int", 0, True, "The old @ID stays reserved for 30 days either way.", min=0, max=365),
     _s("access.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
     _s("limits.smsPerDayTotal", "global", "Sign-in SMS for the whole service per day (0 = no total)", "int", 0, True, "R162: an SMS costs money; a total stops a flood of new numbers. Reaching it is logged as an error.", min=0, max=1_000_000),

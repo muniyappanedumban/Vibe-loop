@@ -160,7 +160,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": True, "testMode": True, "feeQuote": q,
                 "message": "Opens the sandbox checkout (staging — no real money)."}
     audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via {provider}")
-    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods, expires_at=(o.at + link_ttl_ms(db)) // 1000)
+    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=__import__("app.v2common", fromlist=["x"]).real_email(u.email), name=u.name, methods=methods, expires_at=(o.at + link_ttl_ms(db)) // 1000)
     if provider == "cashfree": args["phone"] = (u.profile or {}).get("phone")
     db.commit()  # from here the order exists whatever happens to the call; no lock or transaction is held during it
     try:
