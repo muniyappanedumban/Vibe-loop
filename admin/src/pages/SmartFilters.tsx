@@ -1,9 +1,9 @@
 /* R50 Smart Filters Management (owner, confirmed 2 Dec). Two parts:
    1. Switches: the master, one per collection (text, time, location, mood, weather, date, festival), the other ON/OFFs of the spec
       (animated text, multilingual, automatic time, automatic location, weather information, custom templates), and per mode
-      (Hush / Glow) which collections show. All in the base config layer: versioned, audited, with "Put back" in the history.
+      (Hush / Glow) which collections show. All in the base config layer: versioned, kept in the history, with "Put back" in the history.
    2. Templates: create, edit (a new version, back to draft), preview, publish, disable, restore any kept version, delete; category,
-      languages, font, animation, default style, plans. Every action needs a reason and is audited by the server.
+      languages, font, animation, default style, plans. Every action needs a reason and is kept in the history by the server.
    Places and times are placeholders ({city}, {time}, …) the phone fills from what the person chose; the server refuses coordinates. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
@@ -72,7 +72,7 @@ export function SmartFilters() {
           </tr>)}
           {EXTRA.map(([k, label]) => <tr key={k}><td>{label}</td><td><Toggle on={on(`features.${k}`)} disabled={busy} label={label} onClick={() => saveBase(set(base, `features.${k}`, !on(`features.${k}`)), `${label}: saved`)} /></td><td /><td /></tr>)}
         </tbody></table>
-        <p className="muted small">These live in the base settings layer: see and put back any change on All switches → history. Weather information stays off in the app until a real weather source is connected.</p>
+        <p className="muted small">These are settings for everyone: see and put back any change on All switches → history. Weather information stays off in the app until a real weather source is connected.</p>
       </Card>
       <Card title="New template (saved as a draft)">
         <div className="row">

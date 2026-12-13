@@ -110,7 +110,7 @@ export function GstSeriesCard() {
         <label className="small">Digits <select aria-label="Digits" value={f.digits} onChange={e => setF({ ...f, digits: Number(e.target.value) })}>{[3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label>
       </div>
       <label className="small">CA confirmation (who, date, document) <input aria-label="CA confirmation" value={f.caReference} maxLength={200} onChange={e => setF({ ...f, caReference: e.target.value })} /></label>
-      <label className="small">Reason (audited) <input aria-label="Reason" value={f.reason} maxLength={300} onChange={e => setF({ ...f, reason: e.target.value })} /></label>
+      <label className="small">Reason (kept in the history) <input aria-label="Reason" value={f.reason} maxLength={300} onChange={e => setF({ ...f, reason: e.target.value })} /></label>
       <div className="row">
         <button className="btn sm" disabled={busy || !ok} onClick={() => put(s.enabled)}>Save</button>
         {s.enabled ? <button className="btn sm ghost" disabled={busy || !ok} onClick={() => put(false)}>Turn numbering off</button>

@@ -1,5 +1,5 @@
 /* Owner 12 Dec (#35): per state. Languages first in the list (features.placeLanguages) and a creator share (features.placePayouts), both OFF.
-   A state with nothing set follows all India. GET/PUT /admin/places/languages, /admin/places/payout-shares. Every change is audited. */
+   A state with nothing set follows all India. GET/PUT /admin/places/languages, /admin/places/payout-shares. Every change is kept in the history. */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';

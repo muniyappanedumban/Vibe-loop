@@ -22,14 +22,14 @@ export function LawfulRequests() {
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); try { await f(); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const log = () => run(async () => { await api('/admin/lawful', { method: 'POST', body: draft }); setDraft({ authority: '', reference: '', basis: '', uid: '', reason: '', fields: [] }); setMsg('Logged. A second security admin must approve.'); });
   const act = (r: Req, a: 'approve' | 'release' | 'refuse' | 'withdraw') => run(async () => {
-    if (a === 'release' && !await sure(`Release ${r.fields.length} field(s) about this account to ${r.authority} (${r.reference})? This is audited and the owner is told.`)) return;
+    if (a === 'release' && !await sure(`Release ${r.fields.length} field(s) about this account to ${r.authority} (${r.reference})? This is kept in the history and the owner is told.`)) return;
     const out = await api<Req & { data?: Record<string, unknown> }>(`/admin/lawful/${encodeURIComponent(r.id)}/${a}`, { method: 'POST' });
     if (a === 'release' && out.data) setData({ id: r.id, data: out.data });
   });
   if (meta && !meta.on) return <Card title="Lawful requests"><p className="muted">This desk is off (switch lawfulRequestDesk). Nothing can be logged or released while it is off.</p></Card>;
   return <>
     <Card title="Lawful requests: court or police requests for account details">
-      <p className="muted">Log the request, a different security admin approves, then release only the listed fields. Everything is audited. {meta?.never}</p>
+      <p className="muted">Log the request, a different security admin approves, then release only the listed fields. Everything is kept in the history. {meta?.never}</p>
       <div className="grid2">
         <input aria-label="authority" placeholder="Authority (court or police station)" value={draft.authority} onChange={e => setDraft({ ...draft, authority: e.target.value })} />
         <input aria-label="reference" placeholder="Order or notice number" value={draft.reference} onChange={e => setDraft({ ...draft, reference: e.target.value })} />

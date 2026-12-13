@@ -1,6 +1,6 @@
 /* Filter manager (features.filterCatalog, OFF): the one filter catalog of backend/app/filter_catalog.py. The 71 photo filters and 54 video
    presets of the approved preview, the other Vibe Lenses and the magic filters, in one table: on/off, premium, order (up/down), and
-   categories on/off. Magic filters switched here are the same switch as /admin/magic/filters. Every save is audited by the server. */
+   categories on/off. Magic filters switched here are the same switch as /admin/magic/filters. Every save is kept in the history by the server. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';

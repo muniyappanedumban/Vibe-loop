@@ -26,7 +26,7 @@ export function EmojiKeyboardAdmin() {
       await api('/admin/config/base', { method: 'PUT', body: { ...b,
         ...(next.on !== undefined ? { features: { ...(b.features ?? {}), emojiKeyboard: next.on } } : {}),
         ...(next.packs ? { emojiKeyboard: { ...(b.emojiKeyboard ?? {}), packs: next.packs } } : {}) } });
-      await load(); setMsg('Saved (versioned, audited)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+      await load(); setMsg('Saved (versioned, kept in the history)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const flip = (p: string) => save({ packs: packs.includes(p) ? packs.filter(x => x !== p) : PACKS.map(q => q[0]).filter(q => q === p || packs.includes(q)) });
   return <div className="grid">

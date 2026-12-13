@@ -49,13 +49,13 @@ export function AppearancePage() {
   const w = val('wallpapers') ?? {};
   return (
     <div className="grid">
-      <Card title="Appearance — layer">
+      <Card title="Appearance: who it is for">
         <select value={layer} onChange={e => setLayer(e.target.value)}>{Object.keys(layers.data.layers).filter(k => !k.startsWith('lang:')).map(k => <option key={k}>{k}</option>)}</select>
-        <p className="muted small">India, zone and tier layers override base. Language layers can't change appearance.</p>
+        <p className="muted small">India, a zone or a creator tier can have its own look in place of everyone's. A language can't change appearance.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
       <Card title={`${L.design} design`}>
-        <label><input type="checkbox" checked={sky === true} onChange={e => setSky(e.target.checked)} /> {L.design} for everyone this layer covers</label>
+        <label><input type="checkbox" checked={sky === true} onChange={e => setSky(e.target.checked)} /> {L.design} for everyone in the group chosen above</label>
         <p className="muted small">Off by default. For one person or a group first, use Access grants (feature "skyline"); place rules and rollout work as for any switch.</p>
         <p className="muted small">The {L.glass.toLowerCase()} mode below is sent only to people who have {L.design}. Previews below use the real {L.design} colours; a dimmed one is a mode people can't pick.</p>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
@@ -109,7 +109,7 @@ function ReportedThemes() {
           {r.data.map(t => <tr key={t.code}><td>{t.code}</td><td>{t.name}</td><td>{t.module}</td><td>{t.reports}</td><td>{t.owner}</td>
             <td><button className="btn" onClick={() => act(t.code, t.hidden ? 'unhide' : 'hide')}>{t.hidden ? 'Unhide' : 'Hide everywhere'}</button></td></tr>)}
         </tbody></table>)}
-      <p className="muted small">Each report is also a Speak Up ticket (target: theme). Hide/unhide is audited.</p>
+      <p className="muted small">Each report is also a Speak Up ticket (target: theme). Hide/unhide is kept in the history.</p>
     </Card>
   );
 }

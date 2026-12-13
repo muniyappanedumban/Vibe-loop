@@ -1,5 +1,5 @@
 /* R114 port (OneTapDesk from 7e6615a25): OneTap orders and rides placed through partner apps (vibeloop8 server, OFF: features.oneTapOrders
-   + oneTapFood / oneTapRide, adults only). Counts only; people masked; opening an order's details needs a reason (kept, audited) and never
+   + oneTapFood / oneTapRide, adults only). Counts only; people masked; opening an order's details needs a reason (kept, kept in the history) and never
    your own order. LoopVib takes no money here. GET /admin/onetap, GET /admin/onetap/orders (support.read), POST …/details (support). */
 import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';

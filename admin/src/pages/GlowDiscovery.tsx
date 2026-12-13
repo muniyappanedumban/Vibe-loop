@@ -29,7 +29,7 @@ export function GlowDiscovery() {
     try {
       take(await api<Cfg>('/admin/glow/discovery', { method: 'PUT', body: { ...c, timebox: { ...c.timebox, durations: parseList(dur).map(Number) },
         digest: { ...c.digest, hours: parseList(hours).map(Number), categories: parseList(cats) } } }));
-      setMsg('Saved (audited).');
+      setMsg('Saved (kept in the history).');
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const num = (label: string, v: number, min: number, max: number, set: (n: number) => void) =>
     <label className="row small">{label} <input type="number" min={min} max={max} value={v} onChange={e => set(+e.target.value)} /></label>;

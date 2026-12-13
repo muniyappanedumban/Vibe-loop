@@ -1,5 +1,5 @@
 /* Ads controls (owner decision 28 Nov 2026): every ad surface on and off from admin, for Glow and Hush separately.
-   Reads and writes /admin/ads/policy (routes_advertisers.put_policy, audited, finance permission). Hush has a master
+   Reads and writes /admin/ads/policy (routes_advertisers.put_policy, kept in the history, finance permission). Hush has a master
    switch plus one per place, all off by default; the server never serves an ad inside a chat, call, Vault, payment,
    security, support or sign-in screen whatever is set here, and only to known adults in Hush. */
 import { useState } from 'react';

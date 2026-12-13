@@ -1,5 +1,5 @@
 /* Monetization eligibility (EM-13-115): the criteria a creator must meet before earning on Glow. Same for everyone,
-   cannot be bought; 18+ is fixed. Every change needs a reason and is audited. Data: /admin/monetization/eligibility. */
+   cannot be bought; 18+ is fixed. Every change needs a reason and is kept in the history. Data: /admin/monetization/eligibility. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
