@@ -148,7 +148,7 @@ def _on(db, u):
 def _may_save(db: Session, u: M.User, mine: bool) -> bool:
     """R187 §20: your own originals and other people's media are separate permissions (both ON as released)."""
     from .realtime import feature
-    return bool(feature(db, u, "downloadOwnOriginal" if mine else "downloadOthers"))
+    return bool(feature(db, u, "downloadOwnOriginal") if mine else feature(db, u, "downloadOthers"))
 
 def _cfg(db: Session, u: M.User) -> dict:
     from .config_resolver import resolve
