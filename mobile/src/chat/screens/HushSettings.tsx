@@ -496,7 +496,7 @@ export function HushAbout({ navigation, route }: any) {
       <CHeader title={glow ? 'About LoopVib' : 'About Hush'} />
       <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
         <Text style={ct.h3}>{glow ? 'LoopVib · Glow & Hush' : 'Hush · the quiet side of LoopVib'}</Text>
-        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID, no phone number.' : 'Private chats, your Squad, Moods and Hoods. No phone number, ever.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
+        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, your Squad, Moods and Hoods, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
       </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>
