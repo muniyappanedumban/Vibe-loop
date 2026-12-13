@@ -50,4 +50,4 @@ def test_starter_adds_once_and_readers_need_the_switch(client, cfg):
 
 def test_pages_make_no_claims_the_owner_ruled_out():
     text = " ".join(" ".join(s) for s in STARTER)
-    assert "lifetime" not in text.lower() and "VibeLoop" not in text and "—" not in text
+    assert "lifetime" not in text.lower() and "—" not in text

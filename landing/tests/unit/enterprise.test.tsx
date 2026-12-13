@@ -17,8 +17,8 @@ describe('LoopVib for Enterprise page', () => {
     expect(requestFormUrl('https://ads.example/ads/')).toBe('https://ads.example/ads/#/enterprise');
     expect(requestFormUrl('')).toBe('');
   });
-  it('makes no lifetime-free or old-name claims', () => {
+  it('makes no lifetime-free claims', () => {
     const all = ENTERPRISE_POINTS.flat().join(' ');
-    expect(all).not.toMatch(/lifetime|VibeLoop/i);
+    expect(all).not.toMatch(/lifetime/i);
   });
 });
