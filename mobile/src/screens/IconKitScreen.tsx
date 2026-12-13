@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { CC } from '../chat/theme';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, FlatList, TextInput, StyleSheet, ScrollView } from 'react-native';
@@ -29,8 +30,8 @@ export function IconKitScreen({ route }: any) {
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   search: { height: 46, borderRadius: 14, backgroundColor: C.surface, paddingHorizontal: 14, marginBottom: 10, fontWeight: '600', borderWidth: 1, borderColor: C.line },
   cell: { flex: 1, maxWidth: '16.66%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: C.line },
-});
+}));

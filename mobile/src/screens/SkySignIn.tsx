@@ -2,6 +2,7 @@
 // NewSignIn keeps the one sign-in logic (requestOtp, verifyOtp, routing) and hands this view its state.
 // Glass draws the shared SkyGlassGround (drifting under both.signin_floats). Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
 import React, { useRef, useState } from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Fx, useMotion } from '../lib/motion';
@@ -92,7 +93,7 @@ const ORBIT: { icon: IconName; kind: 'float' | 'sway' | 'nudge'; at: object }[] 
   { icon: 'spark', kind: 'float', at: { top: 0, right: 6 } }, { icon: 'lock', kind: 'sway', at: { bottom: 4, left: 0 } }, { icon: 'chart', kind: 'nudge', at: { bottom: 0, right: 0 } }];
 const CHIPS: { k: string; icon: IconName; label: string }[] = [{ k: 'glow', icon: 'spark', label: 'Glow: share out loud' }, { k: 'hush', icon: 'lock', label: 'Hush: private chats' }];
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   orbit: { width: 132, height: 112, justifyContent: 'center', paddingLeft: 22 },
   ring: { position: 'absolute', left: 6, top: 6, width: 104, height: 104, borderRadius: 52, borderWidth: 1, borderStyle: 'dashed' },
   dot: { position: 'absolute', width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
@@ -110,4 +111,4 @@ const st = StyleSheet.create({
   use: { paddingHorizontal: 16, minHeight: 36, justifyContent: 'center', borderWidth: 1 },
   cta: { height: 54, alignItems: 'center', justifyContent: 'center' },
   link: { alignItems: 'center', paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
-});
+}));

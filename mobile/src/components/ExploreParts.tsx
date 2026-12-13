@@ -5,6 +5,7 @@
 // (exploreTranslate, also needs features.translation) and, on your own Drop, its reach after publish (exploreOwnStats).
 // exploreSuggestions: people to follow, from GET /onboarding/suggestions; "Not now" hides one on this phone, Shuffle reorders.
 import { t as $t, useSwitch } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -138,7 +139,7 @@ export function ExploreSuggestions({ navigation }: { navigation: any }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   fadeWrap: { position: 'absolute', right: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end' },
   fade: { width: 36, height: 18 },
   backdrop: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
@@ -147,4 +148,4 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   moji: { padding: 4, borderRadius: 12 },
   card: { width: 140, padding: 10, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center', gap: 6 },
-});
+}));

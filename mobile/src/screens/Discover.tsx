@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { Lx } from '../lib/lexicon';
 import { spotlightOn } from './Spotlight';
 import { vibeIdOn } from './VibeId';
@@ -107,8 +108,8 @@ export function Explore({ navigation }: any) {
     </Screen>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, marginBottom: S.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 }, cell: { width: '32.6%' }, big: { width: '65.6%' },
   badge: { position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 8, padding: 3 },
-});
+}));

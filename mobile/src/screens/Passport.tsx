@@ -1,4 +1,5 @@
 import { OffNote } from '../components/OffNote';
+import { liveSheet } from '../theme/liveSheet';
 // Creator Passport (features.creatorPassport, OFF; port of 0eaca4566): a card to share one's profile, Glow, Hush or both. Never looks like an ID: the card says so.
 import { noGreen } from '../theme/skylineTheme';
 import React, { useEffect, useState } from 'react';
@@ -54,9 +55,9 @@ export function Passport() {
   </Screen>;
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   card: { marginTop: S.md, borderRadius: 28, backgroundColor: '#0E1838', padding: 22, gap: 8, borderTopWidth: 8 },
   brand: { color: '#fff', fontSize: 20, fontWeight: '800' }, soft: { color: '#C9CEE0', fontSize: 13, lineHeight: 19 }, name: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 28 },
   big: { color: '#fff', fontSize: 26, fontWeight: '800' }, stats: { color: '#fff', fontSize: 14, fontWeight: '700', marginTop: 8 },
   qr: { alignSelf: 'flex-end', backgroundColor: '#fff', padding: 8, borderRadius: 10 }, note: { color: '#C9CEE0', fontSize: 11 },
-});
+}));

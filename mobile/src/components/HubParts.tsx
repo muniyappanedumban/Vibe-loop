@@ -3,6 +3,7 @@
 // productZoom: tap the product picture for a full-screen view with pinch zoom (the chat viewer's ZoomImage).
 // blogReadProgress: a thin line at the top of a post or news page showing how far you have read.
 import { t as $t, useSwitch } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, Animated, StyleSheet, Text, Image, TextInput } from 'react-native';
 import { call } from '../lib/api';
@@ -50,7 +51,7 @@ export function useReadProgress(on: boolean) {
   return { onScrollY, bar };
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   input: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 10, height: 38, color: C.ink },
   add: { backgroundColor: C.violet, borderRadius: 10, paddingHorizontal: 14, height: 38, alignItems: 'center', justifyContent: 'center' },
   ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
@@ -59,7 +60,7 @@ const s = StyleSheet.create({
   close: { position: 'absolute', top: 50, right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   track: { position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: 'transparent' },
   fill: { height: 3, backgroundColor: C.violet },
-});
+}));
 
 /** productVariants: the product's colour versions as swatches; picking one shows its picture when the seller added one. Looks only:
  *  the price, the file and the order are the product's own (see backend product_variants.py). */

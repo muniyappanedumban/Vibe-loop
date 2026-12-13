@@ -1,5 +1,6 @@
 // VibeLoop's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { sharedGet } from '../lib/sharedGet';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Image, StyleSheet } from 'react-native';
@@ -54,10 +55,10 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   hide: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -12 },
   wrap: { marginBottom: 14 }, card: { borderRadius: 20, padding: 16 },
   badge: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }, badgeT: { fontSize: 10, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.8 },
   title: { color: '#fff', fontWeight: '700', fontSize: 18, marginTop: 10, letterSpacing: -0.3 }, body: { color: 'rgba(255,255,255,.75)', fontWeight: '600', marginTop: 4, lineHeight: 19 },
   cta: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, marginTop: 12 },
-});
+}));

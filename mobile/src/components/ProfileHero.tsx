@@ -1,6 +1,7 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
 import { Seals } from './Seals';
+import { liveSheet } from '../theme/liveSheet';
 import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
 import { MotionArt } from './MotionArt';
@@ -84,7 +85,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   veil: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 150 }, onCover: { position: 'absolute', left: 136, right: 16, bottom: 12 },   // beside the avatar, which overlaps the cover's lower left
   statTile: { flex: 1, backgroundColor: C.surface, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center' },
   cover: { height: 190, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', backgroundColor: C.night },
@@ -92,4 +93,4 @@ const st = StyleSheet.create({
   vBadge: { position: 'absolute', left: 16, bottom: 14, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
   vBadgeT: { color: '#fff', fontWeight: '700', fontSize: 12 },
   avatarWrap: { alignSelf: 'flex-start', borderRadius: 60, borderWidth: 4, borderColor: C.bg, backgroundColor: C.bg },
-});
+}));

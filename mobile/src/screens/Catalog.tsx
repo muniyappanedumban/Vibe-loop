@@ -1,5 +1,6 @@
 // What's In — the feature catalog (PRD 200 · Glow×Hush 150 · Gen-Z Drops). Admin can switch this screen off.
 import { noGreen } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { t as $t, useConfig } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
 import React, { useMemo, useState } from 'react';
@@ -65,8 +66,8 @@ export function Features({ navigation, route }: any) {
 }
 
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
   secIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   feat: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 },
-});
+}));

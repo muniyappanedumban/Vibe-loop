@@ -1,4 +1,5 @@
 import { FlickSound, SwipeHint, useSwipeHint } from '../components/FlickParts';
+import { liveSheet } from '../theme/liveSheet';
 import { Lx } from '../lib/lexicon';
 import { SkyGlyph } from '../components/SkyGlyph';
 import { useSkyline } from '../theme/skylineHooks';
@@ -725,7 +726,7 @@ function SparksScreen({ navigation, start }: any) {
 
 export { NewPost } from './Studio';
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   stageVeil: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 48, paddingBottom: S.lg }, stageVeilName: { color: '#fff', fontWeight: '800', fontSize: 18 }, stageVeilText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, marginTop: 2 },
   niMenu: { marginHorizontal: S.md, marginBottom: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg },
   niRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: S.md, paddingVertical: 11 }, niT: { fontWeight: '700', color: C.ink, flex: 1 },
@@ -760,7 +761,7 @@ const s = StyleSheet.create({
   sparkMoji: { padding: S.xs, borderRadius: 20 }, sentT: { position: 'absolute', alignSelf: 'center', color: '#fff', fontWeight: '700', backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: S.sm, borderRadius: R.pill, overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
   notice: { flexDirection: 'row', gap: S.sm, padding: S.md, borderRadius: R.md, backgroundColor: '#FFF4EA', marginVertical: S.md },
-});
+}));
 /** #366: text posts can be 16:9 / 9:16 (shown as 4:5 in the feed, like tall photos) / 1:1 / 4:5. */
 const thoughtAr = (a?: string) => a === '16:9' ? { aspectRatio: 16 / 9, minHeight: 0 } : a === '1:1' ? { aspectRatio: 1, minHeight: 0 } : a === '4:5' || a === '9:16' ? { aspectRatio: 4 / 5, minHeight: 0 } : null;
 

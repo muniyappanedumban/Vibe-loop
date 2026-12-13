@@ -1,4 +1,5 @@
 import { LightStatusBar } from '../components/LightStatusBar';
+import { liveSheet } from '../theme/liveSheet';
 import { Ev } from '../lib/motionEvent';
 import { authLook, authLayout } from '../theme/authLook';
 import { design } from '../theme/designs';
@@ -126,7 +127,7 @@ function OnboardingInner({ navigation }: any) {
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.3 },
   logo: { backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   collage: { height: 260, width: 340, maxWidth: '100%', alignSelf: 'center', marginTop: 22, marginBottom: 8 },   // the tiles span 340: centred on wide screens
@@ -141,7 +142,7 @@ const s = StyleSheet.create({
   pointIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(200,244,90,0.12)', alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
   dotOn: { width: 26, backgroundColor: C.lime },
-});
+}));
 
 /** L1794: the starting pages are dark, so the clock and icons are light here whatever the app theme is. */
 export default function Onboarding(p: any) { return <><LightStatusBar /><OnboardingInner {...p} /></>; }

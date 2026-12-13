@@ -1,4 +1,5 @@
 import { FeeLine } from '../components/FeeLine';
+import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { PlanTrial } from '../components/PlanTrial';
@@ -234,7 +235,7 @@ export function CashFlow({ navigation }: any) {
 
 /** "Boosts" — sponsored slot, only when the admin enabled ads for this user's slab/zone. Always labelled. */
 // AdSlot moved to components/Sponsored.tsx (SponsoredCard / SponsoredPage): Glow-only, with Why this ad · Hide · Report.
-const s = StyleSheet.create({ plan: { borderRadius: 28, padding: 20, marginBottom: 12 } });
+const s = liveSheet(() => StyleSheet.create({ plan: { borderRadius: 28, padding: 20, marginBottom: 12 } }));
 
 
 /** EM-17-114/115 refund request + status (vibeloop3's #340: /me/refund-requests). Opened with {orderId} to ask. */

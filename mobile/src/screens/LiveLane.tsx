@@ -1,5 +1,6 @@
 // Live Lane — upcoming lives & reminders (broadcast itself needs a media server). Admin-switchable.
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { usePulled } from '../lib/usePulled';
 import { Shine, Mo } from '../lib/motionKit';
 import React, { useMemo, useState } from 'react';
@@ -77,6 +78,6 @@ function ScheduledLives({ navigation }: any) {
   </Section>;
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   liveHero: { borderRadius: 28, padding: 20, marginBottom: 6 }, liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' },
-});
+}));

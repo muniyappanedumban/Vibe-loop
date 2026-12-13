@@ -1,5 +1,6 @@
 // Interactive Blink stickers: shown on a Blink in the viewer (answer once), and an editor for your own live Blinks.
 import { t as $t, useConfig } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
 import { withParams } from './RouteGuard';
 import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
@@ -176,7 +177,7 @@ function BlinkStickersEditScreen({ route }: any) {
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 20, padding: 12 },
   q: { fontWeight: '700', fontSize: 15, textAlign: 'center', marginBottom: 8, color: C.ink },
   opt: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 2, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 10, marginTop: 6, overflow: 'hidden' },
@@ -185,4 +186,4 @@ const st = StyleSheet.create({
   meta: { fontSize: 12, fontWeight: '700', color: C.inkSoft, textAlign: 'center', marginTop: 6 },
   input: { flex: 1, height: 40, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 10, fontSize: 14, color: C.ink },
   err: { color: '#fff', fontWeight: '700', textAlign: 'center' },
-});
+}));

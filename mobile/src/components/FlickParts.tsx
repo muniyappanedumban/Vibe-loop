@@ -3,6 +3,7 @@
 // flicksSpeedChip: 1x / 1.5x / 2x / 0.5x for this viewer only (multiplies the author's own speed). flicksBuffering: a soft ring
 // while the video waits for data. flicksWatchAgain: the Flick stops at its end with "Watch again" instead of looping.
 import { t as $t, useSwitch } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Mo } from '../lib/motionKit';
@@ -53,7 +54,7 @@ export function FlickParts({ player, uri, baseSpeed, trimmed, onTap }: { player:
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   zone: { position: 'absolute', top: 120, bottom: 220, width: '30%' },
   seekLbl: { position: 'absolute', top: '45%' },
   seekT: { color: '#fff', fontWeight: '800', fontSize: 18, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 16, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 6 },
@@ -62,7 +63,7 @@ const s = StyleSheet.create({
   center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#222', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' },
   again: { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 10 },
-});
+}));
 
 import { ownKey } from '../lib/ownPhoneKeys';
 const HINT = () => ownKey('vl.flicks.swipeHintSeen');

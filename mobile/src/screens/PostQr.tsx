@@ -2,6 +2,7 @@
 // in-app scanner (Scan to join, which reads post links while postQr is ON) opens the post inside the app; saving or downloading it
 // then follows the post's own rules (SaveMedia: features.mediaDownloads, the owner's download setting and watermark). features.postQr (OFF).
 import React from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
@@ -28,7 +29,7 @@ export function PostQr({ navigation, route }: any) {
   );
 }
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   qr: { alignSelf: 'center', padding: 16, backgroundColor: '#FFFFFF', borderRadius: 20, marginVertical: S.lg },
   link: { textAlign: 'center', marginBottom: S.md },
-});
+}));

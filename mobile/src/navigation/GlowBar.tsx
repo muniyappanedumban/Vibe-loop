@@ -1,6 +1,7 @@
 // appLayoutV2: the Glow bottom bar (Home / Videos / Create / Messages / Library). Drawn only while features.appLayoutV2 is ON.
 // Colours and type come from the theme tokens; each tab opens an existing screen (see glowTabs.ts).
 import React from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { GLOW_TABS, glowTabFor } from './glowTabs';
@@ -32,8 +33,8 @@ export function GlowBar({ state, navigation }: { state: any; navigation: any }) 
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   bar: { flexDirection: 'row', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, paddingBottom: S.md },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   label: { ...T.small },
-});
+}));

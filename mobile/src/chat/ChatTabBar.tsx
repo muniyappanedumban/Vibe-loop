@@ -1,4 +1,5 @@
 import { inkOn } from '../lib/contrast';
+import { liveSheet } from '../theme/liveSheet';
 import { SkylineTabBar } from '../navigation/SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import React from 'react';
@@ -58,10 +59,10 @@ export function ChatTabBar({ state, navigation }: BottomTabBarProps) {
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   pill: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', backgroundColor: CC.night, borderRadius: 26, paddingVertical: 8, paddingHorizontal: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, elevation: 10 },
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.97)', borderTopWidth: 1, borderTopColor: CC.line, paddingTop: 8, paddingHorizontal: 8 },
   item: { flex: 1, alignItems: 'center', gap: 3 }, iconWrap: { width: 46, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   lbl: { fontSize: 11, fontWeight: '700', color: CC.inkSoft },
   badge: { position: 'absolute', top: -4, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '700' },
-});
+}));

@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { MoModal } from '../lib/motion';
 // The one media viewer (design A, part 1). It fetches nothing: the caller gives a list and is told which key is on screen, so every
 // server rule about who may see what stays where it is. Off unless features.mediaViewer is exactly true.
@@ -159,11 +160,11 @@ export function useViewer() {
   const [src, setSrc] = useState<ViewerSource | null>(null);
   return { open: setSrc, set: (f: (s: ViewerSource) => ViewerSource) => setSrc(s => (s ? f(s) : s)), close: () => setSrc(null), isOpen: !!src, viewer: <MediaViewer source={src} onClose={() => setSrc(null)} /> };
 }
-const x = StyleSheet.create({
+const x = liveSheet(() => StyleSheet.create({
   row: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center' },
   b: { minWidth: 44, height: 44, borderRadius: 22, paddingHorizontal: 8, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' },
   bt: { color: '#fff', fontSize: 18, fontWeight: '800' }, count: { color: '#fff', fontWeight: '800', fontSize: 15 }, note: { color: '#fff', fontWeight: '700', textAlign: 'center' },
   who: { position: 'absolute', left: 16, maxWidth: '60%', gap: 4, alignItems: 'flex-start' }, tag: { color: '#fff', fontWeight: '800', fontSize: 12, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },
   over: { fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
   cap: { position: 'absolute', left: 16, right: 16, backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 12, padding: 12 },
-});
+}));

@@ -1,6 +1,7 @@
 // "Vibe Lenses" — original overlay filters for photos, posts and stories (no third-party filter assets).
 // They are overlays rendered on top of the media, saved with the post as a lens key, so every viewer sees the same look.
 import { picture } from '../lib/picture';
+import { liveSheet } from '../theme/liveSheet';
 import React from 'react';
 import { Dimensions, View, Text, StyleSheet, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -111,10 +112,10 @@ export function Media({ uri: full, hue, lens, city, h = 340, radius = 0, childre
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   filmBar: { position: 'absolute', left: 0, right: 0, height: 22, backgroundColor: '#0E1838', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }, hole: { width: 10, height: 8, borderRadius: 2, backgroundColor: '#F5F5F7' },
   bar: { position: 'absolute', left: 0, right: 0, height: '11%', backgroundColor: '#000' },
   cityTag: { position: 'absolute', bottom: 14, alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.92)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 4 },
   cityT: { fontWeight: '700', letterSpacing: 3, color: '#0E1838' },
   moodSticker: { position: 'absolute', top: 14, right: 14, transform: [{ rotate: '12deg' }] },
-});
+}));

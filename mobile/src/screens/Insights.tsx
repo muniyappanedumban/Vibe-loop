@@ -1,4 +1,5 @@
 import { useSwitch, useConfig } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { sectionOn } from '../lib/sectionSwitches';
 import { MoModal } from '../lib/motion';
 import { t as $t } from '../lib/config';
@@ -322,7 +323,7 @@ export function CopyrightReport({ navigation, route }: any) {
   );
 }
 
-const st2 = StyleSheet.create({
+const st2 = liveSheet(() => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   week: { flexDirection: 'row', marginTop: 14, gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -337,7 +338,7 @@ const st2 = StyleSheet.create({
   stat: { flex: 1, minWidth: 0 },
   dataGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   dataCell: { width: '33%' },
-});
+}));
 
 // ---- R72 slice 3 parts (each OFF until the admin turns its switch on) ----
 const monthOf = (at: number) => new Date(at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });

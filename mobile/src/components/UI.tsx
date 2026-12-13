@@ -1,4 +1,5 @@
 import { picture } from '../lib/picture';
+import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { skyHue } from '../theme/skylineTheme';
 import { skyWords } from '../theme/skyline';
@@ -426,7 +427,7 @@ export function StatStrip({ items, style, motionKey, wrap }: { items: { label: s
     </View>
   );
 }
-const seg = StyleSheet.create({
+const seg = liveSheet(() => StyleSheet.create({
   track: { flexDirection: 'row', backgroundColor: C.track, borderRadius: 999, padding: 4 },
   item: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   on: { backgroundColor: C.surface },
@@ -434,11 +435,11 @@ const seg = StyleSheet.create({
   strip: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingVertical: 14 },
   stat: { flex: 1, paddingHorizontal: 14, gap: 4 }, statDiv: { borderLeftWidth: 1, borderLeftColor: C.line },
   statL: { fontSize: 13, color: C.inkSoft, fontWeight: '500' }, statV: { fontSize: 22, fontWeight: '700', color: C.ink, letterSpacing: -0.3 },
-});
+}));
 
 export const shadow = Platform.select<ViewStyle>({ web: { boxShadow: '0 6px 20px rgba(14,24,56,0.06)' } as any, default: { shadowColor: '#0E1838', shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 } });
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: S.lg },
   lone: { paddingVertical: 6 },   // one row brings its own space above and below
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg + 2, borderWidth: 1, borderColor: C.line, ...(shadow as object) },
@@ -449,7 +450,7 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', left: 20, right: 20, bottom: 110, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, zIndex: 99 },
-});
+}));
 /** A screen's main action, fixed at the bottom above the safe-area inset (owner 30 Nov). Put it after </Screen>, inside
  *  the screen's flex:1 View, so it never scrolls away; Screen keeps its bottom padding so nothing hides under it. */
 export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode; bg?: string }) {

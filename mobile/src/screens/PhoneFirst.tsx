@@ -2,6 +2,7 @@
 // number → SMS code → date of birth → name → (e-mail, while the admin keeps access.emailRequiredAtSignup ON) → the @ID last → "@ID is yours" → Home.
 // A number that already has an account is signed in after the code. Nothing of the sign-up engine is replaced: the codes are auth_otp's, the account is /auth/register's.
 import React, { useEffect, useRef, useState } from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S } from '../theme/tokens';
@@ -143,7 +144,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   fill: { flex: 1 },
   body: { flexGrow: 1, padding: S.xl, paddingTop: S.xl * 2, gap: S.lg, maxWidth: 520, width: '100%', alignSelf: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: S.md },
@@ -167,4 +168,4 @@ const st = StyleSheet.create({
   cta: { minHeight: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   ctaT: { fontSize: 16, fontWeight: '800' },
   tick: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: S.sm },
-});
+}));

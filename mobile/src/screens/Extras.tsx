@@ -1,4 +1,5 @@
 import { noGreen, skyHero } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
 import { CommentRules } from '../components/PersonRules';
@@ -283,7 +284,7 @@ function AppearanceCard() {
   return (
     <Card style={{ marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Fx on={moLook} kind="rise" trigger={shown}><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></Fx></View>
-      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.light_dark_or_follow_your_phone_the_app_", "Light, Dark or follow your phone. The app restarts once to apply it.")}</Text>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.look_live", "Light, Dark or follow your phone. It changes straight away.")}</Text>
       <Choices options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
       {splitOn ? <View style={{ marginTop: 12 }}>
         <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Extras.glow_and_hush_separately", "Glow and Hush separately")}</Text>
@@ -297,7 +298,7 @@ function AppearanceCard() {
               <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Extras.button", "Button")}</Text></View>
             </View>); })}</View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Btn small title={$t("app.screens.Extras.apply_restarts_once", "Apply (restarts once)")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
+            <Btn small title={$t("app.screens.Extras.apply_look", "Apply")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
             <Btn small kind="ghost" title={$t("app.screens.Extras.cancel", "Cancel")} onPress={() => setDraft(null)} />
           </View>
         </View> : null}
@@ -443,7 +444,7 @@ function SyncCard({ navigation }: any) {
 }
 export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   packHero: { borderRadius: 26, padding: 16, marginBottom: 14 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
   // The motion wrapper is the grid cell (it takes the column's width); the tile fills it. With the size on the tile alone the
@@ -456,7 +457,7 @@ const s = StyleSheet.create({
   fIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   trustHero: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, padding: 18 },
   learnHero: { borderRadius: 26, padding: 20, marginBottom: S.lg },
-});
+}));
 
 /** Days in a row, ending today or yesterday (India time on the phone), with at least one Drop. */
 export function postingStreak(ats: number[]): number {

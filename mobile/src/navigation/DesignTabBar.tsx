@@ -2,6 +2,7 @@
 // Stage = a floating frosted bar with the app's mark in the middle; Tiles = a slim bar of square tiles on the right edge; Aura = a glass
 // dock with the Create orb lifted out of it. Same tabs, same order, same presses as today's bar; only the drawing differs.
 import { MarkOr } from '../components/Mark';
+import { liveSheet } from '../theme/liveSheet';
 import { NAV_MARK } from '../lib/vibemarks';
 import React from 'react';
 import { Image, View, Pressable, Text, StyleSheet } from 'react-native';
@@ -75,7 +76,7 @@ function SixBar({ kind, items, accent }: DesignBar) {
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   strip: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', borderTopWidth: 1, paddingTop: 6 },
   stripCell: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
@@ -88,4 +89,4 @@ const s = StyleSheet.create({
   tab: { height: 48, minWidth: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   sq: { width: 48, minWidth: 48, paddingHorizontal: 0, borderRadius: 14 },
   lbl: { color: '#fff', fontWeight: '700', fontSize: 13, maxWidth: 72 },
-});
+}));

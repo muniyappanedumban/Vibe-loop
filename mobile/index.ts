@@ -18,8 +18,14 @@ const ADS = process.env.EXPO_PUBLIC_APP_VARIANT === 'ads';
 function Boot() {
   const [App, setApp] = useState<React.ComponentType | null>(null);
   useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y(), loadDesign(), loadFont(), loadSkyline().then(async on => { if (on) await loadSkyFonts(); return on; })]).then(([t, m, a, , , sky]) => {   // R190: Skyline's fonts load before the first screen
-    if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); wearSkyFonts(T, require('./src/chat/ui').ct); skylineType(T, SKY_TYPE as any); }   // R190 Skyline (switch ON): its colours for every screen
-    else { applyTheme(dressed(t)); applyAppearance(m); }
+    // Live look (no restart on light / dark / glass): the tokens are remembered as shipped, and the same dressing runs again on a change.
+    const { keep, setDresser } = require('./src/theme/liveSheet'); const tok = require('./src/theme/tokens'); const cth = require('./src/chat/theme'); const cui = require('./src/chat/ui'); const at = require('./src/theme/applyTheme');
+    keep(C, T, tok.S, tok.R, tok.ICON, tok.PRISM, tok.VIVID, CC, cth.AQUA, cth.BUBBLE_THEMES, cui.ct, at.NAV, at.TOKENS);
+    const dress = () => {
+      if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); wearSkyFonts(T, cui.ct); skylineType(T, SKY_TYPE as any); }   // R190 Skyline (switch ON): its colours, fonts and type
+      else { applyTheme(dressed(t)); applyAppearance(m); }
+    };
+    dress(); setDresser(() => { dress(); applyA11y(); });
     applyA11y(a); setApp(() => (ADS ? require('./src/ads/AdsRoot') : require('./App')).default);
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
     const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance, allowFont } = require('./src/theme/appearance');

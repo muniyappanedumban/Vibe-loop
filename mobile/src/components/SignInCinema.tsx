@@ -3,6 +3,7 @@
 // Sign in and Create account sit inside the hero with a sliding highlight, hover lift and press squeeze.
 // Everything stands still when reduced motion, safe mode or the motion switches say so.
 import React, { useEffect, useRef, useState } from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { LinearGradient } from 'expo-linear-gradient';
 import { VibeMoji } from './VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
@@ -100,7 +101,7 @@ export function CinemaHero({ colors, title, sub, tab, signupOpen, onTab }: { col
   </Pressable>;
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   hero: { borderRadius: 30, padding: 22, overflow: 'hidden' },
   h: { color: '#fff', fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -1, marginTop: 14 },
   p: { color: 'rgba(255,255,255,0.78)', fontWeight: '600', marginTop: 4 },
@@ -111,4 +112,4 @@ const st = StyleSheet.create({
   pill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 999, backgroundColor: '#fff' },
   tab: { minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   tabT: { fontWeight: '800', fontSize: 14 },
-});
+}));
