@@ -16,7 +16,9 @@ function Requests({ say }: { say: Say }) {
   const q = useApi<{ items: EntRequest[]; waiting: number }>(`/admin/ent/requests?status=${status}`); const [busy, setBusy] = useState(false);
   const decide = async (r: EntRequest, decision: 'approve' | 'more' | 'reject', template = '') => {
     if (decision === 'approve' && !await sure(`Open a company panel for ${r.companyName}? Its limits start from the ${template || r.type} template and nothing can be spent until finance sets a spending limit.`)) return;
-    const note = (await ask(decision === 'approve' ? 'Note for the audit log (optional)' : decision === 'more' ? 'What is missing? The business sees this.' : 'Why not? The business sees this.') ?? '').trim();
+    const typed = await ask(decision === 'approve' ? 'Note for the audit log (optional)' : decision === 'more' ? 'What is missing? The business sees this.' : 'Why not? The business sees this.');
+    if (typed === null || typed === undefined) { say('Cancelled: nothing was changed.'); return; }      // Cancel never approves
+    const note = typed.trim();
     if (decision !== 'approve' && !reasonOk(note)) { say('Not sent: write at least 3 characters.'); return; }
     setBusy(true);
     try { await api(`/admin/ent/requests/${encodeURIComponent(r.id)}`, { method: 'POST', body: { decision, note, template } }); say(`${r.companyName}: ${decision === 'approve' ? 'company panel opened' : decision === 'more' ? 'asked for more' : 'not approved'}.`); q.reload(); }
@@ -61,7 +63,7 @@ function CompanyCard({ id, say, onChange }: { id: string; say: Say; onChange: ()
     {Object.keys(c.features).map(k => <div key={k} className="frow"><div className="grow"><b>{featureName(k)}</b></div>
       <Toggle label={`${featureName(k)} for ${c.name}`} disabled={busy || closed} on={c.features[k]} onClick={() => send(`turning ${featureName(k)} ${c.features[k] ? 'off' : 'on'}`, base, 'PUT', { features: { [k]: !c.features[k] } })} /></div>)}
     <h3 className="zmh">Limits</h3>
-    <p className="muted small">Spending limits are set by finance staff, and a higher limit may wait for a second person.</p>
+    <p className="muted small">Spending limits are set by finance staff, and a higher limit may wait for a second person. A monthly spend of ₹0 means nothing may be spent. "Second person approves above ₹0" means every spend needs a second person.</p>
     <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>{LIMIT_NAMES.map(([k, label, money]) => <label key={k} className="small">{label}<small>Now {money ? rupees(c.limits[k]) : c.limits[k]}</small>
       <input inputMode={money ? 'decimal' : 'numeric'} disabled={closed} value={typed[k] ?? ''} placeholder="New value" style={{ width: 150 }} onChange={e => setTyped({ ...typed, [k]: e.target.value })} /></label>)}</div>
     <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>

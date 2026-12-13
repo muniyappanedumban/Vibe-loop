@@ -22,4 +22,5 @@ test('the page calls only the contract routes and sends a reason with every chan
   const src = readFileSync(new URL('../src/pages/Enterprise.tsx', import.meta.url), 'utf8');
   for (const m of src.matchAll(/['`](\/admin\/[a-z/-]+)/g)) assert.ok(m[1].startsWith('/admin/ent/'), m[1]);
   assert.match(src, /body: \{ \.\.\.body, reason \}/); assert.match(src, /limits: \{ \.\.\.t\.limits, \.\.\.\(p \?\? \{\}\) \}, reason \}/); assert.doesNotMatch(src, /VibeLoop/);
+  assert.match(src, /if \(typed === null \|\| typed === undefined\) \{ say\('Cancelled/);      // vl6: Cancel on the note box must not approve
 });
