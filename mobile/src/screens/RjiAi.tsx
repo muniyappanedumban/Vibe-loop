@@ -10,7 +10,8 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { View, Text, ScrollView, Linking, Platform } from 'react-native';
-import { Screen, Header, Card, Btn, Chip, Field, Row, ToggleRow, Tag, useToast, LoadState } from '../components/UI';
+import { Screen, Header, Btn, Chip, Field, Row, ToggleRow, Tag, useToast, LoadState } from '../components/UI';
+import { Card } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
@@ -176,7 +177,7 @@ export function RjiPlans({ navigation }: any) {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={[T.h3, { color: k.ink }]}>{t.name} {mine && !p.needsPlan ? <Text style={{ color: k.accent, fontSize: 12 }}>· current</Text> : null}</Text><Text style={[T.small, { color: k.soft }]}>{t.blurb}</Text></View>
           <Text style={[T.h3, { color: k.ink }]}>{t.month ? rupees(t.month) : t.tier === 'free' ? '₹0' : 'Contact'}</Text></View>
         <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{`Chat ${t.features.chat} a day · memory ${t.features.memory} · automations ${t.features.automations} · voice ${t.features.voice}`}</Text>
-        {t.month && (!mine || p.needsPlan) ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{t.trialDays ? <Btn title={`${t.trialDays}-day trial`} kind="ghost" small onPress={() => trial(t.tier)} disabled={busy} /> : null}
+        {t.month && (!mine || p.needsPlan) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{t.trialDays ? <Btn title={`${t.trialDays}-day trial`} kind="ghost" small onPress={() => trial(t.tier)} disabled={busy} /> : null}
           <Btn title={`${rupees(t.month)} / month`} small onPress={() => buy(t.tier, 'month')} disabled={busy} />{t.year ? <Btn title={`${rupees(t.year)} / year`} kind="ghost" small onPress={() => buy(t.tier, 'year')} disabled={busy} /> : null}</View> : null}
       </Card>; })}
       <Text style={[T.small, { color: k.soft }]}>{p.note}</Text>
@@ -341,7 +342,7 @@ export function RjiShield() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_shield", "RJI Shield")} sub={$t('app.screens.RjiShield.sub', 'Scam, phishing and threat signs in what you receive. Rules, not a model; nothing of yours is read beyond what VibeLoop already stores.')} />
     <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiShield.check', 'IS THIS REAL?')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['message', 'payment', 'document', 'link', 'contact'] as const).map(x => <Chip key={x} label={x} active={kind === x} color={k.accent} onPress={() => setKind(x)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['message', 'payment', 'document', 'link', 'contact'] as const).map(x => <Chip key={x} label={$t(`app.screens.RjiShield.kind_${x}`, x[0].toUpperCase() + x.slice(1))} active={kind === x} color={k.accent} onPress={() => setKind(x)} />)}</View>
       <Field placeholder={$t('app.screens.RjiShield.paste', 'Paste the message, link or request here')} value={text} onChangeText={setText} multiline />
       <Btn small title={$t('app.screens.RjiShield.ask', 'Check')} disabled={!text.trim()} onPress={() => call<Verdict>('POST', '/rji/shield/check', { text: text.trim(), kind }).then(setV).catch(e => setErr(e?.message ?? 'Not checked'))} />
       {v ? <View style={{ marginTop: 8 }}><Tag label={v.level === 'none' ? 'No scam signs found' : v.level.toUpperCase()} color={v.level === 'none' ? k.accent : tone(v.level)} bg={k.surface} />

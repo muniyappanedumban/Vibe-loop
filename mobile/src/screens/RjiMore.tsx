@@ -2,7 +2,8 @@
 // the screen says "not available" while it is off. Nothing here runs by itself: a phone action opens on the person's screen for their tap.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking, Platform } from 'react-native';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, useToast, LoadState } from '../components/UI';
+import { Screen, Header, Btn, Chip, Field, Row, Tag, useToast, LoadState } from '../components/UI';
+import { Card } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
@@ -13,6 +14,7 @@ const useOn = (key: string) => useConfig(x => (x.cfg.features as any).rji === tr
 function Off({ title }: { title: string }) { return <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.RjiMore.off', 'This is not available right now.')}</Text></Screen>; }
 
 type PhoneCaps = { on: boolean; wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; apps: string[]; limits: string[] };
+const ACT_NAMES: Record<string, string> = { alarm: 'Alarms', openApp: 'Open apps', call: 'Calls', message: 'Messages', upiPay: 'UPI pay', sos: 'Emergency call' };
 type Intent = { kind: string; say: string; android?: string; ios?: string };
 export function RjiPhone({ navigation }: any) {
   const on = useOn('rjiPhone'); const k = useSky();
@@ -33,7 +35,7 @@ export function RjiPhone({ navigation }: any) {
       {say ? <Text style={[T.body, { color: k.ink, marginTop: 8 }]}>{say}</Text> : null}
       {it && (it.android || it.ios) ? <Btn small title={$t('app.screens.RjiPhone.open', 'Open it')} onPress={open} /> : null}</Card> : null}
     {acts.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiPhone.can', 'WHAT IS ON')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{acts.map(a => <Tag key={a} label={a} color={k.accent} bg={k.surface} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{acts.map(a => <Tag key={a} label={ACT_NAMES[a] ?? a} color={k.accent} bg={k.surface} />)}</View>
       {caps?.actions.upiPay ? <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{`UPI: up to ₹${caps.upiMaxRupees}. Your UPI app asks your PIN.`}</Text> : null}</Card> : null}
     {(caps?.limits ?? []).map(l => <Text key={l} style={[T.small, { color: k.soft, marginTop: 4 }]}>{l}</Text>)}
   </Screen>;
@@ -129,7 +131,7 @@ export function RjiTools({ navigation }: any) {
     {f.rjiMeeting === true || f.rjiDocuments === true ? <Card>
       <Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.paste', 'PASTE MEETING NOTES OR A DOCUMENT')}</Text>
       <Field label={$t('app.screens.RjiTools.text', 'Text (at least a few lines)')} value={text} onChangeText={setText} multiline />
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {f.rjiMeeting === true ? <Btn small disabled={busy || text.trim().length < 20} title={$t('app.screens.RjiTools.meeting', 'Meeting summary')} onPress={() => digest('meeting')} /> : null}
         {f.rjiDocuments === true ? <Btn small kind="ghost" disabled={busy || text.trim().length < 20} title={$t('app.screens.RjiTools.document', 'Document summary')} onPress={() => digest('document')} /> : null}</View>
       {dg ? <View style={{ marginTop: 10 }}>
