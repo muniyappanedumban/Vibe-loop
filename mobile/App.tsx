@@ -24,8 +24,10 @@ import { CC } from './src/chat/theme';
 import { TabBar } from './src/navigation/TabBar';
 import { ChatTabBar } from './src/chat/ChatTabBar';
 import { HushTabBar } from './src/chat/HushTabBar';
-import { GlowBar } from './src/navigation/GlowBar';
+import { GlowBar, SimpleGlowBar } from './src/navigation/GlowBar';
 import { GLOW_TABS } from './src/navigation/glowTabs';
+import { SIMPLE_GLOW } from './src/lib/simpleMode';
+import { useSimple } from './src/lib/simple';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
 import { ShareInbox } from './src/components/ShareInbox';
@@ -242,16 +244,18 @@ const deepTab = (items: { key: string }[], side: string) => { const q0 = allowed
 function SocialTabs() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg);
+  const simple = useSimple();   // Simple LoopVib (OFF): Home, Search, +, Videos, Profile; no floating chat button
   const appLayoutOnGlow = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): Glow's five-tab bar
   // appLayoutV2: the tabs are the bar's own routes (Home/Motion/Create/Profile), whatever navV2 or the Nav Builder lists, so every tab in the bar opens
   const listed = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]).map(i => ({ key: i.key }));      // the bar's routes first; the listed ones (e.g. Explore) stay reachable
-  const items = appLayoutOnGlow ? [...GLOW_TABS.filter(t => t.space === 'social' && SOCIAL_TABS[t.route]).map(t => ({ key: t.route })), ...listed].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listed;
+  const items = simple ? [...SIMPLE_GLOW.filter(t => SOCIAL_TABS[t.route]).map(t => ({ key: t.route })), ...listed].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i)
+    : appLayoutOnGlow ? [...GLOW_TABS.filter(t => t.space === 'social' && SOCIAL_TABS[t.route]).map(t => ({ key: t.route })), ...listed].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listed;
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
-      {cfg.modules.chat && cfg.features.chatBubble !== false ? <ChatBubble /> : null}
+      {cfg.modules.chat && cfg.features.chatBubble !== false && !simple ? <ChatBubble /> : null}
     </View>
   );
 }
@@ -260,10 +264,11 @@ function ChatTabsOpen() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
   const appLayoutOn = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): five Hush tabs
+  const simple = useSimple();   // Simple LoopVib (OFF): Chats, Updates, Calls, Me
   useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );

@@ -1,3 +1,4 @@
+import { MoreTools } from '../components/MoreTools';
 import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
@@ -349,6 +350,7 @@ export function SettingsHub({ navigation }: any) {
       <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}><Header title={$t("app.screens.Extras.control_room", "Control Room")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} /></Mo>
       <SyncCard navigation={navigation} />
       <SettingsFinder navigation={navigation} side="glow" />
+      <MoreTools />
       {(feats as any).vibeControl === true ? <Card><Row icon="spark" title={$t("app.screens.Extras.vibecontrol", "VibeControl")} sub={$t("app.screens.Extras.vibecontrol_sub", "Every setting of yours, in one place")} onPress={() => navigation.navigate('VibeControl')} /></Card> : null}
       {liteOn ? <LiteCard /> : null}
       <AppLockCard />

@@ -6,11 +6,26 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { GLOW_TABS, glowTabFor } from './glowTabs';
 import { pressTab } from './tabPress';
+import { SIMPLE_GLOW, simpleTabFor } from '../lib/simpleMode';
 import { SkylineTabBar } from './SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import type { IconName } from '../components/Icon';
 
 const SKY_ICON: Record<string, IconName> = { home: 'home', videos: 'play', create: 'plus', messages: 'chat', library: 'library' };
+
+/** Simple LoopVib: Home, Search, +, Videos, Profile. Drawn by the Skyline bar; with Skyline off, the same five as plain labels. */
+export function SimpleGlowBar({ state, navigation }: { state: any; navigation: any }) {
+  const cur = simpleTabFor(SIMPLE_GLOW, state?.routes?.[state?.index]?.name); const sky = useSkyline('glow');
+  const go = (t: typeof SIMPLE_GLOW[number]) => pressTab(state, navigation, t.route, () => navigation.navigate(t.route));
+  if (sky) return <SkylineTabBar sky={sky} items={SIMPLE_GLOW.map(t => ({ key: t.key, name: t.route, label: t.label, icon: t.icon as IconName, focused: t.key === cur.key, centre: t.centre === true, onPress: () => go(t) }))} />;
+  return (
+    <View style={st.bar} accessibilityRole="tablist">
+      {SIMPLE_GLOW.map(t => { const on = t.key === cur.key; return (
+        <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={st.item}>
+          <Text style={[st.label, { color: on ? C.violet : C.inkSoft, fontWeight: on ? '800' : '600' }]}>{t.label}</Text></Pressable>); })}
+    </View>
+  );
+}
 
 export function GlowBar({ state, navigation }: { state: any; navigation: any }) {
   const current = glowTabFor(state?.routes?.[state?.index]?.name);

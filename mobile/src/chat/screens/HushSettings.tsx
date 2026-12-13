@@ -1,3 +1,4 @@
+import { MoreTools } from '../../components/MoreTools';
 import { shortWords } from '../shortWords';
 import { maySignOut } from '../../lib/maySignOut';
 import { usePulled } from '../../lib/usePulled';
@@ -91,7 +92,7 @@ export function HushSettings({ navigation }: any) {
   return (
     <CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.hush_control_room", "Hush Control Room")} sub={$t("app.chat.screens.HushSettings.your_quiet_side_your_rules", "Your quiet side, your rules")} />
-      <SkySide.Provider value="hush"><SettingsFinder navigation={navigation} side="hush" /></SkySide.Provider>
+      <SkySide.Provider value="hush"><SettingsFinder navigation={navigation} side="hush" /><MoreTools /></SkySide.Provider>
       <CCard onPress={go('HushProfile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <CAvatar name={p?.name ?? me?.name ?? ''} h={me?.hue ?? 180} size={52} uri={p?.avatar_chat ?? p?.avatar_social} />
         <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
