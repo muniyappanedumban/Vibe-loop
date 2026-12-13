@@ -1,0 +1,34 @@
+// City view (maps, owner 13 Dec 2026; off). The map is drawn from the background pictures the admin chose (settings / mapTiles) with plain
+// images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
+import type { TravelItem } from './travel';
+
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean };
+export type At = { lat: number; lng: number };
+export type Tile = { z: number; x: number; y: number; left: number; top: number };
+export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
+export const INDIA: At = { lat: 22.5, lng: 79 };
+export const LAYER_NAMES: Record<string, string> = { places: 'Places', travelMetro: 'Metro and rail', travelBus: 'Buses', travelFlights: 'Airports' };
+
+const clampLat = (lat: number) => Math.max(-85, Math.min(85, lat));
+/** World position in pixels at a zoom level (Web Mercator). */
+export const world = (p: At, z: number) => { const n = TILE * 2 ** z, s = Math.sin(clampLat(p.lat) * Math.PI / 180);
+  return { x: (p.lng + 180) / 360 * n, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n }; };
+export const unworld = (x: number, y: number, z: number): At => { const n = TILE * 2 ** z;
+  return { lat: clampLat(Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI), lng: ((x / n * 360 - 180 + 540) % 360) - 180 }; };
+/** Where a place falls on a view of w x h whose middle is `mid`. */
+export const pinAt = (p: At, mid: At, z: number, w: number, h: number) => { const a = world(p, z), c = world(mid, z); return { left: w / 2 + a.x - c.x, top: h / 2 + a.y - c.y }; };
+/** The middle after dragging the map by dx, dy pixels. */
+export const pan = (mid: At, z: number, dx: number, dy: number): At => { const c = world(mid, z); return unworld(c.x - dx, c.y - dy, z); };
+export const zoomBy = (z: number, d: number) => Math.max(Z_MIN, Math.min(Z_MAX, Math.round(z + d)));
+/** The pictures that cover the view. More than `max` (a huge screen) draws none, so a mistake can never flood the provider. */
+export function tilesFor(mid: At, z: number, w: number, h: number, max = 48): Tile[] {
+  const c = world(mid, z), n = 2 ** z; const out: Tile[] = [];
+  for (let y = Math.floor((c.y - h / 2) / TILE); y <= Math.floor((c.y + h / 2) / TILE); y++) for (let x = Math.floor((c.x - w / 2) / TILE); x <= Math.floor((c.x + w / 2) / TILE); x++) {
+    if (y < 0 || y >= n) continue; out.push({ z, x: ((x % n) + n) % n, y, left: w / 2 + x * TILE - c.x, top: h / 2 + y * TILE - c.y }); }
+  return out.length > max ? [] : out;
+}
+export const tileUrl = (tpl: string, t: Tile) => tpl.trim().replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)).replace('{s}', 'a');
+/** Pins inside the view, nearest the middle first, at most `n`: a crowded map stays readable and light. */
+export const pinsIn = (items: TravelItem[], mid: At, z: number, w: number, h: number, n = 40) =>
+  items.map(i => ({ i, ...pinAt(i, mid, z, w, h) })).filter(p => p.left >= 0 && p.left <= w && p.top >= 0 && p.top <= h)
+    .sort((a, b) => Math.hypot(a.left - w / 2, a.top - h / 2) - Math.hypot(b.left - w / 2, b.top - h / 2)).slice(0, n);
