@@ -5,7 +5,7 @@ import { FX_FPS, type CallFx, type FxEnv } from './callFxCore';
 
 export async function fxEnv(): Promise<FxEnv> {
   const g: any = globalThis; const web = typeof g.document !== 'undefined';
-  if (!web) return { web: false, segmentation: false, webgl: false, capture: false };
+  if (!web) { let native = false; try { native = typeof require('react-native').NativeModules?.WebRTCModule?.mediaStreamTrackSetVideoEffects === 'function'; } catch {} return { web: false, segmentation: false, webgl: false, capture: false, native }; }
   const c = g.document.createElement('canvas');
   let segmentation = false; try { segmentation = !!(await import('@livekit/track-processors')).supportsBackgroundProcessors?.(); } catch {}
   return { web, segmentation, webgl: !!c.getContext?.('webgl'), capture: typeof c.captureStream === 'function' };
@@ -39,6 +39,10 @@ function beautyTrack(cam: MediaStreamTrack, look: BeautyLook): Running {
 export function callFx(pc: any, cam: MediaStreamTrack, base: MediaStream) {
   let run: Running | null = null;
   const send = async (t: MediaStreamTrack) => { const s = pc.getSenders?.().find((x: any) => x.track?.kind === 'video'); await s?.replaceTrack?.(t); };
+  if (typeof (cam as any)._setVideoEffects === 'function' && typeof (globalThis as any).document === 'undefined') return {   // phone: the camera's own frames are changed natively ("vlBlur")
+    async set(fx: CallFx): Promise<MediaStream> { (cam as any)._setVideoEffects(fx === 'blur' ? ['vlBlur'] : []); return base; },
+    stop() { try { (cam as any)._setVideoEffects([]); } catch {} },
+  };
   return {
     async set(fx: CallFx): Promise<MediaStream> {
       const next = fx === 'none' ? null : fx === 'blur' ? await blurTrack(cam) : beautyTrack(cam, fx);

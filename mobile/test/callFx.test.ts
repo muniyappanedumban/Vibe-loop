@@ -25,3 +25,19 @@ test('the call uses the photo shaders and swaps the sent track, never adds one',
   const ui = readFileSync(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8');
   assert.match(ui, /callBackground1to1 === true/); assert.match(ui, /callBeauty === true/);
 });
+test('phones offer background blur only, and only with its switch', () => {
+  const ph = { web: false, segmentation: false, webgl: false, capture: false, native: true };
+  assert.deepEqual(fxChoices({ blur: true, beauty: true }, ph).map(c => c.key), ['none', 'blur']);
+  assert.deepEqual(fxChoices({ blur: false, beauty: true }, ph), []);
+});
+test('the native plugin adds ML Kit once, registers vlBlur once, and the app asks for that name', async () => {
+  const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url);
+  const { addDep, register, MLKIT } = req('../plugins/withCallBlur.js')._test;
+  const g = addDep('android {}\ndependencies {\n  implementation "x"\n}'); assert.ok(g.includes(MLKIT)); assert.equal(addDep(g), g);
+  const m = register('package app.vibeloop.mobile\nclass MainApplication { override fun onCreate() { super.onCreate() } }');
+  assert.match(m, /ProcessorProvider\.addProcessor\("vlBlur", VlBlurFactory\(\)\)/); assert.equal(register(m), m);
+  const kt = readFileSync(new URL('../plugins/callBlur/VlBlurProcessor.kt', import.meta.url), 'utf8'), objc = readFileSync(new URL('../plugins/callBlur/VlBlurProcessor.m', import.meta.url), 'utf8');
+  assert.match(kt, /class VlBlurFactory : VideoFrameProcessorFactoryInterface/); assert.match(objc, /forName:@"vlBlur"/);
+  assert.match(readFileSync(new URL('../src/chat/callFx.ts', import.meta.url), 'utf8'), /\['vlBlur'\]/);
+  assert.match(readFileSync(new URL('../app.json', import.meta.url), 'utf8'), /"\.\/plugins\/withCallBlur"/);
+});

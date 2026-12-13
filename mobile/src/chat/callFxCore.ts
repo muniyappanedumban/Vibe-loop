@@ -1,9 +1,10 @@
 // Call effects for 1:1 calls (features.callBackground1to1 / features.callBeauty, both OFF). Pure part, for node tests.
 import { BEAUTY_LOOKS, type BeautyLook } from '../lib/beautyCore';
 export type CallFx = 'none' | 'blur' | BeautyLook;
-export type FxEnv = { web: boolean; segmentation: boolean; webgl: boolean; capture: boolean };
-/** What this phone or browser can offer, in the order shown. Native phones: none yet (needs an on-phone frame processor). */
+export type FxEnv = { web: boolean; segmentation: boolean; webgl: boolean; capture: boolean; native?: boolean };
+/** What this phone or browser can offer, in the order shown. Phones: background blur only (plugins/withCallBlur: ML Kit / Vision). */
 export function fxChoices(cfg: { blur: boolean; beauty: boolean }, env: FxEnv): { key: CallFx; name: string }[] {
+  if (env.native) return cfg.blur ? [{ key: 'none', name: 'No effect' }, { key: 'blur', name: 'Blur my background' }] : [];
   if (!env.web || !env.capture) return [];
   const out: { key: CallFx; name: string }[] = [];
   if (cfg.blur && env.segmentation) out.push({ key: 'blur', name: 'Blur my background' });
