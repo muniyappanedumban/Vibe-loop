@@ -49,6 +49,7 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
   // "No green anywhere" (owner, via vibeloop1, 11 Dec): while Skyline is on, money and positive values use the module's blue,
   // and their soft fills the quiet fill; the meaning is carried by a + sign or arrow, never by colour alone. Old designs keep green.
   Object.assign(C, { money: g.accent, moneySoft: g.surface2, mint: g.accent, mintSoft: g.surface2 });
+  if (dark.social) C.tangerine = g.accent;      // the navy label colour vanished on dark tags
   skyGreen = { solid: g.accent, soft: g.surface2 };
   const lg = skyColors('glow', 'light').gradient; skyGrad = [lg[0], lg[1]];      // white text sits on heroes: the light gradient keeps 4.5:1 in dark mode too
   if ('money' in CC) CC.money = h.accent;

@@ -344,7 +344,7 @@ const s = liveSheet(() => StyleSheet.create({
   tip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.md, marginBottom: S.lg },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   stepBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
-  stepTxt: { fontSize: 20, fontWeight: '700', color: C.violet },
+  stepTxt: { fontSize: 20, fontWeight: '700', color: skylineOn() ? C.ink : C.violet },
   dark: { borderRadius: 30, padding: 18 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   pillT: { color: '#fff', fontWeight: '700', fontSize: 12 },
