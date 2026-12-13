@@ -250,3 +250,9 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .nav-switch{display:none;padding:8px 12px}
 @media (max-width:560px){.top>.top-switch{display:none}.nav-switch{display:block}}
 .nav-switch .switcher__menu{position:static;min-width:0}
+
+/* Ads: pick an area on a map (areaMap.tsx) */
+.areamap { margin: 8px 0; } .areamap svg { width: 100%; max-width: 640px; height: auto; display: block; border: 1px solid var(--line, #E2E6F0); border-radius: 14px; touch-action: none; cursor: crosshair; user-select: none; }
+.areamap__bg { fill: #F4F7FD; } .areamap__grid { stroke: #DCE3F2; stroke-width: 1; } .areamap__tick { font-size: 9px; fill: #8A93AD; } .areamap__city { fill: #69718C; } .areamap__name { font-size: 10px; fill: #3B4466; }
+.areamap__area { fill: rgba(31, 86, 214, .22); stroke: #1F56D6; stroke-width: 2; } .areamap__draft { fill: none; stroke: #1F56D6; stroke-width: 2; stroke-dasharray: 5 4; }
+.areamap__dot { fill: #1F56D6; } .areamap__corner { fill: #fff; stroke: #1F56D6; stroke-width: 2; } .areamap .row { margin-top: 6px; align-items: center; }
