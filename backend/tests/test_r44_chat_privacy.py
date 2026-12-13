@@ -59,7 +59,7 @@ def test_the_sweep_removes_what_is_past_except_under_a_hold(client, riya, admin,
     with SessionLocal() as db:
         assert db.get(M.ChatMsg, "cp_m1") is None and db.get(M.ChatMsg, "cp_m2") is not None and db.get(M.ChatMsg, "cp_m3") is not None
         assert db.scalar(__import__("sqlalchemy").select(M.Audit).where(M.Audit.action == "chat.hold")) is not None
-    assert client.delete("/admin/conv/cp_held/hold?reason=closed", headers=admin).status_code == 200
+    gone = client.delete("/admin/conv/cp_held/hold?reason=closed", headers=admin); assert gone.status_code == 200
     with SessionLocal() as db: sweep(db); assert db.get(M.ChatMsg, "cp_m2") is None
 
 

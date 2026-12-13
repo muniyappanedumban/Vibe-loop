@@ -22,7 +22,7 @@ def test_audience_presets(client, admin, riya):
     p = client.post("/business/audiences", headers=riya, json={"name": "Foodies IN", "targeting": {"countries": ["IN"], "interests": ["Food"]}}).json()
     assert client.get("/business/audiences", headers=riya).json()[0]["id"] == p["id"]
     assert client.get("/business/audiences", headers=login(client, "u4@demo.vibeloop.app")).status_code in (403, 404)
-    assert client.delete(f"/business/audiences/{p['id']}", headers=riya).json()["ok"] and client.get("/business/audiences", headers=riya).json() == []
+    gone = client.delete(f"/business/audiences/{p['id']}", headers=riya); assert gone.json()["ok"] and client.get("/business/audiences", headers=riya).json() == []
 
 
 def test_versions_library_copy_and_appeal(client, admin, riya):

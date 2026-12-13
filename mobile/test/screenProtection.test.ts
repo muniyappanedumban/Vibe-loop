@@ -45,7 +45,7 @@ test('iPhone: detection only, when admin AND person are on; one notice per burst
   for (const at of [0, 2000, 9000, 10_500, 11_000]) { t = at; mod.listeners.forEach(f => f()); }
   assert.deepEqual(sent, [0, 10_500]);
   const g = __RFS(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');
-  assert.match(g, /POST', `\/conv\/\$\{convId\}\/screenshot`/); assert.doesNotMatch(g, /blocked/i.source ? /screenshot was blocked/i : /x^/);
+  assert.match(g, /POST', `\/conv\/\$\{convId\}\/screenshot`/); assert.doesNotMatch(g, /screenshot was blocked/i);
 });
 test('each protected screen has its own key, and the cached answer belongs to one account (vibeloop3)', () => {
   const g = __RFS(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');

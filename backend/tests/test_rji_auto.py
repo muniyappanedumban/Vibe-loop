@@ -130,7 +130,7 @@ def test_tasks_run_at_their_time_and_recover(client, riya, on, no_model):
     assert sum(1 for x in items if x["status"] == "done") == 3 and [x for x in items if x["status"] == "waiting" and x["trigger"] == "daily"]   # the daily one was planned again
     client.post("/rji/pause", headers=riya, json={"on": True})
     assert [x for x in client.get("/rji/tasks", headers=riya).json()["items"] if x["status"] == "paused" and x["trigger"] == "daily"]      # the waiting daily one is held
-    assert client.delete(f"/rji/tasks/{d['id']}", headers=riya).status_code == 200
+    gone = client.delete(f"/rji/tasks/{d['id']}", headers=riya); assert gone.status_code == 200
 
 
 def test_tasks_do_nothing_while_the_engine_is_off(client, riya, on):
