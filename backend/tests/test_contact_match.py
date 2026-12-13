@@ -118,7 +118,7 @@ def test_only_keyed_hashes_are_stored_and_removed_when_turned_off(client, riya, 
 
 def test_delete_my_data_turns_it_off_and_removes_the_keys(client, riya, on):
     want(client, riya)
-    assert client.delete("/me/contacts/data", headers=riya).status_code == 200
+    did = client.delete("/me/contacts/data", headers=riya); assert did.status_code == 200
     assert client.get("/me/contacts/findable", headers=riya).json() == {"on": False}
     with SessionLocal() as db: assert db.get(M.KV, ("contact_hmac_uid", "usr_riya")) is None
 

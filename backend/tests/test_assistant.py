@@ -52,7 +52,7 @@ def test_hours_handover_feedback_delete_retention(client, admin, riya):
     rep = client.get("/admin/assistant/report", headers=admin).json()
     assert rep["handedToHuman"] == 1 and rep["helpful"] == 1 and rep["provider"] is None
     assert client.get("/admin/assistant/report", headers=riya).status_code == 403
-    assert client.delete("/assistant/conversations", headers=riya).json()["deleted"] == 1
+    did = client.delete("/assistant/conversations", headers=riya).json(); assert did["deleted"] == 1
     c2 = conv(client, riya)
     with SessionLocal() as db:
         r = db.get(M.KV, ("assistantConv", c2["id"])); r.value = {**r.value, "at": 1}; db.commit()
