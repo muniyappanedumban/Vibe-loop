@@ -35,7 +35,7 @@ const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${St
 const parseHM = (s: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!m) return null; const v = +m[1] * 60 + +m[2]; return +m[1] < 24 && +m[2] < 60 ? v : null; };
 function useFriends() { const [d] = useLoad<{ friends: Friend[] }>('/friends'); return d?.friends ?? null; }
 const FriendPick = ({ friends, picked, onPick }: { friends: Friend[] | null; picked: string[]; onPick: (id: string) => void }) => !friends
-  ? <ActivityIndicator color={C.violet} /> : friends.length === 0 ? <Empty text="Add friends to your Squad first." />
+  ? <ActivityIndicator color={C.violet} /> : friends.length === 0 ? <Empty text="Add friends first." />
   : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{friends.map(f => <Chip key={f.id} label={f.name} active={picked.includes(f.id)} onPress={() => onPick(f.id)} />)}</View>;
 
 // ---------------- Emergency Card ----------------

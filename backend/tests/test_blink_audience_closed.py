@@ -6,8 +6,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from app import models as M, routes_media as R
 
-NOT_YET = "Choosing who sees a Blink isn't available yet. Nothing was posted."
-OUT = "This Blink was posted before, and the choice of who sees it did not count: everyone who can see your Blinks can see it. Delete it if you don't want that."
+NOT_YET = "Choosing who sees a story isn't available yet. Nothing was posted."
+OUT = "This story was posted before, and the choice of who sees it did not count: everyone who can see your stories can see it. Delete it if you don't want that."
 CHAIN = "Frames of this chain are seen by everyone who can see the chain. Nothing was posted."
 FIELDS = ("include", "hideFrom", "audienceIds", "visibility", "exclude")      # written out: the file collects, and fails, on code that doesn't have them
 ME = "usr_riya"

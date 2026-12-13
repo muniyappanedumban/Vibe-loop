@@ -77,7 +77,7 @@ const Sec = ({ t }: { t: string }) => <Text style={[ct.tiny, { marginTop: 16, ma
 const Chips = <T extends string | number | null>({ opts, value, onPick }: { opts: [T, string][]; value: T; onPick: (v: T) => void }) => (
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{opts.map(([v, l]) => <CChip key={String(v)} label={l} active={value === v} onPress={() => onPick(v)} />)}</View>
 );
-const WHO: [Who, string][] = [['everyone', 'Everyone'], ['friends', 'Squad only'], ['nobody', 'Nobody']];
+const WHO: [Who, string][] = [['everyone', 'Everyone'], ['friends', 'Friends only'], ['nobody', 'Nobody']];
 /** A failed load (network/server) with a retry — not CNotReady, which means "this feature hasn't shipped". */
 const LoadFail = ({ what, err, onRetry }: { what: string; err: string; onRetry: () => void }) => <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.couldn_t_load", "Couldn't load")} {what}. {err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></CCard>;
 const Loading = ({ err, title, onRetry }: { err: string | null; title: string; onRetry: () => void }) => <CScreen><CHeader title={title} />{err ? <LoadFail what="your settings" err={err} onRetry={onRetry} /> : <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text>}</CScreen>;
@@ -116,7 +116,7 @@ export function HushSettings({ navigation, route }: any) {
         <CRow icon="lock" title={$t("app.chat.screens.HushSettings.screenshot_protection", "Screenshot protection")} sub={$t("app.chat.screens.HushSettings.block_screenshots_in_chats_where_your_ph", "Block screenshots in chats, where your phone allows it")} onPress={go('ScreenProtection')} />
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.privacy_checkup", "Privacy checkup")} sub={$t("app.chat.screens.HushSettings.six_quick_checks_with_one_tap_fixes", "Six quick checks with one-tap fixes")} onPress={go('PrivacyCheckup')} />
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={st ? `${st.blocked} blocked` : 'People you blocked'} onPress={go('HushBlocked')} />
-        <CRow icon="bell" title={$t("app.chat.screens.HushSettings.notifications", "Notifications")} sub={st?.quietHours.on ? `Quiet hours ${st.quietHours.from}:00–${st.quietHours.to}:00` : 'Pings, groups, calls, moods'} onPress={go('HushNotifications')} />
+        <CRow icon="bell" title={$t("app.chat.screens.HushSettings.notifications", "Notifications")} sub={st?.quietHours.on ? `Quiet hours ${st.quietHours.from}:00–${st.quietHours.to}:00` : 'Notifications, groups, calls, moods'} onPress={go('HushNotifications')} />
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.fade_timer_bubbles_font_size_downloads", "Fade timer, bubbles, font size, downloads")} onPress={go('HushChats')} />
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={st ? `${st.archived} archived` : 'Archived chats'} onPress={go('HushArchive')} />
         <CRow icon="phone" title={$t("app.chat.screens.HushSettings.calls", "Calls")} sub={$t("app.chat.screens.HushSettings.who_can_ring_you_data_saver", "Who can ring you, data saver")} onPress={go('HushCalls')} />
@@ -245,9 +245,9 @@ export function HushNotifications() {
       <CollapsibleSection hush screen="HushNotifications" id="pings" index={0} title={$t("app.chat.screens.HushSettings.pings", "Pings")} summary={`${(Object.keys(n) as (keyof typeof n)[]).filter(k => n[k]).length} on`}>
       <CCard>
         {N('messages', 'chats', 'Messages', '1:1 chats')}
-        {N('groups', 'friends', 'Groups & Hoods', 'Group chats and Town channels')}
+        {N('groups', 'friends', 'Groups & local groups', 'Group chats and Town channels')}
         {fCalls ? N('calls', 'phone', 'Calls', 'Voice & face calls') : null}
-        {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
+        {N('moods', 'vibes', 'Moods', 'When a friend shares a Mood')}
         <PausePings />
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
         <TonePreview />
@@ -496,7 +496,7 @@ export function HushAbout({ navigation, route }: any) {
       <CHeader title={glow ? 'About LoopVib' : 'About Hush'} />
       <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
         <Text style={ct.h3}>{glow ? 'LoopVib · Glow & Hush' : 'Hush · the quiet side of LoopVib'}</Text>
-        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, your Squad, Moods and Hoods, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
+        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, your friends, Moods and local groups, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
       </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>

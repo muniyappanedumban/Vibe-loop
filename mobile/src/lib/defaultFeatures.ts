@@ -2,6 +2,7 @@
 // The app's built-in config before the first /app-config, so a missing key can read OFF from the very first launch.
 // backend/tests/test_app_feature_keys.py fails when this list and the server's differ. Regenerate: see that test's message.
 export const ON_AS_SHIPPED: readonly string[] = [
+  'accountTypes',
   'addonsHub',
   'adminNav20',
   'adsPerson',

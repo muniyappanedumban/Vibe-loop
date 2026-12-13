@@ -18,7 +18,7 @@ type Prefs = { items: Pref[]; blocked: { user: { name: string } }[]; restricted:
 type Dial = { friends: number; hype: number; boosts: boolean };
 const LEVELS = [{ v: 0.2, l: 'Less' }, { v: 0.5, l: 'Balanced' }, { v: 0.85, l: 'More' }];
 const KIND = { interested: 'More of', ni: 'Not interested', hide: 'Hidden', mute: 'Muted' } as const;
-const what = (p: Pref) => p.user ? `${p.user.name} (@${p.user.handle.replace(/^@/, '')})` : p.targetType === 'keyword' ? `“${p.target}”` : p.targetType === 'hashtag' ? `#${p.target}` : p.targetType === 'post' ? 'a post' : p.targetType === 'story' ? 'a Blink' : p.target;
+const what = (p: Pref) => p.user ? `${p.user.name} (@${p.user.handle.replace(/^@/, '')})` : p.targetType === 'keyword' ? `“${p.target}”` : p.targetType === 'hashtag' ? `#${p.target}` : p.targetType === 'post' ? 'a post' : p.targetType === 'story' ? 'a story' : p.target;
 
 /** The catalogue is a tree of {id, name, children} (FSI-2); the chips take names. Old servers sent plain names. */
 const names = (xs: any[]): string[] => xs.flatMap((x: any) => typeof x === 'string' ? [x] : [x?.name, ...names(x?.children ?? [])]).filter((n: any): n is string => typeof n === 'string' && !!n);

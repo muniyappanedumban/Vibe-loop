@@ -123,7 +123,7 @@ export function Growth() {
       </View>
       {best?.slots.length ? <CollapsibleSection screen="Growth" id="active-hours" index={0} title={$t("app.screens.Extras.active_hours", "Active hours")}>
         <Card><Text style={T.small}>{$t("app.screens.Extras.active_hours_why", "The times you posted that got the most reactions and comments (India time)")}</Text>
-          {best.slots.map(x => <Row key={x.day + x.hour} icon="clock" title={`${x.day} ${String(x.hour).padStart(2, '0')}:00`} sub={`${x.drops} ${x.drops === 1 ? 'Drop' : 'Drops'}`} />)}
+          {best.slots.map(x => <Row key={x.day + x.hour} icon="clock" title={`${x.day} ${String(x.hour).padStart(2, '0')}:00`} sub={`${x.drops} ${x.drops === 1 ? 'post' : 'posts'}`} />)}
           {best.caveat ? <Text style={[T.small, { marginTop: 6 }]}>{best.caveat}</Text> : null}</Card>
       </CollapsibleSection> : null}
       <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title={$t("app.screens.Extras.engagement_rate", "Engagement rate")}>

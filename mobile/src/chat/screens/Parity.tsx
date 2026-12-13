@@ -268,7 +268,7 @@ function CallRoom({ navigation, route }: any) {
   };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${media} call · not in your Squad` : `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
+  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${media} call · not your friend` : `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
   const first = (who?.name ?? 'Friend').split(' ')[0];
   const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, held && $t("app.chat.screens.Parity.you_hold", "On hold. Neither of you can hear the other."), peerSt.held && `${first} put the call on hold`, peerSt.muted && `${first} is muted`, peerSt.sharing && `${first} is sharing their screen`, sharing && 'You are sharing your screen', media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
   // callSimpleBar (OFF): Mute, Camera, Speaker, More and End stay; hold, switch to video, camera look, share screen and switch camera open under More.
@@ -445,7 +445,7 @@ function LiveCameraScreen({ navigation, route }: any) {
         {count > 0 ? <Mo motionKey="glow.r72_create_make_timer_count_ring" now trigger={count}><Text style={{ color: '#fff', fontSize: 72, fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text></Mo> : null}
         {tools && !shot && (convId || Platform.OS !== 'web') ? <ZapTools lens={Platform.OS !== 'web'} zoom={zoom} onZoom={setZoom} flash={flash} onFlash={setFlash} onGallery={convId ? gallery : undefined} busy={count > 0 || cam.capturing} /> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
-          {shot ? <><CBtn title={$t("app.chat.screens.Parity.retake", "Retake")} kind="ghost" disabled={busy} onPress={() => { live.retake(); }} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a Drop'} disabled={busy || !!magicBusy} onPress={send} /></>
+          {shot ? <><CBtn title={$t("app.chat.screens.Parity.retake", "Retake")} kind="ghost" disabled={busy} onPress={() => { live.retake(); }} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a post'} disabled={busy || !!magicBusy} onPress={send} /></>
             : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
               <Pressable onPress={shoot} disabled={count > 0 || cam.capturing} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.take_photo", "Take photo")} style={lc.shutter} /></>}
         </View>
@@ -471,7 +471,7 @@ function SnapViewScreen({ navigation, route }: any) {
   const full = url?.startsWith('/') ? base + url : url; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
   return (
     <Animated.View style={{ flex: 1, opacity: fade }}><Pressable {...HOLDS} onAccessibilityEscape={close} style={{ flex: 1, backgroundColor: '#000' }} onPress={close} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
-      {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Zap is no longer available')}</Text>
+      {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Quick Look is no longer available')}</Text>
         : kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
       {ready && look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look.lens} /><CanvasText stickers={look.layers} /></View> : null}
@@ -548,7 +548,7 @@ export const needs = (flag: string, Comp: React.ComponentType<any>) => function 
 };
 
 /** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */
-const MC_DEFAULT = { labelHush: 'Zaps', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
+const MC_DEFAULT = { labelHush: 'Quick Looks', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
 let mcCache: typeof MC_DEFAULT | null = null;
 export function useMomentsConfig() {
   const [c, setC] = useState(mcCache ?? MC_DEFAULT);

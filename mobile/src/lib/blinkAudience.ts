@@ -1,6 +1,6 @@
 /** Choosing single people for a Blink works only while features.blinkChoose is on (`open`). Off, the server can't carry it out: A Blink with such a choice is never sent, whoever made it: today's
  *  screens don't offer it, but an older build may have left one in the outbox. Pure (test/blinkAudience.test.ts). */
-export const BLINK_NOT_YET = "Choosing who sees a Blink isn't available yet. Nothing was posted.";
+export const BLINK_NOT_YET = "Choosing who sees a story isn't available yet. Nothing was posted.";
 const PEOPLE = ['include', 'hideFrom', 'audienceIds', 'visibility', 'exclude', 'only', 'hide'];
 const none = (v: unknown) => v === undefined || v === null || (Array.isArray(v) && v.length === 0);
 export function blinkChoice(path: string, body: any, open = false): string | null {

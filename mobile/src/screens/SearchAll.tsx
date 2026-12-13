@@ -16,7 +16,7 @@ import { withRecent } from '../lib/recentSearchList';
 
 const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
-  people: 'People', creators: 'Creators', posts: 'Drops', flicks: 'Flicks', blinks: 'Blinks', hashtags: 'Hashtags', groups: 'Groups', hoods: 'Hoods',
+  people: 'People', creators: 'Creators', posts: 'Posts', flicks: 'Videos', blinks: 'Stories', hashtags: 'Hashtags', groups: 'Groups', hoods: 'Local groups',
   places: 'Places', travel: 'Travel', food: 'Food', stays: 'Stays', events: 'Events', jobs: 'Jobs', ads: 'Sponsored',
   businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships', audio: 'Audio',
 };

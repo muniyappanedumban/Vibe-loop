@@ -33,7 +33,7 @@ function Bars({ data }: { data: { month: string; drops: number }[] }) {
   const rm = useStillFor('glow.life_reel_bars'); const v = useRef(new Animated.Value(rm ? 1 : 0)).current; const max = Math.max(1, ...data.map(d => d.drops));
   useEffect(() => { if (rm) return; v.setValue(0); Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [data.length]);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 6, height: 150, marginTop: 16 }} accessibilityLabel={`Drops by month: ${data.map(d => `${monthName(d.month)} ${d.drops}`).join(', ')}`}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 6, height: 150, marginTop: 16 }} accessibilityLabel={`Posts by month: ${data.map(d => `${monthName(d.month)} ${d.drops}`).join(', ')}`}>
       {data.map(d => (
         <View key={d.month} style={{ flex: 1, maxWidth: 44, alignItems: 'center', gap: 4 }}>
           <Text style={st.barN}>{d.drops}</Text>
@@ -58,7 +58,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   ];
   if (g.drops != null) cards.push({ key: 'glow', colors: ['#1B2A7A', '#3A3FB8'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.your_glow", "YOUR GLOW")}</Text>
-    {[['Drops', g.drops], ['Views', g.views], ['Reactions', g.reactions], ['Comments in', g.commentsReceived], ['Blinks', g.blinks], ['New followers', g.followersGained]].map(([l, n]) => (
+    {[['Posts', g.drops], ['Views', g.views], ['Reactions', g.reactions], ['Comments in', g.commentsReceived], ['Stories', g.blinks], ['New followers', g.followersGained]].map(([l, n]) => (
       <View key={l as string} style={st.statRow}><Text style={st.statL}>{l}</Text><CountUp value={(n as number) ?? 0} format={fmt} style={st.statV} /></View>))}
   </> });
   if (g.byMonth?.length) cards.push({ key: 'months', colors: ['#E5488A', '#7B4DFF'], body: <>
@@ -68,7 +68,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   </> });
   if (g.topDrop) cards.push({ key: 'top', colors: ['#111A55', '#E5488A'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.top_drop", "TOP DROP")}</Text>
-    <Text style={[st.big, { fontSize: 24 }]} numberOfLines={5}>“{g.topDrop.text || 'A photo Drop'}”</Text>
+    <Text style={[st.big, { fontSize: 24 }]} numberOfLines={5}>“{g.topDrop.text || 'A photo post'}”</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 14 }}><CountUp value={g.topDrop.reactions ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.reactions", "reactions")}</Text></View>
     {g.topTags?.length ? <Text style={[st.sub, { marginTop: 10 }]}>{g.topTags.map((t: string) => (t.startsWith('#') ? t : '#' + t)).join('  ')}</Text> : null}
   </> });

@@ -64,7 +64,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
 // EM-04 variants.profile: grid (3 across, default) · cover (2 across, bigger) · list (one per row)
 const PROFILE_W = (() => { try { const v = require('../theme/applyTheme').TOKENS.social?.variants?.profile; return v === 'list' ? '100%' : v === 'cover' ? '49%' : '32%'; } catch { return '32%'; } })() as any;
 export function Profile({ navigation }: any) {
-  const simple = useSimple(); const words = simple ? { all: 'Posts', motion: 'Videos' } : { all: 'Drops', motion: 'Flicks' };      // simple mode: photo, counts, Edit, Share, Tools, posts; the rest is on the Tools page
+  const simple = useSimple(); const words = simple ? { all: 'Posts', motion: 'Videos' } : { all: 'Posts', motion: 'Videos' };      // simple mode: photo, counts, Edit, Share, Tools, posts; the rest is on the Tools page
   const sky = useSkyline('glow');      // R190 Skyline choice 1: Edit and Share; null (switch OFF) = today's buttons
   const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0) - sideRoom(partOf('bar')).left; const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
   const narrowMe = room < 400;  // vlq #374: keep 'New Drop' on one line on small phones
@@ -76,7 +76,7 @@ export function Profile({ navigation }: any) {
   // Signed in: the Drops grid + counts come from the server (/users/me/posts), not the local feed cache.
   const [srv, setSrv] = useState<{ items: any[]; user: any } | null>(null);
   const [postsLoading, setPostsLoading] = useState(false); const [postsErr, setPostsErr] = useState<string | null>(null);
-  const loadPosts = React.useCallback(() => { if (!online()) return; setPostsLoading(true); call<any>('GET', '/users/me/posts').then(r => { setSrv(r); setPostsErr(null); }).catch((e: any) => setPostsErr(e?.message || 'Could not load your Drops')).finally(() => setPostsLoading(false)); }, []);
+  const loadPosts = React.useCallback(() => { if (!online()) return; setPostsLoading(true); call<any>('GET', '/users/me/posts').then(r => { setSrv(r); setPostsErr(null); }).catch((e: any) => setPostsErr(e?.message || 'Could not load your posts')).finally(() => setPostsLoading(false)); }, []);
   useFocusEffect(React.useCallback(() => { loadPosts(); }, [so.posts.length, loadPosts]));
   const local = so.posts.filter(p => p.mine);
   const mine = srv ? srv.items : local;
@@ -87,7 +87,7 @@ export function Profile({ navigation }: any) {
   const acct = useSess(x => x.accounts.find(a => a.id === x.activeId));
   const [hl, setHl] = useState<any[]>([]);  // real highlights (saved Blinks); the old hard-coded "Forever Sparks" row is gone
   const [hlErr, setHlErr] = useState<string | null>(null);
-  const loadHl = React.useCallback(() => { if (online()) call<any[]>('GET', '/users/me/highlights').then(r => { setHl((r ?? []).filter(h => h.count > 0)); setHlErr(null); }).catch((e: any) => setHlErr(e?.message || 'Could not load Glints')); }, []);
+  const loadHl = React.useCallback(() => { if (online()) call<any[]>('GET', '/users/me/highlights').then(r => { setHl((r ?? []).filter(h => h.count > 0)); setHlErr(null); }).catch((e: any) => setHlErr(e?.message || 'Could not load pinned')); }, []);
   useFocusEffect(React.useCallback(() => { loadHl(); }, [loadHl]));  // refresh after saving a highlight elsewhere
   const coverOn = useSwitch('profileCoverParallax'); const coverY = React.useRef(new Animated.Value(0)).current;   // R72 slice 3 (OFF = as before)
   return (
@@ -114,7 +114,7 @@ export function Profile({ navigation }: any) {
           {adsOn && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
           {learnOn && online() ? <IconBtn size={42} name="book" label={$t("app.screens.Money.learn_route", "Learn Route")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
           {adsSection && online() ? <IconBtn size={42} name="shop" label={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate(ads.route)} /> : null}
-          <Btn small title={narrowMe ? 'New' : 'New Drop'} icon="plus" style={{ flex: 1, minWidth: sky && !narrowMe ? 128 : 92 }} onPress={() => navigation.navigate('NewPost')} /></>}
+          <Btn small title={narrowMe ? 'New' : 'New post'} icon="plus" style={{ flex: 1, minWidth: sky && !narrowMe ? 128 : 92 }} onPress={() => navigation.navigate('NewPost')} /></>}
         </View>}
         {simple ? null : <GetStartedCard navigation={navigation} />}
         {hl.length ? <Section title={$t("app.screens.Money.highlights", "Glints")} action="Manage" onAction={() => navigation.navigate('Highlights')}>
@@ -122,12 +122,12 @@ export function Profile({ navigation }: any) {
             <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
               <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: 3 }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
               <Text style={{ fontSize: 11, fontWeight: '700', marginTop: S.xs, color: C.ink }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView></Mo>
-        </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() && !simple ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ <Lx s="Save your Blinks as Glints" /></Text></Pressable> : null}
+        </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() && !simple ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ <Lx s="Pin your stories" /></Text></Pressable> : null}
         <Mo motionKey="glow.r72_profile_creator_tab_indicator_stretch" trigger={tab}><Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: words.all }, { key: 'motion', label: words.motion }, { key: 'photo', label: 'Photos' }, ...gt.options]} value={tab} onChange={setTab} /></Mo>
         <Section title={gt.items ? `${gt.title} · ${grid.length}` : `${tab === 'motion' ? words.motion : tab === 'photo' ? 'Photos' : words.all} · ${tab === 'all' ? dropCount : grid.length}`}>
           {gt.err ? <LoadState err={gt.err} onRetry={() => setTab(tab)} /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{grid.map((p, gi) => (
-            <Pressable key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, PROFILE_W) as any }} accessibilityRole="button" accessibilityLabel={`Open Drop ${p.text.slice(0, 20)}`} onPress={() => online() && openDrop(p)}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 150)} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
+            <Pressable key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, PROFILE_W) as any }} accessibilityRole="button" accessibilityLabel={`Open post ${p.text.slice(0, 20)}`} onPress={() => online() && openDrop(p)}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 150)} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
           {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>{$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")}</Text> : null}
         </Section>
         {/* vlq #374: section cards (config menus.meSections) instead of one long list; Open Hush lives in the Glow⇄Hush switch */}

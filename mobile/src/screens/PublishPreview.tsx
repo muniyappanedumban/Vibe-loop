@@ -18,7 +18,7 @@ const DESTS: { key: Dest; label: string; kind: Destination }[] = [
   { key: 'feed', label: 'Feed', kind: 'post' },
   { key: 'profile', label: 'Profile grid', kind: 'post' },
   { key: 'story', label: 'Story', kind: 'story' },
-  { key: 'flicks', label: 'Flicks', kind: 'flick' },
+  { key: 'flicks', label: 'Videos', kind: 'flick' },
   { key: 'drift', label: 'Drift', kind: 'post' },
 ];
 

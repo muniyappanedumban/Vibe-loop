@@ -50,7 +50,7 @@ export function QrScan({ navigation, route, top }: any) {
         : !pv ? <Text style={ct.small}>{$t("app.chat.screens.QrJoin.checking_the_code", "Checking the code…")}</Text> : (
         <CCard>
           <Ev motionKey="hush.scanner" kind="pop"><Text style={ct.h3}>{pv.target.name}</Text></Ev>
-          <Text style={[ct.small, { marginTop: 4 }]}>{pv.target.kind === 'group' ? `Hush group · ${pv.target.members} members` : 'Hood'}{pv.target.purpose ? ` · ${pv.target.purpose}` : ''}</Text>
+          <Text style={[ct.small, { marginTop: 4 }]}>{pv.target.kind === 'group' ? `Hush group · ${pv.target.members} members` : 'Local group'}{pv.target.purpose ? ` · ${pv.target.purpose}` : ''}</Text>
           <Text style={[ct.small, { marginTop: 8 }]}>{pv.alreadyMember ? "You're already in." : pv.kind === 'join' ? 'This code adds you straight away.' : 'This code asks an admin to let you in.'}</Text>
           {pv.target.rules && pv.kind === 'join' ? <CToggleRow label={$t("app.chat.screens.QrJoin.i_accept_the_hood_rules", "I accept the Hood rules")} value={rules} onChange={setRules} /> : null}
           {pv.kind === 'request' ? <CInput label={$t("app.chat.screens.QrJoin.note_for_the_admins_optional", "Note for the admins (optional)")} value={note} onChangeText={setNote} maxLength={200} /> : null}

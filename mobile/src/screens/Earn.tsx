@@ -28,7 +28,7 @@ type Status = { status: string; features: Record<string, boolean>; note: string;
 type Statement = { month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>; lines: any[]; note: string };
 
 export const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
-const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Kiosk', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
+const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Shop', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
 const KIND_ICON: Record<string, IconName> = { tip: 'spark', membership: 'user', gift: 'gift', digital: 'download', subscription: 'star', campaign: 'chart', refund: 'undo', adjustment: 'gear', payout: 'send' };
 const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: C.money, held: C.warn, paid: C.violet, requested: C.violet, reversed: C.danger };
 const thisMonth = () => new Date().toISOString().slice(0, 7);

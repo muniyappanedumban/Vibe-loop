@@ -50,7 +50,7 @@ export function BrandPage({ route }: any) {
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={b?.name ?? 'Brand'} sub={b?.verified ? 'Verified brand' : undefined} />
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : <>
-      {bell !== null ? <Mo motionKey="glow.r72_brand_drops_promotions_drop_notify_bell_shake" trigger={bell}><Btn small kind={bell ? 'ghost' : 'prism'} icon="bell" title={bell ? 'Drop alerts on' : 'Tell me about new drops'} onPress={ring} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /></Mo> : null}
+      {bell !== null ? <Mo motionKey="glow.r72_brand_drops_promotions_drop_notify_bell_shake" trigger={bell}><Btn small kind={bell ? 'ghost' : 'prism'} icon="bell" title={bell ? 'Post alerts on' : 'Tell me about new drops'} onPress={ring} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /></Mo> : null}
       {b?.logoUrl ? <Image source={{ uri: mediaUri(b.logoUrl) ?? b.logoUrl }} style={{ width: 72, height: 72, borderRadius: 36, marginBottom: 10 }} accessibilityLabel={`${b.name} logo`} /> : null}
       {items.length ? items.map(d => <DropCard key={d.id} d={d} wide />) : <Text style={T.small}>No drops right now.</Text>}
     </>}

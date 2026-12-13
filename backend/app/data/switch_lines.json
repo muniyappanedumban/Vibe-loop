@@ -1270,6 +1270,10 @@
 "name": "Permissions explained",
 "line": "The welcome screens explain what the phone will ask for later: notifications, camera, microphone, photos."
 },
+"accountTypes": {
+"name": "Change account type",
+"line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."
+},
 "phoneAccounts": {
 "name": "Accounts per number",
 "line": "People can have up to 5 accounts with one mobile number and choose which one to open."

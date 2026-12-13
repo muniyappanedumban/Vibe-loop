@@ -71,7 +71,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'ep-tagline', t: 'Tagline', d: 'Edit profile · a line under your name', route: 'EditProfile', reveal: ['EditProfile', 'tagline'], words: 'creator title' },
   { id: 'ep-bios', t: 'Bio', d: 'Edit profile · Glow and Hush bios', route: 'EditProfile', reveal: ['EditProfile', 'bios'], words: 'about description' },
   { id: 'ep-links', t: 'Profile links', d: 'Edit profile · up to 3 links', route: 'EditProfile', reveal: ['EditProfile', 'links'], words: 'website url social link' },
-  { id: 'ep-state', t: 'Your state', d: 'Edit profile · for local Hoods and offers', route: 'EditProfile', reveal: ['EditProfile', 'state'], words: 'location region city' },
+  { id: 'ep-state', t: 'Your state', d: 'Edit profile · for local groups and offers', route: 'EditProfile', reveal: ['EditProfile', 'state'], words: 'location region city' },
   { id: 'ep-lastseen', t: 'Last seen', d: 'Edit profile · show when you were last online', route: 'EditProfile', reveal: ['EditProfile', 'lastseen'], words: 'online status' },
   { id: 'hm-accounts', t: 'Hush accounts', d: 'Hush Me · your accounts, add another', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'accounts'], words: 'switch add account' },
   { id: 'hm-bios', t: 'Two Faces', d: 'Hush Me · a different bio per side', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'bios'], words: 'bio' },

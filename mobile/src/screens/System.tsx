@@ -111,7 +111,7 @@ export function Notifications({ navigation }: any) {
 import { PushBundles } from '../components/PushBundles';
 /** Push categories for this account (server: /me/push-prefs) — the old device-only toggles were removed (they did nothing). */
 const PUSH_CATS: [string, any, string, string][] = [
-  ['messages', 'chat', 'Messages', 'Hush chats, groups, Hoods'], ['calls', 'live', 'Calls', 'Incoming voice, face and group calls'],
+  ['messages', 'chat', 'Messages', 'Hush chats, groups, local groups'], ['calls', 'live', 'Calls', 'Incoming voice, face and group calls'],
   ['social', 'heart', 'Glow activity', 'Glows, comments, reactions, follows, mentions'], ['money', 'cash', 'Money', 'Props, orders, payouts'],
   ['location', 'pin', 'Location', 'Safe arrival and place alerts'], ['account', 'shield', 'Account & security', 'Sign-ins, security and standing']];
 export function PushPrefsCard() {

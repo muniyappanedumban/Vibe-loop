@@ -10,14 +10,14 @@ from . import models as M
 def problem(dest: str, photos: int, videos: int, max_photos: int = 10) -> str | None:
     total = max(0, photos) + max(0, videos)
     if dest == "flick":
-        return None if videos == 1 and photos == 0 else "Flicks take one video and no photos."
+        return None if videos == 1 and photos == 0 else "A video post takes one video and no photos."
     if dest == "thought":
-        return "A thought is text only. Remove the photo or video, or post it as a Drop." if total else None
+        return "A thought is text only. Remove the photo or video, or share it as a post." if total else None
     if dest == "story":
-        return "A Blink takes one photo or one video." if total > 1 else None
-    if videos > 1: return "A Drop takes one video. Remove the extra video."
-    if videos == 1 and photos > 0: return "A Drop is photos or one video, not both."
-    if photos > max_photos: return f"A Drop takes up to {max_photos} photos."
+        return "A story takes one photo or one video." if total > 1 else None
+    if videos > 1: return "A post takes one video. Remove the extra video."
+    if videos == 1 and photos > 0: return "A post is photos or one video, not both."
+    if photos > max_photos: return f"A post takes up to {max_photos} photos."
     return None
 
 

@@ -127,14 +127,14 @@ export function BlinkArchive({ navigation }: any) {
       <View style={st2.grid}>
         {items.map((b, bi) => (
           <React.Fragment key={b.id}>{monthsOn && (bi === 0 || monthOf(items[bi - 1].at) !== monthOf(b.at)) ? <Mo motionKey="glow.r72_blinks_stories_archive_calendar_flip" now style={{ width: '100%', marginTop: bi ? 8 : 0 }}><Text accessibilityRole="header" style={T.tiny}>{monthOf(b.at).toUpperCase()}</Text></Mo> : null}
-          <Pressable onPress={() => toggle(b.id)} onLongPress={() => { if (sectionOn('BlinkStickersEdit', useConfig.getState().cfg.features as any)) navigation.navigate('BlinkStickersEdit', { id: b.id }); }} accessibilityRole="button" accessibilityLabel={`Blink: ${b.text}`}
+          <Pressable onPress={() => toggle(b.id)} onLongPress={() => { if (sectionOn('BlinkStickersEdit', useConfig.getState().cfg.features as any)) navigation.navigate('BlinkStickersEdit', { id: b.id }); }} accessibilityRole="button" accessibilityLabel={`Story: ${b.text}`}
             style={[st2.tile, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }, picked.includes(b.id) && { borderColor: C.ink, borderWidth: 3 }]}>
             <Text style={st2.tileText} numberOfLines={4}>{b.text}</Text>
             <Text style={st2.tileMeta}>{b.expired ? 'expired' : 'live'} · {ago(b.at)}{b.close ? ' · close' : ''}</Text>
           </Pressable></React.Fragment>
         ))}
       </View>
-      {loading && !items.length ? <LoadState loading /> : !items.length && !err ? <Empty text="No Blinks yet." /> : null}
+      {loading && !items.length ? <LoadState loading /> : !items.length && !err ? <Empty text="No stories yet." /> : null}
       {next ? <Btn kind="ghost" title={$t("app.screens.Insights.load_older", "Load older")} onPress={() => load(next)} style={{ marginTop: S.md }} /> : null}
       <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Insights.tap_blinks_to_select_them_for_a_highligh", "Tap Blinks to select them for a highlight. Long-press a live Blink to add stickers.")}</Text>
       {toast}
@@ -151,7 +151,7 @@ export function Highlights({ navigation, route }: any) {
   const move = async (id: string, position: number) => { try { await call('PATCH', `/me/highlights/${id}`, { position: Math.max(0, position) }); h.reload(); } catch (e: any) { show(e.message, 'err'); } };
   return (
     <Screen>
-      <Header title={$t("app.screens.Insights.highlights", "Glints")} sub={mine ? 'Collections of your Blinks shown on your profile' : 'Pinned Blinks'} right={mine ? <Btn small title={$t("app.screens.Insights.new", "New")} icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
+      <Header title={$t("app.screens.Insights.highlights", "Glints")} sub={mine ? 'Collections of your stories shown on your profile' : 'Pinned stories'} right={mine ? <Btn small title={$t("app.screens.Insights.new", "New")} icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
       {h.err ? <Empty text={h.err} /> : null}
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>
@@ -169,7 +169,7 @@ export function Highlights({ navigation, route }: any) {
           </View> : null}
         </Card>
       ))}
-      {h.data && !h.data.length ? <Empty text={mine ? 'No highlights yet. Pick Blinks from your archive.' : 'No highlights.'} /> : null}
+      {h.data && !h.data.length ? <Empty text={mine ? 'No highlights yet. Pick stories from your archive.' : 'No highlights.'} /> : null}
       {viewOn && watch ? <HighlightPlayer h={watch} onClose={() => setWatch(null)} /> : null}
       {toast}
     </Screen>
@@ -215,7 +215,7 @@ export function CreatorInsights() {
 }
 
 // ---------------------------------------------------------------- Privacy dashboard
-const DATA_LABELS: Record<string, string> = { posts: 'Posts', comments: 'Comments', blinks: 'Blinks', chatMessages: 'Chat messages', uploads: 'Uploads', following: 'Following', followers: 'Fans', blocked: 'Blocked', notifications: 'Notifications', payments: 'Payments' };
+const DATA_LABELS: Record<string, string> = { posts: 'Posts', comments: 'Comments', blinks: 'Stories', chatMessages: 'Chat messages', uploads: 'Uploads', following: 'Following', followers: 'Fans', blocked: 'Blocked', notifications: 'Notifications', payments: 'Payments' };
 export function PrivacyDashboard({ navigation }: any) {
   const d = useLoad<any>('/me/privacy/dashboard'); const x = d.data;
   return (
@@ -235,7 +235,7 @@ export function PrivacyDashboard({ navigation }: any) {
           <Btn kind="ghost" title={$t("app.screens.Insights.manage_devices", "Manage devices")} onPress={() => navigation.navigate('Devices')} style={{ marginTop: 8 }} />
         </CollapsibleSection>
         {x.blinkViews.length ? <CollapsibleSection screen="PrivacyDashboard" id="who-saw-your-blinks-last-days" index={3} title={$t("app.screens.Insights.who_saw_your_blinks_last_7_days", "Who saw your Blinks (last 7 days)")}>
-          <Card>{x.blinkViews.map((b: any) => <Row key={b.id} icon="eye" title={b.text || 'Blink'} sub={`${b.viewers} viewer${b.viewers === 1 ? '' : 's'} · ${ago(b.at)}`} />)}</Card>
+          <Card>{x.blinkViews.map((b: any) => <Row key={b.id} icon="eye" title={b.text || 'Story'} sub={`${b.viewers} viewer${b.viewers === 1 ? '' : 's'} · ${ago(b.at)}`} />)}</Card>
         </CollapsibleSection> : null}
         {x.securityEvents.length ? <CollapsibleSection screen="PrivacyDashboard" id="recent-account-activity" index={4} title={$t("app.screens.Insights.recent_account_activity", "Recent account activity")}>
           <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={e.kind} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>

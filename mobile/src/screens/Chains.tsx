@@ -27,7 +27,7 @@ import { ago } from '../lib/util';
 import { Mo } from '../lib/motionKit';
 
 // ---------- Blink Chain: frames from friends play back-to-back as one group story ----------
-export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Blink Chain');
+export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Story chain');
 function BlinkChainScreen({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
   const [i, setI] = useState(0); const [prog, setProg] = useState(0); const [held, setHeld] = useState(false);

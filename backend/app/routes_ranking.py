@@ -128,6 +128,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     if mode == "foryou": ranked = RK.with_discovery(ranked, ctx, cfg)  # discovery share first, then the per-author / category caps
     ranked = RK.diversify(ranked, cfg)
     ranked = list({p.id: p for p in ranked}.values())  # never the same post twice in one feed (spec §16)
+    if mode in ("foryou", "circle"): ranked = RK.own_first(ranked, u.id, t0)
     page = ranked[off:off + size]
     nxt = enc({"t0": t0, "off": off + size}) if off + size < len(ranked) else None
     items = posts_json(db, page, u)

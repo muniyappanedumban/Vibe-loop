@@ -61,7 +61,7 @@ export function DeleteAccount({ navigation }: any) {
         ) : (
           <Card>
             <Text style={T.h3}>{$t("app.screens.Privacy.what_happens", "What happens")}</Text>
-            <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• {d.erasureHeld ? 'Your account is fully erased after a review, within the period the law allows' : `Your account is erased after the grace period (usually ${d.graceDays ?? 30} days)`}. Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, Blinks, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
+            <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• {d.erasureHeld ? 'Your account is fully erased after a review, within the period the law allows' : `Your account is erased after the grace period (usually ${d.graceDays ?? 30} days)`}. Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, stories, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
             {canDeactivate ? <Btn small kind="ghost" title={$t("app.screens.Privacy.just_need_a_break_deactivate_instead", "Deactivate instead")} icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} /> : null}
             <Btn small kind="ghost" title={$t("app.screens.Privacy.download_my_data_first", "Download my data first")} icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
@@ -99,7 +99,7 @@ export function DeactivateAccount({ navigation }: any) {
       <Header title={$t("app.screens.Privacy.take_a_break", "Take a break")} sub={$t("app.screens.Privacy.deactivate_your_account_for_a_while", "Deactivate your account for a while")} />
       <Card>
         <Text style={T.h3}>{$t("app.screens.Privacy.what_happens", "What happens")}</Text>
-        <Text style={[T.small, { marginTop: 8 }]}>• Your profile, Drops, Blinks and Moods are hidden from everyone.{'\n'}• People can't message, call or follow you, and you get no notifications.{'\n'}• You're signed out on every device.{'\n'}• Nothing is deleted. Sign in again any time to come back as you were.</Text>
+        <Text style={[T.small, { marginTop: 8 }]}>• Your profile, posts, stories and Moods are hidden from everyone.{'\n'}• People can't message, call or follow you, and you get no notifications.{'\n'}• You're signed out on every device.{'\n'}• Nothing is deleted. Sign in again any time to come back as you were.</Text>
         <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
         {need ? <Field label={$t("app.screens.Privacy.password_or_6_digit_authenticator_code", "Password or 6-digit authenticator code")} value={secret} onChangeText={setSecret} secureTextEntry /> : null}
         <Btn kind="ink" title={busy ? 'Working…' : 'Deactivate for now'} disabled={busy || confirm.trim().length < 2} onPress={go} />

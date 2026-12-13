@@ -97,7 +97,7 @@ function SellForm({ show, reload, onDone }: { show: (m: string, k?: any) => void
     try {
       const r = made ? await call<any>('PATCH', `/store/products/${made.id}`, { price: paise })
         : await call<any>('POST', '/store/products', { title: title.trim(), desc, price: paise, currency: 'INR', kind: 'digital', mediaUrl: file?.url ?? null, rightsDeclared: !!file && rights });
-      reload(); if (r.priceNote) setMade({ id: r.id, note: r.priceNote }); else { show('Listed in your Kiosk'); onDone(); }
+      reload(); if (r.priceNote) setMade({ id: r.id, note: r.priceNote }); else { show('Listed in your shop'); onDone(); }
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); }
   };
   return <Card style={{ marginBottom: 12 }}>
@@ -116,13 +116,13 @@ function SellForm({ show, reload, onDone }: { show: (m: string, k?: any) => void
 export function Stash({ navigation }: any) {
   const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
   const [adding, setAdding] = useState(false);
-  const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
+  const load = () => { if (!online()) { setErr('Sign in to see the shop.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Off what={tr('name.store', 'Kiosk')} />;
+  if (!on) return <Off what={tr('name.store', 'Shop')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
+      <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
       <PayLabel /><PayMethods />
@@ -220,11 +220,11 @@ export function CashFlow({ navigation }: any) {
       <Header title={$t("app.screens.Money2.cash_flow", "Cash Flow")} sub={$t("app.screens.Money2.your_real_income_from_paid_orders_only", "Your real income from paid orders only")} />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {[['Props', inc.tips], ['Kiosk', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
+        {[['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
       </View>
       <Eligibility />
       <Card style={{ marginTop: 12 }}>
-        {f.store ? <Row icon="shop" title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.sell_presets_zines_guides", "Sell presets, zines, guides")} onPress={() => navigation.navigate('Stash')} /> : null}
+        {f.store ? <Row icon="shop" title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.sell_presets_zines_guides", "Sell presets, zines, guides")} onPress={() => navigation.navigate('Stash')} /> : null}
         {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub={$t("app.screens.Money2.plans_your_subscription", "Plans & your subscription")} onPress={() => navigation.navigate('BackstagePass')} /> : null}
         {f.tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub={$t("app.screens.Money2.tips_you_ve_sent_received", "Tips you've sent & received")} onPress={() => navigation.navigate('Props')} /> : null}
         <Row icon="cash" title={$t("app.screens.Money2.my_payments", "My payments")} sub={$t("app.screens.Money2.status_receipts_and_retry_for_everything", "Status, receipts and retry for everything you paid")} onPress={() => navigation.navigate('Payments')} />

@@ -11,7 +11,8 @@ const PHRASES: [RegExp, string][] = ([
   ['Post as a Flick', 'Share as a video'], ['Post at least two Drops', 'Share at least two posts'], ['Post a few more Drops', 'Share a few more posts'],
   ['Follow Knocks', 'Follow requests'], ['Who can Whisper', 'Who can message'], ['your Squad sees', 'your friends see'],
   ['People not in your Squad', 'People who are not your friends'], ['Add friends (?:to your|in) Squad first', 'Add friends first'],
-  ['the Squad friends', 'the friends'], ['Squad reading', 'Friends reading'], ['your Yearbook', 'My Year'], ['Book Nook', 'Book Nook'],
+  ['your Squad reads', 'your friends read'], ['Your Squad hasn’t', 'Your friends haven’t'], ['your Squad drops a Mood', 'a friend shares a Mood'], ['not in your Squad', 'not your friend'],
+  ['Save your Blinks as Glints', 'Pin your stories'], ['the Squad friends', 'the friends'], ['Squad reading', 'Friends reading'], ['your Yearbook', 'My Year'], ['Book Nook', 'Book Nook'],
   ['local Hoods', 'local groups'], ['Regional Hoods', 'Regional groups'], ['Hood Guard', 'Local group safety'], ['Pairclips of', 'Side by Side videos of'],
   ['Echoes are', 'Voice replies are'], ['Color Day Drop', 'Color Day post'], ['Blink Chain', 'Story chain'], ['an? Story chain', 'a story chain'], ['Hood Board', 'Local group board'], ['Reveal Mystery message', 'Reveal mystery message'],
 ] as [string, string][]).map(([a, b]) => [new RegExp(`\\b${a}\\b`, 'g'), b]);

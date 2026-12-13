@@ -118,7 +118,7 @@ export function Business({ navigation }: any) {
 
 // ---------------- campaign wizard ----------------
 const OBJECTIVES: [string, string, string][] = [['reach', 'Reach', 'Show it to as many people as possible'], ['engagement', 'Engagement', 'Reactions, comments and shares'], ['profile_visits', 'Profile visits', 'Send people to your profile'], ['clicks', 'Website clicks', 'Send people to your link']];
-const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks'],
+const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between videos'], ['blinks', 'Between stories'],
   // Hush placements (owner decision 28 Nov: allowed, each switched on and priced by LoopVib admins; never inside chats or calls)
   ['hush_inbox', 'Hush chat list'], ['hush_moods', 'Hush Moods'], ['hush_channels', 'Hush Channels discovery'], ['hush_directory', 'Hush business directory']];
 const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
@@ -181,10 +181,10 @@ export function BusinessCampaignNew({ navigation, route }: any) {
             {myBrands.map((b: any) => <Chip key={b.id} label={b.verified ? `${b.name} ✓` : b.name} active={brandId === b.id} onPress={() => setBrandId(b.id)} />)}
           </View>
         </>) : null}
-        <Segmented options={[{ key: 'sponsored_post', label: 'Boost a Drop' }, { key: 'profile_promotion', label: 'Promote my profile' }]} value={kind} onChange={setKind} style={{ marginBottom: 12 }} />
+        <Segmented options={[{ key: 'sponsored_post', label: 'Boost a post' }, { key: 'profile_promotion', label: 'Promote my profile' }]} value={kind} onChange={setKind} style={{ marginBottom: 12 }} />
         {kind === 'sponsored_post' ? (<>
           <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.pick_the_drop_to_boost", "PICK THE DROP TO BOOST")}</Text>
-          {(mine.d?.items ?? []).filter((p: any) => !p.hidden).slice(0, 12).map((p: any) => <Card key={p.id} style={{ marginBottom: 6, borderColor: postId === p.id ? C.violet : C.line }} onPress={() => setPostId(p.id)}><Row icon={postId === p.id ? 'check' : 'image'} title={(p.text || 'Photo Drop').slice(0, 60)} sub={countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))} /></Card>)}
+          {(mine.d?.items ?? []).filter((p: any) => !p.hidden).slice(0, 12).map((p: any) => <Card key={p.id} style={{ marginBottom: 6, borderColor: postId === p.id ? C.violet : C.line }} onPress={() => setPostId(p.id)}><Row icon={postId === p.id ? 'check' : 'image'} title={(p.text || 'Photo post').slice(0, 60)} sub={countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))} /></Card>)}
           {mine.d && !(mine.d.items ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.post_a_drop_first_you_can_only_boost_you", "Post a Drop first — you can only boost your own Drops.")}</Text> : null}
           <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.goal", "GOAL")}</Text>
         </>) : null}
@@ -229,7 +229,7 @@ export function BusinessCampaignNew({ navigation, route }: any) {
           {enquiryProblem(enq, tray.items.map(i => i.file.kind)) ? <Text style={T.small}>{enquiryProblem(enq, tray.items.map(i => i.file.kind))}</Text> : null}</View> : null}
       </>) : (
         <Card>
-          <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a Drop' : 'Promote my profile'} · ${goals.find(o => o[0] === objective)?.[1]}`} />
+          <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a post' : 'Promote my profile'} · ${goals.find(o => o[0] === objective)?.[1]}`} />
           <Row icon="users" title={$t("app.screens.Business.audience", "Audience")} sub={`${interests.length ? interests.join(', ') : 'Everyone in Glow'}${at && placed ? ` · ${km} km around ${at.label}` : 'cities' in where ? ` · ${(where.cities as string[]).join(', ')}` : ''}${adultsOnly ? ' · 18+' : ''}`} />
           <Row icon="image" title={$t("app.screens.Business.placements", "Placements")} sub={places.map(p => PLACES.find(x => x[0] === p)?.[1]).join(', ')} />
           <Row icon="cash" title={`₹${Number(budget).toLocaleString('en-IN')} over ${days} days`} sub={daily ? `Up to ₹${daily} a day` : 'No daily cap'} />
@@ -266,7 +266,7 @@ function AdPreview({ c }: { c: any }) {
       <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Tag label={$t("app.screens.Business.sponsored", "SPONSORED")} /></View>
       {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 180 }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
       <View style={{ padding: 12, gap: 4 }}>
-        {cr.title ? <Text style={T.h3}>{cr.title}</Text> : <Text style={T.small}>{c?.type === 'sponsored_post' ? 'Your Drop is shown as it is, with the Sponsored label.' : 'Your profile card, with the Sponsored label.'}</Text>}
+        {cr.title ? <Text style={T.h3}>{cr.title}</Text> : <Text style={T.small}>{c?.type === 'sponsored_post' ? 'Your post is shown as it is, with the Sponsored label.' : 'Your profile card, with the Sponsored label.'}</Text>}
         {cr.body ? <Text style={T.small}>{cr.body}</Text> : null}
         {cr.url ? <View style={{ alignSelf: 'flex-start', marginTop: 6 }}><Tag label={cr.cta || 'Learn more'} /></View> : null}
         <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.shown_in", "Shown in:")} {(c?.placements ?? []).join(', ') || '—'}</Text>

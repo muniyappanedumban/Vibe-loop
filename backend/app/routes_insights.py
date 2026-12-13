@@ -92,7 +92,7 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
         "blinkViews": [{"id": s.id, "text": s.text[:60], "at": s.at, "viewers": views.get(s.id, 0)} for s in recent],
         "actions": {"download": "GET /me/export", "deleteAccount": "POST /me/delete", "sessions": "Settings → Security → Sessions"},
         "notes": ["Private (end-to-end encrypted) chat content is not readable by LoopVib and is not listed here, only counted.",
-                  "Who-viewed counts are shown only for your Blinks, which already tell you who viewed them."],
+                  "Who-viewed counts are shown only for your stories, which already tell you who viewed them."],
     }
 
 

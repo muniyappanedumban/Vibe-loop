@@ -141,7 +141,7 @@ ADDON_ENTRIES.push({ route: 'ColorDay', title: 'Color Day', sub: 'One colour a d
 // Regional Hoods (EM-13-120)
 import { RegionalHoods } from '../../chat/screens/RegionalHoods';
 Object.assign(ADDON_SCREENS, { RegionalHoods });
-ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });
+ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Local groups near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });
 // Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
@@ -348,15 +348,15 @@ Object.assign(ADDON_SCREENS, { VibeMarket });
 // Glow gaps batch 1 (tab vibeloop7; glow_lists.py): Festival Flow, Foodie Streets, Most saved/discussed, look search. Each OFF (sectionSwitches DEFAULT_OFF)
 import { FestivalFlow, FoodieStreets, MostLists, LookSearch, DesiVibes } from '../GlowLists';
 Object.assign(ADDON_SCREENS, { FestivalFlow, FoodieStreets, MostLists, LookSearch, DesiVibes });
-ADDON_ENTRIES.push({ route: 'DesiVibes', title: 'Desi Vibes', sub: 'Drops by state and language', icon: 'globe', module: 'glow' });
-ADDON_ENTRIES.push({ route: 'FestivalFlow', title: 'Festival Flow', sub: 'Festival Drops in the state you pick', icon: 'gift', module: 'glow' },
-  { route: 'FoodieStreets', title: 'Foodie Streets', sub: 'Food Drops of the state you pick', icon: 'flame', module: 'glow' },
+ADDON_ENTRIES.push({ route: 'DesiVibes', title: 'Desi Vibes', sub: 'Posts by state and language', icon: 'globe', module: 'glow' });
+ADDON_ENTRIES.push({ route: 'FestivalFlow', title: 'Festival Flow', sub: 'Festival posts in the state you pick', icon: 'gift', module: 'glow' },
+  { route: 'FoodieStreets', title: 'Foodie Streets', sub: 'Food posts of the state you pick', icon: 'flame', module: 'glow' },
   { route: 'MostLists', title: 'Most saved and discussed', sub: 'This week, counted in people', icon: 'star', module: 'glow' },
-  { route: 'LookSearch', title: 'Search by emoji', sub: 'Drops that use an emoji', icon: 'palette', module: 'glow' });
+  { route: 'LookSearch', title: 'Search by emoji', sub: 'Posts that use an emoji', icon: 'palette', module: 'glow' });
 // Glow gaps batch 2 (tab vibeloop7; glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and hidden numbers (all OFF)
 import { ProfilePreview, ThoughtChain, ProfileOptions } from '../GlowProfile';
 Object.assign(ADDON_SCREENS, { ProfilePreview, ThoughtChain, ProfileOptions });
-ADDON_ENTRIES.push({ route: 'ProfilePreview', title: 'Preview my profile', sub: 'As others see it, and your grid with scheduled Drops', icon: 'eye', module: 'glow' },
+ADDON_ENTRIES.push({ route: 'ProfilePreview', title: 'Preview my profile', sub: 'As others see it, and your grid with scheduled posts', icon: 'eye', module: 'glow' },
   { route: 'ProfileOptions', title: 'Profile look and numbers', sub: 'Layout and which numbers others see', icon: 'palette', module: 'glow' });
 // Glow gaps batch 3 (tab vibeloop7; glow_creator.py): media kit, per-Loop rules, contact notes, spoken-word search (all OFF)
 import { MediaKit, LoopRules, ContactNote, SpokenSearch } from '../GlowCreator';

@@ -397,8 +397,8 @@ from .config_resolver import BASE as _BASE  # noqa: E402
 _BASE["features"].setdefault("blinkChoose", False)   # choosing who sees a Blink (EM-13-072): off until it is switched on
 BLINK_CHOICES = ("audienceIds", "visibility", "exclude")   # other words for a choice, which this server doesn't have
 MAX_PICKED = 200
-BLINK_NOT_YET = "Choosing who sees a Blink isn't available yet. Nothing was posted."
-BLINK_OUT = "This Blink was posted before, and the choice of who sees it did not count: everyone who can see your Blinks can see it. Delete it if you don't want that."
+BLINK_NOT_YET = "Choosing who sees a story isn't available yet. Nothing was posted."
+BLINK_OUT = "This story was posted before, and the choice of who sees it did not count: everyone who can see your stories can see it. Delete it if you don't want that."
 BLINK_CHAIN = "Frames of this chain are seen by everyone who can see the chain. Nothing was posted."
 BLINK_PICK = "Pick the people who may see it. Nothing was posted."
 def _picked(db: Session, u: M.User, v) -> list[str] | None:
@@ -442,7 +442,7 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.id and (ex := db.get(M.Spark, b.id)):
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
         if (ex.include_ids, ex.hide_from) != (inc, hid) or (b.close and not ex.close): raise HTTPException(409, BLINK_OUT)   # the one that is out has another audience than this one asks for
-        if not BL.same(db, ex, b): raise HTTPException(409, "This Blink was posted before with another view limit. Delete it if you don't want that.")
+        if not BL.same(db, ex, b): raise HTTPException(409, "This story was posted before with another view limit. Delete it if you don't want that.")
         return {**spark_out(ex), **look_recipe.blinks(db, u, [ex]).get(ex.id, {}), **BL.tray(db, u, [ex]).get(ex.id, {})}
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
     if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
