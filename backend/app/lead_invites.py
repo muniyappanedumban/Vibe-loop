@@ -232,15 +232,16 @@ def auto_group(fid: str, u: M.User = Depends(write_limit("post")), db: Session =
     """A Hush group for this form, run by its owner, made once; the form then leads there. Its size limit is the admin's
     leads joinCaps.group (1,000 by default), checked on every join."""
     from .routes_leadforms import _on, _own
-    from .routes_groups import G
+    from .routes_groups import G, need_parent
     from . import lead_billing as LB
     _on(db, u); _chat_on(db, u); f = _own(db, fid, u)
     j = (f.spec or {}).get("join") or {}
     if j.get("auto") and (c := db.get(M.Conv, j.get("refId") or "")) and c.group:
+        need_parent(db, c, u.id)                                              # R44: a ban from the group it made still holds
         return {"join": j, "convId": c.id, "made": False, "cap": int(LB.settings(db)["joinCaps"]["group"])}
     c = M.Conv(title=(" ".join(f.name.split()) or "Leads")[:80], group=True, members=[u.id], created_by=u.id,
                state={u.id: {}, G: {"owner": u.id, "admins": [], "onlyAdminsPost": False}})
-    db.add(c); db.flush()
+    db.add(c); db.flush(); need_parent(db, c, u.id)                           # R44: same ban check as every other way in
     j = {"kind": "group", "refId": c.id, "auto": True}; f.spec = {**(f.spec or {}), "join": j}
     audit(db, u.handle, "leadform.auto_group", f"{fid} {c.id}"); db.commit()
     return {"join": j, "convId": c.id, "made": True, "cap": int(LB.settings(db)["joinCaps"]["group"])}
