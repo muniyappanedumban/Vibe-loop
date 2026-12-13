@@ -123,6 +123,7 @@ PUBLIC = {
     "POST /auth/phone/start",
     "POST /auth/phone/verify",
     "GET /handles/random",
+    "GET /public/learn-route/categories",
     "POST /auth/refresh",
     "POST /auth/register",
     "POST /auth/register/verify",
