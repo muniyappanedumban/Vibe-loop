@@ -84,6 +84,7 @@ def test_taken_off_the_list_it_closes_at_once_files_too(client, riya, sw):
     with SessionLocal() as db: db.add(M.Edge(user_id=b, kind="block", target="usr_riya")); db.commit()
     assert client.get(f"/posts/{pid}", headers=hb).status_code == 404 and client.put(f"/posts/{pid}/chosen", headers=riya, json={"ids": [b, a]}).status_code == 200      # blocks win; the one who blocked is never named as the reason
     assert client.patch(f"/posts/{pid}", headers=riya, json={"text": "new words"}).json()["audience"] == "chosen" and client.get(f"/posts/{pid}", headers=ha).status_code == 200
+    assert client.patch(f"/posts/{pid}", headers=riya, json={"audience": "public", "chosen": {"ids": [a]}}).status_code == 400 and client.get(f"/posts/{pid}", headers=riya).json()["audience"] == "chosen"      # people picked, another audience: nothing changes
     assert client.patch(f"/posts/{pid}", headers=riya, json={"audience": "quiet"}).status_code == 200 and client.get(f"/posts/{pid}", headers=ha).status_code == 404
     with SessionLocal() as db: assert db.get(M.KV, ("chosenPost", pid)) is None
     assert client.patch(f"/posts/{pid}", headers=riya, json={"audience": "chosen"}).status_code == 400 and client.patch(f"/posts/{pid}", headers=riya, json={"audience": "chosen", "chosen": {"ids": [a]}}).status_code == 200 and client.get(f"/posts/{pid}", headers=ha).status_code == 200

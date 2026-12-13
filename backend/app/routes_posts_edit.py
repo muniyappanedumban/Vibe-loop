@@ -91,6 +91,7 @@ def _audience(db: Session, u: M.User, b: PostPatch, p: M.Post) -> None:
     if p.audience == "quiet" and b.audience not in (None, "quiet") and p.publish_at is None:
         from .v2common import publishing_open; publishing_open(db)      # others see it for the first time
     if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
+    if b.chosen and b.audience != "chosen": raise HTTPException(400, "People were picked, but the audience is not \"chosen\". Nothing was changed")
     if b.audience == "chosen":
         from . import chosen_posts as CP, members_posts as MP
         if p.collab: raise HTTPException(400, "Remove the collaborator before sharing it with chosen people only")
