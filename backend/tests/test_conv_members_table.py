@@ -32,9 +32,12 @@ def test_the_backfill_copies_repairs_and_resumes(client):
         for i in range(5): assert rows(db, f"cv_bf{i}") == set(db.get(M.Conv, f"cv_bf{i}").members), i
 
 
+def copy_all(): assert B.run(again=True)["finished"]
+
+
 def test_reads_from_the_table_answer_like_the_json_list(client, riya, admin):
     with SessionLocal() as db: db.add(M.Conv(id="cv_mt2", group=True, title="T", members=["usr_riya", "u1"], created_by="usr_riya")); db.commit()
-    u1, u2 = login(client, "u1@demo.vibeloop.app"), login(client, "u2@demo.vibeloop.app")
+    copy_all(); u1, u2 = login(client, "u1@demo.vibeloop.app"), login(client, "u2@demo.vibeloop.app")
     try:
         for on in (False, True):
             set_features(client, admin, membersTable=on)
@@ -50,6 +53,7 @@ def test_reads_from_the_table_answer_like_the_json_list(client, riya, admin):
 
 def test_the_member_list_leaves_out_who_is_suspended(client, riya, admin):
     with SessionLocal() as db: db.add(M.Conv(id="cv_mt3", group=True, members=["usr_riya", "u1", "u2"])); db.get(M.User, "u2").suspended = True; db.commit()
+    copy_all()
     try:
         set_features(client, admin, membersTable=True)
         assert client.get("/conv/cv_mt3/members", headers=riya).json()["items"] == ["u1", "usr_riya"]
@@ -68,3 +72,54 @@ def test_after_erasure_the_table_says_exactly_what_the_chat_list_says(client):
         db.add(M.Conv(id="cv_er", group=True, members=["usr_riya", "cm_gone"])); db.commit()
         purge_user(db, db.get(M.User, "cm_gone"), "test"); db.commit()
         assert rows(db, "cv_er") == set(db.get(M.Conv, "cv_er").members or [])
+
+
+def test_until_the_copy_is_finished_reads_stay_on_the_json_list(client, riya, admin):
+    """Switched on before the backfill: a chat written before the table existed has no rows, and must not disappear."""
+    with SessionLocal() as db:
+        db.add(M.Conv(id="cv_old", group=True, title="Old", members=["usr_riya", "u1"], created_by="usr_riya")); db.commit()
+        db.execute(ConvMember.__table__.delete().where(ConvMember.conv_id == "cv_old"))
+        if (k := db.get(M.KV, ("convMembers", "backfill"))): db.delete(k)
+        db.commit()
+    try:
+        set_features(client, admin, membersTable=True)
+        assert client.get("/conv/cv_old/messages", headers=riya).status_code == 200
+        assert "cv_old" in [c["id"] for c in client.get("/conv", headers=riya).json()]
+        copy_all()
+        assert client.get("/conv/cv_old/messages", headers=riya).status_code == 200
+        assert "cv_old" in [c["id"] for c in client.get("/conv", headers=riya).json()]
+    finally: set_features(client, admin, membersTable=False)
+
+
+def test_the_chat_list_is_the_same_both_ways_and_big_groups_come_in_pages(client, riya, admin):
+    with SessionLocal() as db:
+        ids = [f"mg{i:03d}" for i in range(60)]
+        for i in ids: db.add(M.User(id=i, email=f"{i}@t.example", handle=f"@{i}", name=i, role="user", password_hash="!x"))
+        db.add(M.Conv(id="cv_big", group=True, title="Big", members=["usr_riya", *ids], created_by="usr_riya")); db.commit()
+    copy_all(); get = lambda q="": client.get("/conv" + q, headers=riya).json()
+    try:
+        set_features(client, admin, membersTable=False); off = get(); assert get("?memberLimit=5") == off      # switch off: as ever
+        set_features(client, admin, membersTable=True); assert get() == off                                      # today's apps: the same answer, everybody in it
+        assert client.get("/conv?limit=500", headers=riya).json() == off
+        big = next(c for c in get("?memberLimit=5") if c["id"] == "cv_big"); assert len(big["members"]) == 5 and big["memberCount"] == 61
+        seen, after = [], ""
+        while after is not None:
+            p = client.get("/conv/cv_big/members", headers=riya, params={"after": after, "limit": 25, "cards": 1}).json()
+            assert [x["id"] for x in p["users"]] == p["items"]; seen += p["items"]; after = p["next"]
+        assert sorted(seen) == sorted(["usr_riya", *ids])
+    finally: set_features(client, admin, membersTable=False)
+
+
+def test_a_join_during_the_copy_is_kept(client, monkeypatch):
+    with SessionLocal() as db:
+        db.add(M.Conv(id="cv_race", group=True, members=["usr_riya"])); db.commit()
+        db.execute(ConvMember.__table__.delete().where(ConvMember.conv_id == "cv_race")); db.commit()
+    real, once = B.ConvMember, []
+    class Spy:      # right after the batch of chats is read, somebody joins in another session
+        def __getattr__(self, k):
+            if not once:
+                once.append(1)
+                with SessionLocal() as d2: c = d2.get(M.Conv, "cv_race"); c.members = [*c.members, "u1"]; d2.commit()
+            return getattr(real, k)
+    monkeypatch.setattr(B, "ConvMember", Spy()); B.run(again=True); monkeypatch.undo()
+    with SessionLocal() as db: assert rows(db, "cv_race") == {"usr_riya", "u1"}

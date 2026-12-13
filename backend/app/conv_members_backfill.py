@@ -16,6 +16,7 @@ def run(batch: int = BATCH, again: bool = False, stop_after: int | None = None) 
     done = fixed = 0
     with SessionLocal() as db:
         mark = db.get(M.KV, ("convMembers", "backfill")); last = "" if again or not mark else mark.value.get("last", "")
+        kept = {"finishedAt": mark.value["finishedAt"]} if mark and mark.value.get("finishedAt") else {}      # a repair run: the table stays in use meanwhile
         while True:
             convs = db.execute(select(M.Conv.id, M.Conv.members).where(M.Conv.id > last).order_by(M.Conv.id).limit(batch)).all()
             if not convs: break
@@ -23,9 +24,14 @@ def run(batch: int = BATCH, again: bool = False, stop_after: int | None = None) 
             for cid, uid in db.execute(select(ConvMember.conv_id, ConvMember.user_id).where(ConvMember.conv_id.in_(ids))): have[cid].add(uid)
             for cid, members in convs:
                 want = set(members or [])
-                if want != have[cid]: sync_rows(db.connection(), cid, have[cid], want); fixed += 1
+                if want == have[cid]: continue
+                # somebody may have joined or left since the batch was read: the chat's row is locked and both are read again, so a live change is never undone
+                now = db.execute(select(M.Conv.members).where(M.Conv.id == cid).with_for_update()).first()
+                if now is None: continue
+                rows = set(db.scalars(select(ConvMember.user_id).where(ConvMember.conv_id == cid))); want = set(now[0] or [])
+                if want != rows: sync_rows(db.connection(), cid, rows, want); fixed += 1
             last = ids[-1]; done += len(ids)
-            db.merge(M.KV(ns="convMembers", key="backfill", value={"last": last, "at": M.now_ms()})); db.commit()
+            db.merge(M.KV(ns="convMembers", key="backfill", value={"last": last, "at": M.now_ms(), **kept})); db.commit()
             if stop_after and done >= stop_after: return {"chats": done, "fixed": fixed, "last": last, "finished": False}
         db.merge(M.KV(ns="convMembers", key="backfill", value={"last": "", "at": M.now_ms(), "finishedAt": M.now_ms()})); db.commit()
     return {"chats": done, "fixed": fixed, "finished": True}
