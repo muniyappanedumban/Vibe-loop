@@ -72,7 +72,7 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
                    "staleDays": round((now - latest_ledger.at) / 86_400_000, 1) if latest_ledger else None}
 
     # ---- creator liabilities ----
-    zero = literal_column("0"); rupees = cast(func.round(M.Payout.amount * 100), BigInteger); waits = M.Payout.status == "pending_review"
+    zero = literal_column("0"); rupees = M.Payout.amount_paise; waits = M.Payout.status == "pending_review"
     moves = union_all(select(o.c.creator_id.label("who"), case((o.c.share > 0, o.c.share), else_=0).label("earned"), zero.label("paid"), zero.label("pending")).where(~own),
                       select(M.Payout.creator_id, zero, case((waits, 0), else_=rupees), case((waits, rupees), else_=0)).where(M.Payout.status.not_in({"rejected", "failed", "cancelled", "reversed"}))).subquery()
     per = select(moves.c.who, func.sum(moves.c.earned).label("earned"), func.sum(moves.c.paid).label("paid"), func.sum(moves.c.pending).label("pending")).group_by(moves.c.who).subquery()
