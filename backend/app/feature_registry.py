@@ -133,6 +133,8 @@ META.update({"duressPin": ("hush", "vibeloop5", "privacy", []), "screenProtectio
 STAFF_ONLY = frozenset(k for k, m in META.items() if m[2] == "staff")      # development aids: never ON for people in production (routes_config.app_config)
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])
+META["contactLookOneWay"] = ("core", "vibeloop3", "normal", ["contactMatch"])
+META["glowMessages"] = ("glow", "vibeloop3", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSend"] = ("hush", "vibeloop6", "normal", [])   # L1203/L1204/L1208, OFF
 META["multiIdentity"] = ("glow", "vibeloop6", "normal", [])   # L1179, OFF

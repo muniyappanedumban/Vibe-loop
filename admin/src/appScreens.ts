@@ -14,7 +14,7 @@ export const APP_SCREENS: string[] = [
   'GameCarromTarget', 'GameChess', 'GameChowka', 'GameColours', 'GameConsole', 'GameCricket', 'GameDots', 'GameDraw', 'GameDuel', 'GameEmoji',
   'GameFiveStones', 'GameFootball', 'GameFootballMatch', 'GameGilli', 'GameGrid', 'GameGuess', 'GameKabaddi', 'GameKancha', 'GameKhoKho',
   'GameLagori', 'GameLattu', 'GameLudo', 'GameMaze', 'GameMemory', 'GameNondi', 'GamePallanguzhi', 'GamePlane', 'GamePocketCarrom', 'GameQuiz',
-  'GameReaction', 'GameRiddles', 'GameSnakes', 'GameThisOrThat', 'GameVolleyball', 'GameWordChain', 'GamesHub', 'GiftPool', 'GlowExtras',
+  'GameReaction', 'GameRiddles', 'GameSnakes', 'GameThisOrThat', 'GameVolleyball', 'GameWordChain', 'GamesHub', 'GiftPool', 'GlowExtras', 'GlowMessages',
   'GoalLadder', 'GratitudeJar', 'GratitudeRound', 'GroupAnniversary', 'GroupCall', 'Growth', 'GuardianConsent', 'GuideList', 'HabitBuddies',
   'HeldComments', 'HiddenGems', 'Highlights', 'Home', 'HoodEvents', 'HotTakeDuels', 'HouseRules', 'HushAbout', 'HushArchive', 'HushBlocked',
   'HushCalls', 'HushCatchUp', 'HushChatStreak', 'HushChats', 'HushDeadlinePolls', 'HushExtras', 'HushGroupRoles', 'HushNightOwl',

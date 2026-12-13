@@ -42,9 +42,12 @@ import { call } from '../../lib/api';
 import { savePrivate } from '../../lib/privateAccount';
 import { privateDeps } from '../../lib/privateDeps';
 import { SignInNeeded } from './Chats';
+import MeSimple from './MeSimple';
+import { useSimple } from '../../lib/simple';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export function ChatMe({ navigation }: any) {
+export function ChatMe(p: any) { return useSimple() ? <MeSimple {...p} /> : <ChatMeFull {...p} />; }   // simple version: a short page, the same settings behind it
+function ChatMeFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.Me.s');
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
@@ -229,7 +232,7 @@ const make_s = () => StyleSheet.create({
 });
 
 /** R153: the business this account works for, next to the accounts it can switch to. */
-function BusinessRow({ navigation }: any) {
+export function BusinessRow({ navigation }: any) {
   const b = useMyBusiness(); if (!b) return null;
   return <CCard style={{ marginBottom: S.sm }}><CRow icon="user" title={b.name} sub={$t("app.screens.BusinessPage.your_business", "Your business")} onPress={() => navigation.navigate('BusinessHome')} /></CCard>;
 }

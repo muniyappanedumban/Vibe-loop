@@ -12,9 +12,7 @@ import { pressTab } from '../navigation/tabPress';
 import { SkylineTabBar } from '../navigation/SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import { ChatIcon, ChatIconName } from './ChatIcon';
-import { useChat } from './useChat';
-import { hushUnread } from '../lib/counts';
-import { useVaultForCounts } from './vault';
+import { useInboxUnread } from './useInboxUnread';
 import { useStrings } from '../lib/config';
 
 // R190 Skyline: the five tabs keep their routes; each gets a Hush icon in the floating bar.
@@ -28,7 +26,7 @@ export function HushTabBar({ state, navigation, simple }: { state: any; navigati
   const HUSH_TABS = simple ? SIMPLE_HUSH_TABS : ALL_HUSH_TABS;   /* Simple LoopVib: Chats, Updates, Calls, Me */
   const current = HUSH_TABS.find(t => t.route === state?.routes?.[state?.index]?.name) ?? HUSH_TABS[0];
   const sky = useSkyline('hush'); const strings = useStrings();
-  const vault = useVaultForCounts(); const unread = useChat(x => hushUnread(x.convs, vault));
+  const unread = useInboxUnread('hush');
   const go = (t: HushTab) => pressTab(state, navigation, t.route, () => ((simple ? SIMPLE_TAB_SCREENS : TAB_SCREENS).has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(t.route));
   if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : (strings[`nav.hush.${t.key}`] ?? t.label), focused: t.key === current.key,
     badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;

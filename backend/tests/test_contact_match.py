@@ -146,3 +146,14 @@ def test_search_by_name_is_findable_only_and_escapes_wildcards(client, riya, on)
     assert "u1" in [x["id"] for x in client.get("/me/contacts/search", headers=riya, params={"q": name[:4]}).json()["items"]]
     assert client.get("/me/contacts/search", headers=riya, params={"q": "%%%"}).json()["items"] == []
     assert client.get("/me/contacts/search", headers=riya, params={"q": "zzzqqq"}).json()["items"] == []
+
+
+def test_looking_without_being_findable_is_the_admins_choice(client, riya, on, monkeypatch):
+    """contactLookOneWay: who may look changes, who is found never does."""
+    assert BASE["features"]["contactLookOneWay"] is False
+    want(client, riya, False); assert ask(client, riya, A).status_code == 403
+    monkeypatch.setitem(BASE["features"], "contactLookOneWay", True); cache.clear()
+    assert ids(ask(client, riya, A, B)) == ["u1"]      # B didn't turn it on: not found, and nothing says the number has an account
+    assert client.get("/me/contacts/findable", headers=riya).json() == {"on": False}      # looking never makes anybody findable
+    with SessionLocal() as db: db.get(M.User, "usr_riya").phone_verified = False; db.commit()
+    assert ask(client, riya, A).status_code == 403
