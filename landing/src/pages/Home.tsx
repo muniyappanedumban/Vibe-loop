@@ -180,18 +180,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Glow Adworks */}
+      {/* Ads Manager */}
       <section className="section" aria-labelledby="adworks-title">
         <div className="container">
           <div className="section-head section-head--center">
-            <span className="eyebrow"><Icon name="megaphone" size={16} /> Glow Adworks</span>
+            <span className="eyebrow"><Icon name="megaphone" size={16} /> Ads Manager</span>
             <h2 id="adworks-title">Reach the right town, not the whole country.</h2>
-            <p>Glow Adworks is the Ads Manager for VibeLoop. Create a campaign, choose who should see it and follow the rules everyone can read.</p>
+            <p>Ads Manager is where a business advertises on VibeLoop. Create a campaign, choose who should see it and follow the rules everyone can read.</p>
           </div>
           <ul className="trio">
             {([['ads-create', 'Create', 'A sponsored post, an app install campaign or a lead form.'], ['ads-audiences', 'Choose who sees it', 'Audiences built only from what people chose to share.'], ['ads-policy', 'Clear rules', 'What is never allowed is written down for every advertiser.']] as const).map(([file, h, p], i) => (
               <li key={file} className="trio__item">
-                <span className="shot-stage"><span className="shot-glow" aria-hidden="true" /><AppPhone file={file} look={(['light', 'dark', 'glass'] as const)[i]} alt={`Glow Adworks in VibeLoop: ${h}. ${p}`} /></span>
+                <span className="shot-stage"><span className="shot-glow" aria-hidden="true" /><AppPhone file={file} look={(['light', 'dark', 'glass'] as const)[i]} alt={`Ads Manager in VibeLoop: ${h}. ${p}`} /></span>
                 <h3>{h}</h3><p>{p}</p>
               </li>
             ))}

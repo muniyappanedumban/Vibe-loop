@@ -525,7 +525,7 @@ a.card .card__more { color: var(--accent); }
 .ttour__item { display: grid; }
 .ttour__link { display: grid; justify-items: center; text-align: center; text-decoration: none; color: inherit; border-radius: var(--r-lg); padding-bottom: var(--s-2); }
 .ttour__link:focus-visible { outline: none; box-shadow: var(--ring); }
-.ttour .shot-stage .phone { width: min(100%, 176px); transition: transform var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease); }
+.ttour .shot-stage .phone { width: 176px; max-width: 100%; transition: transform var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease); }
 .ttour__link:hover .phone, .ttour__link:focus-visible .phone { transform: translateY(-8px) rotate(-1.5deg); box-shadow: 0 40px 70px -30px rgb(91 76 245 / 0.7); }
 .ttour__link:hover .shot-tag { scale: 1.06; }
 .ttour .shot-tag { right: 0; }

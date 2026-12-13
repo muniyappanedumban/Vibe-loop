@@ -203,7 +203,7 @@ export function Help() {
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
               ['/features/travel', 'pin', 'Travel guide', 'Area guides, real places, official links and day plans.'],
-              ['/advertisers', 'megaphone', 'Glow Adworks', 'Campaigns, audiences, ad rules and billing for advertisers.'],
+              ['/advertisers', 'megaphone', 'Ads Manager', 'Campaigns, audiences, ad rules and billing for advertisers.'],
               ['/business', 'store', 'Business accounts', 'Set up a business profile and manage your team.'],
               ['/help#get-the-app', 'download', 'Get the app', 'Where to download VibeLoop for Android and iPhone.'],
               ['/products', 'store', 'Our other apps', 'Help with Nxa Ride and Nxa Ride Partner.'],

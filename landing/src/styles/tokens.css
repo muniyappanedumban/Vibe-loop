@@ -129,7 +129,7 @@
   --shadow-md: none; --shadow-lg: none;
 }
 /* No green under Skyline: the lime and mint that are written straight into the hero, the drawings and the feature tiles. */
-:root[data-skyline] .hero h1 .prism-text { background-image: linear-gradient(90deg, #6fa8ff 0%, #6fa8ff 40%, #e6efff 50%, #a58bff 60%, #a58bff 100%); }
+@media (prefers-reduced-motion: no-preference) { :root[data-skyline] .hero h1 .prism-text { background-image: linear-gradient(90deg, #6fa8ff 0%, #6fa8ff 40%, #e6efff 50%, #a58bff 60%, #a58bff 100%); } }   /* the clip to text is set only there (global.css); with Reduce Motion the words keep their plain colour */
 :root[data-skyline] .pg-runner { filter: drop-shadow(0 0 6px #6fa8ff); }
 :root[data-skyline] .pg-chip-t { fill: #6fa8ff; }
 :root[data-skyline] [fill="#d4ff3f" i], :root[data-skyline] [fill="#2bd9a8" i] { fill: #6fa8ff; }
@@ -155,3 +155,6 @@
 :root[data-skyline] .pg-chip { fill: rgb(111 168 255 / 0.14); stroke: rgb(111 168 255 / 0.6); }
 :root[data-skyline] .pg-ring--2 { stroke: rgb(124 92 255 / 0.5); }
 :root[data-skyline] .org__prod:hover, :root[data-skyline] .org__prod:focus-visible { border-color: rgb(111 168 255 / 0.6); }
+:root[data-skyline][data-theme="dark"] .btn--prism { --btn-ink: #0c1638; }   /* white on the light dark-mode gradient was 2.4:1 */
+:root[data-skyline] [style*="#0f5f6e" i] { --tile: #5a55e0 !important; --tile-ink: #ffffff !important; }
+:root[data-skyline] [style*="#ddf8ef" i] { --tile: #dce8ff !important; --tile-ink: #1f4fd6 !important; }
