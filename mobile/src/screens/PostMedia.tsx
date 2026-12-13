@@ -1,4 +1,6 @@
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
+import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
+import { TryOutCard } from './CreatorMemory';
 import { liveSheet } from '../theme/liveSheet';
 import { PhotoTags, Reposts } from '../components/PostR72';
 import { PostSelfie } from '../components/PostSelfie';
@@ -142,6 +144,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PostSelfie postId={p.id} mine={!!p.mine} show={show} />
           {p.scheduled ? null : <WorthAsk postId={p.id} mine={!!(p as any).mine} />}
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
+          {p.scheduled ? null : <PostTermsLine postId={p.id} />}
           {p.scheduled ? null : <DropTags id={p.id} navigation={navigation} />}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
@@ -285,6 +288,7 @@ export function EditPost({ navigation, route }: any) {
           {p.mediaKind === 'video' && timelineOn ? <Card style={{ marginBottom: 12 }}><Row icon="scissors" title={$t("app.screens.PostMedia.timeline", "Timeline")} sub={$t("app.screens.PostMedia.timeline_sub", "Cut parts, find pauses, add captions")} onPress={() => navigation.navigate('VideoTimeline', { id: p.id, mode: 'glow' })} /></Card> : null}
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
+          <PostTermsPick postId={p.id} say={show} /><TryOutCard postId={p.id} say={show} />
           {(p.mediaKind === 'video' || p.kind === 'motion') && catalogOn(itemId(51, 2, 1), 'glow') ? <CoverCard postId={p.id} /> : null}
           <Card style={{ marginTop: 4 }}>
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
