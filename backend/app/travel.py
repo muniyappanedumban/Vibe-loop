@@ -25,6 +25,7 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
          "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)", "travelGoogleMap": "Google Maps inside the app (needs the owner's key; Google bills past its free allowance)"}
 MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap")
+NOT_BUILT = {"travelSendPlace", "travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
 ALONE = {"view360"}   # works without Places and travel, and for every age: it only turns a picture
@@ -161,7 +162,7 @@ def of_spot(b: SpotIn, u: M.User = Depends(current_user), db: Session = Depends(
 # ---------- the person's own switches ----------
 def _mine(db: Session, u: M.User) -> dict:
     off = _off(u); why = {s: {k: closed_by(db, u, k, s) for k in KEYS} for s in ("glow", "hush")}
-    return {s: [{"key": k, "title": "Places and travel" if k == "travel" else PARTS[k], "on": f"{s}.{k}" not in off} for k in KEYS if why[s][k] in (None, "you")] for s in why}
+    return {s: [{"key": k, "title": "Places and travel" if k == "travel" else PARTS[k], "on": f"{s}.{k}" not in off} for k in KEYS if k not in NOT_BUILT and why[s][k] in (None, "you")] for s in why}
 
 @router.get("/travel/me")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _mine(db, u)   # a switch the admin closed isn't listed at all
@@ -268,7 +269,7 @@ def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .config_resolver import resolve
     f = resolve(db, None)["features"]
     rows = db.execute(select(TravelPlace.area, func.count(), func.max(TravelPlace.at)).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
-    return {"switches": [{"key": k, "title": "Everything" if k == "travel" else PARTS[k], "on": f.get(k) is True, "glow": f.get(f"glow.{k}") is not False, "hush": f.get(f"hush.{k}") is not False} for k in KEYS],
+    return {"switches": [{"key": k, "title": "Everything" if k == "travel" else PARTS[k], "on": f.get(k) is True, "glow": f.get(f"glow.{k}") is not False, "hush": f.get(f"hush.{k}") is not False, "built": k not in NOT_BUILT} for k in KEYS],
             "areas": [{"area": x, "places": n, "at": t} for x, n, t in rows], "starter": "Fort Kochi", "audience": audience(db), "audiences": list(AUDIENCES), "googleKeySet": _google(db)}
 
 class SwitchIn(BaseModel): key: str; side: Side | None = None; on: bool

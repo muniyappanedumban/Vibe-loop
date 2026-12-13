@@ -46,3 +46,10 @@ def test_paid_audience_and_own_switch(client, riya, admin, on):
     assert client.get("/travel/map", headers=riya).status_code == 200
     assert client.put("/travel/me", headers=riya, json={"side": "glow", "key": "travelMap", "on": False}).status_code == 200
     assert client.get("/travel/map", headers=riya).status_code == 403 and client.get("/travel/map?side=hush", headers=riya).status_code == 200
+
+
+def test_parts_with_no_screen_yet_are_marked_and_not_offered(client, riya, admin, on):
+    rows = {r["key"]: r["built"] for r in client.get("/admin/travel", headers=admin).json()["switches"]}
+    assert {k for k, b in rows.items() if not b} == T.NOT_BUILT == {"travelSendPlace", "travelGoogleMap"}
+    mine = {x["key"] for x in client.get("/travel/me", headers=riya).json()["glow"]}
+    assert "travelMap" in mine and not (mine & T.NOT_BUILT)
