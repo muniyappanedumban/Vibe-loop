@@ -20,6 +20,7 @@ def test_off_is_not_there(client, riya):
 def test_one_chat_only_me_and_quiet(client, riya, on, monkeypatch):
     c = client.post("/conv/self", headers=riya).json(); assert client.post("/conv/self", headers=riya).json()["id"] == c["id"]
     assert c["members"] == [] and c["title"] == "Message yourself" and c["group"] is False
+    assert c["self"] is True and c["e2ee"] is False and not any(x.get("self") for x in client.get("/conv", headers=riya).json() if x["id"] != c["id"])      # the app sends here without encryption also with Sealed on
     with SessionLocal() as db: before = db.query(M.Notice).count()
     m = client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "remember the milk"}); assert m.status_code == 200, m.text
     with SessionLocal() as db: assert db.query(M.Notice).count() == before
