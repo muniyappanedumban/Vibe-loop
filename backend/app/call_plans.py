@@ -177,4 +177,5 @@ def admin_stats(days: int = 7, a: M.User = Depends(perm("config")), db: Session 
         _, day, platform, media = r.key.split(":"); v = r.value or {}; n = v.get("n", 0); frames = v.get("decoded", 0) + v.get("dropped", 0)
         out.append({"day": day, "platform": platform, "media": media, "calls": n, "avgJoinMs": round(v.get("joinSum", 0) / n) if n else None, "join": dict(zip(("under1s", "under2s", "under4s", "under8s", "slower"), v.get("join") or [])),
                     "droppedPct": round(100 * v.get("dropped", 0) / frames, 2) if frames else None, "avgRttMs": round(v["rttSum"] / v["rttN"]) if v.get("rttN") else None})
-    return {"on": BASE["features"].get("callStats") is True, "days": days, "items": out}
+    from .config_resolver import resolve
+    return {"on": resolve(db, None)["features"].get("callStats") is True, "days": days, "items": out}
