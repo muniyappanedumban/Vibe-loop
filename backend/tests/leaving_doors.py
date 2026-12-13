@@ -297,7 +297,7 @@ KEPT = {
         "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
     ],
     'a public place has a name too': [
-        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places",
+        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places", "GET /travel/map/places",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",
