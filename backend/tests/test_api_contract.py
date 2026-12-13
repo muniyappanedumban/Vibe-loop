@@ -17,8 +17,9 @@ TYPES = {bool: "boolean", int: "integer", float: "number", str: "string", type(N
 
 # Meant changes: what the server now refuses, and why no installed app sends it.
 MEANT = {f"POST /addons/{p}: body.currency: now only ['INR']" for p in ("convs/{cid}/tabs", "b6/convs/{cid}/gifts", "b9/convs/{cid}/budgets")} | \
-        {f"{o}: body.target.states[]: tighter limit ({k})" for o in ("POST /admin/promos", "PATCH /admin/promos/{pid}") for k in ("length", "shortest length")}
-# currency: India only (R44), the app sends none and INR is the default. states: state codes; only the admin page sends them, as codes.
+        {f"{o}: body.target.states[]: tighter limit ({k})" for o in ("POST /admin/promos", "PATCH /admin/promos/{pid}") for k in ("length", "shortest length")} | \
+        {"GET /feed: query cursor: type was integer, now string"}
+# currency: India only (R44), the app sends none and INR is the default. states: state codes; only the admin page sends them, as codes. feed cursor: a query string either way; digits still read as before, a keyset string only with feedPrecompute.
 
 
 def operations(spec): return {(m, p): o for p, d in spec["paths"].items() for m, o in d.items() if m in METHODS}
