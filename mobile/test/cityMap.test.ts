@@ -55,3 +55,11 @@ test('VibeMap offline: "Save again" keeps the old map until the new one is compl
   assert.ok(s.includes(".replace(/\\/$/, '.new/')") && fail > 0 && swap > fail, 'the old folder is replaced only after the failure check');
   assert.ok(!/const d = dir\(area\); await F\.deleteAsync\(d/.test(s));
 });
+
+test('ads: the circle fits the box at every admin radius, and never asks for location', async () => {
+  const { fitCircle, Z_MIN, Z_MAX } = await import('../src/lib/cityMap');
+  for (const km of [1, 2, 10, 50, 100]) { const f = fitCircle({ lat: 11.0, lng: 76.96 }, km, 180); assert.ok(f.z >= Z_MIN && f.z <= Z_MAX); assert.ok(f.r * 2 <= 180 * 0.8 + 0.01, `${km} km`); assert.ok(km > 2 ? f.r * 2 > 180 * 0.35 : f.r > 0); }
+  assert.ok(fitCircle({ lat: 11, lng: 77 }, 1, 180).z > fitCircle({ lat: 11, lng: 77 }, 100, 180).z);
+  const { readFileSync } = await import('node:fs'); const src = readFileSync(new URL('../src/components/RadiusMap.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /expo-location|getCurrentPosition/); assert.match(src, /if \(!bg\?\.url\) return null/);
+});
