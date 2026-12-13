@@ -3,6 +3,7 @@ import { API_URL } from './api';
 import { StrictMode } from 'react';
 import { StepUpSheet } from './StepUp';
 import { createRoot } from 'react-dom/client';
+import './fonts/fonts.css';
 import './index.css';
 import './motion/motions.css';
 import App from './App';
