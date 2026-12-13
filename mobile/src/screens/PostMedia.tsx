@@ -364,7 +364,7 @@ export function Scheduled({ navigation }: any) {
       {err ? <Card><Text style={T.body}>{err}</Text><Btn small title={$t("app.screens.PostMedia.try_again", "Try again")} onPress={load} style={{ marginTop: 12 }} /></Card> :
        items == null ? <ListSkeleton rows={3} label={$t("app.screens.PostMedia.loading_scheduled_drops", "Loading scheduled Drops")} /> :
        items.length === 0 ? <Card><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.nothing_scheduled", "Nothing scheduled")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.PostMedia.when_you_publish_a_drop_pick_schedule_to", "When you publish a Drop, pick \"Schedule\" to choose a later time.")}</Text>
-         <Btn small title={$t("app.screens.PostMedia.new_drop", "New Drop")} icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
+         <Btn small title={$t("app.screens.PostMedia.new_drop", "New post")} icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
        items.filter(p => !calOn || !pickDay || istDay(p.publishAt!) === pickDay).map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
           {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}

@@ -146,8 +146,8 @@ function PostDefaults() {
   if (!d?.available) return null;
   const put = (k: 'likesOff' | 'commentsOff', v: boolean) => call<any>('PUT', '/me/post-defaults', { [k]: v }).then((r: any) => setD(x => x ? { ...x, ...r, [k]: r?.[k] ?? v } : x)).catch((e: any) => setErr(e?.message ?? 'Not changed'));
   return <>
-    <Row icon="heart" title={$t("app.screens.Extras.new_drops_likes_off", "New Drops: likes off")} sub={$t("app.screens.Extras.your_new_posts_start_with_likes_turned_o", "Your new posts start with likes turned off")} right={<Toggle value={d.likesOff} onChange={v => put('likesOff', v)} label={$t("app.screens.Extras.new_drops_start_with_likes_off", "New Drops start with likes off")} />} />
-    <Row icon="comment" title={$t("app.screens.Extras.new_drops_comments_off", "New Drops: comments off")} sub={$t("app.screens.Extras.your_new_posts_start_with_comments_turne", "Your new posts start with comments turned off")} right={<Toggle value={d.commentsOff} onChange={v => put('commentsOff', v)} label={$t("app.screens.Extras.new_drops_start_with_comments_off", "New Drops start with comments off")} />} />
+    <Row icon="heart" title={$t("app.screens.Extras.new_drops_likes_off", "New posts: likes off")} sub={$t("app.screens.Extras.your_new_posts_start_with_likes_turned_o", "Your new posts start with likes turned off")} right={<Toggle value={d.likesOff} onChange={v => put('likesOff', v)} label={$t("app.screens.Extras.new_drops_start_with_likes_off", "New posts start with likes off")} />} />
+    <Row icon="comment" title={$t("app.screens.Extras.new_drops_comments_off", "New posts: comments off")} sub={$t("app.screens.Extras.your_new_posts_start_with_comments_turne", "Your new posts start with comments turned off")} right={<Toggle value={d.commentsOff} onChange={v => put('commentsOff', v)} label={$t("app.screens.Extras.new_drops_start_with_comments_off", "New posts start with comments off")} />} />
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
   </>;
 }

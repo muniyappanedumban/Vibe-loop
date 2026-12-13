@@ -47,7 +47,7 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
     {o.mine && o.items.length ? row($t("app.components.SaveMedia.others", "Others may save this"), allow, o.downloads) : null}
     {o.mine && share ? row($t("app.components.SaveMedia.remix", "Others may remix this (duet and stitch)"), setRemix, share.allowDuets) : null}
     {o.mine && share && embedOn ? row($t("app.components.SaveMedia.embed", "Other websites may show this"), setEmbed, share.allowEmbed) : null}
-    {o.mine && def !== null ? row($t("app.components.SaveMedia.others_default", "New Drops: others may save my media"), setDefault, def) : null}
+    {o.mine && def !== null ? row($t("app.components.SaveMedia.others_default", "New posts: others may save my media"), setDefault, def) : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, paddingHorizontal: S.md, paddingBottom: S.sm }]}>{err}</Text> : null}
   </>;
 }
