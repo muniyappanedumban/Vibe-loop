@@ -34,7 +34,7 @@ import ChatListSimple from './ChatListSimple';
 import NewChatSimple from './NewChatSimple';
 import { SwipeToReply } from '../../components/SwipeRow';
 import { cancels } from '../../lib/swipeRules';
-import { useSimple } from '../../lib/simple';
+import { isSimple, useSimple } from '../../lib/simple';
 import { tabAlias } from '../../lib/tabs';
 import { useRecentReactions, quickReactions } from '../recentReactions';
 import { DUR } from '../../theme/motionTokens';
@@ -135,6 +135,7 @@ import { multiMax, MULTI_DEFAULT_MAX } from '../../lib/multiSend';
 import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { SealedBubble } from '../SealedBubble';
 import { TeamInboxBar } from './BizInbox';
+import { OrderCard, UpiAsk, UpiCard } from '../MoneyCards';
 import { openInApp } from '../webKeys';
 import { useWebKeys } from '../useWebKeys';
 import { useNetInfo } from '@react-native-community/netinfo';
@@ -384,6 +385,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const viewOnceOn = useFeature('viewOnce');   // OFF: no View once chip, and the server refuses it
   useEffect(() => { if (!viewOnceOn && mode === 'viewonce') setMode('text'); }, [viewOnceOn, mode]);   // turned off while it was picked: back to a plain send
   useEffect(() => { if (!laterOn && mode === 'later') setMode('text'); }, [laterOn, mode]);   // turned off while it was picked: back to a plain send (bg vibeloop8)
+  const upiOn = useConfig(x => (x.cfg.features as any).chatUpi === true); const [upiAsk, setUpiAsk] = useState(false);
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
   const appOnly = useConfig(x => (x.cfg.features as any).webSealOpenApp === true); const webKeys = useWebKeys(appOnly);
   const v3 = !!(sealedOn && c?.e2ee && (!c?.group || sealedGroupsOn) && sealedSupported());
@@ -407,6 +409,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const run = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); } catch (e: any) { show(e.message, true); } };
   // Sealed chat: every plain text send (replies, scheduled, slash results) goes through E2EE — never silently as plaintext.
   const sealed = !!(e2eeOn && c.e2ee && !c.group) || v3;
+  const lastOrder: Record<string, string> = {}; for (const m of msgs) { const o = (m.ref as any)?.order?.id; if (o) lastOrder[o] = m.id; }      // an order's steps sit under its newest message
   const toApp = openInApp({ web: Platform.OS === 'web', on: appOnly, sealed, keeps: webKeys });   // this browser can't keep the key: the app instead of the composer
   const once = viewOnceChoice({ sealed, group: !!c.group, on: onceOn });   // hidden: no view-once button in this encrypted chat, and a line says why
   const said = { on: !!e2eeOn, group: !!c.group, server: c.e2ee === true, key: myKey };   // words only; never decides how a message is sent
@@ -537,7 +540,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           onSealedOpen={(uri: string, kind: 'image' | 'video') => viewer.open({ uri, kind, caption: m.plain || undefined })}
           onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: r.message?.attachment?.kind ?? m.attachment?.kind, msgId: m.id, convId: id, showSec: r.showSec, replaysLeft: r.replaysLeft, look: r.look }); })}
           onRef={() => m.ref && (m.ref.type === 'mood' ? (m.ref.gone ? undefined : navigation.navigate('StatusView', { id: m.ref.id })) : switchModule(navigation, 'social', m.ref.type === 'profile' ? { screen: 'CreatorProfile', params: { id: m.ref.id } } : m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' }))}
-          onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} /></Mo>} /></Mo></SwipeToReply>{chainOn && m.ref?.type === 'photoChain' ? <ChainBar convId={id} msgId={m.id} me={m.from === 'me'} onReply={() => { setReply(m); sendMedia('gallery', 'images'); }} onOpen={(uri: string) => viewer.open({ uri, kind: 'image' })} /> : null}</React.Fragment>)}
+          onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} /></Mo>} /></Mo></SwipeToReply>{chainOn && m.ref?.type === 'photoChain' ? <ChainBar convId={id} msgId={m.id} me={m.from === 'me'} onReply={() => { setReply(m); sendMedia('gallery', 'images'); }} onOpen={(uri: string) => viewer.open({ uri, kind: 'image' })} /> : null}{m.deleted ? null : (m.ref as any)?.upiRequest ? <UpiCard rid={(m.ref as any).upiRequest.id} me={m.from === 'me'} show={show} /> : (m.ref as any)?.order && lastOrder[(m.ref as any).order.id] === m.id ? <OrderCard key={m.id} oid={(m.ref as any).order.id} me={m.from === 'me'} show={show} /> : null}</React.Fragment>)}
         {devLines.map((l, k) => <Text key={`dl${k}`} accessibilityRole="alert" style={[ct.small, { textAlign: 'center', color: CC.coral, marginVertical: S.xs }]}>{l}</Text>)}
         {!msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>{$t("app.chat.screens.Chats.no_messages_yet_say_hi", "No messages yet — say hi.")}</Text> : null}
       </ScrollView></View>
@@ -621,6 +624,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {hinglishOn && !picked && mode === 'text' ? (() => { const h = hinglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
         {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} /></View>) : null}
+        {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {pickContact ? (
           <Ev motionKey="hush.contact_card" kind="rise" style={s.attach}>
             {st.friends.length ? st.friends.slice(0, 30).map(f => <CChip key={f.id} icon="user" label={f.name} onPress={() => { setPickContact(false); run(() => chat.send(id, { text: '', kind: 'contact', contactId: f.id } as any)); }} />)
@@ -649,6 +653,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             <Text style={[ct.small, { width: '100%' }]}>{$t("app.chat.screens.Chats.place_drop_who", "Place Drop sends your exact place to this chat. Your position goes to your phone maker’s map service to find the place’s name.")}</Text>
             {snapsOn ? <CChip icon="eye" label={$t("app.chat.screens.Chats.zap", "Zap")} onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
             <CChip icon="user" label={$t("app.chat.screens.Chats.share_a_friend", "Share a friend")} onPress={() => { setAttach(false); setPickContact(true); }} />
+            {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}
             <CChip icon="qr" label={$t("app.chat.screens.Chats.id_card", "ID Card")} onPress={() => { setAttach(false); const a = useSession.getState(); const me = a.accounts.find(x => x.id === a.activeId); if (me) run(() => sendCard(tok.id(me.handle, me.name))); }} />
             </View></CollapsibleSection> : null}
             {secOn('fun') ? <CollapsibleSection hush screen="AttachSheet" id="fun" index={2} title={$t("app.chat.screens.Chats.fun", "Fun")}><View style={s.attach}>
@@ -1088,7 +1093,7 @@ export function Starred({ navigation, topSlot }: any) {
   const save = (m: Msg) => call<Msg>('PUT', `/messages/${m.id}/star-label`, { label: draft.trim() || null })  // curated #025: private label
     .then(r => { setAll(xs => xs.map(x => (x.id === m.id ? { ...x, starLabel: r.starLabel } : x))); setEditing(null); }).catch(e => show(e.message, true));
   return (
-    <CScreen><CHeader title={$t("app.chat.screens.Chats.star_box", "Star Box")} sub={`${visible.length} saved messages`} />
+    <CScreen><CHeader title={isSimple() ? $t("app.chat.screens.MeSimple.starred", "Starred messages") : $t("app.chat.screens.Chats.star_box", "Star Box")} sub={`${visible.length} saved messages`} />
       {topSlot}{toast}
       {labels.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>
         <CChip label={$t("app.chat.screens.Chats.all", "All")} active={!label} onPress={() => setLabel(null)} />{labels.map(l => <CChip key={l} label={l} active={label === l} onPress={() => setLabel(l)} />)}</View> : null}

@@ -304,6 +304,14 @@ SAYS = {"accepted": "Order accepted", "ready": "Order ready", "done": "Order com
 
 class StatusIn(BaseModel): status: Literal["accepted", "ready", "done", "cancelled"]
 
+@router.get("/biz-orders/{oid}")
+def order_now(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """How an order stands, for its card in the chat: either side, with what they may do next."""
+    r = db.get(M.KV, ("bizorder", oid))
+    if not r or u.id not in (r.value["shop"], r.value["buyer"]): raise HTTPException(404, "Order not found")
+    shop = u.id == r.value["shop"]
+    return {"orderId": oid, "status": r.value["status"], "total": r.value["total"], "role": "shop" if shop else "buyer", "moves": sorted((SHOP_MOVES if shop else BUYER_MOVES).get(r.value["status"], ()))}
+
 @router.post("/biz-orders/{oid}/status")
 def order_status(oid: str, b: StatusIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):      # each step is a chat message: the same write limit
     """The shop accepts, readies, completes or cancels; the buyer may cancel while it is new or accepted. Each step is said in the chat."""

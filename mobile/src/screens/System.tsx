@@ -1,3 +1,4 @@
+import { NotifTools } from '../components/NotifTools';
 import { auditWords } from '../lib/auditWords';
 import { SkylinePills } from '../components/SkylinePills';
 import { hushSettings, patchHush } from '../chat/hushPrefs';
@@ -129,6 +130,7 @@ export function PushPrefsCard() {
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : ok ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{$t("app.screens.System.saved", "Saved")}</Text> : null}
       <NotifTypes />
+      <NotifTools onReset={setP} />
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
