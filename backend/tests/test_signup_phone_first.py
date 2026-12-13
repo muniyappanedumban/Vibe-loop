@@ -148,3 +148,37 @@ def test_the_demo_code_shown_for_a_new_number_is_the_one_that_verifies(client, m
     assert r.json().get("demoCode") == SENT[-1][2]
     v = client.post("/auth/phone/verify", json={"phone": "98111 77665", "code": r.json()["demoCode"]}, headers=DEV)
     assert v.status_code == 200 and v.json().get("phoneProof"), v.text
+
+
+def test_a_number_only_account_shows_no_address_and_changes_none(client, admin):
+    cfg(client, admin, {"access": {"emailRequiredAtSignup": False}}); cache.clear()
+    try:
+        v = prove(client, "98111 55443")
+        r = client.post("/auth/register", headers=DEV, json={"handle": "nomailx", "name": "No Mail", "phone": "98111 55443", "birthDate": "1998-04-12", "phoneProof": v["phoneProof"]})
+        assert r.status_code == 200, r.text
+        tok = {"Authorization": f"Bearer {r.json()['token']}", **DEV}
+        me = client.get("/me", headers=tok).json(); assert "vibeloop.invalid" not in str(me) and (me.get("email") or me.get("user", {}).get("email") or "") == ""
+        assert "vibeloop.invalid" not in client.get("/me/accounts", headers=tok).text
+        c = client.post("/me/email/change/start", headers=tok, json={"newEmail": "x@example.com"}); assert c.status_code == 400 and "no email" in c.text
+        # staff: the users list, the user page and a search for the marker never show the placeholder
+        uid = r.json()["user"]["id"]
+        for path in ("/admin/users?q=nomailx", f"/admin/users/{uid}", "/admin/users?q=vibeloop.invalid"):
+            a = client.get(path, headers=admin); assert a.status_code == 200 and "vibeloop.invalid" not in a.text, path
+        # a lawful request for the address on file gets none
+        from app import lawful_requests as LR, v2common as V
+        assert V.real_email("ab12@phone.vibeloop.invalid") == "" and V.mask_email("ab12@phone.vibeloop.invalid") == "" and V.real_email("a@b.co") == "a@b.co"
+        assert 'real_email(u.email)' in open(LR.__file__).read()
+        # by its @ID nothing is mailed and nothing verifiable is made: it signs in with its number
+        n = len(SENT); assert client.post("/auth/otp/request", json={"identifier": "@nomailx"}, headers=DEV).status_code == 200; assert len(SENT) == n
+        # nobody can take the placeholder as an address
+        assert client.post("/auth/register", headers=DEV, json={"handle": "taker", "name": "T", "email": "a@phone.vibeloop.invalid", "phone": "98111 00001", "birthDate": "1998-04-12"}).status_code == 400
+    finally: cfg(client, admin, {"access": {"emailRequiredAtSignup": True}}); cache.clear()
+
+
+def test_no_sender_ever_mails_an_invalid_domain():
+    from app.providers import smtp, msg91
+    cfg = {"host": "127.0.0.1", "port": 1, "from": "a@b.co", "authKey": "k", "emailSender": "s", "emailTemplate": "t"}
+    to = "ab12cd@phone.vibeloop.invalid"
+    assert smtp.send_note(cfg, to=to, subject="s", body="b") == {"ok": False, "message": "no address"}
+    assert smtp.send_email_otp(cfg, to=to, name="N", code="123456") == {"ok": False, "message": "no address"}
+    assert msg91.send_email_otp(cfg, to=to, name="N", code="123456") == {"ok": False, "message": "no address"}

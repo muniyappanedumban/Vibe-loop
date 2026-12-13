@@ -96,8 +96,10 @@ class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pa
 def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .config import DEMO_OTP
     enforce("otp_request", u.id, ip=client_ip(req))
+    from .auth_otp import is_nomail
+    if is_nomail(u.email): raise HTTPException(400, "Your account has no email yet. Add one first: Settings, Sign-in email.")      # no current address to send the first code to; own_email adds one with a phone code and an e-mail code
     new = b.newEmail.strip().lower(); now = M.now_ms()
-    if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
+    if new == (u.email or "").lower() or is_nomail(new): raise HTTPException(400, "That's already your email" if not is_nomail(new) else "Enter a valid email")
     from .signup_proof import room
     room(db, new)      # counted as at sign-up, and again when the codes come back: others may have moved there meanwhile
     from .kvutil import kv_lock

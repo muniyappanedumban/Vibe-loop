@@ -50,7 +50,7 @@ def connect(cfg: dict, timeout: float = 15):
 
 def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
     """A plain notice in fixed words: no link, no code."""
-    if (to or "").lower().endswith("@phone.vibeloop.invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
+    if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
     m = EmailMessage()
     m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
     m["To"], m["Subject"] = to, subject
@@ -65,7 +65,7 @@ def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
 KINDS = {"campus": "Somebody asks to join their college community on VibeLoop (Campus Buzz) with this address. If that isn't you, do nothing and give this code to nobody.\n\n", "own_email": "Somebody signed in with a phone asks to add this address to their VibeLoop account. If that isn't you, do nothing and give this code to nobody.\n\n"}
 
 def send_email_otp(cfg: dict, *, to: str, name: str, code: str, kind: str = "") -> dict:
-    if (to or "").lower().endswith("@phone.vibeloop.invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
+    if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
     m = EmailMessage()
     m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
     m["To"], m["Subject"] = to, f"{code} is your VibeLoop code"
