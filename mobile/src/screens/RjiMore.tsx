@@ -124,7 +124,7 @@ export function RjiTools({ navigation }: any) {
   useEffect(() => { if (on) call<{ items: ToolRow[] }>('GET', '/rji/tools').then(r => setList(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
   if (!on) return <Off title={$t('app.screens.RjiTools.title', 'RJI AI tools')} />;
   const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => show(e?.message ?? 'That did not work. Try again.')).finally(() => setBusy(false)); };
-  const digest = (kind: 'meeting' | 'document') => run(call<Digest>('POST', `/rji/tools/${kind}`, { text }).then(setDg));
+  const digest = (kind: 'meeting' | 'document') => run((kind === 'meeting' ? call<Digest>('POST', '/rji/tools/meeting', { text }) : call<Digest>('POST', '/rji/tools/document', { text })).then(setDg));
   return <Screen>
     <Header title={$t('app.screens.RjiTools.title', 'RJI AI tools')} sub={$t('app.screens.RjiTools.sub', 'One assistant, many jobs')} />
     <LoadState loading={!list && !err} err={err} />
