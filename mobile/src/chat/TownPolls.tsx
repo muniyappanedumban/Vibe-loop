@@ -29,7 +29,7 @@ export function TownPollsCard({ tid, role, show }: { tid: string; role: string |
           {p.options.map((o, i) => (
             <Pressable key={i} disabled={!can} accessibilityRole="button" accessibilityState={{ disabled: !can, selected: p.myVote === i }} onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/vote`, { option: i }))}
               style={{ padding: 8, borderRadius: 10, borderWidth: 1, borderColor: p.myVote === i ? CC.teal : CC.line }}>
-              <Text>{o.text}{can ? '' : ` · ${pollPct(o.votes, p.total)}% (${o.votes})`}</Text>
+              <Text style={{ color: CC.ink }}>{o.text}{can ? '' : ` · ${pollPct(o.votes, p.total)}% (${o.votes})`}</Text>
             </Pressable>))}
           <Text style={ct.small}>{p.closed ? $t('app.chat.TownPolls.closed', 'Closed') : p.closesAt ? $t('app.chat.TownPolls.closes', 'Closes {when}').replace('{when}', when(p.closesAt)) : $t('app.chat.TownPolls.open', 'Open')}{` · ${$t('app.chat.TownPolls.votes', '{n} votes').replace('{n}', String(p.total))}`}</Text>
           <View style={{ flexDirection: 'row', gap: S.md }}>
