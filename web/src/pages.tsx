@@ -14,6 +14,7 @@ import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windo
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
 import { leadRow } from './csv';
 import { LeadChatBtn } from './leadChat';
+import { ForgotPassword } from './forgot';
 import { StudioCreatives, StudioPick } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
@@ -64,7 +65,7 @@ const KIND_NOTE = 'Counted by VibeLoop: impressions, clicks, views, completions,
 export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
-  const a = useAction();
+  const a = useAction(); const [forgot, setForgot] = useState(false);
   const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token, n.refreshToken); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -77,6 +78,7 @@ export function SignIn() {
     });
   };
   const restart = () => { setStep({ kind: 'ask', method: 'code' }); setCode(''); };
+  if (forgot) return <main className="auth" id="main"><ForgotPassword back={() => setForgot(false)} /></main>;
   const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
@@ -99,6 +101,7 @@ export function SignIn() {
         {step.kind === 'ask'
           ? <button type="button" className="btn btn--link" onClick={() => setStep({ kind: 'ask', method: step.method === 'code' ? 'password' : 'code' })}>{step.method === 'code' ? 'Use a password instead' : 'Email me a code instead'}</button>
           : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
+        {step.kind === 'ask' && step.method === 'password' && <button type="button" className="btn btn--link" onClick={() => setForgot(true)}>Forgot password?</button>}
         {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
         <p className="muted small">New to VibeLoop? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
           Hush stays ad-free — advertising runs on Glow only.</p>
