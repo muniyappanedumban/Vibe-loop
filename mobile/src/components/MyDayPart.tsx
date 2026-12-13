@@ -26,11 +26,12 @@ export function MyDayPart({ part, title, children }: { part: string; title: stri
     catch (e: any) { show(e?.status === 402 ? WHY.uses() : e?.status ? e.message : $t(K + 'not_saved', 'This phone couldn’t save it. Try again.'), 'err'); return false; } finally { going.current = false; setBusy(false); }
   };
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={title} sub={$t(K + 'private', 'Stays on this phone')} />
+    <Header title={title} sub={$t(K + 'private', 'Your notes stay on this phone')} />
     {g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !p?.on || (!p.allowed && !shut) ? <LoadState empty={(WHY[p?.on ? p.why ?? '' : ''] ?? (() => $t(K + 'off', 'This isn’t available right now.')))()} /> : <>
       {MY_DAY_KEPT ? null : <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'web', 'In a browser your notes are gone when you close the page. Use the app to keep them.')}</Text></Card>}
       {shut ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{shut}</Text></Card> : null}
-      {children(act, busy, g.d)}<Text style={[T.small, { marginTop: S.md }]}>{g.d.notDoctor}</Text></>}
+      {children(act, busy, g.d)}<Text style={[T.small, { marginTop: S.md }]}>{g.d.notDoctor}</Text>
+      {p.usesLeft != null ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'counted', 'This part has a limit, so LoopVib counts how often you use it each day. It never sees what you write or tap.')}</Text> : null}</>}
   </Screen>{toast}</View>;
 }
 
