@@ -156,7 +156,7 @@ def commit(path: str, name: str, mime: str | None) -> None:
         push(path, name, mime, evict=not _keep_local(), known_new=True)
     except FileNotFoundError: return
     except Exception as e:
-        log.warning("s3 upload of %s deferred to the background sweep (%s)", name, type(e).__name__)
+        log.warning("s3 upload of %s deferred to the background sweep (%s)", one_line(name), type(e).__name__)
 
 
 _mirrored: set[str] = set()   # MEDIA_KEEP_LOCAL=1: names this process has already verified in the bucket

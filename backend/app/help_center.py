@@ -132,7 +132,7 @@ def miss_words(db: Session, q: str) -> str:
     """What staff may see of a missed question (vibeloop2 MED): emails, @IDs, links and every word with a digit gone; only plain words of
     letters (2 to 20 long), at most 6 of them. Nothing left: "-". (Only words our help already uses would show nothing at all: any such word
     finds an article, so it is never a miss.)"""
-    ws = [w for w in _norm(SCRUB.sub(" ", re.sub(r"https?://\S+", " ", q or ""))).split() if 2 <= len(w) <= 20 and not any(c.isdigit() for c in w) and w.isalpha()]
+    ws = [w for w in _norm(SCRUB.sub(" ", re.sub(r"https?://\S+", " ", (q or "")[:500]))).split() if 2 <= len(w) <= 20 and not any(c.isdigit() for c in w) and w.isalpha()]
     return " ".join(ws[:6])[:80] or "-"
 
 def record_miss(db: Session, q: str):

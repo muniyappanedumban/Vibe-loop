@@ -24,3 +24,11 @@ def test_media_cases_answer_refuses_escape(tmp_path, monkeypatch):
     class F: kind, mime = "image", "image/png"
     with pytest.raises(HTTPException) as e: media_cases._answer(F(), "../../etc/passwd")
     assert e.value.status_code == 404
+
+
+def test_redos_inputs_are_bounded():
+    import time
+    from app import claude_ai, help_center
+    t0 = time.monotonic()
+    claude_ai.scrub("1" + " " * 200_000 + "x"); help_center.miss_words(None, "1" + "-" * 200_000 + "x")
+    assert time.monotonic() - t0 < 2
