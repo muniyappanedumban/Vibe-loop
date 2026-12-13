@@ -7990,7 +7990,6 @@
   "app.chat.screens.Chats.sent_hush": "Sent. It is in your Hush chat with {name}",
   "app.chat.screens.Parity.reply_sent": "Reply sent",
   "app.screens.CityMap.send": "Send in Hush",
-  "app.screens.ProfileTools.ads": "Ads Manager",
   "app.screens.ProfileTools.all": "All sections",
   "app.screens.ProfileTools.code": "My code",
   "app.screens.ProfileTools.extras": "More in Glow",
@@ -8015,5 +8014,6 @@
   "app.screens.Social.no_videos": "No videos yet. Be the first to post one.",
   "app.screens.Social.pause": "Pause",
   "app.screens.Social.play": "Play",
-  "app.screens.Social.simple_empty": "Posts from people you follow show here"
+  "app.screens.Social.simple_empty": "Posts from people you follow show here",
+  "app.screens.Social.simple_find": "Find people"
 }

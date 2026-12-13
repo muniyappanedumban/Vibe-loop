@@ -36,7 +36,7 @@ test('a clip without seek is as today: no bar, speaker at 64 and quality at 108'
   assert.match(clip, /seek = false/); assert.match(clip, /\{seek && !once \? <SeekBar /); assert.match(clip, /snd: \{ position: 'absolute', right: 14, top: 64,/); assert.match(clip, /top: ctlTop == null \? 108 : ctlTop \+ 44/); assert.match(clip, /ctlTop == null \? null : \{ top: ctlTop \}/);
 });
 test('paused goes through the one playing value, and telemetry does not see it', () => {
-  assert.match(clip, /const wants = autoPlay && active && fg; const playing = wants && !paused;/);
+  assert.match(clip, /const wants = autoPlay && active && fg; const playing = wants && !paused && !flick\?\.paused;/);
   assert.match(clip, /if \(!sound \|\| !wants \|\| once\) return;/); assert.match(clip, /\}, \[player, wants, sound\]\);/);
   assert.match(clip, /useEffect\(\(\) => \{ setPaused\(false\); \}, \[uri, active\]\);/);
 });
