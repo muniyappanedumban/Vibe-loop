@@ -22,6 +22,7 @@ ALLOWED = {                                     # file → why a provider must b
     "backend/app/alert_sink.py": "webhook formats",
     "mobile/src/lib/linkSafety.ts": "lookalike-domain check: the real hosts it protects people from imitations of",
     "backend/app/web_views.py": "tells link-preview robots (by their user-agent) from people, to send them a small page; never shown",
+    "backend/app/rji_zero.py": "RAJI 1.0 question patterns: words people type (matched against the question, never shown)",
     "backend/app/ai_spam.py": "spam/scam DETECTION patterns (chat-link hosts like t.me / wa.me), matched against comments, never shown to people",
 }
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
