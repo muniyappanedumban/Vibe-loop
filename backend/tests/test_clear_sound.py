@@ -102,7 +102,8 @@ def test_before_and_after_and_the_voice_note(client, riya, admin, monkeypatch, t
     r = ask(riya, url); assert r.status_code == 200, r.text
     a, b = (base64.b64decode(r.json()[k]) for k in ("before", "after")); assert a[4:8] == b[4:8] == b"ftyp" and a != b
     assert ask(admin, url).status_code == 404 and ask(riya, "/media/nothing.mp4").status_code == 404      # only one's own video
-    assert ask(riya, url, eq=[99, 0, 0, 0, 0]).status_code == 422 and ask(riya, url, at=999).status_code == 422
+    assert ask(riya, url, eq=[99, 0, 0, 0, 0]).status_code == 422
+    assert len(base64.b64decode(ask(riya, url, at=999).json()["after"])) > 2000      # past the end: the last second
     n = send(riya); assert n.status_code == 200, n.text
     assert base64.b64decode(n.json()["audio"])[4:8] == b"ftyp"
     bad = tmp_path / "x.m4a"; bad.write_bytes(b"#EXTM3U\nfile:///etc/passwd\n"); assert send(riya, str(bad)).status_code == 415      # never a playlist

@@ -112,7 +112,7 @@ def picture_filter(edit: dict) -> str:
 
 
 # ---- hearing it first, and voice notes: worked on in a private folder and answered in the same request, nothing is kept ----
-SECS, TRY_SEC, NOTE_SEC = 8, 40, 60
+SECS, TRY_SEC, NOTE_SEC = 8, 12, 25      # together under the 30 s a request may take
 _SLOTS = threading.BoundedSemaphore(2)      # per server process: the render worker keeps the rest of the CPU
 Band = Annotated[int, Field(ge=-EQ_MAX, le=EQ_MAX)]
 
@@ -146,6 +146,7 @@ def try_edit(b: TryIn, u: M.User = Depends(write_limit("sound_try")), db: Sessio
     if not mf or mf.owner_id != u.id or mf.kind != "video" or mf.scan_status == "blocked": raise HTTPException(404, "Video not found")
     edit = allowed(db, u, b.model_dump(exclude={"url", "at"}, exclude_none=True))
     if helpers_on(db, u): edit |= {"denoise": b.denoise, "loudness": b.loudness}
+    at = min(b.at, max(0.0, float(mf.duration_sec or b.at + 1) - 1))      # a start past the end would give an empty piece
     db.commit(); db.close()      # no database connection is held while FFmpeg works
     src = R.path_of(b.url)
     if not src: raise HTTPException(404, "Video not found")
@@ -153,7 +154,9 @@ def try_edit(b: TryIn, u: M.User = Depends(write_limit("sound_try")), db: Sessio
         with _Slot(), tempfile.TemporaryDirectory() as d:
             size = "scale=-2:'min(480,ih)'"; before, after = os.path.join(d, "a.mp4"), os.path.join(d, "b.mp4"); af = all_audio(edit)
             out = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", "-fpsmax", "30", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart"]
-            _ffmpeg("-ss", f"{b.at:.3f}", "-t", str(SECS), "-i", src, "-vf", size, *out, before, "-vf", size + picture_filter(edit), *(["-af", ",".join(af)] if af else []), *out, after, secs=TRY_SEC)
+            cut = ("-ss", f"{at:.3f}", "-t", str(SECS), "-i", src)
+            _ffmpeg(*cut, "-vf", size, *out, before, secs=TRY_SEC)      # two runs: one FFmpeg with both outputs can wait for itself for ever
+            _ffmpeg(*cut, "-vf", size + picture_filter(edit), *(["-af", ",".join(af)] if af else []), *out, after, secs=TRY_SEC)
             return {"before": _b64(before), "after": _b64(after), "seconds": SECS}
     finally: R.release(src)
 
