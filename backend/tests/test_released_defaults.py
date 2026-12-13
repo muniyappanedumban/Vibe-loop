@@ -5,6 +5,7 @@ from app import appearance_cfg as AP, config_resolver as CR, motion_cfg as MC
 from tests.test_r112_on_set import ON as R112
 
 RELEASED_ON = set("""
+adminNav20 adsPerson
 codeLogin passwordLogin discovery messaging
 searchTabPeople searchTabPosts searchTabVideos searchTabHashtags searchTabPlaces searchTabBusinesses
     addonsHub appLinks audioPosts blinkChains blinkStickers blog broadcastChannels calls callsV2 canvasPosts catalog chatCopy chatLock chatMedia

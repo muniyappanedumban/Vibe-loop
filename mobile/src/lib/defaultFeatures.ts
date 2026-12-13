@@ -3,6 +3,8 @@
 // backend/tests/test_app_feature_keys.py fails when this list and the server's differ. Regenerate: see that test's message.
 export const ON_AS_SHIPPED: readonly string[] = [
   'addonsHub',
+  'adminNav20',
+  'adsPerson',
   'adworks.ai',
   'adworks.audiences',
   'adworks.compose',
