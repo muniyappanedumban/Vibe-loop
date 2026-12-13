@@ -61,7 +61,9 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"atoAdminUnlock",   # vibeloop10, 13 Dec: a staff-only tool ("lock" only). Off = a paused account opens by itself after 15 minutes, as before; no protection is switched off
+FINE = {"forgotPassword",   # vl5 audit #31: OFF = no self-service reset, as before (support resets); no protection is switched off
+        "supportAgeRules",   # vl5: auto-handling of old support tickets; OFF = staff handle them by hand, as before
+        "atoAdminUnlock",   # vibeloop10, 13 Dec: a staff-only tool ("lock" only). Off = a paused account opens by itself after 15 minutes, as before; no protection is switched off
         "sealedSender",   # vibeloop7 L1514: an extra privacy layer on top of sealed chats; OFF only means the server sees the sender again, as today
         "landingLogin", "privateShareLinks", "adultBlock",   # adultBlock: R193 18+ filter, admin-set (vibeloop8 at the fold)
           # vibeloop8 at the fold, 12 Dec: the website's sign-in button (admin-only, like the sign-in methods); a share-by-link feature ("priv" only; off = links refused)

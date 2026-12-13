@@ -124,6 +124,8 @@ PUBLIC = {
     "POST /auth/phone/verify",
     "GET /handles/random",
     "GET /public/learn-route/categories",
+    "POST /auth/password-forgot",
+    "POST /auth/password-forgot/reset",
     "POST /auth/refresh",
     "POST /auth/register",
     "POST /auth/register/verify",

@@ -15,7 +15,9 @@ from .db import get_db, SessionLocal
 from .config_resolver import BASE
 from .feature_registry import META
 from .security import audit
-from .support_desk import SUP, SUPPORT_CATS, OPEN_STATES, NEXT, meta, _log, _notify
+from .perms import perm
+from .support_desk import SUPPORT_CATS, OPEN_STATES, NEXT, meta, _log, _notify
+SUP = perm("support")      # its own guard, so the static staff check sees it
 
 BASE["features"].setdefault("supportAgeRules", False)
 META["supportAgeRules"] = ("core", "vibeloop5", "normal", [])
