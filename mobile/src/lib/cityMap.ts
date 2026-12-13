@@ -57,3 +57,10 @@ export const packMb = (count: number) => Math.max(1, Math.round(count * 20 / 102
 export const savedPlacesNear = (saved: SavedMap[], mid: At, km = 30) => saved.filter(s => Math.hypot((s.mid.lat - mid.lat) * 111, (s.mid.lng - mid.lng) * 111 * Math.cos(mid.lat * Math.PI / 180)) <= km).flatMap(s => s.places);
 /** Too many pictures failed (more than 1 in 20): the save is not kept, so a half map is never shown as saved. */
 export const saveFailed = (failed: number, total: number) => total <= 0 || failed * 20 > total;
+
+/** Ads: the zoom level at which a circle of `km` fits a box `px` wide with a little room, and the circle's size on it. */
+export function fitCircle(at: At, km: number, px: number): { z: number; r: number } {
+  const perPx = (z: number) => 40075 * Math.cos(clampLat(at.lat) * Math.PI / 180) / (TILE * 2 ** z);       // km shown by one point at this latitude
+  let z = Z_MAX; while (z > Z_MIN && (km * 2) / perPx(z) > px * 0.8) z--;
+  return { z, r: km / perPx(z) };
+}
