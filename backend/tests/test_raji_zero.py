@@ -126,7 +126,7 @@ def test_a_store_link_that_is_gone_twice_loses_its_button_and_comes_back(client,
     with SessionLocal() as db: Z.check_links(db, get)
     assert all(u.startswith(("https://play.google.com/", "https://apps.apple.com/")) for u in asked) and len(asked) == 10      # only the two stores, only shown cards
     assert "googlePlay" in by()["ridePartner"]      # one miss is not enough
-    code["apps.apple.com/in/app/dendo/"] = 503      # a busy store is never counted
+    code["apps.apple.com/in/app/den"] = 503      # a busy store is never counted
     with SessionLocal() as db: Z.check_links(db, get); Z.check_links(db, get)
     c = by(); assert "googlePlay" not in c["ridePartner"] and c["ridePartner"]["linkDown"] == ["googlePlay"] and "appStore" in c["ridePartner"] and c["ridePartner"]["comingSoon"] is False
     assert "appStore" in c["food"] and "linkDown" not in c["food"]
