@@ -10,6 +10,11 @@ test('the gallery opens by itself only on an empty page that came from +', () =>
 });
 test('every advanced tool sits behind More, and who sees it never does', () => {
   const s = readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8');
-  for (const x of ["{adv && local?.kind === 'video'", '{adv && canvasOn', "{adv && mode !== 'story' && schedOn", '{!adv ? null : mode', '{adv && sugOn']) assert.ok(s.includes(x), x);
+  for (const x of ["{adv('video') && local?.kind === 'video'", "{adv('canvas') && canvasOn", "{adv('later') && mode !== 'story' && schedOn", "{!adv('about') ? null : mode", "{adv('words') && sugOn", "{adv('looks') ?", "textOk && adv('layers') ? <LayerEditor", "drawOk && adv('draw')"]) assert.ok(s.includes(x), x);
   assert.ok(!/adv[^\n]*who_sees_it/.test(s));
 });
+test('each tool a section waits for is on one of the lists, so nothing is out of reach', () => {
+  const s = readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8'); const used = new Set([...s.matchAll(/adv\('(\w+)'\)/g)].map(m => m[1]));
+  for (const k of used) assert.ok(s.includes(`['${k}', $t(`) || s.includes(`['${k}', mode`) || s.includes(`x === '${k}'`), k);
+});
+test('simple: no mood unless picked', () => assert.match(readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8'), /simpleMood && !moodPicked \? ''/));
