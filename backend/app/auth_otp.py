@@ -390,6 +390,7 @@ def take_proof(db: Session, req: Request, token: str, phone: str | None) -> bool
         old = db.get(M.User, v["detach"], with_for_update=True, populate_existing=True)
         if old and old.phone == phone and idle_number(db, old, req):
             old.phone, old.phone_verified = None, False; old.token_version = (old.token_version or 0) + 1
+            from .session_end import drop_tokens; drop_tokens(db, old.id)      # its sign-ins have just ended: no phone of the old account gets another push
             if holds_money(db, old): raise HTTPException(409, OLDER_MONEY)
             audit(db, old.handle, "account.number_released", "unused number-only account; the number began a new account"); db.flush()
             if req is not None: req.state.older_account = True      # the new account is told once that support can bring the older one back
