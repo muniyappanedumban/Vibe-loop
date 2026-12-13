@@ -661,3 +661,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 :root[data-skyline] .mcell.on { background: #EEF3FF; box-shadow: 0 0 0 3px rgba(47,107,255,.15); }
 :root[data-skyline] code { background: #E3ECFF; color: #1F4FD6; }
 :root[data-skyline] .login-art::after { background: var(--prism); }
+/* Second look (vibeloop9, 13 Dec) */
+.vbars small { white-space: nowrap; min-height: 1.4em; }
+:root[data-skyline] .login-art { background: #0C1638; } :root[data-skyline] .login-art .eyebrow { color: #AEBDE8; } :root[data-skyline] .login-art .brand small { color: #AEBDE8; } :root[data-skyline] .login-art p { color: #AEBDE8; }
+:root[data-skyline] .btn:not(.ghost):not(.ghostd):not(.danger):not(.prism) { background: var(--prism); border-color: transparent; color: #fff; }
