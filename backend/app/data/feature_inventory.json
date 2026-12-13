@@ -1346,6 +1346,12 @@
     "category": "core",
     "place": "Messages"
   },
+  "chatAutoBackup": {
+    "name": "Daily chat backup",
+    "purpose": "Daily locked backup on the phone, Wi-Fi only and media options, restore",
+    "category": "core",
+    "place": "Messages"
+  },
   "chatBubble": {
     "name": "Chat bubble",
     "purpose": "A floating way into Hush",

@@ -197,6 +197,7 @@ BASE["features"]["typingThemes"] = False  # R150: colours for the Hush typing ar
 BASE["features"]["stickerStudio"] = False  # V2: people make their own Hush stickers
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
+BASE["features"]["chatAutoBackup"] = False  # vl5 audit #3: daily automatic backup on the phone (needs chatBackup); cloud is owner-blocked
 BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup file kept by the user (app side only; off until checked on devices)
 BASE["features"]["vibeQuest"] = False  # R167.11 VibeQuest: missions (tab vibeloop4) and place check-ins (vibeloop8), OFF
 BASE["features"]["vibeSphere"] = False  # R167.2 (vibeloop8): one page over what exists (Orbit, my Hoods, places with activity); counts only
