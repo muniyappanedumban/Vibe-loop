@@ -7,6 +7,7 @@ import type { Branch } from './entBranchMap.ts';
 import { asRupees, dayEnd, dayStart, equal, full, istToday, KIND, once, paise, payAddress, requestOn, ROLE, scopeWords, SECTION, tabs, tone, WORD, type Me, type Scope } from './companyModel';
 import { Empty, Field, FormError, Gate, Loading, Stat, useAction, useLoad } from './ui';
 import { go } from './router';
+import { EntHelp } from './entHelp';
 import { EntRji } from './entRji';
 
 type Items<T> = { items: T[]; next?: string | number | null };
@@ -27,7 +28,7 @@ export function Company({ me, part }: { me: Me; part?: string }) {
     <div className="page__head"><h1>{me.company.name}</h1><span className="muted small">{ROLE[me.role] ?? me.role} · {me.scope ? 'Part of the company' : 'Whole company'}</span></div>
     <nav ref={bar} className="tabs ent-tabs" aria-label="Company">{t.map(k => <a key={k} href={`#/company/${k}`} aria-current={k === p ? 'page' : undefined}>{SECTION[k]}</a>)}</nav>
     {!p ? <Empty title="Nothing to show yet">Ask the company owner which brands or branches you work on.</Empty> : p === 'dashboard' ? <Home /> : p === 'branches' ? <Branches me={me} /> : p === 'map' ? <MapPage me={me} /> : p === 'people' ? <People />
-      : p === 'ads' ? <Ads me={me} /> : p === 'budgets' ? <Budgets me={me} /> : p === 'deals' ? <Deals me={me} /> : p === 'payments' ? <Payments me={me} /> : p === 'invoices' ? <Bills /> : p === 'activity' ? <Activity /> : p === 'rji' ? <EntRji /> : <CompanySettings me={me} />}
+      : p === 'ads' ? <Ads me={me} /> : p === 'budgets' ? <Budgets me={me} /> : p === 'deals' ? <Deals me={me} /> : p === 'payments' ? <Payments me={me} /> : p === 'invoices' ? <Bills /> : p === 'activity' ? <Activity /> : p === 'rji' ? <EntRji /> : p === 'help' ? <EntHelp /> : <CompanySettings me={me} />}
   </section>;
 }
 
