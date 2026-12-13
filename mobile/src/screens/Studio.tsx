@@ -302,7 +302,7 @@ export function NewPost({ navigation, route }: any) {
   const openPreview = () => { const cur = tray.current(); navigation.navigate('PublishPreview', { mode, text, photos: cur.filter(x => x.file.kind === 'image').length, videos: cur.filter(x => x.file.kind === 'video').length }); };
   const publishChecked = () => {
     if (audience !== 'public' || mode === 'story' || ((webAck || simple) && !fromHush)) return publish();      // simple: the line under Everyone says it; a copy of a private Hush file still asks
-    const msg = fromHush ? 'A public copy of your Hush photo/video will appear in Glow and on the LoopVib website. The chat stays private.' : 'Public Drops appear in Glow and on the LoopVib website (LoopVib public pages). Use Circle or Quiet share to keep it in the app.';
+    const msg = fromHush ? 'A public copy of your Hush photo/video will appear in Glow and on the LoopVib website. The chat stays private.' : 'Public posts appear in Glow and on the LoopVib website. Use Circle or Quiet share to keep it in the app.';
     const ok = () => { webAck = true; publish(); };
     confirm({ title: 'Post to Glow + website?', message: msg, ok: 'Post' }).then(yes => { if (yes) ok(); });
   };
