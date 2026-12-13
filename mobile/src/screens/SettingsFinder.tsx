@@ -36,7 +36,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'pdash', t: 'Privacy dashboard', d: 'What we hold about you, devices', route: 'PrivacyDashboard' },
   { id: 'well', t: 'Wellbeing', d: 'Daily limit, break reminders, bedtime', route: 'Wellbeing', words: 'screen time sleep' },
   { id: 'feed', t: 'Stream preferences', d: 'Interests, hidden posts, search history', route: 'FeedPrefs', words: 'not interested topics' },
-  { id: 'algo', t: 'Your algorithm', d: 'Topics to see more or less of', route: 'MyAlgorithm', words: 'recommendations tune topics reels flicks' },
+  { id: 'algo', t: 'Your algorithm', d: 'Topics to see more or less of', route: 'MyAlgorithm', words: 'recommendations tune topics videos flicks' },
   { id: 'ads', t: 'Ad preferences', d: 'Personalised ads, hide & report', route: 'AdPreferences' },
   { id: 'adsmanager', t: 'Ads Manager', d: 'Promote your business, campaigns and leads', route: 'Business', words: 'advertise advertising promote business campaign advertiser ads vigyapan vilambaram' },
   { id: 'outbox', t: 'Outbox', d: 'Offline posts, messages & uploads', route: 'Outbox', words: 'pause upload retry' },
