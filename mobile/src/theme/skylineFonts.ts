@@ -1,8 +1,9 @@
 // R190 Skyline fonts (owner approved the packages, 12 Dec): Manrope for headings, Plus Jakarta Sans for text. Only the two weights the
 // type scale uses are bundled. Loaded at boot only while Skyline is ON; a failure keeps the phone's own font (nothing breaks).
 import { Platform } from 'react-native';
+import { withSkyFont } from './skylineFace';
 
-let loaded = false;
+let loaded = false, bold = false;
 /** True once both families are ready (always false while Skyline is OFF or on web, where CSS names are used instead). */
 export const skyFontsLoaded = () => loaded;
 
@@ -15,7 +16,26 @@ export async function loadSkyFonts(): Promise<boolean> {
     await Font.loadAsync({ Manrope: Manrope_800ExtraBold, PlusJakartaSans: PlusJakartaSans_500Medium });
     loaded = true;
   } catch { loaded = false; }
+  if (loaded && !bold) try {   // the bold face for buttons, names and labels; without it they keep the medium face
+    const { PlusJakartaSans_700Bold } = require('@expo-google-fonts/plus-jakarta-sans/700Bold');
+    await require('expo-font').loadAsync({ 'PlusJakartaSans-Bold': PlusJakartaSans_700Bold }); bold = true;
+  } catch { bold = false; }
   return loaded;
+}
+
+let everywhere = false;
+/** R190 conform (13 Dec): most screens write their text with their own inline styles, so they showed the phone's font. Called once at boot,
+ *  only while Skyline is ON and (on phones) the files are loaded. If React ever stops allowing it, nothing changes and nothing breaks. */
+export function skyFontEverywhere() {
+  if (everywhere || (Platform.OS !== 'web' && !loaded)) return;
+  try {
+    const RN = require('react-native'); const isText = (t: unknown) => t === RN.Text || t === RN.TextInput;
+    const wrap = (m: any, k: string) => { if (m && typeof m[k] === 'function') m[k] = withSkyFont(m[k], isText, RN.StyleSheet.flatten, Platform.OS, () => bold); };
+    const rt = require('react/jsx-runtime'); wrap(rt, 'jsx'); wrap(rt, 'jsxs');
+    try { wrap(require('react/jsx-dev-runtime'), 'jsxDEV'); } catch {}
+    wrap(require('react'), 'createElement');
+    everywhere = true;
+  } catch {}
 }
 
 const HEADINGS = new Set(['h1', 'h2', 'h3', 'title', 'display']);

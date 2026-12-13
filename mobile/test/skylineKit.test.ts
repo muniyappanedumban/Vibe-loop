@@ -53,3 +53,9 @@ test('StatStrip never splits a word and the AI tag is sentence case under Skylin
   const ui = readFileSync('src/components/UI.tsx', 'utf8');
   assert.match(ui, /seg\.statL, items\.length > 3 && \{ fontSize: 12 \}, Platform\.OS === 'web' \? \(\{ overflowWrap: 'normal'/); assert.match(ui, /"AI-generated"/);
 });
+
+test('conform check 13 Dec: chips and small buttons are 44 high, and the glass card blurs what is behind it on the web', () => {
+  const s = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
+  assert.ok(s.includes('height: tall(44, 1.4), borderWidth: 0') && s.includes('sky ? (small ? 44 : 50)'));
+  assert.ok(s.includes('backdropFilter: `blur(${sky.glass.blur}px)`'));
+});
