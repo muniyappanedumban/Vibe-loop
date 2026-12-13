@@ -6,6 +6,7 @@ from . import models as M
 from .route_path import route_path
 
 MAX_BODY = 1_000_000  # 1 MB
+DOC_BODY = 10 * 1024 * 1024 + 65_536  # 10 MB document + form slack
 CHUNK_BODY = 5 * 1024 * 1024 + 64 * 1024  # v4 resumable chunk (5 MB) + slack
 MEDIA_BODY = 50 * 1024 * 1024 + 400_000  # 50 MB video + multipart overhead
 SEC_HEADERS = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"), (b"referrer-policy", b"no-referrer"),
@@ -104,6 +105,7 @@ class SecurityMiddleware:
         path, meth = route_path(scope), scope.get("method")
         if path == "/media" and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
         elif meth == "PUT" and path.startswith("/uploads/") and path.endswith("/chunk"): cap = CHUNK_BODY  # resumable upload chunks
+        elif meth == "POST" and path == "/me/trust/files": cap = DOC_BODY  # one ID document (trust.py checks the exact 10 MB)
         else: cap = MAX_BODY
         cl = headers.get(b"content-length")
         if cl is not None:

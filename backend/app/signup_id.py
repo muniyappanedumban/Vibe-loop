@@ -87,6 +87,7 @@ def my_signup_id(u: M.User = Depends(current_user_any), db: Session = Depends(ge
         from .trust_models import TrustDoc
         d = db.scalar(select(TrustDoc).where(TrustDoc.user_id == u.id, TrustDoc.kind.in_(res["kinds"])).order_by(TrustDoc.at.desc()).limit(1))
         if d: res["checks"] = checks(db, u, d)
+        if d and st == "refused" and d.reason: res["reason"] = d.reason      # the person is told what to correct
     return res
 
 

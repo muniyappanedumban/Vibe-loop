@@ -10,7 +10,7 @@ export async function uploadTrustFile(f: { uri: string; name: string; mime: stri
     if (!token) throw new ApiError(401, 'Sign in first.');
     if (!TRUST_MIME.includes(f.mime)) throw new ApiError(400, 'Use a JPEG or PNG photo, or a PDF.');
     if (f.size && f.size > MAX) throw new ApiError(413, 'At most 10 MB.');
-    const body = new FormData(); if (Platform.OS === 'web') body.append('file', await (await fetch(f.uri)).blob(), f.name); else body.append('file', { uri: f.uri, name: f.name, type: f.mime } as any);
+    const body = new FormData(); if (Platform.OS === 'web') body.append('file', await (await fetch(f.uri)).blob(), f.name); else body.append('file', { name: f.name, type: f.mime, bytes: () => new (require('expo-file-system').File)(f.uri).bytes() } as any);   // the app's fetch refuses a bare { uri }: nothing was ever sent
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 90_000);
     let r: Response; try { r = await fetch(apiUrl + '/me/trust/files', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body, signal: ctl.signal }); } catch { throw new ApiError(0, 'The upload didn’t finish. Check your connection and try again.'); } finally { clearTimeout(t); }
     const d = await r.json().catch(() => ({})); if (!same(who)) throw new ApiError(0, 'You switched accounts. Nothing was added.');
