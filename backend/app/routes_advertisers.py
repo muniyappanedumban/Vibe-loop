@@ -619,7 +619,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         from .interests import for_ads
         mine = for_ads(u)
         if not mine & {str(x).lower() for x in t["interests"]}: return False
-    if c.pricing != "cpm" and _ent_stopped(db, c.advertiser_id): return False      # cpm asks the same in can_spend
+    if c.pricing != "cpm" and aid is not None and _ent_stopped(db, aid): return False      # cpm asks the same in can_spend
     # a fixed price is taken whole at the start: it runs until its end date. No wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
     if (c.pricing == "cpm" and c.spent >= c.budget) or (c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap) or (c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now, c.id) < 1 and not AP.is_house(db, c)):
         return day_is_paid(db, c, now) and not _ent_stopped(db, c.advertiser_id)      # a flat day is bought whole: shown until midnight, also when it was the last of the money
