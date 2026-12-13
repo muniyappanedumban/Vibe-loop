@@ -70,5 +70,5 @@ export function MoreStickers({ list, add }: { list: StyleList; add: (l: Layer) =
   return <>{list.icons.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
     {list.icons.map(i => <Pressable key={i} onPress={() => add({ kind: 'icon', value: i, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add icon ${i}`} style={box}><Icon name={i as IconName} size={32} color="#FFFFFF" duo={false} /></Pressable>)}</ScrollView> : null}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
-      {list.emojis.map(e => <Pressable key={e} onPress={() => add({ kind: 'emoji', value: e, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add ${e}`} style={box}><Text style={{ fontSize: 30, color: C.text }}>{e}</Text></Pressable>)}</ScrollView></>;
+      {list.emojis.map(e => <Pressable key={e} onPress={() => add({ kind: 'emoji', value: e, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add ${e}`} style={box}><Text style={{ fontSize: 30, color: C.ink }}>{e}</Text></Pressable>)}</ScrollView></>;
 }
