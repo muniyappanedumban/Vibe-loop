@@ -21,7 +21,7 @@ test('a company is frozen before it is closed, and a closed one has no actions',
 test('the page calls only the contract routes and sends a reason with every change', () => {
   const src = readFileSync(new URL('../src/pages/Enterprise.tsx', import.meta.url), 'utf8');
   for (const m of src.matchAll(/['`](\/admin\/[a-z/-]+)/g)) assert.ok(m[1].startsWith('/admin/ent/'), m[1]);
-  assert.match(src, /body: \{ \.\.\.body, reason \}/); assert.match(src, /filter\(\(\[k\]\) => !SPEND\.includes\(k\)\)\), reason \}/); assert.match(src, /const SPEND = \['monthlySpend', 'approvalAbove'\]/);   // vl4: a template with spending limits is refused assert.doesNotMatch(src, /VibeLoop/);
+  assert.match(src, /body: \{ \.\.\.body, reason \}/); assert.match(src, /filter\(\(\[k\]\) => !SPEND\.includes\(k\)\)\), reason \}/); assert.match(src, /const SPEND = \['monthlySpend', 'approvalAbove'\]/);   // vl4: a template with spending limits is refused
   assert.match(src, /if \(typed === null \|\| typed === undefined\) \{ say\('Cancelled/);      // vl6: Cancel on the note box must not approve
 });
 
