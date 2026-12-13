@@ -29,7 +29,7 @@ def allowed_env() -> bool:
 
 def _dead() -> set:
     try:
-        src = open(os.path.join(ROOT, "admin/src/deadSwitches.ts")).read()
+        with open(os.path.join(ROOT, "admin/src/deadSwitches.ts")) as f: src = f.read()
         m = re.search(r"DEAD_FEATURES: string\[\] = (\[.*?\]);", src, re.S)
         return set(json.loads(m.group(1))) if m else set()
     except OSError: return set()

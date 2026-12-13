@@ -13,7 +13,7 @@ def test_refuses_outside_dev_and_staging(monkeypatch, capsys):
     monkeypatch.setenv("ENV", "staging"); assert SP.allowed_env()
 
 
-def test_money_cash_and_protected_stay_off():
+def test_money_cash_and_protected_stay_off(client):
     from app.db import SessionLocal
     from app.feature_registry import META
     with SessionLocal() as db: on, kept = SP.plan(db)
