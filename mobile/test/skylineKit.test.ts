@@ -59,3 +59,7 @@ test('conform check 13 Dec: chips and small buttons are 44 high, and the glass c
   assert.ok(s.includes('height: tall(44, 1.4), borderWidth: 0') && s.includes('sky ? (small ? 44 : 50)'));
   assert.ok(s.includes('backdropFilter: `blur(${sky.glass.blur}px)`'));
 });
+test('Btn still works out its control style: no code sits behind a comment on the same line (it crashed every button, 13 Dec)', () => {
+  const s = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); const btn = s.slice(s.indexOf('export function Btn('), s.indexOf('export function Chip('));
+  assert.match(btn, /^[^/\n]*const k = ctl\(\);/m); assert.doesNotMatch(btn, /\/\/[^\n]*const \w+ = \w+\(/);
+});
