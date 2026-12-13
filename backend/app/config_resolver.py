@@ -553,7 +553,11 @@ def own_off(ul) -> set:
         ({f"addons.{s}.{n}" for s, x in a.items() if isinstance(x, dict) for n, v in x.items() if v is False} if isinstance(a, dict) else set())
 
 def user_layer(db: Session, uid: str) -> dict | None:
-    r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
+    def read():
+        r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
+    if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return read()     # unflushed changes: read through this session
+    from .reqcache import remember
+    return remember(("kv", USER_NS, uid), read)
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
@@ -692,6 +696,11 @@ def nav_tabs(cfg: dict) -> dict:
     return out
 
 def followers(db: Session, uid: str) -> int:
+    from .reqcache import remember
+    if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _followers(db, uid)
+    return remember(("followers", uid), lambda: _followers(db, uid))
+
+def _followers(db: Session, uid: str) -> int:
     return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
 
 META_KEY = "cfg:meta"

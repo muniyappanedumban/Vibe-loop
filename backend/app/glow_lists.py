@@ -123,9 +123,9 @@ def look(emoji: str = Query(..., min_length=1, max_length=8), cursor: int = Quer
     _on(db, u, "lookSearch")
     emoji = emoji.strip()
     if not emoji or any(c.isalnum() or c.isspace() for c in emoji): raise HTTPException(400, "Only an emoji")
-    from .routes_search2 import open_to
+    from .routes_search2 import is_open
     from .leaving import away_sql
-    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id),  # noqa: E712
+    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", is_open(M.Post.author_id, u), away_sql(M.Post.author_id, u.id),  # noqa: E712
                              M.Post.text.contains(emoji, autoescape=True), M.Post.at >= M.now_ms() - lim(db, u, "glowLookDays") * 86_400_000)
     if cursor: q = q.where(M.Post.at < cursor)
     rows = list(db.scalars(q.order_by(M.Post.at.desc()).limit(SCAN)))

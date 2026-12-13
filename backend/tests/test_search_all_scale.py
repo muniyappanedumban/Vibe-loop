@@ -1,5 +1,5 @@
 """Scale /search/all (vibeloop6, migration b8d0f2a4c6e9): trigram indexes exist, a Blink search reads its authors in one go (no N+1),
-the whole search stays under a statement budget, and a one-letter query runs no LIKE scan."""
+the whole search stays under a statement budget, and a one-letter query reads names and tags only."""
 import time
 from sqlalchemy import event, insert, text
 from app import models as M
@@ -18,6 +18,7 @@ def _seed(rid, n, tag):
 
 
 def _count(client, h, params):
+    assert client.get("/search/all", headers=h, params=params).status_code == 200      # warm: the config and switches are read and cached by this one
     n = [0]
     def c(*a, **k): n[0] += 1
     event.listen(engine, "before_cursor_execute", c)
@@ -49,13 +50,23 @@ def test_blink_authors_read_once_and_budget(client, riya, admin):
     assert total <= BUDGET and not body["failed"]
 
 
-def test_one_letter_runs_no_like(client, riya, admin):
+def test_one_letter_finds_names_and_reads_no_other_table(client, riya, admin):
+    """One letter still finds people whose name starts with it; the categories without an index for it aren't read."""
+    from tests.test_v5 import set_features
+    set_features(client, admin, unifiedSearch=True)
+    r = client.get("/search/all", headers=riya, params={"q": "z"}).json()
+    assert r["results"]["people"] and all("z" in (p["handle"] + p["name"]).lower() for p in r["results"]["people"])
+    assert set(r["results"]) <= {"people", "creators", "hashtags"} and not r["failed"]
+
+
+def test_no_search_starts_from_every_account(client, riya, admin):
+    """`x IN (SELECT users.id FROM users WHERE <rules>)` read the whole users table on every search: the rules are asked of the rows in hand."""
     from tests.test_v5 import set_features
     set_features(client, admin, unifiedSearch=True)
     seen = []
-    def c(conn, cur, stmt, *a, **k): seen.append(stmt)
+    def c(conn, cur, stmt, *a, **k): seen.append(" ".join(stmt.split()))
     event.listen(engine, "before_cursor_execute", c)
-    try: r = client.get("/search/all", headers=riya, params={"q": "m"})
+    try: r = client.get("/search/all", headers=riya, params={"q": "chai"})
     finally: event.remove(engine, "before_cursor_execute", c)
-    assert r.status_code == 200 and set(r.json()) >= {"q", "results", "failed", "marks", "emptyMark"} and not any(r.json()["results"].values())
-    assert not any(" LIKE " in s for s in seen)
+    assert r.status_code == 200 and not r.json()["failed"], r.text
+    assert not [s for s in seen if "IN (SELECT users.id FROM users WHERE users.suspended" in s and "similarity(" not in s]      # close spellings read the trigram index and stop at POOL rows

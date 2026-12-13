@@ -23,19 +23,25 @@ INDEXES = [      # the same list as SEARCH_ALL_TRGM in models.py
     ("ix_marketplace_briefs_title_trgm", "marketplace_briefs", "lower(title)"), ("ix_marketplace_briefs_body_trgm", "marketplace_briefs", "lower(body)"),
 ]
 
+POSTS_AT = [("ix_posts_flick_at", "(posts.media_kind = 'video' OR posts.kind = 'motion')"), ("ix_posts_audio_at", "(posts.kind = 'audio' OR posts.media_kind = 'audio')")]      # models.IS_FLICK, IS_AUDIO
+
+
+def _build(name: str, rest: str) -> None:
+    bad = op.get_bind().exec_driver_sql("SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = %s AND NOT i.indisvalid", (name,)).first()
+    if bad: op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")
+    op.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} ON {rest}")
+
 
 def upgrade() -> None:
     if op.get_bind().dialect.name != "postgresql": return
     op.execute("DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm; EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'pg_trgm not installed: %', SQLERRM; END $$;")
     with op.get_context().autocommit_block():
+        for name, where in POSTS_AT: _build(name, f"posts (at) WHERE {where}")
         if not op.get_bind().exec_driver_sql("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'").first(): return
-        for name, table, expr in INDEXES:
-            bad = op.get_bind().exec_driver_sql("SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = %s AND NOT i.indisvalid", (name,)).first()
-            if bad: op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")
-            op.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} ON {table} USING gin ({expr} gin_trgm_ops)")
+        for name, table, expr in INDEXES: _build(name, f"{table} USING gin ({expr} gin_trgm_ops)")
 
 
 def downgrade() -> None:
     if op.get_bind().dialect.name != "postgresql": return
     with op.get_context().autocommit_block():
-        for name, _, _ in reversed(INDEXES): op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")
+        for name in [n for n, *_ in INDEXES + POSTS_AT]: op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")

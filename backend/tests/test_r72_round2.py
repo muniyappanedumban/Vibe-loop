@@ -265,3 +265,25 @@ def test_repost_info_says_whether_the_button_shows(client, riya, on):
     try: assert client.get(f"/posts/{pid}/repost-info", headers=zoya).status_code == 404 or info(zoya)["canRepost"] is False   # a block
     finally:
         with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.user_id == "u4", M.Edge.kind == "block").delete(); db.commit()
+
+
+def test_people_are_changed_on_a_published_drop_and_tags_from_is_kept(client, riya, on):
+    """R187 §19: the author changes who is tagged after publishing; the Drop keeps its id, likes and comments; "who can tag me" is obeyed."""
+    pid = _photo(client, riya, "tag me later"); zoya = login(client, U4); on("photoTags"); on("commentRules")
+    client.post(f"/posts/{pid}/comments", headers=zoya, json={"text": "nice"}); client.post(f"/posts/{pid}/react", headers=zoya, json={"emoji": "❤️"})
+    was = client.get(f"/posts/{pid}", headers=riya).json()
+    ask = lambda: client.post(f"/posts/{pid}/tags", headers=riya, json={"userId": "u4", "x": 0.4, "y": 0.4})
+    rule = lambda w: client.put("/me/comment-rules", headers=zoya, json={"tagsFrom": w})
+    try:
+        with SessionLocal() as db: db.query(M.Edge).filter_by(user_id="u4", kind="follow", target="usr_riya").delete(); db.commit()
+        assert rule("nobody").json()["tagsFrom"] == "nobody" and ask().status_code == 400
+        assert client.put("/me/comment-rules", headers=zoya, json={"slowSec": 10}).json()["tagsFrom"] == "nobody"      # an older app doesn't undo it
+        rule("following"); assert ask().status_code == 400
+        with SessionLocal() as db: db.add(M.Edge(user_id="u4", kind="follow", target="usr_riya")); db.commit()
+        assert ask().json()["status"] == "pending"
+        rule("nobody"); assert ask().status_code == 200                       # already asked: moving the spot isn't a new tag
+        assert client.delete(f"/posts/{pid}/tags/u4", headers=riya).status_code == 200      # the author takes a person off again
+        assert client.get(f"/posts/{pid}/tags", headers=riya).json()["items"] == []
+        now = client.get(f"/posts/{pid}", headers=riya).json()
+        assert {k: now[k] for k in now if k != "views"} == {k: was[k] for k in was if k != "views"}
+    finally: client.put("/me/comment-rules", headers=zoya, json={"tagsFrom": "everyone"})
