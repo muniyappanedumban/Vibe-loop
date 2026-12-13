@@ -19,6 +19,7 @@ import { design, partOf } from '../theme/designs';
 import { isDark } from '../theme/appearance';
 import { profileLook, avatarLook } from '../theme/designLook';
 import { coverColours, nameFont, frameRadius, type ProfileTheme } from '../lib/profileTheme';
+import { useSimple } from '../lib/simple';
 import { useSkyline } from '../theme/skylineHooks';
 
 const abs = (u?: string | null) => showUrl(u);
@@ -44,7 +45,8 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
   const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
   const look = profileLook(partOf('profile'), isDark()); const mid = look?.center ? { textAlign: 'center' as const } : null;   // R110: no design = today's header
   const paint = coverColours(user.theme), font = nameFont(user.theme, Platform.OS);   // P2: the owner's own look; none = as before
-  const stats = [{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }];
+  const simple = useSimple(); const word = simple ? (x: string) => x : lexText;   // simple mode: Posts, Followers, Following
+  const stats = [{ label: simple ? 'Posts' : 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }];
   const sky = useSkyline('glow'); const c = sky?.c;      // R190 Skyline choice 1 (cover with left avatar); null while the skyline switch is OFF: today's header
   return (
     <View>
@@ -71,8 +73,8 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
           </Pressable>) : null}
         <View style={{ marginTop: S.md }}>
           {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>{m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} {$t("app.components.ProfileHero.followers", "followers")}</Text></Drop> : null; })()}
-          <Mo motionKey="glow.r72_profile_creator_follower_count_roll">{look?.statTiles ? <View style={{ flexDirection: 'row', gap: 8 }}>{stats.map(x => <View key={x.label} style={st.statTile} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={T.h2} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text><Text style={T.small} numberOfLines={1}>{lexText(x.label)}</Text></View>)}</View>
-            : sky ? <View style={[{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: sky.c.surface, borderRadius: 20, padding: 12 }, sky.mode === 'light' ? sky.shadow.card : { borderWidth: 1, borderColor: sky.c.line }]}>{stats.map(x => <View key={x.label} style={{ alignItems: 'center' }} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={{ fontFamily: sky.font.heading, fontSize: 17, fontWeight: '800', color: sky.c.ink }} numberOfLines={1}>{x.value}</Text><Text style={{ fontSize: 11, color: sky.c.inkSoft }} numberOfLines={1}>{lexText(x.label)}</Text></View>)}</View>
+          <Mo motionKey="glow.r72_profile_creator_follower_count_roll">{look?.statTiles ? <View style={{ flexDirection: 'row', gap: 8 }}>{stats.map(x => <View key={x.label} style={st.statTile} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={T.h2} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text><Text style={T.small} numberOfLines={1}>{word(x.label)}</Text></View>)}</View>
+            : sky ? <View style={[{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: sky.c.surface, borderRadius: 20, padding: 12 }, sky.mode === 'light' ? sky.shadow.card : { borderWidth: 1, borderColor: sky.c.line }]}>{stats.map(x => <View key={x.label} style={{ alignItems: 'center' }} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={{ fontFamily: sky.font.heading, fontSize: 17, fontWeight: '800', color: sky.c.ink }} numberOfLines={1}>{x.value}</Text><Text style={{ fontSize: 11, color: sky.c.inkSoft }} numberOfLines={1}>{word(x.label)}</Text></View>)}</View>
             : <StatStrip motionKey="glow.stats" items={stats} />}</Mo>
           {onStat ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />

@@ -369,3 +369,5 @@ import { RjiCreate } from '../RjiCreate';
 Object.assign(ADDON_SCREENS, { RjiCreate })      // RJI Create (rjiSocial / rjiVideo / rjiEditor, OFF)
 import { VibeSphere, VibeCircle, VibeBridge } from '../VibeHubs';      // R167-02/05/19 (OFF)
 Object.assign(ADDON_SCREENS, { VibeSphere, VibeCircle, VibeBridge });
+import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > Tools
+Object.assign(ADDON_SCREENS, { ProfileTools });

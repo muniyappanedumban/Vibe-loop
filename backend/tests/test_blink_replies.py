@@ -37,3 +37,15 @@ def test_own_blink_and_blocked(client, riya, admin):
     assert client.post(url, headers=a3, json={"kind": "text", "template": "same"}).status_code in (403, 404)
     client.post("/edges/block/u3", headers=riya)   # toggle back
     set_features(client, admin, blinkRichReplies=False)
+
+
+def test_reply_module_new_chat_goes_where_asked_and_an_existing_chat_stays(client, riya):
+    """Simple mode: a Glow story reply starts a Glow chat; a pair that already has a chat keeps it (one chat per pair)."""
+    a = u(client, "u2"); s = _blink(client, riya); url = f"/sparks/{s['id']}/reply"
+    had = {tuple(sorted(m["id"] for m in c["members"])): c for c in client.get("/conv", headers=a).json() if not c["group"]}
+    first = client.post(url, headers=a, json={"text": "hi", "module": "glow"}); assert first.status_code == 200, first.text
+    c1 = first.json()["conv"]
+    if c1["id"] not in {c["id"] for c in had.values()}: assert c1["module"] == "glow"
+    again = client.post(url, headers=a, json={"text": "again"}).json()["conv"]
+    assert again["id"] == c1["id"] and again["module"] == c1["module"]
+    assert client.post(url, headers=a, json={"text": "x", "module": "other"}).status_code == 422

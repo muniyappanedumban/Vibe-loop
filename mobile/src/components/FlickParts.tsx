@@ -18,8 +18,8 @@ import { useFlickRate } from './FlickMore';
 import { nextChipRate, playRate, rateLabel } from '../lib/flickRate';
 const STEP = 5;
 
-export function FlickParts({ player, uri, baseSpeed, trimmed, onTap }: { player: any; uri: string; baseSpeed: number; trimmed: boolean; onTap: () => void }) {
-  const seekOn = useSwitch('flicksSeekTap'), speedOn = useSwitch('flicksSpeedChip'), bufOn = useSwitch('flicksBuffering'), againOn = useSwitch('flicksWatchAgain') && !trimmed;
+export function FlickParts({ player, uri, baseSpeed, trimmed, onTap, plain }: { player: any; uri: string; baseSpeed: number; trimmed: boolean; onTap: () => void; /** simple mode: a double tap likes, so it can't also jump 5 s */ plain?: boolean }) {
+  const seekOn = useSwitch('flicksSeekTap') && !plain, speedOn = useSwitch('flicksSpeedChip'), bufOn = useSwitch('flicksBuffering'), againOn = useSwitch('flicksWatchAgain') && !trimmed;
   const [picked, setPicked] = useState<number | null>(null); const [loading, setLoading] = useState(false); const [ended, setEnded] = useState(false);   // the viewer's pick for this Flick (null = the post's own speed)
   const [seek, setSeek] = useState<{ side: 'back' | 'fwd'; n: number }>({ side: 'fwd', n: 0 });
   const taps = useRef<{ at: number; side: string; h: any }>({ at: 0, side: '', h: null });

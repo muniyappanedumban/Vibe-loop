@@ -130,6 +130,7 @@ class SparkReplyIn(BaseModel):
     # vlq #372 rich replies (features.blinkRichReplies, OFF): the same kinds as a chat message, through the chat send path
     kind: Literal["snap", "text", "file", "voice"] | None = None; durationSec: int | None = Field(default=None, ge=1, le=300)
     template: str | None = Field(default=None, max_length=40)
+    module: Literal["hush", "glow"] = "hush"   # simple mode: where a NEW chat belongs; a chat these two already have stays where it is
 @router.post("/sparks/{sid}/reply")
 def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ratelimit import enforce_write; enforce_write("message", u.id, "", db, u)   # sweep: replies are messages, limited like them (guardian consent unchanged)
@@ -138,7 +139,7 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
     if s.author_id == u.id: raise HTTPException(400, "That's your own Blink")
     text = b.text.strip()
     if not text and not b.attachment and not b.template: raise HTTPException(400, "Write something or add a photo or video")
-    c = open_dm(db, u, db.get(M.User, s.author_id)); check_can_send(db, c, u)
+    c = open_dm(db, u, db.get(M.User, s.author_id), b.module); check_can_send(db, c, u)
     ref = {"type": "spark", "id": s.id, "title": s.text[:80], "hue": s.hue}
     if b.kind in ("file", "voice") or (b.kind == "text" and b.template):
         # Rich reply: photo/video/file/GIF (kind file), voice note, or a caption template as text — via the chat send path,

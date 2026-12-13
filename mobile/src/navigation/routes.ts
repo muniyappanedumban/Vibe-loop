@@ -240,6 +240,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'CreatorGrowth', folder: '246b-creator-growth' },
   { name: 'GuideList', folder: '246c-guides' },
   { name: 'ReachWindows', folder: '246d-reach-windows' },
+  { name: 'ProfileTools', folder: '15t-profile-tools' },
   { name: 'AudienceGrowth', folder: '246e-audience-growth' },
   { name: 'GameDots', folder: '207g-dots-boxes' },
   { name: 'GameSnakes', folder: '207h-snakes-ladders' },
