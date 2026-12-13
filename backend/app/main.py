@@ -1319,6 +1319,7 @@ from . import creator_affiliate as _creator_affiliate; app.include_router(_creat
 from . import rji_outreach as _rji_outreach; app.include_router(_rji_outreach.router)  # RJI Outreach (OFF): drafts for businesses with a page gap, sent only on approval
 from . import rji_leads as _rji_leads; app.include_router(_rji_leads.router)  # RJI lead replies (OFF): a draft first message to a new lead, sent only on the owner's tap
 from . import ato as _ato; app.include_router(_ato.router)  # staff unlock of a paused account (features.atoAdminUnlock, OFF)
+from . import pulse_score as _pulse; app.include_router(_pulse.router)  # Pulse Score + Trust Horizon (41 decisions #36; features.pulseScore, trustHorizon, OFF)
 from . import module_stats as _mst; app.include_router(_mst.router)  # item 34: use of each part of the app
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)
