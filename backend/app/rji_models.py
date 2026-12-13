@@ -77,6 +77,9 @@ def reply_rule(text: str) -> str: return reply_plan(text)["rule"]
 OK_LATIN = {"vibeloop", "rji", "ai", "otp", "upi", "pin", "sms", "ok", "app", "glow", "hush"}
 CANT_READ = "I could not understand that well enough to answer. Please write it in Tamil letters or in English."
 
+SECTION_WORDS = ("सेक्शन", "अनुभाग", "विभाग", "टैब", "टॅब", "मेनू", "मेन्यू", "பிரிவ", "தாவல்", "மெனு", "செக்ஷன்", "విభాగ", "సెక్షన్", "ట్యాబ్", "మెను", "మెనూ",
+                 "ವಿಭಾಗ", "ಸೆಕ್ಷನ್", "ಟ್ಯಾಬ್", "ಮೆನು", "വിഭാഗ", "സെക്ഷൻ", "ടാബ്", "മെനു", "বিভাগ", "সেকশন", "ট্যাব", "মেনু")   # section, tab, menu: stems, so endings match too
+
 def reply_faults(answer: str, plan: dict) -> list[str]:
     """Checks made in code on what the model wrote (second Gemma run, 13 Dec: given the list of sections it picked wrong ones, so a reply may
     name NO section). script: a letter of another writing system. place: quotation marks, an English name inside an Indian-language reply, or
@@ -95,6 +98,7 @@ def reply_faults(answer: str, plan: dict) -> list[str]:
     if re.search(r"[‘’“”\"]|(?<![A-Za-z])'|'(?![A-Za-z])", answer): out.append("place")
     elif want != "latin" and any(w.lower() not in OK_LATIN for w in words): out.append("place")
     elif want == "latin" and re.search(r"\b(section|tab|screen|page|menu)s?\b", answer, re.I): out.append("place")
+    elif want != "latin" and any(w in answer for w in SECTION_WORDS): out.append("place")   # the same words written in an Indian script (Telugu run, 13 Dec)
     if plan["lang"] == "hi-Latn" and sum(w.lower() in HINGLISH for w in words) < 2: out.append("lang")
     return out
 
