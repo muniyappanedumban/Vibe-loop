@@ -18,6 +18,7 @@ def _seed(rid, n, tag):
 
 
 def _count(client, h, params):
+    assert client.get("/search/all", headers=h, params=params).status_code == 200      # warm: the config and switches are read and cached by this one
     n = [0]
     def c(*a, **k): n[0] += 1
     event.listen(engine, "before_cursor_execute", c)
