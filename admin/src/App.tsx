@@ -127,6 +127,7 @@ import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
+import { diff as settingsDiff, plainPath } from './settingsDiff';
 import { wireTableCards } from './tableCards';
 import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, OFF by default)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
@@ -1540,11 +1541,13 @@ function useLayerEditor() {
     undefined, r => { setErr(null); toast(`Saved layer ${layer} · config v${r.version}`); lr.reload(); });
   const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}` + was(lr.data?.layers[layer]), { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { toast(`Deleted layer ${layer} · config v${r.version}`); lr.reload(); });
-  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
+  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, saved: JSON.parse(savedStr) as Record<string, unknown>, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
 }
 type LE = ReturnType<typeof useLayerEditor>;
 
 function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
+  const [review, setReview] = useState(false); const changes = review ? settingsDiff(e.saved, e.draft) : [];
+  useEffect(() => { if (!e.dirty) setReview(false); }, [e.dirty]);
   const [kind, val] = e.layer.includes(':') ? e.layer.split(':') : ['base', ''];
   const zs = Object.keys(e.zones.data!); const ss = e.slabs.data!.map(s => s.key); const ls = e.langs.data!.available.filter(l => l !== 'en');
   const first: Record<string, string> = { base: 'base', country: 'country:IN', zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
@@ -1565,8 +1568,16 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
       <span>{e.dirty ? `Unsaved changes for ${layerName(e.layer)}.` : 'Saving applies at once and is written to Change history.'}</span>
       <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={async () => { if (await sure(`Delete the settings of ${e.layer}? People there get the wider settings at once. The history can put them back.`)) e.remove(); }}>Delete layer</button>}
         <button className="btn sm ghost" disabled={!e.dirty || e.busy} onClick={e.discard}>Discard</button>
-        <button className="btn sm prism" disabled={!e.dirty || e.busy || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={e.save}>Save for {layerName(e.layer)}</button></div>
+        <button className="btn sm prism" disabled={!e.dirty || e.busy || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={() => setReview(true)}>Review and save</button></div>
     </div>
+    {review && e.dirty ? <div className="reviewbox" role="region" aria-label="Review your changes">
+      <b>Review: {changes.length} {changes.length === 1 ? 'change' : 'changes'} for {layerName(e.layer)}</b>
+      <table><thead><tr><th>Setting</th><th>Now</th><th>After saving</th></tr></thead>
+        <tbody>{changes.slice(0, 200).map(c => <tr key={c.path}><td title={c.path}>{plainPath(c.path)}</td><td className="muted">{c.a}</td><td><b>{c.b}</b></td></tr>)}</tbody></table>
+      {changes.length > 200 ? <p className="small muted">And {changes.length - 200} more.</p> : null}
+      <div className="row end mt"><button className="btn sm ghost" disabled={e.busy} onClick={() => setReview(false)}>Back to editing</button>
+        <button className="btn sm prism" disabled={e.busy || !changes.length} onClick={e.save}>Confirm and save</button></div>
+    </div> : null}
   </Card>;
 }
 /** Small tri-state marker: whether this layer sets the value or inherits it. */

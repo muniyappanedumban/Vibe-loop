@@ -628,3 +628,6 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .zmdraft { fill: none; stroke: #1F56D6; stroke-width: 2; stroke-dasharray: 5 4; } .zmcorner { fill: #fff; stroke: #1F56D6; stroke-width: 2; }
 .zmhit { fill: none; stroke: #0E1838; stroke-width: 2; } .zmhittext { font-size: 11px; font-weight: 650; fill: #0E1838; paint-order: stroke; stroke: #fff; stroke-width: 3; }
 .zmzoom { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; } .zmh { margin: 16px 0 6px; font-size: 13px; }
+
+/* Review and save: what will change, before it is saved */
+.reviewbox { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface); } .reviewbox table { margin-top: 8px; } .reviewbox td { padding: 8px 10px; overflow-wrap: anywhere; }
