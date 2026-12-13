@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
 import { SupportProblems } from './SupportProblems';
+import { due, ruleLine, rulesProblem, STEPS, WHEN_WORDS, DO_WORDS, type AgeRule, type Sla } from '../supportDue';
 
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
-  department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number };
+  department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number; sla?: Sla };
 type Msg = { at: number; from: string; by: string | null; text: string; internal?: boolean };
 type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null };
 type Dept = { id: string; name: string };
@@ -30,7 +31,7 @@ export function SupportDesk() {
       <p className="note">Support tickets share one system with Speak Up. A ticket holds only what the person sent — never their chats.</p>
       {msg && <p className="small" role="status">{msg}</p>}
     </Card>
-    {tab === 'queue' && <Queue go={go} />}{tab === 'problems' && <SupportProblems />}{tab === 'setup' && <Setup go={go} />}{tab === 'reports' && <Reports />}
+    {tab === 'queue' && <Queue go={go} />}{tab === 'problems' && <SupportProblems />}{tab === 'setup' && <><Setup go={go} /><AgeRules go={go} /></>}{tab === 'reports' && <Reports />}
   </div>;
 }
 type Go = (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promise<void>;
@@ -44,11 +45,11 @@ function Queue({ go }: { go: Go }) {
     <Card title="Queue" extra={<div className="row">
       <select value={dept} onChange={e => setDept(e.target.value)}><option value="">All departments</option>{depts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
       <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select></div>}>
-      <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Assignee</th></tr></thead><tbody>
+      <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Due</th><th>Assignee</th></tr></thead><tbody>
         {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
           <td>{t.ticket}<div className="muted small">{t.module} · {t.category}</div></td>
           <td>{t.personFirst ? <div><Pill tone="red">Person first</Pill></div> : null}{t.subject}{t.tags?.length ? <div className="muted small">{t.tags.join(' · ')}</div> : null}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
-          <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{WORDS[t.status] ?? t.status}</Pill></td><td>{t.assignee ?? '—'}</td></tr>)}
+          <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{WORDS[t.status] ?? t.status}</Pill></td><td>{(d => d.text ? <Pill tone={d.late ? 'red' : 'gray'}>{d.text}</Pill> : null)(due(t.sla, Date.now()))}</td><td>{t.assignee ?? 'Nobody'}</td></tr>)}
       </tbody></table>}</Gate>
     </Card>
     {open && <TicketView id={open} depts={depts.data ?? []} go={go} reload={q.reload} />}
@@ -56,13 +57,14 @@ function Queue({ go }: { go: Go }) {
 }
 
 function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: Go; reload: () => void }) {
-  const { Card, Gate } = KIT;
+  const { Card, Gate, Pill } = KIT;
   const full = useApi<Ticket>(`/admin/support/tickets/${id}/view`);
   const live = full.data?.live === true, refresh = full.reload;      // EM-06-025 live chat: the person's answers appear by themselves (features.liveSupport, OFF)
   useEffect(() => { if (!live) return; const t = setInterval(() => { if (!document.hidden) refresh(); }, 8000); return () => clearInterval(t); }, [live, refresh]);
   const canned = useApi<{ id: string; title: string; texts?: Record<string, string> }[]>('/admin/speakup/canned');
   const [text, setText] = useState(''); const [internal, setInternal] = useState(false); const [wait, setWait] = useState(false);
-  const [cid, setCid] = useState(''); const [lang, setLang] = useState('en'); const [into, setInto] = useState('');
+  const [cid, setCid] = useState(''); const [lang, setLang] = useState('en'); const [into, setInto] = useState(''); const [who, setWho] = useState('');
+  const assign = (handle: string | null) => go(() => api(`/admin/speakup/${id}/assign`, { method: 'POST', body: { handle } }), handle ? `Assigned to ${handle}` : 'Nobody is assigned now', () => { setWho(''); after(); });
   const after = () => { full.reload(); reload(); };
   const reply = () => go(() => api(`/admin/support/tickets/${id}/reply`, { method: 'POST', body: cid ? { cannedId: cid, lang, internal, waitForUser: wait } : { text, internal, waitForUser: wait } }),
     internal ? 'Note added' : 'Reply sent', () => { setText(''); setCid(''); after(); });
@@ -75,6 +77,13 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
       <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select>
       <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s}>{s}</option>)}</select>
       <select value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+    </div>
+    <div className="row wrap mt">
+      <span className="small">Assigned to <b>{x.assignee ?? 'nobody'}</b></span>
+      <input aria-label="Staff handle" placeholder="@staff handle" value={who} onChange={e => setWho(e.target.value)} />
+      <button className="btn sm" disabled={who.trim().length < 2} onClick={() => assign(who.trim())}>Assign</button>
+      {x.assignee ? <button className="btn sm ghost" onClick={() => assign(null)}>Unassign</button> : null}
+      {(d => d.text ? <Pill tone={d.late ? 'red' : 'gray'}>{d.text}</Pill> : null)(due(x.sla, Date.now()))}
     </div>
     <h6 className="dsec">Conversation{x.live ? ' · live, the person may be reading now' : ''}</h6>
     {x.conversation.length === 0 ? <p className="muted small">No messages yet.</p> : x.conversation.map((m, i) =>
@@ -108,6 +117,36 @@ function Setup({ go }: { go: Go }) {
   </>}</Gate>;
 }
 
+function AgeRules({ go }: { go: Go }) {
+  const { Card, Toggle } = KIT;
+  const q = useApi<AgeRule[]>('/admin/support/age-rules'); const [rs, setRs] = useState<AgeRule[] | null>(null); const [ran, setRan] = useState<string | null>(null);
+  useEffect(() => { if (q.data) setRs(q.data); }, [q.data]);
+  if (q.error) return <Card title="Rules by age"><p className="muted">{q.error}</p></Card>;
+  if (!rs) return null;
+  const upd = (i: number, p: Partial<AgeRule>) => setRs(rs.map((r, j) => j === i ? { ...r, ...p, ...(p.when ? { do: STEPS[p.when][0] } : {}) } : r));
+  const bad = rulesProblem(rs); const dirty = JSON.stringify(rs) !== JSON.stringify(q.data);
+  const add = () => { let n = rs.length + 1; while (rs.some(r => r.id === 'rule' + n)) n++; setRs([...rs, { id: 'rule' + n, when: 'unanswered', afterHours: 24, do: 'raise', on: true }]); };
+  return <Card title="Rules by age">
+    <p className="muted">Applied every 5 minutes to support tickets only. A rule changes a ticket once. Closing tells the person, who can reopen it.</p>
+    {rs.length === 0 ? <p className="muted">No rules yet.</p> : rs.map((r, i) => <div key={i} className="frow">
+      <div className="grow"><b>{ruleLine(r)}</b>
+        <div className="row wrap">
+          <select aria-label="When" value={r.when} onChange={e => upd(i, { when: e.target.value as AgeRule['when'] })}>{(Object.keys(WHEN_WORDS) as AgeRule['when'][]).map(k => <option key={k} value={k}>{WHEN_WORDS[k]}</option>)}</select>
+          <label className="row">after <input aria-label="Hours" type="number" min={1} max={720} value={r.afterHours} style={{ width: 80 }} onChange={e => upd(i, { afterHours: Math.round(Number(e.target.value)) })} /> hours</label>
+          <select aria-label="Then" value={r.do} onChange={e => upd(i, { do: e.target.value as AgeRule['do'] })}>{STEPS[r.when].map(k => <option key={k} value={k}>{DO_WORDS[k]}</option>)}</select>
+          <button className="btn sm ghost" onClick={() => setRs(rs.filter((_, j) => j !== i))}>Remove</button>
+        </div></div>
+      <Toggle label={`Rule ${r.id}`} on={r.on} onClick={() => upd(i, { on: !r.on })} />
+    </div>)}
+    {bad ? <p className="muted" role="alert">{bad}</p> : null}
+    <div className="row wrap mt">
+      <button className="btn sm" disabled={rs.length >= 10} onClick={add}>Add a rule</button>
+      <button className="btn sm prism" disabled={!dirty || !!bad} onClick={() => go(() => api('/admin/support/age-rules', { method: 'PUT', body: rs }), 'Rules saved', q.reload)}>Save rules</button>
+      <button className="btn sm ghost" disabled={dirty} onClick={() => go(async () => { const d = await api<Record<string, number>>('/admin/support/age-rules/run', { method: 'POST' }); setRan(`Applied now: ${d.raised} raised, ${d.escalated} escalated, ${d.closed} closed.`); }, 'Rules applied')}>Apply now</button>
+    </div>
+    {ran ? <p className="muted" role="status">{ran}</p> : null}
+  </Card>;
+}
 function Reports() {
   const { Card, Gate, Kpi } = KIT; const [err, setErr] = useState('');
   const [days, setDays] = useState(30); const r = useApi<Report>(`/admin/support/reports?days=${days}`);

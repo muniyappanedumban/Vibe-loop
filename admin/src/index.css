@@ -633,3 +633,5 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .reviewbox { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface); } .reviewbox table { margin-top: 8px; } .reviewbox td { padding: 8px 10px; overflow-wrap: anywhere; }
 /* owner: no green anywhere; a good total uses the Skyline blue */
 .kpi.good::before { background: #1F56D6; }
+.tourbox { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: min(360px, calc(100vw - 40px)); background: var(--surface, #fff); border: 1px solid var(--line, #E4E2EC); border-radius: 16px; padding: 14px 16px; box-shadow: 0 12px 40px rgba(20, 16, 60, .18); display: grid; gap: 6px; }
+.tourbox p { margin: 0; } .tourbox .row { justify-content: flex-end; gap: 8px; margin-top: 4px; }

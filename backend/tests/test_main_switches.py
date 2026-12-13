@@ -71,10 +71,17 @@ def test_rji_off_refuses_every_route_and_status_says_off(client, admin, riya):
 
 
 def test_ads_in_the_app_switch_writes_the_existing_key(client, admin, riya, monkeypatch):
-    r = put(client, admin, "adsApp", True).json(); assert r["on"] is False and r["heldOff"] is True      # Ads Manager itself is off: said plainly, not shown as on
     from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsManager", False)      # this file calls /business/, so conftest turned it on: start from the real default
+    r = put(client, admin, "adsApp", True).json(); assert r["on"] is False and r["heldOff"] is True      # Ads Manager itself is off: said plainly, not shown as on
     monkeypatch.setitem(BASE["features"], "adsManager", True)
     assert rows(client, admin)["adsApp"]["on"] is True
+    ads = {**riya, "X-Module": "ads"}
+    assert client.get("/business/campaigns", headers=ads).status_code != 403                      # on: the section's calls go through
+    assert put(client, admin, "adsApp", False).json()["on"] is False
+    r = client.get("/business/campaigns", headers=ads); assert r.status_code == 403 and r.json()["feature"] == "adsManagerApp"
+    assert client.get("/business/campaigns", headers=riya).status_code != 403                     # the other Business screens are not touched
+    assert put(client, admin, "adsApp", True).json()["on"] is True
     assert client.get("/app-config", headers=riya).json()["features"]["adsManagerApp"] is True
     assert put(client, admin, "adsApp", False).json()["on"] is False
     assert client.get("/app-config", headers=riya).json()["features"].get("adsManagerApp") is not True

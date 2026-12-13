@@ -1,7 +1,7 @@
 """Main switches (owner 13 Dec): the six whole-product switches in one place. Nothing new is stored: each one reads and writes
 the switch that already exists, so there is one source and no duplicate key.
 
-  adsApp   Ads Manager inside the app   features.adsManagerApp   (base settings)
+  adsApp   Ads Manager inside the app   features.adsManagerApp   (RjiOff below also refuses the section's calls, marked X-Module: ads)
   adsWeb   Ads Manager website          web property adsPortal   (web_properties: refused at the edge while off)
   landing  Public website               web property landing
   hush     Hush (private chat, calls)   modules.chat             (middleware answers 503 while off)
@@ -20,7 +20,7 @@ from .security import audit
 router = APIRouter(tags=["main-switches"])
 STAFF = perm("config")
 SWITCHES: dict[str, tuple[str, str, str, str]] = {      # key: (label, store, name, what OFF does)
-    "adsApp": ("Ads Manager inside the app", "features", "adsManagerApp", "The Ads Manager section is hidden in the app."),
+    "adsApp": ("Ads Manager inside the app", "features", "adsManagerApp", "The Ads Manager section is hidden in the app and the server refuses its calls."),
     "adsWeb": ("Ads Manager website", "web", "adsPortal", "The Ads Manager website is not served."),
     "landing": ("Public website", "web", "landing", "The public website is not served."),
     "hush": ("Hush", "modules", "chat", "Private chat and calls are hidden and the server refuses them."),
@@ -78,4 +78,14 @@ class RjiOff:
                 on, _ = await run_in_threadpool(_state, "rji", h.get(b"authorization", b"").decode("latin-1"), None)
                 if not on:
                     await JSONResponse({"detail": "Not found"}, status_code=404)(scope, receive, send); return
+            elif p.startswith("/business/") and scope["method"] != "OPTIONS":
+                # The Ads Manager section of the app marks its calls X-Module: ads (mobile lib/api.ts moduleCall, vibeloop4). While
+                # features.adsManagerApp is off for the caller those calls are refused; the other Business screens send no such mark.
+                h = dict(scope.get("headers") or [])
+                if h.get(b"x-module", b"").decode("latin-1").strip().lower() == "ads":
+                    from starlette.concurrency import run_in_threadpool
+                    from starlette.responses import JSONResponse
+                    on, _ = await run_in_threadpool(_state, "adsManagerApp", h.get(b"authorization", b"").decode("latin-1"), None)
+                    if not on:
+                        await JSONResponse({"detail": "This feature is switched off", "feature": "adsManagerApp"}, status_code=403)(scope, receive, send); return
         await self.app(scope, receive, send)
