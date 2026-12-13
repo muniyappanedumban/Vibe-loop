@@ -11,6 +11,7 @@
       "bundleIdentifier": "app.vibeloop.mobile",
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
+        "UIViewControllerBasedStatusBarAppearance": false,
         "NSFaceIDUsageDescription": "VibeLoop uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you."
       }
     },
