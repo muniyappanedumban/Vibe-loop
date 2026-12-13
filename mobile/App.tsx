@@ -106,6 +106,7 @@ import { adsScreens } from './src/ads/adsScreens';
 import { LearnRouteHome, LearnRouteList, LearnRouteDetail } from './src/learn/LearnRoute';
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { startImportantDigest } from './src/chat/importantDigest';
+import { startMyDayReminders } from './src/lib/myDayReminders';
 import { PostQr } from './src/screens/PostQr';
 import { SendToDevices } from './src/screens/SendToDevices';
 import { QrPairApprove } from './src/screens/QrPairApprove';
@@ -288,6 +289,7 @@ export default function App() {
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
   useEffect(() => () => linkSub.current?.remove(), []);
   useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
+  useEffect(() => startMyDayReminders(), []);   // My Day (features.myDayReminders, OFF)
   useEffect(() => startFocusRing(), []);   // 045 (features.focusRing, OFF)
   useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {

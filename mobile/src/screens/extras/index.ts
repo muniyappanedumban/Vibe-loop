@@ -381,3 +381,6 @@ import { VibeSphere, VibeCircle, VibeBridge } from '../VibeHubs';      // R167-0
 Object.assign(ADDON_SCREENS, { VibeSphere, VibeCircle, VibeBridge });
 import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > Tools
 Object.assign(ADDON_SCREENS, { ProfileTools });
+import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
+import { MyDayFood, MyDayPlanner } from '../MyDayFood';
+Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });

@@ -35,6 +35,13 @@ export function mojiToText(pack: MojiPack, id: number, category: string | undefi
 // A pictograph (with an optional variation selector), then tag v/b, 1-4 tag digits, the cancel tag.
 const FIND = /(\p{Extended_Pictographic}️?)([\u{E0062}\u{E0069}\u{E0076}])([\u{E0030}-\u{E0039}]{1,4})\u{E007F}/gu;
 
+/** The phone's own text box draws the tag letters as "?" boxes (iOS 26). There they are written with pairs of variation selectors (U+FE00 to U+FE03), which
+ *  are drawn as nothing and belong to the emoji before them. Same length as the tags, so a cursor place means the same in both; only the box ever holds them. */
+const VS = 0xfe00, SIGNS = [0x62, 0x69, 0x76, ...Array.from({ length: 10 }, (_, i) => 0x30 + i), 0x7f];
+const IN_BOX = /(\p{Extended_Pictographic}\uFE0F?)((?:[\uFE00-\uFE03]{2}){3,6})/gu;
+export const toBox = (s: string): string => s.replace(FIND, (all, plain: string) => plain + [...all.slice(plain.length)].map(c => { const n = SIGNS.indexOf(c.codePointAt(0)! - TAG); return cp(VS + (n >> 2), VS + (n & 3)); }).join(''));
+export const fromBox = (s: string): string => s.replace(IN_BOX, (_all, plain: string, vs: string) => { let t = ''; for (let i = 0; i < vs.length; i += 2) { const n = SIGNS[(vs.charCodeAt(i) - VS) * 4 + vs.charCodeAt(i + 1) - VS]; if (n === undefined) return plain; t += cp(TAG + n); } return plain + t; });
+
 /** Splits text into plain runs and drawn emojis. A sequence that names no drawn emoji (0, above 1000) stays as text. */
 export function parseMoji(s: string): MojiPart[] {
   const out: MojiPart[] = []; let at = 0;
