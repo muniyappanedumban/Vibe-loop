@@ -103,6 +103,7 @@ def test_near_me_groups_are_their_own_switch_and_keep_nothing(client, riya, admi
             {"id": "s1", "name": "Selvi Stores", "kind": "convenience", "lat": 9.9669, "lng": 76.2403}, {"id": "p1", "name": "Testpur Fuel", "kind": "fuel", "lat": 9.9675, "lng": 76.2399},
             {"id": "far", "name": "Far Cafe", "kind": "cafe", "lat": 10.20, "lng": 76.24}]}
     assert client.post("/admin/travel/places", headers=admin, json=near).status_code == 200
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelRoadAlerts", "on": False}).status_code == 200      # road alerts are another switch (their own test)
     assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelNearMe", "on": False}).status_code == 200; cache.clear()
     assert client.get("/travel/map", headers=riya).json()["near"] == []
     assert client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:food", headers=riya).status_code == 403
@@ -131,3 +132,17 @@ def test_place_reviews_are_customers_own_one_each_and_their_own_switch(client, r
     assert [x["id"] for x in rows] == [r.json()["id"]]
     assert client.patch(f"/admin/reviews/{r.json()['id']}", headers=admin, json={"status": "hidden"}).status_code == 200      # staff hide it; it leaves the count too
     assert client.get(url, headers=riya).json()["count"] == 0
+
+
+def test_road_alerts_are_their_own_switch_and_only_points_from_the_files(client, riya, admin, on):
+    road = {"area": "Testpur", "places": KOCHI["places"] + [{"id": "c1", "name": "Speed camera, MG Road", "kind": "speed_camera", "lat": 9.9671, "lng": 76.2401},
+            {"id": "t1", "name": "Testpur toll gate", "kind": "toll", "lat": 9.9690, "lng": 76.2410}, {"id": "a1", "name": "Elephant crossing", "kind": "animal_crossing", "lat": 10.30, "lng": 76.24}]}
+    assert client.post("/admin/travel/places", headers=admin, json=road).status_code == 200
+    for k in ("travelNearMe", "travelRoadAlerts"): assert client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": False}).status_code == 200
+    cache.clear(); assert client.get("/travel/map", headers=riya).json()["near"] == []
+    assert client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:road", headers=riya).status_code == 403
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelRoadAlerts", "on": True}).status_code == 200; cache.clear()
+    assert client.get("/travel/map", headers=riya).json()["near"] == [{"key": "road", "name": "Road alerts"}]            # without Near me too
+    got = client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:road", headers=riya).json()["places"]
+    assert {p["kind"] for p in got} == {"speed_camera", "toll"} and all(p["km"] <= T.NEAR_KM for p in got)              # the far crossing is not listed
+    assert not {"speed_limit", "oneway"} & set(T.ROAD)
