@@ -113,7 +113,7 @@ export function saveBlob(b: Blob, filename: string) {
 }
 
 // ---------- shapes (as returned by backend/app/routes_advertisers.py, routes_ad_billing.py, routes_ad_creatives.py) ----------
-export interface Advertiser { id: string; advertiserType?: 'normal' | 'professional'; businessName: string; legalName: string; email: string; phone: string; category: string; website: string; address: string;
+export interface Advertiser { id: string; advertiserType?: 'normal' | 'professional'; needsBrand?: boolean; businessName: string; legalName: string; email: string; phone: string; category: string; website: string; address: string;
   taxId: string; representative: string; status: string; reviewNote: string | null; wallet: number; at: number;
   walletHistory?: { kind: string; amount: number; campaignId: string | null; orderId: string | null; note: string; at: number }[];
   /** what this person's workspace role may do (older servers: not sent) */ can?: string[];
