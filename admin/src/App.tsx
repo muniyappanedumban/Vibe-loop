@@ -1782,7 +1782,7 @@ function LanguagesPage() {
         </tbody></table>
         <form className="row mt" onSubmit={ev => { ev.preventDefault(); const k = nk.trim(); if (k) setSd(s => ({ ...s, [k]: s[k] ?? '…' })); setNk(''); }}><input className="mono" placeholder="section.NewKey" value={nk} onChange={ev => setNk(ev.target.value)} /><button className="btn sm ghost" disabled={!nk.trim()}>Add key</button></form>
         {err && <div className="errbox" role="alert">Server rejected the save: {err}</div>}
-        <div className={'savebar' + (sDirty ? ' dirty' : '')}><span>{sDirty ? `Unsaved strings for ${code}.` : 'Saving bumps the config version and is audited.'}</span>
+        <div className={'savebar' + (sDirty ? ' dirty' : '')}><span>{sDirty ? `Unsaved strings for ${code}.` : 'Saving applies at once and is written to Change history.'}</span>
           <div className="row"><button className="btn sm ghost" disabled={!sDirty || busy} onClick={() => setSd(JSON.parse(savedStr))}>Discard</button>
             <button className="btn sm prism" disabled={!sDirty || busy} onClick={() => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent('lang:' + code)}`, { method: 'PUT', body: { ...layer, languages: { ...(layer.languages ?? {}), strings: sd } } }).catch(e => { setErr((e as Error).message); throw e; }),
               undefined, r => { setErr(null); toast(`Saved lang:${code} · config v${r.version}`); lr.reload(); })}>Save strings</button></div></div>
@@ -2018,7 +2018,7 @@ function MoneyPage() {
       <EarnSwitches />
       <ProfessionPrices />
       <Card title="Master switch" extra={<div className="row"><LivePill />{d.money ? <Pill tone="mint">Money ON</Pill> : <Pill tone="gray">Money OFF</Pill>}</div>}>
-        <Field label="Money" hint="Off = the app hides all money UI and the API returns 403 for every money endpoint. Each module below also needs its own switch."><Toggle label="Money master switch" on={d.money} onClick={() => set({ money: !d.money })} /></Field>
+        <Field label="Money" hint="Off = the app hides everything about money and the server refuses every money request. Each module below also needs its own switch."><Toggle label="Money master switch" on={d.money} onClick={() => set({ money: !d.money })} /></Field>
         {!payReady && <NotReady>No payment Plug is connected — even with money on, checkout answers “Payments not configured by admin”. Connect <a className="link" href="#/plugs">Razorpay or Cashfree</a>.</NotReady>}
       </Card>
       <Card title="Modules">
@@ -2828,7 +2828,7 @@ const GUIDES: { t: string; icon: string; href: string; link: string; steps: Reac
     <>Every app request resolves one config: built-in defaults → <code>base</code> → <code>country:IN</code> → <code>zone:KEY</code> → <code>slab:key</code> → <code>lang:code</code>.</>,
     <>Later layers win. Objects merge key by key; nav lists merge by item <code>key</code>.</>,
     <>The country is always India. The zone comes from the person’s state.</>,
-    <>Every save bumps the config version; apps refetch when it changes. Check the result in Config preview before shipping.</>] },
+    <>Every save reaches the apps at once. Check the result in Preview as a person before you rely on it.</>] },
   { t: 'Turn a nav item or screen off for one zone', icon: 'navigation', href: '#/navigation?layer=zone:IN-SOUTH', link: 'Open Navigation · India South', steps: [
     <>Go to Navigation (tabs) or Screens (any screen), pick the <b>zone</b> layer and choose the zone.</>,
     <>Flip the switch; the row is marked <i>Set here</i>. Save to that zone.</>,
@@ -2852,7 +2852,7 @@ GUIDES.push(
   { t: 'Turn on money features', icon: 'money', href: '#/money', link: 'Open Money switches', steps: [
     <>Everything money-related is <b>off</b> by default: the app hides it and the API answers 403 “Not enabled”.</>,
     <>In Money switches turn on the <b>Money</b> master switch, then each module you want: Backstage Pass, Stash, Props, Boosts, Platform fee.</>,
-    <>Save — the switches are mirrored into the config base layer (<code>features.*</code>) and the version bumps, so apps refresh. Use a country layer in Features & limits to switch a module off for one country.</>,
+    <>Save. The switches apply to everyone at once and the apps refresh. To switch a module off in one state or city, use Zones or Location rules.</>,
     <>Checkout still answers 409 “Payments not configured by admin” until a payment Plug is connected. Cash Flow counts only payments confirmed by a signed webhook.</>] },
   { t: 'Connect Razorpay test keys', icon: 'plugs', href: '#/plugs', link: 'Open Plugs', steps: [
     <>In the Razorpay Dashboard switch to <b>Test Mode</b> → Account & Settings → API Keys → generate a key (<code>rzp_test_…</code> + secret).</>,
