@@ -3,8 +3,9 @@
    need finance. Everything answers 404 while the `enterprise` switch is off, and this page then says so. Each change asks for a reason. */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, useApi, ApprovalPending } from '../api';
 import { ask, sure } from '../Ask';
+import { Prices } from './EnterprisePrices';
 import { keptName, TYPES, LIMIT_NAMES, featureName, limitsPatch, reasonOk, rupees, stateActions, statusWords, type EntCompany, type EntRequest, type EntTemplate } from '../enterpriseDesk';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -52,7 +53,7 @@ function CompanyCard({ id, say, onChange }: { id: string; say: Say; onChange: ()
     if (!reasonOk(reason)) { say('Not changed: a reason of at least 3 characters is needed.'); return; }
     setBusy(true);
     try { const r = await api<{ approvalRequired?: boolean }>(path, { method, body: { ...body, reason } }); say(r?.approvalRequired ? `${c.name}: the change waits for a second person to approve it.` : `${c.name}: saved.`); setTyped({}); q.reload(); act.reload(); onChange(); }
-    catch (e) { say(`${c.name} was not changed: ${failed(e)}`); } finally { setBusy(false); }
+    catch (e) { if (e instanceof ApprovalPending) { say(`${c.name}: the change waits for a second person to approve it in Approvals.`); setTyped({}); act.reload(); } else say(`${c.name} was not changed: ${failed(e)}`); } finally { setBusy(false); }
   };
   const base = `/admin/ent/companies/${encodeURIComponent(c.id)}`;
   const saveLimits = () => { const p = limitsPatch(c.limits, typed); if (typeof p === 'string') { say(p); return; } if (!p) { say('Nothing was changed.'); return; } void send('changing the limits', base, 'PUT', { limits: p }); };
@@ -145,12 +146,12 @@ function Templates({ say }: { say: Say }) {
 }
 
 export function Enterprise() {
-  const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates' | 'help'>('requests'); const [msg, setMsg] = useState<string | null>(null);
+  const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates' | 'prices' | 'help'>('requests'); const [msg, setMsg] = useState<string | null>(null);
   const probe = useApi<unknown>('/admin/ent/templates');
   if (probe.error) return <Card title="LoopVib for Enterprise"><p className="muted">Enterprise is switched off on the server, or your account may not open it. Turn on the "enterprise" switch in Switch desk to use this page. ({probe.error})</p></Card>;
   return <>
-    <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates'], ['help', 'Help pages']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates'], ['prices', 'Prices'], ['help', 'Help pages']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
     {msg ? <p className="muted" role="status">{msg}</p> : null}
-    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : tab === 'templates' ? <Templates say={setMsg} /> : <HelpPages say={setMsg} />}
+    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : tab === 'templates' ? <Templates say={setMsg} /> : tab === 'prices' ? <Prices say={setMsg} /> : <HelpPages say={setMsg} />}
   </>;
 }
