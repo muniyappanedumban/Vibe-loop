@@ -95,7 +95,7 @@ def test_poll_of_plans(client, riya, admin):
     o = u(client, "u1"); p4 = u(client, "u4"); out = u(client, "u2"); cid = "cv_weekend"
     base = f"/addons/b17/convs/{cid}/plan-polls"
     assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [soon()]}).status_code == 422
-    assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [soon(), soon(), soon(48)]}).status_code == 400
+    assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [(same := soon()), same, soon(48)]}).status_code == 400
     assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [soon(-1), soon()]}).status_code == 400
     assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [soon(i) for i in range(1, 6)]}).status_code == 422
     p = client.post(base, headers=riya, json={"title": "Brunch", "place": "Indiranagar", "slots": [soon(48), soon(24), soon(72)]}); assert p.status_code == 200, p.text
