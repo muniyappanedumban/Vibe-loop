@@ -29,12 +29,12 @@ export function RjiPhone({ navigation }: any) {
     <Header title={$t('app.screens.RjiPhone.title', 'Phone actions')} sub={$t('app.screens.RjiPhone.sub', 'Alarms, calls, messages and apps in plain words. Each one opens for your tap.')} />
     <LoadState loading={!caps && !err} err={err} empty={null} />
     {caps && !caps.on ? <Card><Text style={[T.small, { color: k.ink }]}>{$t('app.screens.RjiPhone.own_off', 'Phone actions are off in your RJI AI settings.')}</Text>
-      <Btn small kind="ghost" title={$t('app.screens.RjiAi.open_settings', 'RJI AI settings')} onPress={() => navigation.navigate('RjiSettings')} /></Card> : null}
+      <View style={{ height: 10 }} /><Btn small kind="ghost" title={$t('app.screens.RjiAi.open_settings', 'RJI AI settings')} onPress={() => navigation.navigate('RjiSettings')} /></Card> : null}
     {caps?.on ? <Card><Field placeholder={$t('app.screens.RjiPhone.try', 'Try: set alarm 6 am tomorrow')} value={text} onChangeText={setText} />
       <Btn small title={busy ? '…' : $t('app.screens.RjiPhone.ask', 'Find the action')} disabled={busy || !text.trim()} onPress={ask} />
       {say ? <Text style={[T.body, { color: k.ink, marginTop: 8 }]}>{say}</Text> : null}
       {it && (it.android || it.ios) ? <Btn small title={$t('app.screens.RjiPhone.open', 'Open it')} onPress={open} /> : null}</Card> : null}
-    {acts.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiPhone.can', 'WHAT IS ON')}</Text>
+    {acts.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{caps?.on ? $t('app.screens.RjiPhone.can', 'WHAT IS ON') : $t('app.screens.RjiPhone.can_turn_on', 'WHAT YOU CAN TURN ON')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{acts.map(a => <Tag key={a} label={ACT_NAMES[a] ?? a} color={k.accent} bg={k.surface} />)}</View>
       {caps?.actions.upiPay ? <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{`UPI: up to ₹${caps.upiMaxRupees}. Your UPI app asks your PIN.`}</Text> : null}</Card> : null}
     {(caps?.limits ?? []).map(l => <Text key={l} style={[T.small, { color: k.soft, marginTop: 4 }]}>{l}</Text>)}

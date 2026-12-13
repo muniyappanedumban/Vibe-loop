@@ -240,7 +240,7 @@ BASE["features"].setdefault("rjiDoIt", False)
 META["rjiDoIt"] = ("rji", "vibeloop10", "high", ["rji", "rjiEverywhere"])
 _START = _re.compile(r"^(please\s+)?(turn|switch|make|set|enable|disable|stop|start|allow|block|show|hide|lock|unlock|pause|resume|silence|use|hold|don'?t|do not)\b", _re.I)
 _OFF = _re.compile(r"\b(turn off|switch off|disable|stop|don'?t|do not|never|no more)\b", _re.I)
-_OPP = {"show": "hide", "hide": "show", "pause": "resume", "lock": "unlock", "allow": "block", "silence": "unsilence", "use": "stop using", "hold": "release"}
+_OPP = {"show": r"hid(e|ing)", "hide": r"show(ing)?", "pause": r"resum(e|ing)", "lock": r"unlock(ing)?", "allow": r"block(ing)?", "silence": r"unsilenc(e|ing)", "hold": r"releas(e|ing)"}      # the word that means the opposite of a setting's own verb
 _SKIP = {"my", "the", "for", "who", "can", "may", "me", "in", "i'm", "im", "when", "with", "a", "an", "to", "of", "on", "off", "is", "sees", "see", "after", "new", "please", "account"}
 _words = lambda s: [w for w in _re.findall(r"[a-z']+", s.lower()) if w not in _SKIP]
 
@@ -275,9 +275,9 @@ def plan_setting(db: Session, u: M.User, text: str) -> dict:
     _, r, lead = best[0]; s = state(db, u, r, rules_of(db), server_version())
     if not s["may"]: return {"kind": "blocked", "id": r["id"], "name": r["name"], "say": f"{r['name']} cannot be changed here: {s['why']}."}
     if r["kind"] == "bool":
-        to = not _OFF.search(low)
-        if lead == "public": to = False
-        elif lead and _re.search(r"\b" + _OPP[lead] + r"\b", low): to = False      # "hide last seen" turns "Show last seen" off
+        to = lead != "public"
+        if lead in _OPP and _re.search(r"\b" + _OPP[lead] + r"\b", low): to = not to      # "hide last seen" turns "Show last seen" off
+        if _OFF.search(low): to = not to      # and a second no turns it back: "don't hide my last seen" is on
     else:
         allowed = [a for a in (s.get("allowed") or []) if isinstance(a, str)]; said = [a for a in allowed if a.lower() in have]
         if len(said) != 1: return {"kind": "value", "id": r["id"], "name": r["name"], "say": f"{r['name']}: which one?", "options": allowed, "open": "VibeControl"}
