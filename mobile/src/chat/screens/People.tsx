@@ -43,7 +43,7 @@ import { CodePage } from './CodePage';
 import { QrScan } from './QrJoin';
 import { useSectionOn } from '../../lib/useSection';
 import { PeopleFinder } from '../PeopleFinder';
-import { useSimple } from '../../lib/simple';
+import { isSimple, useSimple } from '../../lib/simple';
 import { audienceName, loadMoodRules, MoodRules } from './Mood';
 import { HoodBadges, HoodEventsRow } from './HoodEvents';
 import { Mo } from '../../lib/motionKit';
@@ -244,27 +244,27 @@ export function Towns({ navigation }: any) {
   const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role);
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CTop title={tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label={$t("app.chat.screens.People.channels", "Channels")} onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label={$t("app.chat.screens.People.start_a_hood", "Start a Hood")} onPress={() => navigation.navigate('CreateTown')} /></View>} />
+      <CTop title={isSimple() ? $t("app.chat.screens.People.local_groups", "Local groups") : tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label={$t("app.chat.screens.People.channels", "Channels")} onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label={isSimple() ? $t("app.chat.screens.People.start_group", "Start a local group") : $t("app.chat.screens.People.start_a_hood", "Start a Hood")} onPress={() => navigation.navigate('CreateTown')} /></View>} />
       <OfflineNote what="Hoods" />
       <CampusBuzz navigation={navigation} show={show} />
       {pubOn ? <CRow icon="chats" title={$t("app.chat.screens.People.public_group_chats", "Public group chats")} sub={`Group chats anyone can find · a Hood is a ${LABEL_HOOD.split(' ')[1].replace(/[()]/g, '')}`} onPress={() => navigation.navigate('PublicGroups')} /> : null}
-      <Fx on={moJoin} kind="pop" changesOnly trigger={joinN}><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.your_hoods", "Your Hoods ·")} {mine.length}</Text></Fx>
+      <Fx on={moJoin} kind="pop" changesOnly trigger={joinN}><Text style={[ct.tiny, { marginBottom: S.sm }]}>{isSimple() ? $t("app.chat.screens.People.your_groups", "Your groups ·") : $t("app.chat.screens.People.your_hoods", "Your Hoods ·")} {mine.length}</Text></Fx>
       <Fx on={moHoods} kind="rise" changesOnly trigger={mine.length}>{mine.map(t => (
         <CCard key={t.id} onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
           <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name="towns" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
-          <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.open ? 'Open Hood' : 'Secret Hood'} · {t.members} {$t("app.chat.screens.People.members", "members ·")} {t.role}</Text></View>
+          <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{isSimple() ? (t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")) : t.open ? 'Open Hood' : 'Secret Hood'} · {t.members} {$t("app.chat.screens.People.members", "members ·")} {t.role}</Text></View>
           {t.role === 'owner' ? <ChatIcon name="crown" size={18} color="#C98A00" /> : null}
         </CCard>))}</Fx>
       <Text style={[ct.tiny, { marginVertical: S.sm }]}>{$t("app.chat.screens.People.discover", "Discover")}</Text>
-      {!discover.length ? <Text style={ct.small}>{hoodsNetOn ? 'No new Hoods to discover right now.' : 'Discover loads when you’re back online.'}</Text> : null}
+      {!discover.length ? <Text style={ct.small}>{hoodsNetOn ? (isSimple() ? $t("app.chat.screens.People.no_new_groups", "No new groups right now.") : 'No new Hoods to discover right now.') : 'Discover loads when you’re back online.'}</Text> : null}
       {discover.map(t => (
         <CCard key={t.id} style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
             <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name={t.open ? 'towns' : 'lock'} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
-            <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? 'Open Hood' : 'Invite only')} · {t.members} {$t("app.chat.screens.People.members_2", "members")}</Text></View>
+            <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? (isSimple() ? $t("app.chat.screens.People.open_group", "Open group") : 'Open Hood') : 'Invite only')} · {t.members} {$t("app.chat.screens.People.members_2", "members")}</Text></View>
           </View>
           {t.rules && rulesFor === t.id ? <Mo motionKey="glow.r72_squad_moods_hoods_town_card_unfold" now><View style={{ marginTop: 10, padding: S.md, borderRadius: 14, backgroundColor: CC.bg }}>
-            <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.People.hood_rules", "HOOD RULES")}</Text><Text style={{ color: CC.ink, lineHeight: 20 }}>{t.rules}</Text>
+            <Text style={[ct.tiny, { marginBottom: 6 }]}>{isSimple() ? $t("app.chat.screens.People.group_rules", "Group rules") : $t("app.chat.screens.People.hood_rules", "HOOD RULES")}</Text><Text style={{ color: CC.ink, lineHeight: 20 }}>{t.rules}</Text>
             <CBtn small title={t.approval ? 'I accept · request to join' : 'I accept · join'} style={{ marginTop: 10 }} onPress={() => { setRulesFor(null); chat.joinTown(t.id, code[t.id], true).then((r: any) => { show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`); if (!r?.requested) setJoinN(n => n + 1); }).catch(e => paidHood(e, navigation, show)); }} />
           </View></Mo> : null}
           {t.requested ? <Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.People.request_sent_waiting_for_a_moderator", "Request sent · waiting for a moderator")}</Text>
@@ -278,11 +278,11 @@ export function CreateTown({ navigation }: any) {
   const [name, setName] = useState(''); const [about, setAbout] = useState(''); const [open, setOpen] = useState(true); const { toast, show } = useCToast();
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.People.start_a_hood", "Start a Hood")} sub={$t("app.chat.screens.People.your_community_your_rules", "Your community, your rules")} />
-      <CInput label={$t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} placeholder={$t("app.chat.screens.People.coimbatore_creators", "Coimbatore Creators")} />
-      <CInput label={$t("app.chat.screens.People.about", "About")} value={about} onChangeText={setAbout} placeholder={$t("app.chat.screens.People.what_s_this_town_for", "What's this Hood for?")} multiline />
-      <CCard><CRow icon={open ? 'globe' : 'lock'} title={open ? 'Open Hood' : 'Secret Hood'} sub={open ? 'Anyone can find & join' : 'Join only with an invite code'} right={<CToggle value={open} onChange={setOpen} label={$t("app.chat.screens.People.open_town", "Open town")} />} /></CCard>
-      <CBtn title={$t("app.chat.screens.People.start_hood", "Start Hood")} icon="towns" style={{ marginTop: S.lg }} onPress={() => { if (name.trim().length < 3) return show('Name needs 3+ characters', true); chat.createTown(name.trim(), open, about.trim()).then(t => navigation.replace('TownRoom', { id: t.id })).catch(e => show(e.message, true)); }} />
+      <CHeader title={isSimple() ? $t("app.chat.screens.People.start_group", "Start a local group") : $t("app.chat.screens.People.start_a_hood", "Start a Hood")} sub={$t("app.chat.screens.People.your_community_your_rules", "Your community, your rules")} />
+      <CInput label={isSimple() ? $t("app.chat.screens.People.group_name", "Group name") : $t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} placeholder={$t("app.chat.screens.People.coimbatore_creators", "Coimbatore Creators")} />
+      <CInput label={$t("app.chat.screens.People.about", "About")} value={about} onChangeText={setAbout} placeholder={isSimple() ? $t("app.chat.screens.People.group_for", "What is this group for?") : $t("app.chat.screens.People.what_s_this_town_for", "What's this Hood for?")} multiline />
+      <CCard><CRow icon={open ? 'globe' : 'lock'} title={isSimple() ? (open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")) : open ? 'Open Hood' : 'Secret Hood'} sub={open ? 'Anyone can find & join' : 'Join only with an invite code'} right={<CToggle value={open} onChange={setOpen} label={$t("app.chat.screens.People.open_town", "Open town")} />} /></CCard>
+      <CBtn title={isSimple() ? $t("app.chat.screens.People.start_group", "Start a local group") : $t("app.chat.screens.People.start_hood", "Start Hood")} icon="towns" style={{ marginTop: S.lg }} onPress={() => { if (name.trim().length < 3) return show('Name needs 3+ characters', true); chat.createTown(name.trim(), open, about.trim()).then(t => navigation.replace('TownRoom', { id: t.id })).catch(e => show(e.message, true)); }} />
     </CScreen>{toast}</View>
   );
 }
@@ -346,12 +346,12 @@ const RANK: Record<string, number> = { member: 0, moderator: 1, admin: 2, owner:
 /** Hood Watch: house rules + "approve new members" switch (admins/owner). */
 function HoodRules({ tid, t, show }: { tid: string; t: Town; show: (m: string, err?: boolean) => void }) {
   const [name, setName] = useState(t.name), [about, setAbout] = useState(t.about ?? ''); const [rules, setRules] = useState(t.rules ?? ''); const [approval, setApproval] = useState(!!t.approval);
-  const save = (patch: any) => call('PATCH', `/towns/${tid}/settings`, patch).then(() => { show('Hood settings saved'); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
+  const save = (patch: any) => call('PATCH', `/towns/${tid}/settings`, patch).then(() => { show(isSimple() ? $t("app.chat.screens.People.group_saved", "Group saved") : 'Hood settings saved'); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
   return (<View style={{ marginVertical: S.sm }}>
     <CRow icon="shield" title={$t("app.chat.screens.People.approve_new_members", "Approve new members")} sub={$t("app.chat.screens.People.join_requests_wait_for_a_moderator", "Join requests wait for a moderator")} right={<CToggle value={approval} onChange={v => { setApproval(v); save({ approval: v }); }} label={$t("app.chat.screens.People.approve_new_members", "Approve new members")} />} />
     <CInput label={$t("app.chat.screens.People.house_rules_members_accept_these_to_join", "House rules (members accept these to join)")} value={rules} onChangeText={setRules} multiline maxLength={2000} placeholder={$t("app.chat.screens.People.be_kind_no_spam_stay_on_topic", "Be kind. No spam. Stay on topic.")} />
     <CBtn small kind="ink" title={$t("app.chat.screens.People.save_rules", "Save rules")} onPress={() => save({ rules })} />
-    <View style={{ height: S.md }} /><CInput label={$t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} maxLength={60} /><CInput label={$t("app.chat.screens.People.hood_about", "About")} value={about} onChangeText={setAbout} multiline maxLength={500} />
+    <View style={{ height: S.md }} /><CInput label={isSimple() ? $t("app.chat.screens.People.group_name", "Group name") : $t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} maxLength={60} /><CInput label={$t("app.chat.screens.People.hood_about", "About")} value={about} onChangeText={setAbout} multiline maxLength={500} />
     <CBtn small kind="ink" title={$t("app.chat.screens.People.save_name", "Save name and about")} onPress={() => save({ name, about })} />
   </View>);
 }
