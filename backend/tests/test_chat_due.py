@@ -100,15 +100,33 @@ def test_fading_starts_when_it_is_delivered(client, riya, u1):
     direct(lambda db: setattr(db.get(M.Conv, "cv_u1"), "fade_sec", 600)); m = plan(client, riya); assert row(m["id"]).expires_at is None
     due(m["id"], 3 * HOUR); run(); assert abs(row(m["id"]).expires_at - M.now_ms() - 600_000) < 10_000
 
-def test_a_request_allows_the_admin_number_and_a_vibe_reply_is_free(client, riya, u1):
-    # owner 12 Dec "message anyone": limits.requestMessages (default 3) before the request is accepted; a Vibe reply doesn't count
-    def req(db): c = db.get(M.Conv, "cv_u1"); c.state = {**(c.state or {}), "u1": {"request": True}}; [db.delete(x) for x in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == "cv_u1"))]
-    direct(req)
+def _pending(db):
+    c = db.get(M.Conv, "cv_u1"); c.state = {**(c.state or {}), "u1": {"request": True}}; [db.delete(x) for x in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == "cv_u1"))]
+
+def _limits(monkeypatch, **v):
+    from app import user_app
+    real = user_app.setting
+    monkeypatch.setattr(user_app, "setting", lambda db, path, user=None, mode=None: v[path.split(".")[-1]] if path.split(".")[-1] in v else real(db, path, user, mode))
+
+def test_message_anyone_has_no_count_by_default_and_a_reply_accepts(client, riya, u1):
+    # owner 13 Dec: messages to a non-friend go through (limits.requestMessages 0 = no limit) and wait in their Requests folder until they reply
+    direct(_pending)
+    assert [client.post("/conv/cv_u1/messages", headers=riya, json={"text": f"m{i}"}).status_code for i in range(6)] == [200] * 6
+    with SessionLocal() as db: assert db.get(M.Conv, "cv_u1").state["u1"]["request"] is True
+    assert client.post("/conv/cv_u1/messages", headers=u1, json={"text": "hi back"}).status_code == 200      # replying accepts it
+    with SessionLocal() as db: assert db.get(M.Conv, "cv_u1").state["u1"].get("request") is False
+
+def test_an_admin_number_still_works_and_a_vibe_reply_is_free(client, riya, u1, monkeypatch):
+    direct(_pending); _limits(monkeypatch, requestMessages=2)
     from app.routes_chat import VIBE_REPLY
     direct(lambda db: db.add(M.ChatMsg(id=M.nid("m"), conv_id="cv_u1", sender="usr_riya", kind="text", text=VIBE_REPLY + "“chai”: hi", at=M.now_ms())))
-    m = plan(client, riya); due(m["id"]); assert run()["sent"] == 1
-    assert [client.post("/conv/cv_u1/messages", headers=riya, json={"text": t}).status_code for t in ("two", "three")] == [200, 200]
-    r = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "four"}); assert r.status_code == 409 and "up to 3 messages" in r.json()["detail"]
+    assert [client.post("/conv/cv_u1/messages", headers=riya, json={"text": t}).status_code for t in ("one", "two")] == [200, 200]
+    r = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "three"}); assert r.status_code == 409 and "up to 2 messages" in r.json()["detail"]
+
+def test_the_flood_limit_protects_someone_who_has_not_replied(client, riya, u1, monkeypatch):
+    direct(_pending); _limits(monkeypatch, requestMessagesPerHour=3)
+    assert [client.post("/conv/cv_u1/messages", headers=riya, json={"text": f"f{i}"}).status_code for i in range(3)] == [200] * 3
+    r = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "f4"}); assert r.status_code == 429 and "up to 3 messages an hour" in r.json()["detail"]
 
 def test_two_workers_deliver_once(client, riya, u1, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor

@@ -13,6 +13,7 @@ export function sendHelp(status: number | undefined, detail: string | undefined)
   if (status === 0) return 'No connection. It sends by itself when you’re back online.';
   if (status === 401) return 'You were signed out. Sign in again, then tap Retry.';
   if (status === 413) return d || 'This file is too big. Pick a smaller one.';
+  if (/haven.t replied yet/i.test(d)) return `${d.replace(/[.!]?$/, '.')} Tap Retry later.`;
   if (status === 429) return /unfinished uploads/i.test(d) ? 'Too many unfinished uploads. Discard the ones you don’t need, then tap Retry.' : 'You’re sending too fast. Wait a minute, then tap Retry.';
   if (status === 507) return d || 'Storage is full. Try again later.';
   if (status && status >= 500) return 'Our server had a problem. Tap Retry in a minute.';

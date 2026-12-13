@@ -470,7 +470,7 @@ def one_to_one_ok(db: Session, u: M.User, other: str, linked: bool = False):
 VIBE_REPLY = "Replied to your Vibe "      # the start of a Vibe reply; it does not count against limits.requestMessages
 
 def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = "", attachment: bool = False):
-    if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
+    if my_state(c, u.id).get("request"): set_state(c, u.id, request=False)      # owner 13 Dec: replying accepts the request (it leaves their Requests folder)
     if not c.group and "_link" in (c.state or {}):      # R167.13 VibeLink: until its end, and only what the link allows
         from .vibe_link import link_refuses
         if (why := link_refuses(db, c, u.id, attachment)): raise HTTPException(403, why)
@@ -486,13 +486,15 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = "", attachment:
         from .realtime import feature
         if not feature(db, u, "selfChat"): raise HTTPException(403, "Message yourself is switched off")
     if any((c.state or {}).get(i, {}).get("request") for i in others):
-        # owner 12 Dec "message anyone": admins set how many messages go before the request is accepted (limits.requestMessages,
-        # default 3). A reply to their Vibe doesn't use it up. Requests folder, block, report, friends-only, teen rules and rate limits stay.
+        # owner 13 Dec "message anyone": by default no count before the request is accepted (limits.requestMessages 0 = no limit); the receiver's
+        # requests folder, friends-only switch, block, report, mute and the under-18 rules still apply (checked above), plus a flood limit per hour.
+        # A reply to their Vibe never counts.
         from .user_app import setting as ua_setting
-        lim = max(1, min(20, int(ua_setting(db, "limits.requestMessages", u) or 3)))
-        sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.id != but,
-                                                                             ~M.ChatMsg.text.startswith(VIBE_REPLY)))
-        if sent >= lim: raise HTTPException(409, f"Wait until they accept your message request: up to {lim} message{'' if lim == 1 else 's'} go before that")
+        mine = select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.id != but, ~M.ChatMsg.text.startswith(VIBE_REPLY))
+        lim = max(0, min(20, int(ua_setting(db, "limits.requestMessages", u) or 0)))
+        if lim and db.scalar(mine) >= lim: raise HTTPException(409, f"Wait until they accept your message request: up to {lim} message{'' if lim == 1 else 's'} go before that")
+        hr = max(1, min(200, int(ua_setting(db, "limits.requestMessagesPerHour", u) or 20)))
+        if db.scalar(mine.where(M.ChatMsg.at > M.now_ms() - 3_600_000)) >= hr: raise HTTPException(429, f"They haven’t replied yet: up to {hr} messages an hour until they do")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
     if c.group and any(isinstance(v, dict) and v.get("guestUntil") for v in (c.state or {}).values()):      # R164 Guest Window: ended guests are out before it is sent
