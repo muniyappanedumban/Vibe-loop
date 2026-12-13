@@ -25,5 +25,6 @@ test('rows of a closed side leave every list that asks sectionOn', () => {
 });
 test('the tabs, the pages and the switch all ask the main switches', () => {
   const app = src('App.tsx'); assert.match(app, /name="Main" component=\{GlowSide\}/); assert.match(app, /name="ChatMain" component=\{HushSide\}/);
-  assert.match(src('src/components/Gate.tsx'), /routeSideOpen\(s\.cfg\.modules, key\)/); assert.match(src('src/components/ModuleSwitch.tsx'), /if \(!sideOpen\(useConfig\.getState\(\)\.cfg\.modules, m\)\) return;/);
+  assert.match(src('src/components/Gate.tsx'), /routeSideOpen\(s\.cfg\.modules, key\)/); assert.match(src('src/components/ModuleSwitch.tsx'), /if \(!sideOpen\(useConfig\.getState\(\)\.cfg\.modules, m\)\) \{ flash\([^\n]*return; \}/);
+  assert.match(src('src/lib/backNav.ts'), /sideOpen\(useConfig\.getState\(\)\.cfg\.modules, 'social'\)/);
 });

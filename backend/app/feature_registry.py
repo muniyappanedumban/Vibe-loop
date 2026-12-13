@@ -445,6 +445,11 @@ def parents(key: str) -> list[str]:
     """glow.discovery.mood → [glow.discovery] (registry keys only); the module switch is checked separately."""
     bits = key.split("."); return [".".join(bits[:i]) for i in range(len(bits) - 1, 1, -1)]
 
+# Switches without a glow./hush. name that belong to one side alone: they go off with that side (what depends on them follows). A switch both
+# sides use (liveCamera, push, e2ee ...) is never listed. Calls start over the socket, so the path list in middleware.py can't stop them.
+SIDE_KEYS = {"chat": ("calls", "callLinks", "callPlans", "snaps", "towns", "statuses", "publicGroups", "channels"),
+             "social": ("publicSite.discover", "publicSite.embed", "glowMessages")}
+
 def module_of(key: str) -> str | None: return "social" if key.startswith("glow.") else "chat" if key.startswith("hush.") else None
 
 def version_lt(a: str, b: str) -> bool:
@@ -567,6 +572,10 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         if k in f and k not in PROTECTED and f[k] and _live(r):
             if not _in(r, k, uid): f[k] = False; why[k] = f"rollout:{r.get('pct')}%"
             elif not where_ok(r, (where or {}).get("place")): f[k] = False; why[k] = "rollout:where"
+    for mod, keys in SIDE_KEYS.items():                  # the admin's main switch for a side closes what belongs to that side alone
+        if modules is not None and mod in modules and modules[mod] is not True:
+            for k in keys:
+                if f.get(k) and k not in PROTECTED: f[k] = False; why[k] = f"module:{mod}:off"
     ctx = where or {}
     if ctx.get("emergencyOff"):
         for k in list(f):

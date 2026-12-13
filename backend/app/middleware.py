@@ -47,14 +47,18 @@ def config_area(path: str):
 # The Glow and Hush main switches also cover these (14 Dec): they answered with their side switched off. Only the module switch reads this list;
 # the kill switches keep the two lists above.
 MODULE_MORE = {"chat": ("/status", "/towns", "/calls", "/channels", "/sealed-sender", "/upi-requests", "/biz-orders", "/biz-inbox", "/hush-business", "/transfers",
-                        "/groups", "/chats", "/rooms", "/vibe-rooms", "/smart-filters"),
-               "social": ("/premieres", "/live", "/loops", "/loops-open", "/loop-posts", "/loop-sessions", "/loop-chat", "/loop-battles", "/blinks", "/spotlight", "/glow",
-                          "/trails", "/topics", "/series", "/competitions", "/discovery", "/discover")}
+                        "/groups", "/chats", "/rooms", "/vibe-rooms", "/smart-filters", "/call-plans", "/rtc", "/bots", "/bot", "/friend-code", "/loop-chat"),
+               "social": ("/premieres", "/live", "/loops", "/loops-open", "/loop-battles", "/blinks", "/spotlight", "/glow",
+                          "/trails", "/topics", "/series", "/competitions", "/discovery", "/discover", "/asks", "/fame", "/colorday", "/moments",
+                          "/collab-requests", "/sphere", "/search/trending", "/search/colour", "/search/mood",
+                          "/_site/p", "/_site/embed", "/_site/watch", "/_site/trending", "/_site/categories", "/_site/c", "/_site/communities")}
+# /loop-posts and /loop-sessions have a Hush and a Glow side of their own: feature_registry closes the side that is off.
 _LET_GO = __import__("re").compile(r"/(leave|end|finish|cancel|close|withdraw|mute|consent|stats)$")
 
 def module_more(path: str, method: str) -> str | None:
     """The side (module) of a path on the list above. Deleting one's own things, leaving and ending always stay open."""
     if method in ("DELETE", "OPTIONS") or path == "/status/public" or _LET_GO.search(path): return None
+    if path.startswith("/_site/@"): return "social"      # public profile pages
     return next((m for m, pre in MODULE_MORE.items() if _match(path, pre)), None)
 
 ACCESS_EXEMPT = ("/admin", "/auth", "/app-config", "/status/public", "/health", "/healthz", "/ready", "/docs", "/openapi.json", "/media", "/pages", "/apps/update")   # the last one: where to get the new version, asked by an app that is too old

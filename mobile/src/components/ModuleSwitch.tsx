@@ -1,6 +1,7 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
 import { ROUTE_ALIAS } from '../lib/pushOpen';
 import { sideOpen } from '../lib/sides';
+import { flash } from '../lib/flash';
 import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
@@ -31,7 +32,7 @@ const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'S
 export { ROUTE_ALIAS };   // old notice routes → current screen names
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
-  if (!sideOpen(useConfig.getState().cfg.modules, m)) return;   // a side the admin switched off can't be opened from anywhere
+  if (!sideOpen(useConfig.getState().cfg.modules, m)) { flash($t('app.components.Gate.this_section_is_turned_off_right_now', 'This section is turned off right now'), 'err'); return; }   // a side the admin switched off can't be opened from anywhere
   try { if (useSession.getState().module !== m) require('../lib/telemetry').trackModuleSwitch(m); } catch {}
   // Always act on the ROOT stack: tab screens hand us their tab navigator, whose reset() can't reach Main/ChatMain.
   let nav = nav0; try { while (nav?.getParent?.()) nav = nav.getParent(); } catch {}

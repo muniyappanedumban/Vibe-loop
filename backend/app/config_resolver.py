@@ -815,6 +815,13 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     if not narrow: return nav_tabs(overlay(cfg))
     from .feature_center import narrow as _rules      # R152: who may use what; before the registry, so that what depends on a closed feature closes too
     cfg = _rules(db, cfg, m.get("rules"), user, client, off, m.get("userToggles"))   # AD6: an allow grant may turn a feature ON for one person (lifts)
+    if any(v is not True for v in cfg["modules"].values()):      # a side the admin switched off takes its add-ons along, except the safety ones
+        from .feature_center import QUIET
+        ad = dict(cfg.get("addons") or {})
+        for side, mod in (("hush", "chat"), ("glow", "social")):
+            if cfg["modules"].get(mod) is not True:
+                ad[side] = {k: False if isinstance(v, bool) and f"addons.{side}.{k}" not in QUIET else v for k, v in (ad.get(side) or {}).items()}
+        cfg = {**cfg, "addons": ad}
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     rolls = m.get("rollouts") or {}
     feats, _ = FR.apply(cfg["features"], rolls, m.get("holds") or {}, user.id if user else None,
