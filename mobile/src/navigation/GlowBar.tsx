@@ -6,6 +6,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { GLOW_TABS, glowTabFor } from './glowTabs';
 import { pressTab } from './tabPress';
+import { switchModule } from '../components/ModuleSwitch';
 import { SkylineTabBar } from './SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import type { IconName } from '../components/Icon';
@@ -15,16 +16,18 @@ const SKY_ICON: Record<string, IconName> = { home: 'home', videos: 'play', creat
 export function GlowBar({ state, navigation }: { state: any; navigation: any }) {
   const current = glowTabFor(state?.routes?.[state?.index]?.name);
   const sky = useSkyline('glow');
+  // Messages is a tab of Hush: the Glow navigator doesn't know it, so navigate() did nothing (13 Dec). Change sides the way the Glow/Hush switch does.
+  const open = (t: typeof GLOW_TABS[number]) => (t.space === 'chat' ? switchModule(navigation, 'chat', { screen: t.route }) : pressTab(state, navigation, t.route, () => navigation.navigate(t.route)));
   // R190 full rebuild: while Skyline is ON the five-tab layout draws the same floating bar as the classic one (icons, raised Create).
   if (sky) return <SkylineTabBar sky={sky} items={GLOW_TABS.map(t => ({ key: t.key, name: t.route, label: t.label, icon: SKY_ICON[t.key], focused: t.key === current.key, centre: t.key === 'create',
-    onPress: () => pressTab(state, navigation, t.route, () => navigation.navigate(t.route)) }))} />;
+    onPress: () => open(t) }))} />;
   return (
     <View style={st.bar} accessibilityRole="tablist">
       {GLOW_TABS.map(t => {
         const on = t.key === current.key;
         return (
           <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }}
-            onPress={() => pressTab(state, navigation, t.route, () => navigation.navigate(t.route))} style={st.item}>
+            onPress={() => open(t)} style={st.item}>
             <Text style={[st.label, { color: on ? C.violet : C.inkSoft, fontWeight: on ? '800' : '600' }]}>{t.label}</Text>
           </Pressable>
         );

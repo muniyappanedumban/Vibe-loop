@@ -48,7 +48,7 @@ APP_ROUTES = {
     "Trust", "TwoFactor", "TwoTruthsGame", "TwoTruthsRound", "Vault", "VaultTab", "VibeMeter", "VibeSafe", "VibeSwap", "Vibes", "VideoTimeline",
     "VoteToPin", "WakeUpBuddy", "WanderList", "WanderListEdit", "WanderLists", "WatchParty", "WatchQueue", "Wellbeing", "WishShelf", "Work", "WorkWithMe",
     "WorkoutPair", "BusinessHome", "CreatorPlan", "Trip", "Trips", "Applicants", "MyApplications", "MyMeetings", "OrgEnquiries", "ProProfile", "ProVerify",      # hiring, meetings and companies (screens/Jobs.tsx, screens/pro)
-    "RjiAi", "RjiInbox", "RjiTasks", "RjiShield", "RjiStudio", "RjiSupport", "RjiRules", "RjiIntegrations", "RjiPlans", "RjiSettings",      # R192 RJI AI screens (mobile/src/navigation/routes.ts; registered behind features.rji)
+    "RjiAi", "RjiInbox", "RjiTasks", "RjiShield", "RjiStudio", "RjiSupport", "RjiRules", "RjiIntegrations", "RjiPlans", "RjiSettings", "RjiWrite", "RjiPhone", "RjiVision", "RjiTeam", "RjiLearn", "RjiTools",      # R192 RJI AI screens (mobile/src/navigation/routes.ts; registered behind features.rji)
 }
 
 # Routes the server writes that the app has no screen for at R114. The d6db847e6 port does not touch them (outside its scope);

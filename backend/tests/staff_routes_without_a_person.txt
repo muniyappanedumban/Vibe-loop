@@ -151,6 +151,7 @@
 /admin/legal/policies/{slug}/approve
 /admin/legal/policies/{slug}/publish-request
 /admin/live/{lid}/stop
+/admin/main-switches/{key}
 /admin/marketing/plans/{pid}
 /admin/marketing/plans/{pid}/spend
 /admin/marketing/plans/{pid}/{action}
