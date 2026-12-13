@@ -93,3 +93,24 @@ def test_reminders_ask_again_at_their_time(client, riya, on, monkeypatch):
     with SessionLocal() as db:
         x = db.get(M.User, "usr_riya"); x.suspended = False; c = db.get(M.Conv, "cv_weekend"); c.members = [m for m in c.members if m != "u4"]; db.commit()
     assert tick(at + 3 * MIN) == 0 and gone["id"] and notices("u6") == []                                        # the planner left the group
+
+
+def test_call_stats_keep_daily_totals_only(client, riya, monkeypatch):
+    """callStats (OFF): only someone who was in an answered call adds to the totals, once; nothing names a person or a call."""
+    from app import config
+    from app.config_resolver import BASE
+    from app.ratelimit import limiter
+    now = M.now_ms(); a1 = u(client, "u1"); other = u(client, "u5"); admin = __import__("tests.conftest", fromlist=["login"]).login(client, "admin@vibeloop.app")
+    with SessionLocal() as db: db.add(M.Call(id="call_t1", caller_id="usr_riya", callee_id="u1", media="video", status="ended", started_at=now - 90_000, answered_at=now - 80_000, ended_at=now - 1000)); db.add(M.Call(id="call_t2", caller_id="usr_riya", callee_id="u1", media="video", status="missed", started_at=now)); db.commit()
+    body = {"joinMs": 1500, "framesDecoded": 900, "framesDropped": 100, "rttMs": 80, "media": "video", "platform": "android"}
+    assert BASE["features"]["callStats"] is False and client.post("/calls/call_t1/stats", json=body, headers=riya).status_code == 404
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "callStats", True); limiter.reset() if hasattr(limiter, "reset") else None
+    assert client.post("/calls/call_t1/stats", json=body, headers=other).status_code == 404 and client.post("/calls/call_t2/stats", json=body, headers=riya).status_code == 404      # not in it; never answered
+    assert client.post("/calls/call_t1/stats", json={**body, "joinMs": -1}, headers=riya).status_code == 422
+    assert client.post("/calls/call_t1/stats", json=body, headers=riya).status_code == 200 and client.post("/calls/call_t1/stats", json=body, headers=riya).status_code == 200      # the repeat changes nothing
+    assert client.post("/calls/call_t1/stats", json={**body, "joinMs": 9000, "framesDecoded": 1000, "framesDropped": 0}, headers=a1).status_code == 200
+    assert client.get("/admin/calls/stats", headers=riya).status_code == 403
+    it = client.get("/admin/calls/stats", headers=admin).json()["items"]; assert len(it) == 1
+    assert it[0]["calls"] == 2 and it[0]["avgJoinMs"] == 5250 and it[0]["droppedPct"] == 5.0 and it[0]["join"] == {"under1s": 0, "under2s": 1, "under4s": 0, "under8s": 0, "slower": 1} and it[0]["platform"] == "android"
+    with SessionLocal() as db: raw = str([(r.key, r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "callstats"))])
+    assert "usr_riya" not in raw and "u1" not in raw and "call_t1" not in raw
