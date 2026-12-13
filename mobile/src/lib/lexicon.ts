@@ -235,17 +235,22 @@ export const SKY_NAMES: Record<string, string> = {
   Vibeworks: 'Create', Memeforge: 'Meme Maker', Kiosk: 'Shop', Soundlab: 'Sounds', Cutroom: 'Video Editor', 'Future Drop': 'Send Later',
   // vibeloop6's second sweep (13 Dec): the account area's coined titles
   Footprint: 'Account Activity', Knocks: 'Follow Requests', Guardrail: 'Security', Lingo: 'Language & Region', Voiceup: 'Report', 'Speak Up': 'Report', Echoes: 'Voice Replies', Rename: 'Change @ID',
+  Fans: 'Followers', Fan: 'Follower', Glint: 'Pinned',
 };
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
-const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom', 'Footprint', 'Knocks', 'Guardrail', 'Voiceup', 'Echoes'];
+const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom', 'Footprint', 'Knocks', 'Guardrail', 'Voiceup', 'Echoes', 'Fans', 'Glint', 'Roam', 'Whisper'];
 const SKY_RX = new RegExp(`\\b(${SKY_IN_TEXT.join('|')})\\b`, 'g');
-export const skyName = (s: string) => typeof s !== 'string' ? s : SKY_NAMES[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
+// Every other coined name (the Lexicon has ~170) falls back to the plain title it replaced, so Skyline never shows a made-up word
+// that nobody listed here. Whole labels only: "Nudge" or "Orbit" inside a sentence stays as written.
+const SKY_BACK: Record<string, string> = Object.fromEntries(Object.entries(LEXICON).filter(([plain, coined]) => plain !== coined && !(coined in SKY_NAMES)).map(([plain, coined]) => [coined, plain]));
+export const skyTitle = (coined: string, plain?: string) => SKY_NAMES[coined] ?? SKY_BACK[coined] ?? plain ?? coined;
+export const skyName = (s: string) => typeof s !== 'string' ? s : SKY_NAMES[s] ?? SKY_BACK[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
 function useSkyNames() { const { useSwitch } = require('./config') as typeof import('./config'); return useSwitch('skyline'); }
 
 /** Screen title as shown: new Lexicon name, translated when the language pack has `name.<NewName>`. */
 export function useLexTitle(title: string) {
   const { useT } = require('./config') as typeof import('./config');
-  const tr = useT(); const sky = useSkyNames(); const n = lexName(title); const m = sky ? (SKY_NAMES[n] ?? n) : n;
+  const tr = useT(); const sky = useSkyNames(); const n = lexName(title); const m = sky ? skyTitle(n, title) : n;
   return tr(`name.${m}`, m);
 }
 
@@ -263,7 +268,7 @@ export function useLexLabel(label: string) {
   const tr = useT(); const sky = useSkyNames();
   if (typeof label !== 'string') return label;
   const a = ACTIONS[label]; if (a) return tr(`ui.action.${a}`, label);
-  const n0 = LEXICON[label]; if (n0) { const n = sky ? (SKY_NAMES[n0] ?? n0) : n0; return tr(`name.${n}`, n); }
+  const n0 = LEXICON[label]; if (n0) { const n = sky ? skyTitle(n0, label) : n0; return tr(`name.${n}`, n); }
   return sky ? skyName(lexText(label)) : lexText(label);
 }
 /** Inline component so lists (Segmented options) can translate without breaking the rules of hooks. */
