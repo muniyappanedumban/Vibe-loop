@@ -50,6 +50,8 @@ def add_brand(b: BizBrandIn, u: M.User = Depends(current_user), db: Session = De
     n = db.scalar(select(func.count()).select_from(Brand).where(Brand.advertiser_id == a.id, Brand.status == "active")) or 0
     from .user_app import setting as _st
     mx = int(_st(db, "limits.adsMaxBrands") or MAX_BRANDS)   # R96: admin value
+    from .enterprise import brand_limit
+    mx = brand_limit(db, a.id) or mx      # a company has its own number
     if n >= mx: raise HTTPException(409, f"At most {mx} active brands per business")
     if db.scalar(select(Brand.id).where(Brand.advertiser_id == a.id, func.lower(Brand.name) == b.name.strip().lower(), Brand.status == "active")): raise HTTPException(409, "You already have a brand with that name")
     from .media_publish import goes_live; goes_live(db, b.logoUrl, u.id, "The logo")

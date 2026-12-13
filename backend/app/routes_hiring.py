@@ -58,6 +58,9 @@ def poster_org(db: Session, u: M.User) -> str | None:
     else:
         seat = db.get(M.KV, ("org_seat", u.id)); oid = (seat.value or {}).get("orgId") if seat else None
         role = (_org(db, oid)["members"].get(u.id) or {}).get("role") if oid else None
+    if oid and role == "manager":
+        from .enterprise import limited
+        if limited(db, oid, u.id, role): return None      # only part of the company: never speaks for all of it
     if oid and role in ("owner", "admin", "manager") and _org(db, oid)["verification"].get("status") == "verified": return oid
     return None
 

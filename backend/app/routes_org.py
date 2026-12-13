@@ -92,7 +92,10 @@ def my_org(db: Session, u: M.User, write: bool = False) -> tuple[A.Advertiser, d
         if u.id in _org(db, oid)["members"]:            # vibeloop2: confirm membership BEFORE taking the lock, so a stale seat can't hold it
             if write: lock(db, oid)
             org = _org(db, oid)                         # fresh read under the lock
-            if u.id in org["members"]: return adv, org, org["members"][u.id]["role"]
+            if u.id in org["members"]:
+                from .enterprise import limited
+                if limited(db, adv.id, u.id, role := org["members"][u.id]["role"]): raise HTTPException(403, "You work on part of this company. Open the company panel instead")
+                return adv, org, role
     raise HTTPException(404, "You're not part of an organisation workspace — create a business account first")
 
 LEAVE_FIRST = "Leave your current workspace first: in the app, open Account mode, then Workspaces"
@@ -318,7 +321,10 @@ def patch_member(uid: str, b: MemberPatch, u: M.User = Depends(current_user), db
     m = org["members"].get(uid)
     if not m: raise HTTPException(404, "Not a member")
     if (b.role == "admin" or m["role"] == "admin") and role != "owner": raise HTTPException(403, "Only the owner can change admins")
-    if b.role: new_role_ok(db, b.role); m["role"] = b.role
+    if b.role:
+        new_role_ok(db, b.role)
+        if "admin" in (b.role, m["role"]) and b.role != m["role"]: from .enterprise import drop_scope; drop_scope(db, adv.id, uid)
+        m["role"] = b.role
     if b.department is not None:
         if b.department and b.department not in org["departments"]: raise HTTPException(400, "Unknown department")
         m["department"] = b.department or None
@@ -335,7 +341,7 @@ def remove_member(uid: str, u: M.User = Depends(current_user), db: Session = Dep
     if uid != u.id:
         _need(role)
         if m["role"] == "admin" and role != "owner": raise HTTPException(403, "Only the owner can remove admins")
-    del org["members"][uid]; _save(db, adv.id, org); _seat(db, uid, None)
+    del org["members"][uid]; _save(db, adv.id, org); _seat(db, uid, None); __import__("app.enterprise", fromlist=["x"]).drop_scope(db, adv.id, uid)
     st = _kv(db, "acct_mode", uid)   # drop them out of Organisation mode (account modes #152)
     if st and (st.value or {}).get("mode") == "organisation": st.value = {**st.value, "mode": "general", "context": "personal"}
     if uid != u.id: db.add(M.Notice(user_id=uid, kind="system", title=f"You were removed from {adv.business_name}", body="Your work seat there has ended."))

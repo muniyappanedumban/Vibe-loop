@@ -594,6 +594,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
     if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
+    if c.pricing != "cpm" and __import__("app.enterprise", fromlist=["x"]).stopped(db, c.advertiser_id): return False      # cpm asks the same in can_spend
     if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1 and not AP.is_house(db, c): return False  # no wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
     return True
 
