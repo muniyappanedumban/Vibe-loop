@@ -74,7 +74,7 @@ def _inputs(x: Ctx, c: dict) -> list[tuple]:
             if b.lat is not None and rp["enabled"]: t["radius"] = {"lat": b.lat, "lng": b.lng, "km": min(rp["maxKm"], max(rp["minKm"], (b.radius_m or default) / 1000)), "label": b.name[:80]}
             elif b.city: t["cities"] = [b.city]
             else: raise HTTPException(409, f"{b.name} needs a position or a city first")
-        n = len(ps); cap = pl["dailyCap"]
+        cap = pl["dailyCap"]
         try: i = CampaignIn(name=f"{c['name']} · {p['name']}"[:120], type=pl["type"], objective=pl["objective"], postId=pl["postId"], creative={**(pl["creative"] or {}), "brandId": p["brandId"]}, budget=sh[p["key"]],
                             dailyCap=max(100, min(sh[p["key"]], cap * sh[p["key"]] // c["budget"])) if cap else None, startAt=pl["startAt"], endAt=pl["endAt"], targeting=t, placements=pl["placements"])
         except ValueError: raise HTTPException(400, f"{p['name']}: check the goal, the dates, the budget (at least ₹1 each) and where it shows")

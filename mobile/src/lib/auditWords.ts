@@ -7,6 +7,6 @@ const WORDS: Record<string, string> = {
 };
 export const auditWords = (action: string): string => {
   if (WORDS[action]) return WORDS[action];
-  if (!/^[a-z0-9]+([._][a-z0-9_]+)+$/.test(action)) return action;      // already words
+  if (!/^[a-z0-9][a-z0-9._]*$/.test(action) || !/[._]/.test(action) || action.endsWith('.')) return action;      // already words
   const s = action.split('.').slice(1).join(' ').replace(/_/g, ' ') || action.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1);
 };
