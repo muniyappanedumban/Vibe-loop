@@ -7798,5 +7798,10 @@
   "app.chat.screens.Chats.star_more": "Look in more chats",
   "app.chat.screens.Chats.star_more_busy": "Looking…",
   "app.chat.screens.Chats.poll_word": "Poll",
-  "app.chat.screens.Chats.a_message": "A message"
+  "app.chat.screens.Chats.a_message": "A message",
+  "app.components.LowBattery.auto": "Auto at",
+  "app.components.LowBattery.on": "Always on",
+  "app.components.LowBattery.off": "Off",
+  "app.components.LowBattery.title": "Low-battery mode",
+  "app.components.LowBattery.why": "Stops heavy animations and video autoplay so your battery lasts longer. Nothing else changes."
 }

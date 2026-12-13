@@ -34,6 +34,7 @@ import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, To
 import { QuickTapEditor } from '../components/QuickTaps';
 import { TypingThemePick } from '../components/TypingThemePick';
 import { fontChoices, type FontId } from '../theme/fonts';
+import { LowBatteryCard } from '../components/LowBattery';
 import { fontPref, setFont, a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
@@ -359,6 +360,7 @@ export function SettingsHub({ navigation }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />
+      <LowBatteryCard />
       <MotionCard />
       <SettingsSearchCard />
       <AccessibilityCard />

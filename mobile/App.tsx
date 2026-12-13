@@ -34,6 +34,7 @@ import { startWellbeingNudges } from './src/lib/wellbeingNudge';
 import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { KindNudge } from './src/components/KindNudge';
+import { LowBatteryHost } from './src/components/LowBattery';
 import { BlockedPost } from './src/components/BlockedPost';
 import { useConfig, loadConfig, navItems, limit, feature, t as $t } from './src/lib/config';
 import { pickTab, restoredTab, rememberTab, startRecovery, bootOk, READY_MS } from './src/lib/recovery';
@@ -326,7 +327,7 @@ export default function App() {
       <ConsentGate />
       <LocationConsentHost />
       <WellbeingNudge />
-      <KindNudge />
+      <KindNudge /><LowBatteryHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
       <InAppHost />

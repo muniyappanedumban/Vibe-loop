@@ -18,5 +18,12 @@ export function watchBattery(pct: number) {
   try { B.addBatteryLevelListener?.((e: any) => { level = e?.batteryLevel; set(); }); B.addBatteryStateListener?.((e: any) => { charging = e?.batteryState === B.BatteryState?.CHARGING || e?.batteryState === B.BatteryState?.FULL; set(); }); B.addLowPowerModeListener?.((e: any) => { saver = !!e?.lowPowerMode; set(); }); } catch {}
 }
 /** True only while the admin switch is on and the battery is low. */
-export const lowBatteryNow = (cfg: any): boolean => { const on = cfg?.features?.lowBatteryMode === true; if (on) watchBattery(Number(cfg?.limits?.lowBatteryPct) || 20); return on && low; };
+/** The person's own choice (owner yes, 13 Dec; settings.lowBattery): 'auto' follows the battery as above, 'on' is always on, 'off' never. Only while the admin switch is on. */
+export type LowBatteryPref = 'off' | 'on' | 'auto';
+export const lowBatteryPrefOf = (v: unknown): LowBatteryPref => v === 'off' || v === 'on' ? v : 'auto';
+let pref: LowBatteryPref = 'auto';
+export function setLowBatteryPref(v: unknown) { const p = lowBatteryPrefOf(v); if (p !== pref) { pref = p; subs.forEach(f => f()); } }
+export const lowWith = (on: boolean, p: LowBatteryPref, batteryLow: boolean): boolean => on && (p === 'on' || (p === 'auto' && batteryLow));
+/** True only while the admin switch is on and (the battery is low, or the person keeps the mode on). */
+export const lowBatteryNow = (cfg: any): boolean => { const on = cfg?.features?.lowBatteryMode === true; if (on) watchBattery(Number(cfg?.limits?.lowBatteryPct) || 20); return lowWith(on, pref, low); };
 export const onBatteryChange = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
