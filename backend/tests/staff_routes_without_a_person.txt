@@ -111,6 +111,7 @@
 /admin/custom-roles/{name}
 /admin/dead-letters/{did}/{action}
 /admin/earn/gifts/{gid}
+/admin/ent/prices/{pid}
 /admin/ent/templates/{t}
 /admin/features/history/{key}/rollback
 /admin/features/holds/{key}
