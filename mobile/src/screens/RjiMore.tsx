@@ -146,6 +146,7 @@ export function RjiTools({ navigation }: any) {
         {rs.help ? <Row title={rs.help.title ?? $t('app.screens.RjiTools.helppage', 'Help page')} sub={rs.help.answer} /> : null}
         <Text style={[T.small, { color: k.soft }]}>{rs.note}</Text></View> : null}</Card>
     {f.rjiVideoSearch === true ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.video', 'FIND A VIDEO BY ITS WORDS')}</Text>
+      <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiTools.videohow', 'Searches the caption and tags people wrote. It does not look at the picture or listen to the sound.')}</Text>
       <Field label={$t('app.screens.RjiTools.videoq', 'Words on the video')} value={vq} onChangeText={setVq} />
       <Btn small disabled={busy || vq.trim().length < 2} title={$t('app.screens.RjiTools.search', 'Search videos')} onPress={() => run(call<{ items: Vid[]; note: string }>('GET', `/rji/tools/video-search?q=${encodeURIComponent(vq.trim())}`).then(r => { setVids(r.items); setVnote(r.note); }))} />
       {vids && vids.length === 0 ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiTools.novideo', 'No video matches those words.')}</Text> : null}
