@@ -84,7 +84,9 @@ def test_switching_it_off_stops_these_campaigns(client, admin, riya, on, monkeyp
 
 
 def test_a_day_that_is_paid_is_shown_all_day_even_with_no_money_left(client, admin, riya, on):
-    setup(client, admin); advertiser(client, admin, riya, topup=50000)
+    setup(client, admin); advertiser(client, admin, riya)
     cid = camp(client, admin, riya, "day", 50000)
     assert show(client, "u5@demo.vibeloop.app", cid)[0]["cost"] == 50000
+    from app.routes_advertisers import wallet, wallet_add
+    with SessionLocal() as db: aid = db.get(A.Campaign, cid).advertiser_id; wallet_add(db, aid, "spend", -wallet(db, aid), idem="rest-of-the-money"); db.commit()
     assert show(client, "u6@demo.vibeloop.app", cid)[0] == {"counted": True, "cost": 0, "billing": "day"}

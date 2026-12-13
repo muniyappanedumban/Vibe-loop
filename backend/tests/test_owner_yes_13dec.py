@@ -63,7 +63,7 @@ def test_campaign_mirror(client, admin, monkeypatch):
     assert get().json() == {"item": None}
     with SessionLocal() as db:
         who = db.scalar(select(M.User)); bid = db.scalar(select(Brand.id).where(Brand.status == "active"))
-        if not bid: b = Brand(name="Shop", slug="shop-mirror", status="active"); db.add(b); db.flush(); bid = b.id
+        if not bid: b = Brand(name="Shop", slug="shop-mirror", ownership="external", status="active"); db.add(b); db.flush(); bid = b.id
         p = PR.Promotion(created_by=who.id, created_handle=who.handle); PR._apply(p, PR.PromotionIn(brandId=bid, title="Hello web", klass="commercial", format="card", surfaces=["home", "web"], cta={"label": "See", "url": "https://shop.example/x"}), who)
         p.brand_id = bid; p.status = "live"; db.add(p); db.commit(); pid = p.id
     i = get().json()["item"]; assert i["id"] == pid and i["label"].startswith("Sponsored · ") and i["cta"]["url"] == "https://shop.example/x"
