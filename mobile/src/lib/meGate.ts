@@ -14,3 +14,11 @@ const on = (feats: Flags, n?: string) => !n || n.split('|').some(x => one(feats,
 /** `names`: the routes this navigator has; empty = unknown, so nothing is hidden for that reason. */
 export const rowShown = (r: { route: string; needs?: string }, feats: Flags, screens: Flags, names: string[]) =>
   screens[r.route] !== false && on(feats, r.needs) && on(feats, ROUTE_NEEDS.get(r.route)) && (!names.length || names.includes(r.route));
+
+/** Every route name this screen can reach: its own navigator's and each navigator above it. The Me page is a tab (its parent is the root stack) but a section's own page
+ *  is a root-stack screen; asking only "the parent, else myself" gave the section page a list without most screens, so its rows vanished (vibeloop9 device check, 13 Dec). */
+export function reachableRoutes(navigation: any): string[] {
+  const out = new Set<string>();
+  try { for (let n = navigation, i = 0; n && i < 8; n = n.getParent?.(), i++) for (const r of n.getState?.()?.routeNames ?? []) out.add(r); } catch {}
+  return [...out];
+}
