@@ -16,13 +16,14 @@ from . import models as M
 from .security import current_user
 from .routes_schedule import alt_words, check_media_list, with_alts
 
+from .chosen_posts import ChosenIn      # noqa: E402
 router = APIRouter()
 
 class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); alt: str | None = Field(default=None, max_length=420)      # as for a new post
 class PostPatch(BaseModel):
     text: str | None = Field(default=None, max_length=10000)     # "" takes the caption away; only a post with media may be left without words. Over the caption length only a long thought (glow_profile.long_ok)
     place: str | None = Field(default=None, max_length=120)
-    audience: Literal["public", "circle", "quiet", "members"] | None = None
+    audience: Literal["public", "circle", "quiet", "members", "chosen"] | None = None; chosen: ChosenIn | None = None
     minTier: str | None = Field(default=None, max_length=40)      # R105: with audience "members"
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
     photos: list[dict | None] | None = Field(default=None, max_length=20)
@@ -90,14 +91,21 @@ def _audience(db: Session, u: M.User, b: PostPatch, p: M.Post) -> None:
     if p.audience == "quiet" and b.audience not in (None, "quiet") and p.publish_at is None:
         from .v2common import publishing_open; publishing_open(db)      # others see it for the first time
     if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
+    from .chosen_posts import stays_closed; stays_closed(db, p, b.audience)
+    if b.chosen and b.audience != "chosen": raise HTTPException(400, "People were picked, but the audience is not \"chosen\". Nothing was changed")
+    if b.audience == "chosen":
+        from . import chosen_posts as CP, members_posts as MP
+        if p.collab: raise HTTPException(400, "Remove the collaborator before sharing it with chosen people only")
+        if p.audience == "chosen" and b.chosen is None: return      # stays as it is, with its list
+        v = CP.check(db, u, b.chosen, p.kind == "motion" or p.media_kind == "video"); p.audience = "chosen"; CP.remember(db, p, v); MP.remember(db, p, None); db.flush(); CP.tell(db, p, u); return
     if b.audience in (None, "members") and p.audience == "members" and "minTier" not in b.model_fields_set: pass      # stays as it is, with its tier
     elif b.audience == "members" or (b.audience is None and p.audience == "members"):
         from .members_posts import check_create, remember
         if p.collab: raise HTTPException(400, "Remove the collaborator before making it members-only")
-        meta = check_create(db, u, b.minTier); p.audience = "members"; remember(db, p, meta)
+        meta = check_create(db, u, b.minTier); p.audience = "members"; remember(db, p, meta); __import__("app.chosen_posts", fromlist=["x"]).remember(db, p, None)
     elif b.audience:
         p.audience = b.audience
-        from .members_posts import remember; remember(db, p, None)
+        from .members_posts import remember; remember(db, p, None); __import__("app.chosen_posts", fromlist=["x"]).remember(db, p, None)
 
 
 def _media(db: Session, u: M.User, b: PostPatch, p: M.Post) -> None:

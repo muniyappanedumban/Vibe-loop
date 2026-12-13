@@ -79,7 +79,7 @@ def list_tags(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     for r in _tags(db, p.id):
         uid = r.key.split(":", 1)[1]; st = (r.value or {}).get("status")
         if st == "declined": continue      # a marker only: never shown
-        if st != "approved" and u.id not in (p.author_id, uid): continue
+        if (st != "approved" or p.audience == "chosen") and u.id not in (p.author_id, uid): continue      # chosen people: only the author sees who else is in it
         if uid != u.id and blocked_between(db, u.id, uid): continue
         if blocked_between(db, p.author_id, uid): continue
         out.append(_json(db, r))

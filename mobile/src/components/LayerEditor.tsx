@@ -11,12 +11,12 @@ import { ANIMS, ARTS, COLORS, MAX_TEXT, SIZES, SPOTS, THEMES, problem, themeOf, 
 const ANIM_NAME: Record<string, string> = { fade: 'Fade in', rise: 'Rise', type: 'Typing', pop: 'Pop', wave: 'Wave' };
 const THEME_NAME: Record<ThemeKey, string> = { petals: 'Marigolds', rain: 'Rain', diyas: 'Diyas', confetti: 'Confetti', stars: 'Stars', grain: 'Film grain' };
 const SPOT_NAME = ['top left', 'top', 'top right', 'left', 'middle', 'right', 'bottom left', 'bottom', 'bottom right'];
-export function LayerEditor({ list, onChange, max, teenPublic, onError, color }: { color?: string; list: Layer[]; onChange: (l: Layer[]) => void; max: number; teenPublic: boolean; onError: (m: string) => void }) {
+export function LayerEditor({ list, onChange, max, teenPublic, onError, color, held }: { held?: [string[], React.Dispatch<React.SetStateAction<string[]>>]; color?: string; list: Layer[]; onChange: (l: Layer[]) => void; max: number; teenPublic: boolean; onError: (m: string) => void }) {
   const [text, setText] = useState(''); const [at, setAt] = useState(-1); const l = list[at] as Layer | undefined;
   // Lock (app-only, owner-agreed 8 Dec): a locked layer can't be moved, resized, recoloured or removed while this editor is open. It isn't saved or sent.
   // keyed to the layer's stable id (layerDoc `id`), so a lock never jumps to another layer after a removal or reorder
   const idOf = (x?: Layer) => (x as { id?: string } | undefined)?.id;
-  const [locked, setLocked] = useState<string[]>([]); const lid = idOf(l); const isLocked = !!lid && locked.includes(lid);
+  const own = useState<string[]>([]); const [locked, setLocked] = held ?? own; const lid = idOf(l); const isLocked = !!lid && locked.includes(lid);
   // list order is the draw order (later is on top); each change is one undo step through onChange
   const move = (i: number, j: number) => { if (j < 0 || j >= list.length || i === j) return; const xs = [...list]; const [m] = xs.splice(i, 1); xs.splice(j, 0, m); onChange(xs); setAt(j); };
   const dup = (i: number) => { if (list.length >= max) return onError(`Up to ${max} items`); const { id: _drop, ...copy } = list[i] as Layer & { id?: string }; onChange([...list.slice(0, i + 1), copy as Layer, ...list.slice(i + 1)]); setAt(i + 1); };   // the copy gets a new id from layerDoc

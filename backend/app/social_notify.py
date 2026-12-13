@@ -34,7 +34,7 @@ def activity(db: Session, to_id: str | None, actor: M.User, kind: str, verb: str
 
 def mentions(db: Session, text: str | None, actor: M.User, post: M.Post, where: str, skip: set[str] | None = None) -> int:
     """Notify @handles in text who can see the post. Returns how many were notified."""
-    if not text: return 0
+    if not text or (post.audience == "chosen" and actor.id != post.author_id): return 0      # one chosen person's words never reach another
     from .v2common import find_by_handle
     from .comment_rules import may_mention
     from .routes_feed import can_see

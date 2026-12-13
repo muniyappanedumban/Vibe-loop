@@ -94,7 +94,7 @@ def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
 
 # Daily caps on top of the 15-minute buckets (#137: OTP sends per phone/email/IP per day).
-DAILY = {"otp_send": 20, "contact_match": 5, "contact_match_ip": 2000, "contact_search": 30}      # per IP high: mobile networks put many people behind one
+DAILY = {"otp_send": 20, "contact_match": 5, "chosen_number": 30, "contact_match_ip": 2000, "contact_search": 30}      # per IP high: mobile networks put many people behind one
 NET_DAILY = {"otp_send_sms": 500, "otp_send_email": 2000}      # a day; an SMS costs money
 def net(ip: str) -> str:
     """The address that is counted. IPv6: the /64, because one phone can take any address inside its own."""
@@ -145,6 +145,7 @@ WRITE_LIMITS = {
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "search_page":    (60, 1500, 60),      # R187: "show more" pages of one search kind per minute (a late page reads more rows)
+    "chosen":         (30, 300, 60),       # changing who a Drop is for, and saved groups, per minute
     "private_link":   (30, 300, 60),       # L744: making or opening a private share link, per minute
     "lead_reveal":    (30, 300, 60),       # L1452: revealing a lead's masked phone/email, per minute
     "handoff":        (30, 300, 60),       # owner 12 Dec (e): sending text/files to your own devices, per minute

@@ -107,6 +107,10 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
         for k in hm: d[k] = None
         if "commentCount" in hm: d["comments"] = []      # the inline preview would count them too
         d["metricsHidden"] = sorted(hm)
+    if p.audience == "chosen" and p.author_id != me.id:      # numbers would tell that others were chosen too; commentCount counts only the comments this person sees
+        d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith("m")}; d["reactionsHidden"] = True; d["views"] = d["shares"] = None
+        d["metricsHidden"] = sorted({*d.get("metricsHidden", ()), "views", "shares"})
+        if d["poll"]: d["poll"]["options"] = [{**o, "votes": int(i == d["poll"]["myVote"])} for i, o in enumerate(d["poll"]["options"])]
     # Who wrote it and the comments shown with it. /bootstrap's "creators" is only the first accounts with role "creator", so a post by
     # anyone else (or by a later account) had no name in the app and showed "Unknown".
     ids = {p.author_id, *(c.by for c in pre["comments"].get(p.id, []))}
@@ -149,12 +153,16 @@ def block_exists(col, me: M.User):
     """SQL: a block between `me` and the person in `col`, either way."""
     return select(M.Edge.user_id).where(M.Edge.kind == "block", ((M.Edge.user_id == me.id) & (M.Edge.target == col)) | ((M.Edge.user_id == col) & (M.Edge.target == me.id))).exists()
 
+def _others_on_chosen(c, me: M.User):
+    """SQL: a comment on a post for chosen people, by somebody who is neither me nor its author. Hidden with every reply under it: nobody but the author learns who else was chosen."""
+    return select(M.Post.id).where(M.Post.id == c.post_id, M.Post.audience == "chosen", M.Post.author_id != me.id, M.Post.author_id != c.by, c.by != me.id).exists()
+
 def comments_visible(post_ids: list, me: M.User):
     """SQL condition on M.Comment (owner, 29 Nov 2026): comments by people blocked either way are hidden, with every reply under them,
     so the conversation can't be read through the answers. Your own comments stay yours to see. Nothing is deleted or written:
     unblocking brings everything back. No extra query: it runs inside the SELECT it is added to."""
     from sqlalchemy.orm import aliased
-    root = aliased(M.Comment); h = select(root.id).where(root.post_id.in_(post_ids), block_exists(root.by, me)).cte("hidden_comments", recursive=True)
+    root = aliased(M.Comment); h = select(root.id).where(root.post_id.in_(post_ids), block_exists(root.by, me) | _others_on_chosen(root, me)).cte("hidden_comments", recursive=True)
     kid = aliased(M.Comment); h = h.union(select(kid.id).join(h, kid.reply_to == h.c.id))
     return (M.Comment.by == me.id) | M.Comment.id.not_in(select(h.c.id))
 

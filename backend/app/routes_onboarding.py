@@ -155,13 +155,13 @@ def suggestions(limit: int = Query(12, ge=1, le=30), u: M.User = Depends(current
     ints = [i.lower() for i in ((u.social or {}).get("interests") or [])]
     score: dict[str, float] = {}; why: dict[str, str] = {}
     if ints:  # people who post about what you picked (last 500 matching posts)
-        rows = db.execute(select(M.Post.author_id, M.Post.interest, M.Post.views).where(func.lower(M.Post.interest).in_(ints), M.Post.hidden == False)  # noqa: E712
+        rows = db.execute(select(M.Post.author_id, M.Post.interest, M.Post.views).where(func.lower(M.Post.interest).in_(ints), M.Post.hidden == False, M.Post.audience == "public")  # noqa: E712
                           .order_by(M.Post.at.desc()).limit(500)).all()
         for a, i, v in rows:
             if a in skip: continue
             score[a] = score.get(a, 0) + 10 + min(v or 0, 50_000) / 5_000; why.setdefault(a, f"Posts about {i}")
     # popular creators fill the rest
-    pop = db.execute(select(M.Post.author_id, func.sum(M.Post.views)).where(M.Post.hidden == False).group_by(M.Post.author_id)  # noqa: E712
+    pop = db.execute(select(M.Post.author_id, func.sum(M.Post.views)).where(M.Post.hidden == False, M.Post.audience == "public").group_by(M.Post.author_id)  # noqa: E712
                      .order_by(func.sum(M.Post.views).desc()).limit(60)).all()
     for a, v in pop:
         if a in skip: continue
