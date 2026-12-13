@@ -167,7 +167,7 @@ OWN = {t: cols.split() for t, cols in {
     "trust_consents": "id user_id check_id purpose notice_version granted_at withdrawn_at",
     "orders": "id user_id kind ref_id creator_id amount currency provider provider_ref test_mode status fee note at paid_at",
     "pacts": "id conv_id created_by title due_at at",
-    "payouts": "id creator_id amount status at",
+    "payouts": "id creator_id amount_paise status at",   # amount moved to whole paise (b4d6f8a0c2e4)
     "post_reactions": "user_id post_id key at",
     "post_views": "id post_id viewer_id day watch_ms completed pings source first_at last_at",
     "privacy_requests": "id user_id kind status at",
