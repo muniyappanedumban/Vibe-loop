@@ -1,5 +1,5 @@
 // RJI AI panel (#12 user panel, #15 voice and edit plan): activity, export, memory, history, reminders, read aloud, plan an edit.
-// Each tab hides behind the switch its server route checks (features.rji master; rjiMemory, rjiChat, rjiVoice, rjiEditor). All OFF until the owner turns them on.
+// Each tab hides behind the switch its server route checks (features.rji master; memory and history need only rji so people can always see and delete their rows; rjiVoice, rjiEditor). All OFF until the owner turns them on.
 // Deleting asks first with the app's own dialog (lib/dialog confirm), never the phone's pop-up.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Share } from 'react-native';
@@ -60,7 +60,7 @@ function ActivityTab({ show }: P) {
 }
 
 function MemoryTab({ show }: P) {
-  const on = useFlag('rjiMemory'); const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const on = useFlag('rji'); /* vl10: own rows stay visible and deletable with only rji on */ const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { setErr(null); call<{ items: Item[] }>('GET', '/rji/memory').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   const forget = async (m: Item) => {
@@ -79,7 +79,7 @@ function MemoryTab({ show }: P) {
 }
 
 function HistoryTab({ show }: P) {
-  const on = useFlag('rjiChat'); const [items, setItems] = useState<Conv[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const on = useFlag('rji'); /* vl10: same as memory */ const [items, setItems] = useState<Conv[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { setErr(null); call<{ items: Conv[] }>('GET', '/rji/conversations').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   const del = async (c: Conv) => {

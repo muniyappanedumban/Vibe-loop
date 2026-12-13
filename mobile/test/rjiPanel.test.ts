@@ -19,7 +19,7 @@ test('each tab calls its route', () => {
 test('each tab is gated by its switch', () => {
   assert.match(panel, /x\.cfg\.features as any\)\.rji === true/);
   assert.match(fn('RjiPanel'), /useFlag\('rji'\)[\s\S]*if \(!on\) return/);
-  for (const [f, k] of [['MemoryTab', 'rjiMemory'], ['HistoryTab', 'rjiChat'], ['VoiceTab', 'rjiVoice'], ['PlanTab', 'rjiEditor']])
+  for (const [f, k] of [['MemoryTab', 'rji'], ['HistoryTab', 'rji'], ['VoiceTab', 'rjiVoice'], ['PlanTab', 'rjiEditor']])
     assert.match(fn(f), new RegExp(`useFlag\\('${k}'\\)[\\s\\S]*if \\(!on\\) return <Off />`));
 });
 
