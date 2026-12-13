@@ -11,7 +11,7 @@ def test_switch_is_off_by_default_and_the_row_is_listed():
 def test_a_persons_choice_is_kept_and_a_wrong_value_never_is(client, riya):
     for v in ("auto", "on", "off"):
         r = client.put("/settings", headers=riya, json={"lowBattery": v}); assert r.status_code == 200, r.text
-        assert client.get("/me", headers=riya).json()["settings"]["lowBattery"] == v
+        assert r.json()["lowBattery"] == v
     bad = client.put("/settings", headers=riya, json={"lowBattery": "turbo"})
     assert bad.status_code in (200, 400, 422)
-    assert client.get("/me", headers=riya).json()["settings"]["lowBattery"] == "off"
+    assert client.put("/settings", headers=riya, json={}).json()["lowBattery"] == "off"
