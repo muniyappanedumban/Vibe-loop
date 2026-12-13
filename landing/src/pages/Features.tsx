@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, FeatureCard, Visual, useSeo } from '../components/ui';
 import { FEATURES, featureBySlug } from '../content/features';
 import { ScreenTour } from '../components/ScreenTour';
-import { say, useSiteLook, withText } from '../lib/siteLook';
+import { pathHidden, say, useSiteLook, withText } from '../lib/siteLook';
 
 const GROUPS: { title: string; slugs: string[] }[] = [
   { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'festcraft', 'echo', 'feed-dial'] },
@@ -30,7 +30,7 @@ export function FeaturesIndex() {
         <ScreenTour />
       </section>
       </On>
-      {GROUPS.map(g => (
+      {GROUPS.filter(g => g.slugs.some(s => !look?.hideFeatures?.includes(s))).map(g => (
         <section key={g.title} className="section section--tight" aria-labelledby={`g-${g.title}`}>
           <div className="container">
             <h2 id={`g-${g.title}`} style={{ fontSize: '1.5rem', marginBottom: 'var(--s-5)' }}>{g.title}</h2>
@@ -48,7 +48,7 @@ export function FeatureDetail() {
   const look = useSiteLook(); const built = featureBySlug(slug); const f = built ? withText(look, built) : built;      // B30: staff's tagline/summary
   useSeo(f ? `/features/${f.slug}` : '/404');
   if (!f) return <Navigate to="/404" replace />;
-  const related = f.related.map(featureBySlug).filter(Boolean);
+  const related = f.related.filter(s => !pathHidden(look, `/features/${s}`)).map(featureBySlug).filter(Boolean);
   return (
     <>
       <Crumbs trail={[{ to: '/features', label: 'Features' }, { label: f.name }]} />

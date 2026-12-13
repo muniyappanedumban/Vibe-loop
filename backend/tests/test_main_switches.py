@@ -101,3 +101,20 @@ def test_each_change_is_in_the_audit_log(client, admin):
     put(client, admin, "glow", False); put(client, admin, "glow", True)
     log = client.get("/admin/audit?limit=20", headers=admin).json()
     assert sum(1 for a in log if a.get("action") == "main.switch" and "glow" in (a.get("detail") or "")) == 2
+
+
+def test_the_public_website_is_told_which_products_are_off(client, admin, monkeypatch):
+    """Owner 14 Dec: what is off is not shown. GET /web-properties names the products that are off; the website leaves out their pages, cards and links."""
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsManager", True)
+    assert client.put("/admin/web-properties/landing", headers=admin, json={"url": "https://www.loopvib.example/", "enabled": True, **WHY}).status_code == 200
+    off = lambda: next(p for p in client.get("/web-properties").json() if p["key"] == "landing").get("modulesOff", [])
+    for k in ("adsApp", "rji"): put(client, admin, k, False)
+    assert set(off()) == {"raji", "myDay", "ads", "adsApp", "adsWeb"}              # Glow and Hush are on
+    assert put(client, admin, "rji", True).json()["on"] and "raji" not in off()
+    assert put(client, admin, "adsApp", True).json()["on"]; assert "adsApp" not in off() and "ads" not in off() and "adsWeb" in off()
+    for key, name in (("hush", "hush"), ("glow", "glow")):
+        put(client, admin, key, False); assert name in off()
+        put(client, admin, key, True); assert name not in off()
+    assert client.put("/admin/web-properties/landing", headers=admin, json={"enabled": False, **WHY}).status_code == 200
+    assert all(p["key"] != "landing" for p in client.get("/web-properties").json())

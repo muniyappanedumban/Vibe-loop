@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
-import { APP_SHOTS, LOOKS, SIDES, shotSrc, shotsFor, type LookKey, type SideKey } from '../content/appShots';
+import { pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
+import { LOOKS, SIDES, shotSrc, shotsFor, type LookKey, type SideKey } from '../content/appShots';
 
 /** One phone with a real capture in the chosen look. The picture never goes through the Skyline swap: these are Skyline already. */
 export function AppPhone({ file, look, alt, eager, className = '' }: { file: string; look: LookKey; alt: string; eager?: boolean; className?: string }) {
@@ -19,12 +20,12 @@ export function AppPhone({ file, look, alt, eager, className = '' }: { file: str
 /** Real screens of the app, by side (Glow, Hush, Ads Manager) and by look (Light, Dark, Glass). */
 export function ThemedTour() {
   const [look, setLook] = useState<LookKey>('light'); const [side, setSide] = useState<SideKey>('all');
-  const items = shotsFor(side); const lookName = LOOKS.find(l => l[0] === look)![1];
+  const site = useSiteLook(); const on = (k: SideKey) => shotsFor(k).filter(s => !pathHidden(site, s.to) && !sectionOff(site, s.side === 'ads' ? 'adsApp' : s.side)); const items = on(side); const lookName = LOOKS.find(l => l[0] === look)![1];
   return (
     <div className="container ttour">
       <div className="ttour__bar">
         <div className="seg" role="group" aria-label="Part of the app">
-          {SIDES.map(([k, name]) => <button key={k} type="button" className="seg__btn" aria-pressed={side === k} onClick={() => setSide(k)}>{name}<span className="seg__n">{k === 'all' ? APP_SHOTS.length : shotsFor(k).length}</span></button>)}
+          {SIDES.filter(([k]) => on(k).length).map(([k, name]) => <button key={k} type="button" className="seg__btn" aria-pressed={side === k} onClick={() => setSide(k)}>{name}<span className="seg__n">{on(k).length}</span></button>)}
         </div>
         <div className="seg seg--look" role="group" aria-label="Look of the app">
           {LOOKS.map(([k, name]) => <button key={k} type="button" className="seg__btn" aria-pressed={look === k} onClick={() => setLook(k)}><span className={`seg__dot seg__dot--${k}`} aria-hidden="true" />{name}</button>)}

@@ -163,7 +163,19 @@ export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advert
 // are pages too: hidden like the pages above, and their form posts are refused here (the API's own sign-in and sign-up rules still apply to the app).
 export const SECTIONS = ['contact', 'login', 'signup', 'tour', 'faq', 'otherApps'];
 const SECTION_PAGES = ['contact', 'login', 'signup'];
-let hidden = { at: 0, pages: [], off: [] };
+/** The products behind the admin's main switches, with their pages (same list in src/lib/siteLook.ts). Off: the pages answer 404 and leave the sitemap. */
+export const PRODUCTS = {
+  glow: ['/features/glow', '/features/blinks', '/features/loops', '/features/vibe-studio', '/features/festcraft', '/features/feed-dial', '/creators', '/login/glow'],
+  hush: ['/features/hush', '/features/vault', '/features/moods', '/features/hoods', '/login/hush'],
+  raji: ['/features/raji'],
+  myDay: ['/features/my-day'],
+  ads: ['/advertisers'],
+  adsApp: [],
+  adsWeb: [],
+};
+let hidden = { at: 0, pages: [], off: [], gone: [] };
+/** Is this address inside one of the hidden pages ("features" hides "/features/hush", "features/raji" only itself)? */
+export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').replace(/\\/g, '/').replace(/\/index\.html$/i, ''); return pages.some(h => p === h || p.startsWith(h + '/')); };
 /** Is this part switched off? Asks with hiddenPages (at most once a minute; no answer: the last one stays). */
 export async function sectionOff(cfg, part, now = Date.now()) { await hiddenPages(cfg, now); return hidden.off.includes(part); }
 export async function hiddenPages(cfg, now = Date.now()) {
@@ -175,14 +187,13 @@ export async function hiddenPages(cfg, now = Date.now()) {
     const p = Array.isArray(j) ? j.find(x => x?.key === 'landing') : null;
     if (r.ok) {
       hidden.off = (Array.isArray(p?.off) ? p.off : []).filter(x => typeof x === 'string' && SECTIONS.includes(x));
-      hidden.pages = [...(Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x)), ...hidden.off.filter(x => SECTION_PAGES.includes(x))];
+      hidden.gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter(x => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
+      hidden.pages = [...(Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x)), ...hidden.off.filter(x => SECTION_PAGES.includes(x)), ...hidden.gone.flatMap(k => PRODUCTS[k]).map(x => x.slice(1))];
     }
   } catch { /* the last answer stays */ }
   return hidden.pages;
 }
-export const _resetHidden = () => { hidden = { at: 0, pages: [], off: [] }; };
-/** The page a path belongs to ("/features/hush" → "features"). */
-const pageOf = rel => rel.replace(/^[/\\]+/, '').split(/[/\\]/)[0];
+export const _resetHidden = () => { hidden = { at: 0, pages: [], off: [], gone: [] }; };
 /** sitemap.xml without the hidden pages' entries. */
 const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */
@@ -242,10 +253,14 @@ async function serveStatic(req, res, cfg) {
   const plain = pageAddress(url.pathname);
   if (plain) { res.writeHead(301, { Location: plain + url.search }); return res.end(); }
   const hide = await hiddenPages(cfg);
-  let file = hide.includes(pageOf(rel)) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
+  let file = isHidden(rel, hide) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
   let status = 200;
   if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt') && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
     const body = Buffer.from((rel === '/sitemap.xml' ? sitemapWithout : llmsWithout)(file.body.toString('utf8'), hide));
+    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+  }
+  if (file && hidden.gone.length && file.type.startsWith('text/html')) {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
+    const body = Buffer.from(file.body.toString('utf8').replace('<html', `<html data-off="${hidden.gone.join(' ')}"`));
     file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   }
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }

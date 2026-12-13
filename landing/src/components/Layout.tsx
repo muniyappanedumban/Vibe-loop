@@ -5,9 +5,9 @@ import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
-import { pageHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
-const shows = (look: SiteLook | null) => (to: string) => !pageHidden(look, to.split(/[/#]/)[1] ?? '');
+const shows = (look: SiteLook | null) => (to: string) => !pathHidden(look, to);
 
 const NAV = [
   { to: '/features', label: 'Features' },

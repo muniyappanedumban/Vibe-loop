@@ -10,6 +10,22 @@ export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advert
 export const pageHidden = (look: SiteLook | null, page: string) => !!look?.hidePages.includes(page) || (SECTION_PAGES.includes(page) && sectionOff(look, page));
 /** Admin Switch Desk (features.landing*, released, ON): parts of this website the admin switched off. While the answer hasn't come, all show. */
 export const SECTIONS = ['contact', 'login', 'signup', 'tour', 'faq', 'otherApps'];
+/** The products behind the admin's main switches, with the pages that belong to each. Off: no menu entry, card, picture or page. Same list in server/index.mjs. */
+export const PRODUCTS: Record<string, string[]> = {
+  glow: ['/features/glow', '/features/blinks', '/features/loops', '/features/vibe-studio', '/features/festcraft', '/features/feed-dial', '/creators', '/login/glow'],
+  hush: ['/features/hush', '/features/vault', '/features/moods', '/features/hoods', '/login/hush'],
+  raji: ['/features/raji'],
+  myDay: ['/features/my-day'],
+  ads: ['/advertisers'],
+  adsApp: [],
+  adsWeb: [],
+};
+const under = (path: string, page: string) => path === page || path.startsWith(page + '/');
+/** Is this address hidden: its page by staff, or its product switched off? */
+export const pathHidden = (look: SiteLook | null, to: string): boolean => {
+  const path = to.split(/[?#]/)[0];
+  return pageHidden(look, path.split('/')[1] ?? '') || Object.entries(PRODUCTS).some(([k, pages]) => sectionOff(look, k) && pages.some(p => under(path, p)));
+};
 const SECTION_PAGES = ['contact', 'login', 'signup'];
 export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
 export type LookLink = { text: string; link: string };
@@ -33,8 +49,10 @@ const links = (v: unknown, max: number): LookLink[] => (Array.isArray(v) ? v : [
 export function readLook(answer: unknown, site: string, now: number): SiteLook | null {
   const p = Array.isArray(answer) ? answer.find(x => x?.key === site) : null;
   const off = (Array.isArray(p?.off) ? p.off : []).filter((x: unknown): x is string => typeof x === 'string' && SECTIONS.includes(x));
+  const gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter((x: unknown): x is string => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
+  const slugs = gone.flatMap((k: string) => PRODUCTS[k]).filter((x: string) => x.startsWith('/features/')).map((x: string) => x.slice(10));
   const sky = p?.skyline === true; const ent = p?.enterprise === true;
-  const l = p?.look && typeof p.look === 'object' ? p.look : off.length || sky || ent ? {} : null;
+  const l = p?.look && typeof p.look === 'object' ? p.look : off.length || gone.length || sky || ent ? {} : null;
   if (!l) return null;
   const text = words(l.banner?.text, 160); const until = l.banner?.until;
   return { banner: text && !(typeof until === 'number' && until > 0 && until <= now) ? { text, link: safeLink(l.banner?.link) } : null, header: links(l.header, 4), footer: links(l.footer, 8),
@@ -42,7 +60,7 @@ export function readLook(answer: unknown, site: string, now: number): SiteLook |
     hidePages: (Array.isArray(l.hidePages) ? l.hidePages : []).filter((x: unknown): x is string => typeof x === 'string' && HIDEABLE.includes(x)),
     ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
     ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
-    ...(Array.isArray(l.hideFeatures) ? { hideFeatures: l.hideFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}), off, ...(sky ? { skyline: true } : {}), ...(ent ? { enterprise: true } : {}),
+    ...(Array.isArray(l.hideFeatures) || slugs.length ? { hideFeatures: [...(Array.isArray(l.hideFeatures) ? l.hideFeatures : []).filter((x: unknown): x is string => typeof x === 'string'), ...slugs] } : {}), off: [...off, ...gone], ...(sky ? { skyline: true } : {}), ...(ent ? { enterprise: true } : {}),
     ...(storeLink(l.stores?.play, 'play.google.com') || storeLink(l.stores?.appStore, 'apps.apple.com') ? { stores: { play: storeLink(l.stores?.play, 'play.google.com'), appStore: storeLink(l.stores?.appStore, 'apps.apple.com') } } : {}) };
 }
 

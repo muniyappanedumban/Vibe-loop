@@ -1,6 +1,6 @@
 import type React from 'react';
-import { Route, Routes } from 'react-router-dom';
-import { pageHidden, useSiteLook } from './lib/siteLook';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { pathHidden, useSiteLook } from './lib/siteLook';
 import { Layout } from './components/Layout';
 import Home from './pages/Home';
 import { FeatureDetail, FeaturesIndex } from './pages/Features';
@@ -14,7 +14,7 @@ import { ChildSafety, DeleteAccount } from './pages/PlayPages';
 import { ProductDetail, ProductsIndex } from './pages/Products';
 
 /** R160: a page staff hid in admin Websites answers as not found; while the answer is on its way it shows as built. */
-function Hideable({ page, children }: { page: string; children: React.ReactElement }) { return pageHidden(useSiteLook(), page) ? <NotFound /> : children; }
+function Hideable({ children }: { page: string; children: React.ReactElement }) { return pathHidden(useSiteLook(), useLocation().pathname) ? <NotFound /> : children; }
 
 /** LoopVib for Enterprise: the page exists only while the admin has both switches on (enterprise, entRequestForm). */
 function EnterpriseGate() { return useSiteLook()?.enterprise === true ? <Enterprise /> : <NotFound />; }

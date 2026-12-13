@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ShotStage } from './ui';
+import { pathHidden, useSiteLook } from '../lib/siteLook';
 
 // A gently moving strip of real LoopVib screens. Every screen is a clean capture from the app with no
 // sample people or numbers. The moving copy is decorative; the first copy is the accessible list.
@@ -31,7 +32,8 @@ function Item({ it, hidden }: { it: TourItem; hidden?: boolean }) {
   );
 }
 
-export function ScreenTour({ items = TOUR }: { items?: TourItem[] }) {
+export function ScreenTour({ items: all = TOUR }: { items?: TourItem[] }) {
+  const look = useSiteLook(); const items = all.filter(i => !pathHidden(look, i.to));
   return (
     <div className="tour">
       <ul className="tour__track">

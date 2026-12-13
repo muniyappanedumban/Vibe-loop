@@ -99,29 +99,41 @@ export default function Home() {
       </On>
 
       {/* F–I. Spotlights */}
+      <On part="glow">
       <Spotlight f={glow} files={[['make', 'light', 'The New post screen in LoopVib, Light look'], ['saved', 'dark', 'Saved stacks in LoopVib, Dark look']]} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
         lead={say(look, "home.glowLead", "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then open Find to discover creators, tags and local groups you'd never have stumbled on.")}
         points={['Posts: photos, short videos, thoughts and polls', 'Find: a discovery grid with search and #tags', 'Private profiles with follow requests', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
+      </On>
 
+      <On part="hush">
       <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in LoopVib, Glass look'], ['hush-notifications', 'light', 'Hush notification settings, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
         lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your followers in the room.")}
         points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
+      </On>
 
+      <On part="glow">
       <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Videos & Create" title={say(look, "home.loopsTitle", "Try it small before you go big.")}
         lead={say(look, "home.loopsLead", "Drafts lets you share a draft with a small, private group, see their reactions and a score, then release it when it's ready. The video feed is where short videos live.")}
         points={['Invite a small group to react to a draft', 'See reactions and a score', 'Release, rework or archive', 'Lenses, captions and drafts in Create']} cta={{ to: '/features/loops', label: 'Explore videos' }} />
+      </On>
 
+      <On part="hush">
       <Spotlight f={hoods} flip tint="rgb(255 194 61 / 0.25)" eyebrow="Local groups" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
         lead={say(look, "home.hoodsLead", "Start a local group for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.")}
         points={['Open or secret local groups, with invite codes', 'Topic rooms and a notice board', 'Owner and moderator roles', 'Approve new members if you want to']} cta={{ to: '/features/hoods', label: 'Explore local groups' }} />
+      </On>
 
+      <On part="raji">
       <Spotlight f={raji} files={[['raji', 'light', 'RAJI in LoopVib, Light look'], ['raji-settings', 'dark', 'RAJI settings in LoopVib, Dark look']]} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
         lead={say(look, "home.rajiLead", "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is being switched on step by step.")}
         points={['Asks before it sends, posts or pays, unless you made a rule', 'Indian languages, and mixed ones like Hinglish', 'See and delete everything it remembers', 'Switch it on or off for yourself at any time']} cta={{ to: '/features/raji', label: 'Meet RAJI' }} />
+      </On>
 
+      <On part="myDay">
       <Spotlight f={myDay} files={[['my-day', 'glass', 'My Day in LoopVib, Glass look'], ['my-day-habits', 'light', 'Habit check in My Day, Light look']]} flip tint="rgb(34 185 140 / 0.25)" eyebrow="My Day" title={say(look, "home.myDayTitle", "Move, eat, rest. One calm page.")}
         lead={say(look, "home.myDayLead", "Walks, food, water, habits and reminders together. It is being switched on step by step.")}
         points={['Your health notes stay on your phone', 'Your place is read only between Start and Stop', 'No ads on any My Day page', 'Delete all of it in one tap']} cta={{ to: '/features/my-day', label: 'See My Day' }} />
+      </On>
 
       {/* J–L. Creators, business, advertisers */}
       <section className="section" aria-labelledby="who-title">
@@ -132,24 +144,28 @@ export default function Home() {
             <p>Whether you create, run a business or advertise, there's a place for you on LoopVib.</p>
           </div>
           <div className="grid grid--3">
+            <On part="glow">
             <article className="card">
               <div className="card__top"><span className="card__icon"><Icon name="creator" size={22} /></span></div>
               <h3>Creators</h3>
               <p>Test ideas in drafts, build a profile that shows your best work, collaborate with other creators and collect vouches.</p>
               <ArrowLink to="/creators">Explore creator tools</ArrowLink>
             </article>
+            </On>
             <article className="card">
               <div className="card__top"><span className="card__icon" style={{ ['--tile' as string]: '#ffc23d', ['--tile-ink' as string]: '#0a0a0f' }}><Icon name="store" size={22} /></span></div>
               <h3>Businesses</h3>
               <p>Share what you do in Glow, build a local group for your regulars and team up with creators. Our partnerships team will help you start.</p>
               <ArrowLink to="/business">For businesses</ArrowLink>
             </article>
+            <On part="ads">
             <article className="card">
               <div className="card__top"><span className="card__icon" style={{ ['--tile' as string]: '#3d30e0' }}><Icon name="megaphone" size={22} /></span></div>
               <h3>Advertisers</h3>
               <p>Every campaign reviewed, no targeting of minors or sensitive categories, and no ads in private chats, calls or Vault.</p>
               <ArrowLink to="/advertisers">Learn about advertising</ArrowLink>
             </article>
+            </On>
           </div>
         </div>
       </section>
@@ -190,6 +206,7 @@ export default function Home() {
       </section>
 
       {/* Ads Manager */}
+      <On part="adsApp">
       <section className="section" aria-labelledby="adworks-title">
         <div className="container">
           <div className="section-head section-head--center">
@@ -208,6 +225,7 @@ export default function Home() {
           <div className="btn-row btn-row--center"><CtaLink to="/advertisers" id="home_adworks" variant="primary">Advertise on LoopVib <Icon name="arrow" size={16} /></CtaLink><CtaLink to="/business" id="home_business" variant="secondary">For businesses</CtaLink></div>
         </div>
       </section>
+      </On>
 
       <LearnRouteSection />
       <WebPromo />

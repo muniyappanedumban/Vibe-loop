@@ -1,17 +1,17 @@
 import { Icon } from '../components/Icon';
-import { On, useSiteLook } from '../lib/siteLook';
+import { On, pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
 import { skyShot } from '../lib/skyShots';
 import { config } from '../config';
-import { Link } from 'react-router-dom';
-import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual } from '../components/ui';
+import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual, SiteLink } from '../components/ui';
 
 type Item = { icon: string; title: string; body: string; to?: string };
-function ItemGrid({ items }: { items: Item[] }) {
+function ItemGrid({ items: all }: { items: Item[] }) {
+  const look = useSiteLook(); const items = all.filter(i => !i.to || !pathHidden(look, i.to));
   return (
     <div className="grid grid--3">
       {items.map(i => {
         const inner = <><span className="card__icon"><Icon name={i.icon} size={22} /></span><h3>{i.title}</h3><p>{i.body}</p>{i.to && <span className="card__more" aria-hidden="true">Learn more <Icon name="arrow" size={15} /></span>}</>;
-        return i.to ? <Link key={i.title} to={i.to} className="card">{inner}</Link> : <article key={i.title} className="card">{inner}</article>;
+        return i.to ? <SiteLink key={i.title} to={i.to} className="card">{inner}</SiteLink> : <article key={i.title} className="card">{inner}</article>;
       })}
     </div>
   );
@@ -92,7 +92,7 @@ export function Business() {
         <div>
         <span className="eyebrow"><Icon name="store" size={16} /> For businesses</span>
         <h1>Meet your customers where they already hang out.</h1>
-        <p className="lead">Local shops, studios, venues and brands can use LoopVib to share what they do, build a community in a <Link to="/features/hoods" className="inline-link">local group</Link> and work with <Link to="/creators" className="inline-link">creators</Link>. Our partnerships team will help you get set up.</p>
+        <p className="lead">Local shops, studios, venues and brands can use LoopVib to share what they do, build a community in a <SiteLink to="/features/hoods" className="inline-link">local group</SiteLink> and work with <SiteLink to="/creators" className="inline-link">creators</SiteLink>. Our partnerships team will help you get set up.</p>
         <div className="btn-row">
           <CtaLink to="/contact?topic=business" id="business_contact" variant="prism">Talk to our team</CtaLink>
           <CtaLink to="/features/hoods" id="business_hoods" variant="secondary">See local groups</CtaLink>
@@ -134,7 +134,7 @@ export function Business() {
 }
 
 export function Advertisers() {
-  const sky = useSiteLook()?.skyline === true;   // R190: the Skyline desktop pictures while the website's Skyline is on
+  const look = useSiteLook(); const sky = look?.skyline === true;   // R190: the Skyline desktop pictures while the website's Skyline is on
   return (
     <>
       <Crumbs trail={[{ label: 'Advertisers' }]} />
@@ -143,10 +143,11 @@ export function Advertisers() {
         <h1>Advertising that respects the people you reach.</h1>
         <p className="lead">Run ads yourself with the LoopVib <strong>Ads Manager</strong> inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
-          {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Ads Manager on the web</a> : null}
-          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
+          {config.adsManagerUrl && !sectionOff(look, 'adsWeb') ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Ads Manager on the web</a> : null}
+          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl && !sectionOff(look, 'adsWeb') ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
         </div>
       </section>
+      <On part="adsWeb">
       <section className="section" aria-labelledby="aweb">
         <div className="container">
           <H2 id="aweb">Ads Manager on the web</H2>
@@ -174,6 +175,7 @@ export function Advertisers() {
           <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Ads Manager on the web. Payments there run in test mode until LoopVib switches on live payments.</p>
         </div>
       </section>
+      </On>
       <section className="section section--alt" aria-labelledby="arules">
         <div className="container">
           <H2 id="arules">Our advertising rules</H2>
@@ -187,7 +189,7 @@ export function Advertisers() {
               ['Honest reporting', 'You pay only for what you approve, and reports are based on real delivery data.'],
             ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="shield" size={18} /> {h}</h3><p>{p}</p></article>)}
           </div>
-          <p className="muted" style={{ marginTop: 'var(--s-5)' }}>Private spaces stay private: read about <Link to="/features/hush" className="inline-link">Hush</Link>, <Link to="/features/vault" className="inline-link">Hideaway</Link> and our <Link to="/safety" className="inline-link">safety controls</Link>. Running a local business? See <Link to="/business" className="inline-link">LoopVib for business</Link>.</p>
+          <p className="muted" style={{ marginTop: 'var(--s-5)' }}>Private spaces stay private: read about <SiteLink to="/features/hush" className="inline-link">Hush</SiteLink>, <SiteLink to="/features/vault" className="inline-link">Hideaway</SiteLink> and our <SiteLink to="/safety" className="inline-link">safety controls</SiteLink>. Running a local business? See <SiteLink to="/business" className="inline-link">LoopVib for business</SiteLink>.</p>
         </div>
       </section>
       <section className="section" aria-labelledby="ajourney">

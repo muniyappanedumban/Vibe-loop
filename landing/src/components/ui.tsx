@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, type LinkProps } from 'react-router-dom';
 import { Icon } from './Icon';
 import type { Feature, Visual as VisualT } from '../content/features';
 import { track } from '../lib/analytics';
 import routesMeta from '../content/routes.json';
-import { useSiteLook } from '../lib/siteLook';
+import { pathHidden, useSiteLook } from '../lib/siteLook';
 import { skyShot } from '../lib/skyShots';
 
 /** Sets title / description / robots on client-side navigation. The prerender step writes the same tags into static HTML. */
@@ -23,10 +23,17 @@ export function useSeo(path?: string) {
 export function CtaLink({ to, id, children, variant = 'primary', size, className = '' }: { to: string; id: string; children: ReactNode; variant?: 'primary' | 'prism' | 'secondary' | 'ghost-night'; size?: 'sm'; className?: string }) {
   const { pathname } = useLocation();
   const cls = ['btn', variant !== 'secondary' && `btn--${variant}`, size && `btn--${size}`, className].filter(Boolean).join(' ');
+  if (pathHidden(useSiteLook(), to)) return null;      // a page staff hid, or a product that is switched off
   return <Link to={to} className={cls} onClick={() => track({ name: 'cta_click', id, path: pathname })}>{children}</Link>;
 }
 
+/** A link to a page of this website. While that page is hidden (by staff, or its product is switched off) only the words stay; with `drop` nothing stays. */
+export function SiteLink({ drop, ...p }: LinkProps & { drop?: boolean }) {
+  return pathHidden(useSiteLook(), String(p.to)) ? (drop ? null : <>{p.children}</>) : <Link {...p} />;
+}
+
 export function ArrowLink({ to, children }: { to: string; children: ReactNode }) {
+  if (pathHidden(useSiteLook(), to)) return null;
   return <Link to={to} className="link-arrow">{children}<Icon name="arrow" size={16} /></Link>;
 }
 
@@ -131,7 +138,8 @@ export function ShotStage({ it, eager }: { it: Shot; eager?: boolean }) {
     </span>
   );
 }
-export function ShotGallery({ items }: { items: Shot[] }) {
+export function ShotGallery({ items: all }: { items: Shot[] }) {
+  const look = useSiteLook(); const items = all.filter(i => !i.to || !pathHidden(look, i.to));
   return (
     <div className="shot-grid">
       {items.map(it => (
