@@ -6,14 +6,17 @@ import { liveSheet } from '../theme/liveSheet';
 import { Pressable, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { MoModal } from '../lib/motion';   // the motion system's modal: Reduce Motion is respected (owner, 8 Dec)
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { C, R, S, T } from '../theme/tokens';
+import { R, S, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { clipSource } from '../lib/showUrl';
+import { inkOn } from '../lib/contrast';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
 export default function InAppVideo({ uri, title, onClose }: { uri: string; title?: string; onClose: () => void }) {
+  const ins = useSafeAreaInsets();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -37,7 +40,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
   return (
     <MoModal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <View style={st.wrap}>
-        <View style={st.top}>
+        <View style={[st.top, { paddingTop: ins.top + S.sm, paddingLeft: ins.left + S.lg, paddingRight: ins.right + S.lg }]/* Close stays clear of the clock and the notch */}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t('app.components.InAppVideo.close', 'Close video')} style={st.btn}>
             <Text style={st.btnT}>{$t('app.components.InAppVideo.close_short', 'Close')}</Text>
           </Pressable>
@@ -54,7 +57,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
             {loading ? <View style={st.loading} pointerEvents="none"><ActivityIndicator color="#FFFFFF" /><Text style={st.msg}>{$t('app.components.InAppVideo.loading', 'Loading')}</Text></View> : null}
           </View>
         )}
-        {sw.speedChip ? <View style={st.speeds} accessibilityRole="radiogroup">
+        {sw.speedChip ? <View style={[st.speeds, { paddingBottom: ins.bottom + S.lg }]} accessibilityRole="radiogroup">
           {SPEEDS.map(v => (
             <Pressable key={v} onPress={() => pick(v)} accessibilityRole="radio" accessibilityState={{ selected: speed === v }} accessibilityLabel={`${v}x`} style={[st.chip, speed === v && st.chipOn]}>
               <Text style={[st.chipT, speed === v && st.chipTOn]}>{v}x</Text>
@@ -79,5 +82,5 @@ const st = liveSheet(() => StyleSheet.create({
   chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: R.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
   chipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
   chipT: { color: '#FFFFFF', fontWeight: '700' },
-  chipTOn: { color: C.ink },
+  chipTOn: { color: inkOn('#FFFFFF') },
 }));

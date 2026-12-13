@@ -114,7 +114,7 @@ function OnboardingInner({ navigation }: any) {
               <View key={t} style={[s.point, lay.points, sky && { marginTop: 8 }]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip }]}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(t) : t}</Text></View>))}
           </ScrollView>); })}
       </ScrollView>
-      <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>
+      <View style={[{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }, sky && { width: '100%', maxWidth: 764, alignSelf: 'center' }]}>
         {explainOn && last ? <Mo motionKey="both.r72_shared_permission_card_explain"><View style={{ backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, padding: 14, marginBottom: 14 }}>
           <Text style={{ color: '#fff', fontWeight: '700', marginBottom: 6 }}>{$t("app.screens.Onboarding.perm_title", "Your phone will ask you a few things later")}</Text>
           {[$t("app.screens.Onboarding.perm_notifications", "Notifications: messages, calls and sign-in alerts"), $t("app.screens.Onboarding.perm_camera", "Camera and microphone: only when you film, call or record"), $t("app.screens.Onboarding.perm_photos", "Photos: only the ones you pick")].map(x => <Text key={x} style={{ color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>• {x}</Text>)}

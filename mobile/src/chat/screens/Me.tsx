@@ -211,7 +211,7 @@ export function BubbleMojiGallery() {
   const [cat, setCat] = useState('All'); const list = useMemo(() => BUBBLEMOJI.filter(b => cat === 'All' || b.category === cat), [cat]); const [sel, setSel] = useState<number | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: CC.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: S.sm, paddingHorizontal: 18 }} contentContainerStyle={{ gap: S.sm, paddingBottom: 140 }} initialNumToRender={50}
+      <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: S.sm, paddingHorizontal: 18 }} contentContainerStyle={{ gap: S.sm, paddingBottom: 140, width: '100%', maxWidth: 720, alignSelf: 'center' }} initialNumToRender={50}
         ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
           <CHeader title={$t("app.chat.screens.Me.bubblemoji", "BubbleMoji")} sub={`1000 original chat emoji · ${list.length} shown`} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: S.md }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>

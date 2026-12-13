@@ -1,6 +1,8 @@
 // R75 showcase: Moksha Patam, the traditional Indian snakes-and-ladders, drawn in code (react-native-svg): a painted board, our own
 // snake "Naga" and ladders, a lotus at 100, player tokens with the real person's name and initial, a rolling die, hop-by-hop moves and a
 // win celebration. Reduce Motion: moves and the die change at once. Same rules and switch as before (game_snakeladder, OFF by default).
+import { svgFace } from '../theme/skylineFonts';
+import { skyTint } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
@@ -39,8 +41,8 @@ function Banner({ w }: { w: number }) {
     <Rect x={0} y={0} width={w} height={86} rx={20} fill="url(#sky)" />
     <Circle cx={w - 60} cy={70} r={34} fill="#FFE3A3" opacity={0.9} />
     {[-2, -1, 0, 1, 2].map(k => <Ellipse key={k} cx={w - 60 + k * 14} cy={78} rx={9} ry={20} fill="#F7B7C4" stroke="#fff" strokeWidth={1} transform={`rotate(${k * 18} ${w - 60 + k * 14} 78)`} />)}
-    <SText fontFamily="sans-serif" x={18} y={40} fontSize={26} fontWeight="800" fill="#fff">{$t("app.screens.MokshaPatam.moksha_patam", "Moksha Patam")}</SText>
-    <SText fontFamily="sans-serif" x={18} y={62} fontSize={12} fill="#fff">{$t("app.screens.MokshaPatam.climb_the_ladders_dodge_naga_reach_the_l", "Climb the ladders, dodge Naga, reach the lotus")}</SText>
+    <SText fontFamily={svgFace() ?? 'sans-serif'} x={18} y={40} fontSize={26} fontWeight="800" fill="#fff">{$t("app.screens.MokshaPatam.moksha_patam", "Moksha Patam")}</SText>
+    <SText fontFamily={svgFace() ?? 'sans-serif'} x={18} y={62} fontSize={12} fill="#fff">{$t("app.screens.MokshaPatam.climb_the_ladders_dodge_naga_reach_the_l", "Climb the ladders, dodge Naga, reach the lotus")}</SText>
   </Svg>;
 }
 
@@ -91,7 +93,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
     {matchId ? null : <GameOpponent computer={vs} onChange={x => { setVs(x); restart(); }} />}
     <Banner w={size} />
     <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
-      {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? '#FFF3DC' : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>
+      {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? skyTint('#FFF3DC') : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: TOKEN[i], alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>{n.slice(0, 1).toUpperCase()}</Text></View>
         <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{$t("app.screens.MokshaPatam.on", "on")} {shown[i] || 'start'}</Text></View></View>)}
     </View>
@@ -99,7 +101,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         {Array.from({ length: 100 }, (_, i) => i + 1).map(n => { const { x, y } = cellXY(n, size); const dark = isDark(n);   // a true checkerboard by row and column on screen
           return <G key={n}><Rect x={x - c / 2} y={y - c / 2} width={c} height={c} fill={n === 100 ? '#FCE4EC' : dark ? SAFFRON : CREAM} opacity={dark ? 0.55 : 1} />
-            <SText fontFamily="sans-serif" x={x - c / 2 + 3} y={y - c / 2 + 10} fontSize={8} fill={INDIGO} opacity={0.7}>{n}</SText></G>; })}
+            <SText fontFamily={svgFace() ?? 'sans-serif'} x={x - c / 2 + 3} y={y - c / 2 + 10} fontSize={8} fill={INDIGO} opacity={0.7}>{n}</SText></G>; })}
         {jumps.filter(([a, b]) => b > a).map(([a, b]) => { const L = ladder(cellXY(a, size), cellXY(b, size), c * 0.42);
           return <G key={`l${a}`}>{L.rails.map((r, i) => <Line key={i} x1={r[0]} y1={r[1]} x2={r[2]} y2={r[3]} stroke="#8B5A2B" strokeWidth={3.5} strokeLinecap="round" />)}{L.rungs.map((r, i) => <Line key={`r${i}`} x1={r[0]} y1={r[1]} x2={r[2]} y2={r[3]} stroke="#B07A3F" strokeWidth={2.5} />)}</G>; })}
         {jumps.filter(([a, b]) => b < a).map(([a, b], k) => { const h = cellXY(a, size), t = cellXY(b, size); const d = snakePath(h, t, c * 0.9 * (k % 2 ? 1 : -1));
@@ -107,7 +109,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
             <Circle cx={h.x} cy={h.y} r={c * 0.26} fill={LEAF} /><Circle cx={h.x - c * 0.09} cy={h.y - c * 0.06} r={2.2} fill="#fff" /><Circle cx={h.x + c * 0.09} cy={h.y - c * 0.06} r={2.2} fill="#fff" /><Path d={`M${h.x},${h.y + c * 0.2} l0,${c * 0.16} m0,0 l-3,4 m3,-4 l3,4`} stroke={TERRA} strokeWidth={1.5} /></G>; })}
         {(() => { const { x, y } = cellXY(100, size); return [0, 1, 2, 3, 4, 5].map(k => <Ellipse key={k} cx={x} cy={y} rx={c * 0.14} ry={c * 0.34} fill="#F48FB1" opacity={0.85} transform={`rotate(${k * 30} ${x} ${y})`} />); })()}
         {shown.map((p, i) => { if (!p) return null; const { x, y } = cellXY(p, size); const off = (i - 0.5) * c * 0.3;
-          return <G key={`t${i}`}><Circle cx={x + off} cy={y + 3} r={c * 0.27} fill="#0003" /><Circle cx={x + off} cy={y} r={c * 0.27} fill={TOKEN[i]} stroke="#fff" strokeWidth={2} /><SText fontFamily="sans-serif" x={x + off} y={y + 4} fontSize={11} fontWeight="800" fill="#fff" textAnchor="middle">{names[i].slice(0, 1).toUpperCase()}</SText></G>; })}
+          return <G key={`t${i}`}><Circle cx={x + off} cy={y + 3} r={c * 0.27} fill="#0003" /><Circle cx={x + off} cy={y} r={c * 0.27} fill={TOKEN[i]} stroke="#fff" strokeWidth={2} /><SText fontFamily={svgFace() ?? 'sans-serif'} x={x + off} y={y + 4} fontSize={11} fontWeight="800" fill="#fff" textAnchor="middle">{names[i].slice(0, 1).toUpperCase()}</SText></G>; })}
       </Svg>
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>

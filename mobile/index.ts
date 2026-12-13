@@ -21,11 +21,14 @@ function Boot() {
     // Live look (no restart on light / dark / glass): the tokens are remembered as shipped, and the same dressing runs again on a change.
     const { keep, setDresser } = require('./src/theme/liveSheet'); const tok = require('./src/theme/tokens'); const cth = require('./src/chat/theme'); const cui = require('./src/chat/ui'); const at = require('./src/theme/applyTheme');
     keep(C, T, tok.S, tok.R, tok.ICON, tok.PRISM, tok.VIVID, CC, cth.AQUA, cth.BUBBLE_THEMES, cui.ct, at.NAV, at.TOKENS);
+    const { rebuildSheets } = require('./src/theme/liveSheet');
+    const inkChat = () => { for (const k of ['h1', 'h3']) cui.ct[k].color = CC.ink; for (const k of ['small', 'tiny']) cui.ct[k].color = CC.inkSoft; };   // Hush's text styles read the tokens once, when chat/ui loads: before the look is applied. Headings were dark on dark
     const dress = () => {
       if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); wearSkyFonts(T, cui.ct); skylineType(T, SKY_TYPE as any); }   // R190 Skyline (switch ON): its colours, fonts and type
       else { applyTheme(dressed(t)); applyAppearance(m); }
+      inkChat();
     };
-    dress(); setDresser(() => { dress(); applyA11y(); });
+    dress(); rebuildSheets(); setDresser(() => { dress(); applyA11y(); });
     applyA11y(a); setApp(() => (ADS ? require('./src/ads/AdsRoot') : require('./App')).default);
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
     const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance, allowFont } = require('./src/theme/appearance');

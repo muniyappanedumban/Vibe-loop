@@ -48,7 +48,7 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
 
 const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14 },
-  bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6 },
+  bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6, width: '100%', maxWidth: 692, alignSelf: 'center' },
   item: { alignItems: 'center', gap: 3, minWidth: 48, minHeight: 44, justifyContent: 'center' },
   lbl: { fontSize: 10, fontWeight: '700' },
   centreWrap: { marginTop: -18, minWidth: 50, alignItems: 'center' },

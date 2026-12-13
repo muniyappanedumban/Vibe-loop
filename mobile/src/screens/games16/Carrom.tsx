@@ -1,3 +1,4 @@
+import { skyTint } from '../../theme/skylineTheme';
 import { OffNote } from '../../components/OffNote';
 // R77 first playable: Carrom, drawn in code (wooden board, corner pockets with nets, base lines, centre rose; real physics from lib/games16/carrom).
 // Pass-the-phone for 2. Place the striker, aim, set power, shoot. Reduce Motion: the shot is worked out at once. Switch: chatGames AND game_carrom (OFF).
@@ -78,7 +79,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
     <GameRound game="carrom" />
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? '#D9A75F' : C.line, backgroundColor: s.turn === i ? '#FFF3DC' : C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? '#D9A75F' : C.line, backgroundColor: s.turn === i ? skyTint('#FFF3DC') : C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: FILL[i ? 'black' : 'white'], borderWidth: 2, borderColor: '#999' }} /><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityLabel={s.queenBy === i ? `${n}, has the queen` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{s.score[i]} {$t("app.screens.games16.Carrom.of_9", "of 9")}{s.queenBy === i ? <> · <Icon name="star" size={12} color="#B7791F" /></> : null}</Text></View></View>)}</View>
     {matchId ? null : <GameOpponent computer={vs} onChange={x => { setVs(x); restart(); }} />}
     <View testID="game-carrom-board" style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden', transform: [{ rotate: turned ? '180deg' : '0deg' }] }} {...pan.panHandlers}>

@@ -1,6 +1,6 @@
 import { niceDay } from '../lib/niceDay';
 import { ModuleLinks } from './LoopPosts';
-import { noGreen } from '../theme/skylineTheme';
+import { noGreen, skyTint } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
@@ -191,7 +191,7 @@ function HushTabScreen({ route }: any) {
   const settle = (t: TabT, uid?: string) => call('POST', `/addons/tabs/${t.id}/settle${uid ? `?uid=${uid}` : ''}`).then(() => { reload(); show('Marked settled'); }).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
     <Ev motionKey="hush.r72_hush_chats_hush_header_calm_in" kind="rise"><Header title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.who_paid_who_owes_no_money_moves_here", "Who paid, who owes — no money moves here")} /></Ev>
-    {d ? <Card style={{ backgroundColor: d.myNet >= 0 ? C.mintSoft : '#FFE9EC' }}><Text style={T.tiny}>{$t("app.screens.Addons.your_balance_in_this_chat", "YOUR BALANCE IN THIS CHAT")}</Text>
+    {d ? <Card style={{ backgroundColor: d.myNet >= 0 ? C.mintSoft : skyTint('#FFE9EC') }}><Text style={T.tiny}>{$t("app.screens.Addons.your_balance_in_this_chat", "YOUR BALANCE IN THIS CHAT")}</Text>
       <Text style={[T.h2, { marginTop: 4 }]}>{d.myNet === 0 ? 'All square' : d.myNet > 0 ? `You’re owed ${money(d.myNet, 'INR')}` : `You owe ${money(-d.myNet, 'INR')}`}</Text></Card> : null}
     <Card style={{ marginTop: S.md }}>
       <Field label={$t("app.screens.Addons.what_for", "What for")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.Addons.dinner_at_toit", "Dinner at Toit")} />
