@@ -139,7 +139,7 @@ def test_a_side_that_is_off_sends_nothing_to_a_phone(client, admin, riya):
     uid = client.get("/me", headers=riya).json()["id"]
     def why(kind, module):
         with SessionLocal() as db: return push._gate(db, db.get(M.User, uid), uid, kind, "t", "b", {}, module, None, [])[0]
-    put(client, admin, "hush", False); assert why("message", "chat") == why("call", None) == "module_off" and why("comment", "social") != "module_off"
+    put(client, admin, "hush", False); assert why("message", "chat") == why("call", None) == "module_off" and why("safety", "chat") != "module_off" and why("payment", "chat") != "module_off" and why("comment", "social") != "module_off"
     put(client, admin, "hush", True); put(client, admin, "glow", False); assert why("comment", "social") == "module_off" and why("message", "chat") != "module_off" and why("payment", "social") != "module_off"
 
 

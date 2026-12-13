@@ -319,6 +319,7 @@ def _scrub(t: str) -> str:
 
 SYSTEM_WORDS = {"security", "reminder"}   # written by the server, not by another person (a digest's body is other people's notices: never)
 # Hush: kinds whose title is who it is from (or the chat's name); of any other kind the title may be the person's own words (a planner event, an add-on), so it stays here
+SIDELESS = ALWAYS | {"safety", "payment", "approval", "copyright"}      # safety, money and account words that come from a chat: never held with Hush off
 GLOW_ONLY = {"reaction", "comment", "like", "blink", "post", "live", "collection"}
 HUSH_NAMED = {"message", "mention", "friend", "ping", "town", "status", "call", "call_invite", "group_call", "orbit"}
 GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New comment", "mention": "You were mentioned", "follow": "New follower",
@@ -390,7 +391,7 @@ def _gate(db, u: M.User, uid: str, kind: str, title: str, body: str, data: dict,
     from .v2common import prof
     from .config_resolver import resolve
     mods = resolve(db, u)["modules"]      # a side the admin switched off sends nothing to a phone
-    if (module == "chat" or kind in HUSH_NAMED - {"orbit"} | {"screenshot", "mood"}) and mods.get("chat") is not True: return "module_off", title, body
+    if kind not in SIDELESS and (module == "chat" or kind in HUSH_NAMED - {"orbit"} | {"screenshot", "mood"}) and mods.get("chat") is not True: return "module_off", title, body
     if kind in GLOW_ONLY and module in (None, "social") and mods.get("social") is not True: return "module_off", title, body
     if by and kind in GLOW_WORDS and module in (None, "social"):      # somebody this person muted in Glow (the notice in the app stays; Hush has its own mutes)
         from .content_prefs import active, muted_author

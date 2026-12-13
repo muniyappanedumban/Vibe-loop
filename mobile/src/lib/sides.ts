@@ -11,9 +11,11 @@ export const landOn = (m: Modules, want: Side): Side | null => (sideOpen(m, want
 const GLOW = `Sparks NewPost PostDetail Scheduled EditPost Drafts BlinkChain WatchParty PublishPreview PostQr GlowExtras GlowMessages DailySpark Spotlight Comments SaveStack
   Loops NewLoop LoopDetail JoinLoop LoopBattles LoopRules CreateHub Copilot StudioHub MemeMaker PosterMaker MakerLink LiveRoom Live CreatorHub CreatorInsights CreatorTools EchoChain
   BlinkStickersEdit DropSeries MakeCamera GreenScreen SlowMagic PlaceBlinks FeedPrefs MyAlgorithm GlowBusiness CreatorProfile Saved MoodDrop LoveTrail Vault Editor Audio OneTap WorthIt WorthItCompare WorthItEdit FanReact ReleaseGate PostArchive BlinkArchive Highlights Duet
-  ThoughtChain JoinClips StudioFx StudioTools VideoTimeline DiscoveryReset TopicPage FestivalFlow FoodieStreets MostLists LookSearch DesiVibes Premieres PremiereView Recall CollabRequests BoostCreate`.split(/\s+/);
+  ThoughtChain JoinClips StudioFx StudioTools VideoTimeline DiscoveryReset TopicPage FestivalFlow FoodieStreets MostLists LookSearch DesiVibes Premieres PremiereView Recall CollabRequests BoostCreate
+  Asks Trails TrailView TrailNew Cheers First100 ColorDay Fame SeriesView VibeSphere DropTools DropLabels DuetSettings HeldComments CreatorPlanner CreatorGrowth AudienceGrowth ReachWindows
+  LoopPulse OpenLoops CreatorLearn CreatorMemory Competitions CompetitionView BrandPage DualCamera`.split(/\s+/);
 const HUSH = `ChatRoom ChatMedia NewChat ShareToChat ChatSearch Starred ChatDecisions StatusCompose StatusView MoodSettings CreateTown TownRoom Channels Channel BubbleMojiGallery
-  HushCatchUp HushFriendsPage HushVibesPage HushExtras HushTab GroupInvites GroupInfo GroupThread JoinCode QrJoin Call GroupCall CallLog CallLinks CallLinkOpen SnapView HushBusiness BizInbox BizInboxChat BizChatTools BizBroadcasts BizShop CallPlanNew HoodEvents ChangeHandle RegionalHoods PublicGroups ChatTasks ChatApprovals ChatGamesList ChatGameRoom`.split(/\s+/);
+  HushCatchUp HushFriendsPage HushVibesPage HushExtras HushTab GroupInvites GroupInfo GroupThread JoinCode QrJoin Call GroupCall CallLog CallLinks CallLinkOpen SnapView HushBusiness BizInbox BizInboxChat BizChatTools BizBroadcasts BizShop CallPlanNew HoodEvents RegionalHoods PublicGroups ChatTasks ChatApprovals ChatGamesList ChatGameRoom`.split(/\s+/);
 const SIDE: Record<string, Side> = { ...Object.fromEntries(GLOW.map(r => [r, 'social'])), ...Object.fromEntries(HUSH.map(r => [r, 'chat'])) };
 export const sideOfRoute = (route: string): Side | null => SIDE[route] ?? null;
 export const routeSideOpen = (m: Modules, route: string): boolean => { const s = sideOfRoute(route); return !s || sideOpen(m, s); };
