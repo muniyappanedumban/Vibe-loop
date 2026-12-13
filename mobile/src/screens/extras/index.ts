@@ -34,6 +34,9 @@ Object.assign(ADDON_SCREENS, { FeedPrefs });
 // Your algorithm: topics to see more or less of (features.myAlgorithm, OFF)
 import { MyAlgorithm } from '../MyAlgorithm';
 Object.assign(ADDON_SCREENS, { MyAlgorithm });
+// LoopVib for Enterprise: the company page (features.enterprise, OFF)
+import { CompanyPanel } from '../CompanyPanel';
+Object.assign(ADDON_SCREENS, { CompanyPanel });
 
 // Joining a Loop with its creator's one-time code
 import { JoinLoop } from '../LoopInvite';
