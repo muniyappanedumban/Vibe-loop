@@ -122,6 +122,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
                 for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")):
                     from .routes_subs import event
                     s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by)
+        if o.kind == "myday" and o.status == "refunded":
+            from .my_day import on_money_back as _myday_back; _myday_back(db, o)      # what the order bought in My Day ends with a full refund
         if o.kind == "rji" and o.status == "refunded":
             from .rji_plans import on_money_back; on_money_back(db, o)      # the RAJI plan this order bought ends with a full refund
         if o.kind == "service":

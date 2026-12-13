@@ -18,7 +18,7 @@ from .security import audit
 
 router = APIRouter()
 FIN = perm("finance")
-CATEGORIES = ("shop", "subscription", "membership", "product", "tip", "gift", "coaching", "service", "ticket", "ad_spend", "rji")
+CATEGORIES = ("shop", "subscription", "membership", "product", "tip", "gift", "coaching", "service", "ticket", "ad_spend", "rji", "myday")
 DEFAULTS = {"sac": {}, "tdsBps": None, "tcsBps": None, "promoCredit": "discount", "caReference": ""}
 
 
