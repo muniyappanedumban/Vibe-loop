@@ -15,6 +15,7 @@ import { tabAlias } from '../lib/tabs';
 import { takeHandOver } from '../lib/liveShot';
 import { DualLayout, Pair, stillPair, takePair } from '../lib/dual';
 import { MagicFilters } from '../components/MagicFilters';
+import { opensGallery, simpleOn } from '../lib/simpleMake';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { Mo } from '../lib/motionKit';
@@ -128,6 +129,7 @@ export function NewPost({ navigation, route }: any) {
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
   const extra = tray.items.slice(1).map(x => ({ uri: x.file.uri, mime: x.file.mime, kind: x.file.kind }));
   useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit(v => ({ trimStart: 0, trimEnd: d, speed: startSpeed(presetRef.current, first?.file.kind), captions: [], coverAt: undefined, ...(v.voice ? { voice: v.voice } : {}) })); }, [first?.id]);
+  const simple = useConfig(c => simpleOn(c.cfg.features as any)); const [more, setMore] = useState(false); const adv = !simple || more;   // simple LoopVib (OFF): one share page, every other tool behind More; what is set there still counts when it is closed
   const { toast, show } = useToast();
   const chosenOk = useConfig(s => chosenOn(s.cfg.features as any, mode === 'story' ? 'blink' : first?.file.kind === 'video' || tray.items.some(i => i.file.kind === 'video') ? 'video' : 'drop'));      // all OFF
   // #103: a one-off celebration for someone's very first Drop
@@ -155,9 +157,12 @@ export function NewPost({ navigation, route }: any) {
   if (draft.state === 'saved') savedOnce.current = true;
   // R187 section 17: a copy on the device (features.draftsRecovery), so a draft survives a close, a crash or a restart, offline too.
   const localOn = useLocalCopy(COMPOSE, draftBody, tray.items.map(i => ({ uri: i.file.uri, kind: i.file.kind, mime: i.file.mime })), draftLoad === 'idle' && !!(text.trim() || pollQ.trim() || tray.items.length), draft.draftId);
-  const [offer, setOffer] = useState<LocalDraft | null>(null);
-  useEffect(() => { if (!localOn || route?.params?.draftId || route?.params?.captured || route?.params?.camera || route?.params?.fromHush || route?.params?.fromTeaser || route?.params?.preset) return;      // opened with something in it: never restored over
-    readLocal(COMPOSE).then(d => { if (worthOffering(d, Date.now())) setOffer(d); else if (d) clearLocal(COMPOSE); }); }, [localOn]);
+  const [offer, setOffer] = useState<LocalDraft | null>(null); const [asked, setAsked] = useState(false);   // asked: the phone was looked through for an unfinished draft
+  useEffect(() => { if (!localOn) { setAsked(true); return; } if (route?.params?.draftId || route?.params?.captured || route?.params?.camera || route?.params?.fromHush || route?.params?.fromTeaser || route?.params?.preset) { setAsked(true); return; }      // opened with something in it: never restored over
+    readLocal(COMPOSE).then(d => { if (worthOffering(d, Date.now())) setOffer(d); else if (d) clearLocal(COMPOSE); }).catch(() => {}).finally(() => setAsked(true)); }, [localOn]);
+  const fromGallery = (allow: 'all' | 'videos') => pickMany('gallery', { allow, max: allow === 'videos' ? 1 : mode === 'story' ? 10 : maxPhotos }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'));
+  const pickedOnce = React.useRef(false);
+  useEffect(() => { if (!simple || !asked || pickedOnce.current) return; const w = opensGallery(route?.params, { media: tray.items.length, text, offer: !!offer }); pickedOnce.current = true; if (w) void fromGallery(w); }, [simple, asked]);
   const takeOffer = () => { const d = offer; setOffer(null); if (!d) return; restore(d.body);
     const { kept, gone } = stillHere(d.media ?? []); if (kept.length) tray.add(kept.map(m => ({ uri: m.uri, kind: m.kind === 'video' ? 'video' : 'image', mime: m.mime ?? (m.kind === 'video' ? 'video/mp4' : 'image/jpeg'), name: m.uri.split('/').pop() ?? 'media' }) as any));
     if (gone) show(gone === 1 ? 'One photo or video is no longer on this phone, so it was left out' : `${gone} photos or videos are no longer on this phone, so they were left out`, 'err'); };
@@ -285,7 +290,7 @@ export function NewPost({ navigation, route }: any) {
     if (mode === 'story' && aiText && text.trim()) return show($t("app.screens.Studio.ai_not_blink", "A Blink can't carry the \"Made with AI\" label yet. Clear this text and write your own, or share it as a post."), 'err');
     if (captionMissing(text, !!local || tray.items.length > 0 || !!fromHush?.url)) return show(mode === 'story' ? 'Add a line of text, a photo or a video to your Blink' : 'Write something or add a photo or video', 'err');
     if (rulesOn) { const cur = tray.current(); const why = publishProblem(mode, { photos: cur.filter(x => x.file.kind === 'image').length, videos: cur.filter(x => x.file.kind === 'video').length }, maxPhotos); if (why) return show(why, 'err'); }
-    if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) return show(`Videos can be up to ${fmtDur(vidMax)} — use Auto Cut or trim`, 'err');
+    if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) { setMore(true); return show(`Videos can be up to ${fmtDur(vidMax)} — use Auto Cut or trim`, 'err'); }
     const stop = tray.current().some(x => x.file.kind === 'video') ? voiceStop(vEdit, { mode, items: tray.current().length, collab }) : null; if (stop) return show(stopText(stop), 'err');   // never sent with the real voice instead
     if (tagMemOn) { const next = withTags(myTags, text); setMyTags(next); saveTags(tagAccount, next); }   // L1633: remembered for next time
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
@@ -356,12 +361,13 @@ export function NewPost({ navigation, route }: any) {
   return (
     <FooterHost>
       <Screen bottom={200} noTop>
-        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={$t("app.screens.Studio.make", "Make")} sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : narrow ? undefined : 'Drop, thought or Blink'} right={<View style={{ flexDirection: 'row', gap: S.xs, alignItems: 'center' }}>{swipeOn ? <Btn small iconOnly kind="ghost" title={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}<Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="back" disabled={!canUndo(lh)} onPress={() => setLh(lUndo)} /><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => setLh(lRedo)} />{draftsOn && isOnline && !swipeOn ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.save_draft", "Save draft")} icon="check" disabled={draft.state === 'saving'} onPress={() => void draft.saveNow()} /> : null}{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
-        {oneTap && mode !== 'thought' ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{/* R171: one tap to the camera or the gallery (features.makeOneTap, OFF) */}
+        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={simple ? (mode === 'story' ? $t("app.screens.Studio.new_story", "New story") : $t("app.screens.Studio.new_post", "New post")) : $t("app.screens.Studio.make", "Make")} sub={simple ? (draft.state === 'saved' ? $t("app.screens.Studio.draft_saved", "Draft saved") : undefined) : draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : narrow ? undefined : 'Drop, thought or Blink'} right={<View style={{ flexDirection: 'row', gap: S.xs, alignItems: 'center' }}>{swipeOn && adv ? <Btn small iconOnly kind="ghost" title={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}{adv ? <><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="back" disabled={!canUndo(lh)} onPress={() => setLh(lUndo)} /><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => setLh(lRedo)} /></> : null}{draftsOn && isOnline && !swipeOn && !simple ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.save_draft", "Save draft")} icon="check" disabled={draft.state === 'saving'} onPress={() => void draft.saveNow()} /> : null}{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
+        {simple && mode !== 'story' && !tray.items.length ? <Btn small kind="ghost" icon={mode === 'thought' ? 'image' : 'text'} title={mode === 'thought' ? $t("app.screens.Studio.with_photo", "Add a photo or video") : $t("app.screens.Studio.words_only", "Write words only")} onPress={() => { if (mode === 'post') return setMode('thought'); setMode('post'); void fromGallery('all'); }} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
+        {(oneTap || (simple && !tray.items.length)) && mode !== 'thought' ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{/* R171: one tap to the camera or the gallery (features.makeOneTap, OFF) */}
           <Btn title={$t("app.screens.Studio.camera", "Camera")} icon="camera" style={{ flex: 1 }} onPress={() => camOn ? navigation.navigate('MakeCamera') : pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
           <Btn title={$t("app.screens.Studio.gallery", "Gallery")} icon="image" kind="ghost" style={{ flex: 1 }} onPress={() => pickMany('gallery', { allow: 'all', max: mode === 'story' ? 10 : maxPhotos }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
         </View> : null}
-        {swipeOn ? null : <><Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
+        {swipeOn || !adv ? null : <><Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} /></>}
         {offer ? <Card style={{ marginBottom: S.sm }}>
           <Text style={T.body}>{$t("app.r187.continue_draft", "Continue where you left off?")}</Text>
@@ -372,13 +378,13 @@ export function NewPost({ navigation, route }: any) {
           </View>
         </Card> : null}
         {draftLoad === 'failed' ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t("app.screens.Studio.couldn_t_open_your_draft_autosave_is_pau", "Couldn't open your draft. Autosave is paused so it isn't overwritten.")}</Text><Btn small kind="ghost" icon="redo" title={$t("app.screens.Studio.try_again", "Try again")} onPress={loadDraft} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></Card> : null}
-        {swipeOn ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+        {swipeOn || simple ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
           <Chip label={$t("app.screens.Studio.drop", "Drop")} icon="image" active={mode === 'post'} onPress={() => setMode('post')} />
           <Chip label={$t("app.screens.Studio.thought", "Thought")} icon="text" active={mode === 'thought'} onPress={() => setMode('thought')} />
           <Chip label={$t("app.screens.Studio.blink", "Blink")} icon="clock" active={mode === 'story'} onPress={() => setMode('story')} />
         </View>}
 
-        <View style={swipeOn ? { marginTop: S.sm, marginHorizontal: -(S.lg + 4) } : { marginTop: S.lg }} {...(swipeOn ? swipe.panHandlers : {})}>
+        <View style={swipeOn ? { marginTop: S.sm, marginHorizontal: -(S.lg + 4) } : { marginTop: S.lg }} {...(swipeOn && !simple ? swipe.panHandlers : {})}>
           {mode === 'thought' ? (
             <View><Mo motionKey="glow.r72_create_make_aspect_ratio_morph" trigger={tAspect}><View style={[s.thought, { backgroundColor: bg, overflow: 'hidden' }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}>{skyGrad && bg === BGS[0] ? <LinearGradient colors={[skyGrad.c.accent, skyGrad.c.accent2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}<Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View></Mo>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
@@ -414,7 +420,7 @@ export function NewPost({ navigation, route }: any) {
             {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
           </View>
           {!isOnline && local ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.sign_in_to_upload_this_photo", "Sign in to upload this photo.")}</Text> : null}
-          {local?.kind === 'video' ? (
+          {adv && local?.kind === 'video' ? (
             <Card style={{ marginTop: S.md }}>
               <Text style={T.h3}>{$t("app.screens.Studio.auto_edit", "Auto Edit")}</Text>
               {mode === 'post' ? <HookRow on={hooksOn} picked={hook?.id ?? null} onPick={pickHook} /> : null}
@@ -487,7 +493,7 @@ export function NewPost({ navigation, route }: any) {
               {vEdit.captions.map((c, i) => <Row key={i} icon="text" title={c.text} sub={`${c.align} · ${c.style} · at ${c.at}s`} right={<Chip label={$t("app.screens.Studio.remove", "Remove")} onPress={() => setVEdit(v => ({ ...v, captions: v.captions.filter((_, j) => j !== i) }))} />} />)}
               <NotReady feature="Auto captions" why="After you post, open ••• → Edit post → Captions to generate them from the speech (when your server has it switched on) and fix any words." fallback="type captions above." />
             </Card>) : null}
-          <Text style={[T.tiny, { marginTop: S.lg, marginBottom: S.sm }]}>{swipeOn ? lxTints : $t("app.screens.Studio.vibe_lenses", "VIBE TINTS")}</Text>
+          {adv ? <><Text style={[T.tiny, { marginTop: S.lg, marginBottom: S.sm }]}>{swipeOn ? lxTints : $t("app.screens.Studio.vibe_lenses", "VIBE TINTS")}</Text>
           {local ? <MoodPick mood={mood} lens={lens} allowed={lenses.filter(l => offeredFor(l.key, local?.kind)).map(l => l.key)} onPick={k => { setLens(k); setPower(1); }} /> : null}
           {catRow && catalog ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.xs, paddingBottom: S.sm }}>
             <Chip label={$t("app.screens.Studio.filter_all", "All")} active={!fcat} onPress={() => setFcat(null)} />
@@ -506,17 +512,17 @@ export function NewPost({ navigation, route }: any) {
           {textOk ? <MagicPick mode="glow" list={layers} onChange={setLayers} before={magic} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} place={place}
             onLens={k => { if (lenses.some(l => l.key === k) && offeredFor(k, local?.kind)) { setLens(k); setPower(1); } }} onError={m => show(m, 'err')} /> : null}
           {textOk ? <LayerEditor color={styleColor || undefined} list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
-          {drawOk ? <><Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Studio.drawing", "DRAWING")}</Text><DrawPad strokes={drawing} onChange={setDrawing} /></> : null}
+          {drawOk ? <><Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Studio.drawing", "DRAWING")}</Text><DrawPad strokes={drawing} onChange={setDrawing} /></> : null}</> : null}
         </>) : (
           <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>{(swipeOn ? BGS.map(x => x === '#14B88D' ? '#38BDF8' : x) : BGS).map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, swipeOn && { borderWidth: 1, borderColor: C.line }, bg === b && { borderColor: swipeOn ? C.violet : C.lime, borderWidth: 3 }]} />)}</View>
         )}
 
         <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><MojiKeyboard f={mf} /></View>
-        {mode === 'post' ? <WriteHelp idea={text} kinds={['caption', 'description', 'title']} use={$t("app.screens.Studio.use_text", "Add to my text")} onUse={v => { setText(x => (x.trim() ? `${x.trimEnd()}\n\n${v}` : v).slice(0, 2200)); setAiText(true); }} /> : null}
+        {adv && mode === 'post' ? <WriteHelp idea={text} kinds={['caption', 'description', 'title']} use={$t("app.screens.Studio.use_text", "Add to my text")} onUse={v => { setText(x => (x.trim() ? `${x.trimEnd()}\n\n${v}` : v).slice(0, 2200)); setAiText(true); }} /> : null}
         {tags.length ? <Mo motionKey="glow.r72_create_make_hashtag_suggest_fan" trigger={tags.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: -4, marginBottom: S.sm }}>{tags.map(t => <Tag key={t} label={t} color={t.startsWith('@') ? C.pink : C.violet} bg={t.startsWith('@') ? C.pinkSoft : C.violetSoft} />)}</View></Mo> : null}
         {tagOffer.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{tagOffer.map(t => <Chip key={'m' + t} label={t} onPress={() => setText(addTag(text, t, capMax))} />)}</View> : null}
         {faceNudgeOn && shouldNudge(faces, text) ? <View style={{ flexDirection: 'row', marginBottom: S.sm }}><Chip label={$t('app.screens.Studio.face_nudge', '{n} people in this photo. Tag them?').replace('{n}', String(faces))} onPress={() => setText((text.trimEnd() + ' @').slice(0, capMax))} /></View> : null}
-        {sugOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>
+        {adv && sugOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>
           <Chip label={$t('app.screens.Studio.reel_suggest', 'Suggest hashtags and captions')} onPress={askSug} />
           {sug?.hashtags.map(t => <Chip key={'s' + t} label={t} onPress={() => setText(addTag(text, t, capMax))} />)}
           {sug?.captions.map(c => <Chip key={'c' + c} label={c} onPress={() => setText((c + ' ' + text).slice(0, capMax))} />)}
@@ -527,7 +533,7 @@ export function NewPost({ navigation, route }: any) {
           {place ? <MapPreview lat={coords?.lat ?? null} lng={coords?.lng ?? null} name={place} h={120} /> : null}
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: coords?.lat ?? null, lng: coords?.lng ?? null, approximate: true } : null}
             onPick={(p: PickedPlace | null) => { setPlace(p?.place ?? ''); setCoords(p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null); }} />
-          {mode !== 'story' ? (<>
+          {!adv ? null : mode !== 'story' ? (<>
             {moods.length ? <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.mood_tag", "MOOD TAG")}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{moods.map(m => <Chip key={m.key} label={m.label} active={mood === m.key} onPress={() => setMood(m.key)} />)}</View>
             <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.mini_vote_optional_poll", "MINI VOTE (OPTIONAL POLL)")}</Text>
@@ -554,7 +560,7 @@ export function NewPost({ navigation, route }: any) {
           </>)}
         </Card>
 
-        {canvasOn && mode === 'post' && isOnline ? <Card style={{ marginTop: S.md }}>
+        {adv && canvasOn && mode === 'post' && isOnline ? <Card style={{ marginTop: S.md }}>
           <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.canvas_layers", "CANVAS LAYERS")}</Text>
           <Row icon="music" title={canvasAudio ? canvasAudio.name : 'Add an audio layer'} sub={$t("app.screens.Studio.your_own_voice_or_a_track_you_have_right", "Your voice or a licensed track · 90s max")} right={canvasAudio
             ? <Pressable accessibilityRole="button" onPress={() => setCanvasAudio(null)} accessibilityLabel={$t("app.screens.Studio.remove_audio", "Remove audio")}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
@@ -576,12 +582,13 @@ export function NewPost({ navigation, route }: any) {
         {audience === 'members' && membersOk ? <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap', marginTop: S.sm }}>
           <Chip label={$t("app.r105.any_member", "Any member")} active={!minTier} onPress={() => setMinTier(null)} />
           {myTiers.map(t => <Chip key={t.id} label={`${t.name}+`} active={minTier === t.id} onPress={() => setMinTier(t.id)} />)}</View> : null}
-        {mode !== 'story' && isOnline && audience !== 'chosen' ? <Card style={{ marginTop: S.md }}><Row icon="chat" title={$t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat")} sub={$t("app.screens.Studio.post2chat_after_publishing", "Post2Chat after publishing")} right={<Toggle value={toChat} onChange={setToChat} label={$t("app.screens.Studio.also_send_to_chat", "Also send to chat")} />} /></Card> : null}
-        {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: S.md }}>
+        {adv && mode !== 'story' && isOnline && audience !== 'chosen' ? <Card style={{ marginTop: S.md }}><Row icon="chat" title={$t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat")} sub={$t("app.screens.Studio.post2chat_after_publishing", "Post2Chat after publishing")} right={<Toggle value={toChat} onChange={setToChat} label={$t("app.screens.Studio.also_send_to_chat", "Also send to chat")} />} /></Card> : null}
+        {adv && mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: S.md }}>
           <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-      </Screen><FixedFooter>{wrapFoot(<>{rulesOn ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} /></Ev></>)}</FixedFooter>
+        {simple ? <Card style={{ marginTop: S.md }}><Row icon="gear" title={more ? $t("app.screens.Studio.less", "Fewer tools") : $t("app.screens.Studio.more_tools", "More")} sub={$t("app.screens.Studio.more_tools_sub", "Looks, sound, poll, schedule and other tools")} onPress={() => setMore(v => !v)} /></Card> : null}
+      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && adv ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} /></Ev></>)}</FixedFooter>
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}
     </FooterHost>

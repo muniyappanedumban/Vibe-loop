@@ -90,6 +90,7 @@ import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/
 import { StepUpHost } from './src/components/StepUpHost';
 import { Downloads } from './src/screens/Downloads';
 import { MediaLibrary } from './src/screens/MediaLibrary';   // R179 (OFF)
+import { MakeTab } from './src/screens/MakeStart';
 import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
@@ -179,7 +180,7 @@ function AppStatusBar({ mod }: { mod: 'social' | 'chat' }) {
   const light = sky ? sky.mode !== 'light' : isDark(mod);
   return <StatusBar style={light ? 'light' : 'dark'} />;
 }
-const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: NewPost, Motion, Profile, Today: Home, Spaces: SpacesHub, Me: Profile };
+const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: MakeTab, Motion, Profile, Today: Home, Spaces: SpacesHub, Me: Profile };
 const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe, Inbox: ChatList, Rooms: Towns, Work: WorkHub, VaultTab: gate('HushVault', HushVault), HushMe: ChatMe };  // VaultTab: the stack already has 'Vault' (Glow saved) and 'HushVault'
 /** Old tab deep links (?s=Home, vibeloop://open/Chats) land on the V2 tab that replaced them. */
 // (tabAlias lives in src/lib/tabs.ts so screens can use it too)
