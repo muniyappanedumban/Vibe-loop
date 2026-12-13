@@ -24,11 +24,11 @@ export function StudioAdmin() {
     setBusy(true); setMsg(null);
     try { const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) };   // read again: only the tools changed here are replaced
       await api('/admin/config/base', { method: 'PUT', body: { ...base, studioTools: { ...(base.studioTools ?? {}), ...Object.fromEntries([...dirty].map(k => [k, rows[k]])) } } });
-      await load(); setMsg('Saved (versioned, audited)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+      await load(); setMsg('Saved (versioned, kept in the history)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const saveDl = async (k: keyof Dl) => { if (!dl) return; setBusy(true); setMsg(null);
     try { const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) };
       await api('/admin/config/base', { method: 'PUT', body: { ...base, downloads: { ...DL, ...(base.downloads ?? {}), [k]: !dl[k] } } });
-      await load(); setMsg('Saved (versioned, audited)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+      await load(); setMsg('Saved (versioned, kept in the history)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Studio tools and limits">

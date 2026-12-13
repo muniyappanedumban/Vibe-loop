@@ -1,9 +1,9 @@
 /* R78 (owner: "admin control"): games competition rewards. Everything here is OFF until staff turn it on.
    - Switches: each key has a master (features.<key>) and a Hush / Glow side (defaults.<mode>.r78.<key>); they are set on All switches /
-     Switch desk (versioned, audited) — this page shows where each one stands.
+     Switch desk (versioned, kept in the history) — this page shows where each one stands.
    - Rewards catalogue: badges, skins, coupons, gifts, and wallet cash (₹10–₹100) that stays refused until the OWNER records the legal check.
    - Winners are verified by staff with evidence; a reward goes once per winner and reward; nobody can reward themselves.
-   - Winner details (address, contact) are private and encrypted; reading them needs a reason and is audited (Members → winner details). */
+   - Winner details (address, contact) are private and encrypted; reading them needs a reason and is kept in the history (Members → winner details). */
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../api';
 import { KIT } from '../App';
@@ -43,7 +43,7 @@ export function GameRewards() {
     <div className="grid">
       {msg ? <p className="small" role="status">{msg}</p> : null}
       {ov ? <Card title="Game rewards · switches" extra={<Pill tone="amber">all OFF until turned on</Pill>}>
-        <p className="muted small">Each needs its master AND the Hush / Glow side on. Change them on Switch desk (every change versioned, audited, put back).</p>
+        <p className="muted small">Each needs its master AND the Hush / Glow side on. Change them on Switch desk (every change versioned, kept in the history, put back).</p>
         <table className="tbl"><thead><tr><th>Switch</th><th>Master</th><th>Hush</th><th>Glow</th></tr></thead>
           <tbody>{ov.keys.map(k => <tr key={k.key}><td><a href="#/switchdesk">{k.key}</a></td>
             {[k.master, k.hush, k.glow].map((v, i) => <td key={i}><Pill tone={v ? 'mint' : 'gray'}>{v ? 'ON' : 'OFF'}</Pill></td>)}</tr>)}</tbody></table>

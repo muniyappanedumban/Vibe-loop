@@ -1,5 +1,5 @@
 /* R167-14 VibeRooms (features.vibeRooms, OFF): the list of room themes a group's owner or admins can choose from. A theme sets the group's rules when it is chosen;
-   changing a theme here does not change groups that already use it. GET/PUT /admin/vibe-rooms/themes (config permission, audited; the whole list is sent). */
+   changing a theme here does not change groups that already use it. GET/PUT /admin/vibe-rooms/themes (config permission, kept in the history; the whole list is sent). */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';

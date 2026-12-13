@@ -1,6 +1,6 @@
 /* RJI AI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RJI AI subscription, one person's overrides, and the models. Every change is a
-   server call that is audited; nothing here is decorative. Everything of RJI AI is OFF until the owner turns features.rji on. */
+   server call that is kept in the history; nothing here is decorative. Everything of RJI AI is OFF until the owner turns features.rji on. */
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';

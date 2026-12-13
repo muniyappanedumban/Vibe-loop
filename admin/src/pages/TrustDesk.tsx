@@ -62,7 +62,7 @@ export function TrustDesk() {
     </Card>
     <TakeSeal />
     <Card title="Document centre">
-      <p className="muted small">Masked values only (kind and last 4). Opening a picture needs a reason (10–300 characters) and confirming it's you; it is audited and downloads as a file. An Aadhaar picture showing the full number: use "Unmasked Aadhaar" (refused and deleted now).</p>
+      <p className="muted small">Masked values only (kind and last 4). Opening a picture needs a reason (10–300 characters) and confirming it's you; it is kept in the history and downloads as a file. An Aadhaar picture showing the full number: use "Unmasked Aadhaar" (refused and deleted now).</p>
       <div className="row"><input aria-label="Person id" placeholder="Person id" value={user} onChange={e => setUser(e.target.value)} /><button className="btn sm" disabled={!user.trim()} onClick={() => findDocs()}>Show documents</button></div>
       {docs ? <table className="tbl stack"><thead><tr><th>Document</th><th>Status</th><th>Pictures</th><th>Decide</th></tr></thead><tbody>
         {docs.map(d => <tr key={`${d.id}:${d.seen}`}><td>{d.kind} {d.last4 ? <code>••{d.last4}</code> : null}{d.alsoOn ? <> <Pill tone="coral">{`also on ${d.alsoOn} accounts`}</Pill></> : null}</td>

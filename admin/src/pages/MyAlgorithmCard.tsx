@@ -1,5 +1,5 @@
 /* Your algorithm (features.myAlgorithm, OFF; owner 13 Dec): people choose topics to see more or less of, and may switch their own tuning off. This card: the master switch,
-   how strong a choice is, how many topics, and which are suggested. The ranking itself stays in Ranking. GET/PUT /admin/my-algorithm (config perm, audited). */
+   how strong a choice is, how many topics, and which are suggested. The ranking itself stays in Ranking. GET/PUT /admin/my-algorithm (config perm, kept in the history). */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -17,7 +17,7 @@ export function MyAlgorithmCard() {
   // The settings are read again right before: a change somebody else just made is not sent back as it was.
   const flip = () => run(async () => { const { layers } = await api<{ layers: Record<string, Base> }>('/admin/config/layers'); const base = layers.base ?? {};
     await api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...base.features, myAlgorithm: !c.switch } } }); }, c.switch ? 'Switched off. Every feed is sorted the usual way.' : 'Switched on.');
-  const save = () => run(() => api('/admin/my-algorithm', { method: 'PUT', body: { moreBy: c.moreBy, lessBy: c.lessBy, maxTopics: c.maxTopics, suggested: c.suggested } }), 'Saved (audited).');
+  const save = () => run(() => api('/admin/my-algorithm', { method: 'PUT', body: { moreBy: c.moreBy, lessBy: c.lessBy, maxTopics: c.maxTopics, suggested: c.suggested } }), 'Saved (kept in the history).');
   const num = (k: 'moreBy' | 'lessBy' | 'maxTopics', label: string) => <label className="row small">{label} <input type="number" min={c.limits[k][0]} max={c.limits[k][1]} value={c[k]} onChange={e => setC({ ...c, [k]: +e.target.value })} /></label>;
   return <Card title="Your algorithm" extra={<Pill tone={c.switch ? 'mint' : 'amber'}>{c.switch ? 'ON' : 'OFF'}</Pill>}>
     <p className="muted small">People choose topics they want more or less of in For you and Flicks, and can switch their own tuning off. It is added after the ranking; off, every feed is sorted as before. Nothing is hidden, and the topics are not used for ads.</p>

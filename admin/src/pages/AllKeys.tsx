@@ -1,7 +1,7 @@
 /* All Keys (owner 27 Nov 2026; home of master spec §10): every key the platform depends on, in sections, with where it is
    controlled — Admin (Plugs, encrypted), server environment, or build systems. Values are never shown.
    "Import key files": the owner picks files from their keys folder; they are read IN THIS BROWSER only, previewed masked,
-   and saved through PUT /admin/integrations (encrypted, audited). Nothing is uploaded except the fields you confirm.
+   and saved through PUT /admin/integrations (encrypted, kept in the history). Nothing is uploaded except the fields you confirm.
    GET /admin/keys · PUT /admin/integrations */
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -80,7 +80,7 @@ export function AllKeys() {
   return (
     <div className="grid">
       <Card title="All Keys" extra={d ? <div className="row"><Pill tone="green">{d.summary.configured} set</Pill><Pill tone={d.summary.missing ? 'red' : 'green'}>{d.summary.missing} missing</Pill>{d.summary.gaps ? <Pill tone="amber">{d.summary.gaps} to fix</Pill> : null}<Pill tone="gray">{d.env}</Pill></div> : null}>
-        <p className="muted small">Every key LoopVib depends on, in one place. Provider keys are edited in <a className="link" href="#/plugs">Plugs</a> (encrypted, audited). Server secrets live in the server environment and build keys in the build system — this page only shows whether they are set. No value is ever shown.</p>
+        <p className="muted small">Every key LoopVib depends on, in one place. Provider keys are edited in <a className="link" href="#/plugs">Plugs</a> (encrypted, kept in the history). Server secrets live in the server environment and build keys in the build system — this page only shows whether they are set. No value is ever shown.</p>
         {inv.error ? <p className="muted">{inv.error}</p> : !d ? <p className="muted">Loading…</p> : d.sections.map(s => {
           const items = d.items.filter(i => i.section === s); if (!items.length) return null;
           return <div key={s} className="mt"><h4>{SECTION[s] ?? s}</h4>

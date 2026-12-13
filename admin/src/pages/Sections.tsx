@@ -46,7 +46,7 @@ export function SectionsPage() {
     const sel = (screen: string, id: string, k: keyof Entry, label: string, safe: boolean) => <select aria-label={`${screen} ${id} ${label}`}
       disabled={e.isLang || (k !== 'forced' && isForced(screen, id))} title={k !== 'forced' && isForced(screen, id) ? 'Forced: always shown and open' : undefined} value={tri(mine[screen]?.[id]?.[k])}
       onChange={ev => setE(screen, id, k, ev.target.value as Tri)}>
-      <option value="inherit">{label}: inherited{eff[screen]?.[id]?.[k] !== undefined ? ` (${eff[screen][id][k] ? 'yes' : 'no'})` : ' (app default)'}</option>
+      <option value="inherit">{label}: normal{eff[screen]?.[id]?.[k] !== undefined ? ` (${eff[screen][id][k] ? 'yes' : 'no'})` : ' (as the app is built)'}</option>
       <option value="yes">{label}: yes</option>{k === 'shown' && safe ? null : <option value="no">{label}: no</option>}</select>;
     const okNew = NAME.test(ns) && NAME.test(ni);
     return <>

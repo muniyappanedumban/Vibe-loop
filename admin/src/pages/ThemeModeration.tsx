@@ -1,5 +1,5 @@
 /* R114 port (the moderation part of Appearance from c04a2e714): shared themes people published (vibeloop8 server user_themes; sharing
-   is OFF: features.sharedThemes). A theme is only colours, a preset wallpaper and a font. Moderators hide or show one (audited); a hidden
+   is OFF: features.sharedThemes). A theme is only colours, a preset wallpaper and a font. Moderators hide or show one (kept in the history); a hidden
    theme answers 404 to everyone else. The appearance extras themselves (Black, chat wallpapers, keyboard look, schedule) are config
    switches (All switches / config layers). GET /admin/themes?reported=, POST /admin/themes/{code}/hide|unhide (moderation). */
 import { useCallback, useEffect, useState } from 'react';
@@ -19,7 +19,7 @@ export function ThemeModeration() {
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   if (!rows) return <Card title="Shared themes"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   return <Card title={`Shared themes · ${rows.length}`} extra={<label className="row small"><input type="checkbox" checked={reported} onChange={e => setReported(e.target.checked)} /> Reported only</label>}>
-    <p className="muted small">People can share their own colours (sharing is OFF until switched on). A theme holds only colours, a preset wallpaper and a font. Hiding is audited.</p>
+    <p className="muted small">People can share their own colours (sharing is OFF until switched on). A theme holds only colours, a preset wallpaper and a font. Hiding is kept in the history.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <table className="tbl"><thead><tr><th>Name</th><th>Code</th><th>Section</th><th>Colours</th><th>Reports</th><th>State</th><th /></tr></thead><tbody>
       {rows.map(t => <tr key={t.code}><td>{t.name}</td><td><code>{t.code}</code></td><td>{t.module}</td>
