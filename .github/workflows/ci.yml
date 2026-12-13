@@ -47,15 +47,16 @@ jobs:
           done
 
   backend:
-    name: Backend tests (${{ matrix.shard }}/10)
+    name: Backend tests (${{ matrix.shard }}/16)
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
-    # 579 test files after the Krishna35250 merge (2 Dec): one job went past 120 min; 6 shards still hit 60 min (leaving sweep). Ten shards, each its own runner and Postgres,
-    # split by file (every 10th file), ~15-25 min each. fail-fast off: every shard reports its own failures.
+    # 16 shards, each its own runner and Postgres, split by how long each file takes (backend/scripts/ci_shards.py). Split by file count, ten shards
+    # took 15 to 61 min and one hit the limit on a slow runner (13 Dec). Even shards should take about 20 min, so a runner three times slower still
+    # finishes. If a shard gets long: record the times again, or add shards; don't raise the limit. fail-fast off: every shard reports its own failures.
     strategy:
       fail-fast: false
-      matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
+      matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] }
     timeout-minutes: 75
     services:
       postgres:
@@ -115,10 +116,17 @@ jobs:
       - name: pytest (this shard's files)
         env: { SHARD: "${{ matrix.shard }}" }
         run: |
-          mapfile -t files < <(find tests -name 'test_*.py' | LC_ALL=C sort | awk -v n=10 -v s="$SHARD" '(NR - 1) % n == s - 1')
-          echo "shard $SHARD/10: ${#files[@]} files"
+          list=$(python scripts/ci_shards.py "$SHARD" 16)
+          mapfile -t files <<< "$list"
+          echo "shard $SHARD/16: ${#files[@]} files"
           # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
-          python -m pytest -q -n 4 -rs --durations=15 --timeout=120 "${files[@]}"
+          python -m pytest -q -n 4 -rs --durations=15 --timeout=120 --junitxml="$RUNNER_TEMP/times-$SHARD.xml" "${files[@]}"
+      # Read by `python scripts/ci_shards.py --record DIR`, which keeps the split even. Never decides whether the job passes.
+      - name: Keep the test times
+        if: success()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with: { name: "backend-times-${{ matrix.shard }}", path: "${{ runner.temp }}/times-${{ matrix.shard }}.xml", retention-days: 7 }
 
   backend-all:
     name: Backend tests   # main's branch protection requires this exact name: passes only if every shard passed
