@@ -7,7 +7,8 @@
 Never on production: it refuses unless ENV is dev or staging. What stays OFF, always:
   money switches (live payments stay in test mode), game cash and rewards, payouts, matched audiences,
   protected / high-impact / security / staff switches, anything under a legal hold, demo mode, switches
-  whose part is not built (admin/src/deadSwitches.ts), and blocking filters that would hide content."""
+  whose part is not built (admin/src/deadSwitches.ts), blocking filters that would hide content, and the
+  switches for languages other than English (owner, 13 Dec: English only until an admin turns them on)."""
 import json
 import os
 import re
@@ -21,6 +22,10 @@ NS = "stagingPreset"
 # Named by the owner (via vibeloop1): ON even where their kind would keep them off. Payments still run in test mode (a separate setting).
 ALWAYS = {"rji", "rjiChat", "rjiOutreach", "rjiLeads", "rjiCreate", "rjiStudio", "rjiShield", "skyline", "adsManager", "adsManagerApp", "ads",
           "phoneFirstSignup", "leadChat", "bootstrapBundle"}
+
+
+# Earlier presets turned these ON. The first --apply with this rule turns them back OFF, once; after that an admin's own choice stays.
+ENGLISH_ONLY = {"languagePacks", "langDrafts", "pushInLanguage"}
 
 
 def allowed_env() -> bool:
@@ -45,7 +50,7 @@ def plan(db) -> tuple[list, dict]:
         if v is True: continue
         kind = (META.get(k) or ("", "", "normal"))[2]
         if k in ALWAYS and not SKIP_NAME.search(k) and k not in held: on.append(k); continue
-        why = ("kind " + kind) if kind in SKIP_KINDS else "name" if SKIP_NAME.search(k) else "legal hold" if k in held else "not built" if k in dead else None
+        why = ("kind " + kind) if kind in SKIP_KINDS else "name" if SKIP_NAME.search(k) else "legal hold" if k in held else "not built" if k in dead else "English only" if k in ENGLISH_ONLY else None
         if why: kept[k] = why
         else: on.append(k)
     return on, kept
@@ -72,6 +77,9 @@ def main(argv) -> int:
         cur = db.get(M.KV, ("config", "base"), populate_existing=True); before = dict(cur.value) if cur and isinstance(cur.value, dict) else {}
         if not db.get(M.KV, (NS, "before")): db.merge(M.KV(ns=NS, key="before", value=before))      # the first apply keeps the original for --undo
         after = dict(before); after["features"] = {**(before.get("features") or {}), **{k: True for k in on}}
+        if not db.get(M.KV, (NS, "englishOnly")):
+            after["features"].update({k: False for k in ENGLISH_ONLY}); db.merge(M.KV(ns=NS, key="englishOnly", value={"done": True}))
+            print("turned OFF: " + ", ".join(sorted(ENGLISH_ONLY)))
         db.merge(M.KV(ns="config", key="base", value=after)); v = bump(db)
         audit(db, "system:staging_preset", "config.layer_put", f"staging preset: {len(on)} switches ON, config v{v}")
         db.commit(); print(f"applied, config v{v}"); return 0
