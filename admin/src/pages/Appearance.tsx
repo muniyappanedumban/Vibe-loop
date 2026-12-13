@@ -89,7 +89,7 @@ export function AppearancePage() {
         <label><input type="checkbox" checked={w.enabled !== false} onChange={e => setAp({ ...ap, wallpapers: { ...(ap.wallpapers ?? {}), enabled: e.target.checked } })} /> Wallpapers on</label>
         <div style={{ margin: '8px 0' }}>{KINDS.map(k => <label key={k} style={{ marginRight: 12 }}><input type="checkbox" checked={w.kinds?.[k] !== false}
           onChange={e => setAp({ ...ap, wallpapers: { ...(ap.wallpapers ?? {}), kinds: { ...(w.kinds ?? {}), [k]: e.target.checked } } })} /> {k}</label>)}</div>
-        <p className="muted small">Presets (JSON, up to 40): kinds plain · color/dark {'{color}'} · gradient {'{colors:[2–3]}'} · photo {'{image:/media/…}'} · filter {'{image, tint, tintOpacity 0.05–0.8}'}. Upload images in Media first.</p>
+        <p className="muted small">Presets (a list in code form, up to 40): kinds plain · color/dark {'{color}'} · gradient {'{colors:[2–3]}'} · photo {'{image:/media/…}'} · filter {'{image, tint, tintOpacity 0.05–0.8}'}. Upload images in Media first.</p>
         <textarea value={json} onChange={e => setJson(e.target.value)} rows={12} style={{ width: '100%', fontFamily: 'monospace' }} />
       </Card>
       <div><button className="btn" onClick={save}>Save {layer}</button></div>

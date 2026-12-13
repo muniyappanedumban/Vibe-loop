@@ -41,7 +41,7 @@ export function Retention() {
           <button className="btn sm ghost" onClick={() => run(true)}>Dry run</button><button className="btn sm ghost" onClick={() => run(false)}>Purge now</button></div>
       </Card>
       <Card title="Export a user's data (DSAR)">
-        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download JSON</button></div>
+        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download the file</button></div>
       </Card>
       <PrivacyDue />
     </div>

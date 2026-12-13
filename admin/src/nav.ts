@@ -358,7 +358,7 @@ export const HELP: Record<string, string> = {  // one page per line
   retention: 'How long each kind of data is kept.',
   compliance: 'Compliance reports.',
   copyright: 'Copyright takedowns.',
-  rights: 'Rights registry.',
+  rights: 'Who owns which music, picture or video, and the licences we hold.',
   uploadrights: 'Upload rights checks.',
   analytics: 'Product analytics (measured data only).',
   appfeedback: 'Answers to the in-app "How is LoopVib for you?" prompt: average, spread and notes, without names.',
