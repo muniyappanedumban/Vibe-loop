@@ -39,7 +39,7 @@ export function checkValue(s: Setting, v: J): string | null {
 
 const HUSH_RELATED = ['moodMedia', 'chatMedia', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'fadeChat', 'viewOnce', 'snaps', 'statuses'];
 const GLOW_RELATED = ['lenses', 'storyViewers', 'followRequests', 'liveCamera', 'polls', 'live'];
-const MOD_LABEL = { glow: 'Glow', hush: 'Hush', global: 'Global' } as const;
+const MOD_LABEL = { glow: 'Glow', hush: 'Hush', global: 'Whole app' } as const;
 
 /** Help text without the build-ticket prefix ("R164: ", "vlq #378: "), so staff read a plain sentence. */
 export const plainHelp = (h: string) => { const t = h.replace(/^\s*(vlq\s*#\d+|[RL]\d+|#\d+)\s*[:.]\s*/i, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -61,8 +61,8 @@ function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draf
     <div className="grow"><b title={s.path}>{s.label}</b>{s.help && <small style={{ display: 'block' }}>{plainHelp(s.help)}</small>}
       {err && <small style={{ display: 'block', color: '#d33' }} role="alert">{err}</small>}</div>
     {s.enforced ? <Pill tone="mint">Checked by the server</Pill> : <Pill tone="gray">Starting value</Pill>}
-    {set ? <Pill tone="violet">Set here</Pill> : <Pill tone="gray">Default</Pill>}
-    {set && <button className="iconbtn sm" aria-label={'Clear ' + s.path} onClick={() => upd(d => delP(d, s.path))}><Icon name="x" size={13} /></button>}
+    {set ? <Pill tone="violet">Changed here</Pill> : <Pill tone="gray">Normal setting</Pill>}
+    {set && <button className="iconbtn sm" aria-label={`Put ${s.label} back to normal`} title="Put back to normal" onClick={() => upd(d => delP(d, s.path))}><Icon name="x" size={13} /></button>}
     {input}
   </div>;
 }
@@ -71,8 +71,8 @@ function DefaultLanguage() {
   const langs = useApi<{ available: string[]; default: string }>('/admin/languages');
   const [msg, setMsg] = useState('');
   if (!langs.data) return null;
-  return <div className="frow" data-setting="languages.default"><div className="grow"><b>Default language</b> <code>languages.default</code><small style={{ display: 'block' }}>Global only (not per layer). Saved immediately · audited as config.languages.</small>{msg && <small style={{ display: 'block' }}>{msg}</small>}</div>
-    <KIT.Pill tone="gray">global</KIT.Pill>
+  return <div className="frow" data-setting="languages.default"><div className="grow"><b>Language the app starts in</b><small style={{ display: 'block' }}>For the whole app. Saved at once and kept in the history.</small>{msg && <small style={{ display: 'block' }}>{msg}</small>}</div>
+    <KIT.Pill tone="gray">whole app</KIT.Pill>
     <select aria-label="Default language" value={langs.data.default} onChange={ev => api('/admin/languages', { method: 'PUT', body: { ...langs.data, default: ev.target.value } }).then(() => { setMsg('Saved.'); langs.reload(); }, e => setMsg((e as Error).message))}>
       {langs.data.available.map(l => <option key={l} value={l}>{l}</option>)}</select></div>;
 }
@@ -89,21 +89,22 @@ export function UserAppSettingsPage() {
     const errs = ss.filter(s => getP(e.draft, s.path) !== undefined && checkValue(s, getP(e.draft, s.path)));
     const t = q.trim().toLowerCase();
     const rows = ss.filter(s => (t ? true : s.module === mod) && (s.label + ' ' + s.path + ' ' + s.help).toLowerCase().includes(t));
+    if (t) { const first = (s: Setting) => s.label.toLowerCase().split(/[^a-z0-9]+/).some(x => x.startsWith(t.split(/\s+/)[0])) ? 0 : 1; rows.sort((a, b) => first(a) - first(b)); }      // a word of the name first
     const related = mod === 'hush' ? HUSH_RELATED : mod === 'glow' ? GLOW_RELATED : [];
     return <>
-      <LayerBar e={e} note="Every user-facing default and limit for Glow, Hush and the whole app. “Checked by the server” values are enforced for everyone; “Starting value” is what a new person begins with and can change." />
-      {errs.length > 0 && <div className="errbox" role="alert">{errs.length} value{errs.length > 1 ? 's' : ''} out of range — the server will reject this save: {errs.map(s => s.path).join(', ')}</div>}
+      <LayerBar e={e} note="What people start with, and the limits, in Glow, Hush and the whole app. “Checked by the server” holds for everyone. “Starting value” is what a new person begins with and may change. Nothing changes until you press Save." />
+      {errs.length > 0 && <div className="errbox" role="alert">{errs.length} value{errs.length > 1 ? 's' : ''} cannot be saved as written. Fix: {errs.map(s => s.label).join(', ')}</div>}
       <Card title={t ? `Search · ${rows.length}` : `${MOD_LABEL[mod]} settings · ${rows.length}`} extra={<div className="row">
         <div className="tabs">{(['glow', 'hush', 'global'] as const).map(m => <button key={m} className={mod === m && !t ? 'on' : ''} onClick={() => { setMod(m); setQ(''); }}>{MOD_LABEL[m]}</button>)}</div>
-        <Search v={q} set={setQ} ph="Filter settings…" /></div>}>
-        {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>Language layers can’t change settings. Pick base, a country, zone or slab.</span></div>}
+        <Search v={q} set={setQ} ph="Search settings by name…" /></div>}>
+        {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t change settings. Pick everyone, a zone or a plan above.</span></div>}
         {rows.map(s => <SettingRow key={s.path} s={s} eff={eff} draft={e.draft} upd={e.upd} disabled={e.isLang} />)}
         {!t && mod === 'global' && <DefaultLanguage />}
       </Card>
       {!t && related.length > 0 && <Card title={`Related ${MOD_LABEL[mod]} switches`} extra={<a href="#/switches" className="linkbtn">All switches →</a>}>
         {related.map(k => { const on = eff.features?.[k] === true; const set = e.draft.features && k in e.draft.features;
-          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? k}</b> <code>features.{k}</code></div>
-            {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
+          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? k}</b><code className="easykey">features.{k}</code></div>
+            {set ? <Pill tone="violet">Changed here</Pill> : <Pill tone="gray">Normal setting</Pill>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
       </Card>}
     </>;
