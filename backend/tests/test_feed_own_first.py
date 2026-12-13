@@ -13,7 +13,7 @@ def test_the_newest_own_post_of_the_last_hour_leads_and_nothing_is_lost():
 
 
 def test_home_shows_the_post_just_made_first(client, riya):
-    pid = client.post("/posts", headers=riya, json={"text": "just made, own first"}).json()["id"]
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "just made, own first"}).json()["id"]
     for mode in ("foryou", "circle"):
         items = client.get(f"/feed/v2?mode={mode}", headers=riya).json()["items"]
         assert items[0]["id"] == pid, mode
