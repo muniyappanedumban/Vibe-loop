@@ -2,13 +2,16 @@
 // type scale uses are bundled. Loaded at boot only while Skyline is ON; a failure keeps the phone's own font (nothing breaks).
 import { Platform } from 'react-native';
 import { withSkyFont } from './skylineFace';
+import { SKY_FONT } from './skyline';
+import { addWebFonts } from './skylineWebFonts';
 
 let loaded = false, bold = false;
-/** True once both families are ready (always false while Skyline is OFF or on web, where CSS names are used instead). */
+/** True once both families are ready (always false while Skyline is OFF); on web: the browser knows where its files are. */
 export const skyFontsLoaded = () => loaded;
 
 export async function loadSkyFonts(): Promise<boolean> {
-  if (loaded || Platform.OS === 'web') return loaded;
+  if (loaded) return loaded;
+  if (Platform.OS === 'web') return (loaded = addWebFonts());      // the browser fetches each weight when a page first uses it
   try {
     const Font = require('expo-font');
     const { Manrope_800ExtraBold } = require('@expo-google-fonts/manrope/800ExtraBold');
@@ -43,5 +46,6 @@ const HEADINGS = new Set(['h1', 'h2', 'h3', 'title', 'display']);
  *  Does nothing until the files are loaded. A font the person picked in Settings is drawn on top and still wins. */
 export function wearSkyFonts(...sets: Record<string, any>[]) {
   if (!loaded) return;
-  for (const set of sets) for (const [k, st] of Object.entries(set)) if (st && typeof st === 'object' && typeof st.fontSize === 'number') st.fontFamily = HEADINGS.has(k) ? 'Manrope' : 'PlusJakartaSans';
+  const web = Platform.OS === 'web', heading = web ? SKY_FONT.headingWeb : 'Manrope', body = web ? SKY_FONT.bodyWeb : 'PlusJakartaSans';
+  for (const set of sets) for (const [k, st] of Object.entries(set)) if (st && typeof st === 'object' && typeof st.fontSize === 'number') st.fontFamily = HEADINGS.has(k) ? heading : body;
 }

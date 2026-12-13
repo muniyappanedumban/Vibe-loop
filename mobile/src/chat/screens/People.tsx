@@ -43,6 +43,8 @@ import { Mo } from '../../lib/motionKit';
 import { VibeMeterCard } from '../../components/OwnScores';
 import { TalkCardButton } from '../../components/VoiceBits';
 import { FriendCodeCard } from '../FriendCode';
+import { VibeLinkCard } from '../VibeLinkCard';
+import { vibeCircleOn } from '../../lib/vibeModules';
 import { TownBoardCard } from '../TownBoard';
 import { TownPollsCard } from '../TownPolls';
 import { TownCover, TownMediaTab } from '../TownMedia';
@@ -54,6 +56,7 @@ export function Friends({ navigation }: any) {
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
   const moReq = useMotion('hush.friend_request'); const moAccept = useMotion('hush.accept'); const moSquad = useMotion('hush.squad_list');
   const [sentN, setSentN] = useState(0); const [acceptN, setAcceptN] = useState(0);
+  const circleOn = useConfig(s => vibeCircleOn(s.cfg.features));   // R167-05 (OFF)
   const connOn = useConfig(s => (s.cfg.features as any)?.connectionsCenter === true);   // R172 (a hook: before the early return)
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const run = (p: Promise<any>, ok: string) => p.then(() => show(ok)).catch(e => show(e.message, true));
@@ -64,6 +67,8 @@ export function Friends({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.add_by_exact_id", "Add by exact @ID")} value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" /></View>
         <Fx on={moReq} kind="pop" changesOnly trigger={sentN}><CBtn title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => { const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { run(Promise.reject(new Error('Type their @ID first')), ''); return; } chat.friendRequest('@' + v).then(() => { show('Friend request sent'); setH(''); setSentN(n => n + 1); }).catch(e => show(e.message, true)); }} /></Fx></View>
       <FriendCodeCard show={show} />
+      <VibeLinkCard show={show} navigation={navigation} />
+      {circleOn ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t("app.screens.VibeCircle.title", "My Circle")} sub={$t("app.screens.VibeCircle.sub", "The friends you trust most")} onPress={() => navigation.navigate('VibeCircle')} /></CCard> : null}
       {besties.length ? (<><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.besties", "Besties")}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md }} style={{ marginBottom: 14 }}>
           {besties.map(f => <Pressable accessibilityRole="button" key={f.id} onPress={() => chat.newConv([f.id]).then(c => navigation.navigate('ChatRoom', { id: c.id }))} style={{ alignItems: 'center', width: 64 }}><CAvatar name={f.name} h={f.hue} size={54} ring online /><Text style={[ct.small, { marginTop: S.xs }]} numberOfLines={1}>{f.name.split(' ')[0]}</Text></Pressable>)}

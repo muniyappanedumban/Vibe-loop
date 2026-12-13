@@ -48,3 +48,21 @@ def test_a_studio_project_is_saved_and_opened_again(client, riya, monkeypatch):
     assert put({"text": "x"}, k="post").status_code == 409                                    # a post never overwrites a project
     assert put(body, h=login(client, "u1@demo.vibeloop.app")).status_code == 404
     assert client.delete("/me/drafts/proj_1", headers=riya).status_code == 200 and not client.get("/me/drafts?kind=studio", headers=riya).json()["items"]
+
+
+def test_a_draft_can_be_named_and_copied(client, riya, admin, monkeypatch):
+    from app import config
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    assert BASE["features"]["draftsManage"] is False
+    v = client.put("/me/drafts/dr_name1", headers=riya, json={"kind": "post", "body": {"text": "hello there"}}).json()["version"]
+    assert client.patch("/me/drafts/dr_name1", headers=riya, json={"name": "Trip"}).status_code == 404      # off
+    monkeypatch.setitem(BASE["features"], "draftsManage", True)
+    d = client.patch("/me/drafts/dr_name1", headers=riya, json={"name": "  Trip  post "}).json(); assert d["title"] == "Trip post" and d["version"] == v
+    d = client.put("/me/drafts/dr_name1", headers=riya, json={"kind": "post", "body": {"text": "changed"}, "baseVersion": v}).json()
+    assert d["title"] == "Trip post" and d["body"]["text"] == "changed"      # writing on keeps the name
+    c = client.post("/me/drafts/dr_name1/copy", headers=riya, json={}); assert c.status_code == 200, c.text
+    c = c.json(); assert c["id"] != "dr_name1" and c["title"] == "Trip post (copy)" and c["body"]["text"] == "changed" and c["version"] == 1
+    assert client.patch("/me/drafts/dr_name1", headers=riya, json={"name": ""}).json()["title"] == "changed"
+    assert client.patch("/me/drafts/dr_name1", headers=admin, json={"name": "x"}).status_code == 404 and client.post("/me/drafts/dr_name1/copy", headers=admin).status_code == 404
+    for i in ("dr_name1", c["id"]): client.delete(f"/me/drafts/{i}", headers=riya)

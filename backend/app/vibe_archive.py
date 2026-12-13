@@ -21,7 +21,9 @@ def archive(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .glow_library import _visible
     from .routes_archive import ARCHIVED
     from .routes_micro import collections
+    from .serial import post_label
     saved = [e.target for e in db.scalars(select(M.Edge).where(M.Edge.user_id == u.id, M.Edge.kind == "save").order_by(M.Edge.at.desc()).limit(200))]
     ok = _visible(db, u, saved)
-    arch = list(db.scalars(select(M.Post.id).where(M.Post.author_id == u.id, M.Post.publish_at == ARCHIVED, M.Post.hidden == False).order_by(M.Post.at.desc()).limit(200)))  # noqa: E712
-    return {"collections": collections(u, db), "saved": [i for i in saved if i in ok], "archived": arch}
+    arch = list(db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.publish_at == ARCHIVED, M.Post.hidden == False).order_by(M.Post.at.desc()).limit(200)))  # noqa: E712
+    return {"collections": collections(u, db), "saved": [i for i in saved if i in ok], "archived": [p.id for p in arch],
+            "archivedItems": [{"id": p.id, "text": post_label(p, 80), "kind": p.kind, "at": p.at} for p in arch]}

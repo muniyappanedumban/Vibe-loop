@@ -11,10 +11,12 @@ import { LOCAL_KEY, type LocalDraft } from './draftLocal';
 export { worthOffering, RECOVER_FOR_MS, type LocalDraft } from './draftLocal';
 
 export type DraftBody = Record<string, any>;
-export type Draft = { id: string; kind: 'post' | 'thought' | 'story'; title: string; body: DraftBody; version: number; device: string; createdAt: number; updatedAt: number };
+export type Draft = { id: string; kind: 'post' | 'thought' | 'story'; title: string; body: DraftBody; view?: Record<string, string>; version: number; device: string; createdAt: number; updatedAt: number };
 export const DEVICE = `${Platform.OS}`;
 
 export const listDrafts = () => call<{ items: Draft[]; max: number }>('GET', '/me/drafts');
+export const renameDraft = (id: string, name: string) => call<Draft>('PATCH', `/me/drafts/${id}`, { name });   // features.draftsManage
+export const copyDraft = (id: string) => call<Draft>('POST', `/me/drafts/${id}/copy`, {});
 export const deleteDraft = (id: string) => call('DELETE', `/me/drafts/${id}`);
 
 type State = 'idle' | 'saving' | 'saved' | 'conflict' | 'error' | 'off';
