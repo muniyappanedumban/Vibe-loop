@@ -149,7 +149,7 @@ export function About() {
             <div className="org__products">
               <p className="org__label">Products</p>
               <ul>
-                <li><Link to="/" className="org__prod"><img src="/vibeloop-mark.svg" alt="" width={40} height={40} /><span><b>VibeLoop</b><small>Social</small></span></Link></li>
+                <li><Link to="/" className="org__prod"><img src="/loopvib-mark.svg" alt="" width={40} height={40} /><span><b>VibeLoop</b><small>Social</small></span></Link></li>
                 {OTHER_APPS.map(a => (
                   <li key={a.id}><Link to={`/products/${a.id}`} className="org__prod"><img src={a.logo} alt="" width={40} height={40} style={{ background: a.logoBg }} /><span><b>{a.name}</b><small>{a.kind}</small></span></Link></li>
                 ))}

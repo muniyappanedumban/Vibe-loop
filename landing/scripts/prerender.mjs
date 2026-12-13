@@ -64,7 +64,7 @@ writeFileSync('dist/llms.txt', llmsTxt(SITE));
 writeFileSync('dist/llms-full.txt', llmsFullTxt(SITE));
 writeFileSync('dist/site.webmanifest', JSON.stringify({
   name: 'VibeLoop', short_name: 'VibeLoop', start_url: '/', display: 'standalone', background_color: '#0b0a14', theme_color: '#5b4cf5', lang: 'en-IN',
-  icons: [{ src: '/vibeloop-icon.png', sizes: '512x512', type: 'image/png' }, { src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }, { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
+  icons: [{ src: '/loopvib-icon.png', sizes: '512x512', type: 'image/png' }, { src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }, { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
 }, null, 2));
 
 let commit = 'no-git';

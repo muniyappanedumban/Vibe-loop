@@ -27,7 +27,7 @@ const MENU_EXTRA = [
 export function Brand(_props: { compact?: boolean }) {   // compact used to hide the old parent-company line (R111: removed)
   return (
     <Link to="/" className="brand">
-      <img src="/vibeloop-mark.svg" alt="" width={34} height={34} />
+      <img src="/loopvib-mark.svg" alt="" width={34} height={34} />
       <span>
         <span className="brand__name">Vibe<b>Loop</b></span>
         <span className="visually-hidden"> home</span>

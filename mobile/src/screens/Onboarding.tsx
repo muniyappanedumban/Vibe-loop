@@ -18,12 +18,13 @@ import { C } from '../theme/tokens';
 import { Btn, Thumb } from '../components/UI';
 import { Vibe } from '../components/Vibe';
 import { Icon } from '../components/Icon';
+import { BrandMark } from '../components/BrandMark';
 import { Mo } from '../lib/motionKit';
 import { useSkyline } from '../theme/skylineHooks';
 import { skyName } from '../lib/lexicon';
 
 function Logo({ size = 32 }: { size?: number }) {
-  return <View style={[s.logo, { width: size, height: size, borderRadius: size * 0.34 }]}><Icon name="loops" size={size * 0.56} color={C.ink} stroke={2.6} /></View>;
+  return <BrandMark size={size} />;
 }
 
 /** Branded loading screen: logo + name + spinner. */
@@ -129,7 +130,6 @@ function OnboardingInner({ navigation }: any) {
 }
 const s = liveSheet(() => StyleSheet.create({
   blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.3 },
-  logo: { backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   collage: { height: 260, width: 340, maxWidth: '100%', alignSelf: 'center', marginTop: 22, marginBottom: 8 },   // the tiles span 340: centred on wide screens
   tile: { position: 'absolute', borderRadius: 22, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 20 },
   vibe: { position: 'absolute' },
