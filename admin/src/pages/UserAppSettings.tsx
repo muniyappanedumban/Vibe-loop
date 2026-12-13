@@ -7,6 +7,7 @@ import { api, useApi } from '../api';
 import { Icon } from '../icons';
 import { featureKeys, featureOn, isGameSwitch, DEAD, deadNote, type RegRow } from '../switchState';
 import { differing, matrix, scopes } from '../controlMatrix';
+import { switchMatches, switchRank, switchWords, type About } from '../easyAdmin';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
@@ -120,6 +121,7 @@ export function AllSwitchesPage() {
   const { useLayerEditor, LayerBar, Gate, Card, Pill, Toggle, Search, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC } = KIT;
   const e = useLayerEditor();
   const reg = useApi<RegRow[]>('/admin/features/registry');      // the server's defaults and every key it knows (J3 F1/F2)
+  const fc = useApi<{ items: About[] }>('/admin/features/center');      // plain names and what people notice; the list still works without it
   const [q, setQ] = useState('');
   const [mod, setMod] = useState<'all' | 'games' | Mod>('all'); const [view, setView] = useState<'list' | 'matrix'>('list'); const [onlyDiff, setOnlyDiff] = useState(false);
   return <Gate rs={[...e.rs, reg]}>{() => {
@@ -129,7 +131,10 @@ export function AllSwitchesPage() {
       ...featureKeys(FEATURE_KEYS as readonly string[], reg.data).map(k => ({ sec: 'features' as const, k, desc: FEATURE_DESC[k] ?? '', mod: featMod(k, FEATURE_DESC[k]) })),
       ...(SCREEN_KEYS as readonly string[]).map(k => ({ sec: 'screens' as const, k, desc: SCREEN_DESC[k] ?? '', mod: (HUSH_SCREENS.has(k) ? 'hush' : 'glow') as Mod })),
     ];
-    const rows = all.filter(r => (mod === 'all' || (mod === 'games' ? isGameSwitch(r.k) : r.mod === mod)) && `${r.sec}.${r.k} ${r.desc} ${r.mod}`.toLowerCase().includes(t));
+    const about = Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i]));
+    const words = (r: Row) => r.sec === 'features' ? switchWords(r.k, about[r.k], FEATURE_DESC[r.k]) : { name: r.desc || r.k, notice: '', place: '', described: !!r.desc };
+    const rows = all.filter(r => (mod === 'all' || (mod === 'games' ? isGameSwitch(r.k) : r.mod === mod)) && switchMatches(t, `${r.sec}.${r.k}`, words(r), r.mod));
+    if (t) rows.sort((a, b) => switchRank(t, words(a)) - switchRank(t, words(b)));      // name matches first; the sort is stable, so the rest keeps its order
     const isOn = (r: Row) => r.sec === 'features' ? featureOn(e.eff.features?.[r.k], r.k, reg.data) : e.eff[r.sec]?.[r.k] !== false;   // unset feature = registry default (OFF), never shown ON
     const bulk = (on: boolean) => e.upd(d => { for (const r of rows) d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: on }; });
     const clear = () => e.upd(d => { for (const r of rows) if (d[r.sec]) { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; } });
@@ -152,21 +157,21 @@ export function AllSwitchesPage() {
       </Card>;
     }
     return <>
-      <div className="tabs" style={{ marginBottom: 8 }}><button className="on">List</button><button onClick={() => setView('matrix')}>Matrix (every scope)</button></div>
-      <LayerBar e={e} note="Every feature flag and screen switch in one list. Bulk actions apply to the rows currently shown and only change the draft — review, then Save. Each save is audited." />
+      <div className="tabs" style={{ marginBottom: 8 }}><button className="on">List</button><button onClick={() => setView('matrix')}>Table: every place and plan</button></div>
+      <LayerBar e={e} note="Every switch in one list. Nothing changes until you press Save: look over your changes first. The buttons below act on the rows you see. Every save is kept in the history." />
       <Card title={`All switches · ${rows.length} shown`} extra={<div className="row"><Pill tone="red">{off} off</Pill>
         <div className="tabs">{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['platform', 'Platform'], ['games', 'Games']] as const).map(([k, l]) => <button key={k} className={mod === k ? 'on' : ''} onClick={() => setMod(k)}>{l}</button>)}</div>
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
-        {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>Language layers can’t change switches. Pick base, a country, zone or slab.</span></div>}
+        {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t change switches. Pick everyone, a zone or a plan above.</span></div>}
         <div className="row" style={{ marginBottom: 10 }}>
           <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={() => bulk(true)}>Turn all shown on</button>
           <button className="btn sm danger" disabled={e.isLang || !rows.length} onClick={() => bulk(false)}>Turn all shown off</button>
-          <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={clear}>Clear shown from this layer (inherit)</button></div>
+          <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={clear}>Put all shown back to normal</button></div>
         {rows.map(r => { const on = isOn(r); const set = e.draft[r.sec] && r.k in e.draft[r.sec];
           return <div key={r.sec + r.k} className="frow" data-switch={`${r.sec}.${r.k}`}>
-            <div className="grow"><b>{r.desc || r.k}</b> <code>{r.sec}.{r.k}</code></div>
+            <div className="grow"><b>{words(r).name}</b>{words(r).notice ? <small>{words(r).notice}</small> : null}<code className="easykey">{r.sec}.{r.k}</code></div>
             <Pill tone={r.mod === 'hush' ? 'mint' : r.mod === 'glow' ? 'violet' : 'gray'}>{r.mod}</Pill>
-            {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
+            {set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>}
             {r.sec === 'features' && DEAD.has(r.k) ? <span title={deadNote(r.k)}><Pill tone="coral">not connected</Pill></span> : null}
             <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on }; })} /></div>; })}
         {!rows.length && <p className="empty">No switch matches “{q}”.</p>}

@@ -12,7 +12,7 @@ type Row = { id: string; section: string; name: string; kind: string; default: u
 type Doc = { version: number; sections: { id: string; name: string }[]; rows: Row[]; versions: { version: number; at: number; by: string; reason: string }[] };
 const PATH = '/admin/settings-registry';
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-const shown = (v: unknown) => (v === undefined ? 'as built' : v === true ? 'on' : v === false ? 'off' : String(v));
+const shown = (v: unknown) => (v === undefined ? 'normal' : v === true ? 'on' : v === false ? 'off' : String(v));
 
 export function SettingsRegistry() {
   const { Card } = KIT;
@@ -43,43 +43,45 @@ export function SettingsRegistry() {
     catch (e) { setPreview(null); setMsg((e as Error).message); }
   };
   const needle = q.trim().toLowerCase();
-  const visible = d.rows.filter(r => (needle ? `${r.name} ${r.id}`.toLowerCase().includes(needle) : r.section === sec));
+  const words = needle.split(/\s+/).filter(Boolean); const starts = (r: Row) => words.every(w => r.name.toLowerCase().split(/[^a-z0-9]+/).some(x => x.startsWith(w))) ? 0 : 1;
+  const visible = d.rows.filter(r => (needle ? words.every(w => `${r.name} ${r.id}`.toLowerCase().includes(w)) : r.section === sec));
+  if (needle) visible.sort((a, b) => starts(a) - starts(b));      // a word of the name first, then matches inside words
   const look = async (id: string) => { try { setCounts(await api(`${PATH}/${encodeURIComponent(id)}/choices`)); } catch (e) { setMsg((e as Error).message); } };
   const tri = (id: string, k: 'enabled' | 'userOverride', label: string) => {
     const v = rules[id]?.[k];
     return <select aria-label={label} disabled={busy} value={v === undefined ? '' : String(v)} onChange={e => set(id, k, e.target.value === '' ? undefined : e.target.value === 'true')}>
-      <option value="">As built</option><option value="true">Yes</option><option value="false">No</option></select>;
+      <option value="">Normal</option><option value="true">Yes</option><option value="false">No</option></select>;
   };
 
   return <>
     <Card title="Settings registry">
-      <p className="note">Every user setting in one place: whether it is offered, its default, and whether people may change it. Rules only narrow what is built; a privacy, safety or money setting waits for a second person. Version {d.version}.</p>
+      <p className="note">Every setting people see in the app: whether it is shown, what it starts as, and whether people may change it. You can only take away here, never add. A privacy, safety or money setting waits for a second person. Saved {d.version} times.</p>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <input type="search" aria-label="Search every setting" placeholder="Search every setting" value={q} onChange={e => setQ(e.target.value)} />
         <select aria-label="Section" value={sec} disabled={!!needle} onChange={e => setSec(e.target.value)}>{d.sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         {needle ? <span className="small muted">{visible.length} found in all sections</span> : null}
       </div>
-      <table className="stack"><thead><tr><th>Setting</th><th>Built as</th><th>Offered</th><th>Default</th><th>People may change</th><th>Who</th><th>Rollout %</th><th>Counts</th></tr></thead><tbody>
+      <table className="stack"><thead><tr><th>Setting</th><th>Normally</th><th>Shown to people</th><th>Starts as</th><th>People may change</th><th>Who</th><th>Share of people (%)</th><th>How many chose what</th></tr></thead><tbody>
         {visible.map(r => <tr key={r.id}>
           <td>{r.name}{r.high ? <span className="small muted"> · needs a second person</span> : null}</td>
-          <td data-l="Built as">{shown(r.default)}</td>
-          <td data-l="Offered">{tri(r.id, 'enabled', `${r.name}: offered`)}</td>
-          <td data-l="Default">{r.kind === 'bool' || r.allowed
+          <td data-l="Normally">{shown(r.default)}</td>
+          <td data-l="Shown to people">{tri(r.id, 'enabled', `${r.name}: offered`)}</td>
+          <td data-l="Starts as">{r.kind === 'bool' || r.allowed
             ? <select aria-label={`${r.name}: default`} disabled={busy} value={rules[r.id]?.default === undefined ? '' : String(rules[r.id]?.default)}
                 onChange={e => set(r.id, 'default', e.target.value === '' ? undefined : r.kind === 'bool' ? e.target.value === 'true' : e.target.value)}>
-                <option value="">As built</option>{(r.kind === 'bool' ? ['true', 'false'] : r.allowed ?? []).map(o => <option key={o} value={o}>{r.kind === 'bool' ? (o === 'true' ? 'On' : 'Off') : o}</option>)}</select>
-            : <span className="small muted">as built</span>}</td>
+                <option value="">Normal</option>{(r.kind === 'bool' ? ['true', 'false'] : r.allowed ?? []).map(o => <option key={o} value={o}>{r.kind === 'bool' ? (o === 'true' ? 'On' : 'Off') : o}</option>)}</select>
+            : <span className="small muted">normal</span>}</td>
           <td data-l="People may change">{tri(r.id, 'userOverride', `${r.name}: people may change`)}</td>
           <td data-l="Who"><select aria-label={`${r.name}: who`} disabled={busy} value={rules[r.id]?.access ?? ''} onChange={e => set(r.id, 'access', e.target.value || undefined)}>
             <option value="">Everyone</option><option value="free">Free plan only</option><option value="paid">Paid plan only</option></select></td>
-          <td data-l="Rollout %"><input type="number" min={0} max={100} step={1} style={{ width: 70 }} aria-label={`${r.name}: rollout percent`} disabled={busy} placeholder="100"
+          <td data-l="Share of people (%)"><input type="number" min={0} max={100} step={1} style={{ width: 70 }} aria-label={`${r.name}: rollout percent`} disabled={busy} placeholder="100"
             value={rules[r.id]?.rolloutPct ?? ''} onChange={e => set(r.id, 'rolloutPct', e.target.value === '' ? undefined : Math.max(0, Math.min(100, Math.round(Number(e.target.value)))))} /></td>
-          <td data-l="Counts"><button className="btn sm ghost" onClick={() => look(r.id)}>Counts</button></td>
+          <td data-l="How many chose what"><button className="btn sm ghost" onClick={() => look(r.id)}>Count</button></td>
         </tr>)}
       </tbody></table>
       {counts ? <p className="small">{counts.counts ? Object.entries(counts.counts).map(([k, n]) => `${k}: ${n.toLocaleString('en-IN')}`).join(' · ') : counts.why} <span className="muted">(counts only, rounded; small groups folded)</span></p> : null}
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <input aria-label="Reason for this change" placeholder="Reason (kept in the log)" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} />
+        <input aria-label="Reason for this change" placeholder="Reason (kept in the history)" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} />
         <button className="btn sm" disabled={busy || !changed || reason.trim().length < 5} onClick={save}>Save</button>
         <button className="btn sm ghost" disabled={busy} onClick={load}>Load again (drops my edits)</button>
       </div>
