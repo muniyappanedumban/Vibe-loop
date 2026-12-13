@@ -1,0 +1,61 @@
+"""Scale /search/all (vibeloop6, migration b8d0f2a4c6e9): trigram indexes exist, a Blink search reads its authors in one go (no N+1),
+the whole search stays under a statement budget, and a one-letter query runs no LIKE scan."""
+import time
+from sqlalchemy import event, insert, text
+from app import models as M
+from app.db import engine, SessionLocal
+
+BUDGET = 110      # all categories, measured 98 on the perf probe (was 98 + one users read per Blink found)
+
+
+def _seed(rid, n, tag):
+    db = SessionLocal(); now = int(time.time() * 1000); riya = db.get(M.User, rid)
+    tpl = {c.name: getattr(riya, c.key) for c in M.User.__table__.columns}
+    db.execute(insert(M.User), [{**tpl, "id": f"{tag}{i}", "handle": f"{tag}h{i}", "email": f"{tag}{i}@scale.test", "name": f"Scale {i}"} for i in range(n)])
+    db.execute(insert(M.Edge), [{"user_id": rid, "target": f"{tag}{i}", "kind": "follow", "at": now} for i in range(n)])
+    db.execute(insert(M.Spark), [{"id": f"{tag}s{i}", "author_id": f"{tag}{i}", "hue": 200, "text": f"masala {tag} blink", "at": now - i, "expires_at": now + 86_400_000, "close": False} for i in range(n)])
+    db.commit(); db.close()
+
+
+def _count(client, h, params):
+    n = [0]
+    def c(*a, **k): n[0] += 1
+    event.listen(engine, "before_cursor_execute", c)
+    try: r = client.get("/search/all", headers=h, params=params)
+    finally: event.remove(engine, "before_cursor_execute", c)
+    assert r.status_code == 200, r.text
+    return n[0], r.json()
+
+
+def test_trigram_indexes_exist():
+    from app.models import SEARCH_ALL_TRGM
+    with engine.connect() as c:
+        if not c.execute(text("select 1 from pg_extension where extname = 'pg_trgm'")).first(): return
+        have = {r[0] for r in c.execute(text("select indexname from pg_indexes where indexname like '%_trgm'"))}
+    assert {n for n, _, _ in SEARCH_ALL_TRGM} | {"ix_posts_text_trgm", "ix_users_handle_trgm", "ix_users_name_trgm"} <= have
+
+
+def test_blink_authors_read_once_and_budget(client, riya, admin):
+    from tests.test_v5 import set_features
+    set_features(client, admin, unifiedSearch=True)
+    rid = client.get("/me", headers=riya).json()["id"]
+    _seed(rid, 2, "sca")
+    few, body = _count(client, riya, {"q": "masala", "cats": "blinks", "limit": 20})
+    assert len(body["results"]["blinks"]) == 2
+    _seed(rid, 12, "scb")
+    many, body = _count(client, riya, {"q": "masala", "cats": "blinks", "limit": 20})
+    assert len(body["results"]["blinks"]) == 14 and many == few      # no extra statement per Blink
+    total, body = _count(client, riya, {"q": "masala", "limit": 20})
+    assert total <= BUDGET and not body["failed"]
+
+
+def test_one_letter_runs_no_like(client, riya, admin):
+    from tests.test_v5 import set_features
+    set_features(client, admin, unifiedSearch=True)
+    seen = []
+    def c(conn, cur, stmt, *a, **k): seen.append(stmt)
+    event.listen(engine, "before_cursor_execute", c)
+    try: r = client.get("/search/all", headers=riya, params={"q": "m"})
+    finally: event.remove(engine, "before_cursor_execute", c)
+    assert r.status_code == 200 and set(r.json()) >= {"q", "results", "failed", "marks", "emptyMark"} and not any(r.json()["results"].values())
+    assert not any(" LIKE " in s for s in seen)
