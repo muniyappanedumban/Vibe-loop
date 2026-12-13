@@ -5,7 +5,7 @@ from app import config_resolver as R, settings_registry as SR
 def test_switch_is_off_by_default_and_the_row_is_listed():
     assert R.BASE["features"]["lowBatteryMode"] is False
     row = next(r for r in SR.ROWS if r["id"] == "control.lowBattery")
-    assert row["store"] == "settings.lowBattery" and row["allowed"] == ["off", "on", "auto"] and row["default"] == "off" and row["gate"] == "lowBatteryMode" and row["change"] == "/settings"
+    assert row["store"] == "settings.lowBattery" and row["allowed"] == ["off", "on", "auto"] and row["default"] == "auto" and row["gate"] == "lowBatteryMode" and row["change"] == "/settings"
 
 
 def test_a_persons_choice_is_kept_and_a_wrong_value_never_is(client, riya):
