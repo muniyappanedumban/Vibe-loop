@@ -79,3 +79,9 @@ test('place reviews: only customers own, an empty place says so, and the card sh
   const fs = await import('node:fs'); const scr = fs.readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8'); const box = fs.readFileSync(new URL('../src/components/PlaceReviews.tsx', import.meta.url), 'utf8');
   assert.match(scr, /info\.reviews \? <PlaceReviews/); assert.doesNotMatch(box, /google/i); assert.match(box, /maxLength=\{500\}/);
 });
+
+test('road alerts: a group of their own with a line that says the data is incomplete', async () => {
+  const { NEAR_ICON, nearLayer } = await import('../src/lib/cityMap'); assert.equal(NEAR_ICON.road, 'flag'); assert.equal(nearLayer('road'), 'near:road');
+  const fs = await import('node:fs'); const scr = fs.readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
+  assert.match(scr, /layer === nearLayer\('road'\) \? <Text[^]*road_note/); assert.doesNotMatch(scr, /live traffic|speed limit/i);
+});

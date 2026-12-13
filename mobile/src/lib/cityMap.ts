@@ -68,7 +68,7 @@ export function fitCircle(at: At, km: number, px: number): { z: number; r: numbe
 /** Near me: the layer name the server knows for a group, and the zoom that shows about 5 km around a point. */
 export const nearLayer = (key: string) => `near:${key}`;
 export const NEAR_ZOOM = 14;
-export const NEAR_ICON: Record<string, string> = { food: 'gift', shops: 'shop', fuel: 'bolt', money: 'cash', health: 'shield', views: 'compass' };
+export const NEAR_ICON: Record<string, string> = { food: 'gift', shops: 'shop', fuel: 'bolt', money: 'cash', health: 'shield', views: 'compass', road: 'flag' };
 // Customer reviews of a place (travelReviews): only LoopVib people's own, so "No reviews yet" is the usual start.
 export type PlaceReview = { id: string; rating: number; text: string; author: { id: string; name: string } | null };
 export type PlaceReviewList = { avg: number | null; count: number; items: PlaceReview[]; mine: PlaceReview | null };
