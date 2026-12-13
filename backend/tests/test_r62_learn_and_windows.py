@@ -26,6 +26,16 @@ def test_ads_learn_articles_hidden_while_switched_off(client, admin, monkeypatch
     home = client.get("/support/help/home?module=glow&platform=web").json()
     assert {c["id"] for c in home["categories"]} >= {"ads-learn", "ads-guide"} and client.get("/support/help/ads-first-ad?module=glow").status_code == 200
 
+def test_the_apps_ads_pages_read_the_ads_guides(client, admin, riya, monkeypatch):
+    import app.config_resolver as _CR; monkeypatch.setitem(_CR.BASE["features"], "adworks.learn", False)
+    client.post("/admin/learn/starter", headers=admin); base(client, admin, {"adworks.learn": False})
+    q = "/learn/guides?module=glow&section=ads-learn"; one = "/learn/guides/ads-first-ad?module=glow"
+    assert client.get(q, headers=riya).status_code == 403 and client.get(one, headers=riya).status_code == 403
+    base(client, admin, {"adworks.learn": True})
+    assert "ads-first-ad" in [g["slug"] for g in client.get(q, headers=riya).json()["items"]]
+    assert "ads-reports" in [g["slug"] for g in client.get(q.replace("ads-learn", "ads-guide"), headers=riya).json()["items"]]
+    assert client.get(one, headers=riya).json()["body"] and client.get(q.replace("glow", "hush"), headers=riya).status_code == 403
+
 def test_guides_need_the_master_and_the_mode(client, admin, riya):
     with SessionLocal() as db:
         db.add(M.Page(slug="g-video-1", module="glow", kind="guide", title="Shoot in good light", summary="s", body="word " * 450, published=True))

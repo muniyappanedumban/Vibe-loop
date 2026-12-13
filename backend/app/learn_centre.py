@@ -20,6 +20,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["learn"])
 SECTIONS = ("creatorGrowth", "learningCentre", "videoGuide", "captionGuide", "algorithmGuide", "creatorAnalytics", "audienceGrowth", "adsGuide")
 GUIDE_SECTIONS = ("learningCentre", "videoGuide", "captionGuide", "algorithmGuide", "audienceGrowth", "adsGuide")
+ADS_SECTIONS = ("ads-learn", "ads-guide")   # the Ads Manager's own guides, read by the app's Ads pages; one switch, adworks.learn
 from .config_resolver import BASE
 for _k in SECTIONS: BASE["features"].setdefault(_k, False)
 BASE["features"].setdefault("adworks.learn", False)
@@ -39,6 +40,7 @@ def gated(db: Session, u: M.User | None) -> set[str]:
 def guide_section_on(db: Session, u: M.User, module: str, section: str) -> bool:
     from .realtime import feature
     from .user_app import setting
+    if section in ADS_SECTIONS: return module == "glow" and feature(db, u, "adworks.learn") is True
     # literal names, so the switch scan reads each (test_switches_closed)
     master = {"creatorGrowth": feature(db, u, "creatorGrowth"), "learningCentre": feature(db, u, "learningCentre"), "videoGuide": feature(db, u, "videoGuide"),
               "captionGuide": feature(db, u, "captionGuide"), "algorithmGuide": feature(db, u, "algorithmGuide"), "creatorAnalytics": feature(db, u, "creatorAnalytics"),
@@ -55,7 +57,7 @@ def _guides(db: Session, module: str, section: str) -> list[M.Page]:
 @router.get("/learn/guides")
 def list_guides(module: str = Query(..., pattern="^(hush|glow)$"), section: str = Query(..., max_length=30), lang: str | None = Query(None, max_length=5),
                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if section not in GUIDE_SECTIONS: raise HTTPException(404, "No such section")
+    if section not in GUIDE_SECTIONS + ADS_SECTIONS: raise HTTPException(404, "No such section")
     if not guide_section_on(db, u, module, section): raise HTTPException(403, "This section isn't available right now")
     return {"items": [{"slug": p.slug, "title": p.title, "summary": p.summary, "minutes": minutes(p.body)} for p in _guides(db, module, section)]}
 
@@ -65,7 +67,7 @@ def one_guide(slug: str, module: str = Query(..., pattern="^(hush|glow)$"), lang
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Page, slug); m = (db.get(M.KV, ("help", f"meta:{slug}")) or M.KV(value={})).value or {}
     sec = m.get("category")
-    if not p or not p.published or p.kind != "guide" or p.module not in (module, "both") or sec not in GUIDE_SECTIONS: raise HTTPException(404, "Not found")
+    if not p or not p.published or p.kind != "guide" or p.module not in (module, "both") or sec not in GUIDE_SECTIONS + ADS_SECTIONS: raise HTTPException(404, "Not found")
     if not guide_section_on(db, u, module, sec): raise HTTPException(403, "This section isn't available right now")
     return {"slug": p.slug, "title": p.title, "summary": p.summary, "body": p.body, "minutes": minutes(p.body), "section": sec, "module": p.module, "updatedAt": p.updated_at}
 
