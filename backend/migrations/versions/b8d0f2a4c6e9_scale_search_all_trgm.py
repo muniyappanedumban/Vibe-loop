@@ -2,13 +2,13 @@
 (an index cut off half-way is dropped and built again, so this is safe to run again). Skipped quietly where pg_trgm can't be installed.
 
 Revision ID: b8d0f2a4c6e9
-Revises: a9c1e3f5b7d2
+Revises: c7e9a1b3d5f7
 """
 from typing import Sequence, Union
 from alembic import op
 
 revision: str = "b8d0f2a4c6e9"
-down_revision: Union[str, Sequence[str], None] = "a9c1e3f5b7d2"
+down_revision: Union[str, Sequence[str], None] = "c7e9a1b3d5f7"
 branch_labels = None
 depends_on = None
 
