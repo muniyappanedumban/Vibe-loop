@@ -32,4 +32,4 @@ export const hushShown = (): boolean => sideOpen(now, 'chat');
 export const glowShown = (): boolean => sideOpen(now, 'social');
 /** Notices of a closed side are not listed; safety, account and money notices always are. */
 export const noticeShown = (n: { module?: string | null; kind?: string; route?: string | null }): boolean =>
-  ['security', 'account', 'copyright', 'approval', 'payment', 'earning'].includes(n.kind ?? '') || ((n.module !== 'chat' || hushShown()) && (n.module !== 'social' || glowShown()) && routeShown(String(n.route ?? '')));
+  ['security', 'safety', 'account', 'copyright', 'approval', 'payment', 'earning'].includes(n.kind ?? '') || ((n.module !== 'chat' || hushShown()) && (n.module !== 'social' || glowShown()) && routeShown(String(n.route ?? '')));

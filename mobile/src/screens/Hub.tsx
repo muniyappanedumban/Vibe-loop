@@ -1,4 +1,3 @@
-import { pageSideOpen } from '../lib/sides';
 import { SkylineButton } from '../components/SkylineButtons';
 import { SkyGlyph, SkyStars } from '../components/SkyGlyph';
 import { CreatorCards } from '../components/CreatorCards';
@@ -9,7 +8,7 @@ import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
 import { plain, useSwitch } from '../lib/config';
-import { glowShown, hushShown } from '../lib/sides';
+import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
 import { PassportRow } from './Competitions';

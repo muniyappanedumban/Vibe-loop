@@ -22,7 +22,6 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .perms import perm
-from .search_sides import search_follows
 
 router = APIRouter()
 CFG = perm("config")
@@ -223,7 +222,6 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt:
             "filters": {"applicable": applicable(type, module), "applied": flt}}
 
 @router.get("/search/v3")
-@search_follows
 def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), type: Literal["all", "people", "posts", "tags", "hoods", "loops", "jobs", "businesses"] = "all",
               module: Literal["glow", "hush"] = "glow", limit: int = Query(10, ge=1, le=40), save: bool = False, private: bool = False,
               verified: bool = False, following: bool = False, state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"),

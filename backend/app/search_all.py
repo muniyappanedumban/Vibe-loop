@@ -30,7 +30,6 @@ from .db import get_db
 from .feature_registry import META
 from . import models as M
 from .security import current_user
-from .search_sides import search_follows
 
 BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
 # R187 §2: the search tabs, each the kinds it shows, each with its own switch (released kinds ON, a new kind OFF); a tab switched off is
@@ -263,7 +262,6 @@ def finders():
 
 
 @router.get("/search/all")
-@search_follows
 def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
                businessCategory: str = Query("", max_length=40), page: int = Query(0, ge=0, le=9), tab: str = Query("", max_length=20),
                author: str = Query("", max_length=40),

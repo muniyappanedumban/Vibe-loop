@@ -389,10 +389,11 @@ def _gate(db, u: M.User, uid: str, kind: str, title: str, body: str, data: dict,
     """The person's own rules for a push that isn't forced, in order. (why it stops, or None; the title and body to show)."""
     from .realtime import feature
     from .v2common import prof
-    from .config_resolver import resolve
-    mods = resolve(db, u)["modules"]      # a side the admin switched off sends nothing to a phone
-    if kind not in SIDELESS and (module == "chat" or kind in HUSH_NAMED - {"orbit"} | {"screenshot", "mood"}) and mods.get("chat") is not True: return "module_off", title, body
-    if kind in GLOW_ONLY and module in (None, "social") and mods.get("social") is not True: return "module_off", title, body
+    hush = kind not in SIDELESS and (module == "chat" or kind in HUSH_NAMED - {"orbit"} | {"screenshot", "mood"}); glow = kind in GLOW_ONLY and module in (None, "social")
+    if hush or glow:      # a side the admin switched off sends nothing to a phone
+        from .config_resolver import resolve
+        mods = resolve(db, u)["modules"]
+        if hush and mods.get("chat") is not True or glow and mods.get("social") is not True: return "module_off", title, body
     if by and kind in GLOW_WORDS and module in (None, "social"):      # somebody this person muted in Glow (the notice in the app stays; Hush has its own mutes)
         from .content_prefs import active, muted_author
         if muted_author(active(db, u), by, "notifications"): return "off", title, body

@@ -14,10 +14,12 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .kvutil import kv_lock
-from .my_day import CLAIM, CONTENT, SLUG, CheckIn, PublishIn, checked_only, need
+from .my_day import CLAIM, SLUG, CheckIn, PublishIn, checked_only, need
+from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["my-day"])
+CONTENT = perm("content")
 Kind = Literal["workouts", "yoga"]
 NS = {"workouts": "myday_workout", "yoga": "myday_yoga"}
 LEVELS = ("easy", "medium", "hard")

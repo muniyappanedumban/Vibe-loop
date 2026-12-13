@@ -151,6 +151,7 @@ KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "h
          "near_copies.py": "never stopped: compares pictures, no AI", "colour_search.py": "never stopped: the main colours of a photo, no AI",
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
          "wm_copy.py": "asks",
+         "clear_sound.py": "never stopped: plain sound and picture filters, no AI",
          "magic_video.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks before every batch)",
          "rji_studio.py": "asks", "rji_voice.py": "asks",
          "rji_avatar.py": "never stopped: engine wrapper run only inside rji_studio's job (run_studio asks ai_stop before every batch)",

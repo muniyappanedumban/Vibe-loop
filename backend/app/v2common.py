@@ -324,3 +324,8 @@ def sides_shut(db: Session, u: M.User | None) -> set[str]:
 
 def need_glow(db: Session, u: M.User) -> None:      # 403, not 503: the app would send a 503 again and again
     if glow_off(db, u): raise HTTPException(403, "Glow is switched off right now")
+
+def side_off(db: Session, u: M.User | None, side: str) -> bool:
+    """For what doesn't come in by an address (live frames): the side is switched off, or stopped by the platform."""
+    from .config_resolver import resolve
+    return resolve(db, u)["modules"].get(side) is not True or bool(stop_row(db, side))

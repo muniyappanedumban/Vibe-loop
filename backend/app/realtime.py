@@ -795,7 +795,7 @@ def handle(uid: str, msg: dict) -> dict | None:
         if not frame_ok(db, uid, msg): return err("not_allowed", "This test account can't do that", t)
         if t in ("typing", "read", "delivered") or t.startswith("call."):
             from .calls import ENDS
-            from .search_sides import side_off
+            from .v2common import side_off
             if t not in ENDS and side_off(db, u, "chat"): return err("disabled", "Hush is switched off right now", t)      # main switch; a call that is on can always be hung up
         if t == "typing":
             from .v2common import ghost_now

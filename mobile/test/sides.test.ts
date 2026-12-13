@@ -34,6 +34,6 @@ test('the tabs, the pages and the switch all ask the main switches', () => {
 test('notices of a closed side are gone; safety, account and money ones stay', () => {
   setSides({ social: true, chat: false });
   assert.equal(noticeShown({ module: 'chat', kind: 'message' }), false); assert.equal(noticeShown({ module: 'social', kind: 'like', route: 'ChatRoom' }), false);
-  assert.ok(noticeShown({ module: 'chat', kind: 'security' }) && noticeShown({ module: 'chat', kind: 'payment' }) && noticeShown({ module: 'social', kind: 'like', route: 'PostDetail' }));
+  assert.ok(noticeShown({ module: 'chat', kind: 'security' }) && noticeShown({ module: 'chat', kind: 'payment' }) && noticeShown({ module: 'chat', kind: 'safety', route: 'SafeArrival' }) && noticeShown({ module: 'social', kind: 'like', route: 'PostDetail' }));
   setSides({ social: true, chat: true });
 });
