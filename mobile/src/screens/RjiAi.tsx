@@ -457,9 +457,11 @@ export function RjiAds({ navigation }: any) {
   };
   const b = ov?.business;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.RjiAi.rji_ai_advertising", "RJI AI Advertising")} sub={$t('app.screens.RjiAds.sub', 'RJI drafts and reads your ads. Nothing is submitted or spent without you.')}
-      right={<Chip label={$t('app.screens.RjiAds.manual', 'Ads Manager')} color={k.accent} onPress={() => navigation.navigate('Business')} />} />
-    <LoadState loading={!ov && !err} err={err} />
+    <Header title={$t("app.screens.RjiAi.rji_ai_advertising", "RJI AI Advertising")} sub={$t('app.screens.RjiAds.sub', 'RJI drafts and reads your ads. Nothing is submitted or spent without you.')} />
+    <View style={{ flexDirection: 'row', marginBottom: 8 }}><Chip label={$t('app.screens.RjiAds.manual', 'Ads Manager')} color={k.accent} onPress={() => navigation.navigate('Business')} /></View>
+    {err && /is off in your RJI AI settings/i.test(err) ? <Card><Text style={[T.body, { color: k.ink }]}>{err}</Text>
+      <Btn small kind="ghost" title={$t('app.screens.RjiAds.settings', 'RJI AI settings')} style={{ marginTop: 8 }} onPress={() => navigation.navigate('RjiSettings')} /></Card>
+      : <LoadState loading={!ov && !err} err={err} />}
     {ov && !b ? <Card><Text style={[T.body, { color: k.ink }]}>{ov.message ?? 'No business account yet.'}</Text>
       <Btn small title={$t('app.screens.RjiAds.open', 'Open Ads Manager')} style={{ marginTop: 8 }} onPress={() => navigation.navigate('Business')} /></Card> : null}
     {b ? <>
