@@ -92,6 +92,8 @@ def test_money_is_written_the_way_people_read_it():
 
 def test_an_ordinary_top_up_keeps_the_companys_second_person(client, admin, riya, biz, monkeypatch):
     from app.config_resolver import BASE
+    from app import sandbox
+    monkeypatch.setattr(sandbox, "enabled", lambda: True)      # the test payment page; without it there is no gateway (409)
     limits(client, admin, biz, approvalAbove=0); top = lambda: client.post("/business/wallet/topup", json={"amount": 60_000}, headers=riya)      # noqa: E731
     r = top(); assert r.status_code == 403 and "second person" in r.text, r.text
     limits(client, admin, biz, approvalAbove=100_000); assert top().status_code == 200; assert top().status_code == 403      # two together pass the limit
