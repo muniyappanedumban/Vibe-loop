@@ -5,7 +5,6 @@ from app import config, competitions as C
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from app import models as M
-import pytest
 
 
 def _on(mp):
