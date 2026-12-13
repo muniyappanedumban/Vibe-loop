@@ -49,9 +49,9 @@ export function AppearancePage() {
   const w = val('wallpapers') ?? {};
   return (
     <div className="grid">
-      <Card title="Appearance — layer">
+      <Card title="Appearance: who it is for">
         <select value={layer} onChange={e => setLayer(e.target.value)}>{Object.keys(layers.data.layers).filter(k => !k.startsWith('lang:')).map(k => <option key={k}>{k}</option>)}</select>
-        <p className="muted small">India, zone and tier layers override base. Language layers can't change appearance.</p>
+        <p className="muted small">India, a zone or a creator tier can have its own look in place of everyone's. A language can't change appearance.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
       <Card title={`${L.design} design`}>

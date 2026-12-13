@@ -270,7 +270,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['privacyctl', 'Privacy Controls'],
   ['sections', 'Screen sections'],
   ['screens', 'Screen switches'],
-  ['limits', 'Limits and layers'],
+  ['limits', 'Limits and groups'],
   ['zones', 'Zones'],
   ['websites', 'Websites'],
   ['compare', 'Price Comparison'],
@@ -1579,7 +1579,7 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
   const first: Record<string, string> = { base: 'base', country: 'country:IN', zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
   const go = (k: string) => setHp('layer', k === 'base' ? null : k);
   return <Card className="layerbar" title="Who this applies to" extra={<div className="row"><LivePill /><Pill tone="violet">config v{e.lr.data!.version}</Pill>
-    {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New layer · not saved</Pill>}</div>}>
+    {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New group · not saved</Pill>}</div>}>
     <p className="note">Settings apply in this order: <b>all India → zone → creator tier → language</b>. A later one wins over an earlier one. {note}</p>
     <div className="row">
       <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{LAYER_KIND[k]}</button>)}</div>
@@ -1592,7 +1592,7 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     {e.err && <div className="errbox" role="alert">Server rejected the save: {e.err}</div>}
     <div className={'savebar' + (e.dirty ? ' dirty' : '')}>
       <span>{e.dirty ? `Unsaved changes for ${layerName(e.layer)}.` : 'Saving applies at once and is written to Change history.'}</span>
-      <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={async () => { if (await sure(`Delete the settings of ${e.layer}? People there get the wider settings at once. The history can put them back.`)) e.remove(); }}>Delete layer</button>}
+      <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={async () => { if (await sure(`Delete the settings of ${e.layer}? People there get the wider settings at once. The history can put them back.`)) e.remove(); }}>Delete this group's settings</button>}
         <button className="btn sm ghost" disabled={!e.dirty || e.busy} onClick={e.discard}>Discard</button>
         <button className="btn sm prism" disabled={!e.dirty || e.busy || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={() => setReview(true)}>Review and save</button></div>
     </div>
@@ -1610,12 +1610,12 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
 const LAYER_KIND = { base: 'Everyone', country: 'India', zone: 'Zone', slab: 'Creator tier', lang: 'Language' } as const;
 /** Plain name for a stored layer key: "zone:IN-SOUTH" reads "Zone IN-SOUTH", "base" reads "Everyone". */
 const layerName = (k: string) => { const [kind, id] = k.split(':'); const n = LAYER_KIND[kind as keyof typeof LAYER_KIND]; return !n ? k : kind === 'base' || kind === 'country' ? n : `${n} ${id ?? ''}`.trim(); };
-const Src = ({ set }: { set: boolean }) => set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>;
+const Src = ({ set }: { set: boolean }) => set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>;
 
 function NavigationPage() {
   const e = useLayerEditor();
   return <Gate rs={e.rs}>{() => <>
-    <LayerBar e={e} note={e.isLang ? 'A language layer can only rename items; renames are saved as nav.<Key> strings.' : 'Item order, on/off and labels are saved as the full nav list for this layer.'} />
+    <LayerBar e={e} note={e.isLang ? 'A language layer can only rename items; renames are saved as nav.<Key> strings.' : 'The order, on/off and names here are saved for the group of people chosen above.'} />
     <ModuleNames e={e} />
     <div className="grid g2">{MODS.map(m => <NavModule key={m} e={e} mod={m} />)}</div>
     {!e.isLang && <NavV2 e={e} />}
@@ -1644,13 +1644,13 @@ function ModuleNames({ e }: { e: LE }) {
   });
   const label: Record<string, string> = { social: 'Social module name', chat: 'Chat module name' };
   return <Card title="Module names" className="modnames" extra={<Src set={MODS.some(m => own(m) !== undefined)} />}>
-    <p className="note">Shown in the app’s D-Switch and screen titles. {e.isLang ? 'Saved as module.social / module.chat strings for this language.' : 'Saved as moduleNames on this layer; language layers can translate them.'}</p>
+    <p className="note">Shown in the app’s D-Switch and screen titles. {e.isLang ? 'Saved as module.social / module.chat strings for this language.' : 'Saved for the group chosen above; a language can translate them.'}</p>
     <div className="row modnames-body">
       <div className="grow">{MODS.map(m => { const v = val(m); const er = modNameErr(v); return <label key={m} className="field" data-modname={m}>
         <span className="small muted">{label[m]}</span>
         <div className="row"><input aria-label={label[m]} value={v} maxLength={16} onChange={ev => set(m, ev.target.value)} />
           {own(m) !== undefined && <button className="linkbtn small" onClick={() => clear(m)}>clear</button>}</div>
-        <small className={er ? 'bad' : 'muted'}>{er ?? `${v.trim().length}/16 · ${own(m) !== undefined ? 'this layer' : 'inherited'}`}</small></label>; })}</div>
+        <small className={er ? 'bad' : 'muted'}>{er ?? `${v.trim().length}/16 · ${own(m) !== undefined ? 'changed here' : 'normal setting'}`}</small></label>; })}</div>
       <div className="dswitch-pv" aria-label="D-Switch preview">
         <span className="small muted">D-Switch preview</span>
         <div className="dswitch">{MODS.map((m, i) => <span key={m} className={i === 0 ? 'on' : ''}>{val(m).trim() || '—'}</span>)}</div>
@@ -1669,7 +1669,7 @@ function NavModule({ e, mod, field = 'nav' }: { e: LE; mod: typeof MODS[number];
   const modSet = e.draft.modules && mod in e.draft.modules;
   return <Card title={`${cap(mod)} module`} className={'navmod' + (modOn ? '' : ' modoff')} extra={<div className="row"><Src set={!!modSet} /><span className="small muted">{modOn ? 'On' : 'Off'}</span>
     <Toggle label={`${mod} module`} on={modOn} disabled={e.isLang} onClick={() => e.upd(d => { d.modules = { ...(d.modules ?? {}), [mod]: !modOn }; })} /></div>}>
-    <p className="note">Bottom tabs of the {cap(mod)} module, in order. {e.draft.nav?.[mod] || (e.isLang && items.some(i => e.draft.languages?.strings?.['nav.' + i.key])) ? 'This layer overrides the list.' : 'Inherited — edit to override in this layer.'}</p>
+    <p className="note">Bottom tabs of the {cap(mod)} module, in order. {e.draft.nav?.[mod] || (e.isLang && items.some(i => e.draft.languages?.strings?.['nav.' + i.key])) ? 'This group has its own list.' : 'Follows the normal list. Edit it to give this group its own.'}</p>
     {items.map((it, i) => <div key={it.key} className={'navrow' + (it.enabled === false ? ' off' : '')} data-nav={`${mod}-${it.key}`}>
       <span className="fn">{i + 1}</span><span className="tico"><Icon name={'t-' + it.icon} size={18} /></span>
       <div className="grow"><input aria-label={`${it.key} label`} value={it.label} maxLength={30} onChange={ev => setLabel(i, ev.target.value)} /><small><code>{it.key}</code></small></div>
@@ -1685,7 +1685,7 @@ function NavV2({ e }: { e: LE }) {
   const on = e.eff.features?.navV2 === true;
   return <Card title="V2 tab sets (Today · Explore · Create · Nooks · Me / Inbox · Rooms · Work · Vault · Me)" extra={<div className="row"><Src set={e.draft.features && 'navV2' in e.draft.features} /><span className="small muted">{on ? 'On' : 'Off'}</span>
     <Toggle label="V2 tab sets" on={on} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), navV2: !on }; })} /></div>}>
-    <p className="note"><code>features.navV2</code> — off by default. While on, these lists replace the bottom tabs above for this layer; links to old tabs (Hub, Hush chats, Hoods, Me) open the matching new tab. Saved and audited like any layer edit.</p>
+    <p className="note"><code>features.navV2</code> — off by default. While on, these lists replace the bottom tabs above for this group; links to old tabs (Hub, Hush chats, Hoods, Me) open the matching new tab. Saved and kept in the history like any other change.</p>
     <div className="grid g2">{MODS.map(m => <NavModule key={m} e={e} mod={m} field="navV2" />)}</div>
   </Card>;
 }
@@ -1702,11 +1702,11 @@ function ScreensPage() {
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="A screen that is off is hidden in the app. Its server routes close only through the feature switch it belongs to (Features page). Account, safety, law and money-owed screens are always on." />
     <Card title={`Screens · ${SCREEN_KEYS.length}`} extra={<div className="row"><Pill tone="red">{SCREEN_KEYS.filter(k => e.eff.screens[k] === false).length} off</Pill><Search v={q} set={setQ} ph="Filter screens…" /></div>}>
-      {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>Language layers can’t switch screens. Pick base, a country, zone or slab.</span></div>}
+      {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t switch screens. Pick everyone, a zone or a creator tier above.</span></div>}
       <div className="sgrid">{SCREEN_KEYS.filter(k => (k + ' ' + (SCREEN_DESC[k] ?? '')).toLowerCase().includes(q.toLowerCase())).map(k => {
         const on = e.eff.screens[k] !== false; const set = e.draft.screens && k in e.draft.screens;
         return <div key={k} className={'stile' + (on ? '' : ' off') + (set ? ' set' : '')} data-screen={k}>
-          <div className="grow"><b>{k}</b>{SCREEN_DESC[k] && <small>{SCREEN_DESC[k]}</small>}<small>{set ? <button className="linkbtn" onClick={() => e.upd(d => { delete d.screens[k]; })}>this layer · clear</button> : 'inherited'}</small></div>
+          <div className="grow"><b>{k}</b>{SCREEN_DESC[k] && <small>{SCREEN_DESC[k]}</small>}<small>{set ? <button className="linkbtn" onClick={() => e.upd(d => { delete d.screens[k]; })}>changed here · put back</button> : 'inherited'}</small></div>
           {ESSENTIAL_SCREENS.includes(k) ? <Pill tone="gray">always on</Pill> : <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.screens = { ...(d.screens ?? {}), [k]: !on }; })} />}</div>;
       })}</div>
     </Card>
@@ -2846,7 +2846,7 @@ function E2eePage() {
             <li>Each message is sealed with <b>NaCl box</b> (X25519 + XSalsa20-Poly1305) to the recipient’s device public key.</li>
             <li><b>No forward secrecy yet</b> — a leaked device private key could decrypt that device’s past messages. A ratchet (Signal-style) is not built.</li>
             <li>Keys live on devices; a new device without the old key can’t read old encrypted history.</li>
-            <li>Turn the whole thing off with <code>features.e2ee</code> in <a className="link" href="#/limits">Limits and layers</a>.</li>
+            <li>Turn the whole thing off with <code>features.e2ee</code> in <a className="link" href="#/limits">Limits and groups</a>.</li>
           </ul></Card>
       </div>
       {d.note && <p className="note">{d.note}</p>}
@@ -2855,16 +2855,16 @@ function E2eePage() {
 
 /* ===================== Learn / Help ===================== */
 const GUIDES: { t: string; icon: string; href: string; link: string; steps: ReactNode[] }[] = [
-  { t: 'How config layers resolve', icon: 'slabs', href: '#/preview', link: 'Open Config preview', steps: [
+  { t: 'How settings for different groups combine', icon: 'slabs', href: '#/preview', link: 'Open Config preview', steps: [
     <>Every app request resolves one config: built-in defaults → <code>base</code> → <code>country:IN</code> → <code>zone:KEY</code> → <code>slab:key</code> → <code>lang:code</code>.</>,
-    <>Later layers win. Objects merge key by key; nav lists merge by item <code>key</code>.</>,
+    <>A later group wins over an earlier one. Settings merge key by key; nav lists merge by item <code>key</code>.</>,
     <>The country is always India. The zone comes from the person’s state.</>,
     <>Every save reaches the apps at once. Check the result in Preview as a person before you rely on it.</>] },
   { t: 'Turn a nav item or screen off for one zone', icon: 'navigation', href: '#/navigation?layer=zone:IN-SOUTH', link: 'Open Navigation · India South', steps: [
     <>Go to Navigation (tabs) or Screens (any screen), pick the <b>zone</b> layer and choose the zone.</>,
     <>Flip the switch; the row is marked <i>Set here</i>. Save to that zone.</>,
     <>The server refuses a save that leaves an enabled module with no tabs — the reason appears in red and as a toast.</>,
-    <>Undo by clearing the override, or delete the whole layer.</>] },
+    <>Undo by putting a setting back to normal, or delete the whole group's settings.</>] },
   { t: 'OTP rate limits & kill switches', icon: 'otp', href: '#/otp', link: 'Open OTP & login', steps: [
     <>OTP requests and registrations are limited to 5 per identifier and 5 per IP every 15 minutes; rate-limited rows are flagged red.</>,
     <>A code locks after 5 wrong attempts (429). Unknown identifiers get a fake response so accounts can’t be probed.</>,
@@ -2910,11 +2910,11 @@ GUIDES.push(
     <>Calls work on STUN alone for most networks; strict NATs (offices, some mobile carriers) need a TURN relay.</>,
     <>Install <b>coturn</b> on a server with a public IP. In <code>turnserver.conf</code> set <code>use-auth-secret</code>, <code>static-auth-secret=&lt;long random string&gt;</code>, <code>realm=yourdomain</code>, and open UDP/TCP 3478 (+ 5349 for TLS) and the relay port range.</>,
     <>In Plugs → TURN paste URLs like <code>turn:turn.yourdomain:3478, turns:turn.yourdomain:5349</code> and the same value as <b>Shared secret</b>. Save, then Test connection.</>,
-    <>Apps get short-lived credentials (1 h) from <code>/rtc/ice</code>; the secret never leaves the server. Make sure <code>features.calls</code> is on in Limits and layers, then watch Call log.</>] },
+    <>Apps get short-lived credentials (1 h) from <code>/rtc/ice</code>; the secret never leaves the server. Make sure <code>features.calls</code> is on in Limits and groups, then watch Call log.</>] },
   { t: 'Set up push notifications', icon: 'push', href: '#/push', link: 'Open Push notifications', steps: [
     <>The app registers an <b>Expo push token</b> after the member allows notifications; tokens show in Push notifications by platform.</>,
     <>No key is needed for Expo by default. If you turned on Enhanced Push Security in your Expo project, create an access token and paste it in Plugs → Expo push.</>,
-    <>Keep <code>features.push</code> on in Limits and layers. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
+    <>Keep <code>features.push</code> on in Limits and groups. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
     <>In Push notifications enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
 /** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
@@ -2943,7 +2943,7 @@ function LearnPage() {
   const hits = (qq.trim() ? shown.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
   if (sub && shown.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
     <p>{HELP[sub] ?? 'No guide written for this page yet.'}</p>
-    <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview as a person to check what a user sees.</p>
+    <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. A zone, a creator tier or a language can have its own values; use Preview as a person to check what a user sees.</p>
     <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
     <AcademyLessons />
@@ -2979,9 +2979,9 @@ function useCfgSearch(t: string) {
     ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'appearance', title: 'Appearance', sub: 'Light, dark and glass, colours and wallpapers for Glow and Hush', href: '#/appearance' }] : []),
       ...Object.entries(tp.data ?? {}).flatMap(([m, ps]) => ps.filter(p => has(p.key, m + ' theme', p.primary)).map(p => ({ k: m + p.key, title: <span className="row"><span className="sw">{[p.primary, p.secondary, p.accent].map(x => <i key={x} style={{ background: x }} />)}</span>{cap(p.key)}</span>, sub: `${cap(m)} preset · ${p.navStyle} · ${p.primary}`, href: '#/themes' }))),
       ...Object.entries(lr.data?.layers ?? {}).filter(([, l]) => l.theme && has('theme')).map(([k, l]) => ({ k: 'tl' + k, title: <code>{k}</code>, sub: 'theme: ' + Object.entries(l.theme as Record<string, ThemeMod>).map(([m, v]) => `${m} ${v.preset ?? 'custom'}`).join(', '), href: '#/themes' + (k === 'base' ? '' : '?layer=' + k) }))]],
-    ['User App Settings', 'userapp', has('user app', 'settings', 'defaults', 'limits', 'maintenance', 'sign-up', 'signup', 'min version', 'force update', 'otp', 'group size', 'file size', 'voice note', 'blink', 'privacy', 'edit window', 'unsend', 'reports', 'lenses', 'reactions', 'hashtags', 'mentions', 'read receipts', 'last seen', 'typing', 'fade', 'calls', 'mood') ? [{ k: 'userapp', title: 'User App Settings', sub: 'Glow, Hush & global defaults and limits per layer — limits.*, defaults.*, access.*', href: '#/userapp' }] : []],
+    ['User App Settings', 'userapp', has('user app', 'settings', 'defaults', 'limits', 'maintenance', 'sign-up', 'signup', 'min version', 'force update', 'otp', 'group size', 'file size', 'voice note', 'blink', 'privacy', 'edit window', 'unsend', 'reports', 'lenses', 'reactions', 'hashtags', 'mentions', 'read receipts', 'last seen', 'typing', 'fade', 'calls', 'mood') ? [{ k: 'userapp', title: 'User App Settings', sub: 'What people start with, and the limits, in Glow, Hush and the whole app', href: '#/userapp' }] : []],
     ['All switches', 'switches', has('switch', 'switches', 'flag', 'flags', 'bulk', 'on/off') ? [{ k: 'switches', title: 'All switches', sub: 'Every feature flag and screen switch with bulk on/off', href: '#/switches' }] : []],
-    ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow / Hush per layer — moduleNames, module.social, module.chat', href: '#/navigation' }] : []],
+    ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow and Hush for everyone or for one group', href: '#/navigation' }] : []],
     ['Screens', 'screens', SCREEN_KEYS.filter(k => has(k, SCREEN_DESC[k] ?? '')).slice(0, 10).map(k => ({ k, title: k, sub: `screens.${k}${SCREEN_DESC[k] ? ' · ' + SCREEN_DESC[k] : ''}`, href: '#/screens' }))],
     ['Live & reach', 'realtime', LIVE_PAGES.filter(x => has(...x)).map(([slug, title, sub]) => ({ k: slug, title, sub, href: '#/' + slug }))],
     ['Settings', 'switchdesk', switchFind(rg.data ?? [], t, k => switchWords(k, about[k], FEATURE_DESC[k])).slice(0, 20).map(x => ({ x, w: switchWords(x.key, about[x.key], FEATURE_DESC[x.key]) })).map(({ x, w }) => { const on = featureOn(lr.data?.layers.base?.features?.[x.key], x.key, rg.data); return { k: x.key, title: w.name, sub: <>{w.notice ? <>{w.notice} · </> : null}{sectionOf('switchdesk')} · <code>{x.key}</code></>, tag: <Pill tone={on ? 'violet' : 'gray'}>{on ? 'ON' : 'OFF'}</Pill>, href: '#/switchdesk?q=' + encodeURIComponent(x.key) }; })],
