@@ -37,6 +37,7 @@ GIVEN = {
     "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at")),   # L1557 creator team roles
     "script": (["{u}:*"], some("title", "text", "version", "at")),   # L1257 their own scripts
     "dropseries": (["{u}:*"], some("title", "postIds", "at")),   # L850 series
+    "learnRouteSaved": (["{u}"], some("ids")), "learnRoutePlan": (["{u}"], some("ids")),      # R186 the listings they saved and their stops, in their order
     "bridge_in": (["{u}"], lambda v: {"askedOnto": sorted(v)}),   # item 30 Creator Bridge: the Drops they are asked onto
     "stickerown": (["{u}:*"], some("orderId", "at")),   # L199 sticker packs owned
     "forge": (["*:{u}"], some("status", "at")), "forge_off": (["{u}"], some("off")),   # R167-06 VibeForge
@@ -93,7 +94,7 @@ LEFT = {
     "a business's own reminder date on an answer it received (the answer is the business's, not the person's download)": "leadFollow",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "hushbiz_ok groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
-    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
+    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy editcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
     "staff decisions and records": "copyrightFlag taken_down taken_rows biz_taken signupReview audienceReview access_groups acadone themereport frankproof mood_held suspend_until device_block",
     "its keys are other people's accounts (who was suggested to them)": "suggestlog",
 }

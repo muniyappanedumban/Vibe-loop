@@ -518,7 +518,7 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
             from . import dubbing; dubbing.run_pending()  # R49/R125 dubbing (one at a time; OFF unless autoDub)
             ticks += 1
             if ticks % 10 == 0: from .ai_stop import resume_all; resume_all()
-            if ticks % 1000 == 0: wm_copy.sweep()
+            if ticks % 1000 == 0: wm_copy.sweep(); from . import layer_export; layer_export.sweep()
             if ticks % 100 == 0:
                 db = SessionLocal()
                 try: requeue_stale(db)

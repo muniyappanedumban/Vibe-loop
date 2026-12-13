@@ -11,3 +11,14 @@ test('byDay groups newest first', () => { const a = new Date(2026, 0, 2, 10).get
 test('nextStep is the first not done', () => { assert.equal(nextStep([{ id: 'a', done: true }, { id: 'b', done: false }])?.id, 'b'); assert.equal(nextStep([{ done: true }]), null); assert.equal(vibeFlowOn({ vibeFlow: 1 }), false); });
 import { within } from '../src/lib/vibeModules.ts';
 test('within: near and far', () => { assert.equal(within({ lat: 13.05, lng: 80.28 }, { lat: 13.0505, lng: 80.2805 }), true); assert.equal(within({ lat: 13.05, lng: 80.28 }, { lat: 12.97, lng: 77.59 }), false); });
+import { linkCodeReady, showLinkCode, vibeCircleOn, vibeLinkOn, vibeRoomsOn, vibeSphereOn, vibeBridgeOn } from '../src/lib/vibeModules.ts';
+import { readFileSync } from 'node:fs';
+test('a link code is ready at ten letters, however it is typed', () => { assert.equal(showLinkCode('ABCDEFGH23'), 'ABCDE-FGH23'); assert.equal(linkCodeReady('abcde-fgh23'), true); assert.equal(linkCodeReady('ABCDE-FGH2'), false); assert.equal(linkCodeReady('ABCDE-FGH20'), false); });
+test('the five module screens are strict: off unless the switch is true', () => {
+  for (const [on, k] of [[vibeCircleOn, 'vibeCircle'], [vibeLinkOn, 'vibeLink'], [vibeRoomsOn, 'vibeRooms'], [vibeSphereOn, 'vibeSphere'], [vibeBridgeOn, 'vibeBridge']] as const) { assert.equal(on({}), false); assert.equal(on({ [k]: 1 }), false); assert.equal(on({ [k]: true }), true); }
+});
+const src = (p: string) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+test('an archived Drop is never listed by its raw id, and an Echo can be answered', () => {
+  assert.doesNotMatch(src('screens/VibeArchive.tsx'), /title=\{id\}/); assert.match(src('screens/EchoChain.tsx'), /\/replies`/);
+});
+test('my own edited photo and the original are offered apart', () => { const s = src('components/SaveMedia.tsx'); assert.match(s, /it\?\.edited \? row/); assert.match(s, /it\.original !== false/); assert.match(s, /edited=1/); });

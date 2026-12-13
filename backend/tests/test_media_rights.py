@@ -45,7 +45,7 @@ def test_the_app_is_told_what_can_be_saved(client, admin, riya):
     assert client.get(url, headers=riya).status_code == 403      # switch off
     _switch(client, admin, True)
     try:
-        one = [{"item": 1, "kind": "video", "clean": False, "uhd": False, "review": False}]      # the address elsewhere can't be downloaded; the number stays the one download() wants
+        one = [{"item": 1, "kind": "video", "clean": False, "uhd": False, "review": False, "original": True, "edited": False}]      # the address elsewhere can't be downloaded; the number stays the one download() wants
         own = [{**one[0], "clean": True}]      # the author always gets their own file clean
         assert client.get(url, headers=riya).json() == {"mine": True, "downloads": False, "items": own, "cleanFree": False}
         assert client.get(url, headers=admin).json() == {"mine": False, "downloads": False, "items": [], "cleanFree": False}

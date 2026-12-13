@@ -3792,5 +3792,30 @@
     "category": "core",
     "place": "Glow",
     "screen": "Feed"
+  },
+  "downloadOwnEdited": {
+    "name": "Save my edited photo",
+    "purpose": "The author saves their own photo with its text, stickers and edit on it",
+    "category": "social",
+    "place": "Glow"
+  },
+  "downloadOwnOriginal": {
+    "name": "Save my original",
+    "purpose": "The author saves the original photo or video they uploaded",
+    "category": "social",
+    "place": "Glow"
+  },
+  "downloadOthers": {
+    "name": "Save other people's media",
+    "purpose": "Saving other people's photos and videos where they allow it",
+    "category": "social",
+    "place": "Glow"
+  },
+  "draftsManage": {
+    "name": "Name and copy drafts",
+    "purpose": "See what is in a draft without opening it, give it a name and make a copy",
+    "category": "social",
+    "place": "Glow",
+    "screen": "Drafts"
   }
 }
