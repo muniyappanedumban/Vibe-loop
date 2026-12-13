@@ -1,5 +1,6 @@
 import { confirm } from '../../lib/dialog';
 import { toBox, fromBox } from '../../lib/mojiText';
+import { useShallow } from 'zustand/react/shallow';
 import { useChatModules } from '../../screens/LoopChat';
 import { useStyles } from '../../theme/useStyles';
 import { speakUp } from '../../lib/speakUp';
@@ -1062,7 +1063,7 @@ function ChatSearchScreen({ navigation, route }: any) {
 }
 /** Proposal P07: every poll in this chat with its current leader, newest first; tap to jump back to the chat. */
 export function ChatDecisions({ navigation, route }: any) {
-  const id: string = route?.params?.id; const msgs = useChat(x => x.msgs[id] ?? []);
+  const id: string = route?.params?.id; const msgs = useChat(useShallow(x => x.msgs[id] ?? []));
   useEffect(() => { chat.openConv(id).catch(() => {}); }, [id]);
   const polls = msgs.filter(m => m.kind === 'poll' && m.poll && !m.deleted).slice().reverse();
   return (
