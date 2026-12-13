@@ -161,7 +161,7 @@ def test_someone_limited_gets_no_answer_about_the_whole_business(client, admin, 
     from app.main import app
     cid = open_company(client, admin, riya, "Zz Secret Holdings"); h, uid = member(client, riya, "u2@demo.vibeloop.app", "billing_manager")
     mine = ("/ent/", "/org/invites", "/me", "/notices", "/notifications", "/account")      # the panel itself, and the person's own invitation and messages
-    paths = sorted({r.path for r in app.routes if "GET" in (getattr(r, "methods", None) or ()) and "{" not in r.path and r.path.startswith(("/business", "/org", "/boosts", "/bridge", "/rji/ads", "/hiring", "/jobs", "/media", "/company"))})
+    paths = sorted({p for p, ops in app.openapi()["paths"].items() if "get" in ops and "{" not in p and p.startswith(("/business", "/org", "/boosts", "/bridge", "/rji/ads", "/hiring", "/jobs", "/media", "/company"))})
     assert len(paths) > 20
     for p in paths:
         if p.startswith(mine): continue
@@ -173,7 +173,7 @@ def test_a_frozen_company_is_not_topped_up_by_the_job(client, admin, riya, on, m
     from app.routes_advertisers import wallet
     from tests.test_auto_topup import money
     monkeypatch.setattr(sandbox, "enabled", lambda: True); money(client, admin, adAutoTopup=True); cid = open_company(client, admin, riya)
-    with SessionLocal() as db: db.merge(M.KV(ns="autotopup", key=cid, value={"enabled": True, "thresholdPaise": 50000, "amountPaise": 200000, "monthlyCapPaise": 300000, "mandate": AT.new_mandate()})); db.commit()
+    with SessionLocal() as db: db.get(A.Advertiser, cid).status = "verified"; db.merge(M.KV(ns="autotopup", key=cid, value={"enabled": True, "thresholdPaise": 50000, "amountPaise": 200000, "monthlyCapPaise": 300000, "mandate": AT.new_mandate()})); db.commit()
     client.post(f"/admin/ent/companies/{cid}/freeze", json={"reason": "unpaid bill"}, headers=admin)
     with SessionLocal() as db: r = AT.run(db); assert r["topups"] == 0 and {"advertiser": cid, "reason": "company frozen"} in r["skipped"] and wallet(db, cid) == 0
     client.post(f"/admin/ent/companies/{cid}/resume", json={"reason": "paid now"}, headers=admin)

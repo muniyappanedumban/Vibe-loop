@@ -255,7 +255,9 @@ def check(b: CsvIn, x: Ctx = Depends(BULK)):
 def import_(b: ImportIn, x: Ctx = Depends(BULK)):
     """All rows or none. The same idem sent again answers what the first one did."""
     x.lock()
-    if old := x.db.scalar(select(EntBatch).where(EntBatch.company_id == x.id, EntBatch.idem == b.idem)): return {"batchId": old.id, "saved": old.saved, "undone": bool(old.undone_at)}
+    if old := x.db.scalar(select(EntBatch).where(EntBatch.company_id == x.id, EntBatch.idem == b.idem)):
+        if x.scope and old.user_id != x.u.id: raise HTTPException(409, "This file was already sent. Choose it again")      # says nothing about somebody else's
+        return {"batchId": old.id, "saved": old.saved, "undone": bool(old.undone_at)}
     rows = check_rows(x, read_csv(b.csv))
     if bad := [r for r in rows if not r["ok"]]: raise HTTPException(400, {"message": f"{len(bad)} rows need fixing. Nothing was saved.", "rows": bad[:200]})
     room_for(x, len(rows)); bt = EntBatch(company_id=x.id, idem=b.idem, rows=len(rows), saved=len(rows), user_id=x.u.id); x.db.add(bt); x.db.flush()
@@ -264,7 +266,7 @@ def import_(b: ImportIn, x: Ctx = Depends(BULK)):
 
 @router.get("/ent/batches")
 def batches(x: Ctx = Depends(BULK)):
-    return {"items": [{"id": b.id, "saved": b.saved, "at": b.at, "undone": bool(b.undone_at), "canUndo": not b.undone_at and M.now_ms() - b.at < DAY} for b in x.db.scalars(select(EntBatch).where(EntBatch.company_id == x.id).order_by(EntBatch.at.desc()).limit(20))]}
+    return {"items": [{"id": b.id, "saved": b.saved, "at": b.at, "undone": bool(b.undone_at), "canUndo": not b.undone_at and M.now_ms() - b.at < DAY} for b in x.db.scalars(select(EntBatch).where(EntBatch.company_id == x.id, *((EntBatch.user_id == x.u.id,) if x.scope else ())).order_by(EntBatch.at.desc()).limit(20))]}
 
 @router.post("/ent/batches/{bid}/undo")
 def undo(bid: str, x: Ctx = Depends(BULK)):
