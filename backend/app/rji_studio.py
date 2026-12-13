@@ -240,7 +240,7 @@ def allow_clone(b: AllowIn, u: M.User = Depends(current_user), db: Session = Dep
     if "my own voice" not in b.consentText.lower() and "meri awaaz" not in b.consentText.lower() and "मेरी आवाज़" not in b.consentText: raise HTTPException(400, "Say the consent sentence confirming it is your own voice.")
     v = dict(r.value or {}); v["cloneOk"] = bool(b.allow); v["cloneConsent"] = b.consentText[:300]; v["cloneAt"] = M.now_ms(); r.value = v
     audit(db, u.handle, "rji.studio.cloneok", str(bool(b.allow))); db.commit()
-    return {"cloneReady": bool(b.allow), "note": "Your clips can use your cloned voice now." if b.allow else "Turned off; your clips use our Piper voice."}
+    return {"cloneReady": bool(b.allow), "note": "Your clips can use your cloned voice now." if b.allow else "Turned off; your clips use our RJI voice."}
 
 @router.get("/rji/studio/capabilities")
 def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -256,7 +256,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     return {"tier": g["tier"], "clipsPerMonth": cap, "usedThisMonth": int(((used.value if used else {}) or {}).get("n") or 0), "maxSec": cfg["maxSec"], "renderer": "ffmpeg" if FFMPEG else "waiting",
             "voices": [k for k in LANGS if local_ai.voice(k)], "lipSync": lip_live, "voiceClone": clone_live, "textToVideo": bool(cfg.get("textToVideo")) and rji_avatar.present(cfg, "textToVideo"), "textVideoMaxSec": cfg.get("textVideoMaxSec"), "hasVoiceSample": bool(smp), "cloneAllowed": bool((smp.value if smp else {} or {}).get("cloneOk")),
             "limits": ["Your own photo or a character you made; never another person.",
-                       ("Your cloned voice (you allowed it) in your language." if clone_live and (smp.value if smp else {} or {}).get("cloneOk") else "Our Piper voice in your language (or subtitles only where no voice is installed); your cloned voice turns on only after you allow it and the owner installs a voice engine."),
+                       ("Your cloned voice (you allowed it) in your language." if clone_live and (smp.value if smp else {} or {}).get("cloneOk") else "Our RJI voice in your language (or subtitles only where no voice is installed); your cloned voice turns on only after you allow it and the owner installs a voice engine."),
                        ("A lip-synced face from your photo." if lip_live else "A slow zoom on the photo, not a lip-synced face: lip-sync needs a model the owner installs on the server."),
                        "Every clip carries the AI-made label; it cannot be removed."]}
 

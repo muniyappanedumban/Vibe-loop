@@ -40,7 +40,7 @@ export function RjiCreate() {
     {cur !== 'tools' ? <Card>
       <Field placeholder={$t('app.screens.RjiCreate.idea', 'Your idea, in a line or two')} value={idea} onChangeText={setIdea} multiline maxLength={1200} />
       {cur === 'write' ? <>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{KINDS.map(k => <Chip key={k} label={$t(`app.screens.RjiCreate.kind_${k}`, k[0].toUpperCase() + k.slice(1))} active={kind === k} onPress={() => setKind(k as any)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 8 }}>{KINDS.map(k => <Chip key={k} label={$t(`app.screens.RjiCreate.kind_${k}`, k[0].toUpperCase() + k.slice(1))} active={kind === k} onPress={() => setKind(k as any)} />)}</View>
         <Btn small title={$t('app.screens.RjiCreate.write', 'Write a draft')} disabled={busy || idea.trim().length < 8} onPress={write} /></> : <>
         <Field placeholder={$t('app.screens.RjiCreate.seconds', 'Length in seconds (5 to 600)')} value={sec} onChangeText={setSec} keyboardType="number-pad" maxLength={3} />
         <Btn small title={$t('app.screens.RjiCreate.plan', 'Make a video plan')} disabled={busy || idea.trim().length < 8} onPress={makePlan} /></>}
