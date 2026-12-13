@@ -27,7 +27,7 @@ test('saved rubbish becomes valid choices', () => { assert.deepEqual(cleanPrefs(
 test('picture picks from the sizes on offer', () => {
   assert.equal(qualityFor('clear', ['720p', '240p', '1080p']), '1080p'); assert.equal(qualityFor('save', ['720p', '240p']), '240p'); assert.equal(qualityFor('clear', []), 'auto'); assert.equal(qualityFor('auto', ['720p']), 'auto');
 });
-test('RJI changes nothing the admin or the person did not allow', () => {
+test('RAJI changes nothing the admin or the person did not allow', () => {
   const yes = { ...PREFS, rji: true };
   assert.equal(fromRji(on, PREFS, { mode: 'travel' }), null); assert.equal(fromRji({ ...on, rji: false }, yes, { mode: 'travel' }), null); assert.equal(fromRji({ ...on, modes: false }, yes, { mode: 'travel' }), null);
   assert.equal(fromRji(on, yes, { mode: 'travel' })!.mode, 'travel'); assert.equal(fromRji(on, { ...yes, volume: 150 }, { louder: true })!.volume, 150); assert.equal(fromRji(on, yes, { junk: 1 }), null);

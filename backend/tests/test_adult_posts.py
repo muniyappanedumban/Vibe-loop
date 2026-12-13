@@ -96,8 +96,6 @@ def test_feed_drops_hidden_posts(client, riya, admin, post):
 
 
 def test_author_reads_the_mark_on_the_edit_page(client, riya, admin):
-    from app import models as M
-    from app.db import SessionLocal
     pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "mark me"}).json()["id"]; url = f"/posts/{pid}/adult"
     set_on = lambda v: client.put("/admin/config/base", headers=admin, json={"features": {"adultBlock": v}})
     set_on(False); assert client.get(url, headers=riya).status_code == 404

@@ -70,7 +70,7 @@ def on(db: Session, u: M.User | None, part: str) -> bool:
     return bool(u) and feature(db, u, MAIN) is True and feature(db, u, PARTS[part]) is True
 
 
-# ---- RJI: it offers, the person taps (RjiAi.tsx); the phone then checks the person's own "RAJI may change my sound" ----
+# ---- RAJI: it offers, the person taps (RjiAi.tsx); the phone then checks the person's own "RAJI may change my sound" ----
 _ASK = [("modes", re.compile(r"\b(?:travel|train|bus|metro) (?:mode|sound)\b", re.I), {"mode": "travel"}, "Turn on Travel mode", "Turn on Travel mode: strongest noise clean-up and louder speech?"),
         ("modes", re.compile(r"\b(?:headphones?|headset) mode\b", re.I), {"mode": "headphones"}, "Turn on Headset mode", "Turn on Headset mode?"),
         ("modes", re.compile(r"\bnormal (?:mode|sound)\b", re.I), {"mode": "normal"}, "Back to Normal", "Put the sound back to Normal?"),

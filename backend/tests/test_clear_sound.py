@@ -90,7 +90,7 @@ def _upload(client, h, path, name, mime):
 
 @pytest.mark.skipif(not R.FFMPEG, reason="needs FFmpeg")
 def test_before_and_after_and_the_voice_note(client, riya, admin, monkeypatch, tmp_path):
-    import base64, glob
+    import base64
     clip, note = str(tmp_path / "c.mp4"), str(tmp_path / "n.m4a")
     subprocess.run([R.FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=160x284:d=3:r=10", "-f", "lavfi", "-i", "anoisesrc=c=pink:a=0.1:d=3", "-shortest", "-pix_fmt", "yuv420p", clip], check=True)
     subprocess.run([R.FFMPEG, "-y", "-v", "error", "-i", clip, "-vn", "-c:a", "aac", note], check=True)

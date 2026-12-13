@@ -13,7 +13,7 @@ export const PREFS: SoundPrefs = { mode: 'normal', clean: 'normal', volume: null
 
 const one = <T extends string>(v: unknown, of: readonly T[], or: T): T => of.includes(v as T) ? v as T : or;
 const pct = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(200, Math.round(v))) : null;
-/** Whatever was saved on the phone, or sent by RJI, as valid choices. */
+/** Whatever was saved on the phone, or sent by RAJI, as valid choices. */
 export function cleanPrefs(v: any): SoundPrefs {
   return { mode: one(v?.mode, ['normal', 'headphones', 'travel'] as const, 'normal'), clean: one(v?.clean, ['off', 'normal', 'strong'] as const, 'normal'),
     volume: pct(v?.volume), watchVolume: pct(v?.watchVolume), auto: v?.auto !== false, notes: v?.notes !== false, tone: one(v?.tone, ['flat', 'bass', 'speech', 'own'] as const, 'flat'),
@@ -53,7 +53,7 @@ export function qualityFor(p: Picture, renditions: string[]): string {
   const by = renditions.filter(x => /\d/.test(x)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
   return p === 'auto' || !by.length ? 'auto' : p === 'clear' ? by[by.length - 1] : by[0];
 }
-/** RJI's offer, after the person tapped yes: only what the admin allows. null = nothing to change. */
+/** RAJI's offer, after the person tapped yes: only what the admin allows. null = nothing to change. */
 export function fromRji(c: SoundCfg | null, p: SoundPrefs, ask: any): SoundPrefs | null {
   if (!c?.rji || !p.rji) return null;
   if (c.modes && ['normal', 'headphones', 'travel'].includes(ask?.mode)) return withMode(p, ask.mode);
