@@ -17,6 +17,7 @@ export function Connections({ navigation }: any) {
   const on = useConfig(s => connectionsOn(s.cfg.features)); const f = useConfig(s => s.cfg.features as any); const me = useSession(s => s.activeId) ?? '';
   const so = useSocial(); const [tab, setTab] = useState<Tab>('requests'); const [counts, setCounts] = useState<Record<string, number>>({});
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  const [sure, setSure] = useState<string | null>(null);   // audit #36: unfollow / remove a follower asks once more (tap again)
   const load = () => {
     if (!on || !online()) return; setErr(null); setList(null);
     call<any>('GET', '/me/connections').then(setCounts).catch(() => {});
@@ -35,8 +36,8 @@ export function Connections({ navigation }: any) {
     {tab === 'requests' ? <><Btn small title={$t("app.screens.Connections.accept", "Accept")} disabled={busy} onPress={() => act(call('POST', `/friends/requests/${x.id}/accept`), $t("app.screens.Connections.now_friends", "You're friends now"))} />
       <Btn small kind="ghost" title={$t("app.screens.Connections.decline", "Decline")} disabled={busy} onPress={() => act(call('POST', `/friends/requests/${x.id}/decline`), $t("app.screens.Connections.declined", "Declined"))} /></> : null}
     {tab === 'sent' ? <Btn small kind="ghost" title={$t("app.screens.Connections.cancel", "Cancel request")} disabled={busy} onPress={() => act(call('POST', `/me/friend-requests/${x.id}/cancel`), $t("app.screens.Connections.cancelled", "Request cancelled"))} /> : null}
-    {tab === 'followers' ? <Btn small kind="ghost" title={$t("app.screens.Connections.remove", "Remove")} disabled={busy} onPress={() => act(call('DELETE', `/me/followers/${p.id}`), $t("app.screens.Connections.removed", "Removed from your followers"))} /> : null}
-    {tab === 'following' ? <Btn small kind="ghost" title={$t("app.screens.Connections.unfollow", "Unfollow")} disabled={busy} onPress={() => { so.follow(p.id); setTimeout(load, 600); }} /> : null}
+    {tab === 'followers' ? <Btn small kind={sure === 'r' + p.id ? 'danger' as any : 'ghost'} title={sure === 'r' + p.id ? $t("app.screens.Connections.remove_sure", "Tap again to remove") : $t("app.screens.Connections.remove", "Remove")} disabled={busy} onPress={() => sure === 'r' + p.id ? (setSure(null), act(call('DELETE', `/me/followers/${p.id}`), $t("app.screens.Connections.removed", "Removed from your followers"))) : setSure('r' + p.id)} /> : null}
+    {tab === 'following' ? <Btn small kind={sure === 'u' + p.id ? 'danger' as any : 'ghost'} title={sure === 'u' + p.id ? $t("app.screens.Connections.unfollow_sure", "Tap again to unfollow") : $t("app.screens.Connections.unfollow", "Unfollow")} disabled={busy} onPress={() => { if (sure !== 'u' + p.id) return setSure('u' + p.id); setSure(null); so.follow(p.id); setTimeout(load, 600); }} /> : null}
   </Card>; };
   return <Screen>
     <Header title={$t("app.screens.Connections.title", "Connections")} sub={$t("app.screens.Connections.sub", "Friends, follows and invitations in one place")} />
