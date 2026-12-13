@@ -11,7 +11,7 @@ import { View, Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { T } from '../../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, ToggleRow, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
-import { SkeletonCard } from '../../lib/motion';
+import { Fx, SkeletonCard, useMotion } from '../../lib/motion';
 import { call } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
@@ -145,13 +145,13 @@ export function BusinessRegister({ navigation }: any) {
 
 /** Employer: my jobs (EM-15-017) */
 export function EmployerJobs({ navigation }: any) {
-  const { data, err, load } = useLoad<any>('/hiring/employer/dashboard'); const jobs = useLoad<any>('/hiring/employer/jobs');
+  const { data, err, load } = useLoad<any>('/hiring/employer/dashboard'); const jobs = useLoad<any>('/hiring/employer/jobs'); const moLive = useMotion('both.job_post_live');   // R124 (OFF)
   return <Screen>
     <Header title="Hiring" right={<Btn small title="Post a job" onPress={() => navigation.navigate('PostJob')} />} />
     {data ? <Text style={[T.small, { marginBottom: 8 }]}>{data.openJobs} open · {Object.entries(data.totals ?? {}).map(([k, v]) => `${k} ${v}`).join(' · ')}{data.medianFirstResponseHours != null ? ` · first reply in ~${data.medianFirstResponseHours} h` : ''}</Text> : err ? <LoadError msg={err} onRetry={load} /> : null}
     {jobs.err ? <LoadError msg={jobs.err} onRetry={jobs.load} /> : !jobs.data ? <SkeletonCard media={false} /> : !jobs.data.items.length ? <Text style={T.small}>No jobs yet. Jobs are reviewed before they go live.</Text> :
       jobs.data.items.map((j: any) => <Card key={j.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Applicants', { id: j.id })}>
-        <Text style={T.h3}>{j.title}</Text><Text style={T.small}>{j.status.replace('_', ' ')} · closes {when(j.deadlineAt)}</Text></Card>)}
+        <Text style={T.h3}>{j.title}</Text><Fx on={moLive && j.status === 'open'} kind="stamp" trigger={j.status}><Text style={T.small}>{j.status.replace('_', ' ')} · closes {when(j.deadlineAt)}</Text></Fx></Card>)}
   </Screen>;
 }
 

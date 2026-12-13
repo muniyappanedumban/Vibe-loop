@@ -10,6 +10,7 @@ import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { Tone, rupees, statusLabel, summarize, toneOf } from './model';
 import { CampaignDetail } from './readScreens';
+import { Fx, useMotion } from '../lib/motion';
 
 const TONE_COLOR: Record<Tone, string> = { ok: C.violet, warn: C.pink, bad: C.pink, muted: C.inkSoft };
 const TONE_BG: Record<Tone, string> = { ok: C.violetSoft, warn: C.pinkSoft, bad: C.pinkSoft, muted: C.track };
@@ -57,19 +58,19 @@ export function DashboardScreen() {
   const account = useLoad<Advertiser>(loadAccount);
   const campaigns = useLoad<Campaign[]>(loadCampaigns);
   const s = campaigns.data ? summarize(campaigns.data) : null;
-  const sky = useSkyline('glow');
+  const sky = useSkyline('glow'); const moKpi = useMotion('glow.ads_manager_kpis'); const moWallet = useMotion('glow.wallet_top_up');
   if (sky) return (
     <Screen>
       <Header title="Ads Manager" sub={account.data?.businessName} back={false} />
       {account.err ? <Notice text={account.err} /> : null}
-      {account.data ? <Hero sky={sky} label="Wallet balance" value={rupees(account.data.wallet)} sub="Prepaid. It pays for ads only." /> : null}
+      {account.data ? <Fx on={moWallet} kind="pop" trigger={account.data.wallet} changesOnly><Hero sky={sky} label="Wallet balance" value={rupees(account.data.wallet)} sub="Prepaid. It pays for ads only." /></Fx> : null}
       {campaigns.err ? <Notice text={campaigns.err} /> : null}
-      {s ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sky.space.md }}>
+      {s ? <Fx on={moKpi} kind="rise" trigger={s.spent}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sky.space.md }}>
         <Kpi sky={sky} label="Running" value={String(s.active)} sub={`of ${s.total} campaigns`} />
         <Kpi sky={sky} label="Needs a look" value={String(s.needsAttention)} sub="in review or to change" />
         <Kpi sky={sky} label="Spent" value={rupees(s.spent)} sub={`${rupees(s.remaining)} left in budgets`} />
         <Kpi sky={sky} label="Turned down" value={String(s.rejected)} sub="see each note" />
-      </View> : null}
+      </View></Fx> : null}
     </Screen>
   );
   return (

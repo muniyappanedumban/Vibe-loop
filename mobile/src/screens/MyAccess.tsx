@@ -1,6 +1,7 @@
 // R136 app half (owner approved R137; contract .coord/R136_CONTRACT_vibeloop4.md; shapes from vibeloop2).
 // My access: what applies to my own account in Glow and in Hush, with the price before any paid step. Wallet: VibeLoop credits, never cash.
 // Both strictly OFF: features.access_v2 === true / features.wallet === true (the server also answers 404 while off).
+import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { usePulled } from '../lib/usePulled';
 import { Text, View } from 'react-native';
@@ -45,13 +46,13 @@ export function Wallet() {
   const load = (before?: number) => { if (!on) return; if (!online()) { setErr('Sign in and connect to see your wallet.'); return; } setBusy(true);
     call<any>('GET', `/me/wallet${before ? `?before=${before}` : ''}`).then(r => { if (!isWallet(r)) throw new Error('Your wallet couldn’t be read. Try again.');
       setW(x => (before && x ? { ...r, history: [...x.history, ...r.history] } : r)); setMore(r.history.length >= 50); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
-  usePulled(() => load());
+  usePulled(() => load()); const moCredits = useMotion('both.credits_balance');   // R124 (OFF)
   useEffect(() => { setW(null); load(); }, [on, account]);
   if (!on) return <Screen><Header title="Wallet" /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
   return <Screen><Header title="Wallet" sub="Wallet credits" />
     {!w ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : <>
       <Card style={{ marginBottom: S.sm }}>
-        <Text style={T.small}>Available</Text><Text style={{ fontSize: 28, fontWeight: '700', color: C.ink }}>{w.available} wallet credits</Text>
+        <Text style={T.small}>Available</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: 28, fontWeight: '700', color: C.ink }}>{w.available} wallet credits</Text></Fx>
         {w.expired ? <Text style={T.small}>{w.expired} wallet credits expired</Text> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{NOT_CASH}</Text>
         {w.eligible.length ? <Text style={[T.small, { marginTop: S.xs }]}>Can be used for: {w.eligible.join(', ')}</Text> : null}

@@ -191,7 +191,7 @@ export function HushPrivacy({ navigation }: any) {
         <CRow icon="ghost" title={$t("app.chat.screens.HushSettings.hidden_identity", "Hidden identity")} sub={$t("app.chat.screens.HushSettings.only_friends_with_your_exact_id_find_you", "Only friends with your exact @ID find you")} right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label={$t("app.chat.screens.HushSettings.hidden_identity", "Hidden identity")} />} />
       </CCard>
       {growthOn ? <CCard style={{ marginTop: 12 }}><CRow icon="star" title={$t("app.chat.screens.HushSettings.creator_tools", "Creator tools")} sub={$t("app.chat.screens.HushSettings.guides_and_channel_analytics_the_admin_t", "Guides and channel analytics the admin turned on for Hush")} onPress={() => navigation.navigate('CreatorGrowth', { mode: 'hush' })} /></CCard> : null}
-      <CCard style={{ marginTop: 12 }}><CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={`${st.blocked} blocked`} onPress={() => navigation.navigate('HushBlocked')} /></CCard>
+      <CCard style={{ marginTop: 12 }}><Ev motionKey="both.r132_safety_block_done" kind="pop" when={st.blocked > 0} trigger={st.blocked}><CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={`${st.blocked} blocked`} onPress={() => navigation.navigate('HushBlocked')} /></Ev></CCard>
     </CScreen>{toast}{t1}</View>
   );
 }
