@@ -148,6 +148,8 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     with SessionLocal() as db: db.add(EntCompany(id=aid)); db.commit()
     r = client.put(f"/admin/ent/companies/{aid}", headers=admin, json={"limits": {"monthlySpend": 500000}, "reason": "gate calls"}); assert r.status_code in (200, 202), r.text
     assert client.post("/admin/ent/prices", headers=admin, json={"companyId": aid, "charge": "view", "model": {"type": "per_unit", "unit": 9000}, "on": True, "reason": "gate calls"}).status_code == 202
+    from tests.test_maker import RULE      # the price of one more design: always a second person
+    assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "paid": True, "slab": {"type": "per_unit", "unit": 500}}, "story": RULE}).status_code == 202
     assert TARGETS - set(asked) == set()
 
 
