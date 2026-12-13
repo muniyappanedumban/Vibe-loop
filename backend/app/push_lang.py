@@ -23,6 +23,8 @@ def _localise(db: Session, u: M.User, title: str, body: str, kind: str) -> tuple
     from .realtime import feature
     lang = ((u.settings or {}).get("lang") or "en").lower()
     if lang == "en" or not feature(db, u, "pushInLanguage") or not feature(db, u, "languagePacks"): return title, body
+    from .config_resolver import languages
+    if lang not in languages(db)["available"]: return title, body
     from . import i18n_packs
     try: p = i18n_packs.pack(lang)
     except Exception: return title, body

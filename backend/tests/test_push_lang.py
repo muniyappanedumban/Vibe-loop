@@ -15,6 +15,7 @@ def hi(monkeypatch):
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
     from app import realtime   # these tests are about push_lang's rule, so the two switches come from BASE alone: a config layer or place rule
     monkeypatch.setattr(realtime, "feature", lambda db, u, k: BASE["features"].get(k) is True)   # left by an earlier test can't turn packs on
+    from app import config_resolver as R; monkeypatch.setattr(R, "languages", lambda db: {"available": ["en", "hi"], "default": "en"})      # Hindi's own switch is on (owner, 13 Dec)
     monkeypatch.setattr(i18n_packs, "pack",lambda code: PACK if code == "hi" else {"meta": {}, "strings": {}})
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); was = u.settings; u.settings = {**(u.settings or {}), "lang": "hi"}; db.commit()
@@ -37,10 +38,12 @@ def test_on_with_a_reviewed_pack_translates_known_lines_only(hi):
     assert say("New message", "Riya sent a photo") == ("नया संदेश", "Riya sent a photo")
 
 
-@pytest.mark.parametrize("why", ["packs off", "machine draft"])
+@pytest.mark.parametrize("why", ["packs off", "machine draft", "its own switch is off"])
 def test_never_from_a_draft_or_while_packs_are_off(hi, why):
     hi.setitem(BASE["features"], "pushInLanguage", True); hi.setitem(BASE["features"], "languagePacks", why != "packs off"); cache.clear()
     if why == "machine draft": hi.setattr(i18n_packs, "pack", lambda code: {**PACK, "meta": {"reviewed": False}})
+    from app import config_resolver as R
+    if why == "its own switch is off": hi.setattr(R, "languages", lambda db: {"available": ["en"], "default": "en"})
     assert say("New message", "x") == ("New message", "x")
 
 

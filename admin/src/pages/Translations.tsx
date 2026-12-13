@@ -6,7 +6,8 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import LangReviewCard from './LangReviewCard';
 
-type Overview = { keys: number; languages: { lang: string; translated: number; total: number; missing: number; machine: number; coverage: number | null; source: string; reviewed: boolean }[] };
+type Overview = { keys: number; packsOn: boolean; languages: { lang: string; on: boolean; texts: number; translatedPct: number; reviewedPct: number; translated: number; total: number; missing: number; machine: number; coverage: number | null; source: string; reviewed: boolean }[] };
+const NAMES: Record<string, string> = { as: 'Assamese', bn: 'Bengali', brx: 'Bodo', doi: 'Dogri', gu: 'Gujarati', hi: 'Hindi', kn: 'Kannada', ks: 'Kashmiri', kok: 'Konkani', mai: 'Maithili', ml: 'Malayalam', mni: 'Manipuri', mr: 'Marathi', ne: 'Nepali', or: 'Odia', pa: 'Punjabi', sa: 'Sanskrit', sat: 'Santali', sd: 'Sindhi', ta: 'Tamil', te: 'Telugu', ur: 'Urdu' };
 type Row = { key: string; english: string | null; text: string | null; missing: boolean; unknownKey?: boolean; status?: string | null; renamed?: boolean };
 
 export function Translations() {
@@ -21,10 +22,16 @@ export function Translations() {
       {msg ? <p className="small">{msg}</p> : null}
       <Card title="Languages" extra={ov.data ? <span className="small muted">{ov.data.keys} keys</span> : null}>
         {!ov.data ? <p className="muted">{ov.error ?? 'Loading…'}</p> : (
-          <><p className="small"><button className={'btn sm ' + (lang === 'en' ? 'prism' : 'ghost')} onClick={() => { setLang('en'); setEdit({}); }}>English names (rename without a release)</button></p>
-          <table><thead><tr><th>Language</th><th>Translated</th><th>Missing</th><th>Pack</th><th /></tr></thead>
+          <>{!ov.data.packsOn ? <p className="note">People see English only: the main switch for languages (languagePacks) is off. A language needs the main switch and its own switch.</p> : null}
+          <p className="small">English is always on. Any text a language doesn't have is shown in English.</p>
+          <p className="small"><button className={'btn sm ' + (lang === 'en' ? 'prism' : 'ghost')} onClick={() => { setLang('en'); setEdit({}); }}>English names (rename without a release)</button></p>
+          <table><thead><tr><th>Language</th><th>On</th><th>Whole app</th><th>Checked by a person</th><th>Menus and buttons</th><th>Missing</th><th>Pack</th><th /></tr></thead>
             <tbody>{ov.data.languages.map(l => (
-              <tr key={l.lang}><td><b>{l.lang}</b></td><td>{l.translated}/{l.total} <Pill tone={(l.coverage ?? 0) >= 0.9 ? 'green' : (l.coverage ?? 0) > 0 ? 'amber' : 'red'}>{Math.round((l.coverage ?? 0) * 100)}%</Pill></td>
+              <tr key={l.lang}><td><b>{NAMES[l.lang] ?? l.lang}</b> <code>{l.lang}</code></td>
+                <td><KIT.Toggle label={`${NAMES[l.lang] ?? l.lang} on`} on={l.on} onClick={() => { const on = !l.on; void go(async () => {
+                  if (on && l.reviewedPct < 100 && !await sure(`${NAMES[l.lang] ?? l.lang}: ${l.reviewedPct}% of the texts are checked by a person. The rest show in English. Turn it on?`)) return 'Not changed';
+                  await api(`/admin/languages/${l.lang}`, { method: 'PUT', body: { on } }); return `${NAMES[l.lang] ?? l.lang} is ${on ? 'on' : 'off'}`; }); }} /></td>
+                <td>{l.translatedPct}%</td><td>{l.reviewedPct}%</td><td>{l.translated}/{l.total} <Pill tone={(l.coverage ?? 0) >= 0.9 ? 'green' : (l.coverage ?? 0) > 0 ? 'amber' : 'red'}>{Math.round((l.coverage ?? 0) * 100)}%</Pill></td>
                 <td>{l.missing}</td><td className="small">{l.source}{l.machine ? ` · ${l.machine} machine` : ''} {l.reviewed ? <Pill tone="green">reviewed</Pill> : <Pill tone="amber">needs review</Pill>}
                   <button className="btn sm ghost" onClick={() => go(async () => { let reviewer = ''; if (!l.reviewed) { reviewer = (await ask(`Native reviewer for ${l.lang} (full name). Only mark reviewed after a native speaker checked every string.`) ?? '').trim(); if (reviewer.length < 2) return 'Not marked: a native reviewer name is required'; if (!await sure(`Confirm ${reviewer} is a native ${l.lang} speaker who reviewed this language?`)) return 'Cancelled'; } await api(`/admin/i18n/${l.lang}/meta`, { method: 'PUT', body: { reviewed: !l.reviewed, ...(l.reviewed ? {} : { source: 'native', reviewer, native: true }) } }); return `${l.lang}: ${l.reviewed ? 'marked needs review' : 'marked reviewed'}`; })}>{l.reviewed ? 'Unmark' : 'Mark reviewed'}</button></td><td><button className={'btn sm ' + (lang === l.lang ? 'prism' : 'ghost')} onClick={() => { setLang(l.lang); setEdit({}); }}>Edit</button></td></tr>))}</tbody></table></>)}
       </Card>

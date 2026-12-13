@@ -530,7 +530,7 @@ DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "state
 DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFollowers": 999}, {"key": "rising", "name": "Rising", "minFollowers": 1000, "maxFollowers": 9999},
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
 ALL_LANGS = ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"]   # every code an admin may turn on (R100)
-DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
+DEFAULT_LANGS = {"available": ["en"], "default": "en"}      # every other language is OFF until an admin turns it on (owner, 13 Dec)
 # Owner 28 Nov 2026 (India-only): the only country layer is country:IN.
 LAYER_RE = re.compile(r"^(base|country:IN|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3}"
                       r"|role:[a-z_]{2,30}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|plan:[a-z0-9_-]{1,40}|acct:(general|professional|organisation)|mode:(hush|glow)|user:[A-Za-z0-9_]{2,40})$")
@@ -584,11 +584,18 @@ def zones(db: Session) -> dict: return kv(db, "appcfg", "zones") or DEFAULT_ZONE
 def slabs(db: Session) -> list: return (kv(db, "appcfg", "slabs") or {}).get("items") or DEFAULT_SLABS
 OLD_SEED_LANGS = ["en", "hi", "ta", "te", "kn", "ml", "mr", "bn"]  # what seed.py stored before #127
 def languages(db: Session) -> dict:
-    v = kv(db, "appcfg", "languages")
-    if not v: return DEFAULT_LANGS
-    # Upgrade: a list still equal to the old seed was never chosen by an admin, so show all 22 (#127). Admin edits win.
-    if v.get("available") == OLD_SEED_LANGS: return {**v, "available": DEFAULT_LANGS["available"]}
-    return v
+    """Which languages are ON: one switch per language, every one OFF until an admin turns it on (owner, 13 Dec). English is always on.
+    A list the seed stored (the first eight, or all 23) was never an admin's choice, so it counts as none; "chosen" marks a list an admin saved."""
+    v = kv(db, "appcfg", "languages") or {}; av = v.get("available") or []
+    if not v.get("chosen") and av in (OLD_SEED_LANGS, ALL_LANGS): av = []
+    av = ["en", *[c for c in av if c != "en"]]; d = v.get("default", "en")
+    return {"available": av, "default": d if d in av else "en"}
+
+def language_on(db: Session, lang: str) -> bool:
+    """May this language be shown to people now? Both the main switch (languagePacks) and the language's own switch must be on."""
+    if (lang := (lang or "en").lower()) == "en": return True
+    from .config import CONFIG_CACHE_TTL_SEC as ttl
+    m = meta_cached(db, 0 if db.info.get("cfg_dirty") else ttl); return not english_only(m["layers"]) and lang in m["langs"]["available"]
 
 ZONE_LEVELS = ("region", "zone", "city", "town", "local_area")
 
@@ -767,7 +774,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     country = COUNTRY  # India-only: every viewer resolves as IN (no foreign country layers)
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
     eng = english_only(m["layers"])
-    if eng: lang = "en"      # R100: no other language's strings while languagePacks is OFF, whatever the profile says
+    if eng or lang not in m["langs"]["available"]: lang = "en"      # R100: no other language's strings while languagePacks or that language's own switch is OFF, whatever the profile says
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
     point = None
     if user and zone not in m["zones"] and p.get("pin"):
