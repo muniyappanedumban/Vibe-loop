@@ -26,6 +26,7 @@ import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProbl
 import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { countWord } from '../lib/glowGaps';
+import { CompanyRow } from './CompanyPanel';
 
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -54,7 +55,7 @@ export function Business({ navigation }: any) {
   const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
     try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) setPay({ ...r, amount: amt }); else if (r.orderId) openPaymentResult(r.orderId); else show(r.message ?? 'Order created'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (!online()) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><Card><Text style={T.small}>{$t("app.screens.Business.sign_in_to_manage_ads", "Sign in to manage ads.")}</Text></Card></Screen>;
-  if (acc.err?.status === 403) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><Card><Text style={T.small}>{$t("app.screens.Business.ads_manager_is_switched_off_right_now", "Ads Manager is switched off right now.")}</Text></Card></Screen>;
+  if (acc.err?.status === 403) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><CompanyRow navigation={navigation} /><Card><Text style={T.small}>{$t("app.screens.Business.ads_manager_is_switched_off_right_now", "Ads Manager is switched off right now.")}</Text></Card></Screen>;
   if (acc.err?.status === 404) return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={$t("app.screens.Business.promote_your_business_on_glow", "Promote your business on Glow")} />
@@ -76,6 +77,7 @@ export function Business({ navigation }: any) {
     <FooterHost><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={a?.businessName ?? 'Your business'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      <CompanyRow navigation={navigation} />
       {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
