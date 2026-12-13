@@ -132,6 +132,7 @@ export async function setAppearance(m: AppearanceMode | Partial<Record<Mod, Appe
 }
 /** Light / dark / glass apply live: the tokens are dressed again and the tree redrawn, the app and the open screen stay. A build without the live hook (old entry file) restarts as before. */
 function applyNow() {
+  began = null;      // the modules' dark/light answer was fixed at start; a live change decides it again from the new choice (else isDark kept the old look)
   try { const L = require('./liveSheet'); if (L.relookTokens()) { require('./themeVersion').remountTheme(); return; } } catch {}
   reloadApp();
 }

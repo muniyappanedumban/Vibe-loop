@@ -35,6 +35,8 @@ test('wiring: a mode change dresses the tokens again and redraws; the app opens 
   assert.match(ap, /if \(restart\) applyNow\(\);/); assert.match(ap, /relookTokens\(\)\) \{ require\('\.\/themeVersion'\)\.remountTheme\(\); return; \}/);
   assert.match(app, /key=\{rootKey\(uiLang, lookV\)\} initialState=\{lookState\.current\}/); assert.match(app, /lookState\.current = navRef\.isReady\(\) \? navRef\.getRootState\(\)/);
   assert.match(ix, /keep\(C, T, tok\.S, tok\.R, tok\.ICON, tok\.PRISM, tok\.VIVID, CC, cth\.AQUA, cth\.BUBBLE_THEMES, cui\.ct, at\.NAV, at\.TOKENS\)/); assert.match(ix, /setDresser\(\(\) => \{ dress\(\); applyA11y\(\); \}\)/);
+  assert.match(ap, /function applyNow\(\) \{\n  began = null;/);      // isDark must answer from the new choice, not from the start of the app
+  const ex = readFileSync('src/screens/Extras.tsx', 'utf8'); assert.match(ex, /\['light', 'dark', 'glass', 'system', 'schedule'\]\.filter\(k => allowed\('social'\)\.includes\(k\) && allowed\('chat'\)\.includes\(k\)\)/);
   const left: string[] = [];
   const walk = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(n) && /^(export )?const \w+ = StyleSheet\.create\(/m.test(readFileSync(p, 'utf8'))) left.push(p); } };
   walk('src'); assert.deepEqual(left, []);

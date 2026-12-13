@@ -7805,5 +7805,6 @@
   "app.components.LowBattery.title": "Low-battery mode",
   "app.components.LowBattery.why": "Stops heavy animations and video autoplay so your battery lasts longer. Nothing else changes.",
   "app.screens.Extras.look_live": "Light, Dark or follow your phone. It changes straight away.",
-  "app.screens.Extras.apply_look": "Apply"
+  "app.screens.Extras.apply_look": "Apply",
+  "app.screens.Extras.mode_glass": "Glass"
 }
