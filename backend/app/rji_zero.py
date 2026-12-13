@@ -4,7 +4,7 @@
      1. the never-answer list (18+, illegal, terrorism, the app's secrets): a fixed refusal, nothing is sent to any model
      2. fixed answers, ONLY when asked: who made or owns the app, the founder, the company, its ride app, its other apps (cards with store links).
         The texts are the owner's own (data/raji_facts.json); an admin may edit each one, hide a card or add its store links. Never written by a model.
-        A card without a store link says "Coming soon" and has no button; no launch date is ever given.
+        A card without a store link says it is not out yet and has no button; no launch date is ever given.
      3. places near the person and their own trip budget, from the travel module's saved map data only (travel.py; no second store, no outside
         lookup). The point sent with the question is used for this one answer and never kept. Budgets are the person's own estimates: said so,
         and no fare or price is ever made up.

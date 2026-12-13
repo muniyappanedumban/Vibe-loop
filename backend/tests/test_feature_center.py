@@ -106,7 +106,7 @@ def test_every_switch_has_a_plain_line_and_none_uses_old_or_machine_words():
     import re
     from app import feature_center as FC, feature_registry as FR
     lines = FC.switch_lines(); assert lines
-    bad = re.compile(r"\b(Blink|Flick|Squad|Hood|Adworks|Adforge|LoopVib|endpoint|flag|cache|layer|lifetime)\b", re.I)
+    bad = re.compile(r"\b(Blink|Flick|Squad|Hood|Adworks|Adforge|VibeLoop|endpoint|flag|cache|layer|lifetime)\b", re.I)
     for k, v in lines.items():
         assert set(v) - {"ready"} == {"name", "line"} and v.get("ready", False) is False and 3 <= len(v["name"]) <= 40 and 10 <= len(v["line"]) <= 140, k
         assert not bad.search(v["name"] + " " + v["line"]), k
