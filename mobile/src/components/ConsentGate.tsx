@@ -8,12 +8,15 @@ import { Modal, View, Text, Pressable, ScrollView, Linking } from 'react-native'
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Toggle } from './UI';
 import { Icon } from './Icon';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkyGlassGround } from './SkyGlassGround';
 import { useSession } from '../lib/api';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 import { signOut } from '../lib/sync';
 import { claim, release } from '../lib/guard';
 
 export function ConsentGate() {
+  const sky = useSkyline('glow');
   const active = useSession(s => (s.mode === 'online' ? s.activeId : null)); const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({});
   const [ticked, setTicked] = useState<Record<string, boolean>>({}); const [mkt, setMkt] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (active) load(); }, [active]);
@@ -29,7 +32,8 @@ export function ConsentGate() {
   };
   return (
     <MoModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
-      <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: 56 }}>
+      {sky?.glass ? <SkyGlassGround glass={sky.glass} base={sky.c.bg} /> : null}{/* conform check 13 Dec: the same ground as the sign-up step before it */}
+      <ScrollView style={{ flex: 1, backgroundColor: sky?.glass ? 'transparent' : C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: 56 }}>
         <Text style={T.h1}>{first ? 'Before you start' : 'We updated our terms'}</Text>
         <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use LoopVib.' : 'Please read what changed and accept to keep using LoopVib.'} {$t("app.components.ConsentGate.we_keep_a_record_of_what_you_accepted_an", "We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.")}</Text>
         {need.map(d => (
