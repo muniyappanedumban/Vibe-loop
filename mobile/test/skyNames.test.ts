@@ -4,7 +4,7 @@ import { skyName, SKY_NAMES, LEXICON, TERMS } from '../src/lib/lexicon';
 // R190 names (owner 12 Dec): plain English while Skyline is ON; display only.
 test('whole labels map to plain English', () => {
   assert.equal(skyName('Hub'), 'Home'); assert.equal(skyName('Drift'), 'Find'); assert.equal(skyName('You'), 'Me');
-  assert.equal(skyName('Flicks'), 'Clips'); assert.equal(skyName('Adforge'), 'Ad Desk');
+  assert.equal(skyName('Flicks'), 'Clips'); assert.equal(skyName('Adforge'), 'Ads Manager'); assert.equal(skyName('My Stash'), 'My Shop');
 });
 test('inside copy only coined words change; everyday words stay', () => {
   assert.equal(skyName('Share to Flicks'), 'Share to Clips');

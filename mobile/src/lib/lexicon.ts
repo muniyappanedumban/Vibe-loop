@@ -221,7 +221,7 @@ export const SKY_NAMES: Record<string, string> = {
   Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Clips', Flick: 'Clip', Blinks: 'Today', Blink: 'Today', Loops: 'Posts', Loop: 'Post',
   Vibes: 'Now', Stream: 'Latest', Glows: 'Cheers', Glints: 'Pinned', Nooks: 'Lounges', Nook: 'Lounge', Pairclips: 'Side by Side',
   Pairclip: 'Side by Side', Twists: 'Remakes', Twist: 'Remake', Flames: 'Chains', Flame: 'Chain', Mix: 'Picked for You',
-  Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ad Desk',
+  Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ads Manager', 'My Stash': 'My Shop', 'Save your Blinks as Glints': 'Pin your Today posts',
   Updates: "What's New", Communities: 'Groups', You: 'Me',
   // owner 12 Dec ("go your recommend"): the last coined labels. Drop stays: it is the app's word for a post everywhere.
   Pings: 'Notifications', Seek: 'Search', Stash: 'Saved', 'Save Stack': 'Saved', Streamdial: 'Tuner', Glowplus: 'More in Glow',
