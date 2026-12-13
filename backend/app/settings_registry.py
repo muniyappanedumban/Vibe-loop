@@ -54,7 +54,7 @@ ROWS = [
     row("glow.discovery", "glow", "route:/me/discovery", "route", None, "/me/discovery", name="Discovery"),
     row("glow.allowDuets", "flicks", "settings.allowDuets", "bool", False, "/settings", name="Allow duets"),
     row("connect.friendCode", "connect", "route:/me/friend-code", "route", None, "/me/friend-code", gate="friendCode", name="Friend code"),
-    row("connect.vibeLink", "connect", "route:/vibe-link", "route", None, "/vibe-link", gate="vibeLink", name="VibeLink"),
+    row("connect.vibeLink", "connect", "route:/vibe-link", "route", None, "/vibe-link", gate="vibeLink", name="Circuit Mode"),
     row("talk.whoCanMessage", "talk", "profile.who_can_message", "enum", "everyone", "/me/profile", allowed=WHO, name="Who can message me", platform="defaults.hush.whoCanMessage", high=True),
     row("talk.whoCanCall", "talk", "settings.hush.whoCanCall", "enum", "friends", "/me/hush-settings", allowed=WHO, name="Who can call me", high=True),
     row("talk.silenceUnknown", "talk", "settings.hush.silenceUnknown", "bool", False, "/me/hush-settings", name="Silence unknown callers"),
