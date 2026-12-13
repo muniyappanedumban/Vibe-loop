@@ -74,7 +74,10 @@ def test_handle_rules(client, riya):
     client.put("/admin/kv/reserved/@Brand.X", headers=login(client, "admin@vibeloop.app"), json={"on": True})
     assert reg("brand.x") == 409
     r = client.post("/me/handle", headers=riya, json={"handle": "@riya.new"}); assert r.status_code == 200 and r.json()["handle"] == "@riya.new"
+    adm = login(client, "admin@vibeloop.app"); from app.cache import cache
+    from tests.test_trust_safety import cfg; cfg(client, adm, {"limits": {"handleChangeCooldownDays": 30}}); cache.clear()      # the wait is an admin setting; 0 (any time) by default since 12 Dec
     r = client.post("/me/handle", headers=riya, json={"handle": "riya.newer"}); assert r.status_code == 429 and "again on" in r.json()["detail"]
+    cfg(client, adm, {"limits": {"handleChangeCooldownDays": 0}}); cache.clear()
     assert reg("riya.makes") == 409  # old handle reserved 30 days
     assert client.get("/users/lookup?handle=riya.new", headers=riya).json()["id"] == "usr_riya"
 

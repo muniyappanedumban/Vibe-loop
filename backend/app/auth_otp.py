@@ -439,7 +439,7 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     deliver(db, "sms", phone, "", code)
     out = {"sent": True, "channel": "sms", "to": mask_phone(phone), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
     if DEMO_OTP:
-        out["demoCode"] = code      # a new number has no account to protect, so the real code (demo_codes.shown hides it when there is no person)
+        from .demo_codes import number_shown; out["demoCode"] = number_shown(db, acct, code)      # the real code only where there is no account to protect
     return out
 
 def _pre_wait(db: Session, phone: str) -> int:
