@@ -36,10 +36,18 @@ MODELS = {
     "gemma2:2b":             {"size": "1.6 GB", "ram": "~3 GB",   "offline": True, "note": "Strong small model."},
 }
 DEVICES = ("cpu", "gpu", "phone")
-SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Answer in the same language and script as the person's last message: "
-          "English for English, and likewise for any Indian language or a mix such as Hinglish or Tanglish. If they write Hindi in Devanagari, answer in Hindi in Devanagari; if they write Tamil, Hindi or another language in English letters, answer the same way. Use 1-4 short sentences. "
-          "You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. You never send, publish, pay or change anything yourself: "
-          "when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
+SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Use 1-4 short sentences. "
+          "You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. "
+          "You never send, publish, pay or change anything yourself: when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
+
+def reply_rule(text: str) -> str:
+    """One plain order about the reply language, decided in code from the person's last message (13 Dec real-model test: a 7B model
+    told to 'match the language' answered English in Hindi). Script decides; Latin letters are English unless the words are Hinglish."""
+    from .rji_lang import WRITE, detect
+    k = detect(text, "en")
+    if k == "hi-Latn": return "Reply in Hinglish: Hindi written in English letters, the way the person wrote."
+    if k == "en": return "Reply in English only. If the message is another Indian language written in English letters, reply the same way in English letters."
+    return f"Reply only in {WRITE[k][0]}, in its own script."
 
 
 def config(db: Session) -> dict:
@@ -56,7 +64,7 @@ def server_reply(cfg: dict, messages: list[dict]) -> str | None:
     try:
         import httpx
         body = {"model": cfg["serverModel"], "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
-                "messages": [{"role": "system", "content": SYSTEM}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:]]]}
+                "messages": [{"role": "system", "content": SYSTEM + ("" if any(m["from"] == "system" for m in messages) else " " + reply_rule(next((m["text"] for m in reversed(messages) if m["from"] != "rji"), "")))}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:]]]}
         r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))
         if r.status_code != 200: log.info("server model answered %s", r.status_code); return None
         t = ((r.json().get("message") or {}).get("content") or "").strip()
