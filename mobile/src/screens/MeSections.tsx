@@ -10,7 +10,7 @@ import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
-import { rowShown } from '../lib/meGate';
+import { rowShown, reachableRoutes } from '../lib/meGate';
 import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -72,7 +72,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
 /** Sections for a module: admin config (menus.meSections) or the defaults; rows filtered by screen switches + features. */
 export function useMeSections(module: 'social' | 'chat', navigation: any): MeSectionDef[] {
   const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = useStrings();
-  let names: string[] = []; try { names = navigation.getParent?.()?.getState?.()?.routeNames ?? navigation.getState?.()?.routeNames ?? []; } catch {}
+  const names = reachableRoutes(navigation);
   const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
