@@ -443,11 +443,11 @@ def end_experiment(xid: str, u: M.User = Depends(current_user), db: Session = De
 
 # ---------------- Ad Library ----------------
 def band(v: int, edges: tuple) -> str:
-    lo = 0
+    lo, f = 0, lambda n: re.sub(r"(?<=\d)(?=(\d\d)*\d{3}$)", ",", str(n))      # Indian commas: 1,00,000
     for e in edges:
-        if v < e: return f"{lo}–{e}"
+        if v < e: return f"{f(lo)}–{f(e)}"
         lo = e
-    return f"{lo}+"
+    return f"{f(lo)}+"
 
 @router.get("/ads/library")
 def ad_library(q: str = Query("", max_length=80), before: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
