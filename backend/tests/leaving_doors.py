@@ -301,6 +301,7 @@ KEPT = {
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",
+        "POST /f/{code}/fee",      # vl4 lead-form applicant fee: create_order, so may_begin
         "POST /live/{lid}/ticket/buy",      # L1659 a live ticket: create_order, so may_begin
     ],
     'asked by why_not_join, two calls away (behaviour case)': [
