@@ -22,6 +22,7 @@ import { available } from '../lib/layerDoc';
 import { problem } from '../lib/layers';
 import { TouchBar, BinSpot, TouchLayers } from '../components/TouchLayers';
 import React, { useEffect, useMemo, useState } from 'react';
+import { SuggestBar } from '../components/SuggestBar';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { Mo } from '../lib/motionKit';
 import { TrimBar } from '../components/TrimBar';
@@ -381,7 +382,7 @@ export function NewPost({ navigation, route }: any) {
     <Segmented options={MODES.map(m => ({ key: m, label: m === 'post' ? lxDrop : m === 'story' ? lxBlink : lxThought }))} value={mode as any} onChange={k => setMode(k as any)} />
     <View style={{ flexDirection: 'row', gap: S.sm }}>{btns}</View></View> : btns;
   // Simple: the words come right under the photo, where they are seen without scrolling.
-  const captionUp = simple && !!local && mode !== 'thought'; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><MojiKeyboard f={mf} /></View>;
+  const captionUp = simple && !!local && mode !== 'thought'; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><SuggestBar text={text} kind="vibe" f={mf} /><MojiKeyboard f={mf} /></View>;
   return (
     <FooterHost>
       <Screen bottom={200} noTop>

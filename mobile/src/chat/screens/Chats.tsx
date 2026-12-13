@@ -611,7 +611,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {tanglishOn && !picked && mode === 'text' ? (() => { const h = tanglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {indicOn && mode === 'text' ? (() => { const h = indic(txt, typingScript); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {hinglishOn && !picked && mode === 'text' ? (() => { const h = hinglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
-        {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
+        {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
         {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} /></View>) : null}
         {pickContact ? (
           <Ev motionKey="hush.contact_card" kind="rise" style={s.attach}>

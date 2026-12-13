@@ -12,6 +12,7 @@ def test_clean_keeps_valid_sequences_only():
     assert MT.clean("x" + TAG("v42") + chr(0xE007F)) == "x"                 # no emoji before it: not a drawn emoji
     assert MT.clean(JOY + TAG("v0") + chr(0xE007F)) == JOY                    # 0 is no drawn emoji
     assert MT.clean(JOY + TAG("v1001") + chr(0xE007F)) == JOY
+    ICON = JOY + TAG("i3") + chr(0xE007F); assert MT.clean(ICON) == ICON and MT.clean(JOY + TAG("x3") + chr(0xE007F)) == JOY      # our icons; no other letter
     assert MT.clean("plain") == "plain" and MT.plain(EMO) == JOY
     assert MT.deep({"a": ["b" + TAG("z") + "ad", 3]}) == {"a": ["bad", 3]}
 

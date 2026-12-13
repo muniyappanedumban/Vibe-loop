@@ -142,7 +142,7 @@ export function Comments({ route, navigation }: any) {
         <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
         <Pressable accessibilityRole="button" onPress={reset} accessibilityLabel={$t("app.screens.Micro.cancel", "Cancel")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
-      <SuggestBar text={txt} kind="vibe" onPick={m => send(stickerToken('vibe', m))} />
+      <SuggestBar text={txt} kind="vibe" f={mf} onPick={m => send(stickerToken('vibe', m))} />
       {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
         <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo / video'} onPress={busyPhoto ? undefined : pickPhoto} />
         <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />
