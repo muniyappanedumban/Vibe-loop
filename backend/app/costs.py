@@ -1,4 +1,4 @@
-"""What VibeLoop itself costs (audit E/099, F/88). Staff type in each month's bills; spend that Connect records per call (AI, messages…) is shown beside them for the running month.
+"""What LoopVib itself costs (audit E/099, F/88). Staff type in each month's bills; spend that Connect records per call (AI, messages…) is shown beside them for the running month.
 Nothing here reads a supplier's account, estimates, or pays. The two are never added up: a bill usually covers the same calls. KV ns "costs", key = "2026-12": {bills: [{service, amount}], budget, v}. Amounts are paise."""
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field

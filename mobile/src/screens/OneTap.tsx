@@ -57,7 +57,7 @@ export function OneTap() {
         {apps.map(a => (
           <Card key={a.app} style={{ marginBottom: 10 }}>
             <Text style={T.h3}>{a.name}</Text>
-            <Ev motionKey="both.moment_onetap_21" kind="pop" when={a.connected} trigger={a.connected}><Ev motionKey="both.moment_onetap_22" kind="slide" when={!a.connected} trigger={a.connected}><Text style={T.small}>{a.connected ? 'Connected' : `${a.name} isn't connected to VibeLoop yet. Please use the ${a.name} app.`}</Text></Ev></Ev>
+            <Ev motionKey="both.moment_onetap_21" kind="pop" when={a.connected} trigger={a.connected}><Ev motionKey="both.moment_onetap_22" kind="slide" when={!a.connected} trigger={a.connected}><Text style={T.small}>{a.connected ? 'Connected' : `${a.name} isn't connected to LoopVib yet. Please use the ${a.name} app.`}</Text></Ev></Ev>
           </Card>
         ))}
         <Text accessibilityRole="header" style={[T.h3, { marginTop: 8 }]}>My orders and rides</Text>
@@ -72,7 +72,7 @@ export function OneTap() {
             {said?.id === o.id ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }]}>{said.text}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               {mayAsk(o, linked(o.app)) ? <Btn small kind="ghost" title={busy === o.id ? 'Asking…' : `Ask ${nameOf(o.app)}`} disabled={!!busy} onPress={() => ask(o)} /> : null}
-              {mayForget(o) ? <Btn small kind="ghost" title={sure === o.id ? 'Remove it from VibeLoop' : 'Remove'} disabled={!!busy} onPress={() => (sure === o.id ? forget(o) : setSure(o.id))} /> : null}
+              {mayForget(o) ? <Btn small kind="ghost" title={sure === o.id ? 'Remove it from LoopVib' : 'Remove'} disabled={!!busy} onPress={() => (sure === o.id ? forget(o) : setSure(o.id))} /> : null}
             </View>
             {sure === o.id ? <Text style={[T.small, { marginTop: 6 }]}>{`${nameOf(o.app)} keeps its own record. Press again to remove it here.`}</Text> : null}
           </Card></Ev>

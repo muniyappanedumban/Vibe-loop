@@ -48,7 +48,7 @@ BASE_MENUS = {
                     ("insights", "Creator insights", "chart", "CreatorInsights"), ("archive", "Blink archive & glints", "archive", "BlinkArchive"),
                     ("copyright", "Copyright", "flag", "Copyright"), ("boosts", "My Boosts", "bolt", "Boosts"), ("ads", "Ads Manager", "chart", "Business"),
                     ("feedprefs", "Stream preferences", "spark", "FeedPrefs"), ("adprefs", "Ad preferences", "shop", "AdPreferences"),
-                    ("about", "About VibeLoop", "loops", "HushAbout")]),
+                    ("about", "About LoopVib", "loops", "HushAbout")]),
     "floating": {"enabled": False, "label": "Create", "icon": "plus", "route": "CreateHub"},
     "allowedDomains": [],
 }
@@ -260,7 +260,7 @@ BASE["features"].setdefault("adCoupons", False)  # L1485: promo codes that give 
 BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble"]})  # which packs the keyboard shows: vibe = VibeMoji, bubble = BubbleMoji; none = both
-BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask VibeLoop (decision 9): which language chips the help box shows; unknown codes are dropped
+BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask LoopVib (decision 9): which language chips the help box shows; unknown codes are dropped
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
 # Landing website parts the admin can switch off (Switch Desk; vibeloop7's admin audit, 6 Dec). Released, so ON; web_properties tells the site which are off.
 for _k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"): BASE["features"].setdefault(_k, True)
@@ -517,7 +517,7 @@ def check_contrast(theme) -> str | None:
         if d.get("primary") and d.get("bg") and (r := contrast(d["primary"], d["bg"])) < 4.5:   # R110: the dark-mode text-primary
             return f"theme.{m}.dark: primary {d['primary']} on {d['bg']} is {r:.2f}:1 — must be at least 4.5:1"
     return None
-# Owner 28 Nov 2026: VibeLoop is India-only. One country (IN), one currency (INR); zones are Indian regions by state /
+# Owner 28 Nov 2026: LoopVib is India-only. One country (IN), one currency (INR); zones are Indian regions by state /
 # district / PIN. "IN-ALL" is the all-India catch-all (it replaced the old "Rest of world" zone).
 COUNTRY = "IN"
 DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "states": ["TN", "KA", "KL", "AP", "TS", "PY", "LD", "AN"]},

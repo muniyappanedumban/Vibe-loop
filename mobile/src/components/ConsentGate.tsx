@@ -31,7 +31,7 @@ export function ConsentGate() {
     <MoModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
       <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: 56 }}>
         <Text style={T.h1}>{first ? 'Before you start' : 'We updated our terms'}</Text>
-        <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use VibeLoop.' : 'Please read what changed and accept to keep using VibeLoop.'} {$t("app.components.ConsentGate.we_keep_a_record_of_what_you_accepted_an", "We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.")}</Text>
+        <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use LoopVib.' : 'Please read what changed and accept to keep using LoopVib.'} {$t("app.components.ConsentGate.we_keep_a_record_of_what_you_accepted_an", "We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.")}</Text>
         {need.map(d => (
           <Card key={d} style={{ marginBottom: 10 }}>
             <Text style={T.h3}>{DOCS[d].title} <Text style={T.tiny}>· version {c!.documents[d].current}</Text></Text>
@@ -50,7 +50,7 @@ export function ConsentGate() {
         {err ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
         <Btn title={busy ? 'Saving…' : 'Accept and continue'} icon="check" disabled={busy || !need.every(d => ticked[d])} onPress={accept} />
         <Btn kind="ghost" title={$t("app.components.ConsentGate.decline_and_sign_out", "Decline and sign out")} style={{ marginTop: 10 }} disabled={busy} onPress={() => signOut().catch(() => {})} />
-        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.components.ConsentGate.vibeloop_can_t_run_your_account_without_", "VibeLoop can't run your account without the Terms and Privacy Policy. Declining signs you out; nothing else changes, and you can come back any time. To erase your data instead, sign in and use Delete account.")}</Text>
+        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.components.ConsentGate.vibeloop_can_t_run_your_account_without_", "LoopVib can't run your account without the Terms and Privacy Policy. Declining signs you out; nothing else changes, and you can come back any time. To erase your data instead, sign in and use Delete account.")}</Text>
       </ScrollView>
     </MoModal>
   );

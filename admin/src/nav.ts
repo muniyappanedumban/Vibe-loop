@@ -355,7 +355,7 @@ export const HELP: Record<string, string> = {  // one page per line
   rights: 'Rights registry.',
   uploadrights: 'Upload rights checks.',
   analytics: 'Product analytics (measured data only).',
-  appfeedback: 'Answers to the in-app "How is VibeLoop for you?" prompt: average, spread and notes, without names.',
+  appfeedback: 'Answers to the in-app "How is LoopVib for you?" prompt: average, spread and notes, without names.',
   bi: 'Business intelligence reports.',
   pulse: 'Vibe Pulse health score.',
   audit: 'Every staff action with who, when and why.',
@@ -389,4 +389,4 @@ export const loadFavs = (): string[] => { try { return JSON.parse(localStorage.g
 export const saveFavs = (f: string[]) => localStorage.setItem(FAV, JSON.stringify(f.slice(0, 20)));
 
 /** Not in the menu, the guides or the search, and not opened by their address: nothing on the server reads what this page saves. The code stays. */
-export const HIDDEN_PAGES: readonly string[] = ['features', 'countries'];   // countries: VibeLoop is India-only (owner 13 Dec); the one country is IN and the one currency is ₹, so there is nothing to edit
+export const HIDDEN_PAGES: readonly string[] = ['features', 'countries'];   // countries: LoopVib is India-only (owner 13 Dec); the one country is IN and the one currency is ₹, so there is nothing to edit

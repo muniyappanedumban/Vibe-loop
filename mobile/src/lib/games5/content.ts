@@ -1,4 +1,4 @@
-// Our own question sets (R51) — written for VibeLoop, no outside content. Kept small and plain; admins can add more later.
+// Our own question sets (R51) — written for LoopVib, no outside content. Kept small and plain; admins can add more later.
 export const THIS_OR_THAT: [string, string][] = [['Filter coffee', 'Masala chai'], ['Beach', 'Hills'], ['Idli', 'Paratha'], ['Train journey', 'Road trip'], ['Rain', 'Winter'],
   ['Cricket', 'Football'], ['Early bird', 'Night owl'], ['Movies at home', 'Movies in a hall'], ['Biryani', 'Pizza'], ['Text', 'Call']];
 export const EMOJI: { clue: string; answer: string; alt?: string[] }[] = [

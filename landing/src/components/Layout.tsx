@@ -151,7 +151,7 @@ const FOOT = [
   { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Loops'], ['/features/hoods', 'Hoods'], ['/features/blinks', 'Blinks']] },
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
   { h: 'Our other apps', links: [['/products/nxa-ride', 'Nxa Ride'], ['/products/nxa-ride-partner', 'Nxa Ride Partner'], ['/products', 'All our apps']] },
-  { h: 'Company', links: [['/about', 'About VibeLoop'], ['/help', 'Help'], ['/contact', 'Contact']] },
+  { h: 'Company', links: [['/about', 'About LoopVib'], ['/help', 'Help'], ['/contact', 'Contact']] },
   { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
 ];
 
@@ -162,7 +162,7 @@ function Footer({ look }: { look: SiteLook | null }) {
         <div className="footer-grid">
           <div className="footer-brand">
             <Brand compact />
-            <p>VibeLoop is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in Hoods.</p>
+            <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in Hoods.</p>
           </div>
           {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => ({ ...col, links: col.links.filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
@@ -174,7 +174,7 @@ function Footer({ look }: { look: SiteLook | null }) {
         {look?.footer.length ? <nav className="footer-more" aria-label="More links">{look.footer.map(l => <a key={l.link + l.text} href={l.link}>{l.text}</a>)}</nav> : null}
         {look?.note ? <p className="footer-more">{look.note}</p> : null}
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} VibeLoop.</span>
+          <span>© {new Date().getFullYear()} LoopVib.</span>
           <span>Crafted in Dharmapuri, Tamil Nadu</span>
         </div>
       </div>

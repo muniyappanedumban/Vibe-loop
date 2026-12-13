@@ -3,8 +3,8 @@
 export type FormState = { status: string; refused?: string | null; expiresAt?: number | null; targetCount?: number | null; responses?: number };
 export type Shown = { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted'; live: boolean; why: string | null };
 export function formState(f: FormState, now: number): Shown {
-  if (f.status === 'held') return { label: 'Waiting for review', tone: 'warn', live: false, why: 'Nobody can see or answer it until VibeLoop has checked it.' };
-  if (f.status === 'refused') return { label: 'Not shown', tone: 'bad', live: false, why: f.refused ? `VibeLoop's reason: ${f.refused}` : 'VibeLoop did not approve it. Edit it to send it for review again.' };
+  if (f.status === 'held') return { label: 'Waiting for review', tone: 'warn', live: false, why: 'Nobody can see or answer it until LoopVib has checked it.' };
+  if (f.status === 'refused') return { label: 'Not shown', tone: 'bad', live: false, why: f.refused ? `LoopVib's reason: ${f.refused}` : 'LoopVib did not approve it. Edit it to send it for review again.' };
   if (f.status === 'closed') return { label: 'Closed', tone: 'muted', live: false, why: null };
   if (f.status !== 'active') return { label: 'Not live', tone: 'muted', live: false, why: null };
   if (f.expiresAt && f.expiresAt <= now) return { label: 'Ended', tone: 'muted', live: false, why: 'Its end date has passed.' };

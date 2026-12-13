@@ -99,7 +99,7 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
 
 # ---------- R26 income dashboard: every money stream, from the double-entry journal (the books), never from orders ----------
 STREAMS = {"revenue_commission": "Creator sales commission (tips, store, memberships, gifts, coaching)",
-           "revenue_subscription": "VibeLoop subscriptions", "revenue_ads": "Ads and leads (campaign and lead spend, net of ad refunds and GST)"}
+           "revenue_subscription": "LoopVib subscriptions", "revenue_ads": "Ads and leads (campaign and lead spend, net of ad refunds and GST)"}
 
 
 @router.get("/admin/finance/income")

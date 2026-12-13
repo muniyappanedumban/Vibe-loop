@@ -1,6 +1,6 @@
 """RJI AI models: where an answer comes from, in this order, each step only when it is switched on for the person and reachable:
-  1 the person's own API key or VibeLoop's external provider (claude_ai; needs rjiExternalModels, the plug, and a tier that has it)
-  2 the VibeLoop server model: an Ollama server (open models, CPU; OLLAMA_URL, default http://127.0.0.1:11434), with a daily quota per tier
+  1 the person's own API key or LoopVib's external provider (claude_ai; needs rjiExternalModels, the plug, and a tier that has it)
+  2 the LoopVib server model: an Ollama server (open models, CPU; OLLAMA_URL, default http://127.0.0.1:11434), with a daily quota per tier
   3 the rule path (rji_chat answers from help articles and the person's own data; never invents).
 On the phone the app runs its own model (Qwen 2.5 1.5B, GGUF in /models) and asks the server only when it cannot; that is the app's side.
 Nothing here is cached across people; what is sent out is scrubbed as claude_ai.scrub does. A model that fails answers None and the next is tried.
@@ -36,7 +36,7 @@ MODELS = {
     "gemma2:2b":             {"size": "1.6 GB", "ram": "~3 GB",   "offline": True, "note": "Strong small model."},
 }
 DEVICES = ("cpu", "gpu", "phone")
-SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Use 1-4 short sentences. "
+SYSTEM = ("You are RJI AI, the assistant inside LoopVib, an Indian social and business app. Use 1-4 short sentences. "
           "You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. "
           "You never send, publish, pay or change anything yourself: when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
 

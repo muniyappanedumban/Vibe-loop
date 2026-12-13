@@ -24,7 +24,7 @@ def suggestions(db: Session, c, now: int | None = None) -> list[dict]:
     add = lambda kind, title, explain, **k: out.append({"kind": kind, "title": title, "explain": explain, **k, "model": RULES})  # noqa: E731
     # health: is it running, and why not
     if c.status in ("draft", "pending"):
-        add("health", "Not running yet", "VibeLoop staff review every campaign before it starts. It runs once it is approved and its start time comes.")
+        add("health", "Not running yet", "LoopVib staff review every campaign before it starts. It runs once it is approved and its start time comes.")
     elif c.status in ("changes", "rejected"):
         add("health", "Sent back by review", "Read the reviewer's note, change the campaign and submit it again.")
     elif c.status in ("approved", "active") and c.start_at and c.start_at > now:

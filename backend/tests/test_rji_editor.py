@@ -20,7 +20,7 @@ def test_catalogue_is_honest(client, riya, admin, on):
     assert by["dub"]["allowed"] is False                                                                  # plus and up
     assert client.put("/admin/rji/editor", headers=admin, json={"cats": {"music": {"on": False}, "script": {"tier": "pro"}}}).status_code == 200
     by = {x["id"]: x for x in client.get("/rji/studio/edits", headers=riya).json()["items"]}; assert by["music"]["ready"] is False and by["script"]["allowed"] is False
-    assert client.post("/rji/studio/plan-edit", headers=riya, json={"script": "Namaste doston. Aaj hum VibeLoop ke naye features dekhte hain. Chaliye shuru karte hain."}).status_code == 402
+    assert client.post("/rji/studio/plan-edit", headers=riya, json={"script": "Namaste doston. Aaj hum LoopVib ke naye features dekhte hain. Chaliye shuru karte hain."}).status_code == 402
     assert client.put("/admin/rji/editor", headers=admin, json={"cats": {"nope": {"on": True}}}).status_code == 422
     assert client.put("/admin/rji/editor", headers=admin, json={"cats": {"music": {"on": "false"}}}).status_code == 422                 # a string is not a switch
 
@@ -28,7 +28,7 @@ def test_script_becomes_a_timeline_and_is_saved_on_my_video(client, riya, on):
     with SessionLocal() as db:
         db.merge(M.Post(id="vp_rji", author_id="usr_riya", kind="video", text="v", media_kind="video", media_url="/media/x.mp4")); db.commit()
         db.add(M.MediaFile(id="rjimusic1", owner_id="usr_riya", mime="audio/mpeg", size=10, kind="audio", scan_status="clean", name="bgm.mp3")); db.commit()
-    body = {"script": "Namaste doston. Aaj hum VibeLoop ke naye features dekhte hain. Chaliye shuru karte hain.", "durationSec": 12, "musicUrl": "/media/rjimusic1.mp3", "style": "reel"}
+    body = {"script": "Namaste doston. Aaj hum LoopVib ke naye features dekhte hain. Chaliye shuru karte hain.", "durationSec": 12, "musicUrl": "/media/rjimusic1.mp3", "style": "reel"}
     r = client.post("/rji/studio/plan-edit", headers=riya, json=body); assert r.status_code == 200, r.text; p = r.json()
     caps = next(t for t in p["tracks"] if t["kind"] == "captions")["items"]; assert len(caps) == 3 and caps[0]["at"] == 0 and caps[-1]["until"] <= 12 and all(c["until"] > c["at"] for c in caps)
     assert p["lang"] == "hi-Latn" and next(t for t in p["tracks"] if t["kind"] == "music")["items"][0]["duck"] is True and len(p["shots"]) == 5

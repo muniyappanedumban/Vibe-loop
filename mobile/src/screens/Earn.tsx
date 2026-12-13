@@ -1,7 +1,7 @@
 import { useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import Svg, { Circle } from 'react-native-svg';
-// VibeLoop Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
+// LoopVib Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
 // Reads: GET /me/earnings (balances), /me/earnings/ledger (paged entries), /me/earn/status (monetization approval),
 //        /me/earnings/statement?month=YYYY-MM (monthly statement). Money from the API is in paise (minor units).
 import { t as $t, useConfig } from '../lib/config';
@@ -46,7 +46,7 @@ function Dashboard({ navigation }: any) {
   const load = useCallback(async () => {
     setBusy(true); setErr(null);
     try { const [b, s] = await Promise.all([call<Balances>('GET', '/me/earnings'), call<Status>('GET', '/me/earn/status').catch(() => null)]); setBal(b); setSt(s); }
-    catch (e: any) { setErr(/switched off/i.test(e?.message ?? '') ? 'Earn is switched off right now. Money features open when VibeLoop turns them on in your region.' : (e?.message ?? 'Could not load your earnings')); }
+    catch (e: any) { setErr(/switched off/i.test(e?.message ?? '') ? 'Earn is switched off right now. Money features open when LoopVib turns them on in your region.' : (e?.message ?? 'Could not load your earnings')); }
     finally { setBusy(false); }
   }, []);
   usePulled(() => load());
@@ -194,7 +194,7 @@ function StatementView() {
 }
 
 type Fees = { fees: { kind: string; feePct: number; youKeepPct: number }[]; month: { label: string; earned: number; fee: number; sales: number; refunds: number } };
-/** R137: what VibeLoop keeps of each kind of sale, before anyone pays. Every number is the server's. OFF: features.creatorFees. */
+/** R137: what LoopVib keeps of each kind of sale, before anyone pays. Every number is the server's. OFF: features.creatorFees. */
 function FeesCard({ navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).creatorFees === true); const [f, setF] = useState<Fees | null>(null); const [err, setErr] = useState(false);
   const load = () => { setErr(false); call<Fees>('GET', '/me/earnings/fees').then(setF).catch(() => setErr(true)); };
@@ -209,7 +209,7 @@ function FeesCard({ navigation }: any) {
           {f.fees.map(x => <Row key={x.kind} icon={KIND_ICON[x.kind] ?? 'cash'} title={KIND_LABEL[x.kind] ?? x.kind} sub={`${$t("app.screens.Earn.you_keep", "You keep")} ${x.youKeepPct}%`} right={<Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.fee", "Fee")} {x.feePct}%</Text>} />)}
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Earn.fees_note", "The fee comes out of each sale. The buyer pays nothing extra for it.")}</Text>
         </>}
-        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay VibeLoop and when it renews")} onPress={() => navigation.navigate('BackstagePass')} />
+        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay LoopVib and when it renews")} onPress={() => navigation.navigate('BackstagePass')} />
       </Card>
     </Section>
   );

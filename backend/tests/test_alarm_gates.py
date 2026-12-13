@@ -60,7 +60,7 @@ def hidden_previews(S):
     try:
         for t, b, d in ALARMS.values():
             with net(S) as n: push.queue(U, "addon", t, b, dict(d), force=True); assert (n.got[0]["title"], n.got[0]["body"]) == (t, b)
-        with net(S) as n: push.queue(U, "addon", *ORDINARY); assert n.got[0]["title"] == "VibeLoop"
+        with net(S) as n: push.queue(U, "addon", *ORDINARY); assert n.got[0]["title"] == "LoopVib"
     finally: push.hush_gate = real
 def the_switch_for_pushes(S):
     world(S)

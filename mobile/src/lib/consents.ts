@@ -8,7 +8,7 @@ export type DocState = { current: string; acceptedVersion: string | null; accept
 export type Consents = { documents: Record<DocKey, DocState>; needsConsent: DocKey[] };
 
 export const DOCS: Record<DocKey, { title: string; what: string; required: boolean }> = {
-  terms: { title: 'Terms of Service', what: 'The rules for using VibeLoop: what you can post, how accounts work, and what happens if rules are broken.', required: true },
+  terms: { title: 'Terms of Service', what: 'The rules for using LoopVib: what you can post, how accounts work, and what happens if rules are broken.', required: true },
   privacy: { title: 'Privacy Policy', what: 'What we collect, why, how long we keep it, who it is shared with, and your rights to see, fix or erase it.', required: true },
   marketing: { title: 'Offers & news (optional)', what: 'Occasional emails or notifications about new features and offers. Off unless you turn it on; the app works the same either way.', required: false },
   voice: { title: 'Voice help with Saathi (optional)', what: 'Lets you speak to Saathi and hear replies. Your voice is used only to answer that request. Off unless you turn it on; you can turn it off any time, and typing always works.', required: false },

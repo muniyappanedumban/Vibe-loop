@@ -1,4 +1,4 @@
-/* What VibeLoop itself costs: bills staff type in per month, beside the spend recorded per call. GET /admin/costs, PUT /admin/costs/{month} */
+/* What LoopVib itself costs: bills staff type in per month, beside the spend recorded per call. GET /admin/costs, PUT /admin/costs/{month} */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -23,7 +23,7 @@ export function Costs() {
     setRows(m?.bills.length ? m.bills.map(b => ({ service: b.service, rupees: String(b.amount / 100) })) : [{ service: '', rupees: '' }]); };
   const load = useCallback(async (key?: string) => { try { const x = await api<Data>('/admin/costs'); setD(x); open(x, key || x.now); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
-  if (!d) return <Card title="What VibeLoop costs"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
+  if (!d) return <Card title="What LoopVib costs"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
   const set = (i: number, r: Partial<Row>) => setRows(rows.map((x, n) => n === i ? { ...x, ...r } : x));
   const save = async () => { setBusy(true); setMsg(null); try {
     await api(`/admin/costs/${month}`, { method: 'PUT', body: { v, budget: budget ? Math.round(Number(budget) * 100) : null, bills: rows.filter(r => r.service.trim()).map(r => ({ service: r.service, amount: Math.round(Number(r.rupees || 0) * 100) })) } });

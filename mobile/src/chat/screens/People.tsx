@@ -112,7 +112,7 @@ export function MyCode() {
         <Ev motionKey="hush.id_card" kind="pop"><View style={s.qr}><QRCode value={link} size={180} color="#0B1F24" backgroundColor="#fff" /></View></Ev>
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
-      <CBtn title={$t("app.chat.screens.People.share_my_id_link", "Share my ID link")} icon="share" style={{ marginTop: S.lg }} onPress={() => Share.share({ message: `Find me on VibeLoop: ${link}` }).catch(() => {})} />
+      <CBtn title={$t("app.chat.screens.People.share_my_id_link", "Share my ID link")} icon="share" style={{ marginTop: S.lg }} onPress={() => Share.share({ message: `Find me on LoopVib: ${link}` }).catch(() => {})} />
     </CScreen>
   );
 }

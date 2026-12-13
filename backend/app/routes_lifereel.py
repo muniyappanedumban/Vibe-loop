@@ -1,4 +1,4 @@
-"""LifeReel: your VibeLoop story so far. Personal history and stats across Glow and Hush, shareable as a card or a
+"""LifeReel: your LoopVib story so far. Personal history and stats across Glow and Hush, shareable as a card or a
 designed PDF.
 
 Private by default: only the owner can see their LifeReel. Sharing makes a SNAPSHOT that holds only the sections the
@@ -124,14 +124,14 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
     W, H = A4; buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=A4)
     navy, ink, soft, line, glow, teal, green = (HexColor(x) for x in ("#1B2A7A", "#0E1838", "#69718C", "#E2E6F0", "#C13CA8", "#0E8C8C", "#0E7A4F"))
     you = d["you"]; per = {"all": "All time", "year": "This year", "month": "This month"}[d["period"]]
-    c.setTitle(f"Yearbook · {you['name']}"); c.setAuthor("VibeLoop"); c.setSubject(CREDIT)
+    c.setTitle(f"Yearbook · {you['name']}"); c.setAuthor("LoopVib"); c.setSubject(CREDIT)
     # cover band
     c.setFillColor(navy); c.rect(0, H - 220, W, 220, stroke=0, fill=1)
     c.setFillColor(glow); c.circle(W - 70, H - 60, 90, stroke=0, fill=1); c.setFillColor(teal); c.circle(W - 150, H - 170, 55, stroke=0, fill=1)
     c.setFillColor(white); c.setFont("Helvetica-Bold", 34); c.drawString(40, H - 90, "Yearbook")
-    c.setFont("Helvetica", 14); c.drawString(40, H - 116, "your story on VibeLoop")
+    c.setFont("Helvetica", 14); c.drawString(40, H - 116, "your story on LoopVib")
     c.setFont("Helvetica-Bold", 20); c.drawString(40, H - 165, you["name"][:40])
-    c.setFont("Helvetica", 12); c.drawString(40, H - 185, f"{you['handle']} · {per} · {you['memberDays']} days on VibeLoop")
+    c.setFont("Helvetica", 12); c.drawString(40, H - 185, f"{you['handle']} · {per} · {you['memberDays']} days on LoopVib")
     y = H - 260
 
     def card(x, y, w, label, value, color):

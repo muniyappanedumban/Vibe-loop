@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 15 (Hush) — each one switchable in User App Settings (addons.hush.*). Server enforces every rule.
+"""LoopVib add-ons, batch 15 (Hush) — each one switchable in User App Settings (addons.hush.*). Server enforces every rule.
 
   Expense Cards      reusable payee cards (name + UPI ID) you own; share them into a chat so members can copy; edits show everywhere.
   House Rules        group chats get a rules list kept by the group's rule-keepers; members acknowledge; who has / hasn't is visible.

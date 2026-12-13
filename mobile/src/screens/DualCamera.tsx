@@ -31,7 +31,7 @@ export function DualCamera({ navigation }: any) {
   if (!on || !perm?.granted) return (
     <Screen>
       <Header title={$t("app.screens.DualCamera.title", "Front and back")} />
-      <Card><Text style={T.body}>{on ? $t("app.screens.DualCamera.allow_why", "VibeLoop needs the camera to take the two photos. You see them before anything is posted.") : $t("app.screens.DualCamera.off", "This isn’t available right now.")}</Text>
+      <Card><Text style={T.body}>{on ? $t("app.screens.DualCamera.allow_why", "LoopVib needs the camera to take the two photos. You see them before anything is posted.") : $t("app.screens.DualCamera.off", "This isn’t available right now.")}</Text>
         {on ? <Btn title={$t("app.screens.DualCamera.allow", "Allow the camera")} icon="camera" style={{ marginTop: S.md }} onPress={() => { ask(); }} /> : null}</Card>
     </Screen>);
   return (

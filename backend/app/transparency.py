@@ -104,5 +104,5 @@ def _html(half: str, v: dict) -> str:
 def public(req: Request, db: Session = Depends(get_db)):
     rows = sorted(((k.key, k.value) for k in db.scalars(select(M.KV).where(M.KV.ns == NS)) if k.value), reverse=True) if _on(db) else []
     if not rows: return not_found(req)
-    return page(req, "Transparency report · VibeLoop", "How many complaints VibeLoop received and what happened to them, every six months.",
+    return page(req, "Transparency report · LoopVib", "How many complaints LoopVib received and what happened to them, every six months.",
                 "<h1>Transparency report</h1><p>How many complaints we received and what happened to them, every six months.</p>" + "".join(_html(k, v) for k, v in rows), "/transparency")

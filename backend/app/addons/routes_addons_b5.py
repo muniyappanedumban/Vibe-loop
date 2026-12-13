@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 5 (Glow) — each switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 5 (Glow) — each switchable in User App Settings (addons.glow.*).
 
   Collab Canvas       a board with up to N invited co-authors; authors add text tiles in turn order; owner locks → the final board goes public.
   Creator Office Hours creator opens weekly time slots; followers book one (no double booking); creator cancels → booker is notified.

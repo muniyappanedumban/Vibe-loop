@@ -1,6 +1,6 @@
 /* R114 port (OneTapDesk from 7e6615a25): OneTap orders and rides placed through partner apps (vibeloop8 server, OFF: features.oneTapOrders
    + oneTapFood / oneTapRide, adults only). Counts only; people masked; opening an order's details needs a reason (kept, audited) and never
-   your own order. VibeLoop takes no money here. GET /admin/onetap, GET /admin/onetap/orders (support.read), POST …/details (support). */
+   your own order. LoopVib takes no money here. GET /admin/onetap, GET /admin/onetap/orders (support.read), POST …/details (support). */
 import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
@@ -28,7 +28,7 @@ export function OneTapDesk() {
   if (!apps) return <Card title="OneTap"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   return <div className="grid">
     <Card title="OneTap partners" extra={<Pill tone="gray">OFF until switched on</Pill>}>
-      <p className="muted small">Orders and rides placed in partner apps from inside VibeLoop. VibeLoop takes no money here. Switches: features.oneTapOrders, oneTapFood, oneTapRide (adults only).</p>
+      <p className="muted small">Orders and rides placed in partner apps from inside LoopVib. LoopVib takes no money here. Switches: features.oneTapOrders, oneTapFood, oneTapRide (adults only).</p>
       <table className="tbl"><thead><tr><th>App</th><th>Partner</th><th>Orders by state</th><th>People</th></tr></thead><tbody>
         {apps.map(a => <tr key={a.app}><td>{a.name}</td><td><Pill tone={a.connected ? 'mint' : 'gray'}>{a.connected ? 'connected' : 'not connected'}</Pill></td>
           <td>{a.counts ? Object.entries(a.counts).map(([s, n]) => `${s}: ${n}`).join(' · ') : '—'}</td><td>{a.people ?? '—'}</td></tr>)}

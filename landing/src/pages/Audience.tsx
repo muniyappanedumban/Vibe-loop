@@ -26,14 +26,14 @@ export function Creators() {
         <div>
           <span className="eyebrow"><Icon name="creator" size={16} /> For creators</span>
           <h1>Make it, test it, then let it glow.</h1>
-          <p className="lead">VibeLoop gives creators a place to try ideas with a small group before publishing, a profile that shows their best work, and easy ways to collaborate with other creators.</p>
+          <p className="lead">LoopVib gives creators a place to try ideas with a small group before publishing, a profile that shows their best work, and easy ways to collaborate with other creators.</p>
           <div className="btn-row">
             <CtaLink to="/signup?role=creator" id="creators_signup" variant="prism">Join as a creator</CtaLink>
             <CtaLink to="/features/loops" id="creators_loops" variant="secondary">See Looplab</CtaLink>
           </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ src: '/screens/new-loop.jpg', alt: 'Starting a new Loop in VibeLoop: title, opening hook, template, loop size and minimum score' }} eager className="phone--sm" />
+          <Visual v={{ src: '/screens/new-loop.jpg', alt: 'Starting a new Loop in LoopVib: title, opening hook, template, loop size and minimum score' }} eager className="phone--sm" />
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="ct">
@@ -51,7 +51,7 @@ export function Creators() {
       </section>
       <section className="section" aria-labelledby="cscreens">
         <div className="container">
-          <H2 id="cscreens">A creator's day in VibeLoop</H2>
+          <H2 id="cscreens">A creator's day in LoopVib</H2>
           <ShotGallery items={[
             { file: 'create-studio', title: '1. Make it', tag: 'Vibe Lenses', icon: 'studio', caption: 'Shoot, add a lens, caption.', to: '/features/vibe-studio' },
             { file: 'new-loop', title: '2. Test it', tag: 'Loop Score', icon: 'loops', caption: 'A small group reacts first.', to: '/features/loops' },
@@ -72,14 +72,14 @@ export function Creators() {
         <div className="container container--narrow">
           <H2 id="cfaq">Creator questions</H2>
           <Faq items={[
-            { q: 'Do I need a special account to be a creator?', a: <p>No. Every VibeLoop account can post, use Looplab and collaborate.</p> },
+            { q: 'Do I need a special account to be a creator?', a: <p>No. Every LoopVib account can post, use Looplab and collaborate.</p> },
             { q: 'Who sees a Loop I\'m testing?', a: <p>Only the people you invite. It isn't public until you release it.</p> },
             { q: 'Can I keep my work life separate?', a: <p>Yes — use Facets to show a work face to people on your work list and a different face to everyone else.</p> },
           ]} />
         </div>
       </section>
       </On>
-      <CtaBand title="Start making on VibeLoop." body="Create your account, then open Looplab." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
+      <CtaBand title="Start making on LoopVib." body="Create your account, then open Looplab." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
     </>
   );
 }
@@ -92,19 +92,19 @@ export function Business() {
         <div>
         <span className="eyebrow"><Icon name="store" size={16} /> For businesses</span>
         <h1>Meet your customers where they already hang out.</h1>
-        <p className="lead">Local shops, studios, venues and brands can use VibeLoop to share what they do, build a community in a <Link to="/features/hoods" className="inline-link">Hood</Link> and work with <Link to="/creators" className="inline-link">creators</Link>. Our partnerships team will help you get set up.</p>
+        <p className="lead">Local shops, studios, venues and brands can use LoopVib to share what they do, build a community in a <Link to="/features/hoods" className="inline-link">Hood</Link> and work with <Link to="/creators" className="inline-link">creators</Link>. Our partnerships team will help you get set up.</p>
         <div className="btn-row">
           <CtaLink to="/contact?topic=business" id="business_contact" variant="prism">Talk to our team</CtaLink>
           <CtaLink to="/features/hoods" id="business_hoods" variant="secondary">See Hoods</CtaLink>
         </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ src: '/screens/new-hood.jpg', alt: 'Starting a Hood in VibeLoop: name, about and open or secret' }} eager className="phone--sm" />
+          <Visual v={{ src: '/screens/new-hood.jpg', alt: 'Starting a Hood in LoopVib: name, about and open or secret' }} eager className="phone--sm" />
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="bhow">
         <div className="container">
-          <H2 id="bhow">How businesses use VibeLoop</H2>
+          <H2 id="bhow">How businesses use LoopVib</H2>
           <ItemGrid items={[
             { icon: 'glow', title: 'Show up in Glow', body: 'Post Drops about your products, services and moments so people can discover you in Roam.', to: '/features/glow' },
             { icon: 'hoods', title: 'Build a Hood', body: 'Give regulars a community with topic rooms, a notice board for announcements and your own house rules.', to: '/features/hoods' },
@@ -141,7 +141,7 @@ export function Advertisers() {
       <section className="container page-hero">
         <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span>
         <h1>Advertising that respects the people you reach.</h1>
-        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the VibeLoop Ads Manager inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
+        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the LoopVib Ads Manager inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
           {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Adforge on the web</a> : null}
           <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
@@ -153,7 +153,7 @@ export function Advertisers() {
           <p className="lead">The same Ads Manager as in the app, on a bigger screen — for shop owners, creators and agencies who plan campaigns at a desk.</p>
           <div className="grid grid--3">
             {[
-              ['One VibeLoop account', 'Sign in with the VibeLoop account you already use. There is no separate advertiser password, and two-step sign-in works here too.'],
+              ['One LoopVib account', 'Sign in with the LoopVib account you already use. There is no separate advertiser password, and two-step sign-in works here too.'],
               ['Campaigns end to end', 'Draft, pick a Drop or your profile, choose an objective, audience (state, district, PIN code, language, interests) and budget in ₹, then submit for review.'],
               ['Prepaid ad wallet', 'Top up in rupees through a licensed payment provider. The wallet is credited only after the provider confirms the payment — never on a screenshot.'],
               ['Leads and app installs', 'Consent-based lead forms with a receipt for the person who answers, and app-install campaigns that count an install only when it is verified.'],
@@ -171,7 +171,7 @@ export function Advertisers() {
                 <figcaption className="muted" style={{ padding: 'var(--s-3) var(--s-4)' }}>{cap}</figcaption>
               </figure>))}
           </div>
-          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Adforge on the web. Payments there run in test mode until VibeLoop switches on live payments.</p>
+          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Adforge on the web. Payments there run in test mode until LoopVib switches on live payments.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="arules">
@@ -187,7 +187,7 @@ export function Advertisers() {
               ['Honest reporting', 'You pay only for what you approve, and reports are based on real delivery data.'],
             ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="shield" size={18} /> {h}</h3><p>{p}</p></article>)}
           </div>
-          <p className="muted" style={{ marginTop: 'var(--s-5)' }}>Private spaces stay private: read about <Link to="/features/hush" className="inline-link">Hush</Link>, <Link to="/features/vault" className="inline-link">Hideaway</Link> and our <Link to="/safety" className="inline-link">safety controls</Link>. Running a local business? See <Link to="/business" className="inline-link">VibeLoop for business</Link>.</p>
+          <p className="muted" style={{ marginTop: 'var(--s-5)' }}>Private spaces stay private: read about <Link to="/features/hush" className="inline-link">Hush</Link>, <Link to="/features/vault" className="inline-link">Hideaway</Link> and our <Link to="/safety" className="inline-link">safety controls</Link>. Running a local business? See <Link to="/business" className="inline-link">LoopVib for business</Link>.</p>
         </div>
       </section>
       <section className="section" aria-labelledby="ajourney">
@@ -195,7 +195,7 @@ export function Advertisers() {
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
             <li><h3>Set up your business</h3><p>Create a business account in Adforge and start verification — you can draft campaigns while it's reviewed.</p></li>
-            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and VibeLoop has opened payments. Billbook keeps your spend limit and invoices.</p></li>
+            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and LoopVib has opened payments. Billbook keeps your spend limit and invoices.</p></li>
             <li><h3>Build a campaign</h3><p>Pick a Drop to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>

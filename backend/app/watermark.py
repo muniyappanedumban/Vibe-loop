@@ -34,4 +34,4 @@ def burned_in(db=None) -> bool:
 NOTE = "Shown on the file to discourage re-sharing; it can't stop a determined copier."
 
 def label(author_handle: str, viewer_handle: str, ref: str) -> str:
-    return f"{author_handle} · VibeLoop · saved by {viewer_handle} · {ref}"[:120]
+    return f"{author_handle} · LoopVib · saved by {viewer_handle} · {ref}"[:120]

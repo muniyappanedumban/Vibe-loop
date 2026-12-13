@@ -137,7 +137,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="call" index={6} title={$t("app.chat.screens.GroupInfo.call_link", "Call link")}>
       <CCard style={{ marginBottom: 10 }}><CRow icon="phone" title={$t("app.chat.screens.GroupInfo.call_link", "Call link")} sub={$t("app.chat.screens.GroupInfo.tells_members_how_to_join", "Tells members how to start or join the group's call. Only people in the group can get in")}
-        onPress={() => Share.share({ message: `Join our call in ${g.title}: open the group in VibeLoop Hush and tap the call button.` }).catch(() => {})} /></CCard>
+        onPress={() => Share.share({ message: `Join our call in ${g.title}: open the group in LoopVib Hush and tap the call button.` }).catch(() => {})} /></CCard>
       </CollapsibleSection>
       <CBtn kind="coral" title={$t("app.chat.screens.GroupInfo.leave_group", "Leave group")} disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>

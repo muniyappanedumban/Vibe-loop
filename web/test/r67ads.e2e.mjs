@@ -11,7 +11,7 @@ await p.addInitScript(() => sessionStorage.setItem('vibeloop.adworks.token', 'de
 await p.route(/:8787\//, r => { const u = new URL(r.request().url()), path = u.pathname, m = r.request().method(); const j = x => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) });
   if (path === '/me') return j({ handle: '@d', name: 'D' });
   if (path === '/business/account') return j({ id: 'a', businessName: 'Demo', status: 'verified', wallet: 500000, at: 0, policy: { minBudget: 50000, minTopup: 100, cpmRate: 2000, placements: ['feed'] } });
-  if (path === '/business/campaigns/quote') { const q = JSON.parse(r.request().postData()); quotes.push(q); return j({ ok: q.budget >= 50000, problems: q.budget >= 50000 ? [] : ['The minimum budget is ₹500'], pricing: 'cpm', budget: q.budget, days: 10, perDay: q.budget / 10, rate: { cpm: 2000 }, estImpressions: { min: 15000, max: 25000 }, gst: { applied: true, rateBps: 1800, taxable: 0, tax: 7627 }, lines: [{ label: 'Price per 1,000 people shown', amount: 2000 }, { label: 'Most it can spend', amount: q.budget }, { label: 'GST included', amount: 7627 }], notes: ['The rate is fixed when VibeLoop staff approve the campaign; until then it can change.'] }); }
+  if (path === '/business/campaigns/quote') { const q = JSON.parse(r.request().postData()); quotes.push(q); return j({ ok: q.budget >= 50000, problems: q.budget >= 50000 ? [] : ['The minimum budget is ₹500'], pricing: 'cpm', budget: q.budget, days: 10, perDay: q.budget / 10, rate: { cpm: 2000 }, estImpressions: { min: 15000, max: 25000 }, gst: { applied: true, rateBps: 1800, taxable: 0, tax: 7627 }, lines: [{ label: 'Price per 1,000 people shown', amount: 2000 }, { label: 'Most it can spend', amount: q.budget }, { label: 'GST included', amount: 7627 }], notes: ['The rate is fixed when LoopVib staff approve the campaign; until then it can change.'] }); }
   if (path === '/business/campaigns/c1/report') return j(camp);
   if (path === '/business/campaigns/c1/bid') { if (m === 'PUT') bids.push(JSON.parse(r.request().postData())); return j({ bidType: 'cpm', maxBid: 2000, freqCapPerDay: bids.length ? bids.at(-1).freqCapPerDay : 3, pacing: 'even' }); }
   if (path === '/lead-forms') return j([{ id: 'f1', name: 'Home visits', purpose: 'Visit', template: 'local_service', version: 1, fields: ['name'], status: 'active', responses: 2, at: now }]);
@@ -27,7 +27,7 @@ await p.getByLabel('Total budget (₹) *').fill('300'); await p.getByLabel('Star
 await p.getByText('The minimum budget is ₹500').waitFor(); ok(true, 'below the minimum: the server says why, before saving');
 await p.getByLabel('Total budget (₹) *').fill('2000'); await p.getByText('15,000–25,000').waitFor();
 ok(quotes.at(-1).budget === 200000 && quotes.at(-1).startAt === Date.parse('2026-12-05T09:00:00+05:30'), 'quote asked in paise with IST dates');
-ok(await p.getByText('GST included').isVisible() && await p.getByText(/fixed when VibeLoop staff approve/).isVisible(), 'estimate shows GST inside and says it is an estimate');
+ok(await p.getByText('GST included').isVisible() && await p.getByText(/fixed when LoopVib staff approve/).isVisible(), 'estimate shows GST inside and says it is an estimate');
 // 2) per-person daily cap
 await p.goto(base + '/#/campaigns/c1', { waitUntil: 'networkidle' });
 const cap = p.getByLabel('Times one person can see it in a day'); await cap.waitFor(); ok(await cap.inputValue() === '3', 'shows the effective cap');

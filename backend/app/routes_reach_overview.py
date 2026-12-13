@@ -64,7 +64,7 @@ def overview(days: int = Query(default=30, ge=1, le=366), a: M.User = Depends(pe
                        "label": p.klass, "impressions": shown, "uniqueReach": reach or pe.get((p.id, "serve"), (0, 0))[1], "clicks": clk, "ctr": _ctr(clk, shown),
                        "dismissals": pe.get((p.id, "dismiss"), (0, 0))[0], "watchSec": pe.get((p.id, "w5"), (0, 0))[0] * 5, "skips": pe.get((p.id, "skip"), (0, 0))[0], "revenue": None})
     # ---- notification campaigns ----
-    notes = [{"system": "notify", "id": n.id, "name": n.title, "brand": "VibeLoop", "status": n.status, "targeted": n.targeted, "push": n.push,
+    notes = [{"system": "notify", "id": n.id, "name": n.title, "brand": "LoopVib", "status": n.status, "targeted": n.targeted, "push": n.push,
               "sentAt": n.sent_at, "revenue": None} for n in db.scalars(select(Notify).order_by(Notify.at.desc()).limit(200))]
     tot = lambda rows, k: sum((r.get(k) or 0) for r in rows)  # noqa: E731
     live_states = {"adworks": ("approved", "active"), "promotion": ("live", "scheduled"), "notify": ("scheduled", "sending")}

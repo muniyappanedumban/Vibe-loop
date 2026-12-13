@@ -1,4 +1,4 @@
-"""Adworks — VibeLoop Business advertising.
+"""Adworks — LoopVib Business advertising.
 
 Flow: business signs up → staff verify → prepaid wallet top-up (provider payment link; webhook credits the wallet) →
 campaign draft → submit → staff review (approve / reject / request changes) → delivery in Glow feed/explore only
@@ -221,11 +221,11 @@ def drafts_open(db: Session, u: M.User):
     """vibeloop1 4 Dec, after the real-user check: a business, campaigns, creatives and lead forms can be made as drafts while ads is ON, also with
     payments OFF; only sending for review, resuming and spending need money (submit and the money routes ask gate(.., "money") as before)."""
     from . import config_resolver as CR
-    if CR.resolve(db, u)["features"].get("ads") is not True: raise HTTPException(403, "Ads are switched off by VibeLoop at the moment. Nothing was saved.")
+    if CR.resolve(db, u)["features"].get("ads") is not True: raise HTTPException(403, "Ads are switched off by LoopVib at the moment. Nothing was saved.")
 
 def spending_open(db: Session, u: M.User):
     from .routes_money import feature_on
-    if not feature_on(db, u, "ads"): raise HTTPException(403, "Campaigns can be sent for review once payments are open on VibeLoop. Your draft is kept.")
+    if not feature_on(db, u, "ads"): raise HTTPException(403, "Campaigns can be sent for review once payments are open on LoopVib. Your draft is kept.")
 
 @router.post("/business/account")
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -322,7 +322,7 @@ def radius_policy(db: Session) -> dict:
 def check_radius(db: Session, r) -> dict:
     """Owner 28 Nov: "set location and radius". A point + km, inside India; admin sets the allowed km range or turns it off."""
     rp = radius_policy(db)
-    if not rp["enabled"]: raise HTTPException(400, "Radius targeting is turned off by VibeLoop")
+    if not rp["enabled"]: raise HTTPException(400, "Radius targeting is turned off by LoopVib")
     try: lat, lng, km = float(r["lat"]), float(r["lng"]), float(r["km"])
     except Exception: raise HTTPException(400, "radius needs lat, lng and km")
     if not (6 <= lat <= 37.5 and 68 <= lng <= 97.5): raise HTTPException(400, "Radius targeting covers places in India only")
@@ -333,7 +333,7 @@ def check_radius(db: Session, r) -> dict:
 
 def check_polygon(db: Session, g) -> dict:
     """Enterprise Ads §07: a drawn area (3–50 points, India only). Matched against the viewer's coarse ~1 km point."""
-    if not radius_policy(db)["enabled"]: raise HTTPException(400, "Map-area targeting is turned off by VibeLoop")
+    if not radius_policy(db)["enabled"]: raise HTTPException(400, "Map-area targeting is turned off by LoopVib")
     try: pts = [(float(a), float(b)) for a, b in (g.get("points") or [])]
     except Exception: raise HTTPException(400, "polygon.points must be [[lat, lng], …]")
     if not 3 <= len(pts) <= 50: raise HTTPException(400, "A map area needs 3–50 points")
@@ -419,7 +419,7 @@ def validate_targeting(t: dict, db: Session | None = None) -> dict:
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
     a = my_adv(db, u); c = db.get(A.Campaign, cid)
     if not c or c.advertiser_id != a.id: raise HTTPException(404, "Campaign not found")
-    if AP.is_house(db, c): raise HTTPException(403, "House campaigns are changed by VibeLoop staff only")      # R170 (vibeloop4): no business route touches a house campaign
+    if AP.is_house(db, c): raise HTTPException(403, "House campaigns are changed by LoopVib staff only")      # R170 (vibeloop4): no business route touches a house campaign
     return a, c
 
 @router.post("/business/campaigns")

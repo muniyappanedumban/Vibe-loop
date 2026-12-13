@@ -189,7 +189,7 @@ def rules(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     from .suspend_days import CHOICES, on as days_on
     from .device_block import on as devices_on
     return {**_cfg(db, None), "suspendDays": CHOICES if days_on(db) else [], "deviceBlock": devices_on(db), "locked": LOCKED, "actions": ACTIONS, "apps": APPS,
-            "honestLimit": "With end-to-end encryption VibeLoop cannot read private chats and calls; safety there is on-phone checks and reports (a lawyer to confirm IT Rules 2021 rule 4(2))."}
+            "honestLimit": "With end-to-end encryption LoopVib cannot read private chats and calls; safety there is on-phone checks and reports (a lawyer to confirm IT Rules 2021 rule 4(2))."}
 
 
 def closed_before(cut: int) -> list:

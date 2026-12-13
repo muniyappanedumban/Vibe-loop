@@ -76,7 +76,7 @@ def close_room(cfg: dict, room: str) -> bool:
     import httpx
     try:
         r = httpx.post(f"{_http_base(cfg['url'])}/twirp/livekit.RoomService/DeleteRoom", json={"room": room}, timeout=5,
-                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'VibeLoop', False, admin=True, ttl=60)}"})
+                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'LoopVib', False, admin=True, ttl=60)}"})
         return r.status_code < 300
     except httpx.HTTPError:
         return False
@@ -456,7 +456,7 @@ def remove_participant(cfg: dict, room: str, identity: str) -> bool:
     import httpx
     try:
         r = httpx.post(f"{_http_base(cfg['url'])}/twirp/livekit.RoomService/RemoveParticipant", json={"room": room, "identity": identity}, timeout=5,
-                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'VibeLoop', False, admin=True, ttl=60)}"})
+                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'LoopVib', False, admin=True, ttl=60)}"})
         return r.status_code < 300
     except httpx.HTTPError:
         return False

@@ -25,7 +25,7 @@ export function MainSwitches() {
     } catch (e) { setMsg(`${s.label} was not changed: ${e instanceof Error ? e.message : 'the server refused'}`); } finally { setBusy(false); }
   };
   return <Card title="Main switches">
-    <p className="muted">Each one turns a whole part of VibeLoop on or off for everyone. Staff still see it here.</p>
+    <p className="muted">Each one turns a whole part of LoopVib on or off for everyone. Staff still see it here.</p>
     {q.data.map(s => <div key={s.key} className="frow">
       <div className="grow"><b>{s.label}</b><small>{switchNote(s)}</small></div>
       <Toggle disabled={busy || (s.needsAddress && !s.on)} label={s.label} on={s.on || s.heldOff} onClick={() => flip(s)} />

@@ -1,7 +1,7 @@
 /* R172 Friends & Connections (owner approved the preview, 5 Dec; tab vibeloop6). features.connectionsCenter, strict OFF.
    ONE screen for Hush and Glow, reusing what exists: friends and requests (/friends), follows (/users/{id}/followers|following),
    contact matching (FindByNumber, features.contactMatch), nearby (Orbit; admin-only), blocks (HushBlocked). New here: counts,
-   cancel a sent request, remove a follower, mutual friends. Invite = the phone's share sheet only; VibeLoop sends no texts. */
+   cancel a sent request, remove a follower, mutual friends. Invite = the phone's share sheet only; LoopVib sends no texts. */
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
@@ -48,8 +48,8 @@ export function Connections({ navigation }: any) {
       <Btn title={$t("app.screens.Connections.find_contacts", "Find from contacts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('FindByNumber')} /></Card>
     : tab === 'nearby' ? <Card><Text style={T.body}>{$t("app.screens.Connections.nearby_how", "Nearby is off until you turn it on. Others see only a rough distance, never where you are.")}</Text>
       <Btn title={$t("app.screens.Connections.open_nearby", "Open Nearby")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('Orbit')} /></Card>
-    : tab === 'invite' ? <Card><Text style={T.body}>{$t("app.screens.Connections.invite_how", "Share VibeLoop with someone yourself. VibeLoop never sends texts for you.")}</Text>
-      <Btn title={$t("app.screens.Connections.invite", "Invite a friend")} style={{ marginTop: S.sm }} onPress={() => { Share.share({ message: $t("app.screens.Connections.invite_text", "Join me on VibeLoop") }).catch(() => {}); }} /></Card>
+    : tab === 'invite' ? <Card><Text style={T.body}>{$t("app.screens.Connections.invite_how", "Share LoopVib with someone yourself. LoopVib never sends texts for you.")}</Text>
+      <Btn title={$t("app.screens.Connections.invite", "Invite a friend")} style={{ marginTop: S.sm }} onPress={() => { Share.share({ message: $t("app.screens.Connections.invite_text", "Join me on LoopVib") }).catch(() => {}); }} /></Card>
     : tab === 'blocked' ? <Card><Text style={T.body}>{$t("app.screens.Connections.blocked_how", "People you blocked can't find or reach you.")}</Text>
       <Btn kind="ghost" title={$t("app.screens.Connections.open_blocked", "Blocked accounts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('HushBlocked')} /></Card>
     : <>{msg ? <Text style={[T.small, { marginBottom: S.sm }]}>{msg}</Text> : null}

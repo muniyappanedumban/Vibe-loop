@@ -1,7 +1,7 @@
 import { t as $t } from '../../lib/config';
 import { date, dateTime } from '../../lib/locale';
 // Hush · Back up chats (EM-12-060): a passphrase-locked file saved where YOU choose (phone storage, Files, your own cloud
-// drive). VibeLoop never receives the file or the passphrase. Open a backup here to read it on any phone.
+// drive). LoopVib never receives the file or the passphrase. Open a backup here to read it on any phone.
 import React, { useState, useEffect } from 'react';
 import { View, Text, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -66,7 +66,7 @@ export function ChatBackup({ navigation }: any) {
   useEffect(() => { AsyncStorage.getItem(LAST).then(v => v && setLast(JSON.parse(v))).catch(() => {}); AsyncStorage.getItem(REMIND).then(v => setRemind(Number(v || 0))).catch(() => {}); }, []);
   const setReminder = (d: number) => { setRemind(d); AsyncStorage.setItem(REMIND, String(d)).catch(() => {}); };
   const [openPass, setOpenPass] = useState(''); const [opened, setOpened] = useState<Backup | null>(null); const [view, setView] = useState<string | null>(null);
-  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatBackup.back_up_chats", "Back up chats")} /><CNotReady what="Chat backup is switched off" why="VibeLoop hasn't turned this on yet." /></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatBackup.back_up_chats", "Back up chats")} /><CNotReady what="Chat backup is switched off" why="LoopVib hasn't turned this on yet." /></CScreen>;
 
   const make = async () => {
     if (p1.length < MIN_PASS) return show(`Use a passphrase of at least ${MIN_PASS} characters`, true);
@@ -96,11 +96,11 @@ export function ChatBackup({ navigation }: any) {
 
   return (
     <CScreen>
-      <CHeader title={$t("app.chat.screens.ChatBackup.back_up_chats", "Back up chats")} sub={$t("app.chat.screens.ChatBackup.a_locked_file_you_keep_not_stored_by_vib", "A locked file you keep — not stored by VibeLoop")} />
+      <CHeader title={$t("app.chat.screens.ChatBackup.back_up_chats", "Back up chats")} sub={$t("app.chat.screens.ChatBackup.a_locked_file_you_keep_not_stored_by_vib", "A locked file you keep — not stored by LoopVib")} />
       {!opened ? <>
         <CCard style={{ marginBottom: 12 }}>
           <Ev motionKey="hush.backup_done" kind="pop" when={made > 0} trigger={made}><Text style={{ color: CC.ink, fontWeight: '700' }}>{last ? `Last backup ${date(last.at)} · ${last.chats} chats` : 'No backup made on this phone yet'}</Text></Ev>
-          <Text style={{ color: CC.inkSoft, fontSize: 12 }}>{$t("app.chat.screens.ChatBackup.saved_where_you_chose_vibeloop_can_t_see", "Saved where you chose — VibeLoop can't see or check the file.")}</Text>
+          <Text style={{ color: CC.inkSoft, fontSize: 12 }}>{$t("app.chat.screens.ChatBackup.saved_where_you_chose_vibeloop_can_t_see", "Saved where you chose — LoopVib can't see or check the file.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{[[0, 'No reminder'], [7, 'Remind weekly'], [30, 'Remind monthly']].map(([d, l]) =>
             <CBtn key={d} small kind={remind === d ? 'aqua' : 'ghost'} title={String(l)} onPress={() => setReminder(Number(d))} />)}</View>
         </CCard>
@@ -111,7 +111,7 @@ export function ChatBackup({ navigation }: any) {
           {vaultText ? <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>{vaultText}</Text> : null}
           <CInput label={$t("app.chat.screens.ChatBackup.passphrase", "Passphrase")} value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" />
           <CInput label={$t("app.chat.screens.ChatBackup.passphrase_again", "Passphrase again")} value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" />
-          <Text style={{ color: CC.inkSoft, fontSize: 12, marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file — not even VibeLoop.")}</Text>
+          <Text style={{ color: CC.inkSoft, fontSize: 12, marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file — not even LoopVib.")}</Text>
           <Ev motionKey="hush.backup_progress" kind="pop" when={!!busy && busy !== 'Unlocking…'} trigger={busy?.replace(/\d+/g, '')}><CBtn title={busy ?? 'Make backup and choose where to save'} disabled={!!busy || (vault.on && !vault.ready)} onPress={make} /></Ev>
         </CCard>
         <CCard>

@@ -22,7 +22,7 @@ export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   return (
     <section data-mscreen="CreateHub" className="page">
       <h1>Create</h1>
-      {adv.status !== 'verified' && <div className="notice">You can prepare drafts now. Paying and submitting wait until VibeLoop verifies your business.</div>}
+      {adv.status !== 'verified' && <div className="notice">You can prepare drafts now. Paying and submitting wait until LoopVib verifies your business.</div>}
       <div className="cards">{tiles.map(([to, t, d]) => <button key={to} className="card" style={{ textAlign: 'left' }} onClick={() => go(to)}><h2 style={{ marginTop: 0 }}>{t}</h2><p className="muted small">{d}</p></button>)}</div>
     </section>
   );
@@ -55,7 +55,7 @@ const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
 export function LeadForms() {
   const q = useLoad(() => api<Form[]>('/lead-forms'), []);
   const [open, setOpen] = useState<string | null>(null); const [creating, setCreating] = useState(false);
-  if (q.error?.status === 403) return <section data-mscreen="LeadForms" className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">VibeLoop hasn't turned lead forms on for your account yet.</Empty></section>;
+  if (q.error?.status === 403) return <section data-mscreen="LeadForms" className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">LoopVib hasn't turned lead forms on for your account yet.</Empty></section>;
   return (
     <section data-mscreen="LeadForms" className="page">
       <div className="page__head"><h1>Lead forms</h1><button className="btn btn--primary" onClick={() => setCreating(!creating)}>{creating ? 'Close' : 'New form'}</button></div>

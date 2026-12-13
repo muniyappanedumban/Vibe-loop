@@ -31,7 +31,7 @@ BASE["features"].setdefault("rjiWakeWord", False); META["rjiWakeWord"] = ("core"
 router = APIRouter(tags=["rji"])
 NS = "rji"
 DEFAULTS = {"wakeWords": ["hello rji", "hey rji", "ok rji", "rji", "rj", "rjj", "rrjj", "r j", "आर जे आई", "आरजेआई"],
-            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "upiPay": False, "sos": True},   # money: admin opts in (owner: VibeLoop first)
+            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "upiPay": False, "sos": True},   # money: admin opts in (owner: LoopVib first)
             "upiMaxRupees": 2000, "emergencyNumber": "112",        # India's single emergency number; the admin may change it
             "apps": {"gpay": "tez://upi/pay", "google pay": "tez://upi/pay", "phonepe": "phonepe://pay", "paytm": "paytmmp://pay",
                      "maps": "geo:0,0?q=", "google maps": "geo:0,0?q=", "camera": "vibeloop://camera",
@@ -132,7 +132,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     wake = feature(db, u, "rjiWakeWord") is True
     return {"tier": g["tier"], "on": bool(s["switches"].get("phone")), "wakeWords": cfg["wakeWords"],
             "wake": {"adminOn": wake, "yours": bool(s.get("wakeWord")), "listening": wake and bool(s.get("wakeWord")) and bool(s["switches"].get("microphone")),
-                     "note": "Listens on this phone only, with the phone's own speech engine, while VibeLoop is open and the listening sign shows. It stops on low battery and when you leave the app. Nothing is recorded or sent until you say the wake word."}, "actions": cfg["actions"], "upiMaxRupees": cfg["upiMaxRupees"], "apps": sorted(cfg["apps"]),
+                     "note": "Listens on this phone only, with the phone's own speech engine, while LoopVib is open and the listening sign shows. It stops on low battery and when you leave the app. Nothing is recorded or sent until you say the wake word."}, "actions": cfg["actions"], "upiMaxRupees": cfg["upiMaxRupees"], "apps": sorted(cfg["apps"]),
             "callVoice": _call_voice(db, u, s),
             "limits": ["Wake word works only while the RJI AI screen is open and the mic is on; no always-on listening.",
                        "Every action opens on your screen for your tap; nothing runs by itself.", "UPI: your UPI app asks your PIN; RJI never pays, never sees the PIN, has no wallet.",
@@ -171,7 +171,7 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
 
 
 # ---- auto call accept (owner: "auto call accept and message … AI voice call speaking") -------------------------------------------------------
-# VibeLoop calls are WebRTC between two phones; the server carries no audio, so RJI cannot "pick up" and talk inside the call without a media
+# LoopVib calls are WebRTC between two phones; the server carries no audio, so RJI cannot "pick up" and talk inside the call without a media
 # server (not built, needs the owner's yes). What is real: when a call to the person is MISSED or they are on do-not-disturb and their
 # "calls" switch (autoAnswer) is on, RJI replies in the caller's chat at once, in the caller's language, with the disclosure, the person's
 # away text and, where a Piper voice exists, a spoken voice note of it; the caller's answer lands in the inbox like any auto-reply. Pro+.

@@ -80,7 +80,7 @@ export function AllKeys() {
   return (
     <div className="grid">
       <Card title="All Keys" extra={d ? <div className="row"><Pill tone="green">{d.summary.configured} set</Pill><Pill tone={d.summary.missing ? 'red' : 'green'}>{d.summary.missing} missing</Pill>{d.summary.gaps ? <Pill tone="amber">{d.summary.gaps} to fix</Pill> : null}<Pill tone="gray">{d.env}</Pill></div> : null}>
-        <p className="muted small">Every key VibeLoop depends on, in one place. Provider keys are edited in <a className="link" href="#/plugs">Plugs</a> (encrypted, audited). Server secrets live in the server environment and build keys in the build system — this page only shows whether they are set. No value is ever shown.</p>
+        <p className="muted small">Every key LoopVib depends on, in one place. Provider keys are edited in <a className="link" href="#/plugs">Plugs</a> (encrypted, audited). Server secrets live in the server environment and build keys in the build system — this page only shows whether they are set. No value is ever shown.</p>
         {inv.error ? <p className="muted">{inv.error}</p> : !d ? <p className="muted">Loading…</p> : d.sections.map(s => {
           const items = d.items.filter(i => i.section === s); if (!items.length) return null;
           return <div key={s} className="mt"><h4>{SECTION[s] ?? s}</h4>

@@ -67,7 +67,7 @@ export function VitalsPage() {
     {cs.data ? <Card title="Response cache"><p className="small">Hit rate {cs.data.hitRate == null ? '—' : `${(cs.data.hitRate * 100).toFixed(1)}%`} · {cs.data.hits.toLocaleString('en-IN')} hits · {cs.data.misses.toLocaleString('en-IN')} misses · {cs.data.errors} errors <span className="muted">(since this server started)</span></p></Card> : null}
     <p className="note">Measured {new Date(v.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} on API process {v.api.pid} ({v.env}) in {v.probeMs} ms. <button className="btn sm ghost" onClick={r.reload}>Refresh</button></p>
     <div className="grid g3">
-      {svc('VibeLoop API', { ok: v.api.ok }, [['Version', v.api.version], ['Process uptime', dur(v.api.uptimeSec)]])}
+      {svc('LoopVib API', { ok: v.api.ok }, [['Version', v.api.version], ['Process uptime', dur(v.api.uptimeSec)]])}
       {svc('Database', v.db, [['Round trip', v.db.ms != null ? v.db.ms + ' ms' : '—'], ['Size', bytes(v.db.sizeBytes)], ['Connections', String(v.db.connections ?? '—')], ['Migration', v.db.revision ?? '—']])}
       {svc('Redis', v.redis, [['Round trip', v.redis.ms != null ? v.redis.ms + ' ms' : '—'], ['Memory', bytes(v.redis.memoryBytes)], ['Keys', String(v.redis.keys ?? '—')]])}
       {svc('Realtime', { ok: true }, [['Users online', String(v.realtime.usersOnline)], ['Sockets (this process)', String(v.realtime.socketsThisProcess)], ['Scope', v.realtime.scope]])}

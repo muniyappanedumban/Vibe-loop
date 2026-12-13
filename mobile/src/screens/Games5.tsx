@@ -15,7 +15,7 @@ import { csNew, csPress, COLOURS } from '../lib/games5/colorSequence';
 import { mzNew, mzMove, mzOut } from '../lib/games5/maze';
 
 const useAllowed = (id: string) => useConfig(x => gamesOn(x.cfg.features) && x.cfg.features[`game_${id}`] === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
 const P = ['#3E63DD', '#E5484D', '#30A46C', '#F5A524'];
 
 export function GameDots() {

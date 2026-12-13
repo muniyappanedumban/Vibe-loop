@@ -22,7 +22,7 @@ def run(reset=False):
     t = int(time.time() * 1000); shared = hash_password(DEMO_PASSWORD) if DEMO_PASSWORD else None
     U = lambda id, email, handle, name, role, hue=280, **k: M.User(id=id, email=email, handle=handle, name=name, role=role, hue=hue, password_hash=shared or hash_password(SP.generate()), verified=True, **k)
     db.add_all([
-        U("usr_admin", "admin@vibeloop.app", "@vibeloop.staff", "VibeLoop Staff", "owner", 250),
+        U("usr_admin", "admin@vibeloop.app", "@vibeloop.staff", "LoopVib Staff", "owner", 250),
         U("usr_riya", "riya@vibeloop.app", "@riya.makes", "Riya Kapoor", "creator", 280, bio="Comedy shorts about office chai life · testing everything in Loops first",
           created_at=t - 400 * D, settings={"minPayout": 500, "currency": "INR"}, social={"privacy": {"privateAccount": False, "teenSpace": False, "hideLikes": False, "commentGuard": True, "guardWords": ["spam", "fake followers"], "msgRequests": True}, "reactionPack": [7, 42, 118, 203, 77, 311], "profileMood": 118}),
     ])
@@ -194,7 +194,7 @@ def seed_v4(db, t):
         for a, b in (("usr_riya", fid), (fid, "usr_riya")):
             f = db.get(M.Friend, (a, b)); f.flame, f.flame_day, f.last_msg_day = n, day, day
     db.add_all([
-        M.Promo(id="promo_welcome", title="Welcome to VibeLoop — Glow & Hush", body="Share your world in Glow, talk freely in Hush.", kind="banner", url="https://vibeloop.app", cta="Explore",
+        M.Promo(id="promo_welcome", title="Welcome to LoopVib — Glow & Hush", body="Share your world in Glow, talk freely in Hush.", kind="banner", url="https://vibeloop.app", cta="Explore",
                 placement=["home_banner"], target={"global": True, "countries": [], "zones": [], "states": []}, priority=10, by="@vibeloop.staff", at=t - 2 * D),
         M.Promo(id="promo_in_week", title="Made in India creators week", body="Seven days of homegrown creators on your feed.", kind="card", url="https://vibeloop.app/made-in-india", cta="See creators",
                 placement=["feed"], target={"global": False, "countries": ["IN"], "zones": [], "states": []}, priority=5, by="@vibeloop.staff", at=t - D),

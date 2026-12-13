@@ -91,7 +91,7 @@ type Chal = { id: string; title: string; rules: string; endsAt: number; ended: b
 export function MicroChallenges({ navigation }: any) {
   const [d, err, reload] = useLoad<{ live: Chal[]; past: Chal[] }>('/addons/b2/challenges');
   const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + new Date(c.endsAt).toLocaleDateString('en-IN')}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
-  return <Screen><Header title={$t("app.screens.extras.B2.micro_challenges", "Micro Challenges")} sub={$t("app.screens.extras.B2.a_new_challenge_from_the_vibeloop_team_e", "A new challenge from the VibeLoop team every week")} />
+  return <Screen><Header title={$t("app.screens.extras.B2.micro_challenges", "Micro Challenges")} sub={$t("app.screens.extras.B2.a_new_challenge_from_the_vibeloop_team_e", "A new challenge from the LoopVib team every week")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="MicroChallenges" id="live-now" index={0} title={$t("app.screens.extras.B2.live_now", "Live now")}><Card>{d.live.map(item)}{!d.live.length ? <Empty text="No live challenge right now — check back soon." /> : null}</Card></CollapsibleSection>
       {d.past.length ? <CollapsibleSection screen="MicroChallenges" id="past-challenges" index={1} title={$t("app.screens.extras.B2.past_challenges", "Past challenges")}><Card>{d.past.map(item)}</Card></CollapsibleSection> : null}
@@ -128,7 +128,7 @@ type Spot = { id: string; user: U; reason: string; following: boolean; me: boole
 export function SpotlightWall() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Spot[]>('/addons/b2/spotlight'); const { busy, run } = useAct(show, reload);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B2.spotlight_wall", "Fame")} sub={$t("app.screens.extras.B2.creators_the_vibeloop_team_wants_you_to_", "Creators the VibeLoop team wants you to meet")} />
+    <Header title={$t("app.screens.extras.B2.spotlight_wall", "Fame")} sub={$t("app.screens.extras.B2.creators_the_vibeloop_team_wants_you_to_", "Creators the LoopVib team wants you to meet")} />
     {!d ? <Wait err={err} retry={reload} /> : <Card>
       {d.map(s => <Mo key={s.id} motionKey="glow.r72_squad_moods_hoods_spotlight_sweep"><Row icon="star" title={`${s.user?.name ?? 'Creator'} ${s.user?.handle ?? ''}`} sub={s.reason}
         right={s.me ? <Tag label={$t("app.screens.extras.B2.you", "YOU")} /> : <Btn small kind={s.following ? 'ghost' : 'prism'} title={s.following ? 'Following' : 'Follow'} disabled={busy}

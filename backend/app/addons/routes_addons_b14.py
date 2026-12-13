@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 14 (Hush) — each one switchable in User App Settings (addons.hush.*). Server enforces every rule.
+"""LoopVib add-ons, batch 14 (Hush) — each one switchable in User App Settings (addons.hush.*). Server enforces every rule.
 
   Night Owl Mode        your own quiet window: messages still arrive, but chat pushes are held (counted on the server) and
                         handed back as one digest once the window ends (push on the next wake-up, GET digest any time).

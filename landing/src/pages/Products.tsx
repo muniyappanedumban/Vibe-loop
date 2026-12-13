@@ -30,9 +30,9 @@ export function ProductsIndex() {
         <div className="container grid grid--2" style={{ alignItems: 'center' }}>
           <div className="stack">
             <span className="eyebrow">Social</span>
-            <H2 id="social">VibeLoop</H2>
+            <H2 id="social">LoopVib</H2>
             <p className="lead">Our social app: Glow for sharing with everyone, Hush for talking with the few who matter, plus Loops, Blinks and Hoods.</p>
-            <div className="btn-row"><Link to="/" className="btn btn--prism">Discover VibeLoop</Link><Link to="/features" className="btn">All features</Link></div>
+            <div className="btn-row"><Link to="/" className="btn btn--prism">Discover LoopVib</Link><Link to="/features" className="btn">All features</Link></div>
           </div>
           <ProductGraphic kind="people" label="You, sharing with everyone on Glow and with close friends on Hush" />
         </div>
@@ -101,8 +101,8 @@ export function ProductDetail() {
         </div>
       </section>
 
-      <CtaBand title={`Get ${app.name}.`} body={`${app.name} is on the official app stores. VibeLoop only shows it here: you book and pay inside ${app.name}, with its own account.`}
-        primary={{ to: '/products', label: 'All our apps', id: `product_${app.id}_all` }} secondary={{ to: '/about', label: 'About VibeLoop', id: `product_${app.id}_about` }} />
+      <CtaBand title={`Get ${app.name}.`} body={`${app.name} is on the official app stores. LoopVib only shows it here: you book and pay inside ${app.name}, with its own account.`}
+        primary={{ to: '/products', label: 'All our apps', id: `product_${app.id}_all` }} secondary={{ to: '/about', label: 'About LoopVib', id: `product_${app.id}_about` }} />
     </>
   );
 }

@@ -80,7 +80,7 @@ export default function SkySignIn(p: P) {
           </Pressable>
           {p.step === 'code' ? <Pressable onPress={p.back} accessibilityRole="button" style={st.link} {...hv('back')}><Text style={[type.label, { color: c.accent, textDecorationLine: hover === 'back' ? 'underline' : 'none' }]}>{$t('app.screens.SkySignIn.other', 'Use a different number or email')}</Text></Pressable> : null}
         </View></Fx>
-        {p.step === 'id' && !cine ? <Pressable onPress={p.create} accessibilityRole="button" style={[st.link, { opacity: hover === 'create' ? 0.8 : 1 }]} {...hv('create')}><Text style={[type.bodySm, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.new', 'New to VibeLoop?')} <Text style={{ color: c.accent, fontWeight: '800' }}>{$t('app.screens.SkySignIn.create', 'Create an account')}</Text></Text></Pressable> : null}
+        {p.step === 'id' && !cine ? <Pressable onPress={p.create} accessibilityRole="button" style={[st.link, { opacity: hover === 'create' ? 0.8 : 1 }]} {...hv('create')}><Text style={[type.bodySm, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.new', 'New to LoopVib?')} <Text style={{ color: c.accent, fontWeight: '800' }}>{$t('app.screens.SkySignIn.create', 'Create an account')}</Text></Text></Pressable> : null}
         {p.note ? <Fx on={shake} kind="wobble" trigger={p.note}><Text style={[type.small, { color: c.danger }]} accessibilityRole="alert">{p.note}</Text></Fx> : null}
       </View>
       {p.toast}

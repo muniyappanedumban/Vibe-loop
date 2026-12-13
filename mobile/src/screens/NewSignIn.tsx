@@ -47,11 +47,11 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
       {/* Brand block (approved preview): wordmark on a soft navy card; the card stays dark in both themes. */}
       {/* Colours, radius and alignment come from the chosen design (authLook, all 11 designs, light + dark). */}
       <Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={look.hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.brand, { borderRadius: look.heroRadius, alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}>
-        <Text style={st.wordmark} accessibilityRole="header">VibeLoop</Text>
+        <Text style={st.wordmark} accessibilityRole="header">LoopVib</Text>
         <Text style={[st.wordmarkSub, { color: C.white }]}>HUSH & GLOW</Text>
       </LinearGradient></Ev>
       <View style={[st.hero, { alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}><Text style={st.eyebrow}>{$t('app.screens.NewSignIn.welcome', 'Welcome back')}</Text>
-        <Text style={st.h1}>{step === 'id' ? $t('app.screens.NewSignIn.title', 'Sign in to VibeLoop') : $t('app.screens.NewSignIn.enter_code', 'Enter the code')}</Text>
+        <Text style={st.h1}>{step === 'id' ? $t('app.screens.NewSignIn.title', 'Sign in to LoopVib') : $t('app.screens.NewSignIn.enter_code', 'Enter the code')}</Text>
         <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : `${$t('app.screens.NewSignIn.sent_to', 'Sent to')} ${ident}`}</Text></View>
       <View style={authPanel(design(), isDark(), C.surface)}>{step === 'id' ? (<>
         <Text style={st.label}>{$t('app.screens.NewSignIn.id_label', 'Phone number or email')}</Text>

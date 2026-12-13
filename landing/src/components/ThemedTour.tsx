@@ -36,7 +36,7 @@ export function ThemedTour() {
             <Link to={it.to} className="ttour__link">
               <span className="shot-stage">
                 <span className="shot-glow" aria-hidden="true" />
-                <AppPhone file={it.file} look={look} alt={`${it.title} in VibeLoop, ${lookName} look: ${it.caption}`} />
+                <AppPhone file={it.file} look={look} alt={`${it.title} in LoopVib, ${lookName} look: ${it.caption}`} />
                 <span className="shot-tag" aria-hidden="true"><Icon name={it.icon} size={14} />{it.tag}</span>
               </span>
               <span className="tour__title">{it.title}</span>

@@ -1,4 +1,4 @@
-// Shared validation rules. Mirror the VibeLoop API's own rules (backend/app/security.py password_ok,
+// Shared validation rules. Mirror the LoopVib API's own rules (backend/app/security.py password_ok,
 // SignUp/SignIn field limits in backend/app/main.py) so users see the same message before and after submit.
 export type Errors<K extends string> = Partial<Record<K, string>>;
 
@@ -13,7 +13,7 @@ export function passwordProblem(pw: string): string | null {
 }
 
 export const TOPICS = [
-  { value: 'support', label: 'Help with VibeLoop' },
+  { value: 'support', label: 'Help with LoopVib' },
   { value: 'creators', label: 'Creators' },
   { value: 'business', label: 'Business' },
   { value: 'advertising', label: 'Advertising' },

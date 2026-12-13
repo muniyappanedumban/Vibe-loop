@@ -65,11 +65,11 @@ def access_gate(headers: dict, method: str = "GET"):
         # CAT10K M081 read-only mode: people can still read and sign in; writes wait (staff exempt). Safer than full maintenance.
         if acc.get("readOnly") and method not in ("GET", "HEAD", "OPTIONS") and not (u and u.role in STAFF_ROLES):
             msg = acc.get("readOnlyMessage") or ""      # released apps cover everything with the maintenance page for a 503 that has Retry-After or says "maint": people should still browse
-            return 503, msg if msg and "maint" not in msg.lower() else "VibeLoop is read-only for a short while — you can browse, posting will be back soon", []
+            return 503, msg if msg and "maint" not in msg.lower() else "LoopVib is read-only for a short while — you can browse, posting will be back soon", []
         cv = _ver(headers.get(b"x-app-version", b"").decode("latin-1"))
         mv = _ver(acc.get("minAppVersion") or "0.0.0")
         if acc.get("forceUpdate") and cv and mv and cv < mv:
-            return 426, f"Please update VibeLoop to {acc['minAppVersion']} or newer", []
+            return 426, f"Please update LoopVib to {acc['minAppVersion']} or newer", []
     finally: db.close()
     return None
 
@@ -259,7 +259,7 @@ class AdmissionMiddleware:
             return await self.app(scope, receive, send)
         if self.inflight >= self.limit:
             self.shed += 1
-            return await _send_json(send, 503, "VibeLoop is busy — try again in a moment")
+            return await _send_json(send, 503, "LoopVib is busy — try again in a moment")
         self.inflight += 1
         try: await self.app(scope, receive, send)
         finally: self.inflight -= 1

@@ -188,7 +188,7 @@ export function Settings({ route, navigation }: any) {
             <Row icon="fingerprint" title="Ask before cash-out" sub="This phone’s fingerprint, face or screen lock, each time. Not asked in a browser." right={<Toggle value={asks} onChange={setAsks} label="Ask before cash-out" />} />
             <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
             {catalogOn(itemId(43, 10, 1), 'glow') ? <Row icon="shield" title="Safety centre" sub="Blocking, reporting, tips and account recovery" onPress={() => navigation.navigate('SafetyCentre')} /> : null}
-            {catalogOn(itemId(54, 2, 1), 'glow') ? <Row icon="compass" title="Quick tour" sub="Five cards on what VibeLoop can do" onPress={() => navigation.navigate('FeatureTour')} /> : null}
+            {catalogOn(itemId(54, 2, 1), 'glow') ? <Row icon="compass" title="Quick tour" sub="Five cards on what LoopVib can do" onPress={() => navigation.navigate('FeatureTour')} /> : null}
             {catalogOn(itemId(54, 4, 1), 'glow') ? <Row icon="spark" title="Replay getting started" sub="Walk through the first steps again" onPress={() => navigation.navigate('GetStarted')} /> : null}
             <Row icon="layers" title={$t("app.screens.System.your_devices", "Your devices")} sub={$t("app.screens.System.where_you_re_signed_in", "Where you're signed in")} onPress={() => navigation.navigate('Devices')} />
             <Row icon="clock" title={$t("app.screens.System.account_activity", "Account activity")} sub={$t("app.screens.System.sign_ins_and_security_changes", "Sign-ins and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
@@ -234,7 +234,7 @@ export function Settings({ route, navigation }: any) {
         {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title={$t("app.screens.System.monetisation", "Monetisation")}>
           <KycStatusCard navigation={navigation} />
           <Card>
-            <Row icon="cash" title={$t("app.screens.System.minimum_payout", "Minimum payout")} sub={$t("app.screens.System.set_by_vibeloop_you_see_it_and_your_bala", "Set by VibeLoop. You see it, and your balance, where you cash out.")} onPress={() => navigation.navigate('Payout')} />
+            <Row icon="cash" title={$t("app.screens.System.minimum_payout", "Minimum payout")} sub={$t("app.screens.System.set_by_vibeloop_you_see_it_and_your_bala", "Set by LoopVib. You see it, and your balance, where you cash out.")} onPress={() => navigation.navigate('Payout')} />
           </Card>
         </Grp> : null}
         {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title={$t("app.screens.System.audit_trail_this_device", "Audit trail (this device)")}>

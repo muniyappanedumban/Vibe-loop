@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 3 (Glow) — each switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 3 (Glow) — each switchable in User App Settings (addons.glow.*).
 
   Local Pulse      short area-tagged updates ("Indiranagar"); browse by area; expire after admin-set hours; reports go to moderation.
   Skill Swap Board "I can teach X / I want to learn Y" listings; matches find complementary listings; swap requests accept/decline.

@@ -23,7 +23,7 @@ async function plan() {
   const st = useChat.getState(), v = vaultNow(), now = Date.now(), mine = scope(), n = turn;
   if (!anyImportant(brief(st.convs, st.msgs, c => shownChat(v, c), st.profile?.handle ?? '', useSocial.getState().blocked, now))) return;
   const token = await ownToken(); if (!same(mine) || n !== turn) return;
-  await Notifications.scheduleNotificationAsync({ identifier: ID, content: { title: 'VibeLoop', body: $t("app.chat.importantDigest.body", "Some messages may need an answer."), data: { route: 'HushCatchUp', ...(token ? { for: mark(token, id) } : {}) } },
+  await Notifications.scheduleNotificationAsync({ identifier: ID, content: { title: 'LoopVib', body: $t("app.chat.importantDigest.body", "Some messages may need an answer."), data: { route: 'HushCatchUp', ...(token ? { for: mark(token, id) } : {}) } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: nextAt(hour, now), channelId: 'messages' } as any }).catch(() => {});
   if (!same(mine) || n !== turn) await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
 }

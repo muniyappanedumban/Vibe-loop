@@ -18,8 +18,8 @@ await t('the file shows nothing without the passphrase, and holds no account, to
 });
 await t('a wrong passphrase, a changed file, a chat backup and a huge file are refused', async () => {
   await assert.rejects(B.openPrefsFile(file, 'wrong horse battery'), /Wrong passphrase/); const f = JSON.parse(file); f.box = (f.box[0] === 'A' ? 'B' : 'A') + f.box.slice(1); await assert.rejects(B.openPrefsFile(JSON.stringify(f), PASS), /Wrong passphrase/);
-  await assert.rejects(B.openPrefsFile(await lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, PASS), PASS), /not a VibeLoop settings backup/); const chat = JSON.parse(await lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, PASS)); chat.format = 'vibeloop-settings-backup'; await assert.rejects(B.openPrefsFile(JSON.stringify(chat), PASS), /not a VibeLoop settings backup/);
-  await assert.rejects(B.openPrefsFile('x'.repeat(100_001), PASS), /not a VibeLoop settings backup/);
+  await assert.rejects(B.openPrefsFile(await lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, PASS), PASS), /not a LoopVib settings backup/); const chat = JSON.parse(await lock({ app: 'vibeloop-hush', v: 1, madeAt: 1, convs: [] }, PASS)); chat.format = 'vibeloop-settings-backup'; await assert.rejects(B.openPrefsFile(JSON.stringify(chat), PASS), /not a LoopVib settings backup/);
+  await assert.rejects(B.openPrefsFile('x'.repeat(100_001), PASS), /not a LoopVib settings backup/);
 });
 await t('used on another phone: settings are back, favourites are added, one restart', async () => {
   useComfort.getState().set({ plain: false }); useMotionPick.getState().set('chat', 'on'); useTabPrefs.getState().reset(); useMojiFavs.setState({ by: { A: [7], B: [8] } });

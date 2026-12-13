@@ -173,7 +173,7 @@ def _keep_letter(db: Session, uid: str, kind: str, title: str, body: str, data: 
         if p is not None and (p.settings or {}).get("deletedAt"): return False
         if p is None:
             if not is_alarm(data, force) or db.scalar(select(M.User.id).where(M.User.id == by)) is None: return False
-            title, body, by = "A friend needs you", "Open VibeLoop to see who.", None      # no name, so nobody's
+            title, body, by = "A friend needs you", "Open LoopVib to see who.", None      # no name, so nobody's
     dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module, "force": force, **(more or {})}, why, by=by); return True
 
 def is_alarm(data: dict | None, force: bool) -> bool:
@@ -242,7 +242,7 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
     return held, {"at": at + [now], "held": 0}
 
 BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
-BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted.")}   # and the kinds of security_push.EVENTS, in their own words
+BYES = {"out": BYE, "deleting": ("Your LoopVib account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("LoopVib", "Your LoopVib account was deleted.")}   # and the kinds of security_push.EVENTS, in their own words
 def mark(token: str, uid: str) -> str:
     """Whose push it is, for that phone alone: it knows its token and the ids of its accounts and works out the same (mobile/src/lib/pushOpen.ts, one shared example in both tests).
     The person's id itself isn't given to the push provider."""
@@ -327,17 +327,17 @@ GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New co
 
 def minimise(module: str | None, kind: str, title: str, body: str, data: dict | None, preview: bool = False) -> tuple[str, str, dict]:
     """R125: the one place a push is shaped before it goes to Expo. Hush (every module but social): body 'New message' (or 'Incoming call'), never the
-    words; the title only as the person's own settings show it (sender, or 'VibeLoop' when they hide senders); the app fetches the rest by id after it opens. Glow: the line shown, with any email or phone number taken out. data: only ids and app hints."""
+    words; the title only as the person's own settings show it (sender, or 'LoopVib' when they hide senders); the app fetches the rest by id after it opens. Glow: the line shown, with any email or phone number taken out. data: only ids and app hints."""
     d = data if isinstance(data, dict) else {}
     out = {k: v for k, v in d.items() if k in DATA_KEEP and k != "params" and (isinstance(v, (bool, int)) or (isinstance(v, str) and _ID.match(v)))}
     p = d.get("params") if isinstance(d.get("params"), dict) else {}
     keep = {k: v for k, v in p.items() if k in PARAMS_KEEP and (isinstance(v, (bool, int)) or (isinstance(v, str) and _ID.match(v)))}
     if keep: out["params"] = keep
-    if (module not in (None, "social") or CATEGORY.get(kind) == "calls") and kind not in ALWAYS:      # the title is what the person chose to show (hush_gate: sender or 'VibeLoop'), never the words
-        return (_scrub(title)[:100] if kind in HUSH_NAMED else "VibeLoop") or "Hush", ("You have a reminder" if kind == "reminder" else "Missed call" if kind == "call" else "Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
-    if kind == "digest" and not preview: return _scrub(title)[:100], "Open VibeLoop to see them", out      # the title is a count
+    if (module not in (None, "social") or CATEGORY.get(kind) == "calls") and kind not in ALWAYS:      # the title is what the person chose to show (hush_gate: sender or 'LoopVib'), never the words
+        return (_scrub(title)[:100] if kind in HUSH_NAMED else "LoopVib") or "Hush", ("You have a reminder" if kind == "reminder" else "Missed call" if kind == "call" else "Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
+    if kind == "digest" and not preview: return _scrub(title)[:100], "Open LoopVib to see them", out      # the title is a count
     if kind in ALWAYS or preview: return _scrub(title)[:100], _scrub(body)[:180], out
-    return "VibeLoop", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
+    return "LoopVib", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
 
 
 def waiting_words(db, u: M.User, data: dict) -> str | None:
@@ -426,7 +426,7 @@ def _gate_more(db, u: M.User, kind: str, title: str, body: str, data: dict, modu
         if gate is False: return "hush_off", title, body
         if gate in ("nopreview", "private"):
             body = "New message"
-            if kind == "addon" or gate == "private": title = "VibeLoop"  # add-on titles carry chat content; "private" hides the sender/chat too
+            if kind == "addon" or gate == "private": title = "LoopVib"  # add-on titles carry chat content; "private" hides the sender/chat too
     return None, title, body
 
 
@@ -513,7 +513,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             why, title, body = _gate(db, u, uid, kind, title, body, data, module, by, toks)
             if why: return no(why)
         # India pricing/payments §9: money pushes never show amounts or names on the lock screen — the in-app notice keeps the detail.
-        if CATEGORY.get(kind, "account") == "money": title, body = "VibeLoop", "You have a payment update — open the app to see it."
+        if CATEGORY.get(kind, "account") == "money": title, body = "LoopVib", "You have a payment update — open the app to see it."
         # India-only admin spec §11: sandbox never sends; social/marketing pushes respect a daily cap.
         try: held = notify_hold(db, u, kind, force)
         except Exception as e: log.warning("push sandbox/cap not checked (%s)", type(e).__name__); held = None   # as before this rule: it goes out
@@ -568,7 +568,7 @@ LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention
           "follow_accepted": "Accepted follow requests", "blink": "Blink replies", "post": "Posts from people you follow", "friend": "Friend requests",
           "message": "Messages", "ping": "Pings", "town": "Hood activity", "status": "Moods", "call": "Calls", "group_call": "Group calls",
           "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
-          "reminder": "Reminders", "campaign": "News from VibeLoop",
+          "reminder": "Reminders", "campaign": "News from LoopVib",
           "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders"}
 ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
 
@@ -682,7 +682,7 @@ def push_test(b: TestIn, a: M.User = Depends(STAFF), db: Session = Depends(get_d
     if not u: raise HTTPException(404, "Unknown user")
     n = db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0
     audit(db, a.handle, "push.test", u.id); db.commit()
-    if n: queue(u.id, "test", "VibeLoop test", "Push works on this device", {"kind": "test"}, force=True)
+    if n: queue(u.id, "test", "LoopVib test", "Push works on this device", {"kind": "test"}, force=True)
     return {"queued": bool(n), "tokens": n, "message": f"Queued to {n} device(s) — check Push Center for the result" if n else "That user has no push tokens yet"}
 
 

@@ -26,7 +26,7 @@ def test_page(client, admin, riya):
     set_features(client, admin, businessPage=True)
     assert client.put("/org/page", headers=u1, json=P).status_code == 404
     assert client.put("/org/page", headers=riya, json={**P, "handle": client.get("/me", headers=u1).json()["handle"]}).status_code == 409
-    assert client.put("/org/page", headers=riya, json={**P, "about": "Official VibeLoop support"}).status_code == 400
+    assert client.put("/org/page", headers=riya, json={**P, "about": "Official LoopVib support"}).status_code == 400
     theirs = upload(client, u1, "a.png", PNG)["url"]
     assert client.put("/org/page", headers=riya, json={**P, "logo": theirs}).status_code == 400
     logo = upload(client, riya, "logo.png", PNG)["url"]

@@ -30,7 +30,7 @@ export function offer(s: Sub, payments: boolean, now: number, shown?: Plan | nul
 }
 export const others = (s: Sub, plans: Plan[]): Plan[] => plans.filter(p => p.id !== s.planId && p.id !== s.pendingPlan?.id && !!p.price);
 export const changeWords = (p: Plan, s: Sub): string => `${p.name}, ${p.price!.display} ${every(p.period)}: from ${s.status === 'past_due' ? 'your next payment' : day(s.renewsAt)}. Until then your plan stays as it is. Nothing is charged now.`;
-const WORDS: Record<string, string> = { renewed: 'Renewed', renewal_due: 'Renewal possible', renewal_link: 'Payment begun', past_due: 'Payment needed', cancel_scheduled: 'Cancelled', cancelled: 'Cancelled', resumed: 'Cancelling taken back', plan_change: 'Plan change chosen', expired: 'Ended', trial_ended: 'Free trial ended', admin_extend: 'Extended by VibeLoop', admin_cancel_now: 'Ended by VibeLoop', admin_reactivate: 'Started again by VibeLoop' };
+const WORDS: Record<string, string> = { renewed: 'Renewed', renewal_due: 'Renewal possible', renewal_link: 'Payment begun', past_due: 'Payment needed', cancel_scheduled: 'Cancelled', cancelled: 'Cancelled', resumed: 'Cancelling taken back', plan_change: 'Plan change chosen', expired: 'Ended', trial_ended: 'Free trial ended', admin_extend: 'Extended by LoopVib', admin_cancel_now: 'Ended by LoopVib', admin_reactivate: 'Started again by LoopVib' };
 /** The server's own details hold order and plan ids: not for a person to read. */
 export const historyWords = (kind: string): string | null => WORDS[kind] ?? null;
 export const isSub = (x: any): x is Sub => !!x && typeof x === 'object' && typeof x.planName === 'string' && typeof x.status === 'string' && typeof x.renewsAt === 'number' && typeof x.cancelAtPeriodEnd === 'boolean';

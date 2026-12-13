@@ -1,4 +1,4 @@
-// In-app video player (owner order, 7 Dec): plays inside VibeLoop in a full-screen sheet instead of
+// In-app video player (owner order, 7 Dec): plays inside LoopVib in a full-screen sheet instead of
 // handing the file to an outside app. Native controls (play, seek, fullscreen, volume), playback speed,
 // loading, error and retry. Only one instance is open at a time because the caller mounts it on demand.
 import React, { useEffect, useState } from 'react';

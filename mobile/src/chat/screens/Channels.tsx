@@ -114,7 +114,7 @@ export function Channel({ navigation, route }: any) {
       {!c && !err ? <ActivityIndicator color={CC.teal} /> : null}
       {c ? <>
         {c.about ? <Text style={[ct.small, { marginBottom: 10 }]}>{c.about}</Text> : null}
-        {c.suspended ? <Text style={{ color: '#C2334A', marginBottom: 10 }}>{$t("app.chat.screens.Channels.this_channel_is_suspended_by_the_vibeloo", "This channel is suspended by the VibeLoop team.")}</Text> : null}
+        {c.suspended ? <Text style={{ color: '#C2334A', marginBottom: 10 }}>{$t("app.chat.screens.Channels.this_channel_is_suspended_by_the_vibeloo", "This channel is suspended by the LoopVib team.")}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           {!c.mine ? (c.subscribed
             ? <><CBtn small kind="ghost" title={c.muted ? 'Unmute' : 'Mute'} onPress={() => act(() => call('POST', `/channels/${id}/mute`, { muted: !c.muted }), c.muted ? 'Notifications on' : 'Muted')} />

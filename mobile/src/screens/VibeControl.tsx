@@ -1,6 +1,6 @@
 // R168/R171 VibeControl (features.vibeControl, OFF): one home for the person's own settings in the owner's 24 sections, light and dark through the
 // theme tokens. It only READS (GET /me/vibecontrol); each row opens the one screen that already changes it, so there is no second settings store.
-// A setting VibeLoop holds shows why (off, set by VibeLoop, update the app, not available) and can't be opened to change.
+// A setting LoopVib holds shows why (off, set by LoopVib, update the app, not available) and can't be opened to change.
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
@@ -20,12 +20,12 @@ export const OPENS: Record<string, [string, any?]> = {
   '/me/export': ['MyData'], '/me/region': ['EditProfile'], '/me/ad-preferences': ['AdPreferences'], '/me/account-mode': ['Accounts'],
 };
 const WHY = (w: string): string => ({
-  "off": $t('app.screens.VibeControl.why.off', "Turned off by VibeLoop"),
+  "off": $t('app.screens.VibeControl.why.off', "Turned off by LoopVib"),
   "not available": $t('app.screens.VibeControl.why.not_available', "Not available on your account"),
   "not yet": $t('app.screens.VibeControl.why.not_yet', "Not started yet"),
   "ended": $t('app.screens.VibeControl.why.ended', "No longer offered"),
   "update the app": $t('app.screens.VibeControl.why.update', "Update the app to change this"),
-  "set by VibeLoop": $t('app.screens.VibeControl.why.set', "Set by VibeLoop")
+  "set by LoopVib": $t('app.screens.VibeControl.why.set', "Set by LoopVib")
 } as Record<string, string>)[w] ?? w;
 
 /** R171: Hush and Glow apart where it applies; the other sections are the person's whole account and show on both. */

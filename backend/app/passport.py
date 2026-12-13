@@ -47,7 +47,7 @@ def pdf(d: dict) -> bytes:
     from reportlab.pdfgen.canvas import Canvas
     from reportlab.platypus import Paragraph
     from .pdf_fonts import BASE as FONT, markup, ready
-    W, H = 340, 520; buf = io.BytesIO(); c = Canvas(buf, pagesize=(W, H)); c.setTitle(f"VibeLoop card {d['handle']}")
+    W, H = 340, 520; buf = io.BytesIO(); c = Canvas(buf, pagesize=(W, H)); c.setTitle(f"LoopVib card {d['handle']}")
     font = FONT if ready() else "Helvetica"; y = H - 28
     c.setFillColor(HexColor("#0E1838")); c.rect(0, 0, W, H, stroke=0, fill=1)
     c.setFillColor(HexColor({"glow": "#C13CA8", "hush": "#0E8C8C", "combined": "#5B3FD6"}[d["variant"]])); c.rect(0, H - 10, W, 10, stroke=0, fill=1)
@@ -57,7 +57,7 @@ def pdf(d: dict) -> bytes:
         p = Paragraph(markup(text), ParagraphStyle("x", fontName=font, fontSize=size, leading=size * 1.35, textColor=colour)); _, h = p.wrap(width, 200)
         y -= h; p.drawOn(c, 28, y); y -= gap
     grey = HexColor("#C9CEE0")
-    line("VibeLoop", 18, gap=0); line(d["title"], 10, grey, 40); line(d["name"], 24); line(d["handle"], 12, grey, 12)
+    line("LoopVib", 18, gap=0); line(d["title"], 10, grey, 40); line(d["name"], 24); line(d["handle"], 12, grey, 12)
     for k in ("tagline", "bio", "chatBio"): line(d.get(k) or "", 10, grey)
     if "glow" in d: line(" · ".join(f"{d['glow'][k]:,} {w}" for k, w in (("followers", "followers"), ("following", "following"), ("posts", "Drops"))), 11)
     if d["link"]:

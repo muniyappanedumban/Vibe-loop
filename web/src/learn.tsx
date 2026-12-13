@@ -14,14 +14,14 @@ export function Learn({ slug }: { slug?: string }) {
   return (
     <section data-mscreen="Learn" className="page">
       <h1>Learn</h1>
-      <p className="muted">How ads work on Glow, written by VibeLoop. Nothing here promises reach, leads, installs or sales.</p>
+      <p className="muted">How ads work on Glow, written by LoopVib. Nothing here promises reach, leads, installs or sales.</p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : q.loading ? <Loading rows={4} label="Loading guides" />
         : secs.length ? secs.map(s => (
           <div key={s.id} className="card">
             <h2>{s.name}</h2>
             <ul className="list">{s.articles.map(a => <li key={a.slug}><a href={`#/learn/${encodeURIComponent(a.slug)}`}><b>{a.title}</b></a>{a.summary ? <span className="muted"> · {a.summary}</span> : null}</li>)}</ul>
           </div>))
-        : <Empty title="No guides yet">VibeLoop hasn't published Ads Manager guides for your area. Support can help meanwhile.</Empty>}
+        : <Empty title="No guides yet">LoopVib hasn't published Ads Manager guides for your area. Support can help meanwhile.</Empty>}
     </section>
   );
 }

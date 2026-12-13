@@ -13,9 +13,9 @@ const get = async <T,>(path: string): Promise<T | null> => {
   catch { return null; } finally { clearTimeout(t); }
 };
 
-// Ask VibeLoop (owner decision 9, 13 Dec): language chips, suggested questions, the never-share-codes line, a person one tap away.
+// Ask LoopVib (owner decision 9, 13 Dec): language chips, suggested questions, the never-share-codes line, a person one tap away.
 const LANGS: [string, string][] = [['en', 'English'], ['hi', 'हिंदी'], ['ta', 'தமிழ்'], ['hinglish', 'Hinglish']];
-const SUGG = ['Delete my account', 'Forgot password', 'What is Hush?', 'Advertise on VibeLoop'];
+const SUGG = ['Delete my account', 'Forgot password', 'What is Hush?', 'Advertise on LoopVib'];
 
 export function HelpAsk() {
   const [lang, setLang] = useState('en'); const [shown, setShown] = useState<string[]>(LANGS.map(l => l[0])); const [voted, setVoted] = useState(false);
@@ -39,7 +39,7 @@ export function HelpAsk() {
   };
   return <div className="help-ask">
     {open ? <section className="help-ask-panel" role="dialog" aria-labelledby={`${id}-t`} onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
-      <header><h2 id={`${id}-t`}>Ask VibeLoop</h2><button type="button" className="help-ask-x" onClick={() => setOpen(false)} aria-label="Close help">×</button></header>
+      <header><h2 id={`${id}-t`}>Ask LoopVib</h2><button type="button" className="help-ask-x" onClick={() => setOpen(false)} aria-label="Close help">×</button></header>
       <p className="help-ask-note">Answers come from our help articles, picked automatically. For anything else, contact us.</p>
       <div className="help-ask-chips" role="group" aria-label="Language">
         {LANGS.filter(([k]) => shown.includes(k)).map(([k, label]) => <button key={k} type="button" className={'help-ask-chip' + (lang === k ? ' on' : '')} aria-pressed={lang === k} onClick={() => setLang(k)}>{label}</button>)}
@@ -60,7 +60,7 @@ export function HelpAsk() {
             </div>
           : res ? <p>We couldn't find this in our help articles. Please <Link to="/contact">contact us</Link> and a person will answer.</p> : null}
         {res && res !== 'error' ? <>
-          <p className="help-ask-safe">VibeLoop will never ask for your password or the code we send you.</p>
+          <p className="help-ask-safe">LoopVib will never ask for your password or the code we send you.</p>
           <p className="help-ask-src">Not what you needed? <Link to="/contact">Talk to a person</Link></p>
         </> : null}
       </div>

@@ -152,7 +152,7 @@ def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = Fals
     uid = whose(db, kind, x)
     if kind == "user":
         if quiet: return False, "They weren't told, because this is about children. Use Child safety."
-        tell(db, uid, "A heads-up from the VibeLoop team", "Your account was reported and something on it goes against the House Rules. Repeat issues can lead to a suspension.", "AccountStanding")
+        tell(db, uid, "A heads-up from the LoopVib team", "Your account was reported and something on it goes against the House Rules. Repeat issues can lead to a suspension.", "AccountStanding")
         return True, "They were warned. To suspend the account, open it under Users."
     if kind == "campaign": return False, "Nothing was taken down: ads are stopped under Ads."
     if kind == "biz_update":      # as its own route asks (routes_business_buzz.staff_remove)

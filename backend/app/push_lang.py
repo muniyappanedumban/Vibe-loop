@@ -1,5 +1,5 @@
 """L305 push notifications in the person's own language (features.pushInLanguage, OFF).
-A push says what VibeLoop wrote in English. While this switch AND languagePacks are on, and the person's app language has a pack a native
+A push says what LoopVib wrote in English. While this switch AND languagePacks are on, and the person's app language has a pack a native
 speaker REVIEWED (meta.reviewed true; machine drafts never), a title or body that matches an English line in that pack's "push" section is sent
 in that language. Anything without an entry (names, message text, a line not yet translated) stays as it was: nothing is machine-translated here
 and no outside service is called."""

@@ -23,7 +23,7 @@ ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks"
           "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
-    {"id": "chat",     "title": "Ask RJI AI anything",          "body": "Type or speak a question. RJI AI answers from VibeLoop's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
+    {"id": "chat",     "title": "Ask RJI AI anything",          "body": "Type or speak a question. RJI AI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
     {"id": "remind",   "title": "Reminders in plain words",     "body": "Say “remind me to call the customer at 5 pm”. It appears under Tasks and you can cancel it there.", "route": "RjiTasks", "needs": "rjiScheduling"},
     {"id": "replies",  "title": "Reply ideas you approve",      "body": "RJI AI drafts a reply to a message. Nothing is sent until you tap Send, unless you turn on automatic replies for that chat.", "route": "RjiInbox", "needs": "rjiMessaging"},
     {"id": "shield",   "title": "Check a message for scams",    "body": "Paste a message or link. RJI AI tells you which warning signs it found and why. It never asks for an OTP, PIN or card number.", "route": "RjiShield", "needs": "rjiShield"},

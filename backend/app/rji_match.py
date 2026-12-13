@@ -1,7 +1,7 @@
 """RJI matched audience for the admin's OWN promotions (owner 12 Dec: "include mobile numbers"). features.rjiMatchedAudience OFF.
 
 The SAFE, and only built, form of "target by mobile number". It never reveals a number, an identity or a location, and it is NOT the
-surveillance switch that was refused. Hardened against using it to learn whether a given number is on VibeLoop (vibeloop1 + vibeloop5):
+surveillance switch that was refused. Hardened against using it to learn whether a given number is on LoopVib (vibeloop1 + vibeloop5):
   * Only people who turned ON "find me by my number" (contact_match.findable, opt-in, default off), are 18+, and have not turned off
     personalised ads can match at all. Suspended people never match.
   * Numbers become the app's existing blind index (pii.bidx) and are matched to accounts. The uploaded numbers are NOT stored; only the
@@ -32,13 +32,13 @@ from .security import audit
 BASE["features"].setdefault("rjiMatchedAudience", False); META["rjiMatchedAudience"] = ("core", "vibeloop-rji", "high", ["rji"])
 router = APIRouter(tags=["rji"])
 NS = "rji"
-MIN_FLOOR = 100            # the smallest a matched audience may be: no singling-out, no "is this number on VibeLoop" probe
+MIN_FLOOR = 100            # the smallest a matched audience may be: no singling-out, no "is this number on LoopVib" probe
 MAX_NUMBERS = 20_000
 BAND = 50                  # counts are shown rounded to a band of this width, never exactly
 DAILY_CAP = 3              # audiences one admin may attach per day
 OVERLAP = 0.9             # refuse a new list that matches ≥ this share of an earlier one's smaller set
 EXPIRE_DAYS = 30
-DPDP_NOTE = ("Under India's DPDP Act you may upload a number only if its owner gave consent to hear from VibeLoop (e.g. on your order or sign-up form). "
+DPDP_NOTE = ("Under India's DPDP Act you may upload a number only if its owner gave consent to hear from LoopVib (e.g. on your order or sign-up form). "
             "Tick the attestation to confirm you hold that consent and can show it. Numbers are matched and discarded, never stored; only a range is shown.")
 
 def _on(db: Session) -> bool:
@@ -79,7 +79,7 @@ def _recent_sets(db: Session, admin_id: str) -> list[set]:
 class AudienceIn(BaseModel):
     numbers: list[str] = Field(min_length=1, max_length=MAX_NUMBERS)
     consent: str = Field(min_length=15, max_length=400)
-    attested: bool = False   # admin confirms every number's owner consented to hear from VibeLoop (DPDP)
+    attested: bool = False   # admin confirms every number's owner consented to hear from LoopVib (DPDP)
 
 def _promotion(db: Session, pid: str, a: M.User):
     from .promotions import _get, can_manage
@@ -111,7 +111,7 @@ def attach(pid: str, b: AudienceIn, db: Session = Depends(get_db), a: M.User = D
     if int(cap.value.get("n") or 0) >= DAILY_CAP: raise HTTPException(429, f"At most {DAILY_CAP} matched audiences a day.")
     nums = {n for n in (norm_phone(x) for x in b.numbers) if n and n.isdigit() and 6 <= len(n) <= 15}
     if not nums: raise HTTPException(422, "No usable phone numbers")
-    cap.value = {"n": int(cap.value.get("n") or 0) + 1}; db.commit()   # every attempt that reaches matching counts, refused ones too: a floor/overlap refusal must not be a free probe of who is on VibeLoop
+    cap.value = {"n": int(cap.value.get("n") or 0) + 1}; db.commit()   # every attempt that reaches matching counts, refused ones too: a floor/overlap refusal must not be a free probe of who is on LoopVib
     ids = _match(db, nums)
     if len(ids) < MIN_FLOOR:
         raise HTTPException(422, f"Fewer than {MIN_FLOOR} of those numbers belong to people who allow being found by number and personalised ads. A matched audience needs at least {MIN_FLOOR} so it can never point at one person. Use State or district instead.")

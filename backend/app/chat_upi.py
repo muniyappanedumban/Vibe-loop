@@ -1,6 +1,6 @@
 """Owner decision 4 (12 Dec): UPI in chat. features.chatUpi OFF.
 A person asks the other person in a one-to-one chat for an amount. The payer's phone opens THEIR UPI app with the payee's UPI ID and
-the amount filled in; the payer's own app asks for their PIN. VibeLoop holds no money and has no way of knowing if it was paid, so it
+the amount filled in; the payer's own app asks for their PIN. LoopVib holds no money and has no way of knowing if it was paid, so it
 never says "paid": the person who asked can mark the request settled or cancelled themselves.
 The UPI ID is kept encrypted (crypto_store, as payouts), shown masked to its owner, and given in full only to the other person of a
 chat with an open request, inside the upi:// link. Amount cap: admin setting limits.chatUpiMaxRupees.
@@ -94,7 +94,7 @@ def link(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     if v["status"] != "open": raise HTTPException(409, f"This request is {v['status']}")
     payee = db.get(M.User, v["from"]); vpa = _vpa(payee) if payee else None
     if not vpa: raise HTTPException(409, "They removed their UPI ID")
-    q = {"pa": vpa, "pn": (payee.name or payee.handle or "")[:40], "am": f"{v['amount'] / 100:.2f}", "cu": "INR", "tn": (v["note"] or "VibeLoop")[:80]}
+    q = {"pa": vpa, "pn": (payee.name or payee.handle or "")[:40], "am": f"{v['amount'] / 100:.2f}", "cu": "INR", "tn": (v["note"] or "LoopVib")[:80]}
     return {"url": "upi://pay?" + urlencode(q, quote_via=quote), "amount": v["amount"], "status": v["status"]}
 
 class SettleIn(BaseModel): status: Literal["settled", "cancelled"]

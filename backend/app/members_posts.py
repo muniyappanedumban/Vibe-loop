@@ -28,7 +28,7 @@ def check_create(db: Session, u: M.User, min_tier: str | None) -> dict:
     """For a new or edited members post: both levels, and minTier one of the creator's own active tiers."""
     from .routes_earn import E
     if not admin_on(db, u): raise HTTPException(403, "Members-only posts aren't available")
-    if not creator_on(db, u): raise HTTPException(403, "Turn on memberships in VibeLoop Earn and add an active tier first")
+    if not creator_on(db, u): raise HTTPException(403, "Turn on memberships in LoopVib Earn and add an active tier first")
     if min_tier:
         t = db.get(E.MembershipTier, min_tier)
         if not t or t.creator_id != u.id or not t.active: raise HTTPException(400, "Pick one of your active tiers")

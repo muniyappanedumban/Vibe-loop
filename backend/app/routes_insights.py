@@ -2,7 +2,7 @@
 
 /me/creator/analytics  your Glow posts over a window: views, reactions, comments, shares, saves, engagement rate,
                        top posts, follower growth, real earnings (verified-paid orders only).
-/me/privacy/dashboard  what VibeLoop holds about you and who could see it: data counts per category, privacy settings
+/me/privacy/dashboard  what LoopVib holds about you and who could see it: data counts per category, privacy settings
                        in plain words, active sessions, recent security events, who viewed your recent Blinks.
 """
 from fastapi import APIRouter, Depends, Query
@@ -91,7 +91,7 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
         "securityEvents": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in events],
         "blinkViews": [{"id": s.id, "text": s.text[:60], "at": s.at, "viewers": views.get(s.id, 0)} for s in recent],
         "actions": {"download": "GET /me/export", "deleteAccount": "POST /me/delete", "sessions": "Settings → Security → Sessions"},
-        "notes": ["Private (end-to-end encrypted) chat content is not readable by VibeLoop and is not listed here, only counted.",
+        "notes": ["Private (end-to-end encrypted) chat content is not readable by LoopVib and is not listed here, only counted.",
                   "Who-viewed counts are shown only for your Blinks, which already tell you who viewed them."],
     }
 

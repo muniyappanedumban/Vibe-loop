@@ -57,7 +57,7 @@ export async function remove(): Promise<void> {
   await AsyncStorage.removeItem(KEY);
 }
 
-const FALLBACK_SYSTEM = 'You are RJI AI, the assistant inside VibeLoop. Answer briefly in the language the person writes in. You cannot send, post, pay or change anything. Never ask for passwords, OTPs or card numbers.';
+const FALLBACK_SYSTEM = 'You are RJI AI, the assistant inside LoopVib. Answer briefly in the language the person writes in. You cannot send, post, pay or change anything. Never ask for passwords, OTPs or card numbers.';
 /** One answer from the model on the phone, or null when it is not there. Nothing is sent anywhere. */
 export async function answer(turns: { from: 'user' | 'rji'; text: string }[], m?: PhoneModel | null): Promise<string | null> {
   const s = await saved(); if (!engine || !s) return null;

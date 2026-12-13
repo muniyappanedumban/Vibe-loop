@@ -24,7 +24,7 @@ import { call, online } from '../lib/api';
 import { scope, same } from '../lib/accountScope';
 import { glowUnread } from '../lib/counts';
 
-/** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
+/** Creator Studio dashboard (the original LoopVib command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
   const sky = useSkyline('glow');   // Skyline: the lime label turns accent blue and vanished on the blue hero; OFF = C.lime
   const moEnter = useMotion('both.r132_screen_creator_dashboard_enter');   // R132 (OFF until the admin)

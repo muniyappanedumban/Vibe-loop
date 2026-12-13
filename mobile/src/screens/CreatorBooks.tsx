@@ -53,7 +53,7 @@ function MonthView({ show }: { show: any }) {
         {sum($t("app.screens.CreatorBooks.you_earned", "You earned"), a!.revenue)}
         {sum($t("app.screens.CreatorBooks.your_costs", "Your costs"), a!.costs)}
         {sum($t("app.screens.CreatorBooks.left_over", "Left over"), a!.net, true)}
-        <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorBooks.after_fee", "What you earned is after VibeLoop’s fee and refunds. Fee this month:")} {rupees(a!.fee)}</Text>
+        <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorBooks.after_fee", "What you earned is after LoopVib’s fee and refunds. Fee this month:")} {rupees(a!.fee)}</Text>
       </Card>
       <Section title={$t("app.screens.CreatorBooks.costs_in_this_month", "Costs in this month")}>
         {a!.items.length ? a!.items.map(x => <Card key={x.at} style={{ marginBottom: 8 }}>

@@ -23,7 +23,7 @@ export default function RjiOutreachCard() {
     try { await api(`/admin/rji/outreach/people/${encodeURIComponent(uid.trim())}`, { method: 'PUT', body }); setMsg('Saved for that person'); await load(); } catch (e) { setMsg((e as Error).message); }
   };
   return <Card title="Outreach: offers to businesses with a gap on their page" extra={<Pill tone="gray">switch: rjiOutreach</Pill>}>
-    <p><Pill tone={d.on ? 'mint' : 'gray'}>{d.on ? 'Switch on' : 'Switch off'}</Pill> {d.people} people have it on. {d.accepting} businesses accept offers. Only businesses on VibeLoop that said yes; nothing is sent until the person approves it; the free server model only.</p>
+    <p><Pill tone={d.on ? 'mint' : 'gray'}>{d.on ? 'Switch on' : 'Switch off'}</Pill> {d.people} people have it on. {d.accepting} businesses accept offers. Only businesses on LoopVib that said yes; nothing is sent until the person approves it; the free server model only.</p>
     <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>{NUMS.map(([k, label]) => <label key={k}>{label} <input type="number" value={c[k] as number} onChange={e => set(k, Number(e.target.value))} style={{ width: 80 }} /></label>)}
       <label><input type="checkbox" checked={c.autoScan} onChange={e => set('autoScan', e.target.checked)} /> Hourly drafts for people who asked</label>
       <label><input type="checkbox" checked={c.modules.drafts} onChange={e => set('modules', { ...c.modules, drafts: e.target.checked })} /> Module: drafts</label>

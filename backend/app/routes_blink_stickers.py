@@ -107,7 +107,7 @@ def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: S
         t = find_by_handle(db, (b.handle or "").lstrip("@"))
         if gone_for(u, t) or t.id == u.id or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't mention that person")
         cfg = {"userId": t.id, "handle": t.handle, "name": t.name}
-    elif b.kind == "music":  # R72: until a music licence exists (owner question), only VibeLoop's own sounds: originals people recorded, live, never the licensed library
+    elif b.kind == "music":  # R72: until a music licence exists (owner question), only LoopVib's own sounds: originals people recorded, live, never the licensed library
         from .realtime import feature
         from .models_sounds import Sound
         if not feature(db, u, "musicSticker"): raise HTTPException(403, "Music stickers aren't available right now")

@@ -11,7 +11,7 @@ import { CC } from './src/chat/theme';
 import { dressed, loadDesign } from './src/theme/designs';
 import { loadAppearance, applyAppearance, loadA11y, applyA11y, loadFont, isDark } from './src/theme/appearance';
 
-// Set by the Ads build alongside APP_VARIANT=ads (app.config.js); unset = the VibeLoop app.
+// Set by the Ads build alongside APP_VARIANT=ads (app.config.js); unset = the LoopVib app.
 const ADS = process.env.EXPO_PUBLIC_APP_VARIANT === 'ads';
 
 // Boot: apply the last server theme to the design tokens BEFORE any screen module (and its StyleSheets) loads.

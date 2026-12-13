@@ -29,7 +29,7 @@ def test_studio_avatar_needs_own_photo_and_likeness_and_is_labelled(client, riya
     with SessionLocal() as db:
         db.add(M.MediaFile(id="rjiphoto1", owner_id="usr_riya", mime="image/jpeg", size=10, kind="image", scan_status="clean", name="me.jpg")); db.commit()
     client.put("/rji/settings", headers=riya, json={"switches": {"avatarVideo": True, "voiceClone": True}})
-    body = {"photoUrl": "/media/rjiphoto1.jpg", "script": "Namaste doston, aaj hum baat karenge VibeLoop ke naye features ki. Chaliye shuru karte hain."}
+    body = {"photoUrl": "/media/rjiphoto1.jpg", "script": "Namaste doston, aaj hum baat karenge LoopVib ke naye features ki. Chaliye shuru karte hain."}
     assert client.post("/rji/studio/avatar", headers=riya, json=body).status_code == 400                                  # likeness not confirmed
     r = client.post("/rji/studio/avatar", headers=riya, json={**body, "likeness": True}); assert r.status_code == 200, r.text; j = r.json()
     assert j["status"] == "queued" and j["ai"] is True and j["lipSync"] is False and j["lang"] == "hi-Latn" and j["monthLeft"] == 1

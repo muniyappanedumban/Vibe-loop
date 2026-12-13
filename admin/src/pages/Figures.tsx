@@ -55,7 +55,7 @@ type Sum = { orders: number; collected: number; refunded: number; kept: number }
 type Sold = { from: number; note: string; byKind: (Sum & { kind: string })[]; byPlan: (Sum & { plan: string })[]; byState: (Sum & { state: string })[]; services: { code: string; name: string; sold: number; listed: number }[] };
 export function Sales() {
   const { Card } = KIT; const [months, setMonths] = useState(3); const [test, setTest] = useState(false); const r = useApi<Sold>(`/admin/finance/sales?months=${months}&includeTest=${test}`);
-  const table = (title: string, xs: (Sum & { name: string })[]) => xs.length ? <><h4>{title}</h4><table><thead><tr><th /><th className="num">Orders</th><th className="num">Collected</th><th className="num">Given back</th><th className="num">VibeLoop's share</th></tr></thead><tbody>
+  const table = (title: string, xs: (Sum & { name: string })[]) => xs.length ? <><h4>{title}</h4><table><thead><tr><th /><th className="num">Orders</th><th className="num">Collected</th><th className="num">Given back</th><th className="num">LoopVib's share</th></tr></thead><tbody>
     {xs.map(x => <tr key={x.name}><td>{x.name}</td><td className="num">{n(x.orders)}</td><td className="num">{rupees(x.collected)}</td><td className="num">{rupees(x.refunded)}</td><td className="num">{rupees(x.kept)}</td></tr>)}</tbody></table></> : null;
   return <Card title="What was sold" extra={<div className="row"><Pick v={months} set={setMonths} opts={[1, 3, 12]} unit="months" /><label className="row small"><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Test orders too</label></div>}>
     <Got r={r}>{d => !d.byKind.length ? <p className="empty">Nothing was sold in this time.</p> : <><p className="note">{d.note}</p>

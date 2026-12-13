@@ -1,5 +1,5 @@
 """RJI AI Chat: conversations, memory, reminders and the first tools. Every message passes rji_ai.gate("chat"). Replies are labelled automated
-and say which model answered (or that rules did). Tools act only on the person's own data in VibeLoop; anything that would send, publish or
+and say which model answered (or that rules did). Tools act only on the person's own data in LoopVib; anything that would send, publish or
 pay is drafted and waits for the person's OK in the app (approval mode), never done from a chat line.
 Intents before any model: remember (memory), remind (reminder), my reminders / my memory, help (the help centre, as Saathi did), stop.
   POST /rji/chat {text, conversationId?, lang?}      → {conversationId, reply: {text, model, source, intent, actions}}
@@ -38,7 +38,7 @@ def take_me(text: str) -> dict | None:
     """{label, route, params?, say} for a search or a named screen; None for anything else."""
     text = _flat(text)
     if (m := FIND.match(text)):
-        q = (m.group(1) or m.group(2)).strip(" \"'“”"); return {"label": f"Search “{q}”", "route": "Search", "params": {"q": q}, "say": f"Search VibeLoop for “{q}”?"}
+        q = (m.group(1) or m.group(2)).strip(" \"'“”"); return {"label": f"Search “{q}”", "route": "Search", "params": {"q": q}, "say": f"Search LoopVib for “{q}”?"}
     if (m := GOTO.match(text)) and (hit := NAV.get((m.group(1) or m.group(2)).strip().lower())):
         return {"label": f"Open {hit[1]}", "route": hit[0], "say": f"Open {hit[1]}?"}
     return None
@@ -136,7 +136,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     v["messages"].append({"from": "user", "text": text, "at": now, **({"voice": True} if voice else {})})
     if not v.get("title"): v["title"] = text[:60]
     reply = {"from": "rji", "at": now, "automated": True, "label": LABEL.get(lang, LABEL["en"]), "lang": lang, "actions": [], "model": None, "source": "rules", "intent": "chat"}
-    parts = ["Please don't share passwords, OTPs or card numbers; VibeLoop never asks for them. I hid what you typed."] if had_secret else []
+    parts = ["Please don't share passwords, OTPs or card numbers; LoopVib never asks for them. I hid what you typed."] if had_secret else []
     if STOP.search(text):
         from .rji_ai import stop_all; stop_all(u, db); reply["intent"] = "stop"; parts.append("Done. All your RJI AI automations are paused and the acting switches are off. Chat stays on.")
     elif (m := REMEMBER.match(_flat(text))):
@@ -159,7 +159,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     else:
         from . import rji_models
         from .rji_lang import LANGS, base
-        steer = {"from": "system", "text": f"You are RJI AI, VibeLoop's assistant. Answer in {'Hindi written in Latin letters (Hinglish)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}. Use Indian formats: ₹, lakh and crore, dd-mm-yyyy, IST. Be brief and natural."}
+        steer = {"from": "system", "text": f"You are RJI AI, LoopVib's assistant. Answer in {'Hindi written in Latin letters (Hinglish)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}. Use Indian formats: ₹, lakh and crore, dd-mm-yyyy, IST. Be brief and natural."}
         if feature(db, u, "regionalTalkModes") is True:      # L1621: the person's own conversation style (settings.talkMode), same list Saathi uses
             from .claude_ai import TALK_MODES
             steer["text"] += " " + TALK_MODES.get(str((u.settings or {}).get("talkMode") or "auto"), "")

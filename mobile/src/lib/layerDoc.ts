@@ -86,14 +86,14 @@ export type ExportAnswer = { url?: string; skipped?: number[]; notApplied?: stri
 const KIND_WORD: Record<string, string> = { emoji: 'an emoji', moji: 'a VibeMoji', art: 'a drawing', theme: 'a moving background', image: 'a picture that isn’t your own', text: 'a text' };
 /** The export's answer in plain words for the screen: its size, and what is not in the saved photo and why (keys for $t). */
 export function exportWords(a: ExportAnswer, layers: EdLayer[], W: number, H: number): { size: string; notes: { key: string; text: string }[] } {
-  const notes = (a.skipped ?? []).map(i => ({ key: 'app.lib.layerDoc.skipped', text: `Not in the saved photo: ${KIND_WORD[layers[i]?.kind] ?? 'one layer'} (it shows in VibeLoop only)` }));
-  if ((a.notApplied ?? []).includes('filter')) notes.push({ key: 'app.lib.layerDoc.filter', text: 'The look (filter) shows in VibeLoop; the saved photo has the original colours' });
+  const notes = (a.skipped ?? []).map(i => ({ key: 'app.lib.layerDoc.skipped', text: `Not in the saved photo: ${KIND_WORD[layers[i]?.kind] ?? 'one layer'} (it shows in LoopVib only)` }));
+  if ((a.notApplied ?? []).includes('filter')) notes.push({ key: 'app.lib.layerDoc.filter', text: 'The look (filter) shows in LoopVib; the saved photo has the original colours' });
   return { size: `${Math.round(W)} × ${Math.round(H)}`, notes };
 }
 
 /** The "not available" state: anchors, sizes, picture layers and exports need features.exportLayers exactly true. */
 export const available = (features: Record<string, unknown> | undefined) => features?.exportLayers === true;
-export const offReason = 'Saving text and stickers into the photo isn’t available right now. They still show in VibeLoop.';
+export const offReason = 'Saving text and stickers into the photo isn’t available right now. They still show in LoopVib.';
 
 /** One drag frame of layer i (R187, vibeloop1): the finger's point (px, centre of the layer) snaps to the 9 anchors, the centre lines
  *  and the safe area; a snapped anchor is saved as that anchor (placement rule), otherwise as a custom centre (fractions). Returns the

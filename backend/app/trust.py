@@ -57,7 +57,7 @@ ACTIVITIES: dict[str, tuple[str, tuple | None]] = {
 
 DEFAULT = {
     "consentKeepDays": 1095, "docFileKeepDays": 30, "sealGraceDays": 0, "viewAlarmPerDay": 50, "notice": "v1",
-    "notices": {"v1": "VibeLoop uses the documents you choose only for this check. Staff open them only with a recorded reason. "
+    "notices": {"v1": "LoopVib uses the documents you choose only for this check. Staff open them only with a recorded reason. "
                       "Pictures are deleted 30 days after the decision; you can withdraw before the decision."},
     "rules": {p: {} for p in PURPOSES},
     "seals": {t: {"enabled": False, "glow": True, "hush": True, "ads": False} for t in SEAL_TYPES},
@@ -90,7 +90,7 @@ def start_activity(db: Session, u: M.User, activity: str) -> None:
     for Hush: both apps start it through the same route, so one side's rule can't be avoided by asking from the other (and neither setting does nothing)."""
     from .realtime import feature
     name, groups = ACTIVITIES[activity]
-    if groups is None: raise HTTPException(403, f"{name} isn't allowed on VibeLoop")
+    if groups is None: raise HTTPException(403, f"{name} isn't allowed on LoopVib")
     if not feature(db, u, "trust") or "needed" not in (cfg(db)["activities"].get(activity) or {}).values(): return
     have = _has(db, u); missing = [list(g) for g in groups if not have & set(g)]
     if missing: raise HTTPException(403, {"code": "trust_needed", "activity": activity, "missing": missing, "message": f"{name}: a check is needed first (Trust & Seals)"})

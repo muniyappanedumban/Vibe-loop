@@ -129,7 +129,7 @@ def state(db: Session, u: M.User, r: dict, rules: dict, app_version: str | None)
     elif rule.get("effectiveFrom") and now < rule["effectiveFrom"]: why = "not yet"
     elif rule.get("expiresAt") and now >= rule["expiresAt"]: why = "ended"
     elif rule.get("minAppVersion") and _version(app_version) < _version(rule["minAppVersion"]): why = "update the app"
-    elif rule.get("userOverride") is False: why = "set by VibeLoop"
+    elif rule.get("userOverride") is False: why = "set by LoopVib"
     elif rule.get("access") in ("free", "paid") and (rule["access"] == "paid") != bool(plan_of(db, u)): why = "paid plan only" if rule["access"] == "paid" else "free only"
     elif "rolloutPct" in rule and not in_cohort("settings", r["id"], u.id, rule["rolloutPct"]): why = "not in this rollout"
     stored = _read(u, r["store"]); default = rule.get("default", r["default"])

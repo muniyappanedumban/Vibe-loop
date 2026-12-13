@@ -55,7 +55,7 @@ export function SecurityCenter({ navigation }: any) {
         <Row icon="link" title={$t("app.screens.Security.sign_in_email", "Sign-in email")} sub={$t("app.screens.Security.change_the_email_you_sign_in_with_codes_", "Change the email you sign in with (codes to old + new inbox)")} onPress={() => navigation.navigate('ChangeEmail')} />
         {pwOn ? <Row icon="lock" title={$t("app.screens.Security.password", "Password")} sub={$t("app.screens.Security.change_password", "Change the password you sign in with")} onPress={() => navigation.navigate('ChangePassword')} /> : null}
         {keysOn ? <Row icon="lock" title={$t("app.screens.Passkeys.title", "Passkeys")} sub={$t("app.screens.Passkeys.sub", "Sign in with your device's own lock instead of a code")} onPress={() => navigation.navigate('Passkeys')} /> : null}
-        {Platform.OS !== 'web' && (pinOn || hasPin) ? <Row icon="lock" title={$t("app.screens.AppPin.title", "App PIN")} sub={$t("app.screens.AppPin.sub", "Open VibeLoop with a PIN of its own instead of your phone's unlock")} onPress={() => navigation.navigate('AppPin')} /> : null}
+        {Platform.OS !== 'web' && (pinOn || hasPin) ? <Row icon="lock" title={$t("app.screens.AppPin.title", "App PIN")} sub={$t("app.screens.AppPin.sub", "Open LoopVib with a PIN of its own instead of your phone's unlock")} onPress={() => navigation.navigate('AppPin')} /> : null}
         <Row icon="chat" title={$t("app.screens.Security.phone_number", "Phone number")} sub={$t("app.screens.Security.add_or_change_the_mobile_number_you_sign", "Add or change the mobile number you sign in with (code by SMS to the new number)")} onPress={() => navigation.navigate('AddPhone')} />
         {shared ? <Row icon="user" title={$t("app.screens.PhoneAccounts.title", "Accounts on your number")} sub={$t("app.screens.PhoneAccounts.row", "Who can sign in with your mobile number")} onPress={() => navigation.navigate('PhoneAccounts')} /> : null}
         <Row icon="shield" title={$t("app.screens.Security.sign_in_another_device", "Sign in another device")} sub={$t("app.screens.Security.show_a_6_digit_code_or_approve_a_sign_in", "Show a 6-digit code, or approve a sign-in request — no SMS or email needed")} onPress={() => navigation.navigate('DeviceCode')} />
@@ -120,7 +120,7 @@ export function TwoFactor({ navigation }: any) {
           </Card>
         ) : (
           <Card>
-            <Text style={T.h3}>1 · Add VibeLoop to your authenticator</Text>
+            <Text style={T.h3}>1 · Add LoopVib to your authenticator</Text>
             <Btn small kind="ghost" title={$t("app.screens.Security.open_authenticator_app", "Open authenticator app")} onPress={() => Linking.openURL(setup.otpauth).catch(() => show('No authenticator app found — copy the key instead', 'err'))} style={{ marginTop: 8 }} />
             <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Security.or_enter_this_key_by_hand", "Or enter this key by hand:")}</Text>
             <Text selectable style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.ink, marginVertical: 6 }}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</Text>

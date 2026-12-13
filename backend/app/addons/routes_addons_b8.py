@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 8 (Hush) — each switchable in User App Settings (addons.hush.*).
+"""LoopVib add-ons, batch 8 (Hush) — each switchable in User App Settings (addons.hush.*).
 
   Emergency Card   blood group, allergies, meds, contacts — visible only to the Squad friends you pick.
   Remind Them      schedule a ping to a friend at a time with a note; delivered by a background loop; they can snooze or mark done.

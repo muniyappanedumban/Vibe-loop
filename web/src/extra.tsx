@@ -77,7 +77,7 @@ export function OrgPage() {
         <div className="grid2"><Field label="Their @handle"><input value={handle} onChange={e => setHandle(e.target.value)} required minLength={2} /></Field>
           <Field label="Role"><select value={role} onChange={e => setRole(e.target.value)}><option value="admin">Admin</option><option value="member">Member</option><option value="viewer">Viewer</option></select></Field></div>
         <FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy || o.seatsUsed >= o.seats}>{o.seatsUsed >= o.seats ? 'No free seats' : 'Send invite'}</button>
-        <p className="muted small">They accept in the VibeLoop app. Each person signs in with their own account; nobody shares a password.</p>
+        <p className="muted small">They accept in the LoopVib app. Each person signs in with their own account; nobody shares a password.</p>
       </form>}
     </section>
   );
@@ -137,7 +137,7 @@ export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x:
       <LocationPanel x={x} set={set} radiusOn={on} km={[radius?.minKm ?? 1, radius?.maxKm ?? 100]} />
       {on && !x.polygon && <RadiusPicker r={x.radius} set={r => f('radius', r)} minKm={radius?.minKm ?? 1} maxKm={radius?.maxKm ?? 100} bg={radius?.map} />}
       {on && !x.radius && <PolygonPicker g={x.polygon} set={g => f('polygon', g)} bg={radius?.map} />}
-      {!on && (x.radius || x.polygon) ? <p className="notice" role="status">This campaign uses an area around a place, which VibeLoop has turned off. Saving needs it removed. <button type="button" className="btn btn--link" onClick={() => set({ ...x, radius: null, polygon: null })}>Remove the area</button></p> : null}
+      {!on && (x.radius || x.polygon) ? <p className="notice" role="status">This campaign uses an area around a place, which LoopVib has turned off. Saving needs it removed. <button type="button" className="btn btn--link" onClick={() => set({ ...x, radius: null, polygon: null })}>Remove the area</button></p> : null}
       <label className="check"><input type="checkbox" checked={x.strict} onChange={e => f('strict', e.target.checked)} /> Strict: never show the ad to people whose location isn't known</label>
       <div className="grid2">
         <Field label="App languages" hint="Codes like ta, hi, en"><input value={x.langs} onChange={e => f('langs', e.target.value)} /></Field>
@@ -161,7 +161,7 @@ export function Installs() {
   return (
     <section data-mscreen="Installs" className="page">
       <h1>App installs</h1>
-      <p className="muted">Store visits are counted by VibeLoop. Installs and first opens are counted only when your app reports them back; reinstalls and implausibly fast installs are rejected. Targets are estimates, never guaranteed.</p>
+      <p className="muted">Store visits are counted by LoopVib. Installs and first opens are counted only when your app reports them back; reinstalls and implausibly fast installs are rejected. Targets are estimates, never guaranteed.</p>
       <Gate q={q}>{list => { const apps = list.filter(c => c.objective === 'app_installs');
         return apps.length ? <div className="stack">{apps.map(c => <InstallRow key={c.id} c={c} />)}</div>
           : <Empty title="No app-install campaigns yet"><a className="btn btn--primary" href="#/campaigns/new?objective=app_installs">Create one</a></Empty>; }}</Gate>
@@ -230,7 +230,7 @@ export function Preview({ id }: { id: string }) {
 }
 
 // ---------- 7. Hush business landing (owner decision 28 Nov: Hush ads allowed, every placement admin-controlled) ----------
-// The same workspace serves both sides. Hush ad placements show only when VibeLoop has switched them on, and never inside
+// The same workspace serves both sides. Hush ad placements show only when LoopVib has switched them on, and never inside
 // a conversation, call, Vault, payment, security or support screen; Hush ads never use message content or contacts.
 export function HushLanding() {
   const app = (s: string) => `${WEB_APP_URL}?space=hush&s=${s}`;
@@ -241,7 +241,7 @@ export function HushLanding() {
       <div data-mscreen="HushLanding" className="card auth__card">
         <p className="brand">Hush <b>for business</b></p>
         <h1>Reach people on Hush, respectfully</h1>
-        <p>Hush is VibeLoop's private side.{hushOn && <> Sponsored posts can appear in a few Hush places, such as the chat list, between Moods and in Channels, <b>only where VibeLoop has switched them on</b>.</>} Ads never appear inside a conversation or a call, and they never use what people write, who they talk to, or their contacts.</p>
+        <p>Hush is LoopVib's private side.{hushOn && <> Sponsored posts can appear in a few Hush places, such as the chat list, between Moods and in Channels, <b>only where LoopVib has switched them on</b>.</>} Ads never appear inside a conversation or a call, and they never use what people write, who they talk to, or their contacts.</p>
         <ul className="list">
           {hushOn && <li><a href="#/campaigns/new">Create a campaign</a> and choose Hush placements in the placement step.</li>}
           <li><a href={app('Channels')}>Broadcast channels</a>: people subscribe to your updates and can leave any time.</li>

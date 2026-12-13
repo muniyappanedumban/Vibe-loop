@@ -104,7 +104,7 @@ def _invite(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     if not hub.online(to.id) and not silent:
         from . import push
         from .vault_privacy import hides
-        push.queue(to.id, "call_invite", "VibeLoop" if hides(db, to.id, u.id) else f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
+        push.queue(to.id, "call_invite", "LoopVib" if hides(db, to.id, u.id) else f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
     return {"type": "call.ringing", "callId": cid}
 
 

@@ -1,4 +1,4 @@
-"""R191 (owner, 12 Dec): VibeLoop-only ads, no call ads. "Call now" is refused and never served, also with features.adCallButton on."""
+"""R191 (owner, 12 Dec): LoopVib-only ads, no call ads. "Call now" is refused and never served, also with features.adCallButton on."""
 from app import models_ads as A
 from app.config_resolver import BASE
 from app.db import SessionLocal

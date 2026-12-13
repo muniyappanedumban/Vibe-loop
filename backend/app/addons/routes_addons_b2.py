@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 2 (Glow) — each one switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 2 (Glow) — each one switchable in User App Settings (addons.glow.*).
 
   Vibe Meter       viewers slide 0-100 "how did this make you feel" on a post; one vote each (changeable); average + distribution.
   Streak Garden    daily activity (post / Daily Spark / duel argument / challenge entry) waters a plant; freeze tokens cover missed days.

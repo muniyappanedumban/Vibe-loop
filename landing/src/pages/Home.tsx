@@ -52,7 +52,7 @@ export default function Home() {
           <div>
             <span className="pill"><span className="pill__dot" aria-hidden="true" /> Crafted in Dharmapuri, Tamil Nadu</span>
             <h1 id="hero-title">{look?.texts?.["home.heroTitle"] || <><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></>}</h1>
-            <p className="lead">{say(look, "home.heroLead", "VibeLoop puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest \u2014 built India-first.")}</p>
+            <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest \u2014 built India-first.")}</p>
             <div className="btn-row">
               <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
               <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
@@ -60,9 +60,9 @@ export default function Home() {
           </div>
           <div>
             <div className="phones">
-              <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in VibeLoop, Dark look: who can Whisper you, last seen and read receipts" />
-              <AppPhone file="make" look="light" alt="The Make screen in VibeLoop, Light look: a Drop, a Thought or a Today post" eager />
-              <AppPhone file="search" look="glass" alt="Search in VibeLoop, Glass look: people, Drops, Hoods and messages" />
+              <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in LoopVib, Dark look: who can Whisper you, last seen and read receipts" />
+              <AppPhone file="make" look="light" alt="The Make screen in LoopVib, Light look: a Drop, a Thought or a Today post" eager />
+              <AppPhone file="search" look="glass" alt="Search in LoopVib, Glass look: people, Drops, Hoods and messages" />
             </div>
             <p className="phones-caption">Real screens, in the Dark, Light and Glass looks.</p>
           </div>
@@ -73,9 +73,9 @@ export default function Home() {
       <section className="section" aria-labelledby="eco-title">
         <div className="container">
           <div className="section-head">
-            <span className="eyebrow">Inside VibeLoop</span>
+            <span className="eyebrow">Inside LoopVib</span>
             <h2 id="eco-title">{say(look, "home.ecoTitle", "One loop. Every side of you.")}</h2>
-            <p>Each part of VibeLoop does one job well, and they work together — share a Glow post into a Hush chat, or take a Hood conversation private.</p>
+            <p>Each part of LoopVib does one job well, and they work together — share a Glow post into a Hush chat, or take a Hood conversation private.</p>
           </div>
           <div className="grid grid--3">
             {ECOSYSTEM.filter(s => !look?.hideFeatures?.includes(s)).map(s => <FeatureCard key={s} f={withText(look, featureBySlug(s)!)} />)}
@@ -89,7 +89,7 @@ export default function Home() {
         <div className="container">
           <div className="section-head section-head--center">
             <span className="eyebrow">Inside the app</span>
-            <h2 id="tour-title">{say(look, "home.tourTitle", "Real screens from VibeLoop.")}</h2>
+            <h2 id="tour-title">{say(look, "home.tourTitle", "Real screens from LoopVib.")}</h2>
             <p>Pick a part of the app and a look. Tap any screen to read more.</p>
           </div>
         </div>
@@ -98,11 +98,11 @@ export default function Home() {
       </On>
 
       {/* F–I. Spotlights */}
-      <Spotlight f={glow} files={[['make', 'light', 'The Make screen in VibeLoop, Light look'], ['saved', 'dark', 'Saved stacks in VibeLoop, Dark look']]} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
-        lead={say(look, "home.glowLead", "Glow is the public side of VibeLoop. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on.")}
+      <Spotlight f={glow} files={[['make', 'light', 'The Make screen in LoopVib, Light look'], ['saved', 'dark', 'Saved stacks in LoopVib, Dark look']]} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
+        lead={say(look, "home.glowLead", "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on.")}
         points={['Drops: photos, short videos, thoughts and polls', 'Roam: a discovery grid with search and #tags', 'Private profiles with Knocks (follow requests)', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
 
-      <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in VibeLoop, Glass look'], ['hush-notifications', 'light', 'Hush notification settings, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
+      <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in LoopVib, Glass look'], ['hush-notifications', 'light', 'Hush notification settings, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
         lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your Fans in the room.")}
         points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
 
@@ -120,7 +120,7 @@ export default function Home() {
           <div className="section-head">
             <span className="eyebrow">Beyond the scroll</span>
             <h2 id="who-title">{say(look, "home.whoTitle", "For makers, local businesses and brands.")}</h2>
-            <p>Whether you create, run a business or advertise, there's a place for you on VibeLoop.</p>
+            <p>Whether you create, run a business or advertise, there's a place for you on LoopVib.</p>
           </div>
           <div className="grid grid--3">
             <article className="card">
@@ -149,8 +149,8 @@ export default function Home() {
       <section className="section section--night" aria-labelledby="safety-title">
         <div className="container spot">
           <div className="spot__media" style={{ ['--spot-tint' as string]: 'rgb(34 185 140 / 0.25)' }}>
-            <AppPhone file="security" look="dark" alt="Security in VibeLoop, Dark look: two-factor sign-in, your devices and account activity" />
-            <AppPhone file="notifications" look="light" alt="Notification settings in VibeLoop, Light look: quiet hours and filters" />
+            <AppPhone file="security" look="dark" alt="Security in LoopVib, Dark look: two-factor sign-in, your devices and account activity" />
+            <AppPhone file="notifications" look="light" alt="Notification settings in LoopVib, Light look: quiet hours and filters" />
           </div>
           <div>
             <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & wellbeing</span>
@@ -170,7 +170,7 @@ export default function Home() {
           <div>
             <span className="eyebrow"><Icon name="pin" size={16} /> Travel guide</span>
             <h2 id="travel-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Plan the trip where your people already are.</h2>
-            <p className="lead">Pick a place in India and VibeLoop shows the practical facts: an area guide, real places, and a day plan ordered by distance.</p>
+            <p className="lead">Pick a place in India and LoopVib shows the practical facts: an area guide, real places, and a day plan ordered by distance.</p>
             <ul className="checks">
               {['An area guide with current alerts for the place', 'Real places, with a card for each one', 'Official links for tickets and permits, never a made-up price or rating', 'Day plans ordered by distance from the middle of the area', 'Travel never reads your phone\'s location: you pick the place'].map(t => <li key={t}><Icon name="check" size={18} /><span>{t}</span></li>)}
             </ul>
@@ -186,17 +186,17 @@ export default function Home() {
           <div className="section-head section-head--center">
             <span className="eyebrow"><Icon name="megaphone" size={16} /> Ads Manager</span>
             <h2 id="adworks-title">Reach the right town, not the whole country.</h2>
-            <p>Ads Manager is where a business advertises on VibeLoop. Create a campaign, choose who should see it and follow the rules everyone can read.</p>
+            <p>Ads Manager is where a business advertises on LoopVib. Create a campaign, choose who should see it and follow the rules everyone can read.</p>
           </div>
           <ul className="trio">
             {([['ads-create', 'Create', 'A sponsored post, an app install campaign or a lead form.'], ['ads-audiences', 'Choose who sees it', 'Audiences built only from what people chose to share.'], ['ads-policy', 'Clear rules', 'What is never allowed is written down for every advertiser.']] as const).map(([file, h, p], i) => (
               <li key={file} className="trio__item">
-                <span className="shot-stage"><span className="shot-glow" aria-hidden="true" /><AppPhone file={file} look={(['light', 'dark', 'glass'] as const)[i]} alt={`Ads Manager in VibeLoop: ${h}. ${p}`} /></span>
+                <span className="shot-stage"><span className="shot-glow" aria-hidden="true" /><AppPhone file={file} look={(['light', 'dark', 'glass'] as const)[i]} alt={`Ads Manager in LoopVib: ${h}. ${p}`} /></span>
                 <h3>{h}</h3><p>{p}</p>
               </li>
             ))}
           </ul>
-          <div className="btn-row btn-row--center"><CtaLink to="/advertisers" id="home_adworks" variant="primary">Advertise on VibeLoop <Icon name="arrow" size={16} /></CtaLink><CtaLink to="/business" id="home_business" variant="secondary">For businesses</CtaLink></div>
+          <div className="btn-row btn-row--center"><CtaLink to="/advertisers" id="home_adworks" variant="primary">Advertise on LoopVib <Icon name="arrow" size={16} /></CtaLink><CtaLink to="/business" id="home_business" variant="secondary">For businesses</CtaLink></div>
         </div>
       </section>
 
@@ -242,7 +242,7 @@ export default function Home() {
           <div>
             <span className="eyebrow"><Icon name="globe" size={16} /> Your language</span>
             <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.langTitle", "Made for India, in English.")}</h2>
-            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>{say(look, "home.langLead", "VibeLoop is in English. Posts you make offline send themselves when you're back online.")}</p>
+            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>{say(look, "home.langLead", "LoopVib is in English. Posts you make offline send themselves when you're back online.")}</p>
             {/* R100 (owner, 2 Dec): English only for launch; a language is listed here only once it is reviewed by a native speaker and switched on. */}
             <ul className="lang-chips" aria-label="App languages">
               {LIVE_LANGUAGES.map(([l, code]) => <li key={code} lang={code}>{l}</li>)}
@@ -269,7 +269,7 @@ export default function Home() {
         <div className="container getapp">
           <div>
             <span className="eyebrow"><Icon name="download" size={16} /> Get the app</span>
-            <h2 id="get-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>VibeLoop for Android and iPhone.</h2>
+            <h2 id="get-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>LoopVib for Android and iPhone.</h2>
             <p className="lead" style={{ color: '#d9d5f2' }}>One account opens Glow and Hush, in Light, Dark or Glass.</p>
             <StoreBadges night />
           </div>

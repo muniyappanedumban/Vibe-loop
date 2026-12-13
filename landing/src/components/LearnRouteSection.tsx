@@ -18,7 +18,7 @@ export function LearnRouteSection() {
     <div className="container">
       <div className="section-head">
         <h2 id="learnroute-title">Learn Route</h2>
-        <p>Find a place or a course to learn, checked by our team before it is shown. Open it in the VibeLoop app.</p>
+        <p>Find a place or a course to learn, checked by our team before it is shown. Open it in the LoopVib app.</p>
       </div>
       <ul className="chip-row" aria-label="Learning categories">{cats.map(c => <li key={c.id}>{c.name}</li>)}</ul>
     </div>

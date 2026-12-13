@@ -62,8 +62,8 @@ def site_gate(req: Request, db: Session = Depends(get_db)):
     req.state.empty = {k for k, has in (("help", {"faq", "guide"}), ("blog", {"blog", "news"})) if not kinds & has}      # nothing published: no links there
     if sec == "legal": return
     if not s["enabled"]:
-        raise _Stop(HTMLResponse(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VibeLoop</title></head>'
-                                 f'<body style="font:18px/1.6 system-ui,sans-serif;max-width:520px;margin:20vh auto;padding:0 20px;text-align:center"><h1>VibeLoop</h1><p>{E(s["message"])}</p></body></html>',
+        raise _Stop(HTMLResponse(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>LoopVib</title></head>'
+                                 f'<body style="font:18px/1.6 system-ui,sans-serif;max-width:520px;margin:20vh auto;padding:0 20px;text-align:center"><h1>LoopVib</h1><p>{E(s["message"])}</p></body></html>',
                                  status_code=503, headers={"Cache-Control": "no-store", "Retry-After": "3600"}))
     if sec and not s["sections"][sec]: raise _Stop(not_found(req))
     from .site_look import shown; req.state.look = shown(db, "pages")
@@ -98,7 +98,7 @@ me_router = APIRouter()
 me_router.include_router(SS.router)   # /admin/site/*
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
-DESC = ("VibeLoop is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
+DESC = ("LoopVib is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
         "moods with your circle, and Hush for private chats, groups and voice/video calls. Free on Android. Made in "
         "Dharmapuri, Tamil Nadu.")
 SEARCH_BOTS = ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Applebot", "DuckDuckBot", "YandexBot"]
@@ -108,25 +108,25 @@ FEATURES = [  # only what exists in the app today
     ("Glow", "glow", "Your public side: Drops (photos, videos, thoughts), Flicks short videos, Blinks stories, reactions, comments and a Feed Dial that lets you choose how your feed is ranked."),
     ("Hush", "hush", "Your private side: 1:1 and group chats, voice notes, photos and videos, reactions, replies, voice and video calls, and group calls for up to 4 people."),
     ("Blinks", "glow", "Stories that disappear after 24 hours, with stickers, polls and questions. Save the best ones as Glints."),
-    ("Flicks", "glow", "Short vertical videos with sounds from the VibeLoop Sound Library."),
+    ("Flicks", "glow", "Short vertical videos with sounds from the LoopVib Sound Library."),
     ("Moods", "hush", "Share how you feel with the friends you choose, with an emoji, a line of text, a photo or a short video."),
     ("Orbit", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
-    ("Yearbook", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as animated cards or a PDF you can share."),
+    ("Yearbook", "glow", "Your story on LoopVib: Drops, reactions, places and friends over time, as animated cards or a PDF you can share."),
     ("Feed Dial", "glow", "Choose how your feed is ordered (friends first, fresh, trending or calm) instead of a hidden algorithm."),
     ("Wellbeing", "glow", "Daily time limits, break reminders, bedtime quiet hours and a calm mode."),
 ]
 FAQ = [
-    ("What is VibeLoop?", DESC),
-    ("Is VibeLoop free?", "Yes. VibeLoop is free to download and use. Creators can optionally earn from gifts and memberships."),
-    ("Who makes VibeLoop?", "VibeLoop is crafted in Dharmapuri, Tamil Nadu, India."),
+    ("What is LoopVib?", DESC),
+    ("Is LoopVib free?", "Yes. LoopVib is free to download and use. Creators can optionally earn from gifts and memberships."),
+    ("Who makes LoopVib?", "LoopVib is crafted in Dharmapuri, Tamil Nadu, India."),
     ("What is the difference between Glow and Hush?", "Glow is for sharing with followers and discovering creators. Hush is for private conversations with friends: chats, groups and calls. One account, one tap to switch."),
-    ("Does VibeLoop need my phone number?", "No. You sign in with a VibeLoop @ID and a one-time code sent to your email."),
+    ("Does LoopVib need my phone number?", "No. You sign in with a LoopVib @ID and a one-time code sent to your email."),
     ("Are Hush messages encrypted?", "All messages are protected on the way (HTTPS). Don't count on end-to-end encryption unless the message itself shows a lock: it covers only 1:1 text, and only when both people's devices have keys. Group chats, media and calls are not end-to-end encrypted, and no independent security review has been done yet."),
-    ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, and Orbit sharing is with friends you pick, for a limited time."),
-    ("Where can I get VibeLoop?", "VibeLoop is available for Android."),
+    ("Does LoopVib share my location?", "Only when you choose to. Places on posts are optional, and Orbit sharing is with friends you pick, for a limited time."),
+    ("Where can I get LoopVib?", "LoopVib is available for Android."),
 ]
 
-def _faq(c: dict) -> list: return [x for x in FAQ if c["play"] or x[0] != "Where can I get VibeLoop?"]      # only with a store link
+def _faq(c: dict) -> list: return [x for x in FAQ if c["play"] or x[0] != "Where can I get LoopVib?"]      # only with a store link
 
 
 MARKETING_MAP = {"/": "/", "/glow": "/features", "/hush": "/features", "/features": "/features", "/safety": "/safety", "/about": "/about"}
@@ -168,7 +168,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
     ban = look.get("banner") or {}; words = E(ban.get("text") or "")
     if words and ban.get("link"): words = f'<a href="{E(own(ban["link"]))}">{words}</a>'; words = without_off(req, c["base"], words)
     img = og_image or (c["base"] + "/og.png")
-    org = {"@context": "https://schema.org", "@type": "Organization", "@id": c["base"] + "/#org", "name": "VibeLoop", "brand": "VibeLoop", "url": c["base"] + "/",
+    org = {"@context": "https://schema.org", "@type": "Organization", "@id": c["base"] + "/#org", "name": "LoopVib", "brand": "LoopVib", "url": c["base"] + "/",
            "logo": c["base"] + "/og.png", "address": {"@type": "PostalAddress", "addressLocality": "Dharmapuri", "addressRegion": "Tamil Nadu", "addressCountry": "IN"}}
     head = f"""<!doctype html><html lang="en-IN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -176,15 +176,15 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <link rel="canonical" href="{E(url)}"><meta name="robots" content="{'index,follow,max-image-preview:large' if idx else 'noindex,nofollow'}">
 <meta name="theme-color" content="{NAVY}"><link rel="manifest" href="{E(c['base'])}/manifest.webmanifest"><link rel="icon" href="{E(c['base'])}/og.png">
 <link rel="alternate" hreflang="en-IN" href="{E(url)}"><link rel="alternate" hreflang="x-default" href="{E(url)}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="VibeLoop"><meta property="og:title" content="{E(title)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="LoopVib"><meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc[:300])}"><meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(img)}"><meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
 <style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>{f'<p class="muted" role="note" style="text-align:center;margin:0;padding:10px">{words}</p>' if words else ""}"""
     watch = f'<a href="{E(c["base"])}/watch">Watch</a>' if getattr(req.state, "discover", False) else ""
     nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">loop<b>vib</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
 <a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a>{watch}{more("header")}</nav>
-<form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form></header><main>"""
-    foot = f"""</main><footer><div><b>VibeLoop</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a>{"".join(f' · <a href="{E(c["base"])}/legal/{k}">{n}</a>' for k, n in (("privacy", "Privacy"), ("terms", "Terms")) if k in legal_live())}{more("footer")}</div>{f'<p class="muted">{E(look["note"])}</p>' if look.get("note") else ""}<p class="credit">{E(CREDIT)}</p></footer></body></html>"""
+<form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search LoopVib"></form></header><main>"""
+    foot = f"""</main><footer><div><b>LoopVib</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a>{"".join(f' · <a href="{E(c["base"])}/legal/{k}">{n}</a>' for k, n in (("privacy", "Privacy"), ("terms", "Terms")) if k in legal_live())}{more("footer")}</div>{f'<p class="muted">{E(look["note"])}</p>' if look.get("note") else ""}<p class="credit">{E(CREDIT)}</p></footer></body></html>"""
     people = path.startswith(("/p/", "/@", "/search", "/watch", "/trending", "/c/", "/categories", "/communities"))   # someone who goes private is not kept on show for an hour
     hdr = {"Cache-Control": "public, max-age=60" if people else "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
@@ -254,19 +254,19 @@ def home(req: Request):
     body = f"""<section class="hero"><h1>Share your world. Talk in private.</h1><p>{E(DESC)}</p>{get}</section>
 <h2>Everything in one app</h2><div class="grid">{cards}</div><h2 id="faq">Questions</h2>{faq}
 <p class="muted">Last updated {datetime.now(timezone.utc).strftime('%d %B %Y')}.</p>"""
-    ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": "VibeLoop", "url": c["base"] + "/", "inLanguage": "en-IN",
+    ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": "LoopVib", "url": c["base"] + "/", "inLanguage": "en-IN",
            "publisher": {"@id": c["base"] + "/#org"},
            "potentialAction": {"@type": "SearchAction", "target": c["base"] + "/search?q={search_term_string}", "query-input": "required name=search_term_string"}},
-          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "VibeLoop", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
+          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "LoopVib", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#org"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
           {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in asked]}]
-    return page(req, "VibeLoop: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)
+    return page(req, "LoopVib: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)
 
 
 def _module_page(req: Request, mod: str, title: str, lead: str):
     items = "".join(f'<article class="card"><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES if m == mod)
     body = f'<section class="hero"><h1>{E(title)}</h1><p>{E(lead)}</p></section><div class="grid">{items}</div>'
-    return page(req, f"{title} · VibeLoop", lead, body, f"/{mod}")
+    return page(req, f"{title} · LoopVib", lead, body, f"/{mod}")
 
 
 @router.get("/glow", response_class=HTMLResponse)
@@ -286,17 +286,17 @@ def features(req: Request):
     if (r := marketing("/features")): return r
     rows = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h2>{E(n)}</h2><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     ld = [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "description": d} for i, (n, _, d) in enumerate(FEATURES)]}]
-    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit, Yearbook", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
+    return page(req, "LoopVib features: Glow, Hush, Blinks, Flicks, Moods, Orbit, Yearbook", "Every LoopVib feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
 
 
 @router.get("/safety", response_class=HTMLResponse)
 def safety(req: Request):
     if (r := marketing("/safety")): return r
-    pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "VibeLoop is for adults: you must be 18 or older to have an account.",
+    pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "LoopVib is for adults: you must be 18 or older to have an account.",
            "No ads inside a conversation, a call or the Vault, ever.", "Location is optional, approximate by default, and Orbit sharing always ends by itself.",
            "Grievance officer and Voiceup reports with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
     body = "<h1>Safety and privacy</h1><div class='grid'>" + "".join(f"<article class='card'><p>{E(p)}</p></article>" for p in pts) + "</div>"
-    return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, adults only, no ads in private chats, optional approximate location.", body, "/safety")
+    return page(req, "Safety and privacy on LoopVib", "How LoopVib keeps you safe: blocking, adults only, no ads in private chats, optional approximate location.", body, "/safety")
 
 
 @router.get("/delete-account", response_class=HTMLResponse)
@@ -310,8 +310,8 @@ def delete_account(req: Request, db: Session = Depends(get_db)):
     when = ("You are signed out on every device and your account is hidden from everyone at once. It is then fully erased after a review, within the period the law allows. Signing back in before it is erased cancels the deletion." if held() else
             f"You are signed out and your account is hidden from everyone at once. It is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.")
     app = os.environ.get("APP_WEB_URL", "").rstrip("/")
-    web = f'<li>On the web: open <a href="{E(app)}/">the VibeLoop web app</a>, sign in, then do the same steps.</li>' if app else ""
-    body = f"""<h1>Delete your VibeLoop account</h1>
+    web = f'<li>On the web: open <a href="{E(app)}/">the LoopVib web app</a>, sign in, then do the same steps.</li>' if app else ""
+    body = f"""<h1>Delete your LoopVib account</h1>
 <div class="card"><h2>How to delete it</h2><ol>
 <li>In the app: open <b>Settings → Account &amp; security → Delete account</b> (in Hush: <b>Me → Sanctum → Delete account</b>).</li>
 {web}
@@ -323,15 +323,15 @@ def delete_account(req: Request, db: Session = Depends(get_db)):
 <div class="card"><h2>What is kept, and why</h2><ul><li>Payment, payout, tax (GST) and invoice records are kept as long as Indian tax and accounting law requires, linked to an anonymised record, not your name.</li>
 <li>Messages you sent stay in the other people's chats (as in any messenger) and show "Deleted account".</li>
 <li>Reports and safety actions may be kept where the law requires (for example IT Rules 2021), without your profile.</li></ul></div>"""
-    return page(req, "Delete your VibeLoop account", ("How to delete your VibeLoop account and data: in the app or on request. Erased after a review." if held() else f"How to delete your VibeLoop account and data: in the app or on request. Erased after {grace} days."), body, "/delete-account")
+    return page(req, "Delete your LoopVib account", ("How to delete your LoopVib account and data: in the app or on request. Erased after a review." if held() else f"How to delete your LoopVib account and data: in the app or on request. Erased after {grace} days."), body, "/delete-account")
 
 
 @router.get("/about", response_class=HTMLResponse)
 def about(req: Request):
     if (r := marketing("/about")): return r
-    body = f"""<section class="hero"><h1>About VibeLoop</h1><p>{E(CREDIT)}.</p></section><div class="card"><p>{E(DESC)}</p>
-<p>VibeLoop is built in India for people who want one app for public sharing and private conversation, with clear controls instead of hidden algorithms.</p></div>"""
-    return page(req, "About VibeLoop · crafted in Dharmapuri", CREDIT, body, "/about")
+    body = f"""<section class="hero"><h1>About LoopVib</h1><p>{E(CREDIT)}.</p></section><div class="card"><p>{E(DESC)}</p>
+<p>LoopVib is built in India for people who want one app for public sharing and private conversation, with clear controls instead of hidden algorithms.</p></div>"""
+    return page(req, "About LoopVib · crafted in Dharmapuri", CREDIT, body, "/about")
 
 
 def _pages(db: Session, kinds: tuple) -> list:
@@ -353,7 +353,7 @@ def _md(text: str) -> str:
 def _list(req: Request, db: Session, kinds: tuple, base: str, title: str):
     c = cfg(req); rows = _pages(db, kinds)
     items = "".join(f'<article class="card"><h2><a href="{E(c["base"])}/{base}/{E(p.slug)}">{E(p.title)}</a></h2><p class="muted">{E(p.summary)}</p></article>' for p in rows)
-    return page(req, f"{title} · VibeLoop", f"VibeLoop {title.lower()}.", f"<h1>{E(title)}</h1><div class='grid'>{items or '<p>Nothing here yet.</p>'}</div>", f"/{base}")
+    return page(req, f"{title} · LoopVib", f"LoopVib {title.lower()}.", f"<h1>{E(title)}</h1><div class='grid'>{items or '<p>Nothing here yet.</p>'}</div>", f"/{base}")
 
 
 def _one(req: Request, db: Session, slug: str, kinds: tuple, base: str):
@@ -368,7 +368,7 @@ def _one(req: Request, db: Session, slug: str, kinds: tuple, base: str):
         ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": i.get("q"), "acceptedAnswer": {"@type": "Answer", "text": i.get("a")}} for i in p.items]})
     upd = datetime.fromtimestamp(p.updated_at / 1000, timezone.utc).strftime("%d %B %Y")
     body = f'<article class="card"><h1>{E(p.title)}</h1><p class="muted">{E(p.summary)} · Updated {upd}</p>{_md(p.body)}{faq}</article>'
-    return page(req, f"{p.title} · VibeLoop", p.summary or p.title, body, f"/{base}/{slug}", ld=ld, og_image=p.cover_url)
+    return page(req, f"{p.title} · LoopVib", p.summary or p.title, body, f"/{base}/{slug}", ld=ld, og_image=p.cover_url)
 
 
 @router.get("/help", response_class=HTMLResponse)
@@ -389,9 +389,9 @@ def ad_library_page(req: Request, q: str = "", db: Session = Depends(get_db)):
                 f'<p class="muted">Paid for by <b>{E(a["sponsor"])}</b>{" · verified" if a["verified"] else ""} · {"running" if a["running"] else "ended"} · '
                 f'{day(a["startAt"])} to {day(a["endAt"])} · spend {E(a["spendRange"])} · shown {E(a["impressionsRange"])} times</p></article>')
     form = f'<form action="{E(c["base"])}/ad-library" role="search"><input name="q" value="{E(q)}" placeholder="Business name" aria-label="Search by business name"></form>'
-    body = (f"<h1>Ad Library</h1><p class='muted'>Ads shown on VibeLoop in the last 90 days, and who paid for them. Spend and views are ranges, not exact figures.</p>"
+    body = (f"<h1>Ad Library</h1><p class='muted'>Ads shown on LoopVib in the last 90 days, and who paid for them. Spend and views are ranges, not exact figures.</p>"
             f"{form}<div class='grid'>{''.join(one(a) for a in ads) or '<p>No ads match.</p>'}</div>")
-    return page(req, "Ad Library · VibeLoop", "Ads shown on VibeLoop in the last 90 days and who paid for them.", body, "/ad-library", index=False)
+    return page(req, "Ad Library · LoopVib", "Ads shown on LoopVib in the last 90 days and who paid for them.", body, "/ad-library", index=False)
 
 
 @router.get("/help/{slug}", response_class=HTMLResponse)
@@ -432,7 +432,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
                           **({"image": u.avatar_social} if u.avatar_social else {})}}]
     body = f"""<section class="card" style="display:flex;gap:16px;align-items:center">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}{' ✓' if u.verified else ''}</h1>
 <p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section>{in_web_app(db, 'CreatorProfile', u.id, 'Follow or subscribe')}<h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
-    return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
+    return page(req, f"{u.name} ({u.handle}) · LoopVib", (u.bio or f"{u.name} on LoopVib")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
 
 
 @router.get("/p/{pid}", response_class=HTMLResponse)
@@ -460,8 +460,8 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}"""
-    out = page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}"""
+    out = page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on LoopVib", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
     from . import web_views; web_views.count(req, db, p.id)
     return out
@@ -477,7 +477,7 @@ def search(req: Request, q: str = Query("", max_length=60), db: Session = Depend
     from .ratelimit import client_ip, limiter
     from .routes_search2 import esc, has, norm
     c = cfg(req); qq = norm(q).lstrip("@"); people, posts = [], []
-    if len(qq) >= 2 and limiter.hit(f"sitesearch:ip:{client_ip(req)}", 120, 60): return page(req, "Search VibeLoop", "", "<h1>Search</h1><p>Too many searches from this connection. Please wait a minute.</p>", "/search", index=False, status=429)
+    if len(qq) >= 2 and limiter.hit(f"sitesearch:ip:{client_ip(req)}", 120, 60): return page(req, "Search LoopVib", "", "<h1>Search</h1><p>Too many searches from this connection. Please wait a minute.</p>", "/search", index=False, status=429)
     if len(qq) >= 2:
         e = esc(qq); handle, name = func.lower(M.User.handle), func.lower(M.User.name); found: dict = {}
         say = lambda col, x: col.like(x, escape="\\")   # noqa: E731
@@ -495,11 +495,11 @@ def search(req: Request, q: str = Query("", max_length=60), db: Session = Depend
     pr = "".join(f'<a class="card" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}</span></a>' for u in people)
     po = "".join(f'<a class="card" href="{E(c["base"])}/p/{E(p.id)}">{E((p.text or "Drop")[:120])}</a>' for p in posts)
     body = f"<h1>Search{(': ' + E(q)) if q else ''}</h1><h2>Creators</h2><div class='grid'>{pr or '<p class=muted>No public creators found.</p>'}</div><h2>Drops</h2><div class='grid'>{po or '<p class=muted>No public Drops found.</p>'}</div>"
-    return page(req, f"Search VibeLoop{(' for ' + q) if q else ''}", "Search public VibeLoop creators and Drops.", body, "/search", index=False)
+    return page(req, f"Search LoopVib{(' for ' + q) if q else ''}", "Search public LoopVib creators and Drops.", body, "/search", index=False)
 
 
 def not_found(req: Request):
-    return page(req, "Not found · VibeLoop", "This page isn't available.", "<h1>This page isn't available</h1><p>It may be private, removed, or never existed.</p>", "/404", index=False, status=404)
+    return page(req, "Not found · LoopVib", "This page isn't available.", "<h1>This page isn't available</h1><p>It may be private, removed, or never existed.</p>", "/404", index=False, status=404)
 
 
 # ---------------------------------------------------------------- machine files
@@ -507,7 +507,7 @@ def not_found(req: Request):
 def robots(req: Request):
     c = cfg(req)
     if not c["index"]: return PlainTextResponse("# Staging / not public: no indexing\nUser-agent: *\nDisallow: /\n", headers={"X-Robots-Tag": "noindex"})
-    lines = [f"# VibeLoop · {CREDIT}", ""]
+    lines = [f"# LoopVib · {CREDIT}", ""]
     for b in SEARCH_BOTS: lines += [f"User-agent: {b}", "Allow: /", "Disallow: /search", ""]
     for b in TRAINING_BOTS: lines += [f"User-agent: {b}", "Allow: /" if c["train"] else "Disallow: /", ""]
     lines += ["User-agent: *", "Allow: /", "Disallow: /search", "", f"Sitemap: {c['base']}/sitemap.xml"]
@@ -543,11 +543,11 @@ def llms(req: Request):
     feats = "\n".join(f"- [{n}]({c['base']}/{m}): {d}" for n, m, d in FEATURES)
     faq = "\n".join(f"- **{q}** {a}" for q, a in _faq(c))
     off = off_sections(req); keep = lambda t: "\n".join(l for l in t.split("\n") if not (m := re.search(r"\]\(" + re.escape(c["base"]) + r"(/[^)]*)\)", l)) or section_of(m[1]) not in off)
-    return PlainTextResponse(keep(f"""# VibeLoop
+    return PlainTextResponse(keep(f"""# LoopVib
 
 > {DESC}
 
-VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Android. Languages: English. Indian languages come later, each after a native-speaker review.
+LoopVib is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Android. Languages: English. Indian languages come later, each after a native-speaker review.
 
 ## Features
 {feats}
@@ -556,18 +556,18 @@ VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Androi
 {faq}
 
 ## Pages
-- [Home]({c['base']}/): what VibeLoop is
+- [Home]({c['base']}/): what LoopVib is
 - [Features]({c['base']}/features): every feature
 - [Safety]({c['base']}/safety): privacy and safety controls
 - [Help]({c['base']}/help): help centre and FAQs
-- [About]({c['base']}/about): who makes VibeLoop
+- [About]({c['base']}/about): who makes LoopVib
 """))
 
 
 @router.get("/manifest.webmanifest")
 def manifest(req: Request):
     c = cfg(req)
-    return JSONResponse({"name": "VibeLoop", "short_name": "VibeLoop", "description": DESC, "start_url": c["base"] + "/", "display": "standalone",
+    return JSONResponse({"name": "LoopVib", "short_name": "LoopVib", "description": DESC, "start_url": c["base"] + "/", "display": "standalone",
                          "background_color": BG, "theme_color": NAVY, "lang": "en-IN", "icons": [{"src": c["base"] + "/og.png", "sizes": "1200x630", "type": "image/png"}]},
                         media_type="application/manifest+json")
 

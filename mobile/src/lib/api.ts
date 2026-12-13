@@ -152,7 +152,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     if (r.ok) try { noteViews(data, callerId); } catch { /* never in the way of the answer */ }
     try { require('./configFresh').noteConfigVersion(r.headers.get('x-config-version'), path); } catch { /* never in the way of the answer */ }
     if (r.status === 423) { try { require('../../App').navRef?.navigate?.('PrivateUnlock'); } catch { /* not mounted yet */ } }  // locked private chat
-    if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
+    if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update LoopVib') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     // a sign-in refused for a suspended account says so on the sign-in screen: the account active on this phone may be another one
     else if (r.status === 403 && data.detail === 'Account suspended' && path.startsWith('/auth/')) data.detail = SUSPENDED_SIGN_IN;
@@ -161,7 +161,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves)
     else if (r.status === 401 && token && data?.detail?.code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path) && retried) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });
     // EM-17-145 region unavailable: the server refuses this area (451 Unavailable For Legal Reasons)
-    else if (r.status === 451) useGate.setState({ kind: 'region', message: String(data.detail ?? "VibeLoop isn't available in your region yet.") });
+    else if (r.status === 451) useGate.setState({ kind: 'region', message: String(data.detail ?? "LoopVib isn't available in your region yet.") });
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     const no = readBlocked(r.status, data?.detail); if (no) useBlocked.setState({ b: no });   // R132 screen 60
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
@@ -182,6 +182,6 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();
-    throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach VibeLoop. Check your internet and try again.");
+    throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach LoopVib. Check your internet and try again.");
   } finally { clearTimeout(timer); }
 }

@@ -130,7 +130,7 @@ class RefundIn(BaseModel):
 
 @router.put("/me/refund-policy")
 def set_refund(b: RefundIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    p = {"days": b.days, "text": b.text.strip(), "note": "VibeLoop's own refund rules always apply as well."}
+    p = {"days": b.days, "text": b.text.strip(), "note": "LoopVib's own refund rules always apply as well."}
     _put(db, f"refund:{u.id}", p); audit(db, u.id, "refundpolicy.set", f"days={b.days}"); db.commit()
     return p
 

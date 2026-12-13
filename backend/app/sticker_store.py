@@ -1,6 +1,6 @@
 """Gap L199 sticker store (11 Dec, owner via vibeloop1: option a). features.stickerStore, OFF by default.
 
-Packs are new VibeLoop art the admin uploads; nothing built in is ever sold (the free stickers stay free). There are no packs until the
+Packs are new LoopVib art the admin uploads; nothing built in is ever sold (the free stickers stay free). There are no packs until the
 admin uploads art, and none is invented here.
 Admin (perm config), every action audited:
   GET    /admin/sticker-packs                 every pack: draft and live

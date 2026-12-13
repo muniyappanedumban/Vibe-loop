@@ -15,7 +15,7 @@ def test_wake_and_parse_rules():
     assert strip_wake("RRJJ open maps")[0] == "open maps" and strip_wake("set alarm")[1] is False
     a = parse("put tomorrow 6am alarm", DEFAULTS); assert a["kind"] == "alarm" and (a["hour"], a["minute"], a["tomorrow"]) == (6, 0, True) and "SET_ALARM" in a["android"] and a["ios"] is None and a["fallback"]
     assert parse("kal subah saat baje alarm lagao", DEFAULTS)["hour"] == 7 and parse("alarm 9 pm", DEFAULTS)["hour"] == 21
-    assert parse("open maps", DEFAULTS)["android"].startswith("geo:")                                    # VibeLoop-only: no third-party messaging apps
+    assert parse("open maps", DEFAULTS)["android"].startswith("geo:")                                    # LoopVib-only: no third-party messaging apps
     assert parse("open notes", DEFAULTS)["android"] is None                                              # unknown app: no link
     WA = {**DEFAULTS, "actions": {**DEFAULTS["actions"], "upiPay": True}}
     assert parse("gpay kholo", DEFAULTS)["android"].startswith("tez://")

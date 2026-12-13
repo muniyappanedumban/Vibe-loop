@@ -159,5 +159,5 @@ def test_row1554_an_ad_never_reads_like_a_notice_from_vibeloop(client, admin, ri
     img = upload(client, riya); base = f"/business/campaigns/{cp['id']}/creatives"
     def code(**k): return client.post(base, json={"format": "image", "media": [{"mediaId": img, **k.pop("card", {})}], "url": "https://x.in", **k}, headers=riya)
     for k in ({"title": "V1be-L00p rewards"}, {"body": "Your account is limited"}, {"title": "Action required"}, {"card": {"headline": "Official notice"}}):
-        r = code(**k); assert r.status_code == 400 and "VibeLoop notice" in r.text, (k, r.text[:120])
+        r = code(**k); assert r.status_code == 400 and "LoopVib notice" in r.text, (k, r.text[:120])
     assert code(title="Official store sale", body="50% off").status_code == 200

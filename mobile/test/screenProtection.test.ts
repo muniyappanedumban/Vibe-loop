@@ -29,10 +29,10 @@ test('uses the server contract and the entry rows exist', () => {
   for (const k of ["'/me/screen-protection'", "patchHush({ blockScreenshots: on })", "'PUT', '/me/screen-protection', { glow: on }"]) assert.ok(s.includes(k), k);
   assert.match(__RFS(new URL('../src/chat/screens/HushSettings.tsx', import.meta.url), 'utf8'), /go\('ScreenProtection'\)/);
 });
-test('owner spec: the switch shows only when the admin allows a choice; otherwise a clear VibeLoop state (and the same for disappearing messages)', () => {
+test('owner spec: the switch shows only when the admin allows a choice; otherwise a clear LoopVib state (and the same for disappearing messages)', () => {
   const s = __RFS(new URL('../src/screens/ScreenProtection.tsx', import.meta.url), 'utf8');
-  assert.match(s, /right=\{p\[side\]\.offered \? <Toggle/); assert.match(s, /'Turned off by VibeLoop'/);
-  for (const f of ['../src/chat/screens/Chats.tsx', '../src/chat/screens/HushSettings.tsx']) assert.match(__RFS(new URL(f, import.meta.url), 'utf8'), /Disappearing messages are turned off by VibeLoop\./, f);
+  assert.match(s, /right=\{p\[side\]\.offered \? <Toggle/); assert.match(s, /'Turned off by LoopVib'/);
+  for (const f of ['../src/chat/screens/Chats.tsx', '../src/chat/screens/HushSettings.tsx']) assert.match(__RFS(new URL(f, import.meta.url), 'utf8'), /Disappearing messages are turned off by LoopVib\./, f);
 });
 test('iPhone: detection only, when admin AND person are on; one notice per burst; the words say detected, never blocked', async () => {
   const { shouldDetect, throttle } = await import('../src/lib/screenProtection.ts');
@@ -51,9 +51,9 @@ test('each protected screen has its own key, and the cached answer belongs to on
   const g = __RFS(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');
   assert.match(g, /const tag = `vl-\$\{side\}-\$\{\+\+seq\}`/); assert.match(g, /cached\.who !== who/);
 });
-test('R44 #4 chat privacy: the server offers it and its options; its words are shown as given; a kept timer is said not to apply while VibeLoop has it off', () => {
+test('R44 #4 chat privacy: the server offers it and its options; its words are shown as given; a kept timer is said not to apply while LoopVib has it off', () => {
   const c = __RFS(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
   assert.match(c, /const fadeOffered = c\.privacy \? c\.privacy\.offered : fadeOn/); assert.match(c, /\[null, \.\.\.fadeOptions\]/);
-  assert.match(c, /c\.privacy\?\.inForce && c\.privacy\.words \? <Text[^>]*>\{c\.privacy\.words\}/); assert.match(c, /don’t disappear while VibeLoop has this turned off/);
+  assert.match(c, /c\.privacy\?\.inForce && c\.privacy\.words \? <Text[^>]*>\{c\.privacy\.words\}/); assert.match(c, /don’t disappear while LoopVib has this turned off/);
 });
-test('a kept timer can always be turned off, even while VibeLoop has it off (vibeloop2)', () => { const c = __RFS(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(c, /!fadeOffered && c\.fadeSec != null \? <View[^\n]*patch\(\{ fadeSec: null \}/); });
+test('a kept timer can always be turned off, even while LoopVib has it off (vibeloop2)', () => { const c = __RFS(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(c, /!fadeOffered && c\.fadeSec != null \? <View[^\n]*patch\(\{ fadeSec: null \}/); });

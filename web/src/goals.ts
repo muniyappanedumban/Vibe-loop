@@ -8,7 +8,7 @@ export const GOALS = [
   ['leads', 'Leads', 'Collect contact details with a lead form.'],
   ['followers', 'Followers', 'Grow your own account. Counts people who followed after seeing the ad.'],
   ['app_installs', 'App installs', 'Needs your measurement key, so installs can be counted.'],
-  ['events', 'Event sign-ups', "VibeLoop can't count event sign-ups for ads yet. The campaign still runs; results show as not measured."],
+  ['events', 'Event sign-ups', "LoopVib can't count event sign-ups for ads yet. The campaign still runs; results show as not measured."],
   ['discovery', 'Product discovery', 'Get people to look at your store items. Counts taps that open them.'],
   ['enquiries', 'Business enquiries', 'Get people to message you or send a lead form. Counts chats opened from the ad and forms sent.'],
   ['creator_promo', 'Creator promotion', 'Grow your creator account. Counts people who followed after seeing the ad.'],
@@ -18,7 +18,7 @@ export const GOALS = [
   ['conversions', 'Conversions', 'Needs your measurement key. Counts the actions your site or app reports after the ad.'],
   ['products', 'Product views', 'Get people to look at your items. Counts taps that open them.'],
   ['app_engagement', 'App engagement', 'Needs your measurement key, so app opens can be counted.'],
-  ['store_visits', 'Store visits', "VibeLoop can't count store visits yet. The campaign still runs; results show as not measured."],
+  ['store_visits', 'Store visits', "LoopVib can't count store visits yet. The campaign still runs; results show as not measured."],
   ['local', 'Local reach', 'Reach people near your business. Counts people reached in the places you choose.'],
 ] as const;
 export type Goal = typeof GOALS[number][0];
@@ -31,7 +31,7 @@ export type GoalResults = { objective: string; label: string; measured: boolean;
 /** What the Results card says. A goal the server can't measure never shows a number (not even 0). */
 export function resultView(r: GoalResults, rupees: (paise: number) => string): { title: string; value: string; note: string } {
   if (r.measured && r.count == null) return { title: r.label, value: 'Hidden', note: r.note ?? 'Too few people to show a number.' };
-  if (!r.measured || r.count == null) return { title: r.label, value: 'Not measured', note: r.note ?? "VibeLoop can't count this result for ads yet." };
+  if (!r.measured || r.count == null) return { title: r.label, value: 'Not measured', note: r.note ?? "LoopVib can't count this result for ads yet." };
   return { title: r.label, value: r.count.toLocaleString('en-IN'), note: r.costPer == null ? 'No cost per result yet.' : `${rupees(r.costPer)} per result` };
 }
 

@@ -205,7 +205,7 @@ def test_a_code_from_before_this_rule_still_opens(client):
     c = code(client, handle)
     with SessionLocal() as db: db.query(M.OtpRequest).filter_by(user_id="usr_riya").update({"target": None}); db.commit()
     ratelimit.limiter.reset(); assert client.post("/auth/otp/verify", json={"identifier": handle, "code": c}).status_code == 200
-@pytest.mark.parametrize("written", ["Riya@VibeLoop.app", None])
+@pytest.mark.parametrize("written", ["Riya@LoopVib.app", None])
 def test_the_address_written_otherwise_is_the_same(client, written):
     with SessionLocal() as db: handle = db.get(M.User, "usr_riya").handle
     c = code(client, handle)

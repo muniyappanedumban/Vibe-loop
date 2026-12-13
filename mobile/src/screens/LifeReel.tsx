@@ -4,7 +4,7 @@ import { SkyGlyph } from '../components/SkyGlyph';
 import { t as $t } from '../lib/config';
 import { downloadPdf } from '../lib/downloadPdf';
 import { DUR } from '../theme/motionTokens';
-// #102 LifeReel — your VibeLoop story as swipeable, animated cards (GET /me/lifereel), shareable to friends or by link,
+// #102 LifeReel — your LoopVib story as swipeable, animated cards (GET /me/lifereel), shareable to friends or by link,
 // sendable into a Hush chat, and downloadable as a PDF. Opening a shared reel ({ id }) shows the same cards read-only.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Animated, Easing, Platform, Linking } from 'react-native';
@@ -50,7 +50,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   const cards: { key: string; colors: readonly string[]; body: React.ReactNode }[] = [
     { key: 'you', colors: VIVID, body: <>
       <Avatar name={d.you?.name ?? 'You'} hue={d.you?.hue ?? 260} size={72} ring />
-      <Text style={st.kicker}>{PERIOD_LABEL[(d.period ?? 'all') as Period].toUpperCase()} {$t("app.screens.LifeReel.on_vibeloop", "ON VIBELOOP")}</Text>
+      <Text style={st.kicker}>{PERIOD_LABEL[(d.period ?? 'all') as Period].toUpperCase()} {$t("app.screens.LifeReel.on_vibeloop", "ON LOOPVIB")}</Text>
       <Text style={st.big}>{d.you?.name}</Text>
       <Text style={st.sub}>{d.you?.handle}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 18 }}><CountUp value={d.you?.memberDays ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.days_with_us", "days with us")}</Text></View>
@@ -128,7 +128,7 @@ export function LifeReel({ navigation, route }: any) {
   if (!on && !sharedId) return <Screen><Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} /><Card><Text style={T.small}>{$t("app.screens.LifeReel.lifereel_is_switched_off_right_now", "Yearbook is switched off right now.")}</Text></Card></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your VibeLoop story, in cards'} />
+      <Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your LoopVib story, in cards'} />
       {!sharedId ? <Mo motionKey="glow.r72_loops_lifereel_year_scrubber_tick" trigger={period} style={{ marginBottom: S.md }}><Segmented options={[{ key: 'all', label: 'All time' }, { key: 'year', label: 'This year' }, { key: 'month', label: 'This month' }]} value={period} onChange={setPeriod} /></Mo> : null}
       {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
       {d && !sharedId ? (<>

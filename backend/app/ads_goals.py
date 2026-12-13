@@ -1,6 +1,6 @@
 """R90 (owner docs ADV §07/§14, ENT §05/§12): Ads Manager goals, results per goal, admin-set packages and the campaign archive.
 Goals (CampaignIn.objective): reach · engagement · profile_visits · clicks · video_views · leads · followers · app_installs · events.
-Results are counted only from what VibeLoop actually measures; a goal we cannot measure yet says so ("measured": false) instead
+Results are counted only from what LoopVib actually measures; a goal we cannot measure yet says so ("measured": false) instead
 of showing a number:
   reach / impressions / clicks / video_views ← AdEvent (impression, click, view)
   leads        ← lead conversions attributed to this campaign (routes_ad_measure, privacy-safe matching; teens never matched)
@@ -81,7 +81,7 @@ def results(db: Session, c) -> dict:
     spent = int(c.spent or 0)
     return {"objective": o, "label": LABEL[o], "measured": measured, "count": n, "costPer": (spent // n) if (measured and n) else None,
             "impressions": ev.get("impression", 0), "reach": reach, "clicks": ev.get("click", 0), "views": ev.get("view", 0), "spent": spent,
-            "note": None if measured else "Not measured yet: VibeLoop can't count this result for ads today."}
+            "note": None if measured else "Not measured yet: LoopVib can't count this result for ads today."}
 
 
 @router.get("/business/campaigns/{cid}/results")

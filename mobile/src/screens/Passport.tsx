@@ -37,7 +37,7 @@ export function Passport() {
       <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />
       {!d ? <LoadState loading={!err} err={err} onRetry={() => setN(x => x + 1)} /> : <>
         <View style={[s.card, { borderTopColor: ACCENT[v] }]}>
-          <Text style={s.brand}>VibeLoop</Text><Text style={s.soft}>{kinds[v]}</Text>
+          <Text style={s.brand}>LoopVib</Text><Text style={s.soft}>{kinds[v]}</Text>
           <View style={s.name}><Text accessibilityRole="header" style={s.big}>{d.name}</Text><Seals of={d} side={v === 'hush' ? 'hush' : 'glow'} size={20} /></View>
           <Text style={s.soft}>{d.handle}</Text>
           {[d.tagline, d.bio, d.chatBio].filter(Boolean).map((x, i) => <Text key={i} style={s.soft}>{x}</Text>)}

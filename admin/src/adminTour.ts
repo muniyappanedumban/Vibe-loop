@@ -1,7 +1,7 @@
 /** The guided tour for staff new to the panel (R67 row 65). Each stop opens a real page and says what it is for. No screen code. */
 export type Stop = { page: string; title: string; text: string };
 export const TOUR: Stop[] = [
-  { page: 'dashboard', title: 'Dashboard', text: 'Today\'s counts come from the server. The Main switches card at the top turns a whole part of VibeLoop on or off.' },
+  { page: 'dashboard', title: 'Dashboard', text: 'Today\'s counts come from the server. The Main switches card at the top turns a whole part of LoopVib on or off.' },
   { page: 'switchdesk', title: 'Switch desk', text: 'One feature at a time: turn it on or off, hold it, see its history and put an older setting back.' },
   { page: 'settingstools', title: 'Settings tools', text: 'See what one person gets and why. Save a change as a draft, check the list, then publish it with a reason.' },
   { page: 'zones', title: 'Zones', text: 'Places in India grouped into zones. Settings and prices can differ by zone.' },

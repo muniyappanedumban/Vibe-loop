@@ -1,4 +1,4 @@
-"""Our apps — the family of apps shown inside VibeLoop (owner request 28 Nov 2026: NXA Ride and more later; R111: the first listing is retired, kept OFF).
+"""Our apps — the family of apps shown inside LoopVib (owner request 28 Nov 2026: NXA Ride and more later; R111: the first listing is retired, kept OFF).
 
 A section on Glow Home lists the other apps; each card opens the right store for the phone (Google Play on Android, App
 Store on iPhone, a web link otherwise). Everything is admin-controlled and nothing goes live without a second person's
@@ -9,7 +9,7 @@ explicit step recorded as self-approved. A change proposed while the rule was on
   * the whole section on/off, its title and subtitle;
   * per app: on/off, name, tagline, icon, order, Android / iOS / web links (each link can be switched off on its own),
     and where it's shown — everywhere, or only in chosen states / cities (users outside see nothing);
-  * the VibeLoop entry (id "vibeloop") is not a card: it carries the latest + minimum version and store links per
+  * the LoopVib entry (id "vibeloop") is not a card: it carries the latest + minimum version and store links per
     platform, which /apps/update uses for the in-app "update available" note.
 
 Store links must be https. Play Store / App Store links are recognised and labelled; any other https link is allowed
@@ -46,13 +46,13 @@ READ = perm("marketing.read")
 WRITE = perm("marketing.write")
 HTTPS = r"^https://[^\s<>\"']{4,400}$"
 TOP_ICONS = ("library", "spark", "home", "plus", "loops", "film", "bell", "user")
-SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More from the VibeLoop family", "placement": "home", "style": "cards",
+SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More from the LoopVib family", "placement": "home", "style": "cards",
                     "topIcon": "library", "topImageUrl": "", "topLabel": "Our apps", "showTagline": True, "openLabel": ""},
         "apps": {
-            "vibeloop": {"name": "VibeLoop", "selfApp": True, "enabled": True, "order": 0, "product": {"ownership": "platform", "status": "inactive"},
+            "vibeloop": {"name": "LoopVib", "selfApp": True, "enabled": True, "order": 0, "product": {"ownership": "platform", "status": "inactive"},
                          "android": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""},
                          "ios": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""}, "web": {"url": "", "enabled": False},
-                         "updateMessage": "A new version of VibeLoop is available."},
+                         "updateMessage": "A new version of LoopVib is available."},
             "retired1": {"name": "Retired listing", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
                       "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
             "nxaride": {"name": "NXA Ride", "tagline": "", "iconUrl": "", "enabled": False, "order": 2, "product": {"ownership": "platform", "status": "inactive"}, "android": {"url": "", "enabled": True},
@@ -144,7 +144,7 @@ def update_info(platform: Literal["android", "ios", "web"] = "android", version:
     url = p.get("url") if p.get("enabled", True) else ""
     avail = bool(latest) and _ver(version) < _ver(latest)
     return {"updateAvailable": avail, "required": bool(minimum) and _ver(version) < _ver(minimum), "latest": latest or None, "minimum": minimum or None,
-            "url": url or None, "kind": store_kind(url or ""), "message": a.get("updateMessage") or "A new version of VibeLoop is available."}
+            "url": url or None, "kind": store_kind(url or ""), "message": a.get("updateMessage") or "A new version of LoopVib is available."}
 
 
 # ---------- admin: maker-checker ----------
@@ -291,7 +291,7 @@ def pause_product(aid: str, b: StopIn, a: M.User = Depends(WRITE), db: Session =
 
 @router.delete("/admin/app-family/apps/{aid}")
 def propose_remove(aid: str, reason: str = Query(min_length=3, max_length=300), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    if aid == "vibeloop": raise HTTPException(400, "The VibeLoop entry holds update info — switch its links off instead")
+    if aid == "vibeloop": raise HTTPException(400, "The LoopVib entry holds update info — switch its links off instead")
     if aid not in live(db)["apps"]: raise HTTPException(404, "Unknown app")
     return _propose(db, a, "remove", aid, None, reason)
 

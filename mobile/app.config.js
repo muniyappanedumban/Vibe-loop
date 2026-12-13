@@ -1,6 +1,6 @@
 // Builds the app config from app.json, switched by APP_VARIANT:
-//   APP_VARIANT=staging     -> "VibeLoop Staging", package app.loopvib.mobile.staging (installs next to prod)
-//   APP_VARIANT=production  -> "VibeLoop",         package app.loopvib.mobile
+//   APP_VARIANT=staging     -> "LoopVib Staging", package app.loopvib.mobile.staging (installs next to prod)
+//   APP_VARIANT=production  -> "LoopVib",         package app.loopvib.mobile
 // (unset = production names; local dev keeps using mobile/.env for EXPO_PUBLIC_API_URL)
 // ANDROID_VERSION_CODE (CI run number) must increase with every build for updates to install.
 const fs = require('fs');
@@ -39,23 +39,23 @@ const plugins = (config) => config.plugins.map(p => Array.isArray(p) && p[0] ===
 
 module.exports = ({ config }) => { const androidId = IS_ADS ? 'app.loopvib.ads' : IS_STAGING ? 'app.loopvib.mobile.staging' : config.android.package; return {
   ...config,
-  name: IS_ADS ? 'VibeLoop Ads' : IS_STAGING ? 'VibeLoop Staging' : config.name,
+  name: IS_ADS ? 'LoopVib Ads' : IS_STAGING ? 'LoopVib Staging' : config.name,
   android: {
     ...config.android,
     package: androidId,
     versionCode: Number(process.env.ANDROID_VERSION_CODE || config.android.versionCode),
     intentFilters: [...(config.android.intentFilters || []), ...LINK_FILTERS],
     ...googleFile(androidId),   // Firebase (FCM) config: push notifications
-    // Draw-over-other-apps is pulled in by a dependency; VibeLoop never needs it (Play policy review flag).
+    // Draw-over-other-apps is pulled in by a dependency; LoopVib never needs it (Play policy review flag).
     blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW'],
   },
   // iOS: ONE app (app.loopvib.mobile) for staging and production (owner decision, 27 Nov 2026). Staging builds go to
-  // TestFlight only and show as "VibeLoop β" on the home screen; Android keeps the separate .staging package.
+  // TestFlight only and show as "LoopVib β" on the home screen; Android keeps the separate .staging package.
   ios: {
     ...config.ios,
     bundleIdentifier: IS_ADS ? 'app.loopvib.ads' : config.ios.bundleIdentifier,
     ...(SITE_HOSTS.length ? { associatedDomains: [...(config.ios.associatedDomains || []), ...SITE_HOSTS.map(h => `applinks:${h}`)] } : {}),
-    infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'VibeLoop β' } : {}) },
+    infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'LoopVib β' } : {}) },
     ...(IOS_GOOGLE ? { googleServicesFile: IOS_GOOGLE } : {}),
   },
   plugins: [...plugins(config), './plugins/withReleaseSigning'],

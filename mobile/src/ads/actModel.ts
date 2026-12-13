@@ -14,7 +14,7 @@ export const stageOf = (l: { stage?: unknown }): Stage => (isStage(l.stage) ? l.
 export function stageError(status: number): string {
   if (status === 403) return 'Only the business owner can change a lead’s stage.';
   if (status === 404) return 'This lead isn’t in your business account (it may have been deleted). Refresh the list.';
-  if (status === 422) return 'That stage isn’t one VibeLoop accepts. Choose New, Contacted, Won or Lost.';
+  if (status === 422) return 'That stage isn’t one LoopVib accepts. Choose New, Contacted, Won or Lost.';
   return 'The stage could not be saved. Try again.';
 }
 

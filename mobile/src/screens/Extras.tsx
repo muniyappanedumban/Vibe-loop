@@ -136,7 +136,7 @@ export function Growth() {
   );
 }
 
-// R44 #6: the person's defaults for new Drops (vibeloop2 d3c20a46). Shown only while VibeLoop offers the switches (available).
+// R44 #6: the person's defaults for new Drops (vibeloop2 d3c20a46). Shown only while LoopVib offers the switches (available).
 function PostDefaults() {
   const [d, setD] = useState<{ likesOff: boolean; commentsOff: boolean; available: boolean } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/post-defaults').then(setD).catch(() => setD(null)); }, []);
@@ -222,7 +222,7 @@ function AppLockCard() {  // curated #014
   return (
     <Card style={{ marginBottom: 12 }}>
       {toast}
-      <Row icon="lock" title={$t("app.screens.Extras.app_lock", "App lock")} sub={$t("app.screens.Extras.ask_for_your_fingerprint_face_or_phone_p", "Ask for your fingerprint, face or phone passcode to open VibeLoop")} right={<Toggle value={l.on} onChange={v => set({ on: v })} label={$t("app.screens.Extras.app_lock", "App lock")} />} />
+      <Row icon="lock" title={$t("app.screens.Extras.app_lock", "App lock")} sub={$t("app.screens.Extras.ask_for_your_fingerprint_face_or_phone_p", "Ask for your fingerprint, face or phone passcode to open LoopVib")} right={<Toggle value={l.on} onChange={v => set({ on: v })} label={$t("app.screens.Extras.app_lock", "App lock")} />} />
       {l.on ? <Segmented options={[{ key: '0', label: 'Immediately' }, { key: '60', label: '1 min' }, { key: '300', label: '5 min' }, { key: '1800', label: '30 min' }]} value={String(l.afterSec)} onChange={(v: string) => set({ afterSec: Number(v) })} /> : null}
     </Card>
   );
@@ -340,7 +340,7 @@ export function SettingsHub({ navigation }: any) {
   const vibePulseOn = useConfig(c => (c.cfg.features as any)?.vibePulse === true);   // R167-12, OFF
   const gamesHubOn = useConfig(x => x.cfg.features.chatGames === true);   // R51 (OFF)
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
-  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by VibeLoop → the person's own settings come back   // OFF by default
+  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by LoopVib → the person's own settings come back   // OFF by default
   const feats = useConfig(c => c.cfg.features);
   const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useStrings();
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
@@ -370,7 +370,7 @@ export function SettingsHub({ navigation }: any) {
       <TabEditor />
       <HomeLayoutCard />
       </CollapsibleSection>
-      {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From VibeLoop")}><Card>
+      {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From LoopVib")}><Card>
         {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
         {menuCfg.filter((it: any) => it.enabled !== false).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
           <Row key={it.key} icon={(it.icon as any) || 'spark'} tint={C.violet} title={strings?.[`menu.settings.${it.key}`] ?? it.label}
@@ -423,7 +423,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}
         <AssessmentsRow on={feats.assessments === true} navigation={navigation} />
         {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title={$t("app.screens.Extras.collab_requests", "Collab requests")} sub={$t("app.screens.Extras.drops_you_were_tagged_on_as_a_collaborat", "Drops you were tagged on as a collaborator")} onPress={() => navigation.navigate('CollabRequests')} /> : null}
-        {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About VibeLoop")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
+        {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About LoopVib")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
       </Card>
       </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />

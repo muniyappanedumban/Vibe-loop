@@ -66,7 +66,7 @@ def test_search_and_escaping(client, riya, monkeypatch):
     assert "/@riya.makes" in h and "noindex" in h
     h = client.get("/_site/search?q=chai").text
     assert "<script>alert(1)</script>" not in h and "&lt;script&gt;" in h
-    assert "# VibeLoop" in client.get("/_site/llms.txt").text
+    assert "# LoopVib" in client.get("/_site/llms.txt").text
 
 
 def test_marketing_pages_redirect_to_landing_when_configured(client, monkeypatch):
@@ -85,7 +85,7 @@ def test_public_account_deletion_page(client, monkeypatch):
     r = client.get("/_site/delete-account")
     assert r.status_code == 200
     h = r.text
-    assert "Delete your VibeLoop account" in h and "Delete account" in h and "https://app.example.test/" in h
+    assert "Delete your LoopVib account" in h and "Delete account" in h and "https://app.example.test/" in h
     assert re.search(r"<b>\d+ days</b>", h) and "What is kept" in h and "GST" in h
     assert "/delete-account" in client.get("/_site/sitemap.xml").text
 

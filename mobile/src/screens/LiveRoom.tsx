@@ -123,7 +123,7 @@ export function LiveRoom({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.LiveRoom.say_something_nice", "Say something nice")} maxLength={300} /></View><Btn small title={$t("app.screens.LiveRoom.send", "Send")} onPress={send} /></View>
         {mine && !ended ? <Btn kind="ghost" title={$t("app.screens.LiveRoom.end_live", "End live")} style={{ marginTop: S.md }} onPress={end} /> : null}
         {mine && ended ? <Ev motionKey="glow.end_of_live_summary" kind="rise"><Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.LiveRoom.post_a_replay", "Post a replay?")}</Text>
-          <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.screens.LiveRoom.vibeloop_doesn_t_record_lives_if_you_sav", "VibeLoop doesn't record lives. If you saved your own recording, you can post it as a Flick.")}</Text>
+          <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.screens.LiveRoom.vibeloop_doesn_t_record_lives_if_you_sav", "LoopVib doesn't record lives. If you saved your own recording, you can post it as a Flick.")}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={rp ?? 'Pick recording'} disabled={!!rp} onPress={replay} /><Btn small kind="ghost" title={$t("app.screens.LiveRoom.done", "Done")} onPress={() => navigation.goBack()} /></View></Card></Ev> : null}
       </>}
     </Screen>{toast}</View>

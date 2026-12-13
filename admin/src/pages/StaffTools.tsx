@@ -32,7 +32,7 @@ export function CreatorMoney() {
     <input aria-label="Creator’s number" placeholder="Creator’s number (optional)" maxLength={40} value={f.creator} onChange={e => set({ creator: e.target.value })} />
     <button className="btn sm" disabled={busy || !amount} onClick={() => run(async () => { setS(await api<Split>(`/admin/commission/preview?amount=${amount}&product=${f.product}${who ? `&creatorId=${encodeURIComponent(who)}` : ''}`)); })}>Work it out</button>
     <button className="btn sm ghost" disabled={busy || !who} onClick={() => run(async () => { setB(await api<Balance>(`/admin/ledger/creators/${encodeURIComponent(who)}`)); })}>Their balance</button></div>
-    {s ? <Rows of={[['The buyer pays', rupees(s.gross)], ['The creator gets', rupees(s.creatorShare)], ['VibeLoop keeps', rupees(s.commission)]]} /> : null}
+    {s ? <Rows of={[['The buyer pays', rupees(s.gross)], ['The creator gets', rupees(s.creatorShare)], ['LoopVib keeps', rupees(s.commission)]]} /> : null}
     {b ? <Rows of={[['Can be paid out', rupees(b.available)], ['Not due yet', rupees(b.pending)], ['On hold', rupees(b.held)]]} /> : null}</Card>;
 }
 export function StoreAccess() {

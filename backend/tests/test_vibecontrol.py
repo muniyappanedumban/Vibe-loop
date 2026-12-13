@@ -34,7 +34,7 @@ def test_layers(client, riya, on):
     client.patch("/me/hush-settings", headers=riya, json={"whoCanCall": "nobody"})
     assert val("talk.whoCanCall")["value"] == "nobody"                                                   # my choice
     with SessionLocal() as db: v = SR.save_rules(db, {"talk.whoCanCall": {"default": "everyone", "userOverride": False}}, "staff", "test"); db.commit()
-    w = val("talk.whoCanCall"); assert w["value"] == "nobody" and w["may"] is False and w["why"] == "set by VibeLoop"   # my choice is kept; the lock wins for changes
+    w = val("talk.whoCanCall"); assert w["value"] == "nobody" and w["may"] is False and w["why"] == "set by LoopVib"   # my choice is kept; the lock wins for changes
     with SessionLocal() as db: SR.save_rules(db, {"talk.whoCanCall": {"minAppVersion": "9.0.0"}}, "staff", "test2"); db.commit()
     assert val("talk.whoCanCall")["why"] == "update the app"
     with SessionLocal() as db: assert len(db.get(M.KV, ("appcfg", "settingsRulesLog")).value["items"]) == 2 and v == 1      # versions kept for rollback

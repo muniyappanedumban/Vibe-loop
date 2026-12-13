@@ -1,4 +1,4 @@
-// RJI Outreach (features.rjiOutreach, OFF). Drafts for businesses on VibeLoop with a gap on their page; nothing is sent without a tap.
+// RJI Outreach (features.rjiOutreach, OFF). Drafts for businesses on LoopVib with a gap on their page; nothing is sent without a tap.
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Screen, Header, Btn, Field, Row, Section, ToggleRow, useToast } from '../components/UI';

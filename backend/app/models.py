@@ -531,7 +531,7 @@ class UploadSession(Base):
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
 class Promo(Base):
-    """Our own brand promotions (admin controlled), labelled "From VibeLoop"."""
+    """Our own brand promotions (admin controlled), labelled "From LoopVib"."""
     __tablename__ = "promos"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("promo"))
     title: Mapped[str] = mapped_column(String(120)); body: Mapped[str] = mapped_column(String(500), default="")

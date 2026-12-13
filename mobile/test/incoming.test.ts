@@ -13,7 +13,7 @@ test('a payment return opens the status screen with the order id and nothing els
 });
 test('QR invites open the preview; malformed ones are ignored, not resolved', () => {
   assert.deepEqual(parseIncoming('vibeloop://qr/abcdefghij'), { kind: 'open', target: { route: 'QrJoin', params: { token: 'abcdefghij' } } });
-  for (const u of ['vibeloop://qr/short', 'vibeloop://qr/abcdefghij/../x', 'vibeloop://qr', 'vibeloop://open', 'vibeloop://open/', 'VIBELOOP://OPEN/Call', 'vibeloop://open/Call/x', 'vibeloop://openX/Call']) none(u);
+  for (const u of ['vibeloop://qr/short', 'vibeloop://qr/abcdefghij/../x', 'vibeloop://qr', 'vibeloop://open', 'vibeloop://open/', 'LOOPVIB://OPEN/Call', 'vibeloop://open/Call/x', 'vibeloop://openX/Call']) none(u);
 });
 test('only https and vibeloop links go to the server; the rest is ignored', () => {
   for (const u of ['https://site.example/p/1', 'vibeloop://p/1', 'vibeloop://@riya']) assert.deepEqual(parseIncoming(u), { kind: 'resolve', url: u });

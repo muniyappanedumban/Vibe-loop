@@ -21,7 +21,7 @@ export function FriendCodeCard({ show }: { show: (m: string, err?: boolean) => v
   const make = () => act(call<FriendCode>('POST', '/me/friend-code').then(setMine), $t('app.chat.FriendCode.made2', 'Your friend code is ready'));
   const off = () => act(call('DELETE', '/me/friend-code').then(() => { setMine(null); setActive(null); }), $t('app.chat.FriendCode.off2', 'Friend code turned off'));
   const use = () => act(call('POST', '/friend-code/use', { code: cleanFriendCode(typed) }).then(() => { setTyped(''); return chat.loadFriends(); }), $t('app.chat.FriendCode.added', 'You are now friends'));
-  const share = () => Share.share({ message: $t('app.chat.FriendCode.share_text', 'Add me on VibeLoop with my friend code: {code}').replace('{code}', code) }).catch(() => {});
+  const share = () => Share.share({ message: $t('app.chat.FriendCode.share_text', 'Add me on LoopVib with my friend code: {code}').replace('{code}', code) }).catch(() => {});
   return (
     <CCard style={{ marginBottom: S.md, gap: S.sm }}>
       <Text style={ct.h3}>{$t('app.chat.FriendCode.title', 'My friend code')}</Text>

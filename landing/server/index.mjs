@@ -1,10 +1,10 @@
-// Production server for the VibeLoop website — zero dependencies (Node ≥ 20).
+// Production server for the LoopVib website — zero dependencies (Node ≥ 20).
 // - Serves the prerendered dist/ with production routing: /path → dist/path/index.html, unknown → 404.html (HTTP 404)
 // - Security headers + Content-Security-Policy (hash of the inline theme script is computed at startup)
 // - gzip / brotli compression and long-lived caching for hashed assets
 // - POST /api/contact: validated, rate-limited, honeypot-protected contact form; stored as JSON lines and optionally
 //   forwarded to a webhook (CONTACT_WEBHOOK_URL)
-// - /api/vibeloop/*: same-origin proxy to the VibeLoop API (VIBELOOP_API_ORIGIN) so web login works without CORS changes
+// - /api/vibeloop/*: same-origin proxy to the LoopVib API (VIBELOOP_API_ORIGIN) so web login works without CORS changes
 // - GET /healthz
 // Env: PORT, HOST, DIST_DIR, DATA_DIR, VIBELOOP_API_ORIGIN, CONTACT_WEBHOOK_URL, ALLOWED_ORIGINS (comma list), TRUST_PROXY=1
 import { createServer, request as httpRequest } from 'node:http';
@@ -96,7 +96,7 @@ async function handleContact(req, res, cfg) {
     return json(res, 503, { detail: 'We couldn\'t save your message. Please email us instead.' });
   }
   if (cfg.webhook) {
-    fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `New VibeLoop contact (${record.topic}) from ${record.name} <${record.email}>:\n${record.message}`, record }) })
+    fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `New LoopVib contact (${record.topic}) from ${record.name} <${record.email}>:\n${record.message}`, record }) })
       .catch(err => console.error('[contact] webhook failed', err.message));
   }
   console.log(`[contact] ${record.id} topic=${record.topic}`);
@@ -118,7 +118,7 @@ export function proxyTarget(path, apiOrigin) {
 }
 
 async function proxyApi(req, res, cfg) {
-  if (!cfg.apiOrigin) return json(res, 503, { detail: 'VibeLoop accounts are not connected on this site.' });
+  if (!cfg.apiOrigin) return json(res, 503, { detail: 'LoopVib accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
   const bare = path.split('?')[0];
   if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && /^\/(public\/(legal|help\/ask(\/status)?)|web-properties)$/.test(bare))) return json(res, 404, { detail: 'Not found' });   // R111a: the registered business name; the help box (landingHelpAsk); /web-properties: staff's banner, links and search settings for this site (GET only)
@@ -133,7 +133,7 @@ async function proxyApi(req, res, cfg) {
     r.pipe(res);
   });
   fwd.on('timeout', () => fwd.destroy(new Error('timeout')));
-  fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'VibeLoop is having trouble right now. Please try again shortly.' }); });
+  fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' }); });
   req.pipe(fwd);
 }
 
@@ -283,5 +283,5 @@ export function createApp(cfg = config()) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const cfg = config();
-  createApp(cfg).listen(cfg.port, cfg.host, () => console.log(`VibeLoop website on http://${cfg.host}:${cfg.port} (dist: ${cfg.dist})`));
+  createApp(cfg).listen(cfg.port, cfg.host, () => console.log(`LoopVib website on http://${cfg.host}:${cfg.port} (dist: ${cfg.dist})`));
 }

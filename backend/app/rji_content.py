@@ -49,7 +49,7 @@ def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str) ->
     from .rji_ai import settings_of
     try:
         from . import rji_models
-        steer = {"from": "system", "text": f"You are RJI AI writing for a VibeLoop creator or small business in India. Write {KINDS[kind]} in {_lang_name(lang)}. Use only what the idea says; "
+        steer = {"from": "system", "text": f"You are RJI AI writing for a LoopVib creator or small business in India. Write {KINDS[kind]} in {_lang_name(lang)}. Use only what the idea says; "
                                            f"never invent prices, offers, places, numbers, dates or quotes. Rupees as ₹ with Indian grouping, lakh and crore. No links or phone numbers. Answer with the text only."}
         ans = rji_models.generate(db, u, tier, [steer, {"from": "user", "text": idea}], settings_of(db, u).get("model") or "auto")
         if ans and ans["text"].strip(): return {"text": ans["text"].strip()[:1500], "source": ans["source"], "model": ans["model"]}
@@ -168,7 +168,7 @@ def ads_overview(u: M.User = Depends(current_user), db: Session = Depends(get_db
         m = metrics(c); items.append({"id": c.id, "name": c.name, "status": c.status, "objective": c.objective, **m, "recommendations": recommend(c, m)})
     tot = {"spent": sum(x["spent"] for x in items), "impressions": sum(x["impressions"] for x in items), "clicks": sum(x["clicks"] for x in items)}
     return {"business": {"id": a.id, "name": a.business_name, "status": a.status}, "campaigns": items, "totals": {**tot, "spentText": inr(tot["spent"])}, "tier": g["tier"],
-            "metricsNote": "Verified counts from VibeLoop's own ad events; CPM, CPC and CTR are computed from them and shown as none when there is nothing to divide by."}
+            "metricsNote": "Verified counts from LoopVib's own ad events; CPM, CPC and CTR are computed from them and shown as none when there is nothing to divide by."}
 
 class AdDraftIn(BaseModel):
     goal: Literal["reach", "sales", "leads", "followers", "visits", "video", "enquiries"] = "reach"; idea: str = Field(min_length=3, max_length=600)

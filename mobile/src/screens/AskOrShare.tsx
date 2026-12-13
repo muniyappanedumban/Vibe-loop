@@ -18,7 +18,7 @@ export function AskOrShare({ route, navigation }: any) {
       .catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={mode === 'question' ? 'Ask a question' : 'Share a link'} sub={mode === 'question' ? 'Answers come in as comments — pin the best one' : 'People see the site name and open it outside VibeLoop'} />
+      <Header title={mode === 'question' ? 'Ask a question' : 'Share a link'} sub={mode === 'question' ? 'Answers come in as comments — pin the best one' : 'People see the site name and open it outside LoopVib'} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
         <Chip label={$t("app.screens.AskOrShare.question", "Question")} active={mode === 'question'} onPress={() => setMode('question')} />
         <Chip label={$t("app.screens.AskOrShare.link", "Link")} active={mode === 'link'} onPress={() => setMode('link')} />

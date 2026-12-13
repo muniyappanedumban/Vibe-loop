@@ -7,7 +7,7 @@ import { Crumbs } from '../components/ui';
 import { COMPANY, GRIEVANCE } from '../content/company';
 import { analyticsAvailable, getConsent, setConsent, type Consent } from '../lib/analytics';
 
-export const LEGAL_UPDATED = '3 December 2026';   // covers the R138/R123 sections (VibeLoop ID, Emergency info, Verification documents)   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
+export const LEGAL_UPDATED = '3 December 2026';   // covers the R138/R123 sections (LoopVib ID, Emergency info, Verification documents)   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
 
 function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: { title: string; crumb: string; intro: string; updated?: string; children: React.ReactNode }) {
   return (
@@ -31,7 +31,7 @@ function GrievanceBlock() {
       <strong>Grievance Officer:</strong> {co.officerName || `${GRIEVANCE.name}, ${GRIEVANCE.title}`}<br />
       {COMPANY_LEGAL}<br />
       {co.postalAddress ? <>{co.postalAddress}<br /></> : null}
-      Email: <a href={`mailto:${email}?subject=${encodeURIComponent('Grievance — VibeLoop')}`}>{email}</a> (subject line "Grievance — VibeLoop")<br />
+      Email: <a href={`mailto:${email}?subject=${encodeURIComponent('Grievance — LoopVib')}`}>{email}</a> (subject line "Grievance — LoopVib")<br />
       We acknowledge complaints within {co.ackHours} hours and resolve them within {co.resolveDays} days of receipt.
     </address>
   );
@@ -55,9 +55,9 @@ export function Privacy() {
     </LegalShell>
   );
   return (
-    <LegalShell title="Privacy policy" crumb="Privacy" intro={`This policy explains what information the VibeLoop app and this website collect, why, and the choices you have. VibeLoop is provided by ${COMPANY.name} ("we", "us").`}>
+    <LegalShell title="Privacy policy" crumb="Privacy" intro={`This policy explains what information the LoopVib app and this website collect, why, and the choices you have. LoopVib is provided by ${COMPANY.name} ("we", "us").`}>
       <h2>1. Who is responsible for your data</h2>
-      <p>{COMPANY.name} is the Data Fiduciary for personal data processed through VibeLoop. This policy is published under the Information Technology Act, 2000, the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011, and the Digital Personal Data Protection Act, 2023. Our Grievance Officer's details are at the end of this policy.</p>
+      <p>{COMPANY.name} is the Data Fiduciary for personal data processed through LoopVib. This policy is published under the Information Technology Act, 2000, the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011, and the Digital Personal Data Protection Act, 2023. Our Grievance Officer's details are at the end of this policy.</p>
 
       <h2>2. What we collect</h2>
       <h3>Information you give us</h3>
@@ -68,7 +68,7 @@ export function Privacy() {
         <li><strong>Places:</strong> your location, only when you allow it: for example to tag a place, find things nearby, send a place in a chat, or share your live location for a time you choose in Orbit.</li>
         <li><strong>Messages to us:</strong> what you send when you contact support or report something.</li>
       </ul>
-      <h3>Information created when you use VibeLoop</h3>
+      <h3>Information created when you use LoopVib</h3>
       <ul>
         <li>Your reactions, follows, saves, Squad and Hood memberships.</li>
         <li>Settings such as privacy choices, Streamdial and wellbeing preferences, and time spent in the app (shown only to you).</li>
@@ -78,7 +78,7 @@ export function Privacy() {
 
       <h2>3. How we use it</h2>
       <ul>
-        <li>To run VibeLoop: create your account, show your content to the audience you choose, deliver messages and calls.</li>
+        <li>To run LoopVib: create your account, show your content to the audience you choose, deliver messages and calls.</li>
         <li>To keep people safe: detect spam and abuse, act on reports, and protect accounts (for example two-step sign-in).</li>
         <li>To support you when you contact us.</li>
         <li>To meet legal obligations, such as responding to lawful requests from authorities.</li>
@@ -98,8 +98,8 @@ export function Privacy() {
       </ul>
 
       <h2>6. Sharing with others</h2>
-      <p>We share personal data only with service providers that help us run VibeLoop (such as hosting, storage, notifications and payments), under contracts that limit their use of it; with other teams of ours where needed to provide the service; and with authorities when the law requires it.</p>
-      <p>VibeLoop data is stored on servers located in India.</p>
+      <p>We share personal data only with service providers that help us run LoopVib (such as hosting, storage, notifications and payments), under contracts that limit their use of it; with other teams of ours where needed to provide the service; and with authorities when the law requires it.</p>
+      <p>LoopVib data is stored on servers located in India.</p>
 
       <h2>7. How long we keep it</h2>
       <p>We keep your information while your account is active. Blinks and Moods expire automatically. Security logs are short-lived. When you delete your account, you are signed out and your account is hidden at once, and it enters a waiting time in which you can change your mind; after that, and after a review, your account and content are deleted within the period the law allows, except where we must keep something by law.</p>
@@ -117,7 +117,7 @@ export function Privacy() {
       </ul>
 
       <h2>9. Children</h2>
-      <p>VibeLoop is for adults. You must be at least 18 years old to create an account or use VibeLoop. We ask for your date of birth when you sign up. If we learn that someone under 18 has an account, we will act on it.</p>
+      <p>LoopVib is for adults. You must be at least 18 years old to create an account or use LoopVib. We ask for your date of birth when you sign up. If we learn that someone under 18 has an account, we will act on it.</p>
       <p>A parent or guardian who thinks their child has an account can contact our Grievance Officer to have it reviewed or deleted.</p>
 
       <h2>10. Security</h2>
@@ -147,12 +147,12 @@ export function Terms() {
     </LegalShell>
   );
   return (
-    <LegalShell title="Terms of service" crumb="Terms" intro={`These terms are an agreement between you and ${COMPANY.name} for your use of VibeLoop. By creating an account or using VibeLoop, you agree to them.`}>
-      <h2>1. Who can use VibeLoop</h2>
+    <LegalShell title="Terms of service" crumb="Terms" intro={`These terms are an agreement between you and ${COMPANY.name} for your use of LoopVib. By creating an account or using LoopVib, you agree to them.`}>
+      <h2>1. Who can use LoopVib</h2>
       <p>You must be at least 18 years old. You must give accurate account details and keep your password safe. You're responsible for activity on your account.</p>
 
       <h2>2. Your content</h2>
-      <p>You own what you post. By posting on VibeLoop, you give us a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate VibeLoop and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within VibeLoop or we must keep it by law.</p>
+      <p>You own what you post. By posting on LoopVib, you give us a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate LoopVib and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within LoopVib or we must keep it by law.</p>
 
       <h2>3. House rules</h2>
       <p>Be kind and respect others. You must not post, share or send content that:</p>
@@ -166,7 +166,7 @@ export function Terms() {
         <li>Threatens the unity, integrity, security or sovereignty of India, or public order.</li>
         <li>Contains viruses or code meant to disrupt any system.</li>
       </ul>
-      <p>You must also not spam, buy or fake engagement, access accounts or data that aren't yours, or interfere with VibeLoop.</p>
+      <p>You must also not spam, buy or fake engagement, access accounts or data that aren't yours, or interfere with LoopVib.</p>
 
       <h2>4. Hoods and communities</h2>
       <p>Hood owners and moderators set house rules for their Hood and can approve members. These terms still apply in every Hood, and we can act on any Hood that breaks them.</p>
@@ -176,16 +176,16 @@ export function Terms() {
       <p>If content shows you in a state of nudity or a sexual act, or impersonates you, report it to us and we will act on it within 24 hours.</p>
 
       <h2>6. Paid features</h2>
-      <p>If VibeLoop offers paid features, prices and terms will be shown before you pay. Payments are processed by our payment providers; we do not store card details. Cancellations and refunds are covered by the <Link to="/refund">refund and cancellation policy</Link>; paid features are digital and nothing is shipped (see <Link to="/shipping">delivery</Link>).</p>
+      <p>If LoopVib offers paid features, prices and terms will be shown before you pay. Payments are processed by our payment providers; we do not store card details. Cancellations and refunds are covered by the <Link to="/refund">refund and cancellation policy</Link>; paid features are digital and nothing is shipped (see <Link to="/shipping">delivery</Link>).</p>
 
       <h2>7. Advertising</h2>
-      <p>The first version of the VibeLoop app doesn't show ads. If that changes, we'll update these terms first, and ads will be clearly labelled. Ads are never placed inside Hush conversations or calls or in Vault, and are never targeted at people under 18 or based on sensitive traits.</p>
+      <p>The first version of the LoopVib app doesn't show ads. If that changes, we'll update these terms first, and ads will be clearly labelled. Ads are never placed inside Hush conversations or calls or in Vault, and are never targeted at people under 18 or based on sensitive traits.</p>
 
       <h2>8. Ending your account</h2>
       <p>You can delete your account at any time from your account settings. Deletion has a grace period in which you can change your mind.</p>
 
       <h2>9. Disclaimers and liability</h2>
-      <p>VibeLoop is provided "as is". We work hard to keep it available and safe, but we can't promise it will always be uninterrupted or error-free. To the extent allowed by law, we are not liable for indirect or consequential losses, or for content posted by other users.</p>
+      <p>LoopVib is provided "as is". We work hard to keep it available and safe, but we can't promise it will always be uninterrupted or error-free. To the extent allowed by law, we are not liable for indirect or consequential losses, or for content posted by other users.</p>
 
       <h2>10. Indemnity</h2>
       <p>If you break these terms or the law and someone makes a claim against us because of it, you agree to cover the reasonable losses that result, to the extent allowed by law.</p>
@@ -229,7 +229,7 @@ export function Cookies() {
       ) : (
         <p>This website does not collect analytics.</p>
       )}
-      <h2>The VibeLoop app</h2>
+      <h2>The LoopVib app</h2>
       <p>How the app handles your data is described in our <Link to="/privacy">privacy policy</Link>.</p>
       <h2>Contact</h2>
       <ContactBlock />
@@ -260,18 +260,18 @@ function PlainPolicy({ text }: { text: string }) {
 
 export function Refunds() {
   const COMPANY_LEGAL = useBusinessName(); const co = useCompany();
-  const mail = `mailto:${COMPANY.email}?subject=${encodeURIComponent('Refund request: VibeLoop')}`;
+  const mail = `mailto:${COMPANY.email}?subject=${encodeURIComponent('Refund request: LoopVib')}`;
   if (co.refundText) return (
-    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={co.refundUpdatedAt ? new Date(co.refundUpdatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY_LEGAL} ("we", "us").`}>
+    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={co.refundUpdatedAt ? new Date(co.refundUpdatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : MONEY_UPDATED} intro={`This page explains how paid LoopVib features are cancelled and when you get money back. LoopVib is provided by ${COMPANY_LEGAL} ("we", "us").`}>
       <PlainPolicy text={co.refundText} />
     </LegalShell>
   );
   return (
-    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY_LEGAL} ("we", "us").`}>
+    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={MONEY_UPDATED} intro={`This page explains how paid LoopVib features are cancelled and when you get money back. LoopVib is provided by ${COMPANY_LEGAL} ("we", "us").`}>
       <h2>1. What you can pay for</h2>
-      <p>Most of VibeLoop is free. Paid features are optional, and every one of them is digital. Depending on what is available to your account, you can pay for:</p>
+      <p>Most of LoopVib is free. Paid features are optional, and every one of them is digital. Depending on what is available to your account, you can pay for:</p>
       <ul>
-        <li>a VibeLoop plan, for a week, a month or a year;</li>
+        <li>a LoopVib plan, for a week, a month or a year;</li>
         <li>a creator membership, for 30 days;</li>
         <li>tips and gifts for creators;</li>
         <li>digital items from a creator's store;</li>
@@ -280,7 +280,7 @@ export function Refunds() {
       <p>The price is shown before you pay. Prices are in Indian rupees (₹).</p>
 
       <h2>2. No automatic payments</h2>
-      <p>VibeLoop does not take automatic payments. Every payment is a one-time payment that you approve yourself. A plan or a membership covers one period and continues only if you choose to pay for the next period. If you do nothing, it ends when the period ends and you are not charged again.</p>
+      <p>LoopVib does not take automatic payments. Every payment is a one-time payment that you approve yourself. A plan or a membership covers one period and continues only if you choose to pay for the next period. If you do nothing, it ends when the period ends and you are not charged again.</p>
 
       <h2>3. Cancelling</h2>
       <ul>
@@ -332,18 +332,18 @@ export function Refunds() {
 export function Delivery() {
   const COMPANY_LEGAL = useBusinessName();
   return (
-    <LegalShell title="Shipping and delivery" crumb="Delivery" updated={MONEY_UPDATED} intro={`Everything sold on VibeLoop is digital. ${COMPANY_LEGAL} does not ship physical goods for VibeLoop, so there are no shipping charges, no delivery addresses and no courier.`}>
+    <LegalShell title="Shipping and delivery" crumb="Delivery" updated={MONEY_UPDATED} intro={`Everything sold on LoopVib is digital. ${COMPANY_LEGAL} does not ship physical goods for LoopVib, so there are no shipping charges, no delivery addresses and no courier.`}>
       <h2>How paid features are delivered</h2>
       <ul>
-        <li>Plans, memberships and store items are added to your VibeLoop account when our payment provider confirms your payment. This normally takes a few minutes.</li>
+        <li>Plans, memberships and store items are added to your LoopVib account when our payment provider confirms your payment. This normally takes a few minutes.</li>
         <li>Tips and gifts are passed to the creator when your payment is confirmed.</li>
         <li>Ad wallet top-ups appear in the business account's wallet when the payment is confirmed. A campaign starts after it passes review. A Spark Boost starts as soon as it is created.</li>
         <li>Business accounts get a monthly tax invoice in the app for what they spent on advertising.</li>
       </ul>
       <h2>If something you paid for does not arrive</h2>
       <p>If a paid feature has not appeared in your account 24 hours after a successful payment, email <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> with your @ID and the payment reference. If we cannot deliver it, we refund it under the <Link to="/refund">refund and cancellation policy</Link>.</p>
-      <h2>Where VibeLoop is available</h2>
-      <p>VibeLoop is offered in India, and prices are in Indian rupees (₹).</p>
+      <h2>Where LoopVib is available</h2>
+      <p>LoopVib is offered in India, and prices are in Indian rupees (₹).</p>
       <h2>Contact</h2>
       <ContactBlock />
     </LegalShell>

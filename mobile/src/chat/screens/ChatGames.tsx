@@ -22,7 +22,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
   const load = () => call<ChatGame[]>('GET', `/conv/${cid}/games`).then(r => setGames(Array.isArray(r) ? r : (r as any)?.items ?? [])).catch(e => show(e?.message ?? 'Could not load', true));
   usePulled(() => { if (on && cid) load(); });
   useEffect(() => { if (on && cid) { load(); const off = onEvent('game.updated', ev => { if (ev?.convId === cid) load(); }); return () => { off(); }; } }, [on, cid]);
-  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by LoopVib.")}</Text></CScreen>;
   const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(switchOf(k)) && (conv?.members.length ?? 2) >= phonesFor(k));
   const nameOf = (id?: string) => conv?.members.find(m => m.id === id)?.name; const act = (go: Promise<ChatGame>, then?: (g: ChatGame) => void) => { setBusy(true); go.then(g => { then?.(g); return load(); }).catch(e => show(e?.message ?? 'Could not start', true)).finally(() => setBusy(false)); };
   const who = (g: ChatGame) => { const m = conv?.members.find(x => x.id === g.players.find(p => p !== me)); return { other: m?.name, hue: m?.hue, pic: m?.avatar, ...(phonesFor(g.game) === 4 ? { people: Object.fromEntries((conv?.members ?? []).filter(x => x.id !== me).map(x => [x.id, { name: x.name, hue: x.hue, pic: x.avatar }])) } : {}) }; };
@@ -53,7 +53,7 @@ export function ChatGameRoom({ route }: any) {
   const load = () => { setNo(null); return call<ChatGame>('GET', `/games/${id}`).then(setG).catch(e => { setNo(e?.message ?? 'Could not load'); show(e?.message ?? 'Could not load', true); }); };
   usePulled(() => { if (on && id) load(); });
   useEffect(() => { if (on && id) { load(); const off = onEvent('game.updated', ev => { if (ev?.gameId === id) load(); }); return () => { off(); }; } }, [on, id]);
-  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by LoopVib.")}</Text></CScreen>;
   if (!g) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} />{no ? <><Text style={ct.small} accessibilityRole="alert">{no}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></> : <Text style={ct.small}>{$t("app.chat.screens.ChatGames.loading", "Loading…")}</Text>}</CScreen>;
   const move = (m: unknown) => { if (!validMove(g, m)) return; call<ChatGame>('POST', `/games/${g.id}/move`, { version: g.version, move: m }).then(setG)
     .catch(e => { if (e?.status === 409) { show(e?.message || STALE); load(); }   /* the server's own words: stale, not your turn, square taken, game over */ else show(e?.message ?? 'Not played', true); }); };

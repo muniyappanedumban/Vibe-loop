@@ -1,5 +1,5 @@
 // Owner 12 Dec (d): what a scanned QR is. A join code (vibeloop://qr/… or …/qr/<token>) stays a join, as before. With
-// features.postQr ON, any other VibeLoop link (a post, a Flick, a profile: https://<site>/p/<id>, /@<handle>, vibeloop://p/<id>)
+// features.postQr ON, any other LoopVib link (a post, a Flick, a profile: https://<site>/p/<id>, /@<handle>, vibeloop://p/<id>)
 // is handed to openIncoming, which asks the server what it is and opens it in the app, never in a browser.
 import { parseIncoming } from './incoming';
 

@@ -167,7 +167,7 @@ def test_separate_rji_plan_trial_paid_period_bundle_and_admin_grant(client, riya
         from app.rji_plans import on_money_back
         assert on_money_back(db, db.get(M.Order, oid)) == 1; db.commit()                               # the money went back: the period ends
     assert client.get("/rji/status", headers=riya).json()["tier"] == "plus"                          # the trial still runs
-    # a VibeLoop plan may bundle a tier
+    # a LoopVib plan may bundle a tier
     with SessionLocal() as db:
         from app.kvutil import kv_put
         kv_put(db, "plan_features", "plan_x", {"keys": ["rji:business"]})

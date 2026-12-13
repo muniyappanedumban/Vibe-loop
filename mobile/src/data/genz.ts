@@ -92,7 +92,7 @@ Hush|IconKit Hush|1000 original chat icons|IconKit
 Hush|Hush Security|Honest encryption status & sign-out everywhere|ChatSecurity
 Both|Post2Chat|Share a Drop into a chat|ShareToChat
 Both|Reel2Talk|Discuss a Flick privately|ShareToChat
-Both|Brand Promos|VibeLoop promos targeted by country/state|Home
+Both|Brand Promos|LoopVib promos targeted by country/state|Home
 Both|Region Themes|Admin colours & nav style by country|LanguageRegion
 Both|Language Packs|Hindi, Tamil, Telugu labels|LanguageRegion
 Glow|Now & Then|Compare two photos from different dates|
@@ -133,7 +133,7 @@ Glow|The Loopdown|Creator stories & tips|Blog
 Glow|Creator Card|Tap any name to see their profile|CreatorProfile
 Glow|Thread Up|Full comment threads with likes|Comments
 Glow|Sticker Comments|Reply to Drops with VibeMoji stickers|Comments
-Both|Promo Drops|VibeLoop updates targeted to your region|Home
+Both|Promo Drops|LoopVib updates targeted to your region|Home
 Both|Region Banner|Language suggestion for your state|Home
 Both|Theme Drop|Colours & nav style change by region, no update needed|LanguageRegion
 Glow|Glossy Moji|Refreshed 1000-emoji look|Emoji

@@ -1,9 +1,9 @@
 """RJI AI plans: Free (₹0 and on by default; the admin may price it or switch it off, owner 13 Dec), Plus, Pro, Business (monthly or yearly) and Enterprise (custom), as a SEPARATE subscription from the
-VibeLoop plan, in its own table, so buying RJI AI Plus never replaces a Backstage Pass or a business plan (routes_subs.current_sub keeps one row
-per person). An admin may also BUNDLE a tier into any VibeLoop plan: a key "rji:<tier>" among that plan's features (KV plan_features, the
+LoopVib plan, in its own table, so buying RJI AI Plus never replaces a Backstage Pass or a business plan (routes_subs.current_sub keeps one row
+per person). An admin may also BUNDLE a tier into any LoopVib plan: a key "rji:<tier>" among that plan's features (KV plan_features, the
 existing admin page) gives the tier to everyone entitled to the plan. India pricing rules of the money engine apply: nothing renews by itself;
 the person pays each period through a provider link (create_order, kind "rji"); the webhook's mark_paid calls on_paid here.
-  tier_of(db, u)     admin override (with its end) > paid RJI AI plan > bundled in the VibeLoop plan > "free"
+  tier_of(db, u)     admin override (with its end) > paid RJI AI plan > bundled in the LoopVib plan > "free"
   GET  /rji/plans                     the tiers, prices (minor units INR), trial days, what each gives (for the Plans screen)
   POST /rji/subscribe {tier, period}  → a payment link (sandbox in dev); the plan starts when it is paid
   POST /rji/trial {tier}              once per person per tier, when the admin set trialDays > 0
@@ -60,7 +60,7 @@ def current(db: Session, uid: str) -> RjiSub | None:
     return max(rows, key=lambda s: RANK[s.tier]) if rows else None
 
 def bundled(db: Session, u: M.User) -> str | None:
-    """A tier the person's VibeLoop plan carries ("rji:plus" in its features), while that plan is entitled."""
+    """A tier the person's LoopVib plan carries ("rji:plus" in its features), while that plan is entitled."""
     from .routes_subs import current_sub, entitled, plan_features
     s = current_sub(db, u.id)
     if not (s and entitled(s)): return None
@@ -134,7 +134,7 @@ def list_plans(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     _on(db, u)
     from .rji_ai import CATALOGUE, entitlements
     ent = entitlements(db); p = plans(db)
-    return {"mine": sub_json(db, u), "renewsItself": False, "note": "Nothing renews by itself: you pay each period when you choose to. No card details are stored by VibeLoop.",
+    return {"mine": sub_json(db, u), "renewsItself": False, "note": "Nothing renews by itself: you pay each period when you choose to. No card details are stored by LoopVib.",
             "tiers": [{"tier": t, **p[t], "features": {fid: ent[fid][t] for fid in CATALOGUE}} for t in TIERS if p[t]["on"] or (t != "free" and t == tier_of(db, u))], "needsPlan": not free_open(db, u)}
 
 class SubscribeIn(BaseModel):
@@ -154,7 +154,7 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     if b.coupon:
         from . import coupons as CP
         CP.on(db, u); amount, row = CP.price(db, u, b.coupon, f"rji:{b.tier}", amount, hold=True); note = CP.note(row.key)
-        def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}      # the code's use is counted, as for a VibeLoop plan (audit 12 Dec)
+        def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}      # the code's use is counted, as for a LoopVib plan (audit 12 Dec)
     return create_order(db, u, kind="rji", ref_id=f"{b.tier}:{b.period}", creator_id=None, amount=amount, currency="INR", provider=b.provider,
                         description=f"{p['name']} ({b.period})", note=note, **({"on_created": used} if used else {}))
 

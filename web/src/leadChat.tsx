@@ -16,7 +16,7 @@ export function LeadChatBtn({ lid }: { lid: string }) {
     catch (e) { if (e instanceof ApiError && e.status === 404) { setState('off'); return; } setErr(leadChatError(e)); setState('idle'); }
   };
   return <div className="row">
-    {state === 'done' ? <span className="small" role="status">Chat started. Open Hush in the VibeLoop app to continue.</span>
+    {state === 'done' ? <span className="small" role="status">Chat started. Open Hush in the LoopVib app to continue.</span>
       : <button className="btn btn--link" disabled={state === 'busy'} aria-busy={state === 'busy'} onClick={open}>Chat with this lead</button>}
     {err && <p className="form-err small" role="alert">{err}</p>}
   </div>;

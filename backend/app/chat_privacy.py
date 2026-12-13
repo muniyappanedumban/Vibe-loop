@@ -1,9 +1,9 @@
-"""R44 item 4, "chat privacy mode": a chat whose messages are removed from VibeLoop a while after they're sent.
+"""R44 item 4, "chat privacy mode": a chat whose messages are removed from LoopVib a while after they're sent.
 
 Two layers (owner spec 1 Dec): the admin offers it (features.fadeChat for Hush, OFF unless switched on; Glow with the R44 conv.module
 migration) and sets the bounds (limits.fadeMinSec / limits.fadeMaxSec over the fixed options 1 h / 24 h / 7 d); a person turns it on for
 one chat (PATCH /conv/{cid} {fadeSec}). In force = offered AND chosen AND inside the bounds. Turning it off is always allowed.
-- Start time and status: the chat says since when, for how long, and in words "Messages are removed from VibeLoop 24 hours after they're
+- Start time and status: the chat says since when, for how long, and in words "Messages are removed from LoopVib 24 hours after they're
   sent". Never "unrecoverable": someone may have copied, forwarded or photographed a message, and we say nothing we can't keep.
 - Removal: the hourly sweep deletes messages past their time, except in a chat under a moderation or legal hold (staff, audited, with a
   reason). Held messages are still hidden from the members as before; they're only kept for the hold, and removed once it is lifted.
@@ -73,7 +73,7 @@ def in_force(db: Session, c: M.Conv, u: M.User | None) -> int | None:
 def status(db: Session, c: M.Conv, u: M.User | None) -> dict:
     sec = in_force(db, c, u); since = ((c.state or {}).get("_fade") or {}).get("since")
     return {"offered": offered(db, u, c), "chosen": c.fade_sec, "inForce": bool(sec), "since": since if sec else None, "options": options(db, u, c),
-            "words": f"Messages are removed from VibeLoop {LABEL.get(sec, '')} after they're sent. Anyone in the chat may still have copied them." if sec else None}      # whether staff hold it is not the members' to see (and would cost a query per chat in the list)
+            "words": f"Messages are removed from LoopVib {LABEL.get(sec, '')} after they're sent. Anyone in the chat may still have copied them." if sec else None}      # whether staff hold it is not the members' to see (and would cost a query per chat in the list)
 
 
 def started(c: M.Conv, sec: int | None, uid: str):

@@ -21,7 +21,7 @@ from .security import audit
 
 router = APIRouter(tags=["site"])
 SECTIONS = ("glow", "hush", "features", "safety", "about", "help", "blog", "search", "profiles", "posts")
-MESSAGE = "The VibeLoop website is switched off for maintenance. Please check back soon."
+MESSAGE = "The LoopVib website is switched off for maintenance. Please check back soon."
 HISTORY, CACHE_KEY, CACHE_SEC = 10, "site:settings", 30
 
 

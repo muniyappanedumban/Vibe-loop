@@ -260,7 +260,7 @@ function BillingView({ onBack }: { onBack: () => void }) {
   </Screen>;
 }
 
-/** Row 27: the ads shown on VibeLoop in the last 90 days, with ranges, not exact figures (the server's own note). */
+/** Row 27: the ads shown on LoopVib in the last 90 days, with ranges, not exact figures (the server's own note). */
 export function AdLibraryView({ onBack }: { onBack: () => void }) {
   const [find, setFind] = useState(''); const [got, setGot] = useState<{ ads: LibraryAd[]; next: string | null; note?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
   const go = useCallback((before: string | null) => { setErr(null); loadAdLibrary(find.trim(), before).then(r => setGot(x => before && x ? { ...r, ads: [...x.ads, ...r.ads] } : r))

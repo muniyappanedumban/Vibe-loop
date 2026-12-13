@@ -188,7 +188,7 @@ def put_list(lid: str, b: ListIn, u: M.User = Depends(current_user), db: Session
     if set(b.members) - opted(db, u.id): raise HTTPException(409, "Only people who said yes to your broadcasts can be on a list")
     from .leaving import Leaving
     away = Leaving(db).load(b.members)
-    if any(i in away for i in b.members): raise HTTPException(409, "Someone on this list is no longer on VibeLoop")      # the leaving rule, before the list (with its name) is kept
+    if any(i in away for i in b.members): raise HTTPException(409, "Someone on this list is no longer on LoopVib")      # the leaving rule, before the list (with its name) is kept
     r = kv_lock(db, "bizlists", u.id, []); ls = [x for x in (r.value or []) if x["id"] != lid]
     if len(ls) >= 10: raise HTTPException(409, "Up to 10 lists")
     r.value = [*ls, {"id": lid, "name": b.name.strip(), "members": list(dict.fromkeys(b.members))}]; db.commit(); return my_lists(u, db)

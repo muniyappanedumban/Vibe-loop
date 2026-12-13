@@ -200,8 +200,8 @@ def titles(q, uid="usr_riya"): return [t for u, _, t in q if u == uid]
 
 
 def test_staff_2fa_reset_and_sign_out_everywhere(client, riya, admin, q):
-    assert client.post("/admin/users/usr_riya/2fa-reset", headers=admin).status_code == 200; assert "Two-factor sign-in was reset by VibeLoop support" in titles(q)
-    assert client.post("/admin/users/usr_riya/sessions/revoke", headers=admin).status_code == 200; assert "VibeLoop signed you out everywhere" in titles(q)
+    assert client.post("/admin/users/usr_riya/2fa-reset", headers=admin).status_code == 200; assert "Two-factor sign-in was reset by LoopVib support" in titles(q)
+    assert client.post("/admin/users/usr_riya/sessions/revoke", headers=admin).status_code == 200; assert "LoopVib signed you out everywhere" in titles(q)
 
 
 def test_deletion(client, riya, q):

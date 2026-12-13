@@ -1,4 +1,4 @@
-// The Ads Manager app (APP_VARIANT=ads): the same account and session as VibeLoop, its own three tabs.
+// The Ads Manager app (APP_VARIANT=ads): the same account and session as LoopVib, its own three tabs.
 import React, { useEffect, useState } from 'react';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';

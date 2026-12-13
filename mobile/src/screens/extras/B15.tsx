@@ -65,7 +65,7 @@ function ExpenseCardsScreen({ route, navigation }: any) {
             <Text style={[T.small, { marginTop: 2 }]}>{c.note ? `${c.note} · ` : ''}{c.mine ? 'your card' : `from ${c.owner?.name ?? 'a member'}`}</Text></View>
           <Btn small kind="ink" icon="copy" title={$t("app.screens.extras.B15.copy", "Copy")} onPress={() => copy(c)} />
         </View>
-        {!c.mine ? <><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B15.check_before_paying", "Check with the person before you pay. VibeLoop doesn’t check UPI IDs.")}</Text><Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B15.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'paycard', id: c.id } })} style={{ marginTop: 8 }} /></> : null}
+        {!c.mine ? <><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B15.check_before_paying", "Check with the person before you pay. LoopVib doesn’t check UPI IDs.")}</Text><Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B15.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'paycard', id: c.id } })} style={{ marginTop: 8 }} /></> : null}
         {settledOn ? (c.settled ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
           <Ev motionKey="hush.r72_squad_moods_hoods_settle_up_stamp" kind="pop" trigger={c.settled.at}><Tag label={$t("app.screens.extras.B15.settled", "SETTLED")} color={noGreen("#0D795C")} /></Ev>
           <Text style={[T.small, { flex: 1 }]}>{c.settled.by?.name ?? 'Someone'} · {ago(c.settled.at)}</Text>

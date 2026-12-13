@@ -80,7 +80,7 @@ export function RjiAi() {
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
     <Card title="RJI AI" extra={ov ? <Pill tone={ov.on ? 'mint' : 'gray'}>{ov.on ? 'on' : 'off (features.rji)'}</Pill> : null}>
-      <p className="muted">The assistant inside VibeLoop. A Free plan you control, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All switches → rji, rjiChat … rjiSupport.</p>
+      <p className="muted">The assistant inside LoopVib. A Free plan you control, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All switches → rji, rjiChat … rjiSupport.</p>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{TABS.map(t => <button key={t} className={'chip' + (tab === t ? ' on' : '')} onClick={() => open(t)}>{t}</button>)}</div>
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </Card>
@@ -107,7 +107,7 @@ export function RjiAi() {
           <td><input className="narrow" aria-label={`${t} trial days`} defaultValue={p.trialDays} disabled={busy || t === 'free'} onBlur={e => Number(e.target.value) !== p.trialDays && savePlan(t, { trialDays: Number(e.target.value) })} /></td>
           <td>{<Toggle on={p.on} label={`${t} on`} disabled={busy} onClick={() => savePlan(t, { on: !p.on })} />}</td></tr>)}
       </tbody></table>
-      <p className="small">Bundle a tier into a VibeLoop plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
+      <p className="small">Bundle a tier into a LoopVib plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
     </Card>}
     {tab === 'Person' && <Card title="One person">
       <div className="row"><input aria-label="user id" placeholder="user id (usr_…)" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn" disabled={busy || !uid.trim()} onClick={findPerson}>Open</button></div>
@@ -123,7 +123,7 @@ export function RjiAi() {
         </tbody></table></>}
     </Card>}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>
-      <p className="muted">Order: the person's own key or the external provider (off until the owner approves the spend) → the VibeLoop server model (Ollama, open models, CPU) → rules. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>
+      <p className="muted">Order: the person's own key or the external provider (off until the owner approves the spend) → the LoopVib server model (Ollama, open models, CPU) → rules. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>
       <table className="tbl"><tbody>
         <tr><td>Server model on</td><td><Toggle on={models.serverOn} label="server on" disabled={busy} onClick={() => saveModels({ serverOn: !models.serverOn })} /></td></tr>
         <tr><td>Server URL</td><td><input aria-label="server url" defaultValue={models.serverUrl} disabled={busy} onBlur={e => e.target.value !== models.serverUrl && saveModels({ serverUrl: e.target.value })} /></td></tr>
@@ -233,7 +233,7 @@ export function RjiAi() {
       </tbody></table>
       <p className="muted">Jobs: {Object.entries(studio.jobs).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>
     </Card>}
-    {tab === 'Editor' && editor && <Card title={`RJI editor catalogue: ${editor.count} categories, each an existing VibeLoop tool`}>
+    {tab === 'Editor' && editor && <Card title={`RJI editor catalogue: ${editor.count} categories, each an existing LoopVib tool`}>
       <p className="muted">{editor.note}</p>
       <table className="tbl"><thead><tr><th>Category</th><th>How</th><th>Tool · switch</th><th>Where</th><th>On</th><th>From tier</th></tr></thead><tbody>
         {Object.entries(editor.cats).map(([id, c]) => <tr key={id}><td>{c.name}{c.waiting && <Pill tone="amber">waiting for an engine</Pill>}</td><td>{c.how}</td><td className="muted">{c.tool} · {c.switch}</td><td className="muted">{c.where}</td>
@@ -248,7 +248,7 @@ export function RjiAi() {
       {aud && (aud.has ? <p className="muted">Reaches {aud.matched} people · floor {aud.floor} · attested · basis: {aud.consent}</p> : <p className="muted">No matched audience on this promotion.</p>)}
       <textarea aria-label="numbers" placeholder="Phone numbers, one per line or comma separated" value={audNums} onChange={e => setAudNums(e.target.value)} />
       <input aria-label="consent" placeholder="Lawful basis / consent for holding these numbers" value={audConsent} onChange={e => setAudConsent(e.target.value)} />
-      <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}><input type="checkbox" aria-label="consent attestation" checked={audAttest} onChange={e => setAudAttest(e.target.checked)} /><span className="muted">I confirm every number's owner consented to hear from VibeLoop and I can show that consent (DPDP).</span></label>
+      <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}><input type="checkbox" aria-label="consent attestation" checked={audAttest} onChange={e => setAudAttest(e.target.checked)} /><span className="muted">I confirm every number's owner consented to hear from LoopVib and I can show that consent (DPDP).</span></label>
       <div className="row" style={{ gap: 6 }}><button disabled={busy || !audPid || audNums.trim().length < 3 || audConsent.trim().length < 15 || !audAttest} onClick={attachAud}>Attach audience</button>
         {aud?.has && <button disabled={busy} onClick={removeAud}>Remove audience</button>}</div>
       {audMsg && <p className="muted">{audMsg}</p>}

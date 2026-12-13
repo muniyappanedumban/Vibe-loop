@@ -1,6 +1,6 @@
 // On-phone voice-note transcription (owner decision 13, L1579; features.phoneTranscripts, OFF; expo-speech-recognition).
 // The voice note is turned into text on this phone with the phone's own recogniser, set to on-device only: the audio is not
-// sent to VibeLoop or anyone else for this. Where the phone can't (web, no on-device model for the language), the caller
+// sent to LoopVib or anyone else for this. Where the phone can't (web, no on-device model for the language), the caller
 // falls back to the server transcript (features.voiceTranscripts) or says so.
 import { Platform } from 'react-native';
 

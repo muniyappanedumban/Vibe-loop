@@ -14,7 +14,7 @@ export function ticketProblem(subject: string, details: string): string | null {
 }
 /** One timeline: public status updates and the messages, oldest first. */
 export function timeline(t: Ticket): { at: number; who: string; text: string }[] {
-  const ups = (t.updates ?? []).filter(u => u.message).map(u => ({ at: u.at, who: 'VibeLoop', text: u.message! }));
-  const msgs = (t.conversation ?? []).filter(m => m.text).map(m => ({ at: m.at, who: m.from === 'user' ? 'You' : 'VibeLoop support', text: m.text! }));
+  const ups = (t.updates ?? []).filter(u => u.message).map(u => ({ at: u.at, who: 'LoopVib', text: u.message! }));
+  const msgs = (t.conversation ?? []).filter(m => m.text).map(m => ({ at: m.at, who: m.from === 'user' ? 'You' : 'LoopVib support', text: m.text! }));
   return [...ups, ...msgs].sort((a, b) => a.at - b.at);
 }

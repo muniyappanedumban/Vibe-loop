@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 
 HANDLE_RE = re.compile(r"^[a-z0-9._]{3,20}$")
-RESERVED = {"admin", "support", "vibeloop", "staff", "root", "help", "security", "official", "mod", "moderator"}
+RESERVED = {"admin", "support", "vibeloop", "loopvib", "staff", "root", "help", "security", "official", "mod", "moderator"}
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$")
 MAX_ACCOUNTS_PER_EMAIL = 5
 DAY = 86_400_000

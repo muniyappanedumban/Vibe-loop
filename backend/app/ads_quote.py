@@ -59,7 +59,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
                         *[{"label": f"{'Discount' if a['bps'] < 10000 else 'Adjustment'}: {a['key']} ({(a['bps'] - 10000) / 100:+g}%)", "amount": None} for a in pr["adjust"]],
                         *[{"label": f"{f['name']} ({f['bps'] / 100:g}%)", "amount": f["amount"]} for f in pr["fees"]],
                         {"label": "Total per 1,000", "amount": cpm}, {"label": "Most it can spend", "amount": spend}]
-        out["notes"] = ["The rate is fixed when VibeLoop staff approve the campaign; until then it can change.",
+        out["notes"] = ["The rate is fixed when LoopVib staff approve the campaign; until then it can change.",
                         "Shown counts are an estimate: they depend on who is around and on other ads."]
     else:
         out |= {"rate": None, "perDay": None}

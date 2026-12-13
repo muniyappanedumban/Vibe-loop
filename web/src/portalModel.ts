@@ -42,7 +42,7 @@ export const canStart = (name: string, ids: string[]) => name.trim().length >= 2
 
 // ---------- team (PUT/DELETE /org/members/{id}) ----------
 // R175.1: the owner's role names on the existing permission keys (old keys keep working; nothing new is granted).
-// The account owner is "Business Owner"; "Super Admin" is VibeLoop staff and is never given here.
+// The account owner is "Business Owner"; "Super Admin" is LoopVib staff and is never given here.
 export const ROLES: [string, string][] = [['admin', 'Admin'], ['manager', 'Advertising Manager'], ['campaign_manager', 'Campaign Manager'], ['creative_editor', 'Creative Manager'], ['analyst', 'Analyst'],
   ['lead_operator', 'Leads'], ['billing_manager', 'Finance Manager'], ['marketing_manager', 'Marketing Manager'], ['customer_support', 'Customer Support'], ['member', 'Advertiser'], ['viewer', 'Viewer'], ['read_only', 'Read-only Staff']];
 export const roleName = (k: string) => k === 'owner' ? 'Business Owner' : ROLES.find(r => r[0] === k)?.[1] ?? k;

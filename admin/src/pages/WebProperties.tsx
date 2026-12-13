@@ -11,7 +11,7 @@ type Prop = { key: string; label: string; enabled: boolean; url: string | null; 
   history: { enabled: boolean; url: string | null; updatedBy: string | null; at: number | null }[] };
 
 const HELP: Record<string, string> = {
-  webapp: 'The VibeLoop app in a browser (Glow + Hush). Staging today: https://admin-staging.vibeloop.dendoadd.in/app/',
+  webapp: 'The LoopVib app in a browser (Glow + Hush). Staging today: https://admin-staging.vibeloop.dendoadd.in/app/',
   landing: 'The public marketing website. Staging today: https://www-staging.vibeloop.dendoadd.in/',
   adsPortal: 'Ads Manager for businesses (Glow ads; Hush placements follow Ads switches). Staging today: https://admin-staging.vibeloop.dendoadd.in/ads/',
 };

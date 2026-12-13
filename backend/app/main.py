@@ -118,7 +118,7 @@ async def lifespan(_app):
     from . import logsafe; logsafe.install()  # redact tokens / OTPs / secrets / emails in every log line
     from .config import ENV, IS_PROD, DEMO_OTP, CORS_ORIGINS as _co
     import logging as _lg
-    _lg.getLogger("vibeloop").warning("VibeLoop API starting: ENV=%s demo_otp=%s cors=%s rate_limiter=%s", ENV, DEMO_OTP, "*" if "*" in _co else f"{len(_co)} origins",
+    _lg.getLogger("vibeloop").warning("LoopVib API starting: ENV=%s demo_otp=%s cors=%s rate_limiter=%s", ENV, DEMO_OTP, "*" if "*" in _co else f"{len(_co)} origins",
                                       __import__("app.ratelimit", fromlist=["limiter"]).limiter.name)
     from .set_password import warn_at_start; warn_at_start()
     try:
@@ -146,7 +146,7 @@ from .config import api_docs_settings, IS_PROD as _IS_PROD
 from fastapi import Depends as _Dep  # noqa: E402
 from .review_account import guard as _review_guard  # noqa: E402  what Google's review account may change
 from .stepup import admin_delete_guard as _del_guard  # noqa: E402  EM-02-032 step-up before any admin permanent delete
-app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_review_guard), _Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
+app = FastAPI(title="LoopVib API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_review_guard), _Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
 # Startup depth: FastAPI wraps the app's lifespan once more for every include_router, so 400+ routers nested ~830 frames and startup work
 # overflowed Python's recursion limit (RecursionError in mapper setup). A router with no lifespan and no handlers adds nothing: keep the root one.
 from fastapi.routing import _DefaultLifespan as _NoLifespan  # noqa: E402
@@ -318,7 +318,7 @@ from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
 from . import routes_duet; app.include_router(routes_duet.router)  # EM-13-052 duets (side-by-side remix)
-from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (NXA Ride…) + VibeLoop update info
+from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (NXA Ride…) + LoopVib update info
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
@@ -1316,7 +1316,7 @@ from . import routes_schedule; app.include_router(routes_schedule.router)  # mul
 from . import moods; app.include_router(moods.router)  # Mood settings, staff page
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes for plans (OFF)
-from . import costs as _costs; app.include_router(_costs.router)  # E/099 what VibeLoop itself costs
+from . import costs as _costs; app.include_router(_costs.router)  # E/099 what LoopVib itself costs
 from . import stream_margin as _stream_margin; app.include_router(_stream_margin.router)  # L1498 cost and margin per income stream (OFF)
 from . import creator_affiliate as _creator_affiliate; app.include_router(_creator_affiliate.router)  # L1495 creator affiliate links (OFF, statement only, no payouts)
 from . import rji_outreach as _rji_outreach; app.include_router(_rji_outreach.router)  # RJI Outreach (OFF): drafts for businesses with a page gap, sent only on approval
@@ -1340,7 +1340,7 @@ from . import routes_journal; app.include_router(routes_journal.router)  # doubl
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import routes_ranking; app.include_router(routes_ranking.router)  # feed v2 ranking, Not interested, why, admin ranking config
-from . import routes_earn; app.include_router(routes_earn.router)  # VibeLoop Earn: monetization approval, gifts, memberships, history
+from . import routes_earn; app.include_router(routes_earn.router)  # LoopVib Earn: monetization approval, gifts, memberships, history
 from . import routes_creator_money; app.include_router(routes_creator_money.router)  # PRD monetisation extras: tip jar goals, pause, refund policy, fan LTV, forecast (vlq #228)
 from . import routes_advertisers; app.include_router(routes_advertisers.router)  # Adworks: business accounts, ad wallet, campaigns, delivery, review
 from . import business_brands; app.include_router(business_brands.router)  # A01 several brands under one advertiser
@@ -1421,7 +1421,7 @@ from . import routes_insights; app.include_router(routes_insights.router)  # cre
 from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # wellbeing: limits, bedtime, quiet, usage
 from . import routes_copyright; app.include_router(routes_copyright.router)  # copyright notice-and-takedown
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
-from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (VibeLoop Earn)
+from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (LoopVib Earn)
 from . import travel; app.include_router(travel.router)  # R154 places and travel, OFF
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF

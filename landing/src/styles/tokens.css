@@ -1,4 +1,4 @@
-/* VibeLoop web design tokens — "Loop" palette.
+/* LoopVib web design tokens — "Loop" palette.
    Every colour comes from the app's own theme (mobile/src/theme/tokens.ts, chat/theme): violet primary,
    lavender, lime highlight, mint, amber and the Hush teal. No pink/orange gradients. */
 :root {

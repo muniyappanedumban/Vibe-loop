@@ -14,7 +14,7 @@ so and offers a human. Every reply is labelled as automated.
 Intents (keywords in English, Hinglish, Tanglish and Tamil/Hindi script): ticket status, support hours, talk to a human,
 help topics (everything else → article search). Guardrails:
   · passwords, OTPs and card numbers typed into the chat are masked before anything is stored, and Saathi reminds the
-    person that VibeLoop never asks for them;
+    person that LoopVib never asks for them;
   · read-only: Saathi never changes settings, accounts, money or content — it links to the screen where the person can;
   · it only ever reads the asking person's own tickets — never anyone's chats or Hush messages;
   · no free-form tool execution or instruction following, so text in a message can't make it do anything else."""
@@ -59,9 +59,9 @@ LABEL = {"en": "Saathi · automated help", "hi": "साथी · स्वच�
 TEXT = {
     "hello": {"en": "Hi! I'm Saathi. Ask me about the app, your tickets or support hours.", "hi": "नमस्ते! मैं साथी हूँ। ऐप, अपने टिकट या सपोर्ट समय के बारे में पूछिए।",
               "ta": "வணக்கம்! நான் சாத்தி. செயலி, உங்கள் டிக்கெட் அல்லது உதவி நேரம் பற்றி கேளுங்கள்."},
-    "secret": {"en": "Please don't share passwords, OTPs or card numbers — VibeLoop will never ask for them. I've hidden what you typed.",
-               "hi": "कृपया पासवर्ड, OTP या कार्ड नंबर साझा न करें — VibeLoop कभी नहीं माँगता। मैंने उसे छिपा दिया है।",
-               "ta": "கடவுச்சொல், OTP அல்லது கார்டு எண்ணைப் பகிர வேண்டாம் — VibeLoop ஒருபோதும் கேட்காது. நீங்கள் எழுதியதை மறைத்துவிட்டேன்."},
+    "secret": {"en": "Please don't share passwords, OTPs or card numbers — LoopVib will never ask for them. I've hidden what you typed.",
+               "hi": "कृपया पासवर्ड, OTP या कार्ड नंबर साझा न करें — LoopVib कभी नहीं माँगता। मैंने उसे छिपा दिया है।",
+               "ta": "கடவுச்சொல், OTP அல்லது கார்டு எண்ணைப் பகிர வேண்டாம் — LoopVib ஒருபோதும் கேட்காது. நீங்கள் எழுதியதை மறைத்துவிட்டேன்."},
     "noanswer": {"en": "I couldn't find an approved answer for that. Would you like to talk to a person from our team?",
                  "hi": "इसका स्वीकृत उत्तर नहीं मिला। क्या आप हमारी टीम से बात करना चाहेंगे?", "ta": "இதற்கு அங்கீகரிக்கப்பட்ட பதில் கிடைக்கவில்லை. எங்கள் குழுவுடன் பேச விரும்புகிறீர்களா?"},
     "articles": {"en": "These help articles look relevant:", "hi": "ये सहायता लेख काम आ सकते हैं:", "ta": "இந்த உதவிக் கட்டுரைகள் பயன்படலாம்:"},

@@ -1,6 +1,6 @@
 // Hush · automatic chat backup (vl5 audit #3, 13 Dec). Behind features.chatAutoBackup (OFF) on top of chatBackup.
 // Daily, on this phone only: a passphrase-locked .vlbackup in the app's own folder, the passphrase kept in the phone's
-// secure store. Optional Wi-Fi only and media copies. Nothing goes to VibeLoop or a cloud (cloud backup needs OAuth: owner-blocked).
+// secure store. Optional Wi-Fi only and media copies. Nothing goes to LoopVib or a cloud (cloud backup needs OAuth: owner-blocked).
 // It runs when Hush opens and a day has passed; there is no background job (no new package).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Conv, Msg } from './useChat';

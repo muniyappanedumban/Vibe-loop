@@ -1,5 +1,5 @@
 """R44 item 4, chat privacy mode: two layers (admin offers it via features.fadeChat, with min/max bounds; the person turns it on per chat).
-In force = offered AND chosen. A start time and plain words are shown ("removed from VibeLoop", never "unrecoverable"). The sweep
+In force = offered AND chosen. A start time and plain words are shown ("removed from LoopVib", never "unrecoverable"). The sweep
 removes messages past their time, except in a chat under an audited moderation/legal hold."""
 import pytest
 from app import config
@@ -32,7 +32,7 @@ def test_in_force_is_admin_and_user(client, riya, monkeypatch, admin_on, user_on
     with SessionLocal() as db: exp = db.get(M.ChatMsg, m["id"]).expires_at
     assert (exp is not None) is (admin_on and user_on)
     if admin_on and user_on:
-        assert "removed from VibeLoop 24 hours after" in c["privacy"]["words"] and "unrecoverable" not in c["privacy"]["words"] and c["privacy"]["since"]
+        assert "removed from LoopVib 24 hours after" in c["privacy"]["words"] and "unrecoverable" not in c["privacy"]["words"] and c["privacy"]["since"]
 
 
 def test_on_only_while_offered_and_inside_the_bounds_off_always(client, riya, monkeypatch):

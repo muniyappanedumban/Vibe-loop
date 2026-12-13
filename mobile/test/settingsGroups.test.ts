@@ -5,7 +5,7 @@ import { grouped, SECTION_TO, CATEGORIES } from '../src/lib/settingsGroups';
 const S = (id: string, name: string, may = true, why?: string) => ({ id, name, kind: 'bool', value: true, change: '/x', may, why });
 const secs = [
   { id: 'shield', name: 'VibeShield', settings: [S('shield.private', 'Private account'), S('shield.twoFactor', 'Two-step sign-in'), S('shield.x', 'Gone', false, 'not yet')] },
-  { id: 'hush', name: 'HushSpace', settings: [S('hush.read', 'Read receipts', false, 'set by VibeLoop')] },
+  { id: 'hush', name: 'HushSpace', settings: [S('hush.read', 'Read receipts', false, 'set by LoopVib')] },
   { id: 'brandnew', name: 'New', settings: [S('brandnew.a', 'Something new')] },
 ];
 

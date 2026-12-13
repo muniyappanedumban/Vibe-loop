@@ -77,7 +77,7 @@ function SettingsTab({ go }: { go: Go }) {
   const put = (b: Partial<Settings>) => go(() => api('/admin/promotions/settings', { method: 'PUT', body: b }), 'Saved', s.reload);
   return <Gate rs={[s]}>{() => { const d = s.data!; return <>
     <Card title="Emergency stop" extra={d.killedAt ? <Pill tone="red">Stopped {when(d.killedAt)}</Pill> : <Pill tone="mint">Running</Pill>}>
-      <p className="note">Stops every promotion, in-app message, business ad, “From VibeLoop” promo and Spark Boost at once. Security announcements are never affected.</p>
+      <p className="note">Stops every promotion, in-app message, business ad, “From LoopVib” promo and Spark Boost at once. Security announcements are never affected.</p>
       {d.killedAt
         ? <button className="btn" onClick={() => go(() => api('/admin/promotions/unkill', { method: 'POST' }), 'Resumed', s.reload)}>Resume promotions</button>
         : <button className="btn danger" onClick={async () => await sure('Stop all promotions and ads now?') && go(() => api('/admin/promotions/kill', { method: 'POST' }), 'Stopped', s.reload)}>Stop promotions and ads now</button>}
@@ -106,7 +106,7 @@ function BrandsTab({ go }: { go: Go }) {
     <Card title="New brand">
       <div className="row wrap">
         <input placeholder="Name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
-        <select value={f.ownership} onChange={e => setF({ ...f, ownership: e.target.value })}><option value="own">Own (From VibeLoop)</option><option value="partner">Partner</option><option value="external">External (advertiser)</option></select>
+        <select value={f.ownership} onChange={e => setF({ ...f, ownership: e.target.value })}><option value="own">Own (From LoopVib)</option><option value="partner">Partner</option><option value="external">External (advertiser)</option></select>
         {f.ownership === 'external' && <input placeholder="Adworks advertiser id" value={f.advertiserId} onChange={e => setF({ ...f, advertiserId: e.target.value })} />}
         <input placeholder="https://website" value={f.website} onChange={e => setF({ ...f, website: e.target.value })} />
         <label className="row"><input type="checkbox" checked={f.verified} onChange={e => setF({ ...f, verified: e.target.checked })} />Verified</label>

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
 from . import models as M
 
-DEFAULTS = {"enabled": False, "gstin": "", "stateCode": "33", "rateBps": 1800, "legalName": "VibeLoop", "address": ""}  # 33 = Tamil Nadu
+DEFAULTS = {"enabled": False, "gstin": "", "stateCode": "33", "rateBps": 1800, "legalName": "LoopVib", "address": ""}  # 33 = Tamil Nadu
 DEFAULTS["gstLegalName"] = "DENDO"   # gstLegalName (owner R111b): the GST-registered seller name on invoices; finance-only, maker-checker (PUT /admin/gst/settings)
 def _states() -> dict[str, str]:
     """GST state codes for all 28 states and 8 UTs, from the ONE list in geo_india.STATES (ONE LIST 1481; was 12 states here,

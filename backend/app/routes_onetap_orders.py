@@ -1,4 +1,4 @@
-"""OneTap: orders and rides inside VibeLoop (features.oneTapOrders + oneTapFood / oneTapRide: all OFF; known adults only; by zone through the config layers).
+"""OneTap: orders and rides inside LoopVib (features.oneTapOrders + oneTapFood / oneTapRide: all OFF; known adults only; by zone through the config layers).
 
 PLACE, in this order and no other: (1) no connection -> refused before anything is written. (2) The row is written with the app's own key (ON CONFLICT DO NOTHING) and COMMITTED as "unknown".
 Only who got the row calls. (3) The other server is called WITHOUT any lock. (4) The answer: the person's row first, then the order, read again. A lost answer leaves "unknown": it is asked
@@ -98,7 +98,7 @@ def place(app: App, b: PlaceIn, u: M.User = Depends(write_limit("post")), db: Se
         raise HTTPException(409, {"message": str(e), **({"total": e.total_minor, "currency": e.currency} if isinstance(e, Changed) else {})})
     except Exception as e:
         db.rollback(); log.error("onetap %s: no answer (%s)", one_line(app), type(e).__name__); o = db.get(O, got, populate_existing=True); return out(o) if o else {"id": got, "state": "gone"}      # unknown: asked by its key
-    o = take(db, got, a); db.commit(); return out(o, True) if o else {"id": got, "state": "gone"}      # erased meanwhile: the other app has it, VibeLoop keeps nothing
+    o = take(db, got, a); db.commit(); return out(o, True) if o else {"id": got, "state": "gone"}      # erased meanwhile: the other app has it, LoopVib keeps nothing
 
 class Spot(BaseModel): lat: float = Field(ge=-90, le=90); lng: float = Field(ge=-180, le=180)
 class RideIn(BaseModel):
@@ -148,7 +148,7 @@ def mine(before: int | None = None, u: M.User = Depends(current_user), db: Sessi
 
 @router.delete("/onetap/orders/{oid}")
 def forget(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Away from VibeLoop; the other app keeps its own. One whose result isn't known stays until it is: else it could be ordered twice."""
+    """Away from LoopVib; the other app keeps its own. One whose result isn't known stays until it is: else it could be ordered twice."""
     o = db.get(O, oid, with_for_update=True, populate_existing=True)
     if not o or o.user_id != u.id: raise HTTPException(404, "Not found")
     if RANK.get(o.state, 9) < 9: raise HTTPException(409, "This one isn't finished yet")

@@ -3,8 +3,8 @@
 Conversions come in three ways:
   api    POST /measure/conversions with the advertiser's secret key (X-VL-Key), batches of ≤100 events
   pixel  GET /measure/px.gif?p=<public pixel id>&e=purchase&eid=…&v=…&vlclid=… from the advertiser's website
-  app    POST /ads/app-events by a signed-in VibeLoop user (in-app shops)
-Matching is privacy-safe: a signed VibeLoop click id (vlclid, added to landing URLs) or SHA-256 of a normalised email /
+  app    POST /ads/app-events by a signed-in LoopVib user (in-app shops)
+Matching is privacy-safe: a signed LoopVib click id (vlclid, added to landing URLs) or SHA-256 of a normalised email /
 phone that we compare against our own users' hashes. Raw emails/phones are never accepted. Events are deduplicated by
 eventId per advertiser.
 
@@ -47,7 +47,7 @@ class AdConversion(Base):
     event: Mapped[str] = mapped_column(String(14)); event_id: Mapped[str] = mapped_column(String(80))
     value: Mapped[int] = mapped_column(Integer, default=0)                 # paise
     source: Mapped[str] = mapped_column(String(6))                         # api | pixel | app
-    user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)  # matched VibeLoop user (never teens)
+    user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)  # matched LoopVib user (never teens)
     campaign_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     attribution: Mapped[str] = mapped_column(String(5), default="none")    # click | view | none
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
@@ -490,4 +490,4 @@ def library(db: Session, u: M.User | None, q: str, before: str, limit: int) -> d
                     "startAt": c.start_at, "endAt": c.end_at, "placements": c.placements, "creatives": [cr_json(db, x, full=False) for x in crs],
                     "targeting": {"countries": t.get("countries") or [], "adultsOnly": bool(t.get("adultsOnly")), "interests": bool(t.get("interests"))},
                     "spendRange": "₹" + band(c.spent // 100, (1000, 10000, 100000, 1000000)), "impressionsRange": band(c.impressions, (1000, 10000, 100000, 1000000))})
-    return {"ads": out, "next": nxt, "note": "Ads shown on VibeLoop in the last 90 days. Ranges, not exact figures."}
+    return {"ads": out, "next": nxt, "note": "Ads shown on LoopVib in the last 90 days. Ranges, not exact figures."}

@@ -1,5 +1,5 @@
 // R111a: the registered business name on the legal, contact and grievance pages comes from one admin setting (server
-// legal_settings, GET /public/legal → {businessName}, default "VibeLoop"). The built pages say the default; once the API answers,
+// legal_settings, GET /public/legal → {businessName}, default "LoopVib"). The built pages say the default; once the API answers,
 // the setting's value is shown. No API configured, or it fails: the default stays. One request per page load.
 import { useEffect, useState } from 'react';
 import { config } from '../config';

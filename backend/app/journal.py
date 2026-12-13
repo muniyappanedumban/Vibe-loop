@@ -11,7 +11,7 @@ Chart of accounts (normal balance in brackets):
   creator_payable          [liability] owed to creators (party = creator id)
   advertiser_wallet        [liability] prepaid ad balances (party = advertiser id) — not revenue until spent
   revenue_commission       [revenue]   platform share of creator sales (tips, gifts, memberships, digital)
-  revenue_subscription     [revenue]   VibeLoop plans
+  revenue_subscription     [revenue]   LoopVib plans
   revenue_ads              [revenue]   recognised ad spend
   deferred_revenue         [liability] subscription revenue paid for but not yet earned (LS-5; released daily)
   tax_payable              [liability] GST collected on platform supplies, owed to the government (LS-3; only when GST is on)

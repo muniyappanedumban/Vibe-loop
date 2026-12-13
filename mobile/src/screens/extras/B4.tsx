@@ -57,7 +57,7 @@ export function PhotoPrompt() {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B4.this_week_s_theme", "THIS WEEK’S THEME")}</Text>
         <Mo motionKey="glow.r72_glow_extras_prompt_card_drop"><Text style={[T.h2, { marginTop: 6 }]}>{d.theme?.title ?? 'No theme yet'}</Text></Mo>
-        <Text style={T.small}>{d.theme ? d.theme.hint || 'Shoot it your way.' : 'The VibeLoop team hasn’t set this week’s theme — check back soon.'}</Text></Card>
+        <Text style={T.small}>{d.theme ? d.theme.hint || 'Shoot it your way.' : 'The LoopVib team hasn’t set this week’s theme — check back soon.'}</Text></Card>
       {d.theme ? <Card style={{ marginTop: S.md }}>
         {d.myEntry ? <Row icon="image" title={$t("app.screens.extras.B4.your_entry_is_in", "Your entry is in")} sub={`${d.myEntry.votes} vote${d.myEntry.votes === 1 ? '' : 's'}${d.myEntry.caption ? ' · ' + d.myEntry.caption : ''}`} right={<Btn small kind="ghost" title={$t("app.screens.extras.B4.withdraw", "Withdraw")} onPress={() => withdraw(d.myEntry!)} />} /> : null}
         <Field label={$t("app.screens.extras.B4.caption_optional", "Caption (optional)")} value={caption} onChangeText={setCaption} maxLength={140} placeholder={$t("app.screens.extras.B4.where_when_why", "Where, when, why")} />

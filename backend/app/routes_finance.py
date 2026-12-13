@@ -4,7 +4,7 @@
   commissions  — platform fees taken, effective rate, by kind
   refunds      — requested / processed / failed, refund rate
   settlements  — latest gateway settlement comparison per provider + latest ledger self-check
-  liabilities  — what VibeLoop owes creators: their share of paid orders, minus refunds, payouts paid and pending
+  liabilities  — what LoopVib owes creators: their share of paid orders, minus refunds, payouts paid and pending
 
 Units: every amount is in minor units (paise) to match orders/refunds. Payouts are stored in rupees and converted (×100).
 Only live-mode, non-demo orders count (the same rule as reconciliation). Requires finance.read."""
@@ -45,7 +45,7 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
     for kind, provider, ours, month, n, amount, fee, back in db.execute(select(o.c.kind, o.c.provider, own, o.c.month, func.count(), func.sum(o.c.amount), func.sum(o.c.fee), func.sum(o.c.back))
                                                                         .group_by(o.c.kind, o.c.provider, own, o.c.month)):
         amount, fee, back = int(amount), int(fee), int(back); gross += amount; fees += fee; refunded += back; count += n
-        if kind == "subscription" and ours: platform_plans += amount - back             # VibeLoop's own plans are its revenue in full; creator-linked orders earn it the fee
+        if kind == "subscription" and ours: platform_plans += amount - back             # LoopVib's own plans are its revenue in full; creator-linked orders earn it the fee
         rows = [by_kind.setdefault(KINDS.get(kind, kind), {"gross": 0, "fees": 0, "orders": 0, "refunded": 0})] + ([by_month[month_keys[month]]] if month is not None else [])
         for x in rows: x["gross"] += amount; x["fees"] += fee; x["orders"] += n; x["refunded"] += back
         p = by_provider.setdefault(provider, {"gross": 0, "orders": 0}); p["gross"] += amount; p["orders"] += n

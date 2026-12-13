@@ -5,7 +5,7 @@ and then tagged; the extra data lives in the post's existing `canvas` JSON, so t
   POST /posts/link {url, text, ...} → kind "link", canvas.link = {url, domain}
 Link safety: https only, no IP-literal / local / internal hosts, no credentials in the URL, admin blocked-domain list
 (KV postlinks/blocked). The server never fetches the URL (no SSRF, no tracking); the app shows the domain and opens it
-outside VibeLoop. Switches features.questionPosts / features.linkPosts — both off by default."""
+outside LoopVib. Switches features.questionPosts / features.linkPosts — both off by default."""
 import ipaddress
 from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, HTTPException, Body

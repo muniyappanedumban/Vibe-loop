@@ -82,7 +82,7 @@ export function BotsCard({ cid, admin, show }: { cid: string; admin: boolean; sh
   return (
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{$t('app.chat.community.bots', 'Bots')}</Text>
-      <Text style={ct.small}>{$t('app.chat.community.bots_note', 'A bot can only post in groups that add it, through the VibeLoop API. Its key is shown once.')}</Text>
+      <Text style={ct.small}>{$t('app.chat.community.bots_note', 'A bot can only post in groups that add it, through the LoopVib API. Its key is shown once.')}</Text>
       {(mine.d?.items || []).map(b => <CRow key={b.id} title={b.name} right={<>
         <CChip label={$t('app.chat.community.add_here', 'Add here')} onPress={() => run(call('PUT', `/conv/${cid}/bots/${b.id}`, { on: true }), $t('app.chat.community.bot_added', 'Bot added'), show)} />
         <CChip label={$t('app.chat.community.remove', 'Remove')} onPress={() => run(call('PUT', `/conv/${cid}/bots/${b.id}`, { on: false }), $t('app.chat.community.bot_removed', 'Bot removed'), show)} /></>} />)}

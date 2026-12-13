@@ -53,5 +53,5 @@ onLeave(() => useVibeLite.setState({ on: false }));   // the next account reads 
 // loaded per account: when the saved session is read, and again after every switch
 useSession.persist?.onFinishHydration?.(() => { loadVibeLite(); });
 useSession.subscribe((st, prev) => { if (st.activeId !== prev.activeId) loadVibeLite(); });
-// VibeLoop turns Lite off while it is on → the person's own settings come back at once, not only when Extras is opened
+// LoopVib turns Lite off while it is on → the person's own settings come back at once, not only when Extras is opened
 useConfig.subscribe(c => { if (!(c as any).cfg?.features || (c as any).cfg.features.vibeLite === true) return; if (useVibeLite.getState().on) useVibeLite.getState().set(false); });

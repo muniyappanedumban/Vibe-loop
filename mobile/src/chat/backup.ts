@@ -1,5 +1,5 @@
 // Hush chat backup to the user's own phone or cloud drive (EM-12-060). Owner decision 28 Nov 2026: the backup is a file
-// locked with the user's own passphrase and kept where the user chooses; VibeLoop never holds the file or the key.
+// locked with the user's own passphrase and kept where the user chooses; LoopVib never holds the file or the key.
 //
 // What is in it: the text of your 1:1 and group chats as this phone shows them (end-to-end encrypted texts are decrypted
 // on this phone first), with who sent what and when. Photos, videos and voice notes are listed by name only.

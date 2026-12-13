@@ -13,7 +13,7 @@ export function useSeo(path?: string) {
   const p = path ?? pathname;
   useEffect(() => {
     const m = routesMeta.find(r => r.path === p);
-    document.title = m?.title ?? 'Page not found — VibeLoop';
+    document.title = m?.title ?? 'Page not found — LoopVib';
     const set = (sel: string, attr: string, val: string) => { const el = document.head.querySelector(sel); if (el) el.setAttribute(attr, val); };
     if (m) { set('meta[name="description"]', 'content', m.description); set('meta[property="og:title"]', 'content', m.title); set('meta[property="og:description"]', 'content', m.description); }
     set('meta[name="robots"]', 'content', m && m.index ? 'index,follow' : 'noindex,follow');
@@ -125,7 +125,7 @@ export function ShotStage({ it, eager }: { it: Shot; eager?: boolean }) {
   return (
     <span className="shot-stage">
       <span className="shot-glow" aria-hidden="true" />
-      <Visual v={{ src: `/screens/${it.file}.jpg`, alt: `${it.title} in VibeLoop: ${it.caption}` }} eager={eager} />
+      <Visual v={{ src: `/screens/${it.file}.jpg`, alt: `${it.title} in LoopVib: ${it.caption}` }} eager={eager} />
       {it.tag && <span className="shot-tag" aria-hidden="true">{it.icon && <Icon name={it.icon} size={14} />}{it.tag}</span>}
     </span>
   );

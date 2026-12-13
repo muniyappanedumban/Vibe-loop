@@ -1,4 +1,4 @@
-// VibeLoop Lexicon: one unique, modern, single-word name for every screen and section (owner request, 2026-11-27).
+// LoopVib Lexicon: one unique, modern, single-word name for every screen and section (owner request, 2026-11-27).
 // Applied at render time by Header/CHeader through lexName(), so route names, deep links and analytics keys do not change,
 // and a name can be changed again without touching screens. Translations look up the NEW name: key `name.<NewName>` in the
 // language pack (admin → translations). Plain titles are kept on purpose for legal/safety screens (delete account, data

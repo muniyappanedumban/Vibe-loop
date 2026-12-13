@@ -5,10 +5,10 @@
 // Owner decision (2026-11-26): publish only the organisation name and support email —
 // no address, GSTIN or phone number anywhere on the site.
 export const COMPANY = {
-  name: 'VibeLoop',
+  name: 'LoopVib',
   /** Registered business name, as on the payment-gateway account (owner, 27 Nov 2026). R111a (owner, 2 Dec): the earlier
    *  registered name is not shown anywhere; OWNER TO CONFIRM the registered name the legal pages and invoices must carry. */
-  legalName: 'VibeLoop',
+  legalName: 'LoopVib',
   email: 'support@dendo.store',
   home: 'Dharmapuri, Tamil Nadu',
   founded: 'April 2024',
@@ -24,7 +24,7 @@ export type Product = { id: string; name: string; logo: string; logoBg: string; 
 const play = (id: string): StoreLink => ({ store: 'Google Play', href: `https://play.google.com/store/apps/details?id=${id}` });
 const ios = (href: string): StoreLink => ({ store: 'App Store', href });
 
-/** The other apps the VibeLoop team publishes (R111: the food-delivery apps are no longer listed). */
+/** The other apps the LoopVib team publishes (R111: the food-delivery apps are no longer listed). */
 export const OTHER_APPS: Product[] = [
   {
     id: 'nxa-ride', name: 'Nxa Ride', logo: '/brands/nexa-ride.png', logoBg: '#111318', kind: 'Rides & parcels',

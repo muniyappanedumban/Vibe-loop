@@ -74,7 +74,7 @@ class AskIn(BaseModel): q: str = Field(min_length=3, max_length=300)
 
 @router.post("/rji/tools/research")
 def research(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
-    """Answers only from the person's own RJI memory and VibeLoop's help pages, and names them. No web browsing."""
+    """Answers only from the person's own RJI memory and LoopVib's help pages, and names them. No web browsing."""
     _gate(db, u)
     from .rji_chat import memory_items
     words = {w for w in re.findall(r"\w{3,}", b.q.lower())}
@@ -90,7 +90,7 @@ def research(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Sessio
     out = _write(db, u, "Answer the question using ONLY the notes and help text given. If they do not contain the answer, reply exactly: NOT FOUND. " + KEEP, f"{src}\n\nQuestion: {b.q}") if (notes or help_) else None
     text = None if not out or out["text"].strip().upper().startswith("NOT FOUND") else out["text"].strip()[:2000]
     return {"answer": text, "model": out.get("model") if out else None, "yourNotes": notes, "help": help_, "found": bool(notes or help_),
-            "note": "RJI AI looked only in your saved RJI notes and VibeLoop's help pages. It does not browse the web." + ("" if text else " No written answer: read the sources below.")}
+            "note": "RJI AI looked only in your saved RJI notes and LoopVib's help pages. It does not browse the web." + ("" if text else " No written answer: read the sources below.")}
 
 @router.get("/rji/tools/video-search")
 def video_search(q: str = Query(..., min_length=2, max_length=60), limit: int = Query(10, ge=1, le=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

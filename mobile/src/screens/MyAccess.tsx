@@ -1,5 +1,5 @@
 // R136 app half (owner approved R137; contract .coord/R136_CONTRACT_vibeloop4.md; shapes from vibeloop2).
-// My access: what applies to my own account in Glow and in Hush, with the price before any paid step. Wallet: VibeLoop credits, never cash.
+// My access: what applies to my own account in Glow and in Hush, with the price before any paid step. Wallet: LoopVib credits, never cash.
 // Both strictly OFF: features.access_v2 === true / features.wallet === true (the server also answers 404 while off).
 import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';

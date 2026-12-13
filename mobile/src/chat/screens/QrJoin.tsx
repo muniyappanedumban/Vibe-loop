@@ -1,4 +1,4 @@
-// Gatecode join (HGV2-10): scan a VibeLoop QR (camera on Android/iOS) or paste the link, see what it opens first
+// Gatecode join (HGV2-10): scan a LoopVib QR (camera on Android/iOS) or paste the link, see what it opens first
 // (GET /qr/scan/{tok}), then join or ask to join (POST /qr/scan/{tok}). Works for Hoods and Hush groups (#252, #158).
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';

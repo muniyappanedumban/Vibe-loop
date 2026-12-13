@@ -1,4 +1,4 @@
-"""RJI AI (owner GO 12 Dec 2026): the assistant inside VibeLoop. This file is the core: switches, the entitlement engine, the person's own
+"""RJI AI (owner GO 12 Dec 2026): the assistant inside LoopVib. This file is the core: switches, the entitlement engine, the person's own
 controls, the ten-check gate every RJI AI route passes, usage counting and the Super Admin desk. Chat lives in rji_chat, plans and the
 separate RJI AI subscription in rji_plans, models in rji_models. Preview the owner approved: VIBELOOP-DOCUMENTATION/SCREENSHOTS/RJI-AI/.
 
@@ -7,7 +7,7 @@ Switches (features.*, all OFF until the owner turns them on; the registry test k
   rjiPhone rjiAds rjiVideo rjiScheduling rjiIntegrations rjiMemory rjiLearning rjiExternalModels rjiStudio rjiSupport (all depend on rji).
 Order of checks in gate() (spec section 20), the first "no" wins:
   1 signed in · 2 not suspended for RJI AI · 3 tier entitlement (rji_plans.tier_of: admin override > paid RJI AI plan > bundled in the
-  VibeLoop plan > Free) · 4 the person's own switch for the feature (and "pause all" for anything that acts) · 5 the admin switch of
+  LoopVib plan > Free) · 4 the person's own switch for the feature (and "pause all" for anything that acts) · 5 the admin switch of
   the engine and the master · 6 connection (the caller checks its own integration) · 7 usage limit of the day · 8 policy (AI stop,
   the person's AI switch) · 9 risk: high always needs a fresh confirm · 10 the caller validates its input.
 Nothing here trains on anything. Admin controls can only take away; they never turn a private switch on for a person.

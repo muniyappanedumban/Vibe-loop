@@ -24,7 +24,7 @@ def wire(monkeypatch):
     monkeypatch.setattr(safe_links, "outbound_problem", lambda *a, **k: None)
     return Recorder.log
 
-BASE = {"enabled": True, "host": "smtp.test", "port": "587", "username": "u", "password": "p", "fromEmail": "no-reply@vibeloop.test", "fromName": "VibeLoop"}
+BASE = {"enabled": True, "host": "smtp.test", "port": "587", "username": "u", "password": "p", "fromEmail": "no-reply@vibeloop.test", "fromName": "LoopVib"}
 
 
 @pytest.mark.parametrize("tls,port,expect", [
@@ -40,7 +40,7 @@ def test_missing_tls_field_defaults_to_starttls():
 def test_switch_on_means_starttls_before_login(wire):
     assert smtp.send_email_otp({**BASE, "tls": True}, to="a@example.com", name="A", code="123456")["ok"]
     assert wire[0] == ("Plain", "smtp.test", 587) and wire.index("starttls") < wire.index(("login", "u")) < len(wire) - 1
-    assert wire[-1] == ("send", "a@example.com", "123456 is your VibeLoop code")
+    assert wire[-1] == ("send", "a@example.com", "123456 is your LoopVib code")
 
 def test_switch_off_means_no_tls_and_465_means_implicit_tls(wire):
     assert smtp.send_email_otp({**BASE, "tls": False}, to="a@example.com", name="A", code="123456")["ok"]
@@ -64,7 +64,7 @@ def test_plug_saved_in_admin_drives_a_real_otp_email(client, admin, wire):
     with SessionLocal() as db:
         assert smtp.tls_mode(smtp.config(db)) == "starttls"
         auth_otp.deliver(db, "email", "amma@example.com", "Amma", "654321")
-    assert wire.index("starttls") < wire.index(("login", "u")) and wire[-1] == ("send", "amma@example.com", "654321 is your VibeLoop code")
+    assert wire.index("starttls") < wire.index(("login", "u")) and wire[-1] == ("send", "amma@example.com", "654321 is your LoopVib code")
     wire.clear()
     client.put("/admin/integrations", headers=admin, json={"smtp": {"enabled": False}})
     with SessionLocal() as db: assert smtp.config(db) is None                # switched off in Admin → the adapter is off

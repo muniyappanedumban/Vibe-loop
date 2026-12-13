@@ -62,7 +62,7 @@ def _cards(c: dict, items: list) -> str:
 def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str) -> HTMLResponse:
     c = S.cfg(req)
     nav = " ".join(f"<b>{n}</b>" if k == here else f'<a href="{E(c["base"])}/{k}">{n}</a>' for k, n in (("watch", "Watch"), ("trending", "Trending"), ("categories", "Categories"), ("communities", "Communities")))
-    return page(req, f"{title} on VibeLoop", about, f"<h1>{E(title)}</h1><p>{nav}</p><p class='muted'>{E(about)}</p><div class='grid'>{cards or f'<p class=muted>{E(empty)}</p>'}</div>", path, index=False)
+    return page(req, f"{title} on LoopVib", about, f"<h1>{E(title)}</h1><p>{nav}</p><p class='muted'>{E(about)}</p><div class='grid'>{cards or f'<p class=muted>{E(empty)}</p>'}</div>", path, index=False)
 
 
 @router.get("/watch", response_class=HTMLResponse)
@@ -102,7 +102,7 @@ def communities(req: Request, db: Session = Depends(get_db)):
     rows = db.execute(select(M.Town, M.User).join(M.User, M.User.id == M.Town.owner_id).where(M.Town.open.is_(True), M.Town.approval.is_(False), M.Town.suspended.is_(False),
         S.chose_search()).order_by(M.Town.name, M.Town.id).limit(60)).all()
     cards = "".join(f'<div class="card"><b>{E(t.name)}</b><p class="muted">{E((t.about or "")[:140])}</p></div>' for t, u in rows if S.indexable_user(u) and shown(u))
-    return _show(req, "communities", "/communities", "Communities", "Open Hoods that anyone can join in the VibeLoop app.", cards, "No open Hoods yet.")
+    return _show(req, "communities", "/communities", "Communities", "Open Hoods that anyone can join in the LoopVib app.", cards, "No open Hoods yet.")
 
 
 # ---------------- embeds
@@ -119,7 +119,7 @@ def embed_allowed(db: Session, p: M.Post | None, u: M.User | None) -> bool:
 def snippet(req: Request, db: Session, p: M.Post, u: M.User) -> str:
     """The code to copy, on the Drop's own page."""
     if not embed_on(db) or not embed_allowed(db, p, u): return ""
-    code = f'<iframe src="{S.cfg(req)["base"]}/embed/p/{p.id}" width="400" height="560" style="border:0" loading="lazy" title="VibeLoop Drop"></iframe>'
+    code = f'<iframe src="{S.cfg(req)["base"]}/embed/p/{p.id}" width="400" height="560" style="border:0" loading="lazy" title="LoopVib Drop"></iframe>'
     return f"<details class='card'><summary>Put this Drop on your website</summary><p><code>{E(code)}</code></p></details>"
 
 
@@ -131,9 +131,9 @@ def embed(pid: str, req: Request, db: Session = Depends(get_db)):
     else:
         poster = _poster(p) if p.media_kind == "video" else None
         media = "" if not p.media_url else (f'<video src="{E(p.media_url)}" controls playsinline preload="none"' + (f' poster="{E(poster)}"' if poster else "") + "></video>") if p.media_kind == "video" else f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop")[:100])}">'
-        inner = f'{media}<p>{E((p.text or "")[:300])}</p><p><a href="{E(c["base"])}/p/{E(p.id)}" target="_blank" rel="noopener">{E(u.name)} {E(u.handle)} on VibeLoop</a></p>'
+        inner = f'{media}<p>{E((p.text or "")[:300])}</p><p><a href="{E(c["base"])}/p/{E(p.id)}" target="_blank" rel="noopener">{E(u.name)} {E(u.handle)} on LoopVib</a></p>'
     # no script, form or cookie on this page, so being framed by another website can't be used against a visitor
-    return HTMLResponse('<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VibeLoop Drop</title>'
+    return HTMLResponse('<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>LoopVib Drop</title>'
                         "<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#0E1838;background:#fff}img,video{display:block;width:100%;max-height:420px;object-fit:contain;background:#0E1838}p{margin:12px 16px;overflow-wrap:anywhere}a{color:#1B2A7A}</style></head>"
                         f"<body>{inner}</body></html>", status_code=200 if ok else 404,
                         headers={"Cache-Control": "public, max-age=60", "X-Robots-Tag": "noindex", "Content-Security-Policy": "default-src 'none'; img-src 'self' https:; media-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *"})

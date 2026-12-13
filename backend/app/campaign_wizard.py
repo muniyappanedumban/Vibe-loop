@@ -129,10 +129,10 @@ def record(db: Session, c: A.Campaign, action: str, by: str, note: str = "", sta
 def versions(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import owned_campaign
     owned_campaign(db, u, cid); r = db.get(M.KV, ("adCampaignVersions", cid))
-    # staff names never go to the advertiser: a review step shows as "VibeLoop review"; the business's own team keep their handles.
+    # staff names never go to the advertiser: a review step shows as "LoopVib review"; the business's own team keep their handles.
     # Entries written before "role" existed: only the review actions were staff's.
     def staff(v): return v.get("role") == "staff" if "role" in v else v.get("action") in REVIEW
-    return [{**v, "by": "VibeLoop review" if staff(v) else v.get("by")} for v in reversed((r.value if r else None) or [])]
+    return [{**v, "by": "LoopVib review" if staff(v) else v.get("by")} for v in reversed((r.value if r else None) or [])]
 
 # ---------------- appeals (wired into routes_trust) ----------------
 def appeal_target_ok(db: Session, u: M.User, kind: str, target: str) -> bool:

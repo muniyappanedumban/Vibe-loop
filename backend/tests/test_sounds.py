@@ -45,7 +45,7 @@ def test_rejects_non_audio_and_others_files(client, riya):
 
 def test_admin_library_and_hide(client, admin, riya):
     url = _audio("sndlib", owner="usr_admin", sec=60)
-    s = client.post("/admin/sounds", headers=admin, json={"mediaUrl": url, "title": "Monsoon", "artist": "VibeLoop Library"}).json()
+    s = client.post("/admin/sounds", headers=admin, json={"mediaUrl": url, "title": "Monsoon", "artist": "LoopVib Library"}).json()
     assert s["source"] == "library"
     assert client.patch(f"/admin/sounds/{s['id']}", headers=admin, json={"status": "hidden"}).json()["status"] == "hidden"
     assert not any(x["id"] == s["id"] for x in client.get("/sounds", headers=riya).json()["items"])

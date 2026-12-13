@@ -1,7 +1,7 @@
-/* Our apps (owner request 28 Nov 2026): the "Our apps" section on Glow Home and VibeLoop's own update info.
+/* Our apps (owner request 28 Nov 2026): the "Our apps" section on Glow Home and LoopVib's own update info.
    Every edit is a proposed change; a different staff member approves it (the owner's own changes too, unless the owner turned that rule off) before users see anything.
    Per app: on/off, name, tagline, icon, order, Android / iOS / web links (each switchable), where it shows
-   (everywhere or chosen states/cities). The VibeLoop row holds latest + minimum version per platform for the update note. */
+   (everywhere or chosen states/cities). The LoopVib row holds latest + minimum version per platform for the update note. */
 import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -48,7 +48,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
       await api(`/admin/app-family/apps/${aid}`, { method: 'PUT', body: { ...body, reason } }); setMsg('Sent for approval'); onDone();
     } catch (e) { setMsg((e as Error).message); }
   };
-  return <Card title={a.selfApp ? 'VibeLoop — update info' : id ? `Edit ${a.name}` : 'Add an app'}>
+  return <Card title={a.selfApp ? 'LoopVib — update info' : id ? `Edit ${a.name}` : 'Add an app'}>
     <div className="grid oaf" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
       {!id ? <label>App id<input value={aid} onChange={e => setAid(e.target.value.toLowerCase())} placeholder="e.g. nxaride" /></label> : null}
       <label>Name<input value={a.name} onChange={e => setA({ ...a, name: e.target.value })} /></label>

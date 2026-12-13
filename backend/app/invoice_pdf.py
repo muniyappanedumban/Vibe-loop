@@ -42,7 +42,7 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
                                                                 ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
     buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{d['document']} {no}")
     doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}"), Spacer(1, 8), t, Spacer(1, 10),
-               P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to VibeLoop's server.")]
+               P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to LoopVib's server.")]
               + ([P("This is not an invoice: ad invoices are issued each month for what the ads actually spent.")] if dep else []))
     return buf.getvalue()
 

@@ -35,7 +35,7 @@ log = logging.getLogger("vibeloop.rji")
 router = APIRouter(tags=["rji-auto"])
 NS = "rji"; IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
 MAX_INBOX, MAX_TASKS, RETRIES = 100, 200, 3
-PROVIDERS = {"vibeloop_dm": "VibeLoop messages", "vibeloop_comments": "VibeLoop comments", "email": "Email", "sms": "SMS"}
+PROVIDERS = {"vibeloop_dm": "LoopVib messages", "vibeloop_comments": "LoopVib comments", "email": "Email", "sms": "SMS"}
 PLAIN = {"en": "Thanks for your message. {name} will get back to you soon.", "hi": "आपके संदेश के लिए धन्यवाद। {name} जल्द ही आपसे संपर्क करेंगे।", "hi-Latn": "Aapke message ke liye dhanyavaad. {name} jaldi aapse baat karenge.",
          "ta": "உங்கள் செய்திக்கு நன்றி. {name} விரைவில் உங்களைத் தொடர்புகொள்வார்.", "te": "మీ సందేశానికి ధన్యవాదాలు. {name} త్వరలో మీతో మాట్లాడతారు.", "kn": "ನಿಮ್ಮ ಸಂದೇಶಕ್ಕೆ ಧನ್ಯವಾದಗಳು. {name} ಶೀಘ್ರದಲ್ಲೇ ಉತ್ತರಿಸುತ್ತಾರೆ.",
          "ml": "നിങ്ങളുടെ സന്ദേശത്തിന് നന്ദി. {name} ഉടൻ മറുപടി നൽകും.", "mr": "तुमच्या संदेशासाठी धन्यवाद. {name} लवकरच उत्तर देतील.", "bn": "আপনার বার্তার জন্য ধন্যবাদ। {name} শিগগিরই উত্তর দেবেন।",
@@ -487,12 +487,12 @@ class AdminIntIn(BaseModel): available: bool | None = None; note: str | None = F
 @router.get("/admin/rji/integrations")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     return {"items": [{"id": p, "name": PROVIDERS[p], **v} for p, v in admin_integrations(db).items()],
-            "note": "Outside providers stay unavailable until the owner approves one and it is wired in code with its keys on the server. This page cannot set keys or mark one configured; VibeLoop's own rows cannot be turned off."}
+            "note": "Outside providers stay unavailable until the owner approves one and it is wired in code with its keys on the server. This page cannot set keys or mark one configured; LoopVib's own rows cannot be turned off."}
 
 @router.put("/admin/rji/integrations/{pid}")
 def admin_put(pid: str, b: AdminIntIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
     if pid not in PROVIDERS: raise HTTPException(404, "Unknown integration")
-    if pid.startswith("vibeloop") and b.available is False: raise HTTPException(409, "VibeLoop's own messages and comments stay available; turn the rjiMessaging or rjiSocial switch off instead")
+    if pid.startswith("vibeloop") and b.available is False: raise HTTPException(409, "LoopVib's own messages and comments stay available; turn the rjiMessaging or rjiSocial switch off instead")
     row = kv_lock(db, NS, "integrations", {}); v = dict(row.value or {}); cur = {**ADMIN_DEFAULT[pid], **(v.get(pid) or {})}
     if b.available is not None: cur["available"] = b.available
     if b.note is not None: cur["note"] = b.note

@@ -1508,7 +1508,7 @@
   },
   "creatorFees": {
     "name": "Creator fees",
-    "purpose": "What VibeLoop keeps of each sale",
+    "purpose": "What LoopVib keeps of each sale",
     "category": "future",
     "place": "Money",
     "status": "development"
@@ -2209,7 +2209,7 @@
   },
   "lifeReel": {
     "name": "Yearbook",
-    "purpose": "Your VibeLoop story so far",
+    "purpose": "Your LoopVib story so far",
     "category": "social",
     "place": "Profile"
   },
@@ -2734,7 +2734,7 @@
   },
   "platformFees": {
     "name": "Platform fee",
-    "purpose": "VibeLoop's share of an order",
+    "purpose": "LoopVib's share of an order",
     "category": "future",
     "place": "Money",
     "status": "development"
@@ -2804,8 +2804,8 @@
     "status": "development"
   },
   "promos": {
-    "name": "VibeLoop news cards",
-    "purpose": "Cards about VibeLoop itself",
+    "name": "LoopVib news cards",
+    "purpose": "Cards about LoopVib itself",
     "category": "core",
     "place": "Public pages"
   },
@@ -2835,7 +2835,7 @@
   },
   "publicSite.webApp": {
     "name": "Web app",
-    "purpose": "VibeLoop in the browser",
+    "purpose": "LoopVib in the browser",
     "category": "core",
     "place": "Public pages"
   },

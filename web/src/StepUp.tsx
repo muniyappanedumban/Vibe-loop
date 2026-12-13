@@ -35,7 +35,7 @@ export function StepUpSheet() {
         <h2 id="stepup-h">Confirm it’s you</h2>
         <p>{p.message ?? 'This action needs a fresh confirmation.'}</p>
         {p.methods.length > 1 ? <div className="tabs">{p.methods.map(m => <button type="button" key={m} aria-pressed={m === method} onClick={() => { setMethod(m); setValue(''); setSent(false); setErr(''); }}>{LABEL[m] ?? m}</button>)}</div> : null}
-        {!method ? <p>There is no way to confirm on this account yet. Set a password or an authenticator in the VibeLoop app, under Login and security.</p>
+        {!method ? <p>There is no way to confirm on this account yet. Set a password or an authenticator in the LoopVib app, under Login and security.</p>
           : code && !sent ? <button type="button" className="btn" disabled={busy} onClick={() => void send()}>Send code</button>
           : <input autoFocus type={method === 'password' ? 'password' : 'text'} inputMode={method === 'password' ? undefined : 'numeric'} autoComplete={method === 'password' ? 'current-password' : 'one-time-code'} aria-label={LABEL[method] ?? method} value={value} onChange={e => setValue(e.target.value)} />}
         {err ? <p role="alert">{err}</p> : null}

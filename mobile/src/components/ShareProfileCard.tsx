@@ -9,7 +9,7 @@ import { profileLink } from '../lib/links';
 import { Card, Btn } from './UI';
 import { C, S, T } from '../theme/tokens';
 
-export const shareMessage = (name: string, link: string) => `${name} on VibeLoop: ${link}`;
+export const shareMessage = (name: string, link: string) => `${name} on LoopVib: ${link}`;
 
 /** onForward: sends your own @ID into a Hush chat (ShareToChat, type 'profile'); the button shows only where the caller can open that screen. */
 export function ShareProfileCard({ name, handle, onDone, onForward }: { name: string; handle: string; onDone?: (msg: string) => void; onForward?: () => void }) {

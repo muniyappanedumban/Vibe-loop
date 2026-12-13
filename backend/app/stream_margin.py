@@ -57,7 +57,7 @@ def margin(month: str | None = Query(default=None, pattern=r"^20\d\d-(0[1-9]|1[0
             "shared": {"bills": shared_total, "gatewayFees": fees},
             "totals": {"income": income, "directCost": dcost, "contribution": income - dcost, "afterShared": income - dcost - shared_total - fees},
             "billsEntered": bool(bills),
-            "note": "Income is from the books (journal), test entries left out. Costs are the bills typed for this month under What VibeLoop costs. "
+            "note": "Income is from the books (journal), test entries left out. Costs are the bills typed for this month under What LoopVib costs. "
                     "Shared bills and gateway fees are not split between streams. With no bills typed, a margin equals the income and says nothing yet."}
 
 class AllocIn(BaseModel):

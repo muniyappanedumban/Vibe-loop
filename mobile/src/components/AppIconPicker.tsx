@@ -1,4 +1,4 @@
-// Alternate app icons (EM-04-040): Classic, Night, Sunrise, six festivals (F/77) and Monsoon (the Monsoon design's teal, 7 Dec) — all the original VibeLoop mark. Needs a native build with
+// Alternate app icons (EM-04-040): Classic, Night, Sunrise, six festivals (F/77) and Monsoon (the Monsoon design's teal, 7 Dec) — all the original LoopVib mark. Needs a native build with
 // expo-alternate-app-icons (app.json plugin); in Expo Go, on web or on older builds the row explains instead of failing.
 // Server switch: features.appIcons (off by default).
 import { t as $t } from '../lib/config';

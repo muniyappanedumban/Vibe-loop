@@ -8,12 +8,12 @@ def test_the_pages_show_it_and_go_back(client, admin, riya):
     home = lambda: client.get("/_site/").text; before = home()  # noqa: E731
     assert put(client, riya).status_code == 403 and client.get("/admin/site-look", headers=riya).status_code == 403 and put(client, admin, "nosuch").status_code == 404
     new = {"banner": {"text": "Diwali <b>offers</b>", "link": "/help", "until": None}, "header": [{"text": "Jobs", "link": "https://jobs.example.com/all"}],
-           "footer": [{"text": "Press", "link": "/about"}], "note": "Made with care", "title": "VibeLoop for India", "description": "Share & talk"}
+           "footer": [{"text": "Press", "link": "/about"}], "note": "Made with care", "title": "LoopVib for India", "description": "Share & talk"}
     r = put(client, admin, **new); assert r.status_code == 200, r.text
     h = home(); assert "Diwali &lt;b&gt;offers" in h and "<b>offers" not in h and 'href="https://jobs.example.com/all">Jobs' in h and '/_site/about">Press' in h
-    assert "<title>VibeLoop for India</title>" in h and 'content="Share &amp; talk"' in h and "Dharmapuri" in h
+    assert "<title>LoopVib for India</title>" in h and 'content="Share &amp; talk"' in h and "Dharmapuri" in h
     # the Privacy link shows only once staff publish that page (public_site.legal_live; tests/test_c1_fixes.py), so it isn't asked here
-    assert "<title>VibeLoop for India</title>" not in client.get("/_site/help").text      # the title is the home page's only
+    assert "<title>LoopVib for India</title>" not in client.get("/_site/help").text      # the title is the home page's only
     assert put(client, admin, note="late").status_code == 409      # it was changed since
     assert put(client, admin, was=r.json()).status_code == 200 and home() == before
 

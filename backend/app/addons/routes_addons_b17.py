@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 17 (Hush) — each switchable in User App Settings (addons.hush.*). Server enforces every rule.
+"""LoopVib add-ons, batch 17 (Hush) — each switchable in User App Settings (addons.hush.*). Server enforces every rule.
 
   Silent Check      ask a friend "are you ok?"; they answer ok / not now / need help. "Need help" alerts the helpers *they* picked.
   Shared Notes Pad  one plain-text pad per chat; saves carry the version they were based on (If-Match) so nobody overwrites a newer edit.

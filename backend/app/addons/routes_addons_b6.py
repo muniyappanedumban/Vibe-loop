@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 6 (Hush) — all live inside a chat; members only; each switchable in User App Settings (addons.hush.*).
+"""LoopVib add-ons, batch 6 (Hush) — all live inside a chat; members only; each switchable in User App Settings (addons.hush.*).
 
   Check-in Circle  group chats get a daily "how are you?" — members answer with a mood 1–5 + note; 7-day strip per member.
   Plan Board       shared events (title, time, place); members RSVP yes / maybe / no; upcoming list.

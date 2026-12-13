@@ -35,7 +35,7 @@ export function WorkFee({ sections, title, onPaid }: { sections: string[]; title
   };
   return <Card style={{ marginTop: S.md }}>
     <Text style={T.h3}>{title}</Text>
-    <Text style={[T.small, { marginTop: 4 }]}>{$t('app.components.WorkFee.why', 'VibeLoop asks a fee for this. Paying doesn’t mean it is approved. People you invite or who apply never pay.')}</Text>
+    <Text style={[T.small, { marginTop: 4 }]}>{$t('app.components.WorkFee.why', 'LoopVib asks a fee for this. Paying doesn’t mean it is approved. People you invite or who apply never pay.')}</Text>
     {items === null ? null : !items.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t('app.components.WorkFee.no_prices', 'No price is set for this yet, so it can’t be paid. Try again later.')}</Text>
       : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{items.map(i => <Chip key={i.code} label={`${i.name} · ${rupees(i.price)}`} active={pick === i.code} onPress={() => setPick(i.code)} />)}</View>}
     {items?.length ? <Btn title={$t('app.components.WorkFee.pay', 'Pay and send')} disabled={busy || !pick} onPress={pay} style={{ marginTop: S.sm }} /> : null}

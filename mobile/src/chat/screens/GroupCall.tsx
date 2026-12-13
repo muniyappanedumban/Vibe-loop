@@ -81,7 +81,7 @@ function GroupRoom({ navigation, route }: any) {
   const left = useRef(0);   // left while the camera was still opening: it must not stay on
   const getMedia = async (since: number) => {
     if (local.current) return local.current;
-    if (!RTC?.RTCPeerConnection) throw new Error("This version of VibeLoop can't make calls. Please update it.");
+    if (!RTC?.RTCPeerConnection) throw new Error("This version of LoopVib can't make calls. Please update it.");
     if (since !== left.current) throw new Error('The call has ended');
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
     if (since !== left.current || gone.current || phaseRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); throw new Error('Call ended'); }

@@ -68,7 +68,7 @@ def plan_tiers(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     """R169 §7: Business Starter, Growth, Pro, Enterprise and the Advertiser Plan, each with the plan staff put there or none. features.businessPlans (OFF)."""
     from . import business_plans as BP
     if not BP.on(db, u): raise HTTPException(404, "Not available")
-    return {"tiers": BP.tiers(db, u), "note": "Prices, trials, renewals and what each includes are set by VibeLoop staff. Nothing starts or is charged by itself."}
+    return {"tiers": BP.tiers(db, u), "note": "Prices, trials, renewals and what each includes are set by LoopVib staff. Nothing starts or is charged by itself."}
 
 
 # ---------- Business Communities (R169 §4): a business shows one Town it runs on its Glow page. No new kind of group: the Town keeps all its own rules ----------

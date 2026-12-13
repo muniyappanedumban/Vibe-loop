@@ -17,7 +17,7 @@ export function PostQr({ navigation, route }: any) {
   const { show, toast } = useToast(); const url = id ? postLink(id) : '';
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t('app.screens.PostQr.title', 'Share this post')} sub={$t('app.screens.PostQr.sub', 'Scan the code in VibeLoop to open it')} />
+      <Header title={$t('app.screens.PostQr.title', 'Share this post')} sub={$t('app.screens.PostQr.sub', 'Scan the code in LoopVib to open it')} />
       {url ? <View style={s.qr} accessible accessibilityLabel={$t('app.screens.PostQr.qr', 'QR code of the post link')}><QRCode value={url} size={200} color="#0E1838" backgroundColor="#FFFFFF" /></View> : null}
       <Text selectable style={[T.small, s.link]} numberOfLines={2}>{url}</Text>
       <Btn title={$t('app.screens.PostQr.copy', 'Copy link')} icon="link" onPress={() => Clipboard.setStringAsync(url).then(() => show($t('app.screens.PostQr.copied', 'Link copied')))} />

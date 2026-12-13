@@ -77,7 +77,7 @@ const WHO: [Who, string][] = [['everyone', 'Everyone'], ['friends', 'Squad only'
 /** A failed load (network/server) with a retry — not CNotReady, which means "this feature hasn't shipped". */
 const LoadFail = ({ what, err, onRetry }: { what: string; err: string; onRetry: () => void }) => <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.couldn_t_load", "Couldn't load")} {what}. {err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></CCard>;
 const Loading = ({ err, title, onRetry }: { err: string | null; title: string; onRetry: () => void }) => <CScreen><CHeader title={title} />{err ? <LoadFail what="your settings" err={err} onRetry={onRetry} /> : <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text>}</CScreen>;
-function Off({ title }: { title: string }) { return <CScreen><CHeader title={title} /><CNotReady what="Hush Control Room is switched off" why="VibeLoop turned this area off for now. Your existing settings still apply." /></CScreen>; }
+function Off({ title }: { title: string }) { return <CScreen><CHeader title={title} /><CNotReady what="Hush Control Room is switched off" why="LoopVib turned this area off for now. Your existing settings still apply." /></CScreen>; }
 const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
 
 // ---------------- hub ----------------
@@ -245,7 +245,7 @@ export function HushNotifications() {
         <PausePings />
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
         <TonePreview />
-        {N('senders', 'user', 'Show who wrote', 'Off: banners say only “VibeLoop · New message”')}
+        {N('senders', 'user', 'Show who wrote', 'Off: banners say only “LoopVib · New message”')}
       </CCard>
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushNotifications" id="push" index={1} title={$t("app.chat.screens.HushSettings.push_on_this_account_glow_hush", "Push on this account · Glow + Hush")}>
@@ -307,7 +307,7 @@ export function HushChats({ navigation }: any) {
       {fFade ? <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.default_fade_timer_for_new_chats", "Default fade timer for new chats")}</Text>
         <Chips opts={[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']]} value={s.defaultFadeSec} onPick={v => patch({ defaultFadeSec: v })} />
-      </CCard> : <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.disappearing_messages_are_turned_off_by_", "Disappearing messages are turned off by VibeLoop.")}</Text></CCard>}
+      </CCard> : <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.disappearing_messages_are_turned_off_by_", "Disappearing messages are turned off by LoopVib.")}</Text></CCard>}
       <CCard style={{ marginTop: 12 }}>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.bubble_drip_default_theme", "Bubble drip (default theme)")}</Text>
         <Chips opts={Object.keys(BUBBLE_THEMES).map(k => [k, k[0].toUpperCase() + k.slice(1)] as [string, string])} value={s.bubbleTheme} onPick={v => patch({ bubbleTheme: v })} />
@@ -358,7 +358,7 @@ export function HushArchive({ navigation }: any) {
 // ---------------- calls ----------------
 export function HushCalls({ navigation }: any) {
   const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls'); const relayOn = useConfig(x => (x.cfg.features as any).callRelay === true);
-  if (!fCalls) return <CScreen><CHeader title={$t("app.chat.screens.HushSettings.calls", "Calls")} /><CNotReady what="Calls are switched off" why="VibeLoop hasn't turned on voice & face calls yet." /></CScreen>;
+  if (!fCalls) return <CScreen><CHeader title={$t("app.chat.screens.HushSettings.calls", "Calls")} /><CNotReady what="Calls are switched off" why="LoopVib hasn't turned on voice & face calls yet." /></CScreen>;
   if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.calls", "Calls")} onRetry={reload} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -372,7 +372,7 @@ export function HushCalls({ navigation }: any) {
       <CollapsibleSection hush screen="HushCalls" id="data-history" index={1} title={$t("app.chat.screens.HushSettings.data_history", "Data & history")}>
       <CCard>
         <CRow icon="spark" title={$t("app.chat.screens.HushSettings.data_saver", "Data saver")} sub={$t("app.chat.screens.HushSettings.lower_call_quality_to_use_less_data", "Lower call quality to use less data")} right={<CToggle value={st.settings.callDataSaver} onChange={v => patch({ callDataSaver: v })} label={$t("app.chat.screens.HushSettings.call_data_saver", "Call data saver")} />} />
-        {relayOn ? <CRow icon="shield" title={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} sub={$t("app.chat.screens.HushSettings.hide_address_sub", "Calls go through VibeLoop’s relay, so the other person can’t see your address. Quality may be lower.")} right={<CToggle value={st.settings.hideCallAddress === true} onChange={v => patch({ hideCallAddress: v })} label={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} />} /> : null}
+        {relayOn ? <CRow icon="shield" title={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} sub={$t("app.chat.screens.HushSettings.hide_address_sub", "Calls go through LoopVib’s relay, so the other person can’t see your address. Quality may be lower.")} right={<CToggle value={st.settings.hideCallAddress === true} onChange={v => patch({ hideCallAddress: v })} label={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} />} /> : null}
         <CRow icon="clock" title={$t("app.chat.screens.HushSettings.ring_log", "Ring Log")} sub={$t("app.chat.screens.HushSettings.call_history", "Call history")} onPress={() => navigation.navigate('CallLog')} />
       </CCard>
       </CollapsibleSection>
@@ -420,7 +420,7 @@ export function HushStorage({ navigation }: any) {
     <CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.storage_data", "Storage & data")} />
       <CCard>
-        <CRow icon="clip" title={$t("app.chat.screens.HushSettings.your_uploads", "Your uploads")} sub={`${st.storage.uploads} files · ${mb(st.storage.bytes)} on VibeLoop`} />
+        <CRow icon="clip" title={$t("app.chat.screens.HushSettings.your_uploads", "Your uploads")} sub={`${st.storage.uploads} files · ${mb(st.storage.bytes)} on LoopVib`} />
         {fOutbox ? <CRow icon="clock" title={$t("app.chat.screens.HushSettings.outbox", "Outbox")} sub={$t("app.chat.screens.HushSettings.messages_files_waiting_to_send", "Messages & files waiting to send")} onPress={() => navigation.navigate('Outbox')} /> : null}
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chat_settings", "Chat settings")} sub={$t("app.chat.screens.HushSettings.auto_download_storage_export", "Auto-download, storage, export")} onPress={() => navigation.navigate('HushChats')} />
       </CCard>
@@ -472,7 +472,7 @@ export function E2eeFacts() {
     ['No forward secrecy yet', "Messages use your long-term keys. If a device key leaked, older messages could be read. Rotating session keys are planned."],
     ['Groups are not end-to-end yet', 'Group chats, photos, videos, voice notes and calls are protected in transit (HTTPS) and stored on our server.'],
     ['Independent review pending', "The encryption hasn't been audited by an outside security firm yet. We'll publish the result when it is."],
-    ['VibeLoop can see who you message', 'Who you message and when (not what) is known to VibeLoop so messages can be delivered.'],
+    ['LoopVib can see who you message', 'Who you message and when (not what) is known to LoopVib so messages can be delivered.'],
   ];
   return (
     <CCard style={{ marginTop: 12 }}>
@@ -487,9 +487,9 @@ export function HushAbout({ navigation, route }: any) {
   const glow = route?.params?.module === 'glow';
   return (
     <CScreen>
-      <CHeader title={glow ? 'About VibeLoop' : 'About Hush'} />
+      <CHeader title={glow ? 'About LoopVib' : 'About Hush'} />
       <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
-        <Text style={ct.h3}>{glow ? 'VibeLoop · Glow & Hush' : 'Hush · the quiet side of VibeLoop'}</Text>
+        <Text style={ct.h3}>{glow ? 'LoopVib · Glow & Hush' : 'Hush · the quiet side of LoopVib'}</Text>
         <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID, no phone number.' : 'Private chats, your Squad, Moods and Hoods. No phone number, ever.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
       </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}

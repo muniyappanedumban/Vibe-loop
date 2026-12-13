@@ -100,7 +100,7 @@ def too_young(db: Session, u: M.User, least: int | None = None) -> str | None:
     p = u.profile if isinstance(u.profile, dict) else {}; born = p.get("birthDate"); age = age_of(born) if isinstance(born, str) else None
     if age is None: return NO_DATE
     least = least or least_age(db)
-    return f"You need to be at least {least} to use VibeLoop. This sign-up can't be finished." if age < least else None
+    return f"You need to be at least {least} to use LoopVib. This sign-up can't be finished." if age < least else None
 
 def of_age(db: Session, u: M.User) -> None:
     """Before an UNFINISHED sign-up goes on, and before it gets a sign-in; only after a right code or password, Google's word or the checks of a recovery by staff (nobody else learns anything). Refused: all of this request is taken back, the code's use too, and

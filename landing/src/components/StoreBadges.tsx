@@ -16,7 +16,7 @@ export function StoreBadges({ night }: { night?: boolean }) {
   return (
     <div className={`stores ${night ? 'stores--night' : ''}`}>
       <div className="stores__row">{badge(s.play, 'Get it on', 'Google Play')}{badge(s.appStore, 'Download on the', 'App Store')}</div>
-      <p className="stores__note"><Icon name="info" size={15} /> {s.any ? 'VibeLoop is free to download. One account opens Glow and Hush.' : 'The store pages are not open yet. Create your account on the web and you will be ready the day the apps arrive.'}</p>
+      <p className="stores__note"><Icon name="info" size={15} /> {s.any ? 'LoopVib is free to download. One account opens Glow and Hush.' : 'The store pages are not open yet. Create your account on the web and you will be ready the day the apps arrive.'}</p>
     </div>
   );
 }

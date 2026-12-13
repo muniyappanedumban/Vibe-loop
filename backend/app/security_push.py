@@ -11,7 +11,7 @@ NOT_YOU = "If this wasn't you, open Login & security now."
 EVENTS = {  # SecurityEvent.kind -> (title, body)
     "2fa_off": ("Two-factor sign-in was turned off", NOT_YOU), "2fa_on": ("Two-factor sign-in was turned on", NOT_YOU),
     "two_step_pin_off": ("Your two-step PIN was turned off", NOT_YOU), "two_step_pin_on": ("A two-step PIN was turned on", NOT_YOU),      # like 2FA: how the account is protected changed
-    "2fa_reset_by_staff": ("Two-factor sign-in was reset by VibeLoop support", "If you didn't ask for this, contact support now."),
+    "2fa_reset_by_staff": ("Two-factor sign-in was reset by LoopVib support", "If you didn't ask for this, contact support now."),
     "passkey_added": ("A passkey was added to your account", NOT_YOU), "passkey_removed": ("A passkey was removed from your account", NOT_YOU),
     "recovery_codes_new": ("New recovery codes were made", "Your old codes no longer work. " + NOT_YOU), "recovery_code_used": ("A recovery code was used to sign in", NOT_YOU),
     "email_change_started": ("Someone asked to change your sign-in email", NOT_YOU), "email_changed": ("Your sign-in email was changed", NOT_YOU),
@@ -23,7 +23,7 @@ EVENTS = {  # SecurityEvent.kind -> (title, body)
     "suspicious_sign_in": ("Someone signed in after several wrong passwords", NOT_YOU),
     "device_trusted": ("A device is now trusted", "If this wasn't you, sign out your other devices in Settings → Security."),   # R114 trusted devices: a stolen sign-in marking itself trusted is told
     "device_untrusted": ("A device is no longer trusted", "If this wasn't you, sign out your other devices in Settings → Security."),
-    "sessions_revoked_by_staff": ("VibeLoop signed you out everywhere", "Sign in again. If you need help, contact support."),
+    "sessions_revoked_by_staff": ("LoopVib signed you out everywhere", "Sign in again. If you need help, contact support."),
     # trusted devices (CAT10K M027): a trusted device survives "sign out untrusted devices", so a change is told like 2-step on/off
 }
 

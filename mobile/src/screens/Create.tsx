@@ -91,7 +91,7 @@ export function Copilot({ navigation }: any) {
         {out ? <Mo motionKey="glow.r72_create_make_brief_typewriter"><View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View></Mo> : null}
         <Mo motionKey="glow.r72_create_make_idea_cards_deal" trigger={out}>{out ? (
           <View style={{ gap: S.md, marginTop: S.xs }}>
-            {claims.length ? <NotReady always feature="Claim check" why={`Found ${claims.join(', ')}. VibeLoop never invents prices or offers — confirm these are yours before publishing.`} /> : null}
+            {claims.length ? <NotReady always feature="Claim check" why={`Found ${claims.join(', ')}. LoopVib never invents prices or offers — confirm these are yours before publishing.`} /> : null}
             <Card><Text style={T.tiny}>3 OPENING HOOKS</Text>{out.hooks.map((h, i) => <Row key={h} icon="play" title={h} sub={`Opening option ${i + 1}`} tint={C.violet} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.captions", "CAPTIONS")}</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.formats", "FORMATS")}</Text>{out.formats.map(f => <Row key={f} icon="layers" title={f} tint={C.tangerine} />)}</Card>
@@ -198,7 +198,7 @@ export function Editor({ navigation }: any) {
         <Row icon="eye" title={$t("app.screens.Create.safe_zone_overlay", "Safe-zone overlay")} sub={$t("app.screens.Create.keep_text_logos_clear_of_ui_chrome", "Keep text & logos clear of UI chrome")} right={<Toggle value={safe} onChange={setSafe} label={$t("app.screens.Create.safe_zone_2", "Safe zone")} />} />
         <Row icon="undo" title={$t("app.screens.Create.history", "History")} sub={`${st.history.length} undo · ${st.future.length} redo steps`} />
       </Card>
-      <NotReady feature="Render & export" why="Videos are made on VibeLoop's server, and this phone isn't connected to it." fallback="send the project to an external editor from Library." />
+      <NotReady feature="Render & export" why="Videos are made on LoopVib's server, and this phone isn't connected to it." fallback="send the project to an external editor from Library." />
     </Screen>
   );
 }

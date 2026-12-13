@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "VibeLoop",
+    "name": "LoopVib",
     "slug": "vibeloop",
     "version": "1.1.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
         "UIViewControllerBasedStatusBarAppearance": false,
-        "NSFaceIDUsageDescription": "VibeLoop uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you."
+        "NSFaceIDUsageDescription": "LoopVib uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you."
       }
     },
     "android": {
@@ -33,10 +33,10 @@
     "plugins": [
       "expo-secure-store",
       "./plugins/withCallBlur",
-      ["expo-media-library", { "photosPermission": "VibeLoop does not read your photos with this permission.", "savePhotosPermission": "VibeLoop saves photos and videos you choose to download (or your own posts, if you turn that on) to your gallery.", "isAccessMediaLocationEnabled": false }],
-      ["expo-contacts", { "contactsPermission": "VibeLoop reads phone numbers from your contacts only when you tap Pick from contacts, to find friends who chose to be findable. Numbers are not stored." }],
+      ["expo-media-library", { "photosPermission": "LoopVib does not read your photos with this permission.", "savePhotosPermission": "LoopVib saves photos and videos you choose to download (or your own posts, if you turn that on) to your gallery.", "isAccessMediaLocationEnabled": false }],
+      ["expo-contacts", { "contactsPermission": "LoopVib reads phone numbers from your contacts only when you tap Pick from contacts, to find friends who chose to be findable. Numbers are not stored." }],
       "expo-share-intent",
-      ["expo-speech-recognition", { "microphonePermission": "VibeLoop uses the microphone for voice notes and calls.", "speechRecognitionPermission": "VibeLoop turns a voice note into text on your phone only when you tap Transcribe." }],
+      ["expo-speech-recognition", { "microphonePermission": "LoopVib uses the microphone for voice notes and calls.", "speechRecognitionPermission": "LoopVib turns a voice note into text on your phone only when you tap Transcribe." }],
       [
         "expo-build-properties",
         {
@@ -49,35 +49,35 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "VibeLoop uses only the photos and videos you pick, to post, send or upload them.",
-          "cameraPermission": "VibeLoop uses the camera when you take a photo or video, scan a code, make a video call or go live."
+          "photosPermission": "LoopVib uses only the photos and videos you pick, to post, send or upload them.",
+          "cameraPermission": "LoopVib uses the camera when you take a photo or video, scan a code, make a video call or go live."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "VibeLoop uses your location only in features you choose, such as tagging or sending a place, finding things nearby or sharing where you are with friends."
+          "locationWhenInUsePermission": "LoopVib uses your location only in features you choose, such as tagging or sending a place, finding things nearby or sharing where you are with friends."
         }
       ],
       "expo-video",
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "VibeLoop uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you."
+          "faceIDPermission": "LoopVib uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you."
         }
       ],
       [
         "expo-audio",
         {
           "enableBackgroundPlayback": false,
-          "microphonePermission": "VibeLoop uses the microphone for videos, voice notes, voice help, calls and live videos."
+          "microphonePermission": "LoopVib uses the microphone for videos, voice notes, voice help, calls and live videos."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "VibeLoop uses the camera when you take a photo or video, scan a code, make a video call or go live.",
-          "microphonePermission": "VibeLoop uses the microphone for videos, voice notes, voice help, calls and live videos.",
+          "cameraPermission": "LoopVib uses the camera when you take a photo or video, scan a code, make a video call or go live.",
+          "microphonePermission": "LoopVib uses the microphone for videos, voice notes, voice help, calls and live videos.",
           "recordAudioAndroid": true
         }
       ],
@@ -91,8 +91,8 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "VibeLoop uses the camera when you take a photo or video, scan a code, make a video call or go live.",
-          "microphonePermission": "VibeLoop uses the microphone for videos, voice notes, voice help, calls and live videos."
+          "cameraPermission": "LoopVib uses the camera when you take a photo or video, scan a code, make a video call or go live.",
+          "microphonePermission": "LoopVib uses the microphone for videos, voice notes, voice help, calls and live videos."
         }
       ],
       [

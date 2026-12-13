@@ -63,7 +63,7 @@ function Numbers({ navigation }: any) {
               <Btn small title={$t("app.screens.FindByNumber.follow", "Follow")} disabled={busy} onPress={() => follow(p)} />
             </View>
           </View>)
-          : <Text style={T.small}>{$t("app.screens.FindByNumber.nobody", "Nobody found. They may not be on VibeLoop, or haven't turned this on.")}</Text>}</Card> : null}
+          : <Text style={T.small}>{$t("app.screens.FindByNumber.nobody", "Nobody found. They may not be on LoopVib, or haven't turned this on.")}</Text>}</Card> : null}
       </>}
     </Screen>{toast}</View>
   );

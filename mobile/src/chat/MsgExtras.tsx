@@ -45,7 +45,7 @@ function RjiReplyIdea({ heard }: { heard: string }) {
 }
 
 /** Curated 084: "Make action list" under a voice note's transcript, by RJI AI (features.rji + rjiAssist + rjiVoiceActions, all OFF by default).
- *  One tap sends the transcript text to VibeLoop's own model; with no model the server picks lines by keywords and says so. Nothing is saved. */
+ *  One tap sends the transcript text to LoopVib's own model; with no model the server picks lines by keywords and says so. Nothing is saved. */
 function VoiceActions({ text, me }: { text: string; me: boolean }) {
   const on = useConfig(s => { const f = s.cfg.features as any; return f?.rji === true && f?.rjiAssist === true && f?.rjiVoiceActions === true; });
   const [r, setR] = useState<{ items: string[]; foundBy?: string; note?: string | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
@@ -56,7 +56,7 @@ function VoiceActions({ text, me }: { text: string; me: boolean }) {
     <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.listing', 'Making the list…') : $t('app.chat.MsgExtras.make_actions', 'Make action list')}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
 
-/** 087 (owner, 4 Dec): translate one incoming message in place, by VibeLoop's own model; "Show original" is one tap away. Never for a chat
+/** 087 (owner, 4 Dec): translate one incoming message in place, by LoopVib's own model; "Show original" is one tap away. Never for a chat
  *  locked with the PIN, an encrypted or a view-once message (the server refuses them too). A chat set to translate does it by itself. */
 export const TR_LANGS = ['en', 'as', 'bn', 'brx', 'doi', 'gu', 'hi', 'kn', 'ks', 'kok', 'mai', 'ml', 'mni', 'mr', 'ne', 'or', 'pa', 'sa', 'sat', 'sd', 'ta', 'te', 'ur'];
 type TrState = { convId: string | null; target: string | null; locked: boolean; since: number };
@@ -88,8 +88,8 @@ export function openChatFile(att: { url: string; name?: string; size?: number; m
   const url = att.url.startsWith('/') ? useSession.getState().apiUrl + att.url : att.url;
   const name = att.name ?? 'file'; const mb = (att.size ?? 0) / 1048576;
   const lines = [`${name}`, `${att.mime || 'unknown type'} · ${mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round((att.size ?? 0) / 1024)) + ' KB'}`];
-  if (!fromMe && RISKY.test(name)) lines.push('\nThis kind of file can install apps or run code. Only open it if you trust the sender and expected it. VibeLoop will never ask you to install an app from a chat.');
-  else if (!fromMe && ARCHIVE.test(name)) lines.push('\nThis is a compressed folder. Files inside it were not checked by VibeLoop.');
+  if (!fromMe && RISKY.test(name)) lines.push('\nThis kind of file can install apps or run code. Only open it if you trust the sender and expected it. LoopVib will never ask you to install an app from a chat.');
+  else if (!fromMe && ARCHIVE.test(name)) lines.push('\nThis is a compressed folder. Files inside it were not checked by LoopVib.');
   if (mb > 50) lines.push(`\nThis is a large download (${mb.toFixed(0)} MB). Use Wi-Fi if you can.`);
   const free = freeMB();      // L567: say so before a download that may not fit (the phone keeps ~200 MB for itself)
   if (free != null && mb > 0 && mb + 200 > free) lines.push(`\nYour phone has about ${Math.max(0, Math.round(free))} MB free. This file may not fit; free some space first.`);

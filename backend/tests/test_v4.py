@@ -217,7 +217,7 @@ def test_promo_targeting_country_state(client, riya, admin):
     # riya: IN / TN (seeded)
     g = lambda pl, h=riya: [p["id"] for p in client.get(f"/promos?placement={pl}", headers=h).json()]
     assert g("home_banner") == ["promo_welcome"] and set(g("feed")) == {"promo_in_week", "promo_kovai"} and g("chat_list") == []  # never in Hush
-    assert client.get("/promos?placement=home_banner", headers=riya).json()[0]["label"] == "From VibeLoop"
+    assert client.get("/promos?placement=home_banner", headers=riya).json()[0]["label"] == "From LoopVib"
     set_user("usr_riya", state="KA")
     assert g("feed") == ["promo_in_week"]
     db = SessionLocal(); x = db.get(M.User, "usr_riya"); x.profile = {**x.profile, "country": "US"}; db.commit(); db.close()

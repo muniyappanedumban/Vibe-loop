@@ -155,7 +155,7 @@ def mail(db: Session, to: list[str], alerts: list[dict]) -> bool:
     cfg = dict(cfg); db.commit()      # nothing is held while the mail server is asked
     body = "\n\n".join(f"{a['title']}\n{a['detail']}" for a in alerts) + "\n\nOpen the admin console, Vitals."; ok = False
     for x in to[:5]:
-        r = smtp.send_note(cfg, to=x, subject=f"VibeLoop: {alerts[0]['title']}", body=body); ok |= bool(r["ok"])
+        r = smtp.send_note(cfg, to=x, subject=f"LoopVib: {alerts[0]['title']}", body=body); ok |= bool(r["ok"])
         if not r["ok"]: log.error("alert email failed: %s", r["message"])
     return ok
 

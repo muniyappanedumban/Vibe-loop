@@ -254,7 +254,7 @@ export function NewPost({ navigation, route }: any) {
     try { await call('PUT', `/posts/${p.id}/products`, { productIds: shopTags }); return { ...p, canvas: { ...(p.canvas ?? {}), products: shopTags } }; }
     catch (e: any) { show(`Posted, but the product tags failed: ${e.message}`, 'err'); return p; }
   };
-  // #368 one tap to Glow + website: public Drops are also shown on the VibeLoop website, so publishing public asks once
+  // #368 one tap to Glow + website: public Drops are also shown on the LoopVib website, so publishing public asks once
   // (and every time for a copy of your own Hush media). Circle / Quiet stay in the app.
   const fromHush = route?.params?.fromHush as { url: string; kind: 'image' | 'video' } | undefined;
   const fromTeaser = route?.params?.fromTeaser as { url: string } | undefined;   // L1384: a teaser made from your own video's highlights (already your upload)
@@ -273,7 +273,7 @@ export function NewPost({ navigation, route }: any) {
   const openPreview = () => { const cur = tray.current(); navigation.navigate('PublishPreview', { mode, text, photos: cur.filter(x => x.file.kind === 'image').length, videos: cur.filter(x => x.file.kind === 'video').length }); };
   const publishChecked = () => {
     if (audience !== 'public' || mode === 'story' || (webAck && !fromHush)) return publish();
-    const msg = fromHush ? 'A public copy of your Hush photo/video will appear in Glow and on the VibeLoop website. The chat stays private.' : 'Public Drops appear in Glow and on the VibeLoop website (vibeloop public pages). Use Circle or Quiet share to keep it in the app.';
+    const msg = fromHush ? 'A public copy of your Hush photo/video will appear in Glow and on the LoopVib website. The chat stays private.' : 'Public Drops appear in Glow and on the LoopVib website (vibeloop public pages). Use Circle or Quiet share to keep it in the app.';
     const ok = () => { webAck = true; publish(); };
     confirm({ title: 'Post to Glow + website?', message: msg, ok: 'Post' }).then(yes => { if (yes) ok(); });
   };

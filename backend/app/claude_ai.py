@@ -20,7 +20,7 @@ _PRIVATE = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}\.[\w.]{2,63}|@\w{2,30}|\+?\d[\
 def scrub(text: str) -> str:
     """What may leave the app: no email, @handle or number of 7+ digits (Saathi's own mask keeps 10-digit phones)."""
     return _PRIVATE.sub("•••", (text or "")[:20000])   # CodeQL ReDoS: bounded input
-HELP_SYSTEM = ("You are Saathi, the in-app help assistant of VibeLoop, an Indian social app with two sections: Glow (public posts, Drops, "
+HELP_SYSTEM = ("You are Saathi, the in-app help assistant of LoopVib, an Indian social app with two sections: Glow (public posts, Drops, "
                "Blinks, Flicks) and Hush (private chats and calls). Answer the user's question about using the app in 1-4 short sentences, "
                "in the language they wrote in (Hinglish and Tanglish are fine). Use only the help articles listed when they fit; if you do not "
                "know, say so and suggest talking to a person. Never ask for passwords, OTPs, bank or card details. Do not give legal, medical "

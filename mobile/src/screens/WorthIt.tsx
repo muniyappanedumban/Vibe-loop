@@ -41,7 +41,7 @@ export function WorthIt({ route, navigation }: any) {
           {p.d.facts.map(f => <Ev key={f.key} motionKey="both.moment_worthit_17" kind="slide"><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 8 }}><Text style={T.small}>{f.key}</Text><Text style={T.body}>{f.value}</Text></View></Ev>)}
           {p.d.code ? <Text style={[T.small, { marginTop: 8 }]}>{`Barcode ${p.d.code}`}</Text> : null}
           {link ? <Btn small kind="ghost" title={`Open ${link.host}`} style={{ marginTop: 12 }} onPress={() => { setNo(null); Linking.openURL(link.url).catch(() => setNo('The page could not be opened.')); }} /> : null}
-          {link ? <Text style={[T.small, { marginTop: 6 }]}>You leave VibeLoop. VibeLoop sells nothing here and doesn’t check that page.</Text> : null}
+          {link ? <Text style={[T.small, { marginTop: 6 }]}>You leave LoopVib. LoopVib sells nothing here and doesn’t check that page.</Text> : null}
           <Saying text={no} bad />
         </Card></Ev>
         <Ev motionKey="both.moment_worthit_25" kind="pop" when={inIt} trigger={inIt}><Ev motionKey="both.moment_worthit_28" kind="wobble" when={!inIt && list.length >= 3}><Btn small kind="ghost" title={inIt ? 'Take out of the comparison' : list.length >= 3 ? 'Three are being compared' : 'Compare'} disabled={!inIt && list.length >= 3} onPress={() => toggle(me, { id, name: p.d!.name })} /></Ev></Ev>
@@ -59,7 +59,7 @@ function ShopPart({ id }: { id: string }) {
   return (
     <Ev motionKey="both.moment_worthit_45" kind="rise" style={{ marginTop: 18 }}>
       <Text accessibilityRole="header" style={T.h3}>Find in a shop</Text>
-      <Text style={[T.small, { marginBottom: 8 }]}>Opens the shop’s own search. You buy there with your own account; VibeLoop gets nothing for it and doesn’t know the price.</Text>
+      <Text style={[T.small, { marginBottom: 8 }]}>Opens the shop’s own search. You buy there with your own account; LoopVib gets nothing for it and doesn’t know the price.</Text>
       {list.map(s => <Btn key={s.id} small kind="ghost" title={`${s.name} (${s.host})`} style={{ marginBottom: 8 }} onPress={() => { setNo(null); Linking.openURL(s.url).catch(() => setNo('The shop could not be opened.')); }} />)}
       <Saying text={no} bad />
     </Ev>

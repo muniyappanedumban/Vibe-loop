@@ -168,4 +168,4 @@ def modify(cid: str, b: ModifyIn, a: M.User = Depends(REVIEW), db: Session = Dep
     else: c.status = "pending"
     n = notes(db, cid); n.pop("first", None); _save(db, cid, {**n, "editedBy": sorted({*(n.get("editedBy") or []), a.id})})
     for k, v in new.items(): audit(db, a.handle, "campaign.staff_words", f"{cid} {k}: {was.get(k)!r} -> {v!r}"[:1000])      # what the business had written, for a dispute
-    WZ.record(db, c, "staff_edit", a.handle, why, staff=True); _tell(db, c, "Campaign edited by VibeLoop", f"Changed: {', '.join(new)}. {why}"); return _done(db, c, a, "staff_modify", why)
+    WZ.record(db, c, "staff_edit", a.handle, why, staff=True); _tell(db, c, "Campaign edited by LoopVib", f"Changed: {', '.join(new)}. {why}"); return _done(db, c, a, "staff_modify", why)

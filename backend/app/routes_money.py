@@ -106,7 +106,7 @@ def checkout_provider(db: Session) -> str:
 def fee_quote(db: Session, kind: str, amount: int, creator_id: str | None) -> dict:
     """ONE LIST 1493/1661: what the platform keeps, shown BEFORE payment, by the same rule the paid path books
     (ledger.split: versioned rule, else feePercent when platformFees is on). The payer pays `amount` either way; the fee comes
-    out of the creator's share. A subscription or a sale with no creator is VibeLoop's own sale: no fee line."""
+    out of the creator's share. A subscription or a sale with no creator is LoopVib's own sale: no fee line."""
     from . import ledger
     product = ledger.ORDER_PRODUCT.get(kind, kind)
     if not creator_id or product == "subscription": return {"amount": amount, "platformFee": 0, "creatorGets": 0, "creatorSale": False}
@@ -251,7 +251,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     if o.kind == "ticket":
         from .live_tickets import on_ticket_paid; on_ticket_paid(db, o)
     if o.kind == "rji":
-        from .rji_plans import on_paid as _rji_paid; _rji_paid(db, o)  # RJI AI plan period starts or extends (separate from the VibeLoop plan)
+        from .rji_plans import on_paid as _rji_paid; _rji_paid(db, o)  # RJI AI plan period starts or extends (separate from the LoopVib plan)
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")
     return o
 
@@ -572,7 +572,7 @@ def get_countries(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): re
 @router.put("/admin/money/country-pricing")
 def put_countries(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if set(b) != {"IN"} or (b["IN"] or {}).get("currency", "INR").upper() != "INR":
-        raise HTTPException(400, "VibeLoop is India-only: the only country is IN and the only currency is INR (₹)")
+        raise HTTPException(400, "LoopVib is India-only: the only country is IN and the only currency is INR (₹)")
     for c, v in b.items():
         if not isinstance(v, dict) or not isinstance(v.get("currency"), str) or len(v["currency"]) != 3 or not isinstance(v.get("symbol"), str) or not 1 <= len(v["symbol"]) <= 5:
             raise HTTPException(400, f"{c}: needs a 3-letter currency and a symbol")

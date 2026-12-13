@@ -14,7 +14,7 @@ test('no false PINs (phone numbers, 7 digits, a leading 0) and the longest state
 });
 test('nothing found: both null', () => { assert.deepEqual(placeTargets('Somewhere', S), { pin: null, state: null }); });
 
-test('radius and map areas show only when VibeLoop switched them on (OFF by default)', () => {
+test('radius and map areas show only when LoopVib switched them on (OFF by default)', () => {
   assert.equal(radiusOn(undefined), false); assert.equal(radiusOn({}), false); assert.equal(radiusOn({ enabled: 'true' }), false); assert.equal(radiusOn({ enabled: true }), true);
 });
 test('a picked place starts inside the admin km limits; corners must be in India', () => {

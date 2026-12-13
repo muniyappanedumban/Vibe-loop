@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 12 (Glow) — public social; each switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 12 (Glow) — public social; each switchable in User App Settings (addons.glow.*).
 
   Fit Check            post an outfit (a photo you uploaded + item list); others rate style / colour / vibe 1–5 (one rating each, changeable).
   Study Notes Exchange share notes (title, subject, text) with your followers; save; upvote; filter by subject.

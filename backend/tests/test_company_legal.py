@@ -5,7 +5,7 @@ from app import models as M
 from app.cache import cache
 from app.db import SessionLocal
 
-GOOD = {"brandName": "VibeLoop", "registeredAddress": "1 Main Rd, Dharmapuri", "cin": "",
+GOOD = {"brandName": "LoopVib", "registeredAddress": "1 Main Rd, Dharmapuri", "cin": "",
         "grievanceOfficer": {"name": "A Officer", "email": "go@example.com", "phone": "+91 90000 00000", "postalAddress": "1 Main Rd, Dharmapuri 636701", "phonePublic": False},
         "nodalContact": "Nodal person, nodal@example.com", "supportEmail": "help@example.com", "complaintAckHours": 24, "complaintResolveDays": 15,
         "courtCity": "Salem, Tamil Nadu", "refundPolicyText": "Refunds within 7 days of a failed purchase."}

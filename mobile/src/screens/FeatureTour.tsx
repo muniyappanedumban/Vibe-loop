@@ -1,4 +1,4 @@
-// CAT10K M054.A02 feature tour: five short cards about what VibeLoop already does, each with a button that opens the
+// CAT10K M054.A02 feature tour: five short cards about what LoopVib already does, each with a button that opens the
 // real screen. No fake promises — every card points at something that works today. Skip any time.
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';

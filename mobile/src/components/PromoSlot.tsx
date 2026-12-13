@@ -1,4 +1,4 @@
-// VibeLoop's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
+// LoopVib's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { sharedGet } from '../lib/sharedGet';
@@ -14,7 +14,7 @@ import { track } from '../lib/promoEvents';
 
 // Badge text: the server's labelText may already carry the brand ("Sponsored · Acme"), so add it only when it's absent.
 export const badgeText = (label?: string | null, brand?: string | null) => {
-  const l = label ?? 'From VibeLoop';
+  const l = label ?? 'From LoopVib';
   return l.toUpperCase() + (brand && !l.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : '');
 };
 type Promo = { id: string; version?: number; title: string; body: string; kind: string; mediaUrl?: string | null; url?: string | null; deepLink?: string | null; cta?: string | null; label?: string; brand?: string | null };
@@ -31,7 +31,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
         const url = `/promos/slot?surface=${SURFACE[placement] ?? placement}&deviceId=${encodeURIComponent(await deviceId())}`; const r = await sharedGet(url, () => call<any>('GET', url), 3000);   // banner + in-feed slot: one ask
         const x = r?.item; if (!x) { setP(null); return; }
         setP({ id: x.id, version: x.version, title: x.title ?? x.headline ?? '', body: x.text ?? x.caption ?? '', kind: x.media?.kind === 'video' ? 'video' : x.media ? 'image' : 'card', mediaUrl: x.media?.url ?? null,
-               url: x.cta?.url ?? null, deepLink: x.cta?.deepLink ?? null, cta: x.cta?.label ?? null, label: x.labelText ?? x.label ?? 'From VibeLoop', brand: x.brand?.name ?? null });
+               url: x.cta?.url ?? null, deepLink: x.cta?.deepLink ?? null, cta: x.cta?.label ?? null, label: x.labelText ?? x.label ?? 'From LoopVib', brand: x.brand?.name ?? null });
         track(x.id, x.version, 'render', { surface: SURFACE[placement] ?? placement });
       } catch (e: any) {
         if (e?.status !== 404) return;
