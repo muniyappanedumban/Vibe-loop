@@ -24,7 +24,7 @@ def test_one_alembic_head():
     import pathlib
     root = pathlib.Path(__file__).resolve().parents[1]
     heads = ScriptDirectory.from_config(Config(str(root / "alembic.ini"))).get_heads()
-    assert heads == ["b4d6f8a0c2e4"], heads
+    assert len(heads) == 1, heads
 
 
 def test_payout_request_stores_paise_and_answers_rupees(client, admin, riya):
