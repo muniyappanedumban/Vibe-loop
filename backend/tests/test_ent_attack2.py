@@ -108,3 +108,28 @@ def test_the_budget_route_does_not_skip_the_second_person(client, admin, riya, c
     monkeypatch.setitem(BASE["features"], "adsBudgetChange", True); b = brand(camp, "Aa Foods"); i = client.post("/ent/campaigns", json=plan(100_000, brandIds=[b]), headers=riya).json()["id"]; client.post(f"/ent/campaigns/{i}/send", headers=riya)
     with SessionLocal() as db: db.get(A.Campaign, db.scalar(select(A.Campaign.id).where(A.Campaign.advertiser_id == camp))).status = "approved"; db.commit()      # pending ones can't be changed at all
     limits(client, admin, camp, approvalAbove=0); r = client.put(f"/business/campaigns/{made(camp)[0].id}/budget", json={"budget": 300_000, "reason": "more please"}, headers=riya); print("budget", r.status_code, r.text[:200]); assert made(camp)[0].budget == 100_000
+
+def test_a_raise_while_the_ad_is_charged_does_not_lock_up(client, admin, riya, camp, monkeypatch):      # noqa: F811
+    """A charge holds the campaign and then wants the wallet (ad_event, ad_outcomes.bill). A raise has to take them in the same order."""
+    import threading, time
+    from sqlalchemy.exc import OperationalError
+    from app import routes_ad_billing as BILL
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsBudgetChange", True); b = brand(camp, "Aa Foods"); budget(camp, "brand", b, total=50_000_000); k = campaign(camp, b)
+    with SessionLocal() as db: db.get(A.Campaign, k).status = "active"; db.commit()
+    for n in range(3):
+        held = threading.Event()
+        def charge():
+            with SessionLocal() as db:
+                try:
+                    c = db.get(A.Campaign, k, with_for_update=True); held.set(); time.sleep(1.5)
+                    db.get(A.Advertiser, camp, with_for_update=True)
+                    assert BILL.can_spend(db, camp, 100, M.now_ms(), k) == 100
+                    c.spent += 100; RA.wallet_add(db, camp, "spend", -100, idem=f"live{n}", campaign_id=k); db.commit(); return "charged"
+                except OperationalError as e: held.set(); return f"deadlock {type(e.orig).__name__}"
+        def raise_():
+            held.wait(20)
+            try: r = client.put(f"/business/campaigns/{k}/budget", json={"budget": 1_000_100 + n * 100, "reason": "more please"}, headers=riya); return r.status_code
+            except OperationalError as e: return f"deadlock {type(e.orig).__name__}"
+        assert together([charge, raise_]) == ["charged", 200], n
+    with SessionLocal() as db: c = db.get(A.Campaign, k); assert (c.spent, c.budget) == (300, 1_000_300)
