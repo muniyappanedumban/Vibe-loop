@@ -12,7 +12,7 @@ export type Section = typeof SECTIONS[number];
 /** section number → [sub-section, page keys in order]. A page key appears once in the whole tree. */
 export const TREE: Record<number, [string, string][]> = {
   1: [['Overview', 'dashboard search statusnotices'], ['Waiting for approval', 'approvals settingsapprovals']],
-  2: [['Emergency', 'flags emergency'], ['Switches', 'switches switchdesk schedules'],
+  2: [['Emergency', 'flags emergency'], ['Switches', 'switches switchdesk settingstools schedules'],
       ['Features and settings', 'catalog10k features settingsregistry settingshealth systemcheck']],
   3: [['App settings', 'userapp limits navigation blueprint screens sections preview'], ['Look and motion', 'appearance motion festivals obart'],
       ['Glow', 'discovery feedsearch moments matchvibes connect connections campus wordcards glowtools'], ['Hush', 'chat channels moods']],

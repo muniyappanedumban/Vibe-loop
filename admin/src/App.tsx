@@ -158,6 +158,9 @@ import { WebPropertiesPage } from './pages/WebProperties';
 import { limitRows } from './limitRows';
 import { PriceComparePage } from './pages/PriceCompare';
 import { MarketingPlansPage } from './pages/MarketingPlans';
+import { MainSwitches } from './pages/MainSwitches';
+import { SettingsTools } from './pages/SettingsTools';
+import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 
@@ -252,6 +255,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['smartfilters', 'Smart Filters'],
   ['filtermanager', 'Filter Manager'],
   ['switchdesk', 'Switch desk'],
+  ['settingstools', 'Settings tools'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
   ['internships', 'Internships'],
@@ -371,6 +375,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   smartfilters: 'config.read',
   filtermanager: 'config.read',
   switchdesk: 'config.read',
+  settingstools: 'config.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
   competitions: 'config.read',
@@ -657,6 +662,8 @@ function Dashboard() {
         <div><h2>Today on VibeLoop</h2><p>Counts and queues below come from the server ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
+      <div className="frow"><div className="grow"><b>New to this panel?</b><small>A short tour opens the main pages one by one and says what each is for. It changes nothing.</small></div><button className="btn sm" onClick={startTour}>Take the tour</button></div>
+      {may('config.read') ? <MainSwitches /> : null}
       <div className="kpis">
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
         <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} />
@@ -3071,6 +3078,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   smartfilters: SmartFilters,
   filtermanager: FilterManager,
   switchdesk: SwitchDesk,
+  settingstools: SettingsTools,
   gamerewards: GameRewards,
   competitions: Competitions,
   internships: Internships,
@@ -3157,7 +3165,7 @@ function useAuth() {
 }
 export default function App() {
   const tok = useAuth();
-  return tok ? <><Console /><StepUpSheet /><AskWindow /></> : <Login />;
+  return tok ? <><Console /><StepUpSheet /><AskWindow /><AdminTour /></> : <Login />;
 }
 function Console() {
   const route = useHash(); const { slug } = route;

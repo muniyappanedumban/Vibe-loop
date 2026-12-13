@@ -4,10 +4,11 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { addPin, addBlock, dayOf, type Cur } from '../trendCuration';
 
 type Item = { key: string; viewers: number | null; pinned?: boolean };
 type Res = { viewers: number; tags: Item[]; sounds: Item[]; posts: { postId: string; viewers: number }[]; curated: Item[]; minViewers: number };
-type Cur = { pinned: { tag: string; states?: string[]; until?: number }[]; blocked: string[] };
+
 
 export function RegionalTrends() {
   const { Card, Pill } = KIT;
@@ -15,7 +16,10 @@ export function RegionalTrends() {
   const qs = new URLSearchParams({ hours: String(hours), ...(state.trim() && { state: state.trim().toUpperCase() }), ...(country.trim() && { country: country.trim().toUpperCase() }) });
   const r = useApi<Res>(`/admin/trends/regional?${qs}`);
   const cur = useApi<Cur>('/admin/trends/curation');
-  const [ct, setCt] = useState(''); useEffect(() => { if (cur.data) setCt(JSON.stringify(cur.data, null, 2)); }, [cur.data]);
+  const [draft, setDraft] = useState<Cur | null>(null); useEffect(() => { if (cur.data) setDraft({ pinned: cur.data.pinned ?? [], blocked: cur.data.blocked ?? [] }); }, [cur.data]);
+  const [tag, setTag] = useState(''); const [sts, setSts] = useState(''); const [day, setDay] = useState(''); const [blk, setBlk] = useState('');
+  const dirty = !!draft && !!cur.data && JSON.stringify(draft) !== JSON.stringify({ pinned: cur.data.pinned ?? [], blocked: cur.data.blocked ?? [] });
+  const put = (next: Cur | string, done: () => void) => { if (typeof next === 'string') setMsg(next); else { setDraft(next); setMsg(null); done(); } };
   const list = (xs: Item[] | undefined) => !xs?.length ? <p className="muted small">Nothing above the privacy floor yet.</p> :
     <ol>{xs.map(x => <li key={x.key}>{x.key.startsWith('snd') ? x.key : `#${x.key}`} {x.pinned ? <Pill tone="green">pinned</Pill> : <span className="small muted">· {x.viewers} people</span>}</li>)}</ol>;
   return (
@@ -25,15 +29,30 @@ export function RegionalTrends() {
         {r.data ? <p className="small muted">{r.data.viewers} people viewed posts in this window · items need ≥{r.data.minViewers} people</p> : <p className="muted">{r.error ?? 'Loading…'}</p>}
       </Card>
       <Card title="What users see (curated)">{list(r.data?.curated)}</Card>
-      <Card title="Raw hashtags">{list(r.data?.tags)}</Card>
+      <Card title="Hashtags people viewed">{list(r.data?.tags)}</Card>
       <Card title="Sounds">{list(r.data?.sounds)}</Card>
-      {cur.data ? <Card title="Curation (JSON)">
-        {msg ? <p className="small">{msg}</p> : null}
-        <p className="muted small">{'{"pinned": [{"tag": "pongal", "states": ["TN"], "until": 1767225600000}], "blocked": ["spam"]}'}</p>
-        <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={ct} onChange={e => setCt(e.target.value)} />
-        <div className="row mt"><button className="btn sm prism" onClick={async () => {
-          let v: unknown; try { v = JSON.parse(ct); } catch { setMsg('Not valid JSON'); return; }
-          try { await api('/admin/trends/curation', { method: 'PUT', body: v }); setMsg('Saved'); cur.reload(); r.reload(); } catch (e) { setMsg((e as Error).message); } }}>Save</button></div>
+      {draft ? <Card title="Pinned and blocked hashtags">
+        {msg ? <p className="small" role="status">{msg}</p> : null}
+        <h4>Pinned</h4>
+        {draft.pinned.length === 0 ? <p className="muted small">No hashtag is pinned.</p> : <table><thead><tr><th>Hashtag</th><th>States</th><th>Until</th><th></th></tr></thead><tbody>
+          {draft.pinned.map(p => <tr key={p.tag}><td>#{p.tag}</td><td>{p.states?.join(', ') || 'All of India'}</td><td>{dayOf(p.until) || 'No end date'}</td>
+            <td><button className="btn sm ghost" onClick={() => setDraft({ ...draft, pinned: draft.pinned.filter(x => x.tag !== p.tag) })}>Remove</button></td></tr>)}</tbody></table>}
+        <div className="row wrap mt">
+          <input aria-label="Hashtag to pin" placeholder="Hashtag" value={tag} onChange={e => setTag(e.target.value)} />
+          <input aria-label="States" placeholder="States (TN, KA) or empty for all" value={sts} onChange={e => setSts(e.target.value)} />
+          <input aria-label="Pinned until" type="date" value={day} onChange={e => setDay(e.target.value)} />
+          <button className="btn sm" onClick={() => put(addPin(draft, tag, sts, day), () => { setTag(''); setSts(''); setDay(''); })}>Pin</button>
+        </div>
+        <h4 className="mt">Blocked</h4>
+        {draft.blocked.length === 0 ? <p className="muted small">No hashtag is blocked.</p> : <div className="row wrap">{draft.blocked.map(t =>
+          <button key={t} className="btn sm ghost" aria-label={`Unblock ${t}`} onClick={() => setDraft({ ...draft, blocked: draft.blocked.filter(x => x !== t) })}>#{t} · Unblock</button>)}</div>}
+        <div className="row wrap mt">
+          <input aria-label="Hashtag to block" placeholder="Hashtag" value={blk} onChange={e => setBlk(e.target.value)} />
+          <button className="btn sm" onClick={() => put(addBlock(draft, blk), () => setBlk(''))}>Block</button>
+        </div>
+        <div className="row mt"><button className="btn sm prism" disabled={!dirty} onClick={async () => {
+          try { await api('/admin/trends/curation', { method: 'PUT', body: draft }); setMsg('Saved'); cur.reload(); r.reload(); } catch (e) { setMsg((e as Error).message); } }}>Save</button>
+          {dirty ? <small className="muted">Not saved yet.</small> : null}</div>
       </Card> : null}
     </div>
   );

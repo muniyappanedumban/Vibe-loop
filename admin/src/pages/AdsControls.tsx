@@ -7,7 +7,11 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { ask, sure } from '../Ask';
 
-type Policy = { placements: string[]; hushAds?: boolean; hushPlacements?: Record<string, boolean>; maxPerUserDay: number; maxPerSession: number; minSpacing: number; requireVerified: boolean };
+type Policy = { placements: string[]; hushAds?: boolean; hushPlacements?: Record<string, boolean>; maxPerUserDay: number; maxPerSession: number; minSpacing: number; requireVerified: boolean; defaultFreqCapPerDay?: number };
+/** The limits an admin can change here, with the server's own ranges (routes_advertisers POLICY_RANGES). */
+export const LIMITS = [['maxPerUserDay', 'Ads one person sees in a day, all advertisers together', 0, 50], ['maxPerSession', 'Ads in one visit', 0, 20], ['minSpacing', 'Posts between two ads', 3, 50],
+  ['defaultFreqCapPerDay', 'Times one person sees the same campaign in a day, unless the advertiser sets fewer', 1, 50]] as const;
+type LimitKey = typeof LIMITS[number][0];
 const GLOW = [['feed', 'Home feed'], ['explore', 'Explore'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']] as const;
 const HUSH = [['hush_inbox', 'Chat list'], ['hush_moods', 'Between Moods'], ['hush_channels', 'Channels discovery'], ['hush_directory', 'Business directory']] as const;
 
@@ -20,8 +24,11 @@ export function AdsControls() {
     setBusy(true); setMsg(null);
     try { await api('/admin/ads/policy', { method: 'PUT', body: patch }); setMsg(`${what} saved`); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  const p = q.data;
+  const p = q.data; const [lim, setLim] = useState<Partial<Record<LimitKey, string>>>({});
   if (!p) return <Card title="Ad switches">{q.error ? <p className="small">Couldn't load the ad settings: {String(q.error)}</p> : <p className="small">Loading…</p>}</Card>;
+  const limPatch: Partial<Record<LimitKey, number>> = {}; let limBad: string | null = null;
+  for (const [k, label, lo, hi] of LIMITS) { const raw = lim[k]; if (raw === undefined || raw === '' || Number(raw) === p[k]) continue; const n = Number(raw);
+    if (!Number.isInteger(n) || n < lo || n > hi) limBad = `${label}: a whole number from ${lo} to ${hi}.`; else limPatch[k] = n; }
   const glowOn = (k: string) => p.placements.includes(k);
   const hushOn = (k: string) => !!p.hushPlacements?.[k];
   return (
@@ -48,7 +55,10 @@ export function AdsControls() {
         }} /></div>)}
       <p className="small mt">Never inside a chat, call, Vault, payment, security, support or sign-in screen. Hush ads go only to people known to be adults and never use what they write, who they talk to or their contacts. Every change is in the audit log.</p>
       <h4 className="mt">Limits</h4>
-      <p className="small">At most {p.maxPerUserDay} ads per person per day · {p.maxPerSession} per session · at least {p.minSpacing} items between ads · {p.requireVerified ? 'verified advertisers only' : 'any advertiser'}.</p>
+      {LIMITS.map(([k, label, lo, hi]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{lo} to {hi}{p[k] === undefined ? ' · not set here: the app default applies' : ''}</small></div>
+        <input type="number" aria-label={label} min={lo} max={hi} style={{ width: 90 }} disabled={busy} value={lim[k] ?? (p[k] === undefined ? '' : String(p[k]))} onChange={e => setLim({ ...lim, [k]: e.target.value })} /></div>)}
+      <div className="frow"><div className="grow"><small>{p.requireVerified ? 'Verified advertisers only.' : 'Any advertiser.'}{limBad ? ` ${limBad}` : ''}</small></div>
+        <button className="btn sm prism" disabled={busy || !Object.keys(limPatch).length || !!limBad} onClick={async () => { await save(limPatch, 'Limits'); setLim({}); }}>Save limits</button></div>
     </Card>
   );
 }
