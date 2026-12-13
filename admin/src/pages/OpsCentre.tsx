@@ -99,7 +99,7 @@ export function CreatorDeskPage() {
     {open && <Gate rs={[one]}>{() => { const d = one.data; return <Card title={d.profile.handle}>
       <p>{d.audience.followers} followers · {d.content.posts} posts ({d.content.posts30d} in 30 days, {d.content.removed} removed) · {d.content.reactions30d} reactions in 30 days</p>
       <p>Earn: {d.earn.monetization ?? 'not applied'} · {d.earn.activeTiers} tiers · {d.earn.activeMembers} members</p>
-      {d.money ? <p>Balances: {JSON.stringify(d.money.balances)} · payout hold {d.money.payoutHold ? d.money.payoutHold.reason : 'none'} · {d.money.pendingPayouts} pending payouts</p> : <p className="muted">Money needs finance access.</p>}
+      {d.money ? <p>Balances: {Object.entries(d.money.balances as Record<string, unknown>).map(([k, v]) => `${k} ${typeof v === 'number' ? '₹' + (v / 100).toLocaleString('en-IN') : String(v)}`).join(', ') || 'none'} · payout hold {d.money.payoutHold ? d.money.payoutHold.reason : 'none'} · {d.money.pendingPayouts} pending payouts</p> : <p className="muted">Money needs finance access.</p>}
       <p>Safety: {d.safety.openReports} open reports ({d.safety.reportsAllTime} all time)</p>
       <p className="note">Act in: {Object.values(d.actions).join(' · ')}</p></Card>; }}</Gate>}
   </div>;

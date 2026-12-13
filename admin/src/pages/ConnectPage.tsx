@@ -40,7 +40,7 @@ export function ConnectPage() {
     if (!f.baseUrl.startsWith('https://')) return setMsg('Base URL must start with https://');
     const reason = await why(`adding provider ${f.name}`); if (!reason) return;
     run('add', () => api('/admin/connect/providers', { method: 'POST', body: { name: f.name, label: f.label.trim() || f.name, capability: f.capability, baseUrl: f.baseUrl.trim(), apiKey: f.apiKey || undefined, costPerCallPaise: Math.round(Number(f.costPerCallPaise) || 0), reason } }),
-      `${f.name} added — registered, not wired`).then(() => setF({ name: '', label: '', capability: '', baseUrl: '', apiKey: '', costPerCallPaise: '0' }));
+      `${f.name} added. It is listed here but not used by the app yet`).then(() => setF({ name: '', label: '', capability: '', baseUrl: '', apiKey: '', costPerCallPaise: '0' }));
   };
   const remove = async (name: string) => { const reason = await why(`removing ${name}`); if (reason) run(name, () => api(`/admin/connect/providers/${name}?reason=${encodeURIComponent(reason)}`, { method: 'DELETE' }), `${name} removed`); };
 
