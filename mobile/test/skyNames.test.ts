@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { skyName, SKY_NAMES, LEXICON, TERMS } from '../src/lib/lexicon';
 // R190 names (owner 12 Dec): plain English while Skyline is ON; display only.
@@ -36,4 +37,17 @@ test('the account area reads in plain words', async () => {
   const { skyName } = await import('../src/lib/lexicon.ts');
   assert.equal(skyName('Footprint'), 'Account Activity'); assert.equal(skyName('Knocks'), 'Follow Requests'); assert.equal(skyName('Guardrail'), 'Security');
   assert.equal(skyName('Lingo'), 'Language & Region'); assert.equal(skyName('Speak Up'), 'Report');
+});
+
+test('no coined Lexicon name is left under Skyline: unlisted ones fall back to the plain title they replaced', async () => {
+  const { LEXICON, SKY_NAMES, skyName, skyTitle } = await import('../src/lib/lexicon.ts');
+  for (const [plain, coined] of Object.entries(LEXICON)) { if (plain === coined) continue; const shown = skyTitle(coined, plain); assert.ok(shown === SKY_NAMES[coined] || shown in LEXICON, `${coined} -> ${shown}`); }
+  assert.equal(skyName('Hideaway'), 'Hidden Vault'); assert.equal(skyName('Billbook'), 'Billing & invoices'); assert.equal(skyName('Helpdesk'), 'Help & Support');
+  assert.equal(skyName('Send a Nudge now'), 'Send a Nudge now');   // inside a sentence: as written
+});
+
+test('notes under titles: the Lexicon words go back to plain ones', async () => {
+  const { skyName, lexText } = await import('../src/lib/lexicon.ts');
+  assert.equal(skyName(lexText('2 Followers · Explore more')), '2 Followers · Find more');
+  assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /skyWords\(skyText\(/);
 });
