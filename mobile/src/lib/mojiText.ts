@@ -1,10 +1,10 @@
 /** Drawn emojis inside written text (chat, comments, posts): the emoji keyboard, features.emojiKeyboard (OFF by default).
  *  One drawn emoji is written as a normal emoji followed by invisible Unicode tag letters naming it, and a closing tag:
- *    <normal emoji> TAG(v|b) TAG(digits) CANCEL-TAG          v = VibeMoji (Glow), b = BubbleMoji (Hush), 1 to 1000
+ *    <normal emoji> TAG(v|b|i) TAG(digits) CANCEL-TAG        v = VibeMoji (Glow), b = BubbleMoji (Hush), i = our icons (lib/mojiIcons), 1 to 1000
  *  That is the Unicode "emoji tag sequence" form, so an older app, the website or another phone shows the normal emoji
  *  and hides the tags, while this app shows the drawn one. The server stores the text as it is. Pure: test/mojiText.test.ts.
  *  Code points are written as numbers, never as emoji characters (test/noEmoji.test.ts). */
-export type MojiPack = 'vibe' | 'bubble';
+export type MojiPack = 'vibe' | 'bubble' | 'icon';
 export type MojiPart = { text: string } | { moji: number; pack: MojiPack; plain: string };
 
 const TAG = 0xe0000, CANCEL = 0xe007f;
@@ -21,25 +21,29 @@ const PLAIN: Record<string, string> = {
 };
 export const plainFor = (category: string | undefined): string => PLAIN[category ?? ''] ?? cp(0x1f642);
 
+/** A normal emoji somebody typed: the moods of ours that go with it. */
+export const MOODS_BY_PLAIN: Record<string, string[]> = { ...Object.fromEntries(Object.entries(PLAIN).map(([m, p]) => [p, [m]])),
+  [cp(0x1f602)]: ['Silly', 'Cheeky'], [cp(0x1f923)]: ['Silly'], [cp(0x1f60a)]: ['Joy', 'Cheer'], [cp(0x2764)]: ['Love'], [cp(0x1f618)]: ['Love'], [cp(0x1f62d)]: ['Feels'], [cp(0x1f622)]: ['Feels'], [cp(0x1f621)]: ['Fierce'], [cp(0x1f525)]: ['Hype'], [cp(0x1f389)]: ['Party'], [cp(0x1f64f)]: ['Calm', 'Cheer'], [cp(0x1f44d)]: ['Cheer'] };
+
 export const MAX_ID = 1000;
 /** The text to put into a message for one drawn emoji. */
-export function mojiToText(pack: MojiPack, id: number, category: string | undefined): string {
+export function mojiToText(pack: MojiPack, id: number, category: string | undefined, plain?: string): string {
   if (!Number.isInteger(id) || id < 1 || id > MAX_ID) return '';
-  return plainFor(category) + tag((pack === 'vibe' ? 'v' : 'b') + id) + cp(CANCEL);
+  return (plain ?? plainFor(category)) + tag((pack === 'vibe' ? 'v' : pack === 'icon' ? 'i' : 'b') + id) + cp(CANCEL);
 }
 
 // A pictograph (with an optional variation selector), then tag v/b, 1-4 tag digits, the cancel tag.
-const FIND = /(\p{Extended_Pictographic}️?)([\u{E0062}\u{E0076}])([\u{E0030}-\u{E0039}]{1,4})\u{E007F}/gu;
+const FIND = /(\p{Extended_Pictographic}️?)([\u{E0062}\u{E0069}\u{E0076}])([\u{E0030}-\u{E0039}]{1,4})\u{E007F}/gu;
 
 /** Splits text into plain runs and drawn emojis. A sequence that names no drawn emoji (0, above 1000) stays as text. */
 export function parseMoji(s: string): MojiPart[] {
   const out: MojiPart[] = []; let at = 0;
-  if (!s || !/[\u{E0062}\u{E0076}]/u.test(s)) return s ? [{ text: s }] : [];
+  if (!s || !/[\u{E0062}\u{E0069}\u{E0076}]/u.test(s)) return s ? [{ text: s }] : [];
   for (const m of s.matchAll(FIND)) {
     const id = Number([...m[3]].map(c => String.fromCharCode(c.codePointAt(0)! - TAG)).join(''));
     if (id < 1 || id > MAX_ID) continue;
     if (m.index! > at) out.push({ text: s.slice(at, m.index) });
-    out.push({ moji: id, pack: m[2].codePointAt(0) === TAG + 0x76 ? 'vibe' : 'bubble', plain: m[1] });
+    out.push({ moji: id, pack: m[2].codePointAt(0) === TAG + 0x76 ? 'vibe' : m[2].codePointAt(0) === TAG + 0x69 ? 'icon' : 'bubble', plain: m[1] });
     at = m.index! + m[0].length;
   }
   if (at < s.length) out.push({ text: s.slice(at) });

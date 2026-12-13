@@ -65,6 +65,7 @@ def set_window(pid: str, b: WindowIn, u: M.User = Depends(current_user), db: Ses
     if b.hours:
         from . import monetize_eligibility as ME
         if not ME.eligible(db, u): raise HTTPException(409, "You can't sell early access yet")
+        if not ME.post_monetizable(db, pid): raise HTTPException(409, "This post is marked as a try-out. Turn that off on Edit post to sell early access")
         if not s["pricePaise"]: raise HTTPException(409, "Early access has no price yet")
     from .kvutil import kv_lock
     r = kv_lock(db, "early", "posts"); v = dict(r.value or {})

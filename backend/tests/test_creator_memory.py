@@ -33,3 +33,19 @@ def test_deleting_works_with_the_switch_off(client, riya, on, monkeypatch):
     monkeypatch.setitem(BASE["features"], "creatorMemory", False); cache.clear()
     assert client.delete(f"/me/creator-memory/{m['id']}", headers=riya).status_code == 200
     assert client.delete(f"/me/creator-memory/{m['id']}", headers=riya).status_code == 404
+
+
+def test_a_try_out_is_neither_boosted_nor_sold_early(client, riya, monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from app import early_access as EA, models as M, spark_boost as SB
+    from app.db import SessionLocal
+    from app.routes_creator_tools import _put
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "a try-out", "audience": "public"}).json()["id"]
+    with SessionLocal() as db: SB._target(db, "post", pid, "usr_riya"); _put(db, f"exp:{pid}", {"on": True}); db.commit()
+    with SessionLocal() as db:
+        with pytest.raises(HTTPException) as e: SB._target(db, "post", pid, "usr_riya")
+        assert "try-out" in e.value.detail
+        monkeypatch.setattr(EA, "_on", lambda *a: True); monkeypatch.setattr(EA, "settings", lambda db: {"maxHours": 48, "pricePaise": 900}); monkeypatch.setattr("app.monetize_eligibility.eligible", lambda *a: True)
+        with pytest.raises(HTTPException) as e: EA.set_window(pid, EA.WindowIn(hours=2), db.get(M.User, "usr_riya"), db)
+        assert "try-out" in e.value.detail

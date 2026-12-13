@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { liveSheet } from '../theme/liveSheet';
 import { Icon } from '../components/Icon';
 import { useSkyline } from '../theme/skylineHooks';
+import { SuggestBar } from '../components/SuggestBar';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
 import { useSectionOn } from '../lib/useSection';
@@ -134,9 +135,9 @@ export function EditProfile({ navigation, route }: any) {
       <CollapsibleSection screen="EditProfile" id="bios" index={3} title={$t("app.screens.EditProfile.bios", "Bios")}>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></View>
-        <MojiKeyboard f={gBio} />
+        {f.social_bio ? <SuggestBar text={f.social_bio} kind="vibe" f={gBio} /> : null}<MojiKeyboard f={gBio} />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></View>
-        <MojiKeyboard f={hBio} hush />
+        {f.chat_bio ? <SuggestBar text={f.chat_bio} kind="bubble" f={hBio} /> : null}<MojiKeyboard f={hBio} hush />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="links" index={4} title={$t("app.screens.EditProfile.links", "Links")}>

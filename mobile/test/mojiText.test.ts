@@ -50,6 +50,6 @@ test('recent and favourites keep their length and order', () => {
   assert.deepEqual(fromKey('b1000'), { pack: 'bubble', id: 1000 }); assert.equal(fromKey('v01'), null);
 });
 test('packs: what staff left on, never none; the app\'s own first', () => {
-  assert.deepEqual(shownPacks(['bubble']), ['bubble']); assert.deepEqual(shownPacks([]), ['vibe', 'bubble']); assert.deepEqual(shownPacks(undefined), ['vibe', 'bubble']); assert.deepEqual(shownPacks(['x']), ['vibe', 'bubble']);
-  assert.deepEqual(packOrder(['vibe', 'bubble'], true), ['bubble', 'vibe']); assert.deepEqual(packOrder(['vibe', 'bubble'], false), ['vibe', 'bubble']);
+  assert.deepEqual(shownPacks(['bubble']), ['bubble']); assert.deepEqual(shownPacks([]), ['vibe', 'bubble', 'icon']); assert.deepEqual(shownPacks(undefined), ['vibe', 'bubble', 'icon']); assert.deepEqual(shownPacks(['x']), ['vibe', 'bubble', 'icon']);
+  assert.deepEqual(packOrder(['vibe', 'bubble'], true), ['bubble', 'vibe']); assert.deepEqual(packOrder(['vibe', 'bubble', 'icon'], false), ['vibe', 'bubble', 'icon']);
 });
