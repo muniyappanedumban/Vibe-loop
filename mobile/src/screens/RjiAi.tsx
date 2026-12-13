@@ -142,7 +142,7 @@ export function RjiSettings({ navigation }: any) {
         <RjiOutreachEntry navigation={navigation} />
         <RjiLeadsCard />
         <Row title={$t("app.screens.RjiAi.plans_and_billing", "Plans and billing")} sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
-        <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiAi')} /></Card>
+        <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiPanel')} /></Card>
     </> : null}
   </Screen>{toast}</View>;
 }

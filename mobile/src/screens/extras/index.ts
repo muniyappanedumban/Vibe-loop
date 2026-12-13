@@ -201,6 +201,8 @@ Object.assign(ADDON_SCREENS, { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules,
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RJI Outreach (features.rjiOutreach, OFF)
+import { RjiPanel } from '../RjiPanel';
+Object.assign(ADDON_SCREENS, { RjiPanel })      // RJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
 
 // R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
