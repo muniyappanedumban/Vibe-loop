@@ -201,6 +201,8 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     if u.role in STAFF_ROLES and a.role != "owner": raise HTTPException(403, "Only the owner can recover an admin account")
     if u.id == a.id: raise HTTPException(403, "Nobody recovers their own account here")
     new = b.newEmail.strip().lower()
+    from .auth_otp import is_nomail
+    if is_nomail(new) or new.endswith(".invalid"): raise HTTPException(400, "Enter a valid email")      # nobody is given the no-address placeholder, staff included
     if new != (u.email or "").lower(): SP.room(db, new)
     SP.of_age(db, u)   # a recovery finishes an unfinished one; refused, the ticket stays open
     old = u.email; u.email = new; u.verified = True; u.email_verified = False   # finished, but the new address is proved only when a code sent to it comes back

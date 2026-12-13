@@ -32,7 +32,11 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   const [proof, setProof] = useState<string | null>(null); const [emailRequired, setEmailRequired] = useState(true);
   const [sent, setSent] = useState<{ to: string; demoCode: string | null } | null>(null); const [wait, setWait] = useState(0);
   const [busy, setBusy] = useState(false); const [down, setDown] = useState(false); const [hover, setHover] = useState<string | null>(null); const [focus, setFocus] = useState(false);
-  const { toast, show } = useToast(); const inFlight = useRef(false); const codeRef = useRef<any>(null); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean } | null>(null);
+  const { toast, show: say } = useToast(); const [err, setErr] = useState('');
+  // an error is also written under the field: the toast can sit behind the keyboard (vibeloop9, iOS)
+  const show = (m: string, k?: 'ok' | 'err') => { if (k === 'err') setErr(m); say(m, k); };
+  useEffect(() => { setErr(''); }, [step, phone, code, dob, name, email, handle, emailCode]);
+  const inFlight = useRef(false); const codeRef = useRef<any>(null); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean } | null>(null);
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const full = '+91' + digits(phone); const steps: Step[] = emailRequired ? [...phoneFirstSteps(true), 'emailCode'] : phoneFirstSteps(false); const at = Math.max(0, steps.indexOf(step));   // the e-mail code is its own step: never "6 of 6" twice
   const run = async (f: () => Promise<void>) => { if (busy || inFlight.current) return; inFlight.current = true; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t('app.screens.PhoneFirst.failed', 'Something went wrong. Try again.'), 'err'); } finally { inFlight.current = false; setBusy(false); } };
@@ -123,6 +127,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
           {step === 'email' ? <TextInput value={email} onChangeText={setEmail} {...fp} autoCapitalize="none" keyboardType="email-address" autoComplete="email" maxLength={200} placeholder="you@example.com" accessibilityLabel={$t('app.screens.PhoneFirst.t_email', 'Your email')} onSubmitEditing={afterEmail} style={field} /> : null}
           {step === 'id' ? <HandlePicker value={handle} onChange={setHandle} onState={setAvail} look={look} autoFocus /> : null}
           {step === 'emailCode' ? boxes(emailCode, onEmailCode) : null}
+          {err && step !== 'done' ? <Text accessibilityRole="alert" style={[st.small, { color: c.danger, marginTop: 6 }]}>{err}</Text> : null}
           {step === 'done' && me.current ? <ShareProfileCard name={me.current.name} handle={me.current.handle} onForward={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ShareToChat', params: { type: 'profile', id: me.current!.handle, title: me.current!.name } }] })} onDone={m => show(m)} /> : null}
         </View></Fx>
         <Pressable onPress={go} disabled={busy || !ready} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onHoverIn={() => setHover('cta')} onHoverOut={() => setHover(null)} accessibilityRole="button" accessibilityState={{ disabled: busy || !ready }}
