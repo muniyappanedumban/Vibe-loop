@@ -47,8 +47,6 @@ async def _one(client, path, headers):
     except Exception: return path, None
 
 
-from .route_path import route_path
-
 def install(app):
     @app.middleware("http")
     async def _bundle(request, call_next):
