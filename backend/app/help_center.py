@@ -126,13 +126,13 @@ def put_hours(b: dict, a: M.User = Depends(STAFF), db: Session = Depends(get_db)
 
 # ---------------- help content ----------------
 MAX_MISS_KEYS = 500
-SCRUB = re.compile(r"\S+@\S+|@[\w.]+|\d[\d\s-]{3,}\d|\d{4,}")
+SCRUB = re.compile(r"\S{1,64}@\S{1,253}|@[\w.]{1,64}|\d[\d\s-]{3,30}\d|\d{4}")
 
 def miss_words(db: Session, q: str) -> str:
     """What staff may see of a missed question (vibeloop2 MED): emails, @IDs, links and every word with a digit gone; only plain words of
     letters (2 to 20 long), at most 6 of them. Nothing left: "-". (Only words our help already uses would show nothing at all: any such word
     finds an article, so it is never a miss.)"""
-    ws = [w for w in _norm(SCRUB.sub(" ", re.sub(r"https?://\S+", " ", (q or "")[:500]))).split() if 2 <= len(w) <= 20 and not any(c.isdigit() for c in w) and w.isalpha()]
+    ws = [w for w in _norm(SCRUB.sub(" ", re.sub(r"https?://\S{1,2000}", " ", (q or "")[:500]))).split() if 2 <= len(w) <= 20 and not any(c.isdigit() for c in w) and w.isalpha()]
     return " ".join(ws[:6])[:80] or "-"
 
 def record_miss(db: Session, q: str):
