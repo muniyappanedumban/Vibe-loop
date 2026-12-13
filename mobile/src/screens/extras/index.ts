@@ -376,3 +376,6 @@ import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > T
 Object.assign(ADDON_SCREENS, { ProfileTools });
 import { SoundSettings } from '../SoundSettings';      // clear sound and picture (clearSound, OFF)
 Object.assign(ADDON_SCREENS, { SoundSettings });
+import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
+import { MyDayFood, MyDayPlanner } from '../MyDayFood';
+Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });
