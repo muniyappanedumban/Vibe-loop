@@ -169,9 +169,9 @@ def my_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {
         "free": {"model": cfg["serverModel"], "device": cfg["serverDevice"], "size": meta.get("size"),
                  "ram": meta.get("ram"), "offline": meta.get("offline", True), "active": bool(cfg["serverOn"]),
-                 "cost": "Free forever — runs on your device, no card"},
+                 "cost": "Runs on your device, no card"},
         "advanced": {"adminEnabled": bool(cfg["externalOn"]), "availableToYou": bool(cfg["externalOn"]) and mine_adv != "off",
                      "yourTier": tier_of(db, u), "unlockTier": unlock[0] if unlock else None,
                      "feeMonthPaise": unlock[1] if unlock else None,
-                     "note": "The on-device model is always included at no cost. The advanced cloud model is optional, needs a paid plan, and nothing is ever charged without your consent."},
+                     "note": "The on-device model comes with your plan. The advanced cloud model is optional, needs a paid plan, and nothing is ever charged without your consent."},
     }

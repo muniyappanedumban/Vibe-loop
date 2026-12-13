@@ -46,7 +46,7 @@ for _k in ENGINES: BASE["features"].setdefault(_k, False); META[_k] = ("core", "
 TIERS = ("free", "plus", "pro", "business", "enterprise")
 RISK = ("low", "medium", "high")
 # The catalogue: id → (name, engine switch, risk, value per tier). A value is "off", "basic", "advanced", or a number = uses a day.
-# The Free column is the owner's lifetime promise: an admin may lower a number but never turn a LOCKED_FREE feature off.
+# The Free column's core: an admin may lower a number but not turn a LOCKED_FREE feature off (the whole Free plan is priced or switched off on the plans page).
 CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
     "chat":          ("AI chat",                      "rjiChat",        "low",    (100, 500, 2000, 10000, 100000)),
     "voice":         ("Voice assistant",              "rjiVoice",       "low",    ("basic", "advanced", "advanced", "advanced", "advanced")),
@@ -72,7 +72,7 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
     "payments":      ("Payments through RJI AI",      "rjiAutomation",  "high",   ("off", "off", "off", "basic", "advanced")),
     "shield":        ("RJI Shield scam and safety check", "rjiShield",   "low",    ("basic", "advanced", "advanced", "advanced", "advanced")),
 }
-LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # lifetime-free core: never "off" on Free
+LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # the Free plan's core: never "off" on Free
 USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "autoComments", "autoPost", "scheduling", "video", "messaging",
                  "email", "sms", "phone", "calls", "memory", "notifications", "ads", "social", "externalApps", "background",
                  "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks")
@@ -149,6 +149,9 @@ def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: 
         if switches and fid in ids and not s["switches"].get(sw, True): raise HTTPException(403, f"{name} is off in your {NAME} settings")       # 4 own switch
     if switches and risk in ACTS and s["paused"]: raise HTTPException(403, f"Your {NAME} automations are paused")                  # 4 pause all (reads with switches=False still answer)
     tier, v = value_for(db, u, fid)                                                                                                 # 3 tier
+    if tier == "free":
+        from .rji_plans import free_open
+        if not free_open(db, u): raise HTTPException(402, f"Choose an {NAME} plan to use {name}.")       # the admin priced Free or switched it off
     if v == "off": raise HTTPException(403, f"{name} is not in your {NAME} plan" if fid not in (a.get("off") or []) else f"{name} is off for this account")
     if isinstance(v, int):                                                                                                          # 7 limit
         used = int(usage(db, u.id).get(fid) or 0)
@@ -272,7 +275,7 @@ def put_entitlements(b: dict[str, dict[str, object]], a: M.User = Depends(STAFF)
         if fid not in CATALOGUE: raise HTTPException(422, f"unknown feature {fid}")
         for t, v in tv.items():
             if t not in TIERS or not (v in ("off", "basic", "advanced") or (isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 10_000_000)): raise HTTPException(422, f"bad value for {fid}.{t}")
-            if fid in LOCKED_FREE and t == "free" and v == "off": raise HTTPException(409, f"{CATALOGUE[fid][0]} is part of the lifetime-free promise and stays on for Free")
+            if fid in LOCKED_FREE and t == "free" and v == "off": raise HTTPException(409, f"{CATALOGUE[fid][0]} is part of the Free plan's core and stays on for Free")
     row = kv_lock(db, NS, "entitlements", {}); cur = dict(row.value or {})
     for fid, tv in b.items(): cur[fid] = {**(cur.get(fid) or {}), **tv}
     row.value = cur; audit(db, a.handle, "rji.entitlements", ",".join(sorted(b))); db.commit()
@@ -300,7 +303,7 @@ def put_user(uid: str, b: UserAdminIn, a: M.User = Depends(STAFF), db: Session =
     if not db.get(M.User, uid): raise HTTPException(404, "No such user")
     bad = [k for k in (b.limits or {}) if k not in CATALOGUE] + [k for k in (b.off or []) if k not in CATALOGUE]
     if bad: raise HTTPException(422, f"unknown feature {bad[0]}")
-    if any(k in LOCKED_FREE for k in (b.off or [])): raise HTTPException(409, "The lifetime-free core cannot be taken from one person; suspend the account instead")
+    if any(k in LOCKED_FREE for k in (b.off or [])): raise HTTPException(409, "The Free plan's core cannot be taken from one person; suspend the account instead")
     row = kv_lock(db, NS, f"admin:{uid}", {}); v = dict(row.value or {})
     if b.clearTier: v.pop("tier", None); v.pop("until", None)
     if b.tier is not None: v["tier"] = b.tier; v["until"] = b.until

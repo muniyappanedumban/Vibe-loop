@@ -1,5 +1,5 @@
 """RJI AI help and support (owner 12 Dec: "customer support voice call reply … without human help"). features.rjiSupport OFF; catalogue "support"
-is in the lifetime-free core.
+is in the Free plan's core.
 
 What it does, honestly: RJI answers from the Help Centre articles the person's context sees (support_help.resolve: module, platform, language,
 State), ranked by public_help_ask.rank (rules; a model, when on, only rephrases in the person's language). When nothing fits it DRAFTS a support

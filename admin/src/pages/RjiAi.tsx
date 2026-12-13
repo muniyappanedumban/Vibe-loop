@@ -3,6 +3,7 @@
    server call that is audited; nothing here is decorative. Everything of RJI AI is OFF until the owner turns features.rji on. */
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
+import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { KIT } from '../App';
@@ -24,7 +25,7 @@ type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; renderer:
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach'] as const;
+const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights'] as const;
 type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
 type SupportCfg = { autoTicket: boolean; escalateWords: string[]; note: string };
 type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
@@ -79,7 +80,7 @@ export function RjiAi() {
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
     <Card title="RJI AI" extra={ov ? <Pill tone={ov.on ? 'mint' : 'gray'}>{ov.on ? 'on' : 'off (features.rji)'}</Pill> : null}>
-      <p className="muted">The assistant inside VibeLoop. Lifetime-free core, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All switches → rji, rjiChat … rjiSupport.</p>
+      <p className="muted">The assistant inside VibeLoop. A Free plan you control, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All switches → rji, rjiChat … rjiSupport.</p>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{TABS.map(t => <button key={t} className={'chip' + (tab === t ? ' on' : '')} onClick={() => open(t)}>{t}</button>)}</div>
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </Card>
@@ -91,7 +92,7 @@ export function RjiAi() {
       <Card title="Paid RJI AI plans, active now"><table className="tbl"><tbody>{Object.entries(ov.people.paidByTier).map(([t, n]) => <tr key={t}><td>{ov.plans[t]?.name ?? t}</td><td>{n}</td></tr>)}</tbody></table></Card>
     </> : <Card title="Overview"><p className="muted">{msg ?? 'Loading…'}</p></Card>)}
     {tab === 'Entitlements' && ent && <Card title="Feature × tier">
-      <p className="muted">A value is off, basic, advanced, or a number of uses a day. The Free core (locked) can be limited but never turned off: the owner's lifetime-free promise.</p>
+      <p className="muted">A value is off, basic, advanced, or a number of uses a day. The Free core (locked) can be limited but not turned off here; price the Free plan or switch it off on the Plans tab.</p>
       <table className="tbl"><thead><tr><th>Feature</th><th>Engine</th><th>Risk</th>{ent.tiers.map(t => <th key={t}>{t}</th>)}</tr></thead><tbody>
         {Object.entries(ent.catalogue).map(([fid, c]) => <tr key={fid}><td>{c.name}{c.lockedFree ? <> <Pill tone="mint">free core</Pill></> : null}</td><td className="muted">{c.engine}</td><td>{c.risk}</td>
           {ent.tiers.map(t => <td key={t}><input className="narrow" aria-label={`${c.name} ${t}`} defaultValue={String(ent.values[fid][t])} disabled={busy} onBlur={e => e.target.value !== String(ent.values[fid][t]) && setEntValue(fid, t, e.target.value.trim())} /></td>)}</tr>)}
@@ -100,11 +101,11 @@ export function RjiAi() {
     {tab === 'Plans' && plans && <Card title="Plans and prices (minor units are shown as rupees)">
       <p className="muted">Nothing renews by itself (India pricing rule): the person pays each period. Payments stay sandbox-only until the owner approves live spend.</p>
       <table className="tbl"><thead><tr><th>Tier</th><th>Name</th><th>Monthly</th><th>Yearly</th><th>Trial days</th><th>On</th></tr></thead><tbody>
-        {Object.entries(plans).map(([t, p]) => <tr key={t}><td>{t}</td><td><input aria-label={`${t} name`} defaultValue={p.name} disabled={busy || t === 'free'} onBlur={e => e.target.value !== p.name && savePlan(t, { name: e.target.value })} /></td>
-          <td>{t === 'free' ? '₹0' : <input className="narrow" aria-label={`${t} monthly price`} defaultValue={p.month / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.month && savePlan(t, { month: Math.round(Number(e.target.value) * 100) })} />}</td>
-          <td>{t === 'free' ? '₹0' : <input className="narrow" aria-label={`${t} yearly price`} defaultValue={p.year / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.year && savePlan(t, { year: Math.round(Number(e.target.value) * 100) })} />}</td>
+        {Object.entries(plans).map(([t, p]) => <tr key={t}><td>{t}</td><td><input aria-label={`${t} name`} defaultValue={p.name} disabled={busy} onBlur={e => e.target.value !== p.name && savePlan(t, { name: e.target.value })} /></td>
+          <td>{<input className="narrow" aria-label={`${t} monthly price`} defaultValue={p.month / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.month && savePlan(t, { month: Math.round(Number(e.target.value) * 100) })} />}</td>
+          <td>{<input className="narrow" aria-label={`${t} yearly price`} defaultValue={p.year / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.year && savePlan(t, { year: Math.round(Number(e.target.value) * 100) })} />}</td>
           <td><input className="narrow" aria-label={`${t} trial days`} defaultValue={p.trialDays} disabled={busy || t === 'free'} onBlur={e => Number(e.target.value) !== p.trialDays && savePlan(t, { trialDays: Number(e.target.value) })} /></td>
-          <td>{t === 'free' ? <Pill tone="mint">always</Pill> : <Toggle on={p.on} label={`${t} on`} disabled={busy} onClick={() => savePlan(t, { on: !p.on })} />}</td></tr>)}
+          <td>{<Toggle on={p.on} label={`${t} on`} disabled={busy} onClick={() => savePlan(t, { on: !p.on })} />}</td></tr>)}
       </tbody></table>
       <p className="small">Bundle a tier into a VibeLoop plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
     </Card>}
@@ -118,7 +119,7 @@ export function RjiAi() {
           <tr><td>Daily chat limit</td><td><input className="narrow" aria-label="chat limit" defaultValue={person.admin.limits?.chat ?? ''} disabled={busy} onBlur={e => e.target.value && setPerson_({ limits: { ...(person.admin.limits ?? {}), chat: Number(e.target.value) } })} /></td></tr>
           <tr><td>Suspend RJI AI for this person</td><td><Toggle on={!!person.admin.suspended} danger label="suspend" disabled={busy} onClick={() => setPerson_({ suspended: !person.admin.suspended })} /></td></tr>
           <tr><td>Usage today</td><td className="muted">{Object.entries(person.usageToday).map(([k, n]) => `${k} ${n}`).join(' · ') || 'none'}</td></tr>
-          <tr><td>Off for this person</td><td className="muted">{(person.admin.off ?? []).join(', ') || 'nothing'} (the lifetime-free core cannot be taken from one person)</td></tr>
+          <tr><td>Off for this person</td><td className="muted">{(person.admin.off ?? []).join(', ') || 'nothing'} (the Free plan's core cannot be taken from one person)</td></tr>
         </tbody></table></>}
     </Card>}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>
@@ -278,5 +279,6 @@ export function RjiAi() {
         <td><Toggle on={vision.features[key] === true} label={f.name} disabled={busy} onClick={() => saveVision({ features: { [key]: !(vision.features[key] === true) } })} /></td></tr>)}</tbody></table>
     </Card>}
     {tab === 'Outreach' && <><RjiOutreachCard /><RjiLeadsCard /></>}
+    {tab === 'Insights' && <><RjiInsightsCard /><RjiLessonsCard /></>}
   </>;
 }

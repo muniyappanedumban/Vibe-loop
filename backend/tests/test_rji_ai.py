@@ -141,7 +141,7 @@ def test_separate_rji_plan_trial_paid_period_bundle_and_admin_grant(client, riya
     assert p["mine"]["tier"] == "free" and p["renewsItself"] is False and [t["tier"] for t in p["tiers"]] == ["free", "plus", "pro", "business"]
     assert next(t for t in p["tiers"] if t["tier"] == "plus")["month"] == 19900
     # admin prices
-    assert client.put("/admin/rji/plans", headers=admin, json={"free": {"month": 100}}).status_code == 409
+    assert client.put("/admin/rji/plans", headers=admin, json={"free": {"blurb": "Basic chat"}}).status_code == 200      # Free is edited like the others (owner 13 Dec); pricing it is covered in test_rji_rows
     assert client.put("/admin/rji/plans", headers=admin, json={"plus": {"month": 14900, "trialDays": 3}}).json()["plus"]["month"] == 14900
     assert client.put("/admin/rji/plans", headers=riya, json={"plus": {"month": 1}}).status_code == 403
     # trial, once
@@ -186,7 +186,7 @@ def test_subscribe_asks_the_money_engine(client, riya, on):
     on()
     r = client.post("/rji/subscribe", headers=riya, json={"tier": "plus", "period": "month"})
     assert r.status_code in (409, 503, 404, 403) and r.status_code != 200      # no provider configured in tests: the money engine's own refusal, nothing written
-    assert client.post("/rji/subscribe", headers=riya, json={"tier": "free"}).status_code == 422
+    assert client.post("/rji/subscribe", headers=riya, json={"tier": "free"}).status_code == 409      # Free has no price by default: nothing to buy
 
 
 def test_models_admin_and_health(client, admin, on, monkeypatch):
