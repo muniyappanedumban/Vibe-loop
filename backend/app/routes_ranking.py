@@ -119,6 +119,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         scored.append((RK.score(f, cfg, ctx), p))
     if mode in ("foryou", "trending"):
         from . import pulse_score; scored = pulse_score.apply(db, u, scored, eng, comp, t0)      # 41 decisions #36: staged reach by Pulse Score (features.pulseScore, OFF: unchanged)
+    if mode == "foryou":
+        from . import my_algorithm; scored = my_algorithm.apply(db, u, scored)      # the person's own topics, after the ranking (features.myAlgorithm, OFF: unchanged)
     boosts = {}
     if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
@@ -212,6 +214,8 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
             boost = {"boosted": True, "kind": b.kind, "text": "The creator boosted this post (paid)" if b.kind == "paid" else "LoopVib gave this post a boost",
                      "note": f"A boost can raise a post's ranking by at most {SB.settings(db)['maxMultiplier']:g}×. It never shows posts to people who couldn't see them otherwise."}
             details.insert(0, {"code": "boost", "text": boost["text"]})
+    from .my_algorithm import why as mine
+    if t := mine(db, u, p): details.append({"code": "mine", "text": t})
     if not details: details = [{"code": "popular", "text": "It's popular in Glow right now"}]
     return {"postId": p.id, "reasons": [d["text"] for d in details], "details": details, "feedDial": dial, "boost": boost,
             "controls": ["Not interested in this post", "See less from this person", f"See less about {p.interest}", "Feed Dial", "Turn off boosted posts"]}

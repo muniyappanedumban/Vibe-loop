@@ -31,6 +31,9 @@ Object.assign(ADDON_SCREENS, { OrgInvites });
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
+// Your algorithm: topics to see more or less of (features.myAlgorithm, OFF)
+import { MyAlgorithm } from '../MyAlgorithm';
+Object.assign(ADDON_SCREENS, { MyAlgorithm });
 
 // Joining a Loop with its creator's one-time code
 import { JoinLoop } from '../LoopInvite';
