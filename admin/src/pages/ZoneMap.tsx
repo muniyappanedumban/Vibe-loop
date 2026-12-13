@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { CITIES, contains, H, INDIA, inIndia, MAX_SHAPES, pointsOf, shapeError, shapeText, toLatLng, toXY, W, type Shape, type View } from '../mapShapes';
 import type { Zone } from '../zones';
+import { TileCredit, TileLayer, useMapTiles } from './MapTiles';
 
 type Tool = 'circle' | 'hexagon' | 'polygon' | 'test';
 const TOOLS: [Tool, string, string][] = [['circle', 'Circle', 'Click the centre. The size is the km box.'], ['hexagon', 'Hexagon', 'Click the centre. Corners are the km box away.'],
@@ -16,6 +17,7 @@ export function ZoneMap({ zs, setShapes }: { zs: [string, Zone][]; setShapes: (k
   const [zk, setZk] = useState(zs[0]?.[0] ?? ''); const [tool, setTool] = useState<Tool>('circle'); const [km, setKm] = useState(5); const [v, setV] = useState<View>(INDIA);
   const [draft, setDraft] = useState<[number, number][]>([]); const [msg, setMsg] = useState<string | null>(null); const [hit, setHit] = useState<{ at: [number, number]; text: string } | null>(null);
   const [coord, setCoord] = useState(''); const [on, setOn] = useState<boolean | null>(null); const [reach, setReach] = useState<{ pins: number; located: number } | null>(null);
+  const tiles = useMapTiles();
   const svg = useRef<SVGSVGElement>(null); const drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
   const zone = zs.find(x => x[0] === zk)?.[1]; const mine = zone?.shapes ?? [];
   useEffect(() => { if (!zs.some(x => x[0] === zk)) setZk(zs[0]?.[0] ?? ''); }, [zs, zk]);
@@ -58,7 +60,7 @@ export function ZoneMap({ zs, setShapes }: { zs: [string, Zone][]; setShapes: (k
         onPointerMove={e => { const d = drag.current; if (!d) return; const r = svg.current!.getBoundingClientRect(); const dx = (e.clientX - d.x) * W / r.width, dy = (e.clientY - d.y) * H / r.height;
           if (Math.abs(dx) + Math.abs(dy) > 4) { d.moved = true; const [la, ln] = toLatLng(d.v, W / 2 - dx, H / 2 - dy); setV({ ...d.v, lat: la, lng: ln }); } }}
         onPointerUp={e => { const d = drag.current; drag.current = null; if (d && !d.moved) { const [x, y] = xy(e); const [la, ln] = toLatLng(v, x, y); place(la, ln); } }}>
-        <rect width={W} height={H} className="zmbg" />
+        <rect width={W} height={H} className="zmbg" /><TileLayer cfg={tiles} v={v} />
         {lines.map(([isLat, a]) => { const [x, y] = isLat ? toXY(v, a, v.lng) : toXY(v, v.lat, a); return isLat
           ? <g key={'a' + a}><line x1={0} x2={W} y1={y} y2={y} className="zmgrid" /><text x={4} y={y - 3} className="zmtick">{a}° N</text></g>
           : <g key={'o' + a}><line y1={0} y2={H} x1={x} x2={x} className="zmgrid" /><text x={x + 3} y={H - 5} className="zmtick">{a}° E</text></g>; })}
@@ -72,6 +74,7 @@ export function ZoneMap({ zs, setShapes }: { zs: [string, Zone][]; setShapes: (k
       <div className="zmzoom"><button type="button" className="btn sm ghost" aria-label="Zoom in" onClick={() => zoom(0.5)}>+</button><button type="button" className="btn sm ghost" aria-label="Zoom out" onClick={() => zoom(2)}>−</button>
         <button type="button" className="btn sm ghost" onClick={() => setV(INDIA)}>All India</button><span className="small muted">View is about {kmWide.toLocaleString('en-IN')} km tall</span></div>
     </div>
+    <TileCredit cfg={tiles} />
     <form className="zmbar mt" onSubmit={e => { e.preventDefault(); const m = coord.split(/[,\s]+/).filter(Boolean).map(Number);
       if (m.length !== 2 || m.some(n => !Number.isFinite(n))) return setMsg('Type latitude, longitude. For example 12.1211, 78.1582'); setV(p => ({ ...p, lat: m[0], lng: m[1], span: Math.min(p.span, 2) })); place(m[0], m[1]); }}>
       <label className="small grow">By coordinates <input placeholder="12.1211, 78.1582" value={coord} onChange={e => setCoord(e.target.value)} aria-label="Latitude, longitude" /></label>

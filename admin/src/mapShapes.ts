@@ -45,9 +45,30 @@ export const shapeText = (s: Shape) => s.type === 'polygon' ? `Polygon, ${s.poin
 export type View = { lat: number; lng: number; span: number };      // centre and height in degrees of latitude
 export const W = 720, H = 560;
 export const INDIA: View = { lat: 21.8, lng: 82.7, span: 33 };
-const kx = (v: View) => Math.cos(rad(v.lat));
-export const toXY = (v: View, lat: number, lng: number): [number, number] => [W / 2 + (lng - v.lng) * kx(v) * H / v.span, H / 2 - (lat - v.lat) * H / v.span];
-export const toLatLng = (v: View, x: number, y: number): [number, number] => [r6(v.lat - (y - H / 2) * v.span / H), r6(v.lng + (x - W / 2) * v.span / (H * kx(v)))];
+/* Web Mercator, the projection every map-tile provider uses, so a background map lines up with what is drawn. */
+const merc = (lat: number) => Math.log(Math.tan(Math.PI / 4 + rad(Math.max(-85, Math.min(85, lat))) / 2));
+const unmerc = (m: number) => (2 * Math.atan(Math.exp(m)) - Math.PI / 2) * 180 / Math.PI;
+/** Drawing units per radian of longitude for a view (its span of latitude fills the height). */
+export const scaleOf = (v: View) => H / (merc(v.lat + v.span / 2) - merc(v.lat - v.span / 2));
+export const toXY = (v: View, lat: number, lng: number): [number, number] => { const k = scaleOf(v); return [W / 2 + rad(lng - v.lng) * k, H / 2 - (merc(lat) - merc(v.lat)) * k]; };
+export const toLatLng = (v: View, x: number, y: number): [number, number] => { const k = scaleOf(v); return [r6(unmerc(merc(v.lat) - (y - H / 2) / k)), r6(v.lng + (x - W / 2) / k * 180 / Math.PI)]; };
+
+/** The map tiles that cover a view: zoom level, and each tile's place and size in drawing units. */
+export type Tile = { z: number; x: number; y: number; left: number; top: number; size: number };
+export function tilesFor(v: View, max = 60): Tile[] {
+  const k = scaleOf(v); const z = Math.max(2, Math.min(18, Math.round(Math.log2(k * 2 * Math.PI / 256)))); const n = 2 ** z; const size = k * 2 * Math.PI / n;
+  const wx = (lng: number) => (lng + 180) / 360 * n, wy = (lat: number) => (1 - merc(lat) / Math.PI) / 2 * n;      // world position in tiles
+  const cx = wx(v.lng), cy = wy(v.lat); const x0 = Math.floor(cx - W / 2 / size), x1 = Math.floor(cx + W / 2 / size), y0 = Math.floor(cy - H / 2 / size), y1 = Math.floor(cy + H / 2 / size);
+  const out: Tile[] = [];
+  for (let y = Math.max(0, y0); y <= Math.min(n - 1, y1); y++) for (let x = x0; x <= x1; x++) { if (x < 0 || x >= n) continue; out.push({ z, x, y, left: W / 2 + (x - cx) * size, top: H / 2 + (y - cy) * size, size }); }
+  return out.length > max ? [] : out;
+}
+/** What the admin saved for the map background. The address must be https and name the tile ({z}, {x}, {y}). */
+export type TileCfg = { on?: boolean; url?: string; credit?: string };
+export const tileUrlError = (u: string): string | null => !u.trim() ? 'Type the map address' : !/^https:\/\/[^\s"'<>]+$/.test(u.trim()) ? 'The address must start with https://'
+  : ['{z}', '{x}', '{y}'].some(t => !u.includes(t)) ? 'The address must contain {z}, {x} and {y}' : null;
+export const tileUrl = (tpl: string, t: Tile) => tpl.trim().replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)).replace('{s}', 'a');
+export const tilesOn = (c?: TileCfg | null) => !!c && c.on === true && !!c.url && tileUrlError(c.url) === null;
 
 /** State and territory capitals: landmarks so staff can find their place on the map. Public facts; nothing about people. */
 export const CITIES: [string, number, number][] = [
