@@ -232,6 +232,7 @@ META["shopShipping"] = ("money", "vibeloop4", "normal", ["bizCatalog"])      # o
 META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
 META["adsPerson"] = ("ads", "vibeloop4", "money", [])      # owner 12 Dec: per-person ads ON/OFF, ON by default
 META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
+META["forgotPassword"] = ("core", "vibeloop4", "normal", [])      # vl5 audit #31: forgot password by code, OFF
 META["leadChat"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # owner 12 Dec leads part B: chat with a lead, a group per form, OFF
 META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
 META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF

@@ -951,6 +951,13 @@
   "place": "Glow",
   "status": "development"
  },
+ "forgotPassword": {
+  "name": "Forgot password",
+  "purpose": "People reset a forgotten password with a code sent to their email or phone",
+  "category": "future",
+  "place": "Both",
+  "status": "development"
+ },
  "leadChat": {
   "name": "Chat with leads",
   "purpose": "Open a chat with a lead who agreed to be contacted, and a Hush group per lead form",

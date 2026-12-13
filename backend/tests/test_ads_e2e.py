@@ -19,6 +19,8 @@ def test_ads_manager_end_to_end(client, admin, riya):
     a = advertiser(c, admin, riya)                                                   # 3 ad account + verified + 4 sandbox top-up
     db = SessionLocal()
     bal = sum(e.amount for e in db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a["id"])))
+    jb = J.balances(db, include_test=True)                                           # #33: the top-up is customer money, a liability, not revenue
+    assert jb.get("revenue_ads", 0) == 0 and jb.get("advertiser_wallet", 0) == -500000, jb
     db.close(); assert bal == 500000
     now = M.now_ms(); tz = {"zone": {"states": ["TN"]}}
     q = c.post("/business/campaigns/quote", json={"budget": 300000, "startAt": now - 1000, "endAt": now + 7 * DAY,
