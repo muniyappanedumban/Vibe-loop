@@ -5,6 +5,7 @@ from tests.conftest import login
 
 def test_coverage_edit_and_app_config(client, admin):
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     ov = client.get("/admin/i18n", headers=admin).json()
     ta = next(x for x in ov["languages"] if x["lang"] == "ta"); total = ov["keys"]; before = ta["translated"]
     assert total >= 20 and ta["missing"] == total - before
@@ -57,6 +58,8 @@ def test_lexicon_seed_status_meta_and_rename(client, admin):
     assert client.put("/admin/i18n/ta", json={"status": {"name.Cockpit": "bogus"}}, headers=admin).status_code == 400
     assert client.put("/admin/i18n/ta/meta", json={"source": "native", "reviewed": True, "reviewer": "Native Reviewer", "native": True}, headers=admin).json()["reviewed"] is True
     assert client.put("/admin/i18n/hi/meta", json={"reviewed": True}, headers=admin).status_code == 400   # §13: reviewer + native required
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200      # the app is told only about languages that are on
     meta = client.get("/app-config?lang=ta").json()["languages"]["meta"]
     assert meta["ta"]["source"] == "native" and meta["ta"]["reviewed"] and 0 < meta["ta"]["coverage"] <= 1 and meta.get("sat", {}).get("coverage", 0) < 1 and meta["en"]["coverage"] == 1
     assert meta["hi"]["source"] == "machine" and meta["hi"]["reviewed"] is False
@@ -75,6 +78,7 @@ def test_native_review_of_machine_drafts(client, admin, riya, monkeypatch):
     assert BASE["features"]["langReview"] is False and client.get("/admin/i18n/hi/review", headers=admin).status_code == 404
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "langReview", True)
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     assert client.get("/admin/i18n/hi/review", headers=riya).status_code in (401, 403)
     q = client.get("/admin/i18n/hi/review?limit=3", headers=admin).json()
     assert q["total"] > 100 and q["left"] == q["total"] and len(q["items"]) == 3 and q["reviewer"] is None

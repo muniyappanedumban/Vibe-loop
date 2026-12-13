@@ -40,7 +40,7 @@ def catalogue(db: Session) -> dict:
     return {**SEED, **registered(db), **R.EN_STRINGS, **base}
 
 def _lang(db: Session, lang: str) -> str:
-    if lang not in (R.languages(db).get("available") or []): raise HTTPException(404, "Language isn't offered (add it in Lingo first)")
+    if lang not in R.ALL_LANGS: raise HTTPException(404, "Unknown language")      # a language is translated and reviewed while it is still OFF
     return lang
 
 def _layer_key(lang: str) -> str: return "base" if lang == "en" else f"lang:{lang}"
@@ -123,17 +123,21 @@ def put_keys(b: dict = Body(...), a: M.User = Depends(CFG), db: Session = Depend
     db.merge(M.KV(ns="i18n", key="keys", value=reg)); audit(db, a.handle, "i18n.keys", f"{len(b)} keys"); db.commit()
     return {"keys": len(reg)}
 
+def _pct(n: int, of: int) -> float: return int(1000 * n / of) / 10 if of else 0.0      # rounded down: 100 means all of them
+
 @router.get("/admin/i18n")
 def overview(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     cat = catalogue(db); keys = translatable(cat, db); total = len(keys); langs = R.languages(db)
-    out = []
-    for l in langs.get("available") or []:
+    out = []; en = set(_english()) | set(keys)
+    for l in R.ALL_LANGS:
         if l == "en": continue
-        s = effective(db, l); done = sum(1 for k in keys if s.get(k)); m = pack_meta(db, l); st = key_status(db, l)
+        s = effective(db, l); drafts = set(shipped(l).get("draft") or {}); done = sum(1 for k in keys if s.get(k)); m = pack_meta(db, l); st = key_status(db, l)
         out.append({"lang": l, "translated": done, "total": total, "missing": total - done, "extra": sum(1 for k in s if k not in cat and k not in keys),
                     "machine": sum(1 for k in keys if s.get(k) and status_of(st, m, k) == "machine"),
                     "coverage": round(done / total, 4) if total else None, **m})
-    return {"default": langs.get("default"), "keys": total, "languages": out}
+        have = {k for k in en if s.get(k)}; ok = sum(1 for k in have if status_of(st, m, k) == "reviewed")      # over every text of the app, drafts included
+        out[-1].update({"on": l in langs["available"], "texts": len(en), "translatedPct": _pct(len(have | (drafts & en)), len(en)), "reviewedPct": _pct(ok, len(en))})
+    return {"packsOn": not R.english_only(R.layers(db)), "default": langs.get("default"), "keys": total, "languages": out}
 
 @router.get("/admin/i18n/{lang}")
 def one(lang: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):

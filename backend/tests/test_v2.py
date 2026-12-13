@@ -309,6 +309,7 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert s["resolvedFor"]["zone"] == "IN-SOUTH" and s["banner"]["suggestLang"] == "ta"
     assert [n["key"] for n in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: Hindi only once an admin turns languagePacks on (CE 2 Dec)
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     hi = client.get("/app-config?country=US&lang=hi").json()
     assert hi["resolvedFor"]["country"] == "IN" and hi["nav"]["social"][0]["label"] == "हब"   # India-only (owner, 28 Nov): any country → IN
     assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "IN"
@@ -338,6 +339,7 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
 
 def test_config_language_does_not_leak_between_requests(client, admin):
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     ta = client.get("/app-config?lang=ta&country=IN").json()
     en = client.get("/app-config?lang=en&country=US").json()
     assert ta["nav"]["social"][0]["label"] != en["nav"]["social"][0]["label"]

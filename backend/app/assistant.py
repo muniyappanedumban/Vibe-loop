@@ -115,8 +115,8 @@ def start(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Session
     from .ai_stop import refuse, refuse_own
     refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req)); from .ai_stop import spend; spend(db, u, "saathi")
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
-    from .config_resolver import english_only_now
-    if english_only_now(db): lang = "en"      # R100: English only while languagePacks is OFF
+    from .config_resolver import language_on
+    if not language_on(db, lang): lang = "en"      # R100: English while languagePacks or this language's own switch is OFF
     v = {"user": u.id, "module": b.module, "lang": lang, "at": M.now_ms(), "messages": [{"from": "saathi", "text": _t("hello", lang), "at": M.now_ms()}]}
     db.add(M.KV(ns="assistantConv", key=cid, value=v)); db.commit()
     return {"id": cid, "label": LABEL[lang], "automated": True, **v}
