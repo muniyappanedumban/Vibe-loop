@@ -75,8 +75,8 @@ def get(db: Session, m: M.MediaFile, name: str, w: int) -> str | None:
     try:
         mid, mime = m.id, m.mime; db.close()      # no database connection is held while FFmpeg works
         out = path(copy); os.makedirs(os.path.dirname(out), exist_ok=True)
-        tmp = storage.fetch_temp(name) if storage.is_s3() else None; src = tmp or os.path.join(storage._media_dir(), name)
-        if not os.path.isfile(src): return None
+        tmp = storage.fetch_temp(name) if storage.is_s3() else None; src = tmp or storage.inside(storage._media_dir(), name)
+        if not src or not os.path.isfile(src): return None
         _make(src, out, mime, side); good = os.path.getsize(out) > 0
         if storage.is_s3():
             try: storage.client().upload_file(out, storage._bucket(), storage._key(copy), ExtraArgs=storage._upload_args(copy, mime))

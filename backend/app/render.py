@@ -233,8 +233,16 @@ def progress_seconds(line: str) -> float | None:
     return None
 
 
+def safe_cmd(cmd) -> list[str]:
+    """CodeQL command-line injection: only an argument list (never a shell string), starting with our own ffmpeg/ffprobe, every part a plain string with no NUL."""
+    if not isinstance(cmd, (list, tuple)) or not cmd or cmd[0] not in {b for b in (FFMPEG, FFPROBE) if b}: raise FFmpegError("not an ffmpeg command")
+    if any(not isinstance(a, str) or "\x00" in a for a in cmd): raise FFmpegError("bad ffmpeg argument")
+    return list(cmd)
+
+
 def run(cmd: list[str]):
     import time
+    cmd = safe_cmd(cmd)
     left = TIMEOUT_SEC
     if getattr(_job, "deadline", None): left = min(left, max(1.0, _job.deadline - time.monotonic()))
     if cmd and cmd[0] == FFMPEG and "-threads" not in cmd: cmd = [cmd[0], "-threads", THREADS, *cmd[1:]]
