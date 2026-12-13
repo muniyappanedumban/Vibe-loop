@@ -59,3 +59,7 @@ test('first start, 14 Dec: one permission question a day, the place question on 
   assert.match(h, /module !== 'social' \|\| await P\.askedToday\(\)\) return; await P\.markAsked\(\)/); assert.match(p, /if \(await askedToday\(\)\) return false;/);
   assert.match(s, /if \(prm\?\.other\) return <SignInLegacy/); assert.doesNotMatch(src('screens/SkySignIn.tsx'), />VL</);
 });
+
+test('a place answer given before is still sent at start (14 Dec: a comment had swallowed that line)', () => {
+  assert.match(src('components/LocationConsentHost.tsx'), /^\s*else if \(s\) send\(account, s\.choice, trigger\)/m);
+});
