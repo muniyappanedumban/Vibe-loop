@@ -75,6 +75,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "audienceReview", "thumbs", "thumbs_busy", "signupReview", "gmatchq", "gmatched", "ghist", "feedlog", "suggestlog",   # R53/R71/R77 (vibeloop2)
                                 "hoodrules", "hoodrsvp", "quiet_held", "themereport",   # audit A Hood extras (vibeloop8)
                                 "acadone",   # R90 Admin Academy passes (vibeloop5)
+                                "shareGroups",   # saved groups of people to share with (vibeloop6)
                                 "flamewarn",   # L1567 a Flame reminder was sent (vibeloop7)
                                 "learnRouteSaved", "learnRoutePlan",   # R186 Learn Route saved listings and stops (vibeloop5)
                                 "frankproof",   # L1531 proven report text (vibeloop7)

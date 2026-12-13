@@ -586,6 +586,9 @@ payouts|Payouts|Money to creators
 platformFees|Platform fee|VibeLoop's share of an order
 creatorFees|Creator fees|What VibeLoop keeps of each sale
 earn|Earn|Memberships and creator income
+chosenPosts|Drops for chosen people|Share a Drop with only some people, or everyone except some
+chosenFlicks|Videos for chosen people|Share a video with only some people, or everyone except some
+chosenPickNumber|Pick people by phone number|Choose who sees a post by typing a phone number
 membersPosts|Members' posts|Posts only members see
 wallet|Wallet credits|Credits to spend, not cash
 billPreview|Cost preview|What a saved campaign can cost

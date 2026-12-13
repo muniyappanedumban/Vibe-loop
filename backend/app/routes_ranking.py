@@ -188,7 +188,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u); RK.attach_states(db, [p], ctx)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
     w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
-    contrib = {k: w[k] * f.get(k, 0.0) for k in w if k != "skip"}
+    contrib = {k: w[k] * f.get(k, 0.0) for k in w if k != "skip" and not (p.audience == "chosen" and k in ("engagement", "completion"))}      # chosen people: nothing about what others did
     age_h = max(0.0, (M.now_ms() - p.at) / 3_600_000)
     text = {
         "relationship": "You're close friends" if f["relationship"] >= 1.5 else ("You're friends" if p.author_id in ctx["friends"] else "You follow this person"),
