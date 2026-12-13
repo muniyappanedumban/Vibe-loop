@@ -155,4 +155,4 @@ def test_a_phone_photo_stored_sideways_comes_out_upright(client, riya, on):
     media("lx_exif", ME, Image.new("RGB", (10, 10))); img = Image.new("RGB", (300, 100), "white"); ex = img.getexif(); ex[0x0112] = 6
     img.save(os.path.join(MEDIA_DIR, "lx_exif.jpg"), "JPEG", exif=ex); drop("lx_e1", "/media/lx_exif.jpg", [])
     r = client.post("/posts/lx_e1/export-photo", headers=riya); assert r.status_code == 200, r.text
-    assert Image.open(os.path.join(MEDIA_DIR, r.json()["url"].split("/")[-1])).size == (100, 300)
+    made = Image.open(os.path.join(MEDIA_DIR, r.json()["url"].split("/")[-1])); assert made.size == (100, 300)
