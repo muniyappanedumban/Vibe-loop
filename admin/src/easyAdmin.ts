@@ -48,7 +48,7 @@ const USED = 'vl.admin.used';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const read = (s: Store): Record<string, number> => { try { const v = JSON.parse(s.getItem(USED) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
 /** One more opening of a page, kept on this browser only. */
-export function countOpen(slug: string, s: Store): void { if (!slug || slug === 'dashboard') return; try { const v = read(s); v[slug] = (Number(v[slug]) || 0) + 1; s.setItem(USED, JSON.stringify(v)); } catch { /* private mode: no list */ } }
+export function countOpen(slug: string, s: Store): void { if (!slug || slug === 'dashboard') return; try { const v = new Map(Object.entries(read(s))); v.set(slug, (Number(v.get(slug)) || 0) + 1); s.setItem(USED, JSON.stringify(Object.fromEntries(v))); } catch { /* private mode: no list */ } }
 /** The pages to show on top: the ones this person opens most, then the starter list, only pages they may open, no page twice. */
 export function mostUsed(allowed: readonly string[], starter: readonly string[], s: Store, n = 8): string[] {
   const v = read(s); const ok = new Set(allowed);
