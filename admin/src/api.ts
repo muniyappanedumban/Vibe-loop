@@ -19,6 +19,10 @@ export interface SearchResult { users: ApiUser[]; posts: { id: string; text: str
   promos?: { id: string; title: string; active: boolean; placement: string[] }[]; uploads?: { id: string; name: string | null; kind: string; mime: string; size: number }[] }
 export type KV<T = Record<string, unknown>> = Record<string, T>;
 
+/** What a page shows when its data would not load. A bare "Not found" from the server means the part is switched off
+ *  (switched-off parts answer exactly like a page that does not exist), so the page says that and where the switch is. */
+export const SWITCHED_OFF = 'This part is switched off on the server. Turn it on in Switch desk to use it.';
+export const loadError = (e: Error): string => /^not (found|available)$/i.test(e.message.trim()) ? SWITCHED_OFF : e.message;
 export class ApiError extends Error {
   status: number; retryAfter: number | null; code = '';   // the server's own code in the body, when it sends one
   constructor(message: string, status: number, retryAfter: number | null = null) { super(message); this.status = status; this.retryAfter = retryAfter; }
@@ -165,7 +169,7 @@ export function useApi<T>(path: string | null) {
   useEffect(() => {
     if (!path) { setLoading(false); return; }
     let live = true; setLoading(true);
-    api<T>(path).then(d => { if (live) { setData(d); setError(null); } }, e => { if (live) setError((e as Error).message); }).finally(() => live && setLoading(false));
+    api<T>(path).then(d => { if (live) { setData(d); setError(null); } }, e => { if (live) setError(loadError(e as Error)); }).finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [path, n]);
   const reload = useCallback(() => setN(x => x + 1), []);

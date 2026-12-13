@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { loadError } from '../api';
 
 type Item = { id: string; text: string; at: number; author: { id: string; handle: string | null } };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
@@ -14,7 +15,7 @@ export function PostDesk() {
   const [open, setOpen] = useState<string | null>(null); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
   const load = useCallback(async (words: string) => {
     try { setItems((await api<{ items: Item[] }>(`/admin/posts/browse?q=${encodeURIComponent(words.trim())}&limit=50`)).items); }
-    catch (e) { setMsg((e as Error).message); }
+    catch (e) { setItems([]); setMsg(loadError(e as Error)); }
   }, []);
   useEffect(() => { load(''); }, [load]);
   const takeDown = async (id: string) => {
@@ -32,7 +33,7 @@ export function PostDesk() {
     </div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {items === null ? <p className="muted">Loading…</p> : null}
-    {items && !items.length ? <p className="muted">No posts match.</p> : null}
+    {items && !items.length && !msg ? <p className="muted">No posts match.</p> : null}
     {items ? <table className="stack"><thead><tr><th>Post</th><th>By</th><th>When</th><th /></tr></thead><tbody>
       {items.map(p => <tr key={p.id}><td data-l="Post">{p.text || <span className="muted">(no words)</span>}</td>
         <td data-l="By">{p.author.handle ?? p.author.id}</td><td data-l="When">{when(p.at)}</td>
