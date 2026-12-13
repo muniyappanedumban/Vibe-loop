@@ -11,7 +11,7 @@ import { CanvasText, Natural } from './CanvasText';
 import { Icon } from './Icon';
 import { ScrollHostCtx } from './ScrollHost';
 import { buzz } from '../lib/comfort';
-import { BIN, HINT, fitted, hit, isHint, moved, movable, binTop, overBin, sized, spread, turn, twisted, MAX_SCALE, MIN_SCALE, type Box } from '../lib/touchLayers';
+import { BIN, HINT, fitted, hit, isHint, measured, reworded, moved, movable, binTop, overBin, sized, spread, turn, twisted, MAX_SCALE, MIN_SCALE, type Box } from '../lib/touchLayers';
 import { place } from '../lib/placement';
 import { MAX_TEXT, type Layer } from '../lib/layers';
 import type { EdLayer } from '../lib/layerDoc';
@@ -27,12 +27,10 @@ export function TouchLayers({ list, onChange, w, h, at, setAt, onUndo, locked, o
   const liveRef = useRef<EdLayer | null>(null); const binRef = useRef(false);
   const draw = (l: EdLayer | null) => { liveRef.current = l; setLive(l); }; const overIt = (v: boolean) => { if (v !== binRef.current) { binRef.current = v; setBin(v); if (v) buzz(); } };
   const aspect = (l: EdLayer) => { const n = naturals.current[String(l.id)]; return n ? n.h / Math.max(1, n.w) : 1; };
-  const [boxes, setBoxes] = useState(0); const known = useRef(new Set<string>()); const drawnFor = useRef<Record<string, string>>({}); const sizedFor = useRef<Record<string, string>>({});
+  const [boxes, setBoxes] = useState(0); const known = useRef(new Set<string>()); const drawnFor = useRef<Record<string, string>>({});
   fit.current = l => (naturals.current[String(l.id)] ? fitted(l, w, h, aspect(l)) : l);
   // every layer gets its size as soon as it is measured (no undo step), so what was never touched is saved as it is seen too
-  useEffect(() => { for (const x of list as unknown as EdLayer[]) { const id = String(x.id), n = naturals.current[id]; if (!movable(x) || !n || drawnFor.current[id] !== x.value) continue; const was = sizedFor.current[id]; sizedFor.current[id] = String(x.value);
-    // other words: the letters stay as big as they were, and get smaller only when the line no longer fits
-    if (x.size && (x.kind !== 'text' || was === undefined || was === x.value)) continue; onSize(fitted(sized({ ...x, size: undefined }, n, w, h, !x.size && !known.current.has(id)), w, h, n.h / Math.max(1, n.w))); known.current.add(id); } }, [list, boxes, w, h]);
+  useEffect(() => { for (const x of list as unknown as EdLayer[]) { const id = String(x.id), n = naturals.current[id]; const l = measured(x, n, drawnFor.current[id], w, h, !known.current.has(id)); if (!l) continue; onSize(l); known.current.add(id); } }, [list, boxes, w, h]);
   const done = () => { g.current = null; draw(null); setOn(null); overIt(false); setBusy(false); now.current.host?.hold?.(false); };
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: e => e.nativeEvent.touches.length >= 2 || hit(now.current.list as unknown as EdLayer[], { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY }, now.current.w, now.current.h, naturals.current, now.current.locked) >= 0,
@@ -93,7 +91,7 @@ export function TouchBar({ list, onChange, at, setAt, onAddText, editing, setEdi
   const [words, setWords] = useState(''); const was = useRef(''); const id = editing && l ? String((l as any).id) : ''; if (id !== was.current) { was.current = id; if (id) setWords(isHint(l) ? '' : l.value); }
   const hint = $t("app.screens.Studio.your_text", "Your text");
   // on the photo while it is typed, so nothing waits for Done; with nothing typed the hint is back, and goes away when the editing ends
-  const type = (v: string) => { setWords(v); const to = v.trim() || hint + HINT; if (to !== l?.value) set({ value: to }); };
+  const type = (v: string) => { setWords(v); const to = v.trim() || hint + HINT; if (l && to !== l.value) set(reworded(l as unknown as EdLayer, to) as unknown as Partial<Layer>); };
   const keep = () => setEditing(false);
   return <View style={{ marginTop: S.sm, gap: S.sm }}>
     {ok && editing && l.kind === 'text' ? <View><Field label={$t(K + 'words', 'Words on the photo')} value={words} placeholder={hint} onChangeText={type} maxLength={MAX_TEXT} autoFocus onSubmitEditing={keep} /><Btn small title={$t(K + 'done', 'Done')} icon="check" onPress={keep} style={{ alignSelf: 'flex-start' }} /></View> : null}

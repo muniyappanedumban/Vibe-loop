@@ -146,3 +146,14 @@ def test_what_the_chosen_wrote_never_opens_to_others(client, riya, sw):
     pid = post(client, riya, [a]).json()["id"]; client.post(f"/posts/{pid}/comments", headers=riya, json={"text": "mine"}); assert client.post(f"/posts/{pid}/comments", headers=ha, json={"text": "hi"}).status_code == 200
     assert go(pid, "public") == go(pid, "circle") == 409 and go(pid, "quiet") == 200 and go(pid, "public") == 409      # nor by way of "Only me"
     assert client.get(f"/posts/{pid}", headers=ha).status_code == 404 and client.get(f"/posts/{pid}", headers=riya).json()["audience"] == "quiet"
+
+
+def test_somebody_leaving_is_not_named_but_stays_left_out(client, riya, sw):
+    """Who is deleting their account isn't named to the author either; saving the list they can't be seen on doesn't let them in again."""
+    (ha, a), (_, b), (_, c) = who(client, 1), who(client, 2), who(client, 3); pid = post(client, riya, [a, b], "except").json()["id"]; url = f"/posts/{pid}/chosen"
+    def leave(at):
+        with SessionLocal() as db: u = db.get(M.User, a); u.settings = {**{k: v for k, v in (u.settings or {}).items() if k != "deleteAt"}, **({"deleteAt": at} if at else {})}; db.commit()
+    leave(2**45)
+    assert [x["id"] for x in client.get(url, headers=riya).json()["people"]] == [b]
+    r = client.put(url, headers=riya, json={"mode": "except", "ids": [b, c]}); assert r.status_code == 200 and [x["id"] for x in r.json()["people"]] == [b, c]
+    leave(None); assert client.get(f"/posts/{pid}", headers=ha).status_code == 404 and {x["id"] for x in client.get(url, headers=riya).json()["people"]} == {a, b, c}

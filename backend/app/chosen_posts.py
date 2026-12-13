@@ -31,7 +31,7 @@ class GroupsIn(BaseModel): items: list[GroupIn] = Field(max_length=20)
 
 def open_for(db: Session, u: M.User, video: bool) -> bool:
     from .realtime import feature
-    return feature(db, u, "chosenFlicks" if video else "chosenPosts") is True
+    return (feature(db, u, "chosenFlicks") if video else feature(db, u, "chosenPosts")) is True
 
 def _most(db: Session, u: M.User) -> int:
     from .user_app import setting
@@ -106,8 +106,10 @@ def forget_person(db: Session, uid: str):
         r.value = {"items": [g for x in r.value.get("items", []) if (g := {**x, "ids": [i for i in x["ids"] if i != uid]})["ids"]]}
 
 def _people(db: Session, u: M.User, ids: list[str]) -> list[dict]:
+    """Somebody who is leaving, erased or suspended isn't named, also not to the author who picked them."""
+    from .leaving import gone_for
     from .v2common import user_json
-    rows = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}; return [user_json(rows[i]) for i in ids if i in rows]
+    rows = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}; return [user_json(rows[i]) for i in ids if i in rows and not gone_for(u, rows[i])]
 
 def _mine(db: Session, u: M.User, pid: str, lock: bool = False) -> M.Post:
     p = db.get(M.Post, pid[:40], **({"with_for_update": {"key_share": True}, "populate_existing": True} if lock else {}))
@@ -122,6 +124,7 @@ def get_list(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.put("/posts/{pid}/chosen")
 def put_list(pid: str, b: ChosenIn, u: M.User = Depends(write_limit("chosen")), db: Session = Depends(get_db)):
     """Works while the switch is off too, but then only to take people off a list ("only"), never to add."""
+    from .leaving import gone_for
     p = _mine(db, u, pid, lock=True); r = db.get(M.KV, (NS, p.id), populate_existing=True); was = r.value if r else {"mode": "only", "ids": []}
     if not open_for(db, u, p.kind == "motion" or p.media_kind == "video"):
         if b.mode != "only" or was["mode"] != "only" or not set(b.ids) <= set(was["ids"]): raise HTTPException(403, "Sharing with chosen people isn't available. You can still take people off")
@@ -129,14 +132,15 @@ def put_list(pid: str, b: ChosenIn, u: M.User = Depends(write_limit("chosen")), 
     else:
         keep = [i for i in b.ids if b.mode == was["mode"] and i in was["ids"]]; new = [i for i in b.ids if i not in keep]      # somebody on it already is never a reason to refuse taking another off
         v = check(db, u, ChosenIn(mode=b.mode, ids=new), p.kind == "motion" or p.media_kind == "video") if new else {"mode": b.mode, "ids": []}
-        v["ids"] = list(dict.fromkeys([*keep, *v["ids"]]))
+        away = [i for i in was["ids"] if i not in b.ids and gone_for(u, db.get(M.User, i))] if b.mode == was["mode"] == "except" else []      # left out, but not named to the author now: they stay left out should they come back
+        v["ids"] = list(dict.fromkeys([*keep, *v["ids"], *away]))
         if len(v["ids"]) > max(_most(db, u), len(was["ids"])): raise HTTPException(400, f"Up to {_most(db, u)} people")
     remember(db, p, v); db.flush()
     tell(db, p, u, [i for i in v["ids"] if was["mode"] != v["mode"] or i not in was["ids"]]); db.commit(); return {"mode": v["mode"], "people": _people(db, u, v["ids"])}
 
 def _any(db: Session, u: M.User) -> bool:
     from .realtime import feature
-    return any(feature(db, u, k) is True for k in ("chosenPosts", "chosenFlicks"))
+    return feature(db, u, "chosenPosts") is True or feature(db, u, "chosenFlicks") is True
 
 @router.post("/me/chosen/number")
 def by_number(b: NumberIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

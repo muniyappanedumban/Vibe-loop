@@ -39,6 +39,15 @@ export function fitted(l: EdLayer, W: number, H: number, aspect: number): EdLaye
   const b = k < 1 ? wide(fit) : a, in1 = (v: number, half: number, all: number) => clamp(v, Math.min(half, all / 2), Math.max(all - half, all / 2)); const x = in1(b.p.cx, b.w / 2, W), y = in1(b.p.cy, b.h / 2, H);
   return Math.abs(x - b.p.cx) < 0.5 && Math.abs(y - b.p.cy) < 0.5 ? fit : { ...fit, anchor: undefined, x: r4(x / W), y: r4(y / H) };
 }
+/** The layer with its size once its words are measured (`n` is the size of `value`), or null when there is nothing to do. `sizedAs` (never posted) says which
+ *  words the size belongs to; it is kept on the layer, so other words are measured again also after the page was drawn anew. The letters stay as big as they were. */
+export function measured(l: EdLayer, n: Box | undefined, value: string | undefined, W: number, H: number, shift = true): EdLayer | null {
+  if (!movable(l) || !n || value !== l.value) return null; const as = (l as { sizedAs?: string }).sizedAs;
+  if (l.size && (l.kind !== 'text' || as === undefined || as === l.value)) return null;
+  return { ...fitted(sized({ ...l, size: undefined }, n, W, H, shift && !l.size), W, H, n.h / Math.max(1, n.w)), sizedAs: l.value } as EdLayer;
+}
+/** Other words on a text: what it was measured with is remembered, so its size follows. */
+export const reworded = (l: EdLayer, value: string): EdLayer => ({ ...l, value, ...(l.size ? { sizedAs: (l as { sizedAs?: string }).sizedAs ?? l.value } : {}) } as EdLayer);
 /** A new text shows a hint until something is typed. The unseen mark at its end tells it from real words; a hint is never posted or kept in a draft. */
 export const HINT = '\u200B';
 export const isHint = (l: { kind: string; value: string } | undefined): boolean => !!l && l.kind === 'text' && l.value.endsWith(HINT);

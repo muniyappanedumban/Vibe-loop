@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { dropAt, fitted, frame, HINT, hit, isHint, moved, overBin, reordered, sized, spread, turn, twisted } from '../src/lib/touchLayers';
+import { dropAt, fitted, frame, HINT, hit, isHint, measured, reworded, moved, overBin, reordered, sized, spread, turn, twisted } from '../src/lib/touchLayers';
 import { postedLayers } from '../src/lib/layers';
 import { place } from '../src/lib/placement';
 const W = 400, H = 500, N = { w: 100, h: 40 }; const L = (o = {}): any => ({ id: 'a', kind: 'text', value: 'Hi', x: 0.5, y: 0.2, ...o });
@@ -28,3 +28,8 @@ test('text never runs off the photo: smaller until it fits, then moved in; a sti
   const ok = L({ size: 0.25, scale: 1.2 }); assert.equal(fitted(ok, W, H, 0.4), ok); const e = L({ kind: 'emoji', size: 0.5, scale: 4 }); assert.equal(fitted(e, W, H, 1), e); });
 test('a text nobody typed in is a hint: never posted', () => {
   const h = L({ value: 'Your text' + HINT }); assert.ok(isHint(h)); assert.ok(!isHint(L({ value: 'Your text' }))); assert.deepEqual(postedLayers([h, L()]).map(x => x.value), ['Hi']); });
+test('words typed on the first text, before or after its hint is measured, get their own size; the page drawn anew changes nothing', () => {
+  const hint = 'Your text' + HINT, big = { w: 120, h: 40 }, small = { w: 20, h: 40 }, l = L({ value: hint });
+  const early = reworded(l, 'H'); assert.equal(measured(early, big, hint, W, H), null); assert.equal(measured(early, small, 'H', W, H)!.size, 0.05);      // the hint's size never lands on H
+  const a = measured(l, big, hint, W, H)!; assert.equal(a.size, 0.3); const b = measured(reworded(a, 'H'), small, 'H', W, H)!; assert.deepEqual([b.size, b.x, b.y], [0.05, a.x, a.y]); assert.equal(measured(b, small, 'H', W, H), null);
+  const old = L({ size: 0.3 }); assert.equal(measured(old, small, 'Hi', W, H), null); assert.equal(measured(reworded(reworded(old, 'H'), 'He'), small, 'He', W, H)!.size, 0.05); });
