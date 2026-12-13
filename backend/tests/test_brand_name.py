@@ -6,7 +6,7 @@ spec = importlib.util.spec_from_file_location("rename_brand", ROOT / "scripts" /
 
 
 def test_the_written_name_changes():
-    assert R.renamed('title="Ask LoopVib" · LOOPVIB SUPPORT · "Hi\\nLoopVib\'s team"')[0] == 'title="Ask LoopVib" · LOOPVIB SUPPORT · "Hi\\nLoopVib\'s team"'
+    assert R.renamed('title="Ask VibeLoop" · VIBELOOP SUPPORT · "Hi\\nVibeLoop\'s team"')[0] == 'title="Ask LoopVib" · LOOPVIB SUPPORT · "Hi\\nLoopVib\'s team"'
 
 
 def test_hidden_technical_names_stay():
@@ -20,7 +20,7 @@ def test_a_code_name_nobody_listed_is_reported_not_guessed():
 
 
 def test_running_twice_changes_nothing_more():
-    once = R.renamed("LoopVib and LOOPVIB")[0]; assert R.renamed(once) == (once, [])
+    once = R.renamed("VibeLoop and VIBELOOP")[0]; assert R.renamed(once) == (once, [])
 
 
 def test_the_new_name_is_protected_like_the_old_one():

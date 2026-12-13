@@ -39,7 +39,7 @@ def files():
     out = subprocess.run(["git", "ls-files", "-z", "--", *TREES], cwd=ROOT, capture_output=True, check=True).stdout.decode().split("\0")
     for f in out:
         p = pathlib.PurePosixPath(f)
-        if not f or p.suffix not in TEXT or p.name in SKIP_FILES or any(d in f"{f}" or f.startswith(d) for d in SKIP_DIRS) or f == "scripts/rename_brand.py": continue
+        if not f or p.suffix not in TEXT or p.name in SKIP_FILES or any(d in f"{f}" or f.startswith(d) for d in SKIP_DIRS) or f in ("scripts/rename_brand.py", "backend/tests/test_brand_name.py"): continue      # both must write the old name
         yield f
 
 
@@ -59,7 +59,7 @@ def main() -> int:
         p = ROOT / f
         try: text = p.read_text(encoding="utf-8")
         except (UnicodeDecodeError, FileNotFoundError): continue
-        odd += [f"{f}: …{m.group(0)}…" for m in SPLIT.finditer(text) if f != "backend/tests/test_brand_name.py"]
+        odd += [f"{f}: …{m.group(0)}…" for m in SPLIT.finditer(text)]
         if not ANY.search(text): continue
         new, left = renamed(text)
         odd += [f"{f}: …{x}…" for x in left]
