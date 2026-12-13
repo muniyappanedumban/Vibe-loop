@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from . import models as M, models_ads as A
-from .enterprise import Ctx, branch_where, company, empty, my_brands, names, rs
+from .enterprise import Ctx, branch_where, company, empty, my_brands, names, rs, prefs
 from .enterprise_budgets import EXEC, ask
 from .enterprise_models import EntApproval, EntBranch, EntCampaign, EntCampaignItem
 
@@ -63,7 +63,7 @@ def _inputs(x: Ctx, c: dict) -> list[tuple]:
     from .routes_advertisers import CampaignIn, radius_policy
     ps = parts(x, c["scope"], c["split"])
     if not within(x, c["scope"]): raise HTTPException(403, "Part of this is outside your part of the company. Choose your own brands, zones or branches")
-    sh = shares(ps, c["budget"], c.get("shares")); pl = c["plan"]; out = []; f = x.co.features or {}; rp = radius_policy(x.db); default = int((x.co.settings or {}).get("radiusM") or 5000)
+    sh = shares(ps, c["budget"], c.get("shares")); pl = c["plan"]; out = []; f = x.co.features or {}; rp = radius_policy(x.db); default = int(prefs(x.co).get("radiusM") or 5000)
     hush = [p for p in pl["placements"] if p in HUSH_PLACEMENTS]
     if hush and not f.get("hush"): raise HTTPException(403, "Hush ads are not switched on for your company")
     if len(hush) < len(pl["placements"]) and not f.get("glow"): raise HTTPException(403, "Glow ads are not switched on for your company")

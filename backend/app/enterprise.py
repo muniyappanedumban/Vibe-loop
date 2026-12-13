@@ -118,7 +118,11 @@ def bj(b: EntBranch, names: dict) -> dict:
             "pincode": b.pincode, "lat": b.lat, "lng": b.lng, "radiusM": b.radius_m, "status": b.status}
 
 def names(x: Ctx) -> dict: return dict(x.db.execute(select(Brand.id, Brand.name).where(Brand.advertiser_id == x.id)).all())
-def co_json(x: Ctx) -> dict: return {"id": x.id, "name": x.adv.business_name, "type": x.co.type, "status": x.co.status, "settings": x.co.settings or {}, "contract": x.co.contract or {}}
+def prefs(co: EntCompany) -> dict:
+    """The company's own settings (not a person's: those are users.settings)."""
+    return {**(co.settings or {})}
+
+def co_json(x: Ctx) -> dict: return {"id": x.id, "name": x.adv.business_name, "type": x.co.type, "status": x.co.status, "settings": prefs(x.co), "contract": x.co.contract or {}}
 
 SECTIONS = (("dashboard", "", "reports.read"), ("brands", "", "brands.read"), ("branches", "", "campaigns.read"), ("people", "", "manage"), ("ads", "entCampaigns", "campaigns.read"), ("budgets", "entBudgets", "billing.read"),
             ("deals", "entDeals", "campaigns.read"), ("payments", "entPayments", "billing.read"), ("invoices", "entPayments", "billing.read"), ("map", "entBranchMap", "campaigns.read"), ("rji", "entRji", "campaigns.read"), ("activity", "", "audit"), ("settings", "", "manage"))
@@ -321,7 +325,8 @@ class SettingsIn(BaseModel):
 @router.put("/ent/settings")
 def put_settings(b: SettingsIn, x: Ctx = Depends(company(need="manage"))):
     from .media_publish import goes_live; goes_live(x.db, b.logoUrl, x.u.id, "The logo")
-    x.lock(); x.co.settings = {**b.model_dump(), "languages": [l[:8] for l in b.languages], "zones": [z.strip()[:60] for z in b.zones if z.strip()]}; x.act("settings"); x.db.commit(); return co_json(x)
+    new = b.model_copy(update={"languages": [l[:8] for l in b.languages], "zones": [z.strip()[:60] for z in b.zones if z.strip()]})
+    x.lock(); x.co.settings = new.model_dump(); x.act("settings"); x.db.commit(); return co_json(x)
 
 def activity_page(db: Session, cid: str, before: int | None) -> dict:
     q = select(EntActivity).where(EntActivity.company_id == cid).order_by(EntActivity.id.desc()).limit(51)
