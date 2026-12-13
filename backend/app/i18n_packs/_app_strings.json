@@ -8015,5 +8015,9 @@
   "app.screens.Social.pause": "Pause",
   "app.screens.Social.play": "Play",
   "app.screens.Social.simple_empty": "Posts from people you follow show here",
-  "app.screens.Social.simple_find": "Find people"
+  "app.screens.Social.simple_find": "Find people",
+  "app.screens.Social.story_next": "Next story",
+  "app.screens.Social.story_prev": "Previous story",
+  "app.screens.Social.videos": "Videos",
+  "app.screens.Social.your_story": "Your story"
 }
