@@ -7,6 +7,7 @@ import { Image, PanResponder, Pressable, Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Header, LoadState, Screen, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { PlaceReviews } from '../components/PlaceReviews';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
@@ -99,7 +100,8 @@ export function CityMap({ route, navigation }: any) {
           {info.googleLink ? <Btn small kind="ink" icon="compass" title={$t("app.screens.CityMap.google", "Open in Google Maps")} onPress={() => openLinkSafely(mapLink(sel.lat, sel.lng))} /> : null}
           {info.sendPlace ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
           {canSave ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
-        </View></Card> : null}
+        </View>
+        {info.reviews ? <PlaceReviews placeId={sel.id} side={side} /> : null}</Card> : null}
       {info.cities.length ? <View style={{ marginTop: S.md }}><Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.CityMap.cities", "Cities")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{info.cities.map(c => <Chip key={c.area} label={c.area} icon={kept.some(s => s.area === c.area) ? 'download' : 'pin'} active={city === c.area} onPress={() => { go(c); setCity(c.area); }} />)}</View>
         {city && (info.offline || kept.some(s => s.area === city)) ? <Card style={{ marginTop: S.md }}>
