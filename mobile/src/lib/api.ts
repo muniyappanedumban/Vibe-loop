@@ -130,6 +130,7 @@ const changed = () => new ApiError(0, 'You switched accounts', undefined, { code
 /** Set by lib/appPin. While it holds an account, the server must first hide that person's locked chats from this session; nothing else is asked until it has. no: goes up then, and answers asked for before count no more. */
 export const cover = { no: 0, holds: (_: string | null): boolean => false, clear: async (_: string | null): Promise<void> => {} };
 export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
+  if (method === 'GET') { const b = require('./bootBundle').take(path, String(useSession.getState().activeId ?? '')); if (b.hit) return Promise.resolve(b.v as T); }   // bootstrapBundle (OFF)
   const p = send<T>(method, path, body, timeoutMs, stepUp, retried); return method === 'GET' ? reading(p) : p;
 }
 async function send<T>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {

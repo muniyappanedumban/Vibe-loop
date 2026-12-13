@@ -1320,6 +1320,7 @@ from . import demo_seed; app.include_router(demo_seed.router)  # staging demo da
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
 from .pay_orders import request_key as _pay_request_key, PayError as _PayError, pay_error_response as _pay_error_response
 app.add_exception_handler(_PayError, _pay_error_response)
+from . import boot_bundle as _bb; _bb.install(app)  # bootstrapBundle (OFF): first-paint reads ride along with /bootstrap
 from . import config_version_header as _cvh; _cvh.install(app)  # platform audit: open apps reload the config after an admin change
 @app.middleware("http")
 async def _sandbox_base(request, call_next):
