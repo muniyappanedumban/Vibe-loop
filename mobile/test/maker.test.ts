@@ -30,7 +30,9 @@ test('the line under the tool says what is left, in rupees when paid', () => {
   assert.equal(leftLine(S({ freeLeft: 1 })), '1 free left today'); assert.equal(leftLine(S({ freeLeft: 3 })), '3 free left today');
   assert.equal(leftLine(S({ unlimited: true, freeLeft: null })), 'No daily limit on your plan');
   assert.equal(leftLine(S({ freeLeft: 0 })), "Today's free ones are used. More tomorrow.");
-  assert.equal(leftLine(S({ freeLeft: 0, paid: true, nextPaise: 500 })), "Today's free ones are used. The next one costs ₹5.");
+  assert.equal(leftLine(S({ freeLeft: 0, paid: true, nextPaise: 500, buyReady: true })), "Today's free ones are used. The next one costs ₹5.");
+  assert.equal(leftLine(S({ freeLeft: 0, paid: true })), "Today's free ones are used. Buying more is coming later.");
+  assert.equal(leftLine(S({ freeLeft: 0, credits: 2 })), '2 bought ones left'); assert.equal(canMake(S({ freeLeft: 0, credits: 1 })), true);
   assert.equal(canMake(S({ freeLeft: 0, paid: true, nextPaise: 500 })), false); assert.equal(canMake(S({ on: false })), false); assert.equal(canMake(S({ unlimited: true, freeLeft: null })), true);
 });
 

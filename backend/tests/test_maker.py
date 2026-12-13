@@ -36,15 +36,18 @@ def test_free_ones_a_day_then_tomorrow(client, riya, admin, on):
     assert client.post("/maker/use", headers=admin, json={"tool": "story"}).json()["unlimited"] is True   # free for the admin
 
 
-def test_paid_shows_the_slab_price_and_charges_nothing(client, riya, admin, on):
+def test_paid_shows_the_slab_price_and_charges_nothing(client, riya, admin, on, monkeypatch):
     slab = {"type": "graduated", "tiers": [{"from": 1, "to": 2, "unit": 500}, {"from": 3, "unit": 300}]}
     bad = client.put("/admin/maker", headers=admin, json={"design": {**RULE, "paid": True}, "story": RULE})
     assert bad.status_code == 422                                                                      # paid needs a price
     assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "slab": {"type": "nope"}}, "story": RULE}).status_code == 422
     assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "freePerDay": 1, "paid": True, "slab": slab}, "story": RULE}).status_code == 200
-    assert client.post("/maker/use", headers=riya, json={"tool": "design"}).json()["nextPaise"] == 500
+    one = client.post("/maker/use", headers=riya, json={"tool": "design"}).json()
+    assert K.BUY_READY is False and one["buyReady"] is False and one["nextPaise"] == 0                 # nothing sells extras yet: no price is shown
+    assert client.post("/maker/use", headers=riya, json={"tool": "design"}).status_code == 429
+    monkeypatch.setattr(K, "BUY_READY", True)
     r = client.post("/maker/use", headers=riya, json={"tool": "design"})
-    assert r.status_code == 402 and r.json()["detail"]["paise"] == 500
+    assert r.status_code == 402 and r.json()["detail"]["paise"] == 500 and client.get("/maker", headers=riya).json()["design"]["nextPaise"] == 500
     assert client.get("/maker", headers=riya).json()["design"]["usedToday"] == 1                       # a refused use is not counted
     rule = K.rules(SessionLocal())["design"]
     assert [K.price_of_next(rule, n) for n in range(4)] == [500, 500, 300, 300]                       # each step at its own slab

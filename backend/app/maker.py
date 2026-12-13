@@ -58,6 +58,9 @@ def _key(uid: str, tool: str, now_ms: int) -> str: return f"{uid}:{tool}:{day_of
 def used(db: Session, uid: str, tool: str, now_ms: int) -> int:
     r = db.get(M.KV, ("maker_use", _key(uid, tool, now_ms))); return int((r.value or {}).get("n", 0)) if r is not None else 0
 
+BUY_READY = False     # True only when the payment side sells extras (vibeloop4: price-book code paid with service credits). Until then the app says "coming later": no price, no 402.
+EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
+
 def unlimited(db: Session, u: M.User, rule: dict) -> bool:
     if is_staff(u): return True
     if not rule["plans"]: return False
@@ -77,7 +80,8 @@ def status(db: Session, u: M.User, tool: str, now_ms: int) -> dict:
     rule = rules(db)[tool]; on = tool_on(db, u, tool); n = used(db, u.id, tool, now_ms) if on else 0; free = unlimited(db, u, rule)
     left = max(0, rule["freePerDay"] - n)
     return {"on": on, "usedToday": n, "freePerDay": rule["freePerDay"], "freeLeft": None if free else left, "unlimited": free,
-            "paid": rule["paid"], "nextPaise": 0 if free or left else price_of_next(rule, n - rule["freePerDay"]), "ads": rule["ads"] and not free}
+            "paid": rule["paid"], "buyReady": BUY_READY,
+            "nextPaise": price_of_next(rule, n - rule["freePerDay"]) if BUY_READY and not free and not left else 0, "ads": rule["ads"] and not free}
 
 def _need(db: Session, u: M.User, tool: str):
     from .realtime import feature
@@ -99,7 +103,7 @@ def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     from .kvutil import kv_lock
     row = kv_lock(db, "maker_use", key, {"n": 0}); n = int((row.value or {}).get("n", 0))      # two first uses at once: neither fails, both count
     if not unlimited(db, u, rule) and n >= rule["freePerDay"]:
-        if rule["paid"]: raise HTTPException(402, {"message": "Today's free ones are used", "paise": price_of_next(rule, n - rule["freePerDay"])})
+        if rule["paid"] and BUY_READY: raise HTTPException(402, {"message": "Today's free ones are used", "paise": price_of_next(rule, n - rule["freePerDay"])})
         raise HTTPException(429, "Today's free ones are used. More tomorrow.")
     row.value = {"n": n + 1}
     db.commit(); return status(db, u, b.tool, now)
