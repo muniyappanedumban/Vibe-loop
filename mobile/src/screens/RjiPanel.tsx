@@ -60,7 +60,7 @@ function ActivityTab({ show }: P) {
 }
 
 function MemoryTab({ show }: P) {
-  const on = useFlag('rji');   // vl10: your own rows stay visible and deletable with only rji on const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const on = useFlag('rji'); /* vl10: own rows stay visible and deletable with only rji on */ const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { setErr(null); call<{ items: Item[] }>('GET', '/rji/memory').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   const forget = async (m: Item) => {
@@ -79,7 +79,7 @@ function MemoryTab({ show }: P) {
 }
 
 function HistoryTab({ show }: P) {
-  const on = useFlag('rji');   // vl10: same as memory const [items, setItems] = useState<Conv[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const on = useFlag('rji'); /* vl10: same as memory */ const [items, setItems] = useState<Conv[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { setErr(null); call<{ items: Conv[] }>('GET', '/rji/conversations').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   const del = async (c: Conv) => {
