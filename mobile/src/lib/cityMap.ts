@@ -45,8 +45,9 @@ export function packTiles(zooms: ZoomRange[], max = 3000): { z: number; x: numbe
   return out;
 }
 export const tileName = (t: { z: number; x: number; y: number }) => `${t.z}_${t.x}_${t.y}`;
-/** A folder name from a city name: letters and digits only, so a name can never leave the map folder. */
-export const areaDir = (area: string) => area.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'city';
+/** A folder name from a city name: letters and digits only, so a name can never leave the map folder. A name in another script gets a number made from its letters: two such cities never share (and delete) one folder. */
+export const areaDir = (area: string) => { const a = area.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  return /[^\x00-\x7f]/.test(area) ? `${a || 'city'}-${[...area].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7).toString(36)}` : a || 'city'; };
 /** The saved city that holds this picture, if any. */
 export const holderOf = (saved: SavedMap[], t: { z: number; x: number; y: number }) =>
   saved.find(s => s.zooms.some(q => q.z === t.z && t.x >= q.x0 && t.x <= q.x1 && t.y >= q.y0 && t.y <= q.y1)) ?? null;
