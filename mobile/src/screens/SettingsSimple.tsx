@@ -28,11 +28,11 @@ export function SettingsSimple({ navigation, side = 'glow' }: { navigation: any;
     <CScreen>
       <CHeader title={title} />
       <SkySide.Provider value="hush"><SettingsFinder navigation={navigation} side="hush" /></SkySide.Provider>
-      {groups.map(g => <CCard key={g.key}>
+      {groups.map(g => <CCard key={g.key} style={{ marginBottom: 12 }}>
         <Text style={[ct.small, { marginBottom: 4 }]} accessibilityRole="header">{gName(g.key, g.label)}</Text>
         {g.rows.map(r => <CRow key={r.e.id} title={rName(r.e.id, r.title)} onPress={() => open(r.e)} />)}
       </CCard>)}
-      <CCard>
+      <CCard style={{ marginBottom: 12 }}>
         <CRow title={helpT} onPress={() => navigation.navigate('ContentHub')} />
         <CRow title={allT} sub={allSub} onPress={all} />
       </CCard>

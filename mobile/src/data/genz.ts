@@ -50,7 +50,7 @@ Hush|Dual Pulse|Separate badges for Glow and Hush|Home
 Hush|Smart Jump|Notifications open the right module|Notifications
 Hush|Focus Switch|Mute Glow, keep Hush|ChatMe
 Hush|Privacy Split|Separate privacy for Glow and Hush|ChatMe
-Hush|@ID Login|No phone number — @ID + one-time code|SignIn
+Hush|@ID Login|Your @ID and a one-time code|SignIn
 Hush|Five Faces|Several accounts, instant switch|Accounts
 Hush|ID Card|Your QR @ID card|MyCode
 Hush|ID Finder|Find people by exact @ID only|NewChat
