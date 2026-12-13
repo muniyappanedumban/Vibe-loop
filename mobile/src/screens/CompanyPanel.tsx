@@ -9,7 +9,7 @@ import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { rupees } from '../lib/billPreview';
-import { actions, level, meters, order, tabsOf, used, type Ask, type Bud, type Tab } from '../lib/company';
+import { actions, changes, level, meters, order, tabsOf, used, type Ask, type Bud, type Tab } from '../lib/company';
 
 type Me = { company: { name: string; status: string }; scope: unknown; can: string[]; sections: string[] };
 type Part = { id: string; name: string; status: string; budget: number; spent: number };
@@ -64,9 +64,12 @@ function Home({ show }: P) {
 function Approvals({ show, done }: { show: P['show']; done: () => void }) {
   const q = useGet<Items<Ask>>('/ent/approvals'); const [no, setNo] = useState(''); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false);
   const send = async (path: string, body?: any) => { if (busy) return; setBusy(true); try { const r = await call<{ status: string; note?: string }>('POST', path, body); if (r.status === 'void') show(r.note || STATUS.void(), 'err'); setNo(''); setWhy(''); q.again(); done(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const yes = async (a: Ask) => { if (await confirm({ title: $t("app.screens.CompanyPanel.yes_q", "Approve this?"), message: [KIND[a.kind]?.() ?? a.kind, a.data?.name ?? a.data?.title, a.amount ? rupees(a.amount) : ''].filter(Boolean).join(' · '), ok: $t("app.screens.CompanyPanel.approve", "Approve") })) await send(`/ent/approvals/${a.id}`, { approve: true }); };
+  const br = useGet<Items<{ id: string; name: string }>>('/ent/brands'); const w = { total: $t("app.screens.CompanyPanel.in_all", "In all"), monthly: $t("app.screens.CompanyPanel.each_month", "Each month"), daily: $t("app.screens.CompanyPanel.each_day", "Each day") }; const lim = (n: number | null) => n == null ? $t("app.screens.CompanyPanel.no_limit", "no limit") : rupees(n);
+  const whose = (l: string, ref: string) => l === 'company' ? $t("app.screens.CompanyPanel.whole", "Whole company") : l === 'zone' ? ref : l === 'brand' ? br.d?.items.find(b => b.id === ref)?.name ?? $t("app.screens.CompanyPanel.one_brand", "One brand") : $t("app.screens.CompanyPanel.one_branch", "One branch");
+  const lines = (a: Ask) => changes(a).map(c => `${whose(c.level, c.ref)}: ${c.parts.map(p => `${w[p.key]} ${lim(p.from)} → ${lim(p.to)}`).join(', ')}`);
+  const yes = async (a: Ask) => { if (await confirm({ title: $t("app.screens.CompanyPanel.yes_q", "Approve this?"), message: [KIND[a.kind]?.() ?? a.kind, a.data?.name ?? a.data?.title, a.amount ? rupees(a.amount) : ''].filter(Boolean).join(' · ') + lines(a).map(l => `\n${l}`).join(''), ok: $t("app.screens.CompanyPanel.approve", "Approve") })) await send(`/ent/approvals/${a.id}`, { approve: true }); };
   return <Section title={$t("app.screens.CompanyPanel.approvals", "Approvals")}>{!q.d ? <Wait q={q} /> : <Card>{q.d.items.length ? order(q.d.items).map(a => <View key={a.id} style={{ paddingVertical: S.sm }}>
-    <Text style={T.h3}>{KIND[a.kind]?.() ?? a.kind}{a.amount ? `  ${rupees(a.amount)}` : ''}</Text><Text style={T.small}>{[a.data?.name ?? a.data?.title, a.by, day(a.at)].filter(Boolean).join(' · ')}</Text>
+    <Text style={T.h3}>{KIND[a.kind]?.() ?? a.kind}{a.amount ? `  ${rupees(a.amount)}` : ''}</Text><Text style={T.small}>{[a.data?.name ?? a.data?.title, a.by, day(a.at)].filter(Boolean).join(' · ')}</Text>{lines(a).map((l, i) => <Text key={i} style={T.small}>{l}</Text>)}
     {no === a.id ? <View style={{ marginTop: S.sm }}><Field label={$t("app.screens.CompanyPanel.why", "Why not?")} value={why} onChangeText={setWhy} maxLength={300} /><Btn small title={$t("app.screens.CompanyPanel.refuse", "Refuse")} disabled={busy || why.trim().length < 3} onPress={() => send(`/ent/approvals/${a.id}`, { approve: false, note: why.trim() })} /></View>
       : a.canDecide ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><Btn small title={$t("app.screens.CompanyPanel.approve", "Approve")} disabled={busy} onPress={() => { void yes(a); }} /><Btn small kind="ghost" title={$t("app.screens.CompanyPanel.refuse", "Refuse")} disabled={busy} onPress={() => { setWhy(''); setNo(a.id); }} /></View>
       : a.mine ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t("app.screens.CompanyPanel.back", "Take back")} disabled={busy} onPress={() => { void send(`/ent/approvals/${a.id}/withdraw`); }} /> : null}</View>)

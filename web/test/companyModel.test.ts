@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asRupees, companyOn, dayEnd, dayStart, equal, full, istToday, paise, requestOn, scopeWords, SECTION, tabs, tone } from '../src/companyModel.ts';
+import { asRupees, companyOn, dayEnd, dayStart, equal, full, istToday, paise, payAddress, requestOn, scopeWords, SECTION, tabs, tone } from '../src/companyModel.ts';
 
 test('off unless the server says exactly true', () => {
   for (const v of [undefined, null, {}, { enterprise: 'true' }, { enterprise: 1 }]) assert.equal(companyOn(v as never), false);
@@ -21,3 +21,7 @@ test("a person's part in words; nothing is never shown as everything", () => {
 });
 test('how full a budget is', () => { assert.equal(full(50, null), null); assert.equal(full(0, 0), 100); assert.equal(full(799, 1000), 79); assert.equal(tone(80), 'warn'); assert.equal(tone(100), 'bad'); assert.equal(tone(null), 'ok'); });
 test('days are India days', () => { assert.equal(istToday(0, Date.parse('2026-12-13T19:00:00Z')), '2026-12-14'); assert.ok(dayEnd('2026-12-14') - dayStart('2026-12-14') === 86_340_000); });
+test('a payment page is https or this computer, by its whole host', () => {
+  for (const ok of ['https://pay.example/x', 'http://127.0.0.1:8000/pay', 'http://localhost/pay']) assert.equal(payAddress(ok), true, ok);
+  for (const bad of ['http://127.0.0.1.other.site/', 'http://localhost.other.site/', 'http://localhost@other.site/', 'https://a@other.site/', 'http://pay.example/', 'javascript:alert(1)', '/pay', '']) assert.equal(payAddress(bad), false, bad);
+});

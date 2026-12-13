@@ -104,9 +104,9 @@ def direct(b, budget):
 
 def test_the_ordinary_pages_keep_the_companys_limit(client, admin, riya, camp):
     """Small ones add up over a day, the same money is never counted twice, and more than the limit needs the panel."""
-    b = brand(camp, "Aa Foods"); limits(client, admin, camp, approvalAbove=50_000); P = "/business/campaigns"
-    assert client.post(P, json={**direct(b, 1000), "creative": {"headline": "Hi"}}, headers=riya).status_code == 400      # a brand, always
-    i, j = [client.post(P, json=direct(b, 30_000), headers=riya).json()["id"] for _ in range(2)]
+    b = brand(camp, "Aa Foods"); limits(client, admin, camp, approvalAbove=100_000); P = "/business/campaigns"
+    r = client.post(P, json={**direct(b, 60_000), "creative": {"headline": "Hi"}}, headers=riya); assert r.status_code == 400 and "brand" in r.json()["detail"]      # a brand, always
+    i, j = [client.post(P, json=direct(b, 60_000), headers=riya).json()["id"] for _ in range(2)]
     assert client.post(f"{P}/{i}/submit", headers=riya).status_code == 200; r = client.post(f"{P}/{j}/submit", headers=riya); assert r.status_code == 403 and "second person" in r.json()["detail"]
     with SessionLocal() as db: assert db.get(A.Campaign, j).status == "draft"; db.get(A.Campaign, i).status = "changes"; db.commit()
     assert client.post(f"{P}/{i}/submit", headers=riya).status_code == 200      # sent back and sent again: counted once

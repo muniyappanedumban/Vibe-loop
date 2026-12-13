@@ -35,3 +35,5 @@ export const once = () => `w-${Date.now().toString(36)}-${crypto.getRandomValues
 export const dayStart = (d: string) => Date.parse(`${d}T00:00:00+05:30`);
 export const dayEnd = (d: string) => Date.parse(`${d}T23:59:00+05:30`);
 export const istToday = (add = 0, now = Date.now()) => new Date(now + 19_800_000 + add * 86_400_000).toISOString().slice(0, 10);
+/** A payment page we may open: https, or this computer itself while testing. The whole host is compared, so 127.0.0.1.other.site is refused. */
+export const payAddress = (url: string): boolean => { try { const u = new URL(url); return !u.username && !u.password && (u.protocol === 'https:' || (u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname))); } catch { return false; } };

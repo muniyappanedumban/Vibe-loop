@@ -17,3 +17,7 @@ export const meters = (b: Bud): { key: 'total' | 'monthly' | 'daily'; spent: num
 export const order = (xs: Ask[]) => [...xs].sort((a, b) => Number(b.canDecide) - Number(a.canDecide) || Number(b.mine) - Number(a.mine) || b.at - a.at);
 /** What a person may do with a campaign now. Parts in review are cancelled by a stop, running ones pause. */
 export const actions = (status: string, parts: { status: string }[]) => ({ send: status === 'draft', stop: parts.some(p => ['approved', 'active', 'pending', 'changes'].includes(p.status)), resume: parts.some(p => p.status === 'paused') });
+type Key = 'total' | 'monthly' | 'daily';
+export type Change = { level: string; ref: string; parts: { key: Key; from: number | null; to: number | null }[] };
+/** What a budget request changes, every line of it, so nobody approves new limits without seeing them. */
+export const changes = (a: Ask): Change[] => a.kind !== 'budget' ? [] : ((a.data?.items ?? []) as any[]).map(i => ({ level: i.level, ref: i.ref, parts: (['total', 'monthly', 'daily'] as const).filter(k => (i[k] ?? null) !== (i.before?.[k] ?? null)).map(key => ({ key, from: i.before?.[key] ?? null, to: i[key] ?? null })) }));
