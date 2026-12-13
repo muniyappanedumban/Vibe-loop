@@ -2224,5 +2224,9 @@
 "communitySpark": {
 "name": "Question of the day in groups",
 "line": "A local group gets one question or small activity a day or a week. Its owner or an admin turns it on."
+},
+"travelRoadAlerts": {
+"name": "Road alerts on the map",
+"line": "The map can show speed cameras, speed breakers, toll gates and check posts, where open map data has them."
 }
 }
