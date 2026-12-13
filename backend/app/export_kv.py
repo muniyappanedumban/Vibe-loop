@@ -37,7 +37,6 @@ GIVEN = {
     "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at")),   # L1557 creator team roles
     "script": (["{u}:*"], some("title", "text", "version", "at")),   # L1257 their own scripts
     "dropseries": (["{u}:*"], some("title", "postIds", "at")),   # L850 series
-    "learnRouteSaved": (["{u}"], some("ids")), "learnRoutePlan": (["{u}"], some("ids")),      # R186 the listings they saved and their stops, in their order
     "bridge_in": (["{u}"], lambda v: {"askedOnto": sorted(v)}),   # item 30 Creator Bridge: the Drops they are asked onto
     "stickerown": (["{u}:*"], some("orderId", "at")),   # L199 sticker packs owned
     "forge": (["*:{u}"], some("status", "at")), "forge_off": (["{u}"], some("off")),   # R167-06 VibeForge
