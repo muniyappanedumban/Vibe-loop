@@ -26,7 +26,7 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
         {paise ? <Text style={s.amount}>₹{(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</Text> : null}
         {order.testMode ? <Text style={[T.small, { color: C.warn }]}>{$t("app.components.PaySheet.test_mode_no_real_money_moves", "Test mode — no real money moves.")}</Text> : null}
         <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.components.PaySheet.step_1_pay", "STEP 1 · PAY")}</Text>
-        <Ev motionKey="glow.pay_with_upi" kind="pop"><Fx on={moUpi} kind="nudge" loop={false}><Btn title={$t("app.components.PaySheet.pay_with_upi_app", "Pay with UPI app")} icon="cash" onPress={() => Linking.openURL(order.payUrl!).catch(() => {})} style={{ marginTop: 6 }} /></Ev></Fx>
+        <Ev motionKey="glow.pay_with_upi" kind="pop"><Fx on={moUpi} kind="nudge" loop={false}><Btn title={$t("app.components.PaySheet.pay_with_upi_app", "Pay with UPI app")} icon="cash" onPress={() => Linking.openURL(order.payUrl!).catch(() => {})} style={{ marginTop: 6 }} /></Fx></Ev>
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.components.PaySheet.opens_the_secure_checkout_pick_any_upi_a", "Opens the secure checkout: pick any UPI app, or a card or netbanking.")}</Text>
         <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.components.PaySheet.or_open_the_payment_page_on_another_phon", "OR OPEN THE PAYMENT PAGE ON ANOTHER PHONE")}</Text>
         <Text style={T.small}>{$t("app.components.PaySheet.scan_with_that_phone_s_camera_a_upi_app_", "Scan with that phone's camera. A UPI app's scanner can't read this code.")}</Text>
