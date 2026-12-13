@@ -1,3 +1,4 @@
+import { auditWords } from '../lib/auditWords';
 import { SkylinePills } from '../components/SkylinePills';
 import { hushSettings, patchHush } from '../chat/hushPrefs';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
@@ -238,7 +239,7 @@ export function Settings({ route, navigation }: any) {
           </Card>
         </Grp> : null}
         {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title={$t("app.screens.System.audit_trail_this_device", "Audit trail (this device)")}>
-          <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
+          <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={auditWords(a.action)} sub={/^[a-z]+-[0-9a-f]{8,}/.test(a.detail) ? ago(a.at) : `${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
         </Grp> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>

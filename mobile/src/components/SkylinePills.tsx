@@ -10,14 +10,13 @@ type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 export function SkylinePills({ sky, options, value, onChange }: { sky: Sky; options: { key: string; label: string }[]; value: string; onChange: (k: string) => void }) {
   const c = sky.c;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingBottom: 12 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 7, paddingBottom: 12, alignItems: 'center' }}>
       {options.map(o => {
         const on = o.key === value;
         const label = <Text style={{ fontSize: 12, fontWeight: on ? '700' : '600', color: on ? c.onAccent : c.ink }}>{o.label}</Text>;
         return <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
-          style={{ borderRadius: 99, overflow: 'hidden' }}>
-          {on ? <LinearGradient colors={c.gradient as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 7, paddingHorizontal: 13 }}>{label}</LinearGradient>
-            : <Text style={{ paddingVertical: 7, paddingHorizontal: 13, backgroundColor: c.surface2, borderRadius: 99, overflow: 'hidden' }}>{label}</Text>}
+          hitSlop={4} style={{ borderRadius: 99, overflow: 'hidden', flexShrink: 0, minHeight: 36, backgroundColor: c.surface2 }}>
+          <LinearGradient colors={(on ? c.gradient : [c.surface2, c.surface2]) as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ minHeight: 36, justifyContent: 'center', paddingVertical: 7, paddingHorizontal: 13 }}>{label}</LinearGradient>
         </Pressable>;
       })}
     </ScrollView>

@@ -26,7 +26,7 @@ export function VibeId({ route }: any) {
     <Header title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} />
     {!on ? <Text style={T.small}>{$t("app.screens.VibeId.off", "VibeID isn't available right now.")}</Text> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
     {on && d ? <Mo motionKey="glow.interest_chips" trigger={d.id}><Card>
-      <Text style={T.h2}>{d.name}</Text><Text style={T.small}>@{d.handle}{d.shortId ? ` · ${d.shortId}` : ''}</Text>
+      <Text style={T.h2}>{d.name}</Text><Text style={T.small}>@{d.handle.replace(/^@/, '')}{d.shortId ? ` · ${d.shortId}` : ''}</Text>
       {d.seals.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.VibeId.seals", "Seals")}: {d.seals.map(x => x.type).join(', ')}</Text> : null}
       {d.interests.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{d.interests.map(i => <Chip key={i} label={i} />)}</View> : null}
     </Card></Mo> : null}

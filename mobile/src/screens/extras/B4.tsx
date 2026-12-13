@@ -53,7 +53,7 @@ export function PhotoPrompt() {
   const vote = (e: Entry) => run(async () => { await call('POST', `/addons/b4/photo-prompt/entries/${e.id}/vote`); reload(); });
   const withdraw = (e: Entry) => run(async () => { await call('DELETE', `/addons/b4/photo-prompt/entries/${e.id}`); reload(); }, 'Entry withdrawn');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B4.photo_prompt", "Photo Prompt")} sub={d ? `${d.week} · ${d.votesLeft} of ${d.votesPerWeek} votes left` : 'This week’s theme'} />
+    <Header title={$t("app.screens.extras.B4.photo_prompt", "Photo Prompt")} sub={d ? `${/^\d{4}-W/.test(d.week) ? 'This week' : d.week} · ${d.votesLeft} of ${d.votesPerWeek} votes left` : 'This week’s theme'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B4.this_week_s_theme", "THIS WEEK’S THEME")}</Text>
         <Mo motionKey="glow.r72_glow_extras_prompt_card_drop"><Text style={[T.h2, { marginTop: 6 }]}>{d.theme?.title ?? 'No theme yet'}</Text></Mo>

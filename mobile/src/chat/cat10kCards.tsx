@@ -2,7 +2,7 @@
 // StorageToolsCard → HushStorage (M023), NotifRulesCard → HushNotifications (M024), PrivacyExceptionsCard → HushPrivacy (M026).
 // Each card hides itself when its catalogue switch is off; the server enforces regardless.
 import React, { useCallback, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { CCard, CRow, CToggle, CChip, CInput, ct } from './ui';
 import { call, online } from '../lib/api';
@@ -29,7 +29,7 @@ export function StorageToolsCard() {
       {dup ? <CRow icon="clip" title="Duplicates" sub={dup.groups.length ? `${dup.groups.length} sets · ${mb(dup.wastedBytes)} repeated` : 'No duplicate uploads'} /> : null}
       {warnOn && s ? <>
         <Text style={[ct.small, { marginTop: 8 }]}>Warn me above</Text>
-        {[null, 1, 5, 20].map(g => <CChip key={String(g)} label={g ? `${g} GB` : 'Off'} active={(s.warnBytes ?? null) === (g ? g * 1073741824 : null)} onPress={() => setWarn(g)} />)}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{[null, 1, 5, 20].map(g => <CChip key={String(g)} label={g ? `${g} GB` : 'Off'} active={(s.warnBytes ?? null) === (g ? g * 1073741824 : null)} onPress={() => setWarn(g)} />)}</View>
       </> : null}
     </CCard>
   );

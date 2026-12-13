@@ -5,6 +5,8 @@
 import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { skyColors } from './skyline';
+import { C as C0 } from './tokens';
+import { inkOn } from '../lib/contrast';
 import type { Theme, ModTheme } from './applyTheme';
 import { AQUA, BUBBLE_THEMES } from '../chat/theme';
 import { setMojiSky } from '../chat/bubblemoji';
@@ -32,6 +34,14 @@ export const noGreen = (hex: string) => skyGreen?.solid ?? hex;
 /** Letter avatars: a green hue (70 to 170) moves to the blue-violet side while Skyline is on; other hues stay. */
 export const skyHue = (h: number) => { const x = ((h % 360) + 360) % 360; return skyGreen && x >= 70 && x <= 170 ? x + 140 : h; };
 export const noGreenSoft = (hex: string) => skyGreen?.soft ?? hex;
+/** For the few places outside React that word or draw something differently under Skyline. */
+export const skylineOn = () => skyGrad !== null;
+/** A fixed pale fill of the old designs (cream, mint): Skyline's quiet fill instead, so the theme's own ink stays readable on it in dark too. OFF = the colour as it was. */
+export const skyTint = (hex: string) => skyGrad ? C0.violetSoft : hex;
+/** Text and icons ON the spark colour (C.lime). Skyline's spark is the accent blue, so the dark ink of the old designs was hard to read there: white or navy by contrast. OFF = the colour as it was. */
+export const onSpark = (ink: string) => skyGrad ? inkOn(C0.lime) : ink;
+/** The spark colour ON a Skyline gradient hero was blue on blue: white there. OFF = the colour as it was. */
+export const sparkOnHero = (hex: string) => skyGrad ? skyColors('glow', 'light').onAccent : hex;
 
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
   const g = skyColors('glow', dark.social ? 'dark' : 'light'), h = skyColors('hush', dark.chat ? 'dark' : 'light');

@@ -1,5 +1,5 @@
 // Level Up — short lessons with "Try it" buttons that open the real feature. Admin-switchable.
-import { noGreen } from '../theme/skylineTheme';
+import { noGreen, sparkOnHero } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
@@ -32,7 +32,7 @@ export function Learn({ navigation }: any) {
       <Header title={$t("app.screens.LevelUp.level_up", "Level Up")} sub={$t("app.screens.LevelUp.short_lessons", "Short lessons · tap Try it to open the real feature")} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
         <Ev motionKey="both.r72_shared_lesson_progress_dots" kind="pop" trigger={done}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{done}/{LESSONS.length} {$t("app.screens.LevelUp.lessons_done", "lessons done")}</Text></Ev>
-        <View style={{ marginTop: 10 }}><Bar pct={(done / LESSONS.length) * 100} color={C.lime} bg="rgba(255,255,255,0.3)" /></View>
+        <View style={{ marginTop: 10 }}><Bar pct={(done / LESSONS.length) * 100} color={sparkOnHero(C.lime)} bg="rgba(255,255,255,0.3)" /></View>
       </LinearGradient>
       {tracks.map(tr => (
         <Section key={tr} title={tr}>

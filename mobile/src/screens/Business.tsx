@@ -346,6 +346,7 @@ export function BusinessBilling({ navigation }: any) {
       <Card>
         {(inv.d?.invoices ?? []).map((i: any) => <Row key={i.id} icon="book" title={`${i.number} · ${i.month ?? i.fy}`} sub={`${inr(i.gross)}${i.tax ? ` incl. GST ${inr(i.tax)}` : ''}${i.taxInvoice ? ' · tax invoice' : ''}`} onPress={() => view(i.id)} />)}
         {inv.d && !(inv.d.invoices ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.no_invoices_yet_they_re_issued_monthly_f", "No invoices yet — they’re issued monthly for what you spent.")}</Text> : null}
+        {inv.err && noAccount(inv.err) ? <Text style={T.small}>{$t("app.screens.Business.invoices_after_setup", "Your invoices show here after you set up a business account.")}</Text> : null}
         {inv.err && !noAccount(inv.err) ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices aren’t available right now.' : inv.err.msg}</Text> : null}
       </Card>
       {open ? <Card style={{ marginTop: S.md }}>

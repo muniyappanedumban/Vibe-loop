@@ -1,3 +1,4 @@
+import { skylineOn } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { useBlueprint, BlueprintScreen } from './Blueprint';
 // Wraps every stack screen: if the server config turns a screen off for this user's region/slab, show an honest notice.
@@ -22,7 +23,7 @@ export function gate(key: string, Comp: React.ComponentType<any>) {
         <View style={{ alignItems: 'center', marginTop: 40, gap: 12 }}>
           <Icon name="globe" size={48} color={C.violet} />
           <Text style={[T.h2, { textAlign: 'center' }]}>{$t("app.components.Gate.this_section_is_turned_off_right_now", "This section is turned off right now")}</Text>
-          <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.components.Gate.zone", "Zone")} {where.zone} · plan {where.slab}. {$t("app.components.Gate.by_state", "LoopVib controls what is available in each state; nothing is broken.")}</Text>
+          <Text style={[T.small, { textAlign: 'center' }]}>{skylineOn() ? null : <>{$t("app.components.Gate.zone", "Zone")} {where.zone} · plan {where.slab}. </>}{$t("app.components.Gate.by_state", "LoopVib controls what is available in each state; nothing is broken.")}</Text>
           {remark ? <Text testID="gate-remark" style={[T.body, { textAlign: 'center', marginTop: 4 }]}>{remark}</Text> : null}
           <Btn kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => props.navigation.goBack()} />
         </View>

@@ -1,4 +1,5 @@
-import { noGreen, skyHero } from '../theme/skylineTheme';
+import { svgFace } from '../theme/skylineFonts';
+import { noGreen, skyHero, onSpark } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
 import { useSectionOn } from '../lib/useSection';
@@ -34,7 +35,7 @@ export function Library({ navigation }: any) {
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{st.insights.length} {$t("app.screens.Library.insights", "insights ·")} {st.loops.length} {$t("app.screens.Library.loops_learned_from", "Loops learned from")}</Text>
           </View>
-          <View style={s.memIcon}><Icon name="graph" color={C.ink} /></View>
+          <View style={s.memIcon}><Icon name="graph" color={onSpark(C.ink)} /></View>
         </LinearGradient>
       </Pressable>
       <Field placeholder={$t("app.screens.Library.search_assets", "Search assets")} value={q} onChangeText={setQ} />
@@ -44,7 +45,7 @@ export function Library({ navigation }: any) {
           <Pressable accessibilityRole="button" key={a.id} style={{ width: '48%' }} onPress={() => setOpen(open === a.id ? null : a.id)}>
             <Thumb hue={a.hue} w="100%" h={150} label={a.title}>
               <View style={s.kind}><Icon name={a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'mic' : a.kind === 'image' ? 'eye' : 'text'} size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>v{a.versions.length}</Text></View>
-              {a.coreIdentity ? <View style={s.core}><Icon name="star" size={13} color={C.ink} /></View> : null}
+              {a.coreIdentity ? <View style={s.core}><Icon name="star" size={13} color={onSpark(C.ink)} /></View> : null}
             </Thumb>
             {a.synthetic ? <View style={{ marginTop: 6 }}><SyntheticTag /></View> : null}
           </Pressable>
@@ -81,7 +82,7 @@ export function Memory({ navigation }: any) {
             {nodes.map(n => (<React.Fragment key={n.label}>
               <Circle cx={n.x} cy={n.y} r={n.r + 6} fill={n.c} opacity={0.25} />
               <Circle cx={n.x} cy={n.y} r={n.r} fill={n.label === 'You' ? C.lime : n.c} />
-              <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fill={n.label === 'You' ? C.ink : '#fff'} textAnchor="middle">{n.label}</SText>
+              <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fontFamily={svgFace()} fill={n.label === 'You' ? onSpark(C.ink) : '#fff'} textAnchor="middle">{n.label}</SText>
             </React.Fragment>))}
           </Svg></Mo>
         </LinearGradient> : (
