@@ -43,7 +43,6 @@ export const onSpark = (ink: string) => skyGrad ? inkOn(C0.lime) : ink;
 /** The spark colour ON a Skyline gradient hero was blue on blue: white there. OFF = the colour as it was. */
 export const sparkOnHero = (hex: string) => skyGrad ? skyColors('glow', 'light').onAccent : hex;
 
-export const skylineOn = () => skyGrad !== null;
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
   const g = skyColors('glow', dark.social ? 'dark' : 'light'), h = skyColors('hush', dark.chat ? 'dark' : 'light');
   C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft; C.danger = g.danger;      // dark: the light mode's deep red was hard to see
