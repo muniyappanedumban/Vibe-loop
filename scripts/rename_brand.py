@@ -31,7 +31,10 @@ ANY = re.compile(r"VibeLoop|VIBELOOP")
 SPLIT = re.compile(r"vibe<[^>]{1,40}>loop", re.I)      # the name in two colours (Vibe<b>Loop</b>): reported, changed by hand
 # The new name must be as protected as the old one: nobody may take it as a handle, and no advert may pose as it. The old name stays protected too.
 ALSO = [("backend/app/v2common.py", '"support", "vibeloop", "staff"', '"support", "vibeloop", "loopvib", "staff"'),
-        ("backend/app/system_voice.py", '_BRANDS = ("vibeloop", "vibel00p")', '_BRANDS = ("vibeloop", "vibel00p", "loopvib", "l00pvib")')]
+        ("backend/app/system_voice.py", '_BRANDS = ("vibeloop", "vibel00p")', '_BRANDS = ("vibeloop", "vibel00p", "loopvib", "l00pvib")'),
+        # the one place the name is WRITTEN in small letters for people to read: the wordmark on the welcome and splash screens (the key keeps its name)
+        ("mobile/src/screens/Onboarding.tsx", '"app.screens.Onboarding.vibeloop", "vibeloop")', '"app.screens.Onboarding.vibeloop", "loopvib")'),
+        ("backend/app/i18n_packs/_app_strings.json", '"app.screens.Onboarding.vibeloop": "vibeloop"', '"app.screens.Onboarding.vibeloop": "loopvib"')]
 NEW = {"VibeLoop": "LoopVib", "VIBELOOP": "LOOPVIB"}
 
 
