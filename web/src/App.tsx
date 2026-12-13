@@ -8,6 +8,8 @@ import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { pageOn, PAGE_KEYS } from './roleMenu';
 import { Planner } from './Planner';
+import { Company, CompanyRequest } from './company';
+import { companyOn, requestOn, type Me as CompanyMe } from './companyModel';
 import { plannerOn } from './planModel';
 import { useRoute } from './router';
 import { mayOpen } from './roleMenu';
@@ -39,7 +41,7 @@ import {
 const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billbook'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Helpdesk']] as const;
 const MORE = [['/forms', 'Lead forms'], ['/installs', 'App installs'], ['/compose', 'Post to Glow'], ['/invoices', 'Invoices'], ['/profile', 'Business profile']] as const;
 
-const KNOWN_OFF = ['policy', 'ad-library', 'learn', 'planner', 'ab-tests', 'measure', 'ai', 'trustcheck', 'team', 'leads', 'library', 'create'];
+const KNOWN_OFF = ['policy', 'ad-library', 'learn', 'planner', 'ab-tests', 'measure', 'ai', 'trustcheck', 'team', 'leads', 'library', 'create', 'company', 'enterprise'];
 export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
@@ -65,11 +67,17 @@ function Workspace() {
   const forms = cfg.data?.features?.leadForms === true;   // R151: no menu item that opens a switched-off page
   const ai = aiOn(cfg.data?.features);   // R71: the AI section is shown only while the admin has it on   // R54 O: shown only while the admin has switched it on
 
+  const entOn = companyOn(cfg.data?.features); const ent = useLoad(() => entOn ? api<CompanyMe>('/ent/me').catch(() => null) : Promise.resolve(null), [entOn]);      // LoopVib for Enterprise (OFF): null = no company panel for this person
+  const limited = !!ent.data?.scope;      // sees part of a company: the whole-business pages are closed to them, the company page is their home
+
   let body;
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
   if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
   else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
   else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">LoopVib has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
+  else if (seg[0] === 'company' && entOn) body = ent.data ? <Company me={ent.data} part={seg[1]} /> : ent.loading ? <Loading rows={4} label="Loading your company" /> : <CompanyRequest f={f} />;
+  else if (seg[0] === 'enterprise' && requestOn(f)) body = <CompanyRequest f={f} />;
+  else if (ent.data && acc.error && !isNoAccount(acc.error)) body = <Company me={ent.data} part={seg[0] === 'company' ? seg[1] : undefined} />;
   else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
   else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;
@@ -126,9 +134,10 @@ function Workspace() {
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Ads Manager">
-        {[...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {ent.data && <a href="#/company" aria-current={active === '/company' ? 'page' : undefined} onClick={() => setMenu(false)}>Company</a>}
+        {!limited && [...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
-        {MORE.filter(([p]) => (forms || p !== '/forms') && (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {!limited && MORE.filter(([p]) => (forms || p !== '/forms') && (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         {me.data && <div className="nav-switch"><AccountSwitcher current={me.data.handle} /></div>}   {/* phones: the business switch lives in the menu (vibeloop3 360 check) */}
         <SiteMenu look={site} />
       </nav>
