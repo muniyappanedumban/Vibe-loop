@@ -244,12 +244,12 @@
 "line": "People can share their screen in a one-to-one video call, in a browser only."
 },
 "callSimpleBar": {
-"name": "Simple call buttons",
-"line": "A call shows only Mute, Camera, Speaker, More and End; the other buttons open under More."
+"name": "Simpler call buttons",
+"line": "A call shows only Mute, Camera, Speaker, More and End; the other buttons sit under More."
 },
 "callStats": {
 "name": "Call quality numbers",
-"line": "Phones send how fast calls connect and how smooth they are. Staff see daily totals, never a person."
+"line": "The app sends how long a call took to connect and how smooth the video was, without saying who called."
 },
 "callSwipeAnswer": {
 "name": "Slide to answer",
@@ -317,15 +317,15 @@
 },
 "chosenFlicks": {
 "name": "Videos for chosen people",
-"line": "People can share a video with only the people they pick, or with everyone except some."
+"line": "People can show a video only to the people they pick."
 },
 "chosenPickNumber": {
-"name": "Pick people by number",
-"line": "When choosing who sees a post, people can find someone by phone number, if that person allows it."
+"name": "Pick people by phone number",
+"line": "When choosing who sees a post, people can pick someone by their phone number."
 },
 "chosenPosts": {
 "name": "Posts for chosen people",
-"line": "People can share a post with only the people they pick, or with everyone except some."
+"line": "People can show a post only to the people they pick."
 },
 "circleBridge": {
 "name": "Invite friends together",
@@ -334,6 +334,14 @@
 "codeLogin": {
 "name": "Sign in with code",
 "line": "People can sign in with a code sent to them; when off, only staff can sign in this way."
+},
+"smsCodeLogin": {
+"name": "Sign in with an SMS code",
+"line": "People can get their sign-in code by SMS; when off, they use the email code or Google. One way always stays on."
+},
+"emailCodeLogin": {
+"name": "Sign in with an email code",
+"line": "People can get their sign-in code by email; when off, they use the SMS code or Google. One way always stays on."
 },
 "collabMap": {
 "name": "Collaboration map",
@@ -1270,10 +1278,6 @@
 "name": "Permissions explained",
 "line": "The welcome screens explain what the phone will ask for later: notifications, camera, microphone, photos."
 },
-"accountTypes": {
-"name": "Change account type",
-"line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."
-},
 "phoneAccounts": {
 "name": "Accounts per number",
 "line": "People can have up to 5 accounts with one mobile number and choose which one to open."
@@ -1404,7 +1408,7 @@
 },
 "raji01": {
 "name": "RAJI basic answers",
-"line": "People can ask RAJI simple questions. It uses our help pages, saved map data and our own free model."
+"line": "People can ask RAJI simple questions and get an answer from our help pages or our own free model."
 },
 "rankingSimulator": {
 "name": "Feed ranking test",
@@ -1475,8 +1479,8 @@
 "line": "People can chat with RAJI, up to the number of messages their plan allows."
 },
 "rjiDoIt": {
-"name": "RAJI changes settings",
-"line": "People can tell RAJI to change one of their own settings. It shows the change and asks first."
+"name": "RAJI changes a setting for you",
+"line": "People can ask RAJI to change one of their own settings; it shows the change and they confirm it."
 },
 "rjiDocuments": {
 "name": "RAJI document summary",
@@ -1491,8 +1495,8 @@
 "line": "People see RAJI's list of editing tools and can get an edit plan from a script or idea."
 },
 "rjiEverywhere": {
-"name": "Ask RAJI on every page",
-"line": "The menu and Search show one Ask RAJI button. Only the page's name goes with the question."
+"name": "RAJI on every screen",
+"line": "People can ask RAJI a question from any screen and get an answer about where they are in the app."
 },
 "rjiExternalModels": {
 "name": "RAJI advanced model",
@@ -1898,8 +1902,8 @@
 "line": "People can show metro and rail stations on the city map."
 },
 "travelNearMe": {
-"name": "Near me on the map",
-"line": "The city map shows food, shops, fuel, cash, health and views around the middle of the map."
+"name": "Travel: places near me",
+"line": "People can see places near them on the Travel map."
 },
 "travelOfflineMap": {
 "name": "Offline city map",
@@ -2213,40 +2217,20 @@
 "line": "People can follow gentle to harder yoga and breathing in My Day.",
 "name": "My Day: Yoga"
 },
-"chosenPosts": {
-"name": "Drops for chosen people",
-"line": "People can show a Drop only to the people they pick."
+"travelReviews": {
+"name": "Reviews of places on the map",
+"line": "People can give a place stars and write a short review. Only our own people's reviews are shown."
 },
-"chosenFlicks": {
-"name": "Videos for chosen people",
-"line": "People can show a video only to the people they pick."
+"communitySpark": {
+"name": "Question of the day in groups",
+"line": "A local group gets one question or small activity a day or a week. Its owner or an admin turns it on."
 },
-"chosenPickNumber": {
-"name": "Pick people by phone number",
-"line": "When choosing who sees a post, people can pick someone by their phone number."
+"travelRoadAlerts": {
+"name": "Road alerts on the map",
+"line": "The map can show speed cameras, speed breakers, toll gates and check posts, where open map data has them."
 },
-"travelNearMe": {
-"name": "Travel: places near me",
-"line": "People can see places near them on the Travel map."
-},
-"rjiEverywhere": {
-"name": "RAJI on every screen",
-"line": "People can ask RAJI a question from any screen and get an answer about where they are in the app."
-},
-"rjiDoIt": {
-"name": "RAJI changes a setting for you",
-"line": "People can ask RAJI to change one of their own settings; it shows the change and they confirm it."
-},
-"callSimpleBar": {
-"name": "Simpler call buttons",
-"line": "A call shows only Mute, Camera, Speaker, More and End; the other buttons sit under More."
-},
-"callStats": {
-"name": "Call quality numbers",
-"line": "The app sends how long a call took to connect and how smooth the video was, without saying who called."
-},
-"raji01": {
-"name": "RAJI basic answers",
-"line": "People can ask RAJI simple questions and get an answer from our help pages or our own free model."
-}
+ "accountTypes": {
+ "name": "Change account type",
+ "line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."
+ }
 }

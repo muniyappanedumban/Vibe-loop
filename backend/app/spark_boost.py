@@ -262,6 +262,9 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
     t = db.get(M.Post if kind == "post" else M.Spark, tid)
     if not t or (owner and t.author_id != owner): raise HTTPException(404, "Post not found")
     if kind == "post" and (t.hidden or t.publish_at is not None or t.audience != "public"): raise HTTPException(400, "Only public, live posts can be boosted")
+    if kind == "post":
+        from .monetize_eligibility import post_monetizable
+        if not post_monetizable(db, tid): raise HTTPException(400, "This post is marked as a try-out. Turn that off on Edit post to boost it")
     if kind == "blink":
         from .blink_rule import for_some
         root = db.get(M.Spark, t.chain_id) if t.chain_id else None

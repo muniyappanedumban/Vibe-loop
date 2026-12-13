@@ -27,6 +27,7 @@ import { learnOn } from './learnModel';
 import { looksOn } from './looksModel';
 import { useAppliedLook } from './looks';
 import { Logo } from './brand';
+import { magicOn } from './magicModel';
 import { advertiserTypeOn, showSeal, studioCreativesOn, trustcheckOn } from './trustModel';
 import { TrustcheckPage, TrustedSeal, type TrustAccount } from './trust';
 import { adsManagerOff, offAnswer } from './configHooks';
@@ -98,7 +99,7 @@ function Workspace() {
     else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
     else if (seg[0] === 'campaigns') body = <Campaigns adv={adv} />;
     else if (seg[0] === 'leads' && pageOn(f, 'adworks.leadsInbox')) body = <Leads />;
-    else if (seg[0] === 'library' && pageOn(f, 'adworks.creativeLibrary')) body = <Library studio={studio} />;
+    else if (seg[0] === 'library' && pageOn(f, 'adworks.creativeLibrary')) body = <Library studio={studio} magic={magicOn(f)} />;
     else if (seg[0] === 'billing' && seg[1] === 'result') body = <PaymentResult adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'billing') body = <BillingPage adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;

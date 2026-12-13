@@ -14,6 +14,7 @@ import { AppState, View, Text, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
+import { StageCard } from './VibeStage';
 
 type Live = { id: string; title: string; mode?: 'video' | 'audio'; hostId: string; host?: { handle: string; name: string }; status: string; audience: string; startedAt: number; peakViewers?: number; url?: string; token?: string };
 const lk = () => { try { return require('livekit-client'); } catch { return null; } };
@@ -116,6 +117,7 @@ export function LiveRoom({ navigation, route }: any) {
           {[6, 10, 14].map((h, i) => <View key={h} style={{ width: 5, height: h, borderRadius: 2, backgroundColor: i === 0 && sig === 'poor' ? C.tangerine : C.line }} />)}
           <Text style={[T.small, { marginLeft: 6 }]} accessibilityLiveRegion="polite">{mine ? $t("app.screens.LiveRoom.your_signal_weak", "Your connection is weak") : $t("app.screens.LiveRoom.host_signal_weak", "The host's connection is weak")}</Text></Mo> : null}
         {folOn && mine && newFol > 0 ? <Mo motionKey="glow.r72_glow_live_new_follower_toast" trigger={newFol} style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{(newFol === 1 ? $t("app.screens.LiveRoom.one_new_follower", "1 new follower since you went live") : $t("app.screens.LiveRoom.n_new_followers", "{n} new followers since you went live")).replace('{n}', String(newFol))}</Text></Mo> : null}
+        <StageCard id={id} host={!!mine} show={show} />
         <LiveExtras id={id} host={!!mine} show={show} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
         {(v as any)?.guest ? <Ev motionKey="glow.host_joins_guest" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.LiveRoom.you_re_a_guest_on_this_live_your_camera_", "You're a guest on this live — your camera and mic are on.")}</Text></Ev> : null}

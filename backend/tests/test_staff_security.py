@@ -175,6 +175,16 @@ def test_every_admin_route_with_an_id_is_decided():
     assert seen - frozen == set() and frozen - seen == set(), (sorted(seen - frozen), sorted(frozen - seen))
 
 
+def test_staff_cannot_give_themselves_free_edits(client, admin):
+    """The person is named by @ID in this path; the rule "somebody else decides what is about you" has to find them too."""
+    h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
+    with SessionLocal() as db: mine = db.get(M.User, uid).handle
+    for name in (mine, mine.lstrip("@")):
+        r = client.put(f"/admin/magic-edit/people/{name}", headers=h, json={"free": True, "perDay": 5, "reason": "for my own pictures"})
+        assert r.status_code == 403 and "about you" in r.text, r.text
+    assert client.put("/admin/magic-edit/people/riya.chats", headers=h, json={"free": True, "perDay": 5, "reason": "a tester of the app"}).status_code == 200
+
+
 def test_a_zone_limit_covers_the_lists_too(client, admin):
     """Opening a far person's record was refused, but the lists still showed them."""
     from app.staff_security import LISTS

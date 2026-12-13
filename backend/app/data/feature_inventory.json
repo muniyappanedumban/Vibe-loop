@@ -1367,6 +1367,24 @@
     "category": "core",
     "place": "Messages"
   },
+  "vibeStage": {
+    "name": "VibeStage",
+    "purpose": "A staged live: the host moves through prepared scenes, and viewers vote, ask and choose what comes next",
+    "category": "core",
+    "place": "Live"
+  },
+  "bizInbox": {
+    "name": "Shared business inbox",
+    "purpose": "A business's team answers customer chats together, only after the customer agrees. Those chats are not end-to-end encrypted while shared",
+    "category": "core",
+    "place": "Messages"
+  },
+  "webSealOpenApp": {
+    "name": "Encrypted chats: open in the app",
+    "purpose": "On the web, where the browser can't keep a chat key safely, an encrypted chat asks to be opened in the app",
+    "category": "core",
+    "place": "Messages"
+  },
   "chatAutoBackup": {
     "name": "Daily chat backup",
     "purpose": "Daily locked backup on the phone, Wi-Fi only and media options, restore",
@@ -2316,6 +2334,72 @@
     "category": "core",
     "place": "Loops",
     "screen": "Loops"
+  },
+  "magicEdit": {
+    "name": "Magic Edit",
+    "purpose": "Erase things, remove or fix text and make other sizes of a photo or video",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicErase": {
+    "name": "Magic eraser",
+    "purpose": "Paint over something in a photo or video to remove it",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicTextRemove": {
+    "name": "Remove text",
+    "purpose": "Finds words in a photo and removes them",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicTextFix": {
+    "name": "Fix text",
+    "purpose": "Corrects the spelling of words written on a photo",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicSizes": {
+    "name": "Many sizes",
+    "purpose": "Makes square, tall and wide copies of a photo or video at once",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicOwnMark": {
+    "name": "Watermark remover",
+    "purpose": "Removes a mark from a person's own photo or video after they confirm it is theirs",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicFonts": {
+    "name": "Fonts and text styles",
+    "purpose": "More fonts, styles and two-colour blends for text on photos",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicIcons": {
+    "name": "Icons on photos",
+    "purpose": "Simple icons in any colour to put on a photo",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicOwnFonts": {
+    "name": "Own fonts",
+    "purpose": "People add a font file of their own for text on their photos",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicPicture": {
+    "name": "Picture from text",
+    "purpose": "Waiting: needs a picture server",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "magicChange": {
+    "name": "Change a part",
+    "purpose": "Waiting: needs a picture server",
+    "category": "core",
+    "place": "Posts and video"
   },
   "magicFilters": {
     "name": "Magic filters",

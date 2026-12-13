@@ -4,7 +4,7 @@ Sold only while ALL hold: the tool's admin rule is "paid" with a price (OFF by d
 owner opens it), and the person is a known adult. Credits come only from a credit pack paid by a verified webhook, once (price_book.on_paid); a pack's
 refund takes unused credits back. Each extra is an ordinary paid order with provider "credits": it is in the person's orders, staff can refund it (the
 credits come back, no money moves), and its GST code is the one finance set for "service" (tax_rules.sac_for), or none.
-BEFORE LIVE MONEY: a price change in PUT /admin/maker needs a second finance person (agreed with vibeloop6, 13 Dec).
+A price change in PUT /admin/maker waits for a second finance person (agreed with vibeloop6, 13 Dec).
 The caller holds the person's count for the day (maker.use), so the charge and the count are saved together or not at all."""
 import hashlib
 from fastapi import HTTPException

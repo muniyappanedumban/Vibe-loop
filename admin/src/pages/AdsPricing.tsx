@@ -8,6 +8,7 @@ import { KIT } from '../App';
 import type { PriceRow } from './WorkPricing';
 import { AdPlacePrices } from './OwnerPricing';
 import { AdPriceAdjust } from './AdPriceAdjust';
+import { AdInstalls, AdZoneRules } from './AdZoneRules';
 import { HUSH_PLACES, withPlace } from '../hushAds';
 
 type Book = { version: number; items: PriceRow[]; drafts: number };
@@ -111,6 +112,8 @@ export function AdsPricing() {
       </Card>
       <AdPlacePrices />
       <AdPriceAdjust />
+      <AdZoneRules />
+      <AdInstalls />
     </div>
   );
 }

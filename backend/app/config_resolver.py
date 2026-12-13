@@ -133,6 +133,7 @@ BASE["features"].setdefault("vibeCapsule", False)  # R167-08 (tab vibeloop7): Gl
 BASE["features"].setdefault("vibeEcho", False)  # R167-09 (tab vibeloop7): Echoes that answer Echoes (vibe_echo.py)
 BASE["features"].setdefault("vibeArchive", False)  # R167-10 (tab vibeloop7): collections, saved and archived Drops together (vibe_archive.py)
 BASE["features"].setdefault("vibeFlow", False)  # R167-15 (tab vibeloop7): a discovery journey by interest (vibe_flow.py)
+BASE["features"].setdefault("vibeStage", False)  # R167-16 (vibeloop3): a staged live with scenes, votes and viewers' choices (vibe_stage.py)
 BASE["features"].setdefault("avatarMaker", False)  # R164 (tab vibeloop6): a drawn avatar made from parts, drawn on our server
 BASE["features"].setdefault("tonePreview", False)  # R72 (tab vibeloop6): hear the tones the app ships, in Hush notifications; which ones: defaults.hush.tones
 BASE["features"].setdefault("chatMultiSelect", False)  # R72 (tab vibeloop6): pick several Hush chats and archive, mute or mark them read at once
@@ -199,6 +200,7 @@ BASE["features"]["typingThemes"] = False  # R150: colours for the Hush typing ar
 BASE["features"]["stickerStudio"] = False  # V2: people make their own Hush stickers
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
+BASE["features"]["webSealOpenApp"] = False  # 41 decisions #16: a browser that can't keep a chat key safely shows "open in the app" (app side only)
 BASE["features"]["chatAutoBackup"] = False  # vl5 audit #3: daily automatic backup on the phone (needs chatBackup); cloud is owner-blocked
 BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup file kept by the user (app side only; off until checked on devices)
 BASE["features"]["vibeQuest"] = False  # R167.11 VibeQuest: missions (tab vibeloop4) and place check-ins (vibeloop8), OFF
@@ -261,7 +263,7 @@ BASE["features"].setdefault("adGroups", False)  # L1549: ad groups inside a camp
 BASE["features"].setdefault("adCoupons", False)  # L1485: promo codes that give ad credit (coupons.py)
 BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
-BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble"]})  # which packs the keyboard shows: vibe = VibeMoji, bubble = BubbleMoji; none = both
+BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble", "icon"], "words": {}})  # packs shown: vibe = VibeMoji, bubble = BubbleMoji, icon = our line icons; none = all. words: staff's own suggestions, {"chai": ["b12", "i5"]}
 BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask LoopVib (decision 9): which language chips the help box shows; unknown codes are dropped
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
 # Landing website parts the admin can switch off (Switch Desk; vibeloop7's admin audit, 6 Dec). Released, so ON; web_properties tells the site which are off.

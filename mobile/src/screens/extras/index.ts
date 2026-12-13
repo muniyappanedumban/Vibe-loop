@@ -154,6 +154,9 @@ import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
 Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
 import { AskRemoval, CreatorPlan, DropTools } from '../CreatorPlan';
 Object.assign(ADDON_SCREENS, { AskRemoval, CreatorPlan, DropTools });
+import { StudyCards } from '../StudyCards';
+import { CreatorMemory } from '../CreatorMemory';
+Object.assign(ADDON_SCREENS, { StudyCards, CreatorMemory });
 import { CreatorLearn, CreatorPlanner, DropLabels, SeriesView } from '../CreatorLearn';
 Object.assign(ADDON_SCREENS, { CreatorLearn, CreatorPlanner, DropLabels, SeriesView });
 ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
@@ -339,6 +342,9 @@ import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events
 Object.assign(ADDON_SCREENS, { HoodEvents });
 import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChatTools';
 Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
+import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';
+import { HushBusiness } from '../../chat/screens/HushBusiness';
+Object.assign(ADDON_SCREENS, { BizInbox, BizInboxChat, HushBusiness });   // features.bizInbox / hushBusiness, OFF
 
 import { SearchAll } from '../SearchAll';   // R165 one search over every category (unifiedSearch OFF)
 Object.assign(ADDON_SCREENS, { SearchAll });

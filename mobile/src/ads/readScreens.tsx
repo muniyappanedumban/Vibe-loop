@@ -10,6 +10,7 @@ import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
 import { OutreachLeads } from './outreachLeads';
 import { LeadChatBtn, FormGroups } from './leadChat';
+import { AdPicture } from './adPicture';
 import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
@@ -109,8 +110,7 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
   const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
   const c = { data: ({ ...(rep.data ?? campaign), status: now.status }) as CampaignFull, err: null as string | null };
   return <Screen>
-    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(c.data.status) : undefined} back={false} /></Fx>
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(c.data.status) : undefined} onBack={onBack} /></Fx>
     {c.err ? <Note text={c.err} /> : null}
     <CampaignActions campaign={now} can={acct.data?.can} onChanged={setNow} />
     {budgetOn(feats.data) && acct.data ? <BudgetChange campaign={now} can={acct.data.can} owner={org.data ? canSetStage(org.data) : false} onChanged={setNow} /> : null}
@@ -152,8 +152,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
     finally { setBusy(false); }
   };
   return <Screen>
-    <Fx on={moLead && !!q.data?.leads.length} kind="pop" trigger={q.data?.leads.length}><Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} back={false} /></Fx>
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Fx on={moLead && !!q.data?.leads.length} kind="pop" trigger={q.data?.leads.length}><Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} onBack={onBack} /></Fx>
     <OutreachLeads />
     {q.err ? <Note text={q.err} /> : null}
     {q.data && !q.data.leads.length ? <Note text="No leads yet." /> : null}
@@ -180,8 +179,7 @@ function InvoiceView({ iid, onBack }: { iid: string; onBack: () => void }) {
   const q = useLoad<InvoiceFull>(() => loadInvoice(iid), [iid]);
   const i = q.data;
   return <Screen>
-    <Header title={i ? i.number : 'Invoice'} sub={i ? `${i.taxInvoice ? 'Tax invoice' : 'Invoice'} · ${i.month}` : undefined} back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title={i ? i.number : 'Invoice'} sub={i ? `${i.taxInvoice ? 'Tax invoice' : 'Invoice'} · ${i.month}` : undefined} onBack={onBack} />
     {q.err ? <Note text={q.err} /> : null}
     {i ? <Card>
       {i.seller ? <Text style={T.small}>{i.seller.legalName} · GSTIN {i.seller.gstin}</Text> : null}
@@ -199,8 +197,7 @@ function InvoicesView({ onBack }: { onBack: () => void }) {
   const q = useLoad<Invoice[]>(loadInvoices); const [open, setOpen] = useState<string | null>(null);
   if (open) return <InvoiceView iid={open} onBack={() => setOpen(null)} />;
   return <Screen>
-    <Header title="Invoices" back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title="Invoices" onBack={onBack} />
     {q.err ? <Note text={q.err} /> : null}
     {q.data && !q.data.length ? <Note text="No invoices yet." /> : null}
     {q.data?.map(i => <Pressable key={i.id} onPress={() => setOpen(i.id)} accessibilityRole="button" accessibilityLabel={`Invoice ${i.number}, ${rupees(i.gross)}`}>
@@ -214,8 +211,7 @@ export function ReportsView({ onBack }: { onBack: () => void }) {
   const pick = open ? q.data?.find(c => c.id === open) : null;
   if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
   return <Screen>
-    <Header title="Reports" sub="Pick a campaign to see its numbers" back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title="Reports" sub="Pick a campaign to see its numbers" onBack={onBack} />
     {q.err ? <Note text={q.err} /> : null}
     {q.data && !q.data.length ? <Note text="No campaigns yet." /> : null}
     {q.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, report`}>
@@ -232,8 +228,8 @@ export function CreativesView({ onBack }: { onBack: () => void }) {
     .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, []);
   useEffect(() => { more(null); }, [more]);
   return <Screen>
-    <Header title="Creatives" back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title="Creatives" onBack={onBack} />
+    <AdPicture />
     {err ? <Note text={err} /> : null}
     {done && !rows.length ? <Note text="No creatives yet." /> : null}
     {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusLabel(c.status)} · {dayText(c.at)}</Text></Card>)}
@@ -245,8 +241,7 @@ export function CreativesView({ onBack }: { onBack: () => void }) {
 function BillingView({ onBack }: { onBack: () => void }) {
   const q = useLoad<Billing>(loadBilling); const b = q.data;
   return <Screen>
-    <Header title="Billing summary" back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title="Billing summary" onBack={onBack} />
     {q.err ? <Note text={q.err} /> : null}
     {b ? <Card>
       <Row label="Wallet" value={rupees(b.wallet)} />
@@ -267,8 +262,7 @@ export function AdLibraryView({ onBack }: { onBack: () => void }) {
     .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, [find]);
   useEffect(() => { go(null); }, []);      // eslint-disable-line react-hooks/exhaustive-deps
   return <Screen>
-    <Header title="Ad library" sub={got?.note} back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title="Ad library" sub={got?.note} onBack={onBack} />
     <TextInput value={find} onChangeText={setFind} onSubmitEditing={() => go(null)} placeholder="Find a business" accessibilityLabel="Find a business" maxLength={80} returnKeyType="search" style={[T.body, { paddingVertical: S.sm }]} />
     {err ? <Note text={err} /> : null}
     {got && !got.ads.length ? <Note text="No ads found." /> : null}
@@ -287,15 +281,13 @@ export function AiView({ onBack }: { onBack: () => void }) {
   const list = useLoad<Campaign[]>(loadCampaigns); const [open, setOpen] = useState<string | null>(null);
   const tips = useLoad<{ enabled: boolean; items: Suggestion[] } | null>(() => (open ? loadSuggestions(open) : Promise.resolve(null)), [open]);
   if (open) return <Screen>
-    <Header title="AI insights" sub={list.data?.find(c => c.id === open)?.name} back={false} />
-    <Btn small kind="ghost" title="Back" onPress={() => setOpen(null)} />
+    <Header title="AI insights" sub={list.data?.find(c => c.id === open)?.name} onBack={() => setOpen(null)} />
     {tips.err ? <Note text={tips.err} /> : null}
     {tips.data && (!tips.data.enabled || !tips.data.items.length) ? <Note text="No suggestions for this campaign right now." /> : null}
     {tips.data?.items.map((t, k) => <Card key={k}><Text style={T.h3}>{t.title}</Text><Text style={T.small}>{t.explain}</Text></Card>)}
   </Screen>;
   return <Screen>
-    <Header title="AI insights" sub="Pick a campaign" back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title="AI insights" sub="Pick a campaign" onBack={onBack} />
     {list.err ? <Note text={list.err} /> : null}
     {list.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, insights`}><Card><Text style={T.h3}>{c.name}</Text></Card></Pressable>)}
   </Screen>;
@@ -307,15 +299,13 @@ export function LearnView({ onBack }: { onBack: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const one = useLoad<Guide | null>(() => (open ? loadGuide(open) : Promise.resolve(null)), [open]);
   if (open) return <Screen>
-    <Header title={one.data?.title ?? 'Guide'} sub={one.data?.minutes ? `${one.data.minutes} min read` : undefined} back={false} />
-    <Btn small kind="ghost" title="Back" onPress={() => setOpen(null)} />
+    <Header title={one.data?.title ?? 'Guide'} sub={one.data?.minutes ? `${one.data.minutes} min read` : undefined} onBack={() => setOpen(null)} />
     {one.err ? <Note text={one.err} /> : null}
     {one.data ? <Card>{paragraphs(one.data.body).map((p, k) => <Text key={k} style={[T.body, { marginBottom: S.xs }]}>{p.kind === 'li' ? '•  ' : ''}{p.text}</Text>)}</Card> : null}
   </Screen>;
   const items = [...(a.data?.items ?? []), ...(b.data?.items ?? [])];
   return <Screen>
-    <Header title="Learn" back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title="Learn" onBack={onBack} />
     {a.err && b.err ? <Note text={a.err} /> : null}
     {a.data && b.data && !items.length ? <Note text="No guides yet." /> : null}
     {items.map(g => <Pressable key={g.slug} onPress={() => setOpen(g.slug)} accessibilityRole="button" accessibilityLabel={g.title}><Card><Text style={T.h3}>{g.title}</Text>{g.summary ? <Text style={T.small}>{g.summary}</Text> : null}</Card></Pressable>)}
@@ -333,8 +323,7 @@ export function NoticesView({ onBack }: { onBack: () => void }) {
   const open = (n: BizNotice) => { if (n.read) return; setRows(x => x.map(y => (y.id === n.id ? { ...y, read: true } : y)));
     markNoticeRead(n.id).catch(() => setRows(x => x.map(y => (y.id === n.id ? { ...y, read: false } : y)))); };   // a failed mark shows it unread again
   return <Screen>
-    <Header title="Notifications" back={false} />
-    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <Header title="Notifications" onBack={onBack} />
     {err ? <Note text={err} /> : null}
     {done && !rows.length ? <Note text="No notifications yet." /> : null}
     {rows.map(n => <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}`}>

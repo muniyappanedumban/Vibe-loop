@@ -1,3 +1,4 @@
+import { NotifTools } from '../components/NotifTools';
 import { auditWords } from '../lib/auditWords';
 import { SkylinePills } from '../components/SkylinePills';
 import { hushSettings, patchHush } from '../chat/hushPrefs';
@@ -78,9 +79,9 @@ export function Notifications({ navigation }: any) {
   const names: string[] = navigation.getState?.()?.routeNames ?? []; const opens = (n: any) => (n.route ? canOpen(n.route, names) && !REMOVED.has(n.route) : n.module === 'chat');
   const gone = (id: string) => { useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
   const remove = (id: string) => { if (!online()) return gone(id); call('DELETE', `/notices/${id}`).then(() => gone(id)).catch(e => (e?.status === 404 ? gone(id) : show(`Not removed. ${e.message}`, 'err'))); };
-  const clearRead = () => { const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read pings'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
+  const clearRead = () => { const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read notifications'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
   const loadOlder = () => { const last = every[every.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
-  const PINGS_ACTIONS = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read pings")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
+  const PINGS_ACTIONS = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read notifications")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
   return (
     <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
       <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={sky ? undefined : PINGS_ACTIONS} />
@@ -102,8 +103,8 @@ export function Notifications({ navigation }: any) {
         </Card></Fx>
       ))}</React.Fragment>)}
       </Fx>
-      {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older pings")} onPress={loadOlder} /> : null}
-      {!list.length ? <Text style={T.small}>{$t("app.screens.System.no_pings_here", "No pings here.")}</Text> : null}
+      {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older notifications")} onPress={loadOlder} /> : null}
+      {!list.length ? <Text style={T.small}>{$t("app.screens.System.no_pings_here", "No notifications here.")}</Text> : null}
     {toast}</Screen>
   );
 }
@@ -129,6 +130,7 @@ export function PushPrefsCard() {
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : ok ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{$t("app.screens.System.saved", "Saved")}</Text> : null}
       <NotifTypes />
+      <NotifTools onReset={setP} />
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );

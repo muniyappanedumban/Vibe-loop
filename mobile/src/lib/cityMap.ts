@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; near?: { key: string; name: string }[] };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; near?: { key: string; name: string }[] };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -68,4 +68,8 @@ export function fitCircle(at: At, km: number, px: number): { z: number; r: numbe
 /** Near me: the layer name the server knows for a group, and the zoom that shows about 5 km around a point. */
 export const nearLayer = (key: string) => `near:${key}`;
 export const NEAR_ZOOM = 14;
-export const NEAR_ICON: Record<string, string> = { food: 'gift', shops: 'shop', fuel: 'bolt', money: 'cash', health: 'shield', views: 'compass' };
+export const NEAR_ICON: Record<string, string> = { food: 'gift', shops: 'shop', fuel: 'bolt', money: 'cash', health: 'shield', views: 'compass', road: 'flag' };
+// Customer reviews of a place (travelReviews): only LoopVib people's own, so "No reviews yet" is the usual start.
+export type PlaceReview = { id: string; rating: number; text: string; author: { id: string; name: string } | null };
+export type PlaceReviewList = { avg: number | null; count: number; items: PlaceReview[]; mine: PlaceReview | null };
+export const starLine = (avg: number | null, count: number) => !count || avg == null ? 'No reviews yet. Be the first.' : `${avg.toFixed(1)} of 5 · ${count} ${count === 1 ? 'review' : 'reviews'} by LoopVib people`;

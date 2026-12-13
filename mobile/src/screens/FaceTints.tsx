@@ -2,6 +2,7 @@
    Faces are found on the phone (ML Kit through react-native-vision-camera-face-detector); nothing about a face leaves the phone.
    features.faceLenses + each tint's own switch (faceLens_<id>), strict OFF. Needs a development build: Expo Go has no camera module. */
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Camera, type Face as Detected } from 'react-native-vision-camera-face-detector';
@@ -15,7 +16,7 @@ import { S, T } from '../theme/tokens';
 const NAMES: Record<LensId, string> = { shades: 'Shades', crown: 'Crown', catEars: 'Cat ears', bindi: 'Bindi', moustache: 'Moustache', halo: 'Halo', flowerCrown: 'Flower crown', stars: 'Stars' };
 
 export function FaceTints() {
-  const have = useConfig(s => offered(s.cfg.features)); const focused = useIsFocused();
+  const have = useConfig(useShallow(s => offered(s.cfg.features))); const focused = useIsFocused();
   const perm = useCameraPermission(); const device = useCameraDevice('front'); const [lens, setLens] = useState<LensId | null>(null); const [faces, setFaces] = useState<Face[]>([]);
   if (!have.length) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} /><Text style={T.small}>{$t("app.screens.FaceTints.off", "Face tints aren't available right now.")}</Text></Screen>;
   if (!perm.hasPermission) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} />

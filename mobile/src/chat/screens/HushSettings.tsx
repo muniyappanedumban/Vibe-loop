@@ -112,7 +112,7 @@ export function HushSettings({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushSettings" id="vibe-check" index={1} title={$t("app.chat.screens.HushSettings.vibe_check", "Vibe check")} summary={9}>
       <Rise motionKey="hush.r72_hush_settings_section_rows_stagger" index={1}><CCard>
-        <CRow icon="ghost" title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.who_can_whisper_you_last_seen_ghost_hour", "Who can Whisper you, last seen, ghost hours, receipts")} onPress={go('HushPrivacy')} />
+        <CRow icon="ghost" title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.who_can_whisper_you_last_seen_ghost_hour", "Who can message you, last seen, ghost hours, receipts")} onPress={go('HushPrivacy')} />
         <CRow icon="lock" title={$t("app.chat.screens.HushSettings.screenshot_protection", "Screenshot protection")} sub={$t("app.chat.screens.HushSettings.block_screenshots_in_chats_where_your_ph", "Block screenshots in chats, where your phone allows it")} onPress={go('ScreenProtection')} />
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.privacy_checkup", "Privacy checkup")} sub={$t("app.chat.screens.HushSettings.six_quick_checks_with_one_tap_fixes", "Six quick checks with one-tap fixes")} onPress={go('PrivacyCheckup')} />
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={st ? `${st.blocked} blocked` : 'People you blocked'} onPress={go('HushBlocked')} />
@@ -143,7 +143,7 @@ export function HushProfile({ navigation }: any) {
   useEffect(() => { setName(p?.name ?? ''); setBio(p?.chat_bio ?? ''); }, [p?.name, p?.chat_bio]);
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.HushSettings.hush_profile", "Hush profile")} sub={$t("app.chat.screens.HushSettings.what_your_squad_sees", "What your Squad sees")} />
+      <CHeader title={$t("app.chat.screens.HushSettings.hush_profile", "Hush profile")} sub={$t("app.chat.screens.HushSettings.what_your_squad_sees", "What your friends see")} />
       <CCard style={{ alignItems: 'center', gap: 8 }}>
         <CAvatar name={p?.name ?? ''} h={(p as any)?.hue ?? 180} size={84} uri={p?.avatar_chat ?? p?.avatar_social} />
         <CBtn small kind="ghost" icon="camera" title={p?.avatar_chat ? 'Change Hush photo' : 'Add a Hush-only photo'} onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} />
@@ -170,7 +170,7 @@ export function HushPrivacy({ navigation }: any) {
   const s = st.settings;
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.vibe_check_who_gets_in", "Vibe check who gets in")} />
+      <CHeader title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.vibe_check_who_gets_in", "Who can reach you and what they see")} />
       {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}
       <MySnapScore uid={useSession.getState().activeId} />
       {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}
@@ -184,7 +184,7 @@ export function HushPrivacy({ navigation }: any) {
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3}>{$t("app.chat.screens.HushSettings.hidden_vault", "Hidden Vault")}</Text><Text style={ct.small}>{$t("app.chat.screens.HushSettings.pin_locked_chats_decoy_pin_tip_long_pres", "PIN-locked chats, decoy PIN. Tip: long-press the Hush title to open it.")}</Text></View></CCard> : null}
       <CCard>
-        {p ? <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_can_whisper_me", "Who can Whisper me")}</Text> : null}
+        {p ? <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_can_whisper_me", "Who can message me")}</Text> : null}
         {p ? <Chips opts={WHO} value={(p?.who_can_message ?? 'everyone') as Who} onPick={v => save({ who_can_message: v })} /> : null}
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_sees_my_hush_photo", "Who sees my Hush photo")}</Text>
         <Chips opts={WHO} value={s.photoVisibility} onPick={v => patch({ photoVisibility: v })} />
@@ -245,7 +245,7 @@ export function HushNotifications() {
       <CollapsibleSection hush screen="HushNotifications" id="pings" index={0} title={$t("app.chat.screens.HushSettings.pings", "Pings")} summary={`${(Object.keys(n) as (keyof typeof n)[]).filter(k => n[k]).length} on`}>
       <CCard>
         {N('messages', 'chats', 'Messages', '1:1 chats')}
-        {N('groups', 'friends', 'Groups & local groups', 'Group chats and Town channels')}
+        {N('groups', 'friends', 'Groups and local groups', 'Group chats and local group channels')}
         {fCalls ? N('calls', 'phone', 'Calls', 'Voice & face calls') : null}
         {N('moods', 'vibes', 'Moods', 'When a friend shares a Mood')}
         <PausePings />
@@ -260,7 +260,7 @@ export function HushNotifications() {
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushNotifications" id="quiet-hours" index={2} title={$t("app.chat.screens.HushSettings.quiet_hours", "Quiet hours")} summary={q.on ? `${q.from}:00–${q.to}:00` : 'Off'}>
       <CCard>
-        <CRow icon="moon" title={$t("app.chat.screens.HushSettings.quiet_hours", "Quiet hours")} sub={$t("app.chat.screens.HushSettings.no_push_pings_in_this_window_calls_too", "No push pings in this window (calls too)")} right={<CToggle value={q.on} onChange={v => patch({ quietHours: { on: v, tzOffsetMin: tz } }, v ? 'Quiet hours on' : 'Quiet hours off')} label={$t("app.chat.screens.HushSettings.quiet_hours", "Quiet hours")} />} />
+        <CRow icon="moon" title={$t("app.chat.screens.HushSettings.quiet_hours", "Quiet hours")} sub={$t("app.chat.screens.HushSettings.no_push_pings_in_this_window_calls_too", "No notifications in this time (calls too)")} right={<CToggle value={q.on} onChange={v => patch({ quietHours: { on: v, tzOffsetMin: tz } }, v ? 'Quiet hours on' : 'Quiet hours off')} label={$t("app.chat.screens.HushSettings.quiet_hours", "Quiet hours")} />} />
         {q.on ? <>
           <Text style={[ct.small, { marginTop: 6 }]}>{$t("app.chat.screens.HushSettings.from", "From")}</Text>
           <Chips opts={HOURS.filter(h => h >= 18 || h <= 2).map(h => [h, `${h}:00`] as [number, string])} value={q.from} onPick={v => patch({ quietHours: { from: v, tzOffsetMin: tz } })} />
@@ -372,7 +372,7 @@ export function HushCalls({ navigation }: any) {
       <CollapsibleSection hush screen="HushCalls" id="who-can-call" index={0} title={$t("app.chat.screens.HushSettings.who_can_call_me", "Who can call me")}>
       <CCard>
         <Chips opts={WHO} value={st.settings.whoCanCall} onPick={v => patch({ whoCanCall: v })} />
-        <CRow icon="bell" title={$t("app.chat.screens.HushSettings.silence_unknown_callers", "Silence unknown callers")} sub={$t("app.chat.screens.HushSettings.people_not_in_your_squad_can_still_call_", "People not in your Squad can still call, but it won't ring or buzz; you'll see it as a missed call")} right={<CToggle value={st.settings.silenceUnknown === true} onChange={v => patch({ silenceUnknown: v })} label={$t("app.chat.screens.HushSettings.silence_unknown_callers", "Silence unknown callers")} />} />
+        <CRow icon="bell" title={$t("app.chat.screens.HushSettings.silence_unknown_callers", "Silence unknown callers")} sub={$t("app.chat.screens.HushSettings.people_not_in_your_squad_can_still_call_", "People who aren't your friends can still call, but it won't ring or buzz; you'll see it as a missed call")} right={<CToggle value={st.settings.silenceUnknown === true} onChange={v => patch({ silenceUnknown: v })} label={$t("app.chat.screens.HushSettings.silence_unknown_callers", "Silence unknown callers")} />} />
       </CCard>
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushCalls" id="data-history" index={1} title={$t("app.chat.screens.HushSettings.data_history", "Data & history")}>
@@ -496,7 +496,7 @@ export function HushAbout({ navigation, route }: any) {
       <CHeader title={glow ? 'About LoopVib' : 'About Hush'} />
       <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
         <Text style={ct.h3}>{glow ? 'LoopVib · Glow & Hush' : 'Hush · the quiet side of LoopVib'}</Text>
-        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, your friends, Moods and local groups, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
+        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, friends, Moods and local groups, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
       </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>

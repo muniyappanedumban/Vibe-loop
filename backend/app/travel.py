@@ -19,14 +19,16 @@ router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
-           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
          "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)", "travelGoogleMap": "Google Maps inside the app (needs the owner's key; Google bills past its free allowance)",
          "travelNearMe": "Near me: food, shops, fuel, cash, health and views around the person or the middle of the map (owner 13 Dec; open map data only)",
+         "travelReviews": "Stars and a short review on a place, by LoopVib customers only (owner 13 Dec; none are copied from anywhere, so every place starts empty)",
+         "travelRoadAlerts": "Road alerts on the map: speed cameras, speed breakers, toll gates, check posts and animal crossings from open map data (owner 13 Dec; only where the data has them, no live traffic)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -38,7 +40,9 @@ NEAR = {"food": ("restaurant", "cafe", "fast_food", "tea_stall"), "shops": ("sup
         "money": ("atm", "bank"), "health": ("hospital", "clinic", "pharmacy"), "views": ("viewpoint", "peak", "attraction")}
 NEAR_NAMES = {"food": "Food", "shops": "Shops", "fuel": "Fuel", "money": "ATM and bank", "health": "Hospital and pharmacy", "views": "Hills and views"}
 NEAR_KM = 5.0
-ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v}
+# Road alerts (owner 13 Dec 2026): points only, from the same imported open-data files. A speed limit or a one-way belongs to a stretch of road, not a point, so neither is here.
+ROAD = ("speed_camera", "speed_breaker", "toll", "check_post", "animal_crossing")
+ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v} | set(ROAD)
 Side = Literal["glow", "hush"]
 REACH = {"travelWays": 5.0, "travelHelp": 5.0}   # km; the others 2
 SHOWN, SAVES = 10, 300
@@ -202,7 +206,29 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
     return {"tiles": map_tiles(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
             "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
-            "near": [{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []}
+            "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []), "reviews": may(db, u, "travelReviews", side)}
+
+# ---------- customer reviews of a place (owner 13 Dec 2026): the reviews table, type "place". One per person per place; staff hide them in Admin > Reviews. ----------
+class PlaceReviewIn(BaseModel): rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=500); side: Side = "glow"
+def _place(db: Session, pid: str) -> TravelPlace:
+    p = db.get(TravelPlace, pid)
+    if p is None: raise HTTPException(404, "Place not found")
+    return p
+
+@router.get("/travel/places/{pid}/reviews")
+def place_reviews(pid: str, side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "travelMap", side); _need(db, u, "travelReviews", side); _place(db, pid)
+    from . import routes_reviews as RV
+    d = RV.summary(db, u, "place", pid); d["mine"] = next((i for i in d["items"] if i["author"] and i["author"]["id"] == u.id), None)
+    return d
+
+@router.post("/travel/places/{pid}/reviews")
+def place_review(pid: str, b: PlaceReviewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "travelMap", b.side); _need(db, u, "travelReviews", b.side); _place(db, pid)
+    from . import routes_reviews as RV
+    RV.may_write(db, u); r, new = RV.upsert(db, u, "place", pid, b.rating, b.text)
+    audit(db, u.handle, "place.review" if new else "place.review.update", f"{r.id} {pid} {b.rating}"); db.commit()
+    return RV.review_json(db, r)
 
 OFFLINE = {"radiusKm": (8, 1, 25), "maxZoom": (14, 11, 16), "maxTiles": (800, 50, 3000)}   # default, least, most
 OFFLINE_FROM = 10      # the widest level kept: the whole city on one screen
@@ -253,6 +279,7 @@ def map_places(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le
     _need(db, u, "travelMap", side)
     if layer == "places": kinds = tuple(k for key, ks in KINDS.items() if may(db, u, key, side) for k in ks)
     elif layer in LAYERS: _need(db, u, layer, side); kinds = LAYERS[layer]
+    elif layer == "near:road": _need(db, u, "travelRoadAlerts", side); return {"places": near(db, lat, lng, ROAD, NEAR_KM, n=60)}
     elif layer.startswith("near:") and layer[5:] in NEAR:          # the point is used for this answer only: never saved, never shown to anyone
         _need(db, u, "travelNearMe", side); return {"places": near(db, lat, lng, NEAR[layer[5:]], NEAR_KM, n=30)}
     else: raise HTTPException(422, "Unknown layer")

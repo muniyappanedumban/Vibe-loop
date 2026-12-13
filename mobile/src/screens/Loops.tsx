@@ -85,7 +85,7 @@ export function NewLoop({ navigation, route }: any) {
   const [paid, setPaid] = useState(false); const paidOn = useFeature('paidLoops');
   const { toast, show } = useToast();
   const go = () => {
-    if (title.trim().length < 3) return show('Give your Loop a title (3+ characters)', 'err');
+    if (title.trim().length < 3) return show('Give your post a title (3+ characters)', 'err');
     const id = create({ title: title.trim(), template: tpl, sizeLimit: size, minScore: min, paidOnly: paid && paidOn, draft: { version: 'A', title: title.trim(), hook: hook.trim() || title.trim(), caption: '', hue: Math.floor(Math.random() * 360), durationSec: 30, synthetic: false } });
     navigation.replace('LoopDetail', { id });
   };
@@ -99,23 +99,23 @@ export function NewLoop({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={route?.params?.first ? 'Your first Loop' : 'New Loop'} sub={$t("app.screens.Loops.small_private_honest_feedback", "Small, private, honest feedback")} />
+        <Header title={route?.params?.first ? 'Your first post' : 'New post'} sub={$t("app.screens.Loops.small_private_honest_feedback", "Small, private, honest feedback")} />
         <LinearGradient colors={[skyTint('#EEE8FF'), skyTint('#FFE6F2')]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tip}>
           <Vibe kind="share" size={36} />
-          <Text style={{ flex: 1, fontWeight: '600', color: skylineOn() ? C.ink : INK_ON_LIGHT, lineHeight: 19 }}>{$t("app.screens.Loops.members_react_with", "Members react with")} <Text style={{ fontWeight: '700', color: skylineOn() ? C.ink : INK_ON_LIGHT }}>{$t("app.screens.Loops.vibes", "Vibes")}</Text>. Only the first 24 hours count toward the Loop Score.</Text>
+          <Text style={{ flex: 1, fontWeight: '600', color: skylineOn() ? C.ink : INK_ON_LIGHT, lineHeight: 19 }}>{$t("app.screens.Loops.members_react_with", "Members react with")} <Text style={{ fontWeight: '700', color: skylineOn() ? C.ink : INK_ON_LIGHT }}>{$t("app.screens.Loops.vibes", "Vibes")}</Text>. Only the first 24 hours count toward the score.</Text>
         </LinearGradient>
-        <Field label={$t("app.screens.Loops.loop_title", "Loop title")} placeholder={$t("app.screens.Loops.e_g_chai_break_comedy_ep_5", "e.g. Chai-break comedy · Ep 5")} value={title} onChangeText={setTitle} />
+        <Field label={$t("app.screens.Loops.loop_title", "Title")} placeholder={$t("app.screens.Loops.e_g_chai_break_comedy_ep_5", "e.g. Chai-break comedy · Ep 5")} value={title} onChangeText={setTitle} />
         <Field label={$t("app.screens.Loops.opening_hook_version_a", "Opening hook (Version A)")} placeholder={$t("app.screens.Loops.the_first_line_viewers_hear", "The first line viewers hear")} value={hook} onChangeText={setHook} />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Loops.template", "TEMPLATE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TEMPLATES.map(t => <Chip key={t} label={t} active={tpl === t} onPress={() => setTpl(t)} />)}</View>
         <View style={{ flexDirection: 'row', gap: 12, marginTop: S.xl }}>
-          <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>{$t("app.screens.Loops.loop_size_8_50", "LOOP SIZE (8–50)")}</Text><Stepper v={size} set={setSize} lo={8} hi={50} step={2} /></Card>
+          <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>{$t("app.screens.Loops.loop_size_8_50", "PEOPLE (8–50)")}</Text><Stepper v={size} set={setSize} lo={8} hi={50} step={2} /></Card>
           <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>{$t("app.screens.Loops.min_score", "MIN SCORE")}</Text><Stepper v={min} set={setMin} lo={40} hi={95} step={5} /></Card>
         </View>
         {paidOn ? <Card style={{ marginTop: 12 }}>
-          <Row icon="cash" title={$t("app.screens.Loops.paid_only_loop", "Paid-only Loop")} sub={$t("app.screens.Loops.members_pay_to_join_platform_fee_shown_b", "Members pay to join. Platform fee shown before checkout.")} tint={C.pink} right={<Toggle value={paid} onChange={setPaid} label={$t("app.screens.Loops.paid_only_loop", "Paid-only Loop")} />} />
+          <Row icon="cash" title={$t("app.screens.Loops.paid_only_loop", "Paid members only")} sub={$t("app.screens.Loops.members_pay_to_join_platform_fee_shown_b", "Members pay to join. Platform fee shown before checkout.")} tint={C.pink} right={<Toggle value={paid} onChange={setPaid} label={$t("app.screens.Loops.paid_only_loop", "Paid members only")} />} />
         </Card> : null}
-        <Btn title={$t("app.screens.Loops.open_loop", "Open Loop")} icon="loops" onPress={go} style={{ marginTop: S.xl }} />
+        <Btn title={$t("app.screens.Loops.open_loop", "Start")} icon="loops" onPress={go} style={{ marginTop: S.xl }} />
       </Screen>
       {toast}
     </View>

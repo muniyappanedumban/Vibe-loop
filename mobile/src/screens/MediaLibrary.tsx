@@ -3,6 +3,7 @@
 // one player). Server: GET /me/media-library (created, received), /me/library/saved (saved Drops); downloads are this phone's list.
 // Plain styling: restyled to the approved prototype.
 import React, { useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { FlatList, Image, Pressable, Text, View } from 'react-native';
 import { MoModal } from '../lib/motion';
 import { Header, Screen, Chip, Btn } from '../components/UI';
@@ -22,7 +23,7 @@ export function MediaLibrary() {
   const [section, setSection] = useState<Section>('created'); const [kind, setKind] = useState<Kind>('all');
   const [items, setItems] = useState<Media[]>([]); const [msg, setMsg] = useState(''); const [open, setOpen] = useState<Media | null>(null);
   const playerOn = useConfig(c => (c.cfg.features as any).inAppPlayer === true);
-  const dl = useDownloads(s => queueOf(s).items.filter(i => i.state === 'done'));
+  const dl = useDownloads(useShallow(s => queueOf(s).items.filter(i => i.state === 'done')));
   useEffect(() => {
     setMsg(''); setItems([]);
     if (section === 'downloads') return;

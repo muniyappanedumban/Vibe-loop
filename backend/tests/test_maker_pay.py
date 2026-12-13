@@ -5,7 +5,7 @@ from app import maker as K, maker_pay as P, models as M, service_credits as SC
 from app.db import SessionLocal
 from app.price_book import OrderLine
 from tests.test_ledger_hold_races import together
-from tests.test_maker import RULE, on as _on      # noqa: F401
+from tests.test_maker import RULE, on as _on, put_rules      # noqa: F401
 from tests.test_service_credits import buy_pack, sandbox as _sandbox      # noqa: F401
 on, sandbox = _on, _sandbox
 pytestmark = pytest.mark.usefixtures("dated")      # extras are for known adults; the seed has no dates of birth
@@ -16,7 +16,7 @@ SLAB = {"type": "graduated", "tiers": [{"from": 1, "to": 2, "unit": 500}, {"from
 def selling(client, admin, riya, on, sandbox, monkeypatch):      # noqa: F811
     from app import routes_money
     monkeypatch.setattr(routes_money, "settings", lambda db, _f=routes_money.settings: {**_f(db), "money": True})
-    r = client.put("/admin/maker", headers=admin, json={"design": {**RULE, "freePerDay": 1, "paid": True, "slab": SLAB}, "story": {**RULE, "freePerDay": 0}}); assert r.status_code == 200, r.text
+    r = put_rules(client, admin, {**RULE, "freePerDay": 1, "paid": True, "slab": SLAB}, {**RULE, "freePerDay": 0}); assert r.status_code == 200, r.text
     assert client.post("/maker/use", headers=riya, json={"tool": "design"}).json()["freeLeft"] == 0
 
 def have():
@@ -67,7 +67,7 @@ def test_it_is_an_ordinary_order_and_a_refund_gives_the_credits_back(client, riy
 
 def test_one_payment_is_for_one_item_of_one_tool(client, admin, riya, selling):
     buy_pack(client, riya); start = have(); both = {**RULE, "freePerDay": 0, "paid": True, "slab": SLAB}
-    assert client.put("/admin/maker", headers=admin, json={"design": {**both, "freePerDay": 1}, "story": both}).status_code == 200
+    assert put_rules(client, admin, {**both, "freePerDay": 1}, both).status_code == 200
     assert use(client, riya, 500, "extra-0001").status_code == 200 and have() == start - 500
     r = use(client, riya, None, "extra-0001", "story"); assert r.status_code == 402 and client.get("/maker", headers=riya).json()["story"]["usedToday"] == 0      # paid for a design, not a story
     assert use(client, riya, 500, "extra-0001", "story").status_code == 200 and have() == start - 1000 and extras() == 2

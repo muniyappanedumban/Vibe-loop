@@ -72,3 +72,16 @@ test('near me: chips only when the server lists groups, and the place of the per
   assert.match(src, /info\.near\?\.length && !off \?/); assert.match(src, /requestForegroundPermissionsAsync/); assert.doesNotMatch(src, /requestBackgroundPermissionsAsync|watchPositionAsync/);
   assert.doesNotMatch(src.split('const toMe')[1].split('finally')[0], /call\(|AsyncStorage|setItem/);      // the fix is not sent or kept by this button
 });
+
+test('place reviews: only customers own, an empty place says so, and the card shows them only when the switch is on', async () => {
+  const { starLine } = await import('../src/lib/cityMap');
+  assert.equal(starLine(null, 0), 'No reviews yet. Be the first.'); assert.equal(starLine(4, 1), '4.0 of 5 · 1 review by LoopVib people'); assert.equal(starLine(3.46, 12), '3.5 of 5 · 12 reviews by LoopVib people');
+  const fs = await import('node:fs'); const scr = fs.readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8'); const box = fs.readFileSync(new URL('../src/components/PlaceReviews.tsx', import.meta.url), 'utf8');
+  assert.match(scr, /info\.reviews \? <PlaceReviews/); assert.doesNotMatch(box, /google/i); assert.match(box, /maxLength=\{500\}/);
+});
+
+test('road alerts: a group of their own with a line that says the data is incomplete', async () => {
+  const { NEAR_ICON, nearLayer } = await import('../src/lib/cityMap'); assert.equal(NEAR_ICON.road, 'flag'); assert.equal(nearLayer('road'), 'near:road');
+  const fs = await import('node:fs'); const scr = fs.readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
+  assert.match(scr, /layer === nearLayer\('road'\) \? <Text[^]*road_note/); assert.doesNotMatch(scr, /live traffic|speed limit/i);
+});

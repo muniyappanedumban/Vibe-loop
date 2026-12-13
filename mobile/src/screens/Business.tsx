@@ -125,7 +125,7 @@ const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech'
 export function BusinessCampaignNew({ navigation, route }: any) {
   const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);
   const [name, setName] = useState(''); const [objective, setObjective] = useState('reach');
-  const pre = route?.params ?? {};   // 'Advertise this Drop' / 'Promote my profile' open the wizard pre-filled
+  const pre = route?.params ?? {};   // 'Advertise this post' / 'Promote my profile' open the wizard pre-filled
   const [kind, setKind] = useState<'sponsored_post' | 'profile_promotion'>(pre.kind === 'profile_promotion' ? 'profile_promotion' : 'sponsored_post'); const [postId, setPostId] = useState<string | null>(pre.postId ?? null);
   // A01: several brands under one business (#490); 404 on older servers → no brand step
   const brands = useLoad<any[]>('/business/brands'); const myBrands = (Array.isArray(brands.d) ? brands.d : []).filter((b: any) => b.status === 'active'); const [brandId, setBrandId] = useState<string | null>(null);
@@ -183,9 +183,9 @@ export function BusinessCampaignNew({ navigation, route }: any) {
         </>) : null}
         <Segmented options={[{ key: 'sponsored_post', label: 'Boost a post' }, { key: 'profile_promotion', label: 'Promote my profile' }]} value={kind} onChange={setKind} style={{ marginBottom: 12 }} />
         {kind === 'sponsored_post' ? (<>
-          <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.pick_the_drop_to_boost", "PICK THE DROP TO BOOST")}</Text>
+          <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.pick_the_drop_to_boost", "PICK THE POST TO BOOST")}</Text>
           {(mine.d?.items ?? []).filter((p: any) => !p.hidden).slice(0, 12).map((p: any) => <Card key={p.id} style={{ marginBottom: 6, borderColor: postId === p.id ? C.violet : C.line }} onPress={() => setPostId(p.id)}><Row icon={postId === p.id ? 'check' : 'image'} title={(p.text || 'Photo post').slice(0, 60)} sub={countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))} /></Card>)}
-          {mine.d && !(mine.d.items ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.post_a_drop_first_you_can_only_boost_you", "Post a Drop first — you can only boost your own Drops.")}</Text> : null}
+          {mine.d && !(mine.d.items ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.post_a_drop_first_you_can_only_boost_you", "Post something first. You can only boost your own posts.")}</Text> : null}
           <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.goal", "GOAL")}</Text>
         </>) : null}
         {goals.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}
@@ -220,7 +220,7 @@ export function BusinessCampaignNew({ navigation, route }: any) {
         <Field label={$t("app.screens.Business.button", "Button")} value={cta} onChangeText={setCta} maxLength={30} />
         <Field label={$t("app.screens.Business.link_https_optional", "Link (https://, optional)")} value={url} onChangeText={v => setUrl(v.trim())} autoCapitalize="none" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.image_or_video_optional", "IMAGE OR VIDEO (OPTIONAL)")}</Text>
-        <MediaTray tray={tray} onError={m => show(m, 'err')} editable={false} />
+        <MediaTray magic="ads" tray={tray} onError={m => show(m, 'err')} editable={false} />
         {leads ? <View style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.Business.how_people_reach_you", "How people reach you")}</Text>
           {!forms ? null : <Segmented options={[{ key: 'chat', label: $t("app.screens.Business.message_us", "Message us") }, { key: 'form', label: $t("app.screens.Business.a_form", "A form") }]} value={enq.how} onChange={(how: any) => setEnq({ ...enq, how })} style={{ marginVertical: 8 }} />}
           {enq.how === 'chat' ? <Text style={T.small}>{$t("app.screens.Business.they_write_to_your_account", "They write to the account that owns this business, so they see that account’s name.")}</Text> : <>
@@ -253,7 +253,7 @@ function FixPart({ p, onSent, onFail }: { p: Part; onSent: () => void; onFail: (
     catch (e: any) { setErr(e.message); onFail(); } finally { release(); setBusy(false); } };
   return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{p.status === 'draft' ? $t("app.screens.Business.part_not_sent", "The ad’s button hasn’t been sent yet") : $t("app.screens.Business.part_not_approved", "The ad’s button wasn’t approved")}</Text>{p.reviewNote ? <Text style={T.small}>{p.reviewNote}</Text> : null}
     <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} /><Field label={$t("app.screens.Business.text", "Text")} value={body} onChangeText={setBody} maxLength={200} multiline />
-    {p.media.length === 1 ? <><Text style={T.small}>{$t("app.screens.Business.another_picture", "Another picture (optional)")}</Text><MediaTray tray={tray} onError={setErr} editable={false} /></> : null}
+    {p.media.length === 1 ? <><Text style={T.small}>{$t("app.screens.Business.another_picture", "Another picture (optional)")}</Text><MediaTray magic="ads" tray={tray} onError={setErr} editable={false} /></> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <Btn small title={busy ? '…' : $t("app.screens.Business.send_again", "Send again")} disabled={busy || !title.trim()} onPress={send} style={{ marginTop: S.sm }} /></Card>;
 }

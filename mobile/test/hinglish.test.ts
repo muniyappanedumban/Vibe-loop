@@ -20,3 +20,7 @@ test('chat composer: OFF unless the switch is exactly true; never sent anywhere'
   assert.match(c, /features\.hinglishTyping === true/);
   const lib = __RFS(new URL('../src/lib/hinglish.ts', import.meta.url), 'utf8'); assert.ok(!/import|fetch|call\(/.test(lib.replace(/^\/\/.*$/gm, '')));
 });
+test('an everyday English word gets no Hindi spelling; a word that is also Hindi still does', async () => {
+  const { suggest: s, ENGLISH, WORDS: W } = await import('../src/lib/hinglish'); assert.equal(s('See you on Saturday'), null); assert.equal(s('Happy'), null);
+  assert.ok(s('main')); assert.ok(s('pyaar')); for (const w of Object.keys(W)) assert.ok(!ENGLISH.has(w), w);
+});

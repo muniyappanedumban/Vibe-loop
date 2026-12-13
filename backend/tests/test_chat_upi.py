@@ -30,5 +30,7 @@ def test_ask_open_close(client, riya, admin, monkeypatch):
     url = client.get(f"/upi-requests/{rid}/link", headers=admin).json()["url"]; q = parse_qs(urlparse(url).query)
     assert url.startswith("upi://pay?") and q["pa"] == ["riya.k@okaxis"] and q["am"] == ["50.00"] and q["cu"] == ["INR"]
     assert client.post(f"/upi-requests/{rid}/status", json={"status": "settled"}, headers=admin).status_code == 403      # only the asker says it's settled
+    assert client.get(f"/upi-requests/{rid}", headers=admin).json()["mine"] is False and client.get(f"/upi-requests/{rid}", headers=riya).json()["status"] == "open"
     assert client.post(f"/upi-requests/{rid}/status", json={"status": "settled"}, headers=riya).json()["status"] == "settled"
+    assert client.get(f"/upi-requests/{rid}", headers=admin).json()["status"] == "settled"
     assert client.get(f"/upi-requests/{rid}/link", headers=admin).status_code == 409

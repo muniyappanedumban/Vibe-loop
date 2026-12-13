@@ -40,6 +40,8 @@ PUBLIC = {
     "GET /_site/.well-known/assetlinks.json",
     "GET /_site/@{handle}",
     "GET /_site/about",
+    "GET /public/myday/recipes/{slug}",      # a checked, published recipe of our own, for the website (features.myDay OFF)
+    "GET /text-styles/files/{key}.ttf",      # the bundled open-licence fonts, the same file for everybody; never a person's own font
     "GET /_site/ad-library",      # gap L1552: the public Ad Library page, not found while off
     "GET /_site/b/{oid}",
     "GET /_site/blog",

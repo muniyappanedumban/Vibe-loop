@@ -43,7 +43,8 @@ export function GuideList({ navigation, route }: any) {
 
 export function ReachWindows({ route }: any) {
   const mode = useMode(route); const cfg = useCfg(); const on = sectionOn(cfg, mode, 'creatorAnalytics'); const pid = String(route?.params?.postId ?? '');
-  const [d, setD] = useState<{ windows: WinRow[]; method?: string } | null>(null); const [w, setW] = useState<Win>('3h'); const [err, setErr] = useState('');
+  const [d, setD] = useState<{ windows: WinRow[]; method?: string } | null>(null); const [w, setW] = useState<Win>('3h'); const [err, setErr] = useState(''); const [site, setSite] = useState<number | null>(null);      // opened on the website without signing in: only when the server counts it
+  useEffect(() => { setSite(null); if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/web-views`).then(x => setSite(x?.on === true ? Number(x.webViews) || 0 : null)).catch(() => undefined); }, [on, pid]);
   useEffect(() => { if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/insights`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); }, [on, pid]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} />;
   if (!pid) return <Screen><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} /><Text style={T.small}>{$t("app.screens.CreatorGrowth.open_a_drop_of_yours_and_choose_analytic", "Open a Drop of yours and choose “Analytics”.")}</Text></Screen>;
@@ -52,6 +53,7 @@ export function ReachWindows({ route }: any) {
   return <Screen><View testID="reach-windows"><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={$t("app.screens.CreatorGrowth.reports_not_delivery_promises", "Reports, not delivery promises")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{WINDOWS.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View>
+    {site !== null ? <Card style={{ marginBottom: S.sm }}>{line($t("app.screens.CreatorGrowth.website_views", "Opened on the website, all time"), site, undefined)}</Card> : null}
     {row && !row.reached ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.not_yet_this_window_hasn_t_passed_since_", "Not yet — this window hasn't passed since you posted.")}</Text> : null}
     {row && row.reached ? <><Card>{line('Reach (people, both)', row.total?.reach, undefined)}{line('Organic reach', row.organic?.reach, undefined)}{line('Paid reach (Boost)', row.paid?.reach, undefined)}
       {line('Engagement · saves', row.total?.engagement, row.total?.saves)}{line('New followers after viewing', row.followsAfterView, undefined)}</Card>

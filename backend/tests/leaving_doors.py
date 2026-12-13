@@ -379,4 +379,8 @@ KEPT = {
         "POST /raji/ask",      # names map places and the person's own saved trip budget, never a person
         "POST /rji/outreach/approve"],      # RAJI Outreach: an approved offer is an ordinary first message through open_dm + send_into, which refuse a person who is leaving (can_message)
        #      # the super agent: the caller's own account answer and the caller's own support ticket (same code as /rji/support/account and /rji/support/ticket)
+    "next13 (14 Dec), read by vibeloop8. The shared business inbox shows a customer to the team only while leaving.blocked_between says no (a person who is leaving, suspended or erased is gone for it at once); the two people in the chat still see each other, as in any chat. Magic Edit names the @ID of a public post's owner only after the same question. My Day and a place review are the person's own": [
+        "GET /conv/{cid}/team-inbox", "POST /conv/{cid}/team-inbox", "POST /conv/{cid}/team-inbox/answer", "DELETE /conv/{cid}/team-inbox",
+        "GET /biz-inbox", "GET /biz-inbox/{cid}", "GET /biz-inbox/{cid}/log", "POST /biz-inbox/{cid}/reply", "POST /biz-inbox/{cid}/assign",
+        "POST /media/magic-edit/clean", "POST /myday/subscribe", "POST /travel/places/{pid}/reviews"],
 }

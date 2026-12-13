@@ -7,3 +7,13 @@ test('tone list is built outside the store selector', () => {
   assert.doesNotMatch(src, /useConfig\(\s*\w+\s*=>\s*offeredTones\(/);
   assert.match(src, /useMemo\(\(\) => offeredTones\(raw\), \[raw\]\)/);
 });
+// vibeloop9, 14 Dec: Media library and Face tints went round until React stopped them (also the lens layer in the camera and one chat page).
+test('no store selector in the app hands out a new list on every read', async () => {
+  const { readdirSync } = await import('node:fs'); const root = new URL('../src/', import.meta.url); const bad: string[] = [];
+  for (const f of readdirSync(root, { recursive: true }) as string[]) {
+    if (!/\.tsx?$/.test(f)) continue;
+    readFileSync(new URL(f, root), 'utf8').split('\n').forEach((l, i) => {
+      if (/\buse(?!Shallow)[A-Z]\w*\(\w+ => (?:offered\(\w+\.cfg|queueOf\(\w+\)\.items\.filter|\w+(?:\.\w+|\[\w+\])* \?\? \[\]\))/.test(l)) bad.push(`${f}:${i + 1}`); });
+  }
+  assert.deepEqual(bad, []);
+});

@@ -5,6 +5,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
+import { t as $t } from '../lib/config';
 import { Screen, Header, Card, Row, Btn, Field, Chip, ToggleRow, useToast, LoadError } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
@@ -19,6 +20,16 @@ function useLoad<X>(path: string): [X | null, string | null, () => void] {
 
 const MODES: [string, string][] = [['work', 'Work'], ['study', 'Study'], ['sleep', 'Sleep'], ['travel', 'Travel'], ['driving', 'Driving'], ['meeting', 'Meeting'], ['gaming', 'Gaming'], ['family', 'Family time'], ['custom', 'Custom']];
 type Focus = { current: string | null; until: number | null; modes: Record<string, { mute: { hush: boolean; glow: boolean }; schedule: any; name: string | null }>; stats: Record<string, number> };
+
+const hourWords = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+/** Sleep by itself every night: from and to, in this phone's time. */
+function SleepTimes({ s, save }: { s: { on: boolean; from: number; to: number } | null; save: (s: any) => void }) {
+  const from = s?.from ?? 22, to = s?.to ?? 7; const put = (x: object) => save({ on: true, from, to, tzOffsetMin: -new Date().getTimezoneOffset(), ...x });
+  return <View style={{ gap: 8, marginTop: 4 }}>
+    <ToggleRow label={$t('app.screens.Personal.sleep_nightly', 'Every night, {a} to {b}').replace('{a}', hourWords(from)).replace('{b}', hourWords(to))} value={!!s?.on} onChange={v => put({ on: v })} />
+    {s?.on ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[20, 21, 22, 23, 0].map(h => <Chip key={h} label={`${$t('app.screens.Personal.sleep_from', 'From')} ${hourWords(h)}`} active={from === h} onPress={() => put({ from: h })} />)}{[5, 6, 7, 8].map(h => <Chip key={h} label={`${$t('app.screens.Personal.sleep_to', 'To')} ${hourWords(h)}`} active={to === h} onPress={() => put({ to: h })} />)}</View> : null}
+  </View>;
+}
 
 export function FocusModes() {
   const [d, err, reload] = useLoad<Focus>('/me/focus'); const { toast, show } = useToast();
@@ -42,6 +53,7 @@ export function FocusModes() {
                 <Text style={T.small}>{d.stats[k] ? `${d.stats[k]} notifications held back` : 'Allowed people and chats still get through'}</Text>
                 <ToggleRow label="Mute Hush" value={m.mute.hush} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { hush: v } }))} />
                 <ToggleRow label="Mute Glow" value={m.mute.glow} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { glow: v } }))} />
+                {k === 'sleep' ? <SleepTimes s={m.schedule} save={s => run(() => call('PUT', '/me/focus/sleep', { schedule: s }), $t('app.screens.Personal.sleep_saved', 'Sleep time saved'))} /> : null}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                   <Chip label="1 hour" onPress={() => run(() => call('POST', '/me/focus/activate', { mode: k, minutes: 60 }), `${label} on for 1 hour`)} />
                   <Chip label="Until I turn it off" onPress={() => run(() => call('POST', '/me/focus/activate', { mode: k }), `${label} on`)} />

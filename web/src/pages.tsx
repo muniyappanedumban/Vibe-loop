@@ -15,6 +15,7 @@ import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn
 import { leadRow } from './csv';
 import { LeadChatBtn } from './leadChat';
 import { ForgotPassword } from './forgot';
+import { MagicPicture } from './magicPicture';
 import { StudioCreatives, StudioPick } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
@@ -38,7 +39,7 @@ import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
 import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
-import { GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
+import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
@@ -46,6 +47,8 @@ import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNo
 import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 import { ask, askText } from './ask';
+import { BudgetChange } from './budgetChange';
+import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 
 const SUPPORT = 'support@dendo.store';
 
@@ -484,6 +487,9 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
     if (existing || copyOf || !bsOn.data || !brands.data || d.brandId) return;
     const b = savedBrand(); if (b && brands.data.some(x => x.id === b && x.status === 'active')) setD(x => ({ ...x, brandId: b }));
   }, [bsOn.data, brands.data]);
+  // A company's campaign needs a brand (the server refuses it otherwise): asked for at the first step, filled in when there is only one
+  const noBrand = adv.needsBrand === true && !d.brandId;
+  useEffect(() => { const one = brands.data?.filter(b => b.status === 'active') ?? []; if (noBrand && one.length === 1) setD(x => x.brandId ? x : { ...x, brandId: one[0].id }); }, [noBrand, brands.data]);
   const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string; audience?: Audience } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
@@ -492,6 +498,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
     creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
     targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
+    if (noBrand) { setStep(0); if (mode === 'everything') setStop(BRAND_STOP); throw new Error(brands.data?.length ? 'Choose the brand this campaign is for.' : 'Add a brand first: Company page, Brands.'); }
     // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
     if (existing && (budget !== existing.budget || (cap ?? null) !== (existing.dailyCap ?? null))) {
       const diff = budget - existing.budget;
@@ -507,13 +514,14 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}{dirty && <> <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" /></>}</h1>
       {found && <p className="notice" role="status">You have an unfinished {existing ? 'change to this campaign' : 'campaign'} from {when(found.at)}. <button type="button" className="btn btn--link" onClick={() => { setD(found.d); setFound(null); }}>Continue it</button> <button type="button" className="btn btn--link" onClick={() => { try { localStorage.removeItem(key); } catch { /* blocked */ } setFound(null); }}>Start fresh</button></p>}
       {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(g21 ? ['quick', 'advanced', 'everything'] as const : ['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); if (m === 'everything') setStop(0); }}>{m === 'quick' ? 'Quick setup' : m === 'advanced' ? 'Advanced' : 'Everything (21 steps)'}</button>)}</div>}
-      {mode === 'everything' && <div className="guidebar" role="status"><div><b>{guideLabel(stop)}</b><span className="muted small"> {noField ? 'This campaign does not need it. Go on to the next step.' : GUIDE[stop].hint}</span></div>
-        <div className="row"><button type="button" className="btn" disabled={stop === 0} onClick={() => setStop(clampStop(stop - 1))}>Back</button><button type="button" className="btn btn--primary" disabled={stop === GUIDE.length - 1} onClick={() => setStop(clampStop(stop + 1))}>Next</button></div></div>}
+      {mode === 'everything' && <div className="guidebar" role="status"><div><b>{guideLabel(stop)}</b><span className="muted small"> {noBrand && stop >= BRAND_STOP ? brands.data?.length ? 'Choose the brand first. Your company needs one for every campaign.' : 'Your company has no brand yet. Add one on the Company page, then come back.' : noField ? 'This campaign does not need it. Go on to the next step.' : GUIDE[stop].hint}</span></div>
+        <div className="row"><button type="button" className="btn" disabled={stop === 0} onClick={() => setStop(clampStop(stop - 1))}>Back</button><button type="button" className="btn btn--primary" disabled={stop === GUIDE.length - 1 || (noBrand && stop >= BRAND_STOP)} onClick={() => setStop(clampStop(stop + 1))}>Next</button></div></div>}
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{order.indexOf(i) + 1}. {s}</button></li>)}</ol>
       <form ref={formRef} className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.filter(t => !adv.policy?.goalsOff?.includes(t.objective)).map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
-          {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
+          {adv.needsBrand && brands.data && !brands.data.length ? <p className="notice" role="status">Your company has no brand yet. A campaign needs one. <a href="#/company">Add a brand on the Company page</a>.</p> : null}
+          {brands.data?.length ? <Field label={adv.needsBrand ? 'Brand *' : 'Brand'} hint={adv.needsBrand ? 'Your company’s budgets are kept for each brand.' : 'Shown as the advertiser on the ad. Leave as your business if unsure.'}><select value={d.brandId} required={adv.needsBrand === true} onChange={e => set('brandId', e.target.value)}><option value="">{adv.needsBrand ? 'Choose the brand' : adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
@@ -629,6 +637,7 @@ export function CampaignDetail({ id }: { id: string }) {
           {c.refunded > 0 && <Stat label="Refunded" value={rupees(c.refunded)} />}
         </div>
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
+        <BudgetChange c={c} done={q.reload} />
         <GoalResult id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
@@ -685,7 +694,7 @@ type CreativePage = { items: Creative[]; next: number | string | null } | null;
 const creativePage = (before: number | string | null) => api<Creative[] | { items: Creative[]; next: number | string | null }>(`/business/creatives?limit=60${before != null ? `&before=${encodeURIComponent(String(before))}` : ''}`)
   .then(r => Array.isArray(r) ? { items: r, next: null } : { items: r.items ?? [], next: r.next ?? null })
   .catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; });
-export function Library({ studio = false }: { studio?: boolean } = {}) {   // R132: Studio creatives only while adworks.studioCreatives is on
+export function Library({ studio = false, magic = false }: { studio?: boolean; magic?: boolean } = {}) {   const [made, setMade] = useState(0);   // R132: Studio creatives only while adworks.studioCreatives is on
   const q = useLoad<CreativePage>(() => creativePage(null), []);
   const cs = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   const a = useAction(); const more = useAction(); const [msg, setMsg] = useState<string | null>(null);
@@ -694,7 +703,8 @@ export function Library({ studio = false }: { studio?: boolean } = {}) {   // R1
   return (
     <section data-mscreen="Library" className="page">
       <h1>Creative library</h1>
-      {studio && <StudioCreatives />}
+      {magic && <MagicPicture onSaved={() => setMade(n => n + 1)} />}
+      {studio && <StudioCreatives key={made} />}
       {q.error ? <Gate q={q}>{() => null}</Gate> : q.loading && !q.data ? <Loading rows={4} label="Loading your creatives" />
       : !q.data ? <p className="muted">Your creatives are in each campaign.</p>
       : !q.data.items.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (<>
@@ -928,6 +938,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
         {gotPromo != null && <p className="small" role="status">{rupees(gotPromo)} of promo credit was added to your ad wallet.</p>}
         <FormError err={top.err} />
       </div>
+      <AutoTopup min={adv.policy?.minTopup ?? 50000} />
       <Gate q={b}>{bd => (
         <form className="card" onSubmit={e => { e.preventDefault(); save.run(async () => {
           b.setData(await api<Billing>('/business/billing', { method: 'PUT', body: { gstin: gstin ?? bd.gstin ?? '', stateCode: bd.stateCode ?? '', spendLimitMonth: bd.spendLimitMonth ?? null,
@@ -1084,6 +1095,8 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
         <FormError err={a.err} />
       </div>
       <Devices signOut={signOut} />
+      <PublicPage />
+      <BusinessEvents />
       <MotionChoice />
       {looks && <LookPicker />}
     </section>

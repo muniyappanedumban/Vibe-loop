@@ -326,5 +326,6 @@ export default function SignIn(props: any) {
   // and "Use email, @ID or a passkey instead" (params.other) stay on the screens below.
   const pf = useConfig(c => (c.cfg.features as any)?.phoneFirstSignup === true); const prm = props.route?.params;
   if (pf && !prm?.add && !prm?.other && !prm?.handoff) return <PhoneFirst navigation={props.navigation} />;
+  if (prm?.other) return <SignInLegacy {...props} />;      // "Use email, @ID or a passkey instead": the page that takes all three (the new one takes a number or an email only)
   return on && !props.route?.params?.add && props.route?.params?.tab !== 'up' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
 }
