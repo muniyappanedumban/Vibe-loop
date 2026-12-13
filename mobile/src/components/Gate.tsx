@@ -6,6 +6,7 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { useConfig } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
+import { routeSideOpen } from '../lib/sides';
 import { remarkFor } from '../lib/remarks';
 import { Screen, Header, Btn } from './UI';
 import { Icon } from './Icon';
@@ -14,7 +15,7 @@ import { VaultGate } from './VaultGate';
 import { HushLock } from './HushLock';
 export function gate(key: string, Comp: React.ComponentType<any>) {
   const Gated = (props: any) => {
-    const on = useConfig(s => s.cfg.screens[key] !== false && sectionOn(key, s.cfg.features)); const where = useConfig(s => s.cfg.resolvedFor); const remark = useConfig(s => remarkFor(s.cfg.features as any, (s.cfg as any).remarks, { screen: key }));   // R114 admin note, plain text
+    const on = useConfig(s => s.cfg.screens[key] !== false && sectionOn(key, s.cfg.features) && routeSideOpen(s.cfg.modules, key)); const where = useConfig(s => s.cfg.resolvedFor); const remark = useConfig(s => remarkFor(s.cfg.features as any, (s.cfg as any).remarks, { screen: key }));   // R114 admin note, plain text
     const bp = useBlueprint(key);  // EM-03 Blueprint: a published server layout replaces the built-in UI
     if (on) return <HushLock screen={key} params={props.route?.params}><VaultGate screen={key} params={props.route?.params} navigation={props.navigation}>{bp ? <BlueprintScreen layout={bp} navigation={props.navigation} /> : <Comp {...props} />}</VaultGate></HushLock>;
     return (

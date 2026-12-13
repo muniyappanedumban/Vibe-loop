@@ -1,5 +1,6 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
 import { ROUTE_ALIAS } from '../lib/pushOpen';
+import { sideOpen } from '../lib/sides';
 import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
@@ -30,6 +31,7 @@ const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'S
 export { ROUTE_ALIAS };   // old notice routes → current screen names
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
+  if (!sideOpen(useConfig.getState().cfg.modules, m)) return;   // a side the admin switched off can't be opened from anywhere
   try { if (useSession.getState().module !== m) require('../lib/telemetry').trackModuleSwitch(m); } catch {}
   // Always act on the ROOT stack: tab screens hand us their tab navigator, whose reset() can't reach Main/ChatMain.
   let nav = nav0; try { while (nav?.getParent?.()) nav = nav.getParent(); } catch {}
@@ -50,7 +52,9 @@ export function usePulse() {
   return { social: focus ? 0 : socialUnread + glowChats, chat: chatPulse };
 }
 
-export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 'chat' }) {
+/** The Glow/Hush switch: only while both sides are on (one side off: there is nothing to switch to). */
+export function DSwitch(p: { dark?: boolean; active?: 'social' | 'chat' }) { const both = useConfig(x => sideOpen(x.cfg.modules, 'social') && sideOpen(x.cfg.modules, 'chat')); return both ? <TwoSides {...p} /> : null; }
+function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat' }) {
   const nav = useNavigation<any>(); const stored = useSession(s => s.module); const module = active ?? stored; const tr = useT(); const p = usePulse(); const moSw = useMotion('both.glow_hush_switch'); const skG = useSkyline('glow'), skH = useSkyline('hush');   /* APK215 fault 4: Skyline's own pair on each side, no pink or green */
   const go = (m: 'social' | 'chat') => { if (m !== module) switchModule(nav, m); };
   const goRef = useRef(go); goRef.current = go;

@@ -1,4 +1,8 @@
 {
+  "app.components.SideGate.settings": "Open settings",
+  "app.components.SideGate.why": "Nothing of yours is lost. Please come back a little later.",
+  "app.components.SideGate.off": "LoopVib is taking a short break",
+  "app.chat.BizCard.offers": "Send me offers in this chat",
   "app.chat.TrayGrid.date": "Date",
   "app.chat.TrayGrid.done": "Done",
   "app.chat.TrayGrid.edit": "Edit my tray",

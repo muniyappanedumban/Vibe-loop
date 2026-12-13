@@ -44,6 +44,19 @@ def config_area(path: str):
     if _match(path, SOCIAL_PREFIXES): return "module", "social"
     return None
 
+# The Glow and Hush main switches also cover these (14 Dec): they answered with their side switched off. Only the module switch reads this list;
+# the kill switches keep the two lists above.
+MODULE_MORE = {"chat": ("/status", "/towns", "/calls", "/channels", "/sealed-sender", "/upi-requests", "/biz-orders", "/biz-inbox", "/hush-business", "/transfers",
+                        "/groups", "/chats", "/rooms", "/vibe-rooms", "/smart-filters"),
+               "social": ("/premieres", "/live", "/loops", "/loops-open", "/loop-posts", "/loop-sessions", "/loop-chat", "/loop-battles", "/blinks", "/spotlight", "/glow",
+                          "/trails", "/topics", "/series", "/competitions", "/discovery", "/discover")}
+_LET_GO = __import__("re").compile(r"/(leave|end|finish|cancel|close|withdraw|mute|consent|stats)$")
+
+def module_more(path: str, method: str) -> str | None:
+    """The side (module) of a path on the list above. Deleting one's own things, leaving and ending always stay open."""
+    if method in ("DELETE", "OPTIONS") or path == "/status/public" or _LET_GO.search(path): return None
+    return next((m for m, pre in MODULE_MORE.items() if _match(path, pre)), None)
+
 ACCESS_EXEMPT = ("/admin", "/auth", "/app-config", "/status/public", "/health", "/healthz", "/ready", "/docs", "/openapi.json", "/media", "/pages", "/apps/update")   # the last one: where to get the new version, asked by an app that is too old
 
 def _ver(v: str):
@@ -85,13 +98,15 @@ def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
         from .v2common import stopped
         if flag and stopped(flag.value):
             return 503, f"{k.capitalize()} is paused by the platform (kill switch)", []
-    if area := config_area(raw_path):
+    area, more = config_area(raw_path), module_more(raw_path, method)
+    if area or more:
         from .routes_config import optional_user
         from .config_resolver import resolve
         db = SessionLocal()
         try: cfg = resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
         finally: db.close()
-        kind, key = area
+        if more and cfg["modules"].get(more) is not True: return 503, f"{more.capitalize()} is turned off in your region", []
+        kind, key = area or (None, None)
         if kind == "module" and cfg["modules"].get(key) is not True: return 503, f"{key.capitalize()} is turned off in your region", []
         if kind == "screen" and (cfg["screens"].get(key[0]) is not True or not (cfg["features"].get(key[1]) is True)): return 403, "This is turned off in your region", []
     return None

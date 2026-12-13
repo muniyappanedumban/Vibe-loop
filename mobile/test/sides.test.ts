@@ -1,0 +1,29 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { SIDE_ROUTES, landOn, routeSideOpen, setSides, sideOfRoute, sideOpen } from '../src/lib/sides.ts';
+import { NEVER_SWITCHED, sectionOn } from '../src/lib/sectionSwitches.ts';
+const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+
+test('a person always lands on a side that is on', () => {
+  assert.equal(landOn({ social: true, chat: true }, 'social'), 'social'); assert.equal(landOn({ social: false, chat: true }, 'social'), 'chat');
+  assert.equal(landOn({ social: true, chat: false }, 'chat'), 'social'); assert.equal(landOn({ social: false, chat: false }, 'chat'), null);
+  assert.equal(landOn(undefined, 'chat'), 'chat'); assert.equal(sideOpen({}, 'social'), true);
+});
+test('one side off closes its own pages only', () => {
+  const noGlow = { social: false, chat: true }, noHush = { social: true, chat: false };
+  assert.equal(routeSideOpen(noGlow, 'NewPost'), false); assert.equal(routeSideOpen(noGlow, 'ChatRoom'), true);
+  assert.equal(routeSideOpen(noHush, 'ChatRoom'), false); assert.equal(routeSideOpen(noHush, 'NewPost'), true);
+});
+test('account, safety and money owed never close with a side', () => {
+  for (const r of [...NEVER_SWITCHED, 'SettingsHub', 'MyData', 'DeleteAccount', 'Devices', 'SignIn', 'Payouts', 'HushPrivacy', 'ChatBackup']) assert.equal(sideOfRoute(r), null, r);
+});
+test('every listed page exists in the app', () => {
+  const all = ['App.tsx', 'src/screens/extras/index.ts'].map(src).join('\n'); for (const r of SIDE_ROUTES) assert.match(all, new RegExp(`\\b${r}\\b`), r);
+});
+test('rows of a closed side leave every list that asks sectionOn', () => {
+  setSides({ social: false, chat: true }); assert.equal(sectionOn('CreateHub', { createHub: true }), false);
+  setSides({ social: true, chat: true }); assert.equal(sectionOn('CreateHub', { createHub: true }), true);
+});
+test('the tabs, the pages and the switch all ask the main switches', () => {
+  const app = src('App.tsx'); assert.match(app, /name="Main" component=\{GlowSide\}/); assert.match(app, /name="ChatMain" component=\{HushSide\}/);
+  assert.match(src('src/components/Gate.tsx'), /routeSideOpen\(s\.cfg\.modules, key\)/); assert.match(src('src/components/ModuleSwitch.tsx'), /if \(!sideOpen\(useConfig\.getState\(\)\.cfg\.modules, m\)\) return;/);
+});
