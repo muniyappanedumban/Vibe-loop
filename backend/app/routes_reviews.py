@@ -23,6 +23,7 @@ EMPTY = {"avg": None, "count": 0, "items": []}
 def readable(db: Session, u: M.User, type_: str, target: str) -> bool:
     """May u see the reviews of this person (vouch) or product? 404 when it isn't there for u at all: gone, switched off, or a block either way with its owner.
     False: a private person u doesn't follow (their Drops are closed to u too). Product reviews ask about the product, not about a private profile: the shop shelf is public."""
+    if type_ == "place": return True      # a public place from the map files: no owner, nobody's profile (travel.py checks it exists and its switch)
     if type_ == "product":
         p = db.get(M.Product, target)
         if not p or (not p.active and p.creator_id != u.id): raise HTTPException(404, "Product not found")
@@ -150,7 +151,7 @@ def delete_mine(rid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 # ---------- admin ----------
 @router.get("/admin/reviews")
-def admin_reviews(type: Literal["vouch", "product", "partner"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_reviews(type: Literal["vouch", "product", "partner", "place"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.Review).order_by(M.Review.at.desc()).limit(100)
     if type: q = q.where(M.Review.type == type)
     if status: q = q.where(M.Review.status == status)

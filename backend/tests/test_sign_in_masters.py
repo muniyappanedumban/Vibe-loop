@@ -34,3 +34,16 @@ def test_code_master_refuses_people_not_staff(client, admin, fresh):
     assert client.post("/auth/otp/request", json={"identifier": "nobody@vibeloop.app"}).text == r.text
     cfg(client, admin, {"features": {"codeLogin": True}}); cache.clear()
     assert client.post("/auth/otp/request", json={"identifier": "riya@vibeloop.app"}).status_code == 200
+
+
+def test_sms_and_email_codes_each_have_a_switch_and_one_way_always_stays(client, admin, fresh):
+    from app import sign_in_masters as SM
+    cfg(client, admin, {"features": {"smsCodeLogin": False}}); cache.clear()
+    r = client.post("/auth/otp/request", json={"identifier": "+919811111111"}); assert r.status_code == 403 and r.json()["detail"] == SM.WAY_WORDS["sms"]
+    assert client.post("/auth/otp/request", json={"identifier": "+919822222222"}).text == r.text                  # the same for every number
+    assert client.post("/auth/otp/request", json={"identifier": "riya@vibeloop.app"}).status_code == 200            # the email code is its own switch
+    cfg(client, admin, {"features": {"smsCodeLogin": True, "emailCodeLogin": False}}); cache.clear()
+    assert client.post("/auth/otp/request", json={"identifier": "riya@vibeloop.app"}).json()["detail"] == SM.WAY_WORDS["email"]
+    cfg(client, admin, {"features": {"smsCodeLogin": False, "emailCodeLogin": False, "passwordLogin": False}}); cache.clear()
+    assert client.post("/auth/otp/request", json={"identifier": "+919811111111"}).status_code != 403               # every way OFF: the SMS code stays open
+    cfg(client, admin, {"features": {"smsCodeLogin": True, "emailCodeLogin": True, "passwordLogin": True}}); cache.clear()

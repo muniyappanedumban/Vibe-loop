@@ -32,7 +32,7 @@ NOBODY = {"callStats", "entSlabs", "membersTable", "campaignMirror", "entRequest
           "adworks.qrConnect", "experimentLog", "sectionAge", "signupId", "teenSignup", "adworks.ctaByGoal", "adsPrepayFull", "invoicePdf", "invoiceRegister", "invoiceNotice", "taxRules",   # vibeloop8 at the fold: R193 middlewares ask before a person is known
                # tab vibeloop4: QR scans and the staff experiment log ask with no person
           
-    "flameExpiryPush", "codeLogin", "publishRules", "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
+    "flameExpiryPush", "codeLogin", "smsCodeLogin", "emailCodeLogin", "passwordLogin", "publishRules", "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
     "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
     "publicSite.business", "featureRulesBusiness", "searchTop", "storeRevoke", "supportProblems", "suspendDays",

@@ -335,6 +335,8 @@
 "name": "Sign in with code",
 "line": "People can sign in with a code sent to them; when off, only staff can sign in this way."
 },
+"smsCodeLogin": {"name": "Sign in with an SMS code", "line": "People can get their sign-in code by SMS; when off, they use the email code or Google. One way always stays on."},
+"emailCodeLogin": {"name": "Sign in with an email code", "line": "People can get their sign-in code by email; when off, they use the SMS code or Google. One way always stays on."},
 "collabMap": {
 "name": "Collaboration map",
 "line": "A creator's profile shows the creators they have made posts with."

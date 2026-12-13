@@ -134,9 +134,26 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
         logging.getLogger("vibeloop.otp").warning("sms skipped (non-prod): %s code not sent through MSG91 (set SMS_ON_STAGING=1 to allow)", one_line(channel)); cfg = None
     if cfg and cfg.get("enabled"):
         attempt["msg91"] = (lambda: msg91.send_sms_otp(cfg, phone=target, code=code)) if channel == "sms" else (lambda: msg91.send_email_otp(cfg, to=target, name=name, code=code))
-    if not attempt: return
+    if not attempt: return None
     res = connect.run(db, "sms" if channel == "sms" else "email", "auth", attempt)
     if not res.get("ok"): logging.getLogger("vibeloop.otp").warning("%s delivery failed for %s: %s %s", one_line(channel), one_line(mask_any("phone" if channel == "sms" else "email", target)), one_line(res.get("message")), one_line(res.get("refused") or ""))
+    if channel == "sms": _sms_health(bool(res.get("ok")))
+    return bool(res.get("ok"))
+
+SMS_FAIL = "We couldn't send the SMS just now. Try again in a minute, or sign in with your email code or Google."
+SMS_DAY_FULL = "SMS codes are used up for today. Sign in with your email code or Google, or try again tomorrow."
+FAIL_ALERT = 5      # failed SMS in ten minutes before staff are told in the error log (once per ten minutes)
+def _sms_health(ok: bool) -> None:
+    """One sent SMS clears the mark; a failed one sets it for five minutes. While it is set, numbers without an account get the same "couldn't send" answer as numbers with one."""
+    import logging
+    from .cache import cache
+    if ok: cache.put("sms:failing", 0, 300); return
+    cache.put("sms:failing", 1, 300); n = int(cache.peek("sms:fails") or 0) + 1; cache.put("sms:fails", n, 600)
+    if n >= FAIL_ALERT and not cache.peek("sms:fails:told"):
+        cache.put("sms:fails:told", 1, 600); logging.getLogger("vibeloop.otp").error("sign-in SMS is failing: %s failed in ten minutes. Check the SMS plug in Admin > Plugs; people are offered the email code", n)
+def sms_failing() -> bool:
+    from .cache import cache
+    return bool(cache.peek("sms:failing"))
 
 def sms_total(db: Session) -> None:
     """R162: the whole service's SMS for a day (limits.smsPerDayTotal, 0 = none). Reaching it is an error in the log, so somebody looks."""
@@ -144,8 +161,14 @@ def sms_total(db: Session) -> None:
     from .ratelimit import _deny, limiter
     from .user_app import setting
     most = int(setting(db, "limits.smsPerDayTotal") or 0)
-    if most and (retry := limiter.hit("sms:day:all", most, 86_400)):
-        logging.getLogger("vibeloop.otp").error("the day's SMS total (%s) is reached: SMS sign-in codes stop until it resets", most); _deny(retry)
+    if not most: return
+    from .cache import cache
+    if (retry := limiter.hit("sms:day:all", most, 86_400)):
+        logging.getLogger("vibeloop.otp").error("the day's SMS total (%s) is reached: SMS sign-in codes stop until it resets", most)
+        raise HTTPException(429, SMS_DAY_FULL, headers={"Retry-After": str(retry)})
+    day = f"sms:count:{M.now_ms() // 86_400_000}"; n = int(cache.peek(day) or 0) + 1; cache.put(day, n, 86_400)      # an estimate for the warning only; the limiter above is the real stop
+    if n * 5 >= most * 4 and not cache.peek(day + ":told"):
+        cache.put(day + ":told", 1, 86_400); logging.getLogger("vibeloop.otp").error("sign-in SMS today: about %s of %s (80%%). Raise limits.smsPerDayTotal in the admin panel or expect SMS codes to stop", n, most)
 
 def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: str, identifier: str, ip: str) -> dict:
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""
@@ -165,7 +188,10 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     else:
         db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose))  # no code_hash: nothing to verify. With an end, like a real one: the wait between two codes is the same for everybody
     db.commit()
-    if u: deliver(db, channel, target, u.name, code)
+    from .config import DEMO_OTP as _demo
+    sent = deliver(db, channel, target, u.name, code) if u else None
+    # A failed SMS is said, not hidden (14 Dec: the person read "sent" and waited). The same for a number without an account while SMS is failing.
+    if channel == "sms" and not _demo and (sent is False or (u is None and sms_failing())): raise HTTPException(503, SMS_FAIL, headers={"Retry-After": "60"})
     out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
     if DEMO_OTP:
         from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
@@ -419,6 +445,7 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     phone = normalize_phone(b.phone)
     if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
     from .botcheck import check as bot_check
+    from .sign_in_masters import need_way; need_way(db, "sms")      # owner 14 Dec: the SMS code has its own switch; the same answer for every number
     bot_check(db, req, b.bot, b.website, None)      # for every number, before anything depends on whether it has an account (vibeloop10: else the refusal told which numbers are registered)
     acct = RI.resolve(db, phone); idle = idle_number(db, acct, req)
     if acct and not idle: return RI.otp_request(RI.OtpReqIn(identifier=phone), req, db)      # it has an account: its sign-in code, as before
