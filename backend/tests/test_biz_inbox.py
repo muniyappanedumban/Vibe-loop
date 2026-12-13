@@ -84,7 +84,8 @@ def test_either_side_stops_it_also_with_the_switch_off(client, shop, monkeypatch
     s = shop; share(client, s); say(client, s, "cus", "hello")
     monkeypatch.setitem(BASE["features"], "bizInbox", False); cache.clear()
     assert client.get(f"/biz-inbox/{s.cid}", headers=s.h["sup"]).status_code == 404                    # off: the team sees nothing
-    assert client.delete(f"/conv/{s.cid}/team-inbox", headers=s.h[who]).json()["status"] == "off"
+    gone = client.delete(f"/conv/{s.cid}/team-inbox", headers=s.h[who])
+    assert gone.json()["status"] == "off"
     monkeypatch.setitem(BASE["features"], "bizInbox", True); cache.clear()
     assert client.get(f"/biz-inbox/{s.cid}", headers=s.h["sup"]).status_code == 404
 
@@ -124,7 +125,8 @@ def test_an_adult_teammate_never_sees_a_child_customer(client, shop):
 def test_stop_and_block_need_a_new_yes_after_30_days(client, shop, monkeypatch):
     from app import biz_inbox as B
     s = shop; share(client, s); ti = f"/conv/{s.cid}/team-inbox"
-    assert client.delete(ti, headers=s.h["cus"]).status_code == 200 and client.post(ti, headers=s.h["own"]).status_code == 409
+    gone = client.delete(ti, headers=s.h["cus"])
+    assert gone.status_code == 200 and client.post(ti, headers=s.h["own"]).status_code == 409
     monkeypatch.setattr(B, "AGAIN_MS", 0); assert client.post(ti, headers=s.h["own"]).json()["status"] == "asked"
     assert client.post(f"{ti}/answer", headers=s.h["cus"], json={"yes": True}).json()["status"] == "on"
     client.post(f"/edges/block/{s.ids['own']}", headers=s.h["cus"], json={"on": True}); client.post(f"/edges/block/{s.ids['own']}", headers=s.h["cus"], json={"on": False})

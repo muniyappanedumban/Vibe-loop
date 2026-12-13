@@ -114,7 +114,8 @@ def test_own_font(client, riya, admin, on):
     got = client.get(f"/text-styles/fonts/{fid}", headers=admin); f = TTFont(io.BytesIO(got.content)); assert not {"fpgm", "prep", "cvt "} & set(f.keys())
     b = client.post("/media/magic-edit/bake", headers=riya, json={"url": upload(client, riya), "use": "chat", "layers": [{**T, "font": f"own:{fid}"}]}); assert b.status_code == 200, b.text
     assert client.post("/media/magic-edit/bake", headers=admin, json={"url": upload(client, admin), "use": "chat", "layers": [{**T, "font": f"own:{fid}"}]}).status_code == 400      # somebody else's font
-    assert client.delete(f"/admin/text-styles/fonts/{fid}", headers=admin).status_code == 200 and client.get(f"/text-styles/fonts/{fid}", headers=riya).status_code == 404
+    gone = client.delete(f"/admin/text-styles/fonts/{fid}", headers=admin)
+    assert gone.status_code == 200 and client.get(f"/text-styles/fonts/{fid}", headers=riya).status_code == 404
 
 def test_admin_turns_a_font_off(client, riya, admin, on):
     assert client.put("/admin/text-styles", headers=admin, json={"off": ["retro", "curve"]}).status_code == 200

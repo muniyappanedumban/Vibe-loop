@@ -114,7 +114,8 @@ def test_drafts_publish_versions_rollback(client, riya, admin, sandbox):
 
 def test_drop_draft(client, admin):
     client.put("/admin/prices/leads.lead_report_export", headers=admin, json={"price": 900})
-    assert client.delete("/admin/prices/leads.lead_report_export/draft", headers=admin).json()["draft"] is None
+    gone = client.delete("/admin/prices/leads.lead_report_export/draft", headers=admin)
+    assert gone.json()["draft"] is None
     assert client.get("/admin/prices", headers=admin).json()["drafts"] == 0
 
 
