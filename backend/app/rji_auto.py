@@ -1,14 +1,14 @@
-"""RJI AI automations (R192 phase 3, owner GO 12 Dec): rules, the approval inbox, automatic replies to chats and comments, scheduled tasks,
+"""RAJI automations (R192 phase 3, owner GO 12 Dec): rules, the approval inbox, automatic replies to chats and comments, scheduled tasks,
 and the integration centre. Everything OFF: features.rji + rjiMessaging / rjiSocial / rjiAutomation / rjiScheduling / rjiIntegrations.
 
 RULES   KV ("rji", "rules:<uid>") {items: [{id, kind: dm|comment, mode: suggest|approve|auto, when: always|away|keywords, keywords, hours {from,to,days},
         text (a template; "" = ask the model, fall back to the plain template), on, at}]}. Count limited by the "automations" entitlement.
 INBOX   KV ("rji", "inbox:<uid>") {items: [{id, kind, convId|postId|commentId, from, heard, draft, lang, mode, at, status: waiting|sent|dropped}]}:
-        what RJI AI would say, waiting for the person's tap (suggest/approve). Sending goes through the ordinary send path (routes_chat.add_message /
+        what RAJI would say, waiting for the person's tap (suggest/approve). Sending goes through the ordinary send path (routes_chat.add_message /
         a Comment row), as the person, labelled: meta {"auto": "rji"} on a chat message; the text itself starts with the AI disclosure the first time
-        RJI AI speaks in a conversation (owner rule: RJI AI always says it is an AI assistant to somebody else).
+        RAJI speaks in a conversation (owner rule: RAJI always says it is an AI assistant to somebody else).
 HOOKS   after_message(db, c, m, sender) from routes_chat (1:1 chats, after the business reply hook); after_comment(db, p, cm, by) from the comment route.
-        Never raise: a chat or comment is never stopped by RJI AI. mode auto needs approval setting "auto" too; "approve"/"suggest" queue a draft.
+        Never raise: a chat or comment is never stopped by RAJI. mode auto needs approval setting "auto" too; "approve"/"suggest" queue a draft.
 TASKS   KV ("rji", "tasks:<uid>") {items: [{id, owner, trigger: at|daily|weekly, dueAt (ms), tz: Asia/Kolkata, action: remind|summary, payload, approval,
         status: waiting|done|failed|paused, tries, result, error, at}]}: the brief's task fields. run_due(db) from the "rji" background loop (every 60 s) makes
         a Notice for remind/summary and re-plans a daily/weekly task; a failed one is retried 3 times then marked failed. Restart-safe: nothing is in memory.
@@ -106,7 +106,7 @@ def get_autochat(u: M.User = Depends(current_user), db: Session = Depends(get_db
     admin allows self-sending for their plan only in picked chats (entitlement autoSend = basic)."""
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
-    return {"convIds": sorted(_autochat(db, u.id)), "note": "Picking a chat does not send by itself. RJI AI sends in these chats only when your approval mode is 'Only chats I pick' (or Auto) and a rule is in Auto mode. Replies are labelled from RJI AI."}
+    return {"convIds": sorted(_autochat(db, u.id)), "note": "Picking a chat does not send by itself. RAJI sends in these chats only when your approval mode is 'Only chats I pick' (or Auto) and a rule is in Auto mode. Replies are labelled from RAJI."}
 
 class AutoChatIn(BaseModel): on: bool = True
 
@@ -174,7 +174,7 @@ def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, fir
             from . import rji_models
             from .rji_chat import memory_items
             know = " · ".join(x for x in (" · ".join(x["text"] for x in memory_items(db, owner)[-20:]), business_facts(db, owner)) if x)
-            steer = {"from": "system", "text": f"You answer messages on behalf of {name} as RJI AI, an AI assistant. Reply in {lang}. Be short and polite. Use only this knowledge, never invent prices, times or promises: {know or 'none'}. If unsure, say {name} will reply."}
+            steer = {"from": "system", "text": f"You answer messages on behalf of {name} as RAJI, an AI assistant. Reply in {lang}. Be short and polite. Use only this knowledge, never invent prices, times or promises: {know or 'none'}. If unsure, say {name} will reply."}
             ans = rji_models.generate(db, owner, tier, [steer, {"from": "user", "text": heard}], s.get("model") or "auto")
             if ans: text = ans["text"].strip()[:600]
         except Exception: log.exception("rji draft model failed")
@@ -184,12 +184,12 @@ def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, fir
 def _queue(db: Session, owner: M.User, item: dict) -> dict:
     row = kv_lock(db, NS, f"inbox:{owner.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if x.get("status") == "waiting"][-(MAX_INBOX - 1):]
     it = {**item, "id": M.nid("rin"), "at": M.now_ms(), "status": "waiting"}; items.append(it); row.value = {"items": items}
-    try: db.add(M.Notice(user_id=owner.id, kind="rji", title="RJI AI drafted a reply", body=item["draft"][:200], route="RjiInbox", params={"id": it["id"]}, module="chat"))
+    try: db.add(M.Notice(user_id=owner.id, kind="rji", title="RAJI drafted a reply", body=item["draft"][:200], route="RjiInbox", params={"id": it["id"]}, module="chat"))
     except Exception: pass
     return it
 
 def _ready(db: Session, owner: M.User, fid: str) -> dict | None:
-    """The gate without raising: None when RJI AI may not act for this person on this feature right now."""
+    """The gate without raising: None when RAJI may not act for this person on this feature right now."""
     from .rji_ai import gate
     try: return gate(db, owner, fid, count=False)
     except HTTPException: return None
@@ -199,7 +199,7 @@ def _enqueue(db: Session, owner_id: str, item: dict) -> None:
     row, items = _held(db, f"pending:{owner_id}"); items.append({**item, "at": M.now_ms()}); row.value = {"items": items[-MAX_INBOX:]}
 
 def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> None:
-    """A 1:1 chat message arrived for somebody with RJI AI: note it for the loop. Business away/greeting (biz_tools) ran before and wins. Never raises."""
+    """A 1:1 chat message arrived for somebody with RAJI: note it for the loop. Business away/greeting (biz_tools) ran before and wins. Never raises."""
     try:
         if c.group or len(c.members or []) != 2 or (m.meta or {}).get("auto") or m.send_at or not m.text: return None
         owner_id = next(i for i in c.members if i != sender.id)
@@ -211,7 +211,7 @@ def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> None:
     except Exception: db.rollback(); log.exception("rji auto reply note failed")
 
 def after_comment(db: Session, p: M.Post, cm: M.Comment, by: M.User) -> None:
-    """A comment landed on a post whose author has RJI AI: note it for the loop. Never raises."""
+    """A comment landed on a post whose author has RAJI: note it for the loop. Never raises."""
     try:
         if cm.by == p.author_id or cm.held or not cm.text: return None
         from .realtime import feature
@@ -305,7 +305,7 @@ def edit(iid: str, b: EditIn, u: M.User = Depends(current_user), db: Session = D
 
 @router.post("/rji/inbox/{iid}/send")
 def send(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """The person's tap: the draft goes out as their message or comment, labelled as RJI AI's, through the ordinary paths and their checks."""
+    """The person's tap: the draft goes out as their message or comment, labelled as RAJI's, through the ordinary paths and their checks."""
     from .rji_ai import gate
     g = gate(db, u, "autoReply" if _items(db, f"inbox:{u.id}") and next((x for x in _items(db, f"inbox:{u.id}") if x["id"] == iid), {}).get("kind") in ("dm", "lead") else "comments")
     row, items, it = _take(db, u, iid)
@@ -397,12 +397,12 @@ def pause_all(db: Session, uid: str, on: bool) -> int:
 
 def _run_one(db: Session, owner: M.User, t: dict) -> str:
     if t["action"] == "remind":
-        db.add(M.Notice(user_id=owner.id, kind="rji", title="Reminder from RJI AI", body=(t["payload"].get("text") or "")[:200], route="RjiTasks", params={"id": t["id"]})); return "notified"
+        db.add(M.Notice(user_id=owner.id, kind="rji", title="Reminder from RAJI", body=(t["payload"].get("text") or "")[:200], route="RjiTasks", params={"id": t["id"]})); return "notified"
     if t["action"] == "summary":
         n = db.scalar(select(M.Notice.id).where(M.Notice.user_id == owner.id, M.Notice.read == False).limit(1))  # noqa: E712
         unread = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(M.Notice).where(M.Notice.user_id == owner.id, M.Notice.read == False)) if n else 0  # noqa: E712
         waiting = len([x for x in _items(db, f"inbox:{owner.id}") if x.get("status") == "waiting"])
-        db.add(M.Notice(user_id=owner.id, kind="rji", title="Your RJI AI summary", body=f"{unread} unread notifications · {waiting} replies waiting for your OK.", route="RjiAi")); return f"{unread} unread, {waiting} waiting"
+        db.add(M.Notice(user_id=owner.id, kind="rji", title="Your RAJI summary", body=f"{unread} unread notifications · {waiting} replies waiting for your OK.", route="RjiAi")); return f"{unread} unread, {waiting} waiting"
     if t["action"] == "adsAlert":
         from .rji_content import ads_alert; return ads_alert(db, owner)
     raise ValueError(f"unknown action {t['action']}")

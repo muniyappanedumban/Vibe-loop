@@ -273,7 +273,7 @@ KEPT = {
         "POST /status/{sid}/reply",
     ],
     "one's own workspace": [
-        "GET /ent/people", "GET /ent/activity", "POST /ent/rji/ask",      # the company panel: the same member list as GET /org, the company's own log; RJI answers with counts
+        "GET /ent/people", "GET /ent/activity", "POST /ent/rji/ask",      # the company panel: the same member list as GET /org, the company's own log; RAJI answers with counts
         "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
     ],
     "loop_sessions.hidden_from (gone_for per host) before a session is shown (VibeSync)": [
@@ -372,9 +372,9 @@ KEPT = {
         "POST /pricing/quotes/{qid}/pay-credits",
         "PUT /hiring/jobs/{jid}",
     ],
-    "R192 RJI AI (vibeloop10), each the caller's own or admin/platform-scoped, names no person who is leaving: the admin desk ad overview is banded counts; an ad draft and a budget change are on the admin's own campaign through review; an inbox reply sends to the caller's own chat members (publish_msg); subscribe makes the caller's own order (create_order); a support ticket is raised for the caller themselves. All behind OFF switches": [
+    "R192 RAJI (vibeloop10), each the caller's own or admin/platform-scoped, names no person who is leaving: the admin desk ad overview is banded counts; an ad draft and a budget change are on the admin's own campaign through review; an inbox reply sends to the caller's own chat members (publish_msg); subscribe makes the caller's own order (create_order); a support ticket is raised for the caller themselves. All behind OFF switches": [
         "GET /rji/ads/overview", "POST /rji/ads/draft", "POST /rji/ads/{cid}/budget", "POST /rji/inbox/{iid}/send", "POST /rji/subscribe", "POST /rji/support/ticket",
         "POST /rji/agent", "POST /rji/agent/voice",
-        "POST /rji/outreach/approve"],      # RJI Outreach: an approved offer is an ordinary first message through open_dm + send_into, which refuse a person who is leaving (can_message)
+        "POST /rji/outreach/approve"],      # RAJI Outreach: an approved offer is an ordinary first message through open_dm + send_into, which refuse a person who is leaving (can_message)
        #      # the super agent: the caller's own account answer and the caller's own support ticket (same code as /rji/support/account and /rji/support/ticket)
 }

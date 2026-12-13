@@ -1,4 +1,4 @@
-// RJI screens: the shared Card with the Skyline gap between cards (Skyline check 13 Dec: cards sat edge to edge).
+// RAJI screens: the shared Card with the Skyline gap between cards (Skyline check 13 Dec: cards sat edge to edge).
 // Not a new card: it is UI.tsx's Card plus a bottom margin from the Skyline spacing scale, only while Skyline is on.
 import React from 'react';
 import { Text as RNText, StyleSheet, type TextProps } from 'react-native';
@@ -10,7 +10,7 @@ export function Card(p: React.ComponentProps<typeof UICard>) {
   return <UICard {...p} style={[...(sky ? [{ marginBottom: sky.space.md }] : []), ...(Array.isArray(p.style) ? p.style : p.style ? [p.style] : [])]} />;
 }
 
-/** React Native's Text with the Skyline typefaces (Skyline check 13 Dec: RJI body text rendered in the system font).
+/** React Native's Text with the Skyline typefaces (Skyline check 13 Dec: RAJI body text rendered in the system font).
  *  Headings (18 and up) take the heading face, the rest the body face; a style that names its own face keeps it. Skyline off: plain Text. */
 export function Text(p: TextProps) {
   const sky = useSkyline('glow');

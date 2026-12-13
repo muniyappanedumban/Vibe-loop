@@ -1,4 +1,4 @@
-"""RJI everywhere, parts 1 and 2 (rjiEverywhere, OFF): one door; only the screen's NAME is used, and only to finish a short question; a place can be
+"""RAJI everywhere, parts 1 and 2 (rjiEverywhere, OFF): one door; only the screen's NAME is used, and only to finish a short question; a place can be
 switched off; a tip a day at most, once each, and a person can switch tips off."""
 import pytest
 from app import models as M
@@ -45,7 +45,7 @@ def test_one_door_uses_the_name_and_respects_the_place(client, riya, admin, door
 def test_one_tip_a_day_once_each_and_my_switch(client, riya, admin, door, monkeypatch):
     from app import rji_ai
     tips = [{"id": "plan-call", "title": "Plan a call", "text": "Pick a time and everyone gets a reminder.", "route": "CallPlanNew"}, {"id": "later", "title": "Later", "text": "Not yet.", "from": M.now_ms() + 10**9},
-            {"id": "off-one", "title": "Hidden", "text": "Switched off.", "on": False}, {"id": "ask-rji", "title": "Ask RJI", "text": "Ask from any page."}]
+            {"id": "off-one", "title": "Hidden", "text": "Switched off.", "on": False}, {"id": "ask-rji", "title": "Ask RAJI", "text": "Ask from any page."}]
     assert client.put("/admin/rji/everywhere", headers=admin, json={"tips": [{**tips[0], "route": "not a screen"}]}).status_code == 422
     assert client.put("/admin/rji/everywhere", headers=admin, json={"tips": [tips[0], tips[0]]}).status_code == 422
     assert client.put("/admin/rji/everywhere", headers=admin, json={"tips": tips}).status_code == 200

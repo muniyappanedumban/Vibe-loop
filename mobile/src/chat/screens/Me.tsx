@@ -188,7 +188,7 @@ export function LanguageRegion() {
       {talkOn ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode", "CONVERSATION STYLE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{TALK_MODES.map(([k, label]) => <CChip key={k} label={label} active={talkMode === k} onPress={() => { useStore.getState().setSetting('talkMode' as any, k as any); show(`${label} saved`); }} />)}</View>
-        <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode_help", "How RJI AI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.")}</Text>
+        <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode_help", "How RAJI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.")}</Text>
       </CCard> : null}
       {true ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{sky ? $t("app.chat.screens.Me.state_union_territory_optional_sky", "State or union territory (optional)") : $t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>

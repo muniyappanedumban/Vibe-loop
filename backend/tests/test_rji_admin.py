@@ -1,4 +1,4 @@
-"""R192 RJI for admin: read-only desk (sections, queues, numbers, suggestions, Take me there) and a promotion DRAFT written by RJI."""
+"""R192 RAJI for admin: read-only desk (sections, queues, numbers, suggestions, Take me there) and a promotion DRAFT written by RAJI."""
 import pytest
 from app.config_resolver import BASE
 from app.rji_ai import ENGINES

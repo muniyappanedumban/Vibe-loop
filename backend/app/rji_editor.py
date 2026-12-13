@@ -1,10 +1,10 @@
-"""RJI AI Editor catalogue (owner 12 Dec: "AI video editor … 20+ categories … script to edit … add audio … manual or AI-assisted … admin
+"""RAJI Editor catalogue (owner 12 Dec: "AI video editor … 20+ categories … script to edit … add audio … manual or AI-assisted … admin
 control free or paid"). features.rjiEditor OFF. NOTHING here renders: every category points at a tool LoopVib already has (no duplicates),
 and says how much of it is manual, AI-assisted or AI-made. What does not exist on this server is listed as "waiting" with the reason.
 
   GET  /rji/studio/edits                     the catalogue for this person: on/off (admin), tier, ready / waiting, how, where in the app
   POST /rji/studio/plan-edit {script|idea, lang?, durationSec, postId?, musicUrl?, apply}
-       RJI turns a script into a TIMELINE DOCUMENT (video_edit tracks): a captions track with one item per sentence, timed to the video
+       RAJI turns a script into a TIMELINE DOCUMENT (video_edit tracks): a captions track with one item per sentence, timed to the video
        (or durationSec), a translation track (Hinglish/English second line when a model is on), a music track from the person's own
        upload with ducking, and a shot list. apply=true saves it on the person's own video post through video_edit._save (same versions,
        locks, history); the render is the existing POST /posts/{pid}/timeline/render, started by the person.
@@ -54,12 +54,12 @@ CATS = {
     "photos":      ("Stills from a video",               "manual",      "studio_jobs photos",                                  "studioJobs",     "Studio › Photos",                "free"),
     "export":      ("Export / download (format, quality, watermark rules)", "manual", "studio_jobs export",                 "studioJobs",     "Studio › Export",                "free"),
     "convert":     ("Video → audio, audio formats",      "manual",      "studio_jobs convert_audio",                           "studioJobs",     "Studio › Convert",               "free"),
-    "script":      ("Script → timed captions, shots and music plan", "ai-made", "rji_editor plan-edit (this module)",       "rjiEditor",      "RJI AI Studio › Plan an edit",   "free"),
-    "avatar":      ("Avatar clip from your photo (zoom + our voice + subtitles)", "ai-made", "rji_studio avatar",           "rjiStudio",      "RJI AI Studio",                  "free"),
-    "slideshow":   ("Photos → video with voice-over",    "ai-assisted", "rji_studio avatar (one photo) · timeline broll for more", "rjiStudio", "RJI AI Studio",               "free"),
-    "lipsync":     ("Realistic talking face (lip-sync)", "ai-made",     "no engine (Wav2Lip/SadTalker class; GPU; owner's yes)", "rjiStudio",   "RJI AI Studio",                  "pro"),
-    "text2video":  ("Text → video scenes",               "ai-made",     "no engine (video diffusion; GPU; owner's yes)",       "rjiStudio",      "RJI AI Studio",                  "pro"),
-    "voiceclone":  ("Your own cloned voice",             "ai-made",     "no engine (XTTS/OpenVoice class; owner's yes)",       "rjiStudio",      "RJI AI Studio › My voice",       "plus"),
+    "script":      ("Script → timed captions, shots and music plan", "ai-made", "rji_editor plan-edit (this module)",       "rjiEditor",      "RAJI Studio › Plan an edit",   "free"),
+    "avatar":      ("Avatar clip from your photo (zoom + our voice + subtitles)", "ai-made", "rji_studio avatar",           "rjiStudio",      "RAJI Studio",                  "free"),
+    "slideshow":   ("Photos → video with voice-over",    "ai-assisted", "rji_studio avatar (one photo) · timeline broll for more", "rjiStudio", "RAJI Studio",               "free"),
+    "lipsync":     ("Realistic talking face (lip-sync)", "ai-made",     "no engine (Wav2Lip/SadTalker class; GPU; owner's yes)", "rjiStudio",   "RAJI Studio",                  "pro"),
+    "text2video":  ("Text → video scenes",               "ai-made",     "no engine (video diffusion; GPU; owner's yes)",       "rjiStudio",      "RAJI Studio",                  "pro"),
+    "voiceclone":  ("Your own cloned voice",             "ai-made",     "no engine (XTTS/OpenVoice class; owner's yes)",       "rjiStudio",      "RAJI Studio › My voice",       "plus"),
 }
 WAITING = {"lipsync", "text2video", "voiceclone"}
 
@@ -87,7 +87,7 @@ def edits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         out.append({"id": cid, "name": name, "how": how, "tool": tool, "where": where, "on": c["on"], "tier": c["tier"], "allowed": c["on"] and TIERS.index(c["tier"]) <= mine,
                     "ready": ready and c["on"], "why": why if not ready else ("" if c["on"] else "turned off by the admin")})
     return {"tier": g["tier"], "items": out, "count": len(out), "languages": sorted(WRITE),
-            "note": "Manual = you do it with the app's tools; AI-assisted = RJI proposes, you decide; AI-made = made by our own models on our server and labelled. Nothing here is a paid service. Another person's face is never used."}
+            "note": "Manual = you do it with the app's tools; AI-assisted = RAJI proposes, you decide; AI-made = made by our own models on our server and labelled. Nothing here is a paid service. Another person's face is never used."}
 
 class PlanIn(BaseModel):
     script: str = Field(min_length=10, max_length=4000); lang: str | None = Field(default=None, max_length=10); altLang: str | None = Field(default=None, max_length=10)
@@ -131,13 +131,13 @@ def plan(db: Session, u: M.User, b: PlanIn, tier: str) -> dict:
     return {"lang": lang, "altLang": want_alt if alt else None, "durationSec": sec, "tracks": tracks,
             "shots": [{"n": i + 1, "at": round(i * each, 1), "sec": round(each, 1), "show": s} for i, s in enumerate(shots)],
             "voiceOver": {"how": "Studio › Text to audio (our Piper voice) or record yourself", "text": " ".join(c["text"] for c in caps)},
-            "label": "Plan by RJI AI: captions timed by word count; check them on the timeline. Translation line only when a model is on."}
+            "label": "Plan by RAJI: captions timed by word count; check them on the timeline. Translation line only when a model is on."}
 
 @router.post("/rji/studio/plan-edit")
 def plan_edit(b: PlanIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     from .realtime import feature
     from .rji_ai import gate
-    if feature(db, u, "rjiEditor") is not True: raise HTTPException(404, "The RJI editor is off")
+    if feature(db, u, "rjiEditor") is not True: raise HTTPException(404, "The RAJI editor is off")
     cfg = config(db)
     if not cfg["script"]["on"]: raise HTTPException(403, "Script planning is turned off by the admin")
     g = gate(db, u, "video", risk="low")
@@ -158,7 +158,7 @@ class CfgIn(BaseModel): cats: dict[str, dict] = Field(max_length=60)
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     cfg = config(db)
     return {"cats": {k: {**cfg[k], "name": c[0], "how": c[1], "tool": c[2], "switch": c[3], "where": c[4], "waiting": k in WAITING} for k, c in CATS.items()}, "tiers": TIERS, "count": len(CATS),
-            "note": "Each row is an existing LoopVib tool; on/off here only hides it from RJI's catalogue and refuses RJI planning for it. The tool's own switch (column) still rules. Waiting rows need an engine the owner approves."}
+            "note": "Each row is an existing LoopVib tool; on/off here only hides it from RAJI's catalogue and refuses RAJI planning for it. The tool's own switch (column) still rules. Waiting rows need an engine the owner approves."}
 
 @router.put("/admin/rji/editor")
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):

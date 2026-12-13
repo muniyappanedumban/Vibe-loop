@@ -18,7 +18,7 @@ def _seed_for(handle_email, other_email):
     with SessionLocal() as db:
         me = db.scalar(select(M.User).where(M.User.email == handle_email))
         other = db.scalar(select(M.User).where(M.User.email == other_email))
-        db.add(M.Order(user_id=me.id, kind="rji", ref_id="plus:month", amount=19900, currency="INR", provider="test", status="paid", note="RJI Plus"))
+        db.add(M.Order(user_id=me.id, kind="rji", ref_id="plus:month", amount=19900, currency="INR", provider="test", status="paid", note="RAJI Plus"))
         db.add(M.Ticket(code="SUP-ME01", reporter_id=me.id, category="payment", details="my payment question", status="open"))
         # another person's rows — must never appear for me
         db.add(M.Order(user_id=other.id, kind="rji", ref_id="pro:month", amount=49900, currency="INR", provider="test", status="paid", note="SOMEONE ELSE"))
@@ -40,7 +40,7 @@ def test_account_shows_only_my_own(client, riya, admin, on):
     codes = [t["code"] for t in d["tickets"]]; notes = [o["note"] for o in d["orders"]]
     assert "SUP-ME01" in codes and "SUP-OT01" not in codes          # never another person's ticket
     assert "SOMEONE ELSE" not in notes                               # never another person's order
-    assert "RJI Plus" in notes
+    assert "RAJI Plus" in notes
     assert "your account" in d["sources"] and "your orders" in d["sources"] and "your support tickets" in d["sources"]
     assert d["openTickets"] >= 1
 

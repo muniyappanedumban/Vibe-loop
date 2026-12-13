@@ -1,4 +1,4 @@
-// RJI AI on this phone (owner go, 12 Dec): the admin names one model file; the person chooses to download it; after that RJI AI can chat with
+// RAJI on this phone (owner go, 12 Dec): the admin names one model file; the person chooses to download it; after that RAJI can chat with
 // no internet and nothing asked leaves the phone. This file is the whole phone side except the engine itself.
 //
 // The engine (the native code that runs a .gguf file) is NOT in this build: it is a native package that has to be added and tried on a real
@@ -57,7 +57,7 @@ export async function remove(): Promise<void> {
   await AsyncStorage.removeItem(KEY);
 }
 
-const FALLBACK_SYSTEM = 'You are RJI AI, the assistant inside LoopVib. Answer briefly in the language the person writes in. You cannot send, post, pay or change anything. Never ask for passwords, OTPs or card numbers.';
+const FALLBACK_SYSTEM = 'You are RAJI, the assistant inside LoopVib. Answer briefly in the language the person writes in. You cannot send, post, pay or change anything. Never ask for passwords, OTPs or card numbers.';
 /** One answer from the model on the phone, or null when it is not there. Nothing is sent anywhere. */
 export async function answer(turns: { from: 'user' | 'rji'; text: string }[], m?: PhoneModel | null): Promise<string | null> {
   const s = await saved(); if (!engine || !s) return null;

@@ -1,4 +1,4 @@
-"""R192 RJI Shield: scam, phishing and threat checks; alerts for the person and the admin; caller check. Rules only, nothing external."""
+"""R192 RAJI Shield: scam, phishing and threat checks; alerts for the person and the admin; caller check. Rules only, nothing external."""
 import pytest
 from sqlalchemy import select
 from app import models as M

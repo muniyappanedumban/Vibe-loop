@@ -60,7 +60,7 @@ export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unre
   const module = useAppRoute(s => s.module); const [drawer, setDrawer] = useState(false);
   const top = menus?.top ? pick(menus.top, module).slice(0, 4) : DEFAULT_TOP;   // at most 4 so the bar never overflows
   const side = pick(menus?.drawer, module);
-  const askOn = useConfig(s => (s.cfg.features as any).rji === true && (s.cfg.features as any).rjiEverywhere === true);   // one Ask RJI door; only the screen's name goes with the question
+  const askOn = useConfig(s => (s.cfg.features as any).rji === true && (s.cfg.features as any).rjiEverywhere === true);   // one Ask RAJI door; only the screen's name goes with the question
   const ask = () => { setDrawer(false); const st = (navigation as any).getState?.(); const here = st?.routes?.[st.index ?? 0]?.name; (navigation as any).navigate('RjiSupport', { screen: typeof here === 'string' ? here : undefined }); };
   const go = (it: Item) => { setDrawer(false); if (it.url) { if (safeUrl(it.url, menus?.allowedDomains)) Linking.openURL(it.url).catch(() => {}); } else if (it.route) navigation.navigate(it.route); };
   return (<>
@@ -71,7 +71,7 @@ export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unre
         <Pressable {...HOLDS} style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: 56, paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>
           <Text style={[T.h3, { marginBottom: 8 }]} accessibilityRole="header">{$t("app.components.MenuHost.menu", "Menu")}</Text>
           {askOn ? <Pressable onPress={ask} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-            <Icon name="spark" size={20} color={C.violet} /><Text style={T.body}>{$t("app.components.MenuHost.ask_rji", "Ask RJI")}</Text></Pressable> : null}
+            <Icon name="spark" size={20} color={C.violet} /><Text style={T.body}>{$t("app.components.MenuHost.ask_rji", "Ask RAJI")}</Text></Pressable> : null}
           {side.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
             <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}><Lx s={label(strings, 'drawer', it)} /></Text></Pressable>)}
         </Pressable>

@@ -1,9 +1,9 @@
-"""RJI Intelligence (owner 13 Dec, preview AG39…): ten tools on ONE shared engine (rji_models.generate), free model only, admin switch `rjiTools` OFF.
-Six tools already exist and are only listed here with their own switches: AI Studio, Translator, Voice Assistant, Knowledge Base (RJI memory),
+"""RAJI Intelligence (owner 13 Dec, preview AG39…): ten tools on ONE shared engine (rji_models.generate), free model only, admin switch `rjiTools` OFF.
+Six tools already exist and are only listed here with their own switches: AI Studio, Translator, Voice Assistant, Knowledge Base (RAJI memory),
 Advertisement Assistant, Task Automation. Four are added here on the same engine:
   POST /rji/tools/meeting       pasted notes/transcript -> summary, action lines, times
   POST /rji/tools/document      pasted document text    -> summary, key lines
-  POST /rji/tools/research      a question -> what the person's own RJI memory and the help pages say (+ a model answer over ONLY those); it does not browse the web
+  POST /rji/tools/research      a question -> what the person's own RAJI memory and the help pages say (+ a model answer over ONLY those); it does not browse the web
   GET  /rji/tools/video-search  videos whose caption or tags match, through the normal search visibility rules
   GET  /rji/tools               the ten tools, which are on for this person, and where each opens
 With no model switched on, nothing is written by guesswork: action lines are picked by keywords and said as such."""
@@ -28,14 +28,14 @@ KEEP = "Reply in the same language and script as the text. Keep names, numbers, 
 TOOLS = (("videoSearch", "Smart Video Search", "rjiVideoSearch", "RjiTools"), ("studio", "AI Studio", "rjiStudio", "RjiStudio"), ("meeting", "Meeting Assistant", "rjiMeeting", "RjiTools"),
          ("research", "Research Agent", "rjiTools", "RjiTools"), ("documents", "Smart Documents", "rjiDocuments", "RjiTools"), ("translator", "AI Translator", "rjiTranslate", "RjiAi"),
          ("voice", "Voice Assistant", "rjiVoice", "RjiAi"), ("knowledge", "Personal Knowledge Base", "rjiMemory", "RjiPanel"), ("ads", "Advertisement Assistant", "rjiAds", "RjiCreate"),
-         ("tasks", "Task Automation", "rjiAutomation", "RjiTasks"), ("duet", "Duet (you, a friend and RJI in one chat)", "rjiDuet", "Chat"))
+         ("tasks", "Task Automation", "rjiAutomation", "RjiTasks"), ("duet", "Duet (you, a friend and RAJI in one chat)", "rjiDuet", "Chat"))
 
 
 def _gate(db: Session, u: M.User, tool: str | None = None) -> None:
     from .realtime import feature
     from .rji_ai import gate, on_for
     if not on_for(db, u) or feature(db, u, "rjiTools") is not True or (tool and feature(db, u, tool) is not True): raise HTTPException(404, "Not available")
-    gate(db, u, "chat", count=False, switches=False)        # the plan and the person's own RJI switch still apply
+    gate(db, u, "chat", count=False, switches=False)        # the plan and the person's own RAJI switch still apply
 
 def _write(db: Session, u: M.User, system: str, text: str) -> dict | None:
     from . import rji_models
@@ -54,12 +54,12 @@ def _digest(db: Session, u: M.User, text: str, system: str) -> dict:
     times = [{"text": l[:200], "dueAt": at} for l in _lines(text)[:80] if (at := parse_when(l[:80], now))][:20]
     return {"available": bool(out), "summary": out["text"].strip()[:3000] if out else None, "model": out.get("model") if out else None,
             "actions": keyword_actions(text), "actionsFoundBy": "keywords in the text (no model)", "times": times,
-            "note": None if out else "No language model is switched on, so RJI AI wrote no summary. The action lines and times were found by keywords in your own text.",
+            "note": None if out else "No language model is switched on, so RAJI wrote no summary. The action lines and times were found by keywords in your own text.",
             "stored": False}
 
 @router.post("/rji/tools/meeting")
 def meeting(b: TextIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
-    """Notes or a transcript the person pastes. RJI does not join, listen to or record a call."""
+    """Notes or a transcript the person pastes. RAJI does not join, listen to or record a call."""
     _gate(db, u, "rjiMeeting")
     return _digest(db, u, b.text, "These are meeting notes. Write: what was discussed (2-4 short lines), then 'Decisions:' with one line each, only if the notes state them. " + KEEP)
 
@@ -74,7 +74,7 @@ class AskIn(BaseModel): q: str = Field(min_length=3, max_length=300)
 
 @router.post("/rji/tools/research")
 def research(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
-    """Answers only from the person's own RJI memory and LoopVib's help pages, and names them. No web browsing."""
+    """Answers only from the person's own RAJI memory and LoopVib's help pages, and names them. No web browsing."""
     _gate(db, u)
     from .rji_chat import memory_items
     words = {w for w in re.findall(r"\w{3,}", b.q.lower())}
@@ -90,7 +90,7 @@ def research(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Sessio
     out = _write(db, u, "Answer the question using ONLY the notes and help text given. If they do not contain the answer, reply exactly: NOT FOUND. " + KEEP, f"{src}\n\nQuestion: {b.q}") if (notes or help_) else None
     text = None if not out or out["text"].strip().upper().startswith("NOT FOUND") else out["text"].strip()[:2000]
     return {"answer": text, "model": out.get("model") if out else None, "yourNotes": notes, "help": help_, "found": bool(notes or help_),
-            "note": "RJI AI looked only in your saved RJI notes and LoopVib's help pages. It does not browse the web." + ("" if text else " No written answer: read the sources below.")}
+            "note": "RAJI looked only in your saved RAJI notes and LoopVib's help pages. It does not browse the web." + ("" if text else " No written answer: read the sources below.")}
 
 @router.get("/rji/tools/video-search")
 def video_search(q: str = Query(..., min_length=2, max_length=60), limit: int = Query(10, ge=1, le=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -99,7 +99,7 @@ def video_search(q: str = Query(..., min_length=2, max_length=60), limit: int = 
     from .routes_search2 import text_posts
     found = text_posts(db, u, q.strip().lower(), limit, where=(M.Post.media_kind == "video",))[:limit]
     return {"items": [{"id": p.id, "text": (p.text or "")[:160], "authorId": p.author_id, "kind": p.kind, "at": p.at} for p in found],
-            "matchedOn": "caption and tags", "note": "Matches the words people wrote on their videos. RJI AI does not watch the videos."}
+            "matchedOn": "caption and tags", "note": "Matches the words people wrote on their videos. RAJI does not watch the videos."}
 
 @router.get("/rji/tools")
 def tools(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -107,12 +107,12 @@ def tools(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import rji_models
     from .realtime import feature
     cfg = rji_models.config(db)
-    return {"modelOn": bool(cfg.get("serverOn") or cfg.get("externalOn")), "engine": "one shared RJI AI engine",
+    return {"modelOn": bool(cfg.get("serverOn") or cfg.get("externalOn")), "engine": "one shared RAJI engine",
             "items": [{"id": i, "name": n, "on": (feature(db, u, sw) is True) if sw in BASE["features"] else False, "opens": scr} for i, n, sw, scr in TOOLS]}
 
 
-# ---- Duet: two people and RJI in one 1:1 Hush chat. Both must turn it on for that chat; either can turn it off. RJI never reads the chat:
-# it answers only the words the asker sends here, and the app posts the answer into the chat as a labelled RJI AI message.
+# ---- Duet: two people and RAJI in one 1:1 Hush chat. Both must turn it on for that chat; either can turn it off. RAJI never reads the chat:
+# it answers only the words the asker sends here, and the app posts the answer into the chat as a labelled RAJI message.
 NS = "rji"
 class DuetIn(BaseModel): on: bool
 class DuetAsk(BaseModel): q: str = Field(min_length=2, max_length=600)
@@ -127,7 +127,7 @@ def _duet_conv(db: Session, u: M.User, conv_id: str) -> M.Conv:
 def _duet_state(db: Session, u: M.User, c: M.Conv) -> dict:
     r = db.get(M.KV, {"ns": NS, "key": f"duet:{c.id}"}); yes = set(((r.value if r else None) or {}).get("yes") or []) & set(c.members or [])
     return {"convId": c.id, "you": u.id in yes, "other": any(m in yes for m in c.members if m != u.id), "active": yes == set(c.members),
-            "note": "RJI AI joins only when both of you turn Duet on for this chat. It answers only what one of you asks it, and never reads your other messages."}
+            "note": "RAJI joins only when both of you turn Duet on for this chat. It answers only what one of you asks it, and never reads your other messages."}
 
 @router.get("/rji/duet/{conv_id}")
 def duet_get(conv_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _duet_state(db, u, _duet_conv(db, u, conv_id))
@@ -146,5 +146,5 @@ def duet_ask(conv_id: str, b: DuetAsk, u: M.User = Depends(write_limit("assistan
     c = _duet_conv(db, u, conv_id); st = _duet_state(db, u, c)
     if not st["active"]: raise HTTPException(409, "Duet is not on for both of you in this chat")
     out = _write(db, u, "Two people are chatting and one of them asks you this. Answer in 1-4 short sentences, for both of them. You cannot see their chat or their accounts: never invent facts about them. " + KEEP, b.q)
-    return {"available": bool(out), "text": out["text"].strip()[:2000] if out else None, "model": out.get("model") if out else None, "label": "RJI AI (AI-written)", "stored": False,
-            "note": None if out else "No language model is switched on yet, so RJI AI cannot answer here. Nothing is guessed."}
+    return {"available": bool(out), "text": out["text"].strip()[:2000] if out else None, "model": out.get("model") if out else None, "label": "RAJI (AI-written)", "stored": False,
+            "note": None if out else "No language model is switched on yet, so RAJI cannot answer here. Nothing is guessed."}

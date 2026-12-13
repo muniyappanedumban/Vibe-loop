@@ -21,7 +21,7 @@ Place = Literal["home", "tools", "hidden"]
 # id: (name, the app's screen, the switch it needs or None). Every one starts under Tools.
 ITEMS: dict[str, tuple[str, str, str | None]] = {
     "ads": ("Ads Manager", "Business", "adsManager"),
-    "rji": ("RJI AI", "RjiAi", "rji"),
+    "rji": ("RAJI", "RjiAi", "rji"),
     "shop": ("Shop", "VibeMarket", "vibeMarket"),
     "creator": ("Creator tools", "CreatorHub", None),
     "business": ("Business", "GlowBusiness", "glowBusiness"),

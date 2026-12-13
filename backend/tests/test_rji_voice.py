@@ -1,4 +1,4 @@
-"""R192 phase 2: RJI AI voice and languages. Nothing is live: whisper and Piper are stubbed; the device voice is the fallback."""
+"""R192 phase 2: RAJI voice and languages. Nothing is live: whisper and Piper are stubbed; the device voice is the fallback."""
 import pytest
 from fastapi import HTTPException
 from app import models as M
@@ -41,7 +41,7 @@ def test_language_detection_indian_first():
     assert detect("എന്നെ ഓർമ്മിപ്പിക്കൂ") == "ml" and detect("আমাকে মনে করিয়ে দাও") == "bn" and detect("મને યાદ કરાવો") == "gu" and detect("ਮੈਨੂੰ ਯਾਦ ਕਰਾਓ") == "pa" and detect("ମୋତେ ମନେ ପକାଅ") == "or"
     assert detect("", "ta") == "ta" and detect("12345", "kn") == "kn"
     assert inr(12345678900) == "₹12,34,56,789" and inr(99900) == "₹999" and inr(150000000, "hi", words=True) == "₹15 लाख" and inr(2500000000, words=True) == "₹2.5 crore"
-    assert "AI" in disclosure("ta", "Riya") and "Riya" in disclosure("hi-Latn", "Riya") and label("hi-Latn") == "RJI AI · automated" and label("te") != label("en")
+    assert "AI" in disclosure("ta", "Riya") and "Riya" in disclosure("hi-Latn", "Riya") and label("hi-Latn") == "RAJI · automated" and label("te") != label("en")
 
 
 def test_voice_is_off_until_the_admin_turns_it_on(client, riya, on):
@@ -64,10 +64,10 @@ def test_a_voice_turn_answers_in_the_language_heard_and_keeps_nothing_without_co
     assert client.get("/rji/reminders", headers=riya).json()["items"][0]["text"] == "call Ravi"       # but the reminder was set
     ears["text"] = "aaj kya kaam hai bhai"
     r = client.post("/rji/voice/turn", headers=riya, json={"url": "/media/a.m4a"}).json()
-    assert r["heardLang"] == "hi-Latn" and r["speak"]["lang"] == "hi-IN" and r["label"] == "RJI AI · automated"
+    assert r["heardLang"] == "hi-Latn" and r["speak"]["lang"] == "hi-IN" and r["label"] == "RAJI · automated"
     ears["text"] = "நாளை நினைவூட்டு"
     r = client.post("/rji/voice/turn", headers=riya, json={"url": "/media/a.m4a"}).json()
-    assert r["heardLang"] == "ta" and r["reply"]["label"] == "RJI AI · தானியங்கி" and r["speak"]["lang"] == "ta-IN"
+    assert r["heardLang"] == "ta" and r["reply"]["label"] == "RAJI · தானியங்கி" and r["speak"]["lang"] == "ta-IN"
     # consent: transcripts kept; the person's chosen language wins once auto-detect is off for them
     client.put("/rji/settings", headers=riya, json={"saveVoiceTranscripts": True, "autoDetect": False, "lang": "hi-IN", "speechRate": 1.2})
     ears["text"] = "remind me to pay rent"
@@ -100,7 +100,7 @@ def test_admin_language_detect_off_and_the_persons_switches(client, riya, admin,
 def test_text_chat_also_follows_the_language(client, riya, on, no_model):
     on()
     r = client.post("/rji/chat", headers=riya, json={"text": "मुझे कल याद दिलाना"}).json()["reply"]
-    assert r["lang"] == "hi" and r["label"] == "RJI AI · स्वचालित"
+    assert r["lang"] == "hi" and r["label"] == "RAJI · स्वचालित"
     r = client.post("/rji/chat", headers=riya, json={"text": "remind me to call Ravi", "lang": "ta"}).json()["reply"]
     assert r["lang"] == "ta"
 

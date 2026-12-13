@@ -1,4 +1,4 @@
-"""RJI everywhere part 3, first slice (rjiDoIt, OFF): the assistant PLANS a change to the person's own setting from the settings list and never
+"""RAJI everywhere part 3, first slice (rjiDoIt, OFF): the assistant PLANS a change to the person's own setting from the settings list and never
 writes it; the app calls the owning route after the person confirms. A command must start with an action word."""
 import pytest
 from app.config_resolver import BASE

@@ -28,7 +28,7 @@ export const TREE: Record<number, [string, string][]> = {
   11: [['Pricing', 'workpricing adspricing compare coupons commission slabs'], ['Plans and subscriptions', 'plans subsdesk monetization'],
        ['Payments', 'paymethods money finance cashflow txmon recon'], ['Payouts, refunds and disputes', 'payouts refunds disputes'],
        ['Tax and books', 'taxdesk earn revenue'], ['Store and creators', 'stash plugs shopdelivery promos creators']],
-  12: [['RJI AI', 'rjiai aimodels'], ['Keys and security links', 'allkeys pinning e2ee']],
+  12: [['RAJI', 'rjiai aimodels'], ['Keys and security links', 'allkeys pinning e2ee']],
   13: [['Records and privacy', 'audit privacy privacyctl retention breaches'], ['Law and compliance', 'lawful compliance'], ['Safety', 'childsafety safetydesk safetytools']],
   14: [['System', 'health costs incidents']],
   15: [['Review queues', 'moderation postdesk scan abuse reviews hooddesk'], ['Rules and words', 'safetyrules wordrules noticewords themesmod'],

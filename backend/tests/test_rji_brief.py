@@ -1,4 +1,4 @@
-"""R192 Daily Brief: GET /rji/brief aggregates the person's own RJI inbox, tasks and Shield flags.
+"""R192 Daily Brief: GET /rji/brief aggregates the person's own RAJI inbox, tasks and Shield flags.
 OFF unless features.rji + features.rjiBrief are on; read-only; counts only real stored items."""
 import pytest
 from app import models as M

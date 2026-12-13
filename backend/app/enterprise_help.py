@@ -1,7 +1,7 @@
 """LoopVib for Enterprise, the help pages: ordinary Help Centre articles in one category ("enterprise"), so staff edit them and turn each
 one on or off where they edit every other help page (admin Help). The category follows features.entHelp (OFF), which needs features.enterprise.
   POST /admin/ent/help/starter  (content)   adds the category and the starter pages; a page that exists is never overwritten
-  GET  /ent/help                (signed in) the published pages of the category: the company panel and RJI answer from these. 404 while off.
+  GET  /ent/help                (signed in) the published pages of the category: the company panel and RAJI answer from these. 404 while off.
 The starter pages describe only what is built (requests, the panel, branches, people, limits); pages for later parts come with those parts."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -39,7 +39,7 @@ STARTER = [  # (slug, title, summary, body): plain text, no prices, nothing the 
     ("ent-map", "The branch map", "See where your branches are and which are open.",
      "Branch map shows every branch you may see at its place on the map. Each mark tells the branch's status by its shape, its colour and a word.\nA branch appears on the map once it has a map position. Set it where you add or change the branch. The line above the map counts the branches that have none.\nA person who is limited to part of the company sees only the branches of that part."),
     ("ent-rji", "Ask about your company", "Automated answers from your company's own numbers and these help pages.",
-     "RJI answers lets you ask a question in plain words, for example how many branches the company has.\nEvery answer is automated and says so. It is made from your company's own figures in the panel and from these help pages, and it covers only the part of the company you may see.\nIf an answer looks wrong, check the page of the panel it names, or contact LoopVib support from Help."),
+     "RAJI answers lets you ask a question in plain words, for example how many branches the company has.\nEvery answer is automated and says so. It is made from your company's own figures in the panel and from these help pages, and it covers only the part of the company you may see.\nIf an answer looks wrong, check the page of the panel it names, or contact LoopVib support from Help."),
 ]
 
 

@@ -1,4 +1,4 @@
-"""R192 RJI editor catalogue: 20+ categories mapped to existing tools, honest waiting rows, script → timeline plan saved through video_edit."""
+"""R192 RAJI editor catalogue: 20+ categories mapped to existing tools, honest waiting rows, script → timeline plan saved through video_edit."""
 import pytest
 from app import models as M
 from app.config_resolver import BASE

@@ -112,7 +112,7 @@ def start_loops(stop):
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
     from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
-    from .rji_auto import loop as rji_loop; jobs.start("rji", rji_loop, stop)   # R192 RJI AI tasks: reminders and summaries at their time (nothing runs while features.rji is OFF)
+    from .rji_auto import loop as rji_loop; jobs.start("rji", rji_loop, stop)   # R192 RAJI tasks: reminders and summaries at their time (nothing runs while features.rji is OFF)
 
 @asynccontextmanager
 async def lifespan(_app):
@@ -874,7 +874,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if not publish_at: from .hype_circle import after_post as _hype; _hype(db, u, p)      # L731 Hype Circle (features.hypeCircle OFF): the creator's own group gets the card
     from . import safety_words; safety_words.post(db, u, p)      # R127: staff are told, nothing is blocked (features.safetyWords OFF)
     audit(db, u.handle, "post.schedule" if publish_at else "post.create", p.id); db.commit()
-    from . import rji_shield; rji_shield.after_post(db, p, u)      # R192 RJI Shield: a public post that reads like a scam tells the admin (switch OFF)
+    from . import rji_shield; rji_shield.after_post(db, p, u)      # R192 RAJI Shield: a public post that reads like a scam tells the admin (switch OFF)
     return post_json(db, p, u)
 @app.delete("/posts/{pid}")
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -954,7 +954,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     db.flush(); from . import safety_words; safety_words.comment(db, u, p, cm)
     from .social_notify import comment as _notify_comment; _notify_comment(db, u, p, cm)   # author, reply target, @mentions
     db.commit()
-    from . import rji_auto, rji_shield; rji_auto.after_comment(db, p, cm, u); rji_shield.after_comment(db, p, cm, u)   # R192: the author's RJI AI comment rule; RJI Shield scam check (switches OFF)
+    from . import rji_auto, rji_shield; rji_auto.after_comment(db, p, cm, u); rji_shield.after_comment(db, p, cm, u)   # R192: the author's RAJI comment rule; RAJI Shield scam check (switches OFF)
     return {"post": post_json(db, p, u), "held": __import__("app.private_account", fromlist=["writer_told"]).writer_told(db, p.author_id, u.id, held, text), "comment": {"id": cm.id}}
 @app.post("/posts/{pid}/share")
 def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -1327,8 +1327,8 @@ from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes f
 from . import costs as _costs; app.include_router(_costs.router)  # E/099 what LoopVib itself costs
 from . import stream_margin as _stream_margin; app.include_router(_stream_margin.router)  # L1498 cost and margin per income stream (OFF)
 from . import creator_affiliate as _creator_affiliate; app.include_router(_creator_affiliate.router)  # L1495 creator affiliate links (OFF, statement only, no payouts)
-from . import rji_outreach as _rji_outreach; app.include_router(_rji_outreach.router)  # RJI Outreach (OFF): drafts for businesses with a page gap, sent only on approval
-from . import rji_leads as _rji_leads; app.include_router(_rji_leads.router)  # RJI lead replies (OFF): a draft first message to a new lead, sent only on the owner's tap
+from . import rji_outreach as _rji_outreach; app.include_router(_rji_outreach.router)  # RAJI Outreach (OFF): drafts for businesses with a page gap, sent only on approval
+from . import rji_leads as _rji_leads; app.include_router(_rji_leads.router)  # RAJI lead replies (OFF): a draft first message to a new lead, sent only on the owner's tap
 from . import ato as _ato; app.include_router(_ato.router)  # staff unlock of a paused account (features.atoAdminUnlock, OFF)
 from . import pulse_score as _pulse; app.include_router(_pulse.router)  # Pulse Score + Trust Horizon (41 decisions #36; features.pulseScore, trustHorizon, OFF)
 from . import module_stats as _mst; app.include_router(_mst.router)  # item 34: use of each part of the app
@@ -1656,10 +1656,10 @@ from . import business_appeals  # noqa: E402,F401  R169 refused businesses appea
 from . import mood_bubble; app.include_router(mood_bubble.router)  # L1268 Mood Bubble: my bubbles in one chat take a mood colour for a day (features.moodBubble OFF; vibeloop4)
 from . import hype_circle; app.include_router(hype_circle.router)  # L731 Hype Circle: a creator's new public Drops go to one group they own (features.hypeCircle OFF; vibeloop4)
 from . import content_licence; app.include_router(content_licence.router)  # L1421 content licensing terms: an author picks reuse terms, the list is an admin setting (features.contentLicensing OFF; vibeloop5)
-from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RJI AI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
+from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RAJI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
 app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.include_router(rji_models.router); app.include_router(rji_chat.router); app.include_router(rji_voice.router); app.include_router(rji_auto.router); app.include_router(rji_content.router); app.include_router(rji_shield.router); app.include_router(rji_phone.router); app.include_router(rji_support.router); app.include_router(rji_studio.router); app.include_router(rji_admin.router); app.include_router(rji_editor.router); app.include_router(rji_match.router); app.include_router(rji_brief.router); app.include_router(rji_vision.router); app.include_router(rji_translate.router); app.include_router(rji_agent.router); app.include_router(rji_assist.router); app.include_router(rji_team.router); app.include_router(rji_learn.router); app.include_router(rji_insights.router); app.include_router(lawful_requests.router)
 from . import rji_tools; app.include_router(rji_tools.router)
-from . import call_plans; app.include_router(call_plans.router)   # planned calls in a chat (callSchedule, OFF)   # RJI Intelligence: ten tools on the shared engine (OFF)
+from . import call_plans; app.include_router(call_plans.router)   # planned calls in a chat (callSchedule, OFF)   # RAJI Intelligence: ten tools on the shared engine (OFF)
 from . import paid_ai; app.include_router(paid_ai.router)   # the owner's lock over every paid AI service (OFF)
 from . import rji_zero; app.include_router(rji_zero.router)   # RAJI 1.0: basic questions, fixed answers only when asked (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)

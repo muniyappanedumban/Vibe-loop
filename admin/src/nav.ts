@@ -237,7 +237,7 @@ export const HELP: Record<string, string> = {  // one page per line
   callsdesk: 'Calls and group calls per app, account type and plan.',
   safetyrules: 'What is never allowed, and what the server really checks now. Read only.',
   subsdesk: 'Subscriptions and renewal rules. Finance staff only; each action needs a reason.',
-  rjiai: 'RJI AI, the assistant: engines, feature by tier, plans and prices of its own subscription, one person, models. Off until features.rji is on.',
+  rjiai: 'RAJI, the assistant: engines, feature by tier, plans and prices of its own subscription, one person, models. Off until features.rji is on.',
   accessdesk: 'Who may use which feature, and why someone can or cannot. Wallet credits need the finance permission; larger changes wait for a second person.',
   publicwebsite: 'Switches for the public website. Looking needs settings access; saving needs permission to change settings.',
   professioncerts: 'Which certificates each profession is asked for: Needed, Optional or Off. GST and Udyam can never be Needed. Changing them needs the settings permission too.',
