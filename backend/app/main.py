@@ -1671,4 +1671,5 @@ from . import main_switches; app.include_router(main_switches.router); app.add_m
 from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
 from . import support_age; app.include_router(support_age.router)  # R67 row 62: support ticket rules by age (features.supportAgeRules OFF; vibeloop5)
 from . import enterprise, enterprise_admin, enterprise_budgets, enterprise_campaigns, enterprise_money; app.include_router(enterprise.router); app.include_router(enterprise_budgets.router); app.include_router(enterprise_campaigns.router); app.include_router(enterprise_money.router); app.include_router(enterprise_admin.router)  # LoopVib for Enterprise: companies, branches, requests (features.enterprise OFF; vibeloop4)
+from . import my_day as _my_day; app.include_router(_my_day.router)  # My Day: switches, access and prices, recipes (features.myDay OFF; health data stays on the phone)
 from . import enterprise_help as _ent_help; app.include_router(_ent_help.router)  # Enterprise help pages (features.entHelp OFF)
