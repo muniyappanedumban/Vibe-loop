@@ -624,6 +624,8 @@ shopShipping|Shop delivery|Physical goods from a chat order: address, shipped wi
 earlyAccess|Creator early access|Fans pay the admin-set price to see a creator's Drop before everyone else
 adsPerson|Ads for this person|Staff can switch advertising off for one person, a region or a role
 taxRules|Tax rules|TDS/TCS rates, SAC per category and promo credit booking, set by finance
+adsMoreBids|More ways to pay for ads|Advertisers can pay per action, per engagement, a flat price per day or for the whole run
+forgotPassword|Forgot password|People reset a forgotten password with a code sent to their email or phone
 leadChat|Chat with leads|Open a chat with a lead who agreed to be contacted, and a Hush group per lead form
 invoicePdf|Invoice PDF|Download a receipt or tax invoice as an A4 PDF
 adsPrepayFull|Pay before the ad starts|A campaign starts only when the ad wallet covers its whole budget
