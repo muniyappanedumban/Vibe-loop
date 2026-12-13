@@ -3,6 +3,7 @@
 // raised 50x50 gradient tile (radius 18, lifted 18 px). Used by the existing tab bars only while features.skyline is ON;
 // the same routes, the same tabPress, nothing removed. Glass: the frosted panel and its border instead of the shadow.
 import { skyName } from '../lib/lexicon';
+import { GlassBlur } from '../theme/GlassBlur';
 import { useStrings } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
@@ -22,6 +23,8 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
   return (
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 14) }]}>
       <View style={[st.bar, { borderRadius: radius.hero }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
+        {/* Glass on phones: a blur of the page behind the bar, over a veil of the base colour, so a row scrolling under it never reads through the labels (a build without expo-blur keeps the veil). The layer clips itself; the bar does not, so the centre button can rise above it. */}
+        {glass && Platform.OS !== 'web' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.hero, overflow: 'hidden' }]}><View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: 0.78 }]} /><GlassBlur blur={glass.blur} /><View style={[StyleSheet.absoluteFill, { backgroundColor: glass.fill }]} /></View> : null}
         {items.map(t => t.centre ? (
           <Pressable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={say(t.label)} style={st.centreWrap}>
             <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.centre, { borderRadius: radius.tile }, sky.mode === 'light' ? shadow.cta : null]}>
