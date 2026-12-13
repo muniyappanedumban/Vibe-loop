@@ -8419,5 +8419,9 @@
   "app.chat.screens.People.no_friends_yet": "No friends yet. Find someone with the box above.",
   "app.screens.FindByNumber.your_choice": "You choose whether people who have your number can find you. Nobody sees your number.",
   "app.screens.FindByNumber.message": "Message",
-  "app.components.MenuHost.ask_rji": "Ask RAJI"
+  "app.components.MenuHost.ask_rji": "Ask RAJI",
+  "app.screens.CreatorTeam.load_failed": "Couldn't load your team.",
+  "app.screens.DropSeries.load_failed": "Couldn't load the series.",
+  "app.screens.DropSeries.open_failed": "Couldn't open it.",
+  "app.screens.CompanyPage.not_available": "This page isn't available."
 }
