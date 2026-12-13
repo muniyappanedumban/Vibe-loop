@@ -112,8 +112,12 @@ def ecpm(b: AdBid, p_ctr: float, p_view: float, rate: float = AUCTION_DEFAULTS["
 
 def cant_pay(db: Session, c, b: AdBid, now: int) -> bool:
     """A lead, install or download costs more than this campaign can pay now: not shown, or it would run for nothing."""
-    if b.bid_type in FLAT_BIDS:
-        from .ad_outcomes import room_any; return room_any(db, c, now) < per_day(b, c)
+    if b.bid_type in NEW_BIDS:
+        from .ad_outcomes import more_on, paid_today, room_any
+        if not more_on(db): return True                 # the switch went off: these campaigns stop, they don't run for nothing
+        if b.bid_type == "cpe": return False
+        if b.bid_type in FLAT_BIDS and paid_today(db, c, now): return False      # today is paid for: it may be shown all day
+        return room_any(db, c, now) < (per_day(b, c) if b.bid_type in FLAT_BIDS else b.max_bid)
     if b.bid_type not in OUTCOME_BIDS: return False
     from .ad_outcomes import room
     return room(db, c, now) < b.max_bid
