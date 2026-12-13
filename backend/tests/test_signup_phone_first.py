@@ -220,9 +220,14 @@ def test_a_long_unused_number_only_account_is_not_opened_from_a_new_phone(client
         client.post("/auth/phone/start", json={"phone": phone}, headers=THIRD); s = client.post("/auth/phone/verify", json={"phone": phone, "code": SENT[-1][2]}, headers=THIRD)
         assert s.status_code == 200 and s.json().get("signup") is True and "user" not in s.json()
         n = client.post("/auth/register", headers=THIRD, json={"handle": "newholder", "name": "New", "phone": phone, "birthDate": "1998-04-12", "phoneProof": s.json()["phoneProof"]}); assert n.status_code == 200, n.text
+        assert n.json().get("olderAccount") is True      # told once: support can bring the older account back
         with SessionLocal() as db:
             old = db.get(M.User, uid); assert old is not None and old.phone is None and not old.phone_verified
             assert db.query(M.User).filter(M.User.handle == "@newholder").one().phone_verified
+        # an old account with money in it is never let go of: whoever proves the number is sent to support
+        import inspect
+        src = inspect.getsource(AO.phone_first_verify); assert "holds_money(db, acct)" in src and "OLDER_MONEY" in src
+        with SessionLocal() as db: assert AO.holds_money(db, db.query(M.User).filter(M.User.handle == "@newholder").one()) is False
         # 0 days = never
         cfg(client, admin, {"limits": {"phoneOnlyIdleDays": 0}}); cache.clear()
         with SessionLocal() as db: assert AO.idle_number(db, db.query(M.User).filter(M.User.handle == "@newholder").one(), None) is False
@@ -233,3 +238,21 @@ def test_staff_recovery_and_change_refuse_the_placeholder():
     import inspect
     from app import routes_recovery as RR
     assert 'new.endswith(".invalid")' in inspect.getsource(RR) and "is_nomail(new)" in inspect.getsource(RR.change_start)
+
+
+def test_an_idle_number_whose_old_account_holds_money_goes_to_support(client, admin, monkeypatch):
+    cfg(client, admin, {"access": {"emailRequiredAtSignup": False}}); cache.clear()
+    try:
+        phone = "98111 53535"; v = prove(client, phone)
+        r = client.post("/auth/register", headers=DEV, json={"handle": "richold", "name": "Rich", "phone": phone, "birthDate": "1998-04-12", "phoneProof": v["phoneProof"]}); assert r.status_code == 200, r.text
+        with SessionLocal() as db:
+            u = db.query(M.User).filter(M.User.handle == "@richold").one(); u.created_at -= 400 * 86_400_000; u.last_seen_at = u.created_at
+            for x in db.query(M.AuthSession).filter(M.AuthSession.user_id == u.id): x.last_seen = 1
+            db.query(M.OtpRequest).filter(M.OtpRequest.identifier == AO.normalize_phone(phone)).delete(); db.commit()
+        monkeypatch.setattr(AO, "holds_money", lambda db, u: True)
+        NEW = {"x-device-id": "someone-elses-phone"}
+        assert client.post("/auth/phone/start", json={"phone": phone}, headers=NEW).status_code == 200
+        s = client.post("/auth/phone/verify", json={"phone": phone, "code": SENT[-1][2]}, headers=NEW)
+        assert s.status_code == 409 and "support" in s.text.lower() and "phoneProof" not in s.text
+        with SessionLocal() as db: assert db.query(M.User).filter(M.User.handle == "@richold").one().phone_verified      # nothing was taken from it
+    finally: cfg(client, admin, {"access": {"emailRequiredAtSignup": True}}); cache.clear()

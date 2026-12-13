@@ -36,7 +36,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   // an error is also written under the field: the toast can sit behind the keyboard (vibeloop9, iOS)
   const show = (m: string, k?: 'ok' | 'err') => { if (k === 'err') setErr(m); say(m, k); };
   useEffect(() => { setErr(''); }, [step, phone, code, dob, name, email, handle, emailCode]);
-  const inFlight = useRef(false); const codeRef = useRef<any>(null); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean } | null>(null);
+  const inFlight = useRef(false); const codeRef = useRef<any>(null); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean; older?: boolean } | null>(null);
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const full = '+91' + digits(phone); const steps: Step[] = emailRequired ? [...phoneFirstSteps(true), 'emailCode'] : phoneFirstSteps(false); const at = Math.max(0, steps.indexOf(step));   // the e-mail code is its own step: never "6 of 6" twice
   const run = async (f: () => Promise<void>) => { if (busy || inFlight.current) return; inFlight.current = true; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t('app.screens.PhoneFirst.failed', 'Something went wrong. Try again.'), 'err'); } finally { inFlight.current = false; setBusy(false); } };
@@ -56,7 +56,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   const afterEmail = () => { if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email.trim())) return show($t('app.screens.PhoneFirst.bad_email', 'Enter a valid email'), 'err'); setStep('id'); };
   const create = () => { if (!handleFormOk(handle) || !avail?.available || !proof) return; return run(async () => {
     const r: any = await registerPhoneFirst({ handle: bareHandle(handle), name, birthDate: toIsoBirth(dob)!, phone: full, phoneProof: proof, ...(emailRequired ? { email } : {}) });
-    if (r.user) { me.current = { name: r.user.name ?? name, handle: r.user.handle ?? '@' + bareHandle(handle), r: null, addEmail: !!r.addEmail }; setStep('done'); return; }
+    if (r.user) { me.current = { name: r.user.name ?? name, handle: r.user.handle ?? '@' + bareHandle(handle), r: null, addEmail: !!r.addEmail, older: !!(r as any).olderAccount }; setStep('done'); return; }
     setSent({ to: r.ticket.to ?? email, demoCode: r.ticket.demoCode ?? null }); setWait(r.ticket.resendIn ?? 30); setEmailCode(''); setStep('emailCode'); }); };
   const checkEmailCode = (v = emailCode) => { if (v.length !== 6) return; return run(async () => {
     try { const r: any = await verifySignup(email, { emailCode: v }); if (r.done === false) throw new Error($t('app.screens.PhoneFirst.bad_code', 'Invalid or expired code'));
@@ -133,6 +133,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         <Pressable onPress={go} disabled={busy || !ready} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onHoverIn={() => setHover('cta')} onHoverOut={() => setHover(null)} accessibilityRole="button" accessibilityState={{ disabled: busy || !ready }}
           style={{ marginTop: S.sm, opacity: busy || !ready ? 0.55 : 1, transform: [{ scale: press && down ? 0.97 : hover === 'cta' && ready ? 1.02 : 1 }] }}>
           <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.cta}><Text style={[st.ctaT, { color: '#fff' }]}>{busy ? '…' : cta}</Text></LinearGradient></Pressable>
+        {step === 'done' && me.current?.older ? <Text style={[st.small, { color: c.inkSoft, marginTop: 10, textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.older', 'This number had an older VibeLoop account. If it was yours, ask Support to get it back.')}</Text> : null}
         {step === 'done' && me.current?.addEmail ? <Pressable onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ChangeEmail' }] })} accessibilityRole="button" style={st.link}>
           <Text style={[st.small, { color: c.accent, fontWeight: '700', textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.add_email', 'Add an email now, so you can get back in if you lose your number')}</Text></Pressable> : null}
         {step === 'phone' ? <Pressable onPress={() => navigation.replace('SignIn', { other: true })} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.other', 'Use email, @ID or a passkey instead')}</Text></Pressable> : null}

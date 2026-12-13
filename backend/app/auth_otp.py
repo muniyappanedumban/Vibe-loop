@@ -353,6 +353,17 @@ def idle_number(db: Session, u: M.User | None, req: Request | None) -> bool:
     from .signup_proof import device
     d = device(req)
     return not (d and db.scalar(select(M.AuthSession.id).where(M.AuthSession.user_id == u.id, M.AuthSession.device_id == d).limit(1)))
+
+def holds_money(db: Session, u: M.User) -> bool:
+    """The old account of an idle number that has money in it (wallet, earnings, a payout on its way, a running paid plan) is never let go of silently: a wrong guess
+    costs most there (vibeloop10). The person is sent to support instead."""
+    from . import wallet, ledger
+    if wallet.balance(db, u.id) > 0: return True
+    b = ledger.balances(db, u.id, release=False)
+    if any((b.get(k) or 0) > 0 for k in ("available", "pending", "held")): return True
+    if db.scalar(select(M.Payout.id).where(M.Payout.creator_id == u.id, M.Payout.status.notin_(("paid", "rejected", "failed", "cancelled"))).limit(1)): return True
+    return bool(db.scalar(select(M.Subscription.id).where(M.Subscription.user_id == u.id, M.Subscription.status == "active").limit(1)))
+OLDER_MONEY = "This number has an older VibeLoop account with money in it. Contact support to continue."
 REMIND_AFTER_MS = 24 * 3600_000
 NOMAIL = "phone.vibeloop.invalid"      # an account made by its number alone (access.emailRequiredAtSignup OFF) has this in place of an address; nothing is ever mailed to it
 
@@ -379,7 +390,9 @@ def take_proof(db: Session, req: Request, token: str, phone: str | None) -> bool
         old = db.get(M.User, v["detach"], with_for_update=True, populate_existing=True)
         if old and old.phone == phone and idle_number(db, old, req):
             old.phone, old.phone_verified = None, False; old.token_version = (old.token_version or 0) + 1
+            if holds_money(db, old): raise HTTPException(409, OLDER_MONEY)
             audit(db, old.handle, "account.number_released", "unused number-only account; the number began a new account"); db.flush()
+            if req is not None: req.state.older_account = True      # the new account is told once that support can bring the older one back
         elif old and old.phone == phone: raise bad      # it came back in the meantime: the number is its own again
     db.delete(row); return True
 
@@ -391,7 +404,7 @@ def finish_phone_only(db: Session, u: M.User, req: Request) -> dict:
     from .routes_security import sign_in_or_challenge
     SP.done(db, u, by_phone=True)      # the one place that finishes a sign-up; it asks the age and the switch again
     audit(db, u.handle, "auth.register_verified", "phone")
-    return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(u)], "addEmail": True, **login_extras(db, u)}, proved=True)
+    return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(u)], "addEmail": True, **({"olderAccount": True} if getattr(getattr(req, "state", None), "older_account", False) else {}), **login_extras(db, u)}, proved=True)
 
 class PhoneFirstIn(BaseModel):
     phone: str = Field(min_length=6, max_length=24); bot: dict | None = None; website: str | None = Field(default=None, max_length=200)
@@ -463,6 +476,9 @@ def phone_first_verify(b: PhoneFirstVerifyIn, req: Request, db: Session = Depend
         r.attempts += 1; db.commit()
         raise (HTTPException(429, "Too many wrong attempts — request a new code") if r.attempts >= OTP_MAX_ATTEMPTS else bad)
     r.used_at, r.verified = M.now_ms(), True
+    if acct and idle and holds_money(db, acct):      # told only to whoever proved the number
+        audit(db, acct.handle, "account.number_release_refused", "idle number-only account holds money; sent to support"); db.commit()
+        raise HTTPException(409, OLDER_MONEY)
     t = secrets.token_urlsafe(32)
     for old in db.scalars(select(M.KV).where(M.KV.ns == PROOF_NS).limit(50)):      # tickets nobody used: the oldest fifty are looked at each time one is made
         if not isinstance(old.value, dict) or old.value.get("exp", 0) < M.now_ms(): db.delete(old)
