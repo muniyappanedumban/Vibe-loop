@@ -271,7 +271,7 @@ def plan_setting(db: Session, u: M.User, text: str) -> dict:
     elif "public" in have: scored = [(1.0, next(r for r in ROWS if r["id"] == "shield.private"), "public")]
     if not scored: return {"kind": "unknown", "say": "I could not find that setting. Open Settings to see the full list.", "open": "VibeControl"}
     top = max(h for h, _, _ in scored); best = [x for x in scored if x[0] == top]
-    if len(best) > 1: return {"kind": "choose", "say": "Which one do you mean?", "options": [{"id": r["id"], "name": r["name"]} for _, r, _ in best[:5]]}
+    if len(best) > 1: return {"kind": "choose", "say": "Which one do you mean?", "options": [{"id": r["id"], "name": r["name"]} for _, r, _ in best[:5]], "open": "VibeControl"}
     _, r, lead = best[0]; s = state(db, u, r, rules_of(db), server_version())
     if not s["may"]: return {"kind": "blocked", "id": r["id"], "name": r["name"], "say": f"{r['name']} cannot be changed here: {s['why']}."}
     if r["kind"] == "bool":
