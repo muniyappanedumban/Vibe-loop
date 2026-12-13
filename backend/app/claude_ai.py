@@ -14,7 +14,7 @@ BASE["features"].setdefault("saathiClaude", False); META["saathiClaude"] = ("glo
 
 log = logging.getLogger("vibeloop.claude")
 DEFAULT_MODEL = "claude-haiku-5-5"
-_PRIVATE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|@\w{2,}|\+?\d[\d ()-]{5,}\d")      # emails, @handles, phone and other long numbers
+_PRIVATE = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}\.[\w.]{2,63}|@\w{2,30}|\+?\d[\d ()-]{5,24}\d")      # emails, @handles, phone and other long numbers
 
 
 def scrub(text: str) -> str:

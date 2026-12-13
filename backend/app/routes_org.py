@@ -132,7 +132,9 @@ class LegalIn(BaseModel):
 def _area(db: Session, address: str) -> str | None:
     """The state a "line, city, State PIN" address is in, as its GST code: the state's name at the end, else the PIN."""
     from .geo_india import STATES, GeoPin
-    at = re.sub(r"[\s,-]*[0-9]{6}$", "", address.lower()[:300])   # CodeQL ReDoS: bounded input
+    at = address.lower()[:300].rstrip()
+    if len(at) >= 6 and at[-6:].isdigit(): at = at[:-6]       # the PIN at the end, without a regex (CodeQL ReDoS)
+    at = at.rstrip(" \t\n,-")
     if st := next((gst for _, name, _, gst in STATES if re.search(rf"(^|[\s,]){re.escape(name.lower())}$", at)), None): return st
     pin = db.get(GeoPin, address[-6:]); return next((gst for code, _, _, gst in STATES if pin and code == pin.state_code), None)
 
