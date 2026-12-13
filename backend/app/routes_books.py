@@ -45,7 +45,7 @@ def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(perm("payouts.approve")),
     if p.status != "approved" and not unclear: raise HTTPException(409, f"Only approved payouts can be marked paid (status: {p.status})")
     if unclear and t and M.now_ms() - t.at < 300_000: raise HTTPException(409, "It may still be on its way to the provider. Try in five minutes")
     from . import makerchecker as MC   # an unclear one always needs a second person, who looks in the provider's dashboard (owner decision 47)
-    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, round(p.amount * 100), ("UNCLEAR, look in the provider's dashboard first: " if unclear else "") + f"mark payout {pid} (₹{p.amount:g}) paid, ref {b.reference}", always=unclear)): return g
+    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, p.amount_paise, ("UNCLEAR, look in the provider's dashboard first: " if unclear else "") + f"mark payout {pid} (₹{p.amount:g}) paid, ref {b.reference}", always=unclear)): return g
     if unclear and t: t.ref, t.status, t.settled_at = b.reference.strip()[:80], "paid", M.now_ms()
     e = L.settle_payout(db, p.id, "paid", b.reference.strip())
     if not e: raise HTTPException(409, "This payout has no ledger reservation (created before the ledger) — settle it manually")
@@ -66,7 +66,7 @@ def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(perm("payouts")), db:
     if p.status not in ("approved", "paid"): raise HTTPException(409, f"Can't fail a payout that is {p.status}")
     if p.status == "paid":  # un-paying puts the money back in the creator's balance: same four-eyes rule as paying
         from . import makerchecker as MC
-        if (g := MC.gate(db, a, "payout_paid", "payout.failed", {"pid": pid, **b.model_dump()}, round(p.amount * 100), f"reverse paid payout {pid} (₹{p.amount:g}) — {b.reason}")): return g
+        if (g := MC.gate(db, a, "payout_paid", "payout.failed", {"pid": pid, **b.model_dump()}, p.amount_paise, f"reverse paid payout {pid} (₹{p.amount:g}) — {b.reason}")): return g
     L.settle_payout(db, p.id, "reversed"); p.status = "failed"
     db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.failed", amount=f"₹{p.amount:g}", reason=b.reason))[0], body=w[1], route="Earnings"))
     audit(db, a.handle, "payout.failed", f"{p.id} {b.reason}"); db.commit()

@@ -94,7 +94,16 @@ class Txn(Base):
 class Payout(Base):
     __tablename__ = "payouts"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("po"))
-    creator_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); amount: Mapped[float] = mapped_column(Float)
+    creator_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    amount_paise: Mapped[int] = mapped_column(BigInteger)      # integer paise (b4d6f8a0c2e4); queries use this column
+    @property
+    def amount(self) -> float:
+        """Rupees, for display and the API (unchanged shape). Read-only meaning: set it and it is stored as paise, half-up."""
+        return (self.amount_paise or 0) / 100
+    @amount.setter
+    def amount(self, rupees) -> None:
+        from decimal import Decimal, ROUND_HALF_UP
+        self.amount_paise = int((Decimal(str(rupees)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     status: Mapped[str] = mapped_column(String(20), default="pending_review"); token_id: Mapped[str] = mapped_column(String(60))
     reviewed_by: Mapped[str | None] = mapped_column(String(60), nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 

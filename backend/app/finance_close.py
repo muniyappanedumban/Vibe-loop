@@ -42,7 +42,7 @@ def figures(db: Session, day: str) -> dict:
         select(O.kind, func.count(), func.sum(O.amount), func.sum(O.fee)).where(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= s, O.paid_at < e, *real).group_by(O.kind))}
     back = int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).join(O, O.id == R.Refund.order_id).where(R.Refund.status == "processed", R.Refund.processed_at >= s, R.Refund.processed_at < e, *real)) or 0)
     from .payouts import PayoutTransfer as T
-    out = int(db.scalar(select(func.coalesce(func.sum(func.round(M.Payout.amount * 100)), 0)).join(T, T.payout_id == M.Payout.id).where(T.status == "paid", T.settled_at >= s, T.settled_at < e)) or 0)      # payouts are in rupees
+    out = int(db.scalar(select(func.coalesce(func.sum(M.Payout.amount_paise), 0)).join(T, T.payout_id == M.Payout.id).where(T.status == "paid", T.settled_at >= s, T.settled_at < e)) or 0)      # payouts are in rupees
     from . import journal
     tb = journal.trial_balance(db)
     return {"day": day, "paid": paid, "gross": sum(x["amount"] for x in paid.values()), "fees": sum(x["fees"] for x in paid.values()), "refunded": back, "paidOut": out,
