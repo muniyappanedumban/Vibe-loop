@@ -1,6 +1,6 @@
 // LoopVib for Enterprise on the phone (features.enterprise, OFF; owner 13 Dec): the company's numbers, approvals, branches, campaigns and budgets, for what this person may see.
 // Files, people, prices and new campaigns are made on the Ads Manager website. Server: backend/app/enterprise*.py, GET /ent/me says who sees what.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
@@ -9,7 +9,7 @@ import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { rupees } from '../lib/billPreview';
-import { actions, askable, canAsk, changes, level, meters, order, pagesOf, tabsOf, used, type Answer, type Ask, type AskInfo, type Bud, type Tab } from '../lib/company';
+import { actions, askable, canAsk, changes, level, meters, onlyOnYes, order, pagesOf, tabsOf, used, type Answer, type Ask, type AskInfo, type Bud, type Tab } from '../lib/company';
 
 type Me = { company: { name: string; status: string }; scope: unknown; can: string[]; sections: string[] };
 type Part = { id: string; name: string; status: string; budget: number; spent: number };
@@ -33,7 +33,7 @@ const Wait = ({ q }: { q: { err: string | null; again: () => void } }) => q.err 
 export function CompanyRow({ navigation }: any) {
   const on = useSwitch('enterprise'); const [me, setMe] = useState<Me | null>(null);
   useEffect(() => { if (on && online()) call<Me>('GET', '/ent/me').then(setMe).catch(() => setMe(null)); }, [on]);
-  return on && me ? <Card style={{ marginBottom: S.md }}><Row icon="shop" title={me.company.name} sub={$t("app.screens.CompanyPanel.row_sub", "Your company: branches, campaigns and approvals")} onPress={() => navigation.navigate('CompanyPanel')} /></Card> : null;
+  return on && me ? <Card style={{ marginBottom: S.md }}><Row icon="shop" title={$t("app.screens.CompanyPanel.row", "Your company")} sub={$t("app.screens.CompanyPanel.row_sub2", "Branches, campaigns and approvals")} onPress={() => navigation.navigate('CompanyPanel')} /></Card> : null;
 }
 
 export function CompanyPanel() {
@@ -59,7 +59,7 @@ function Home({ me, show }: P) {
   const [ask, setAsk] = useState(false);
   const q = useGet<{ brands: number; branches: number; spendMonth: number | null; waiting: number; alerts: { name: string; level: string; percent: number }[] }>('/ent/dashboard'); const d = q.d;
   if (ask) return <AskPage back={() => setAsk(false)} />;
-  return <>{!d ? <Wait q={q} /> : <><Card><StatStrip wrap items={[{ label: $t("app.screens.CompanyPanel.brands", "Brands"), value: String(d.brands) }, { label: $t("app.screens.CompanyPanel.branches", "Branches"), value: String(d.branches) }, ...(d.spendMonth != null ? [{ label: $t("app.screens.CompanyPanel.month", "This month"), value: rupees(d.spendMonth), money: true }] : [])]} /></Card>
+  return <>{!d ? <Wait q={q} /> : <><StatStrip wrap items={[{ label: $t("app.screens.CompanyPanel.brands", "Brands"), value: String(d.brands) }, { label: $t("app.screens.CompanyPanel.branches", "Branches"), value: String(d.branches) }, ...(d.spendMonth != null ? [{ label: $t("app.screens.CompanyPanel.month", "This month"), value: rupees(d.spendMonth), money: true }] : [])]} />
     {d.alerts.length ? <Section title={$t("app.screens.CompanyPanel.look", "Budgets to look at")}><Card>{d.alerts.map(a => <Meter key={a.level + a.name} label={a.name} pct={a.percent} note={`${a.percent}%`} />)}</Card></Section> : null}</>}
     <Approvals show={show} done={q.again} />
     {canAsk(me.sections) ? <Card style={{ marginTop: S.md }}><Row icon="spark" title={$t("app.screens.CompanyPanel.ask", "Ask about your company")} sub={$t("app.screens.CompanyPanel.ask_sub", "Branches, limits and how things work")} onPress={() => setAsk(true)} /></Card> : null}</>;
@@ -82,7 +82,8 @@ function Approvals({ show, done }: { show: P['show']; done: () => void }) {
   const br = useGet<Items<{ id: string; name: string }>>('/ent/brands'); const w = { total: $t("app.screens.CompanyPanel.in_all", "In all"), monthly: $t("app.screens.CompanyPanel.each_month", "Each month"), daily: $t("app.screens.CompanyPanel.each_day", "Each day") }; const lim = (n: number | null) => n == null ? $t("app.screens.CompanyPanel.no_limit", "no limit") : rupees(n);
   const whose = (l: string, ref: string) => l === 'company' ? $t("app.screens.CompanyPanel.whole", "Whole company") : l === 'zone' ? ref : l === 'brand' ? br.d?.items.find(b => b.id === ref)?.name ?? $t("app.screens.CompanyPanel.one_brand", "One brand") : $t("app.screens.CompanyPanel.one_branch", "One branch");
   const lines = (a: Ask) => changes(a).map(c => `${whose(c.level, c.ref)}: ${c.parts.map(p => `${w[p.key]} ${lim(p.from)} → ${lim(p.to)}`).join(', ')}`);
-  const yes = async (a: Ask) => { if (await confirm({ title: $t("app.screens.CompanyPanel.yes_q", "Approve this?"), message: [KIND[a.kind]?.() ?? a.kind, a.data?.name ?? a.data?.title, a.amount ? rupees(a.amount) : ''].filter(Boolean).join(' · ') + lines(a).map(l => `\n${l}`).join(''), ok: $t("app.screens.CompanyPanel.approve", "Approve") })) await send(`/ent/approvals/${a.id}`, { approve: true }); };
+  const gate = useRef({ open: false }).current;
+  const yes = (a: Ask) => onlyOnYes(gate, () => confirm({ title: $t("app.screens.CompanyPanel.yes_q", "Approve this?"), message: [KIND[a.kind]?.() ?? a.kind, a.data?.name ?? a.data?.title, a.amount ? rupees(a.amount) : ''].filter(Boolean).join(' · ') + lines(a).map(l => `\n${l}`).join(''), ok: $t("app.screens.CompanyPanel.approve", "Approve") }), () => send(`/ent/approvals/${a.id}`, { approve: true }));
   return <Section title={$t("app.screens.CompanyPanel.approvals", "Approvals")}>{!q.d ? <Wait q={q} /> : <Card>{q.d.items.length ? order(q.d.items).map(a => <View key={a.id} style={{ paddingVertical: S.sm }}>
     <Text style={T.h3}>{KIND[a.kind]?.() ?? a.kind}{a.amount ? `  ${rupees(a.amount)}` : ''}</Text><Text style={T.small}>{[a.data?.name ?? a.data?.title, a.by, day(a.at)].filter(Boolean).join(' · ')}</Text>{lines(a).map((l, i) => <Text key={i} style={T.small}>{l}</Text>)}
     {no === a.id ? <View style={{ marginTop: S.sm }}><Field label={$t("app.screens.CompanyPanel.why", "Why not?")} value={why} onChangeText={setWhy} maxLength={300} /><Btn small title={$t("app.screens.CompanyPanel.refuse", "Refuse")} disabled={busy || why.trim().length < 3} onPress={() => send(`/ent/approvals/${a.id}`, { approve: false, note: why.trim() })} /></View>

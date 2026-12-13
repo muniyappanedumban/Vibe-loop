@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from . import models as M, models_ads as A
 from .brands import Brand
 from .db import get_db
-from .enterprise import PARTS, Ctx, branch_where, company, empty, my_brands, on, rs
+from .enterprise import PARTS, Ctx, branch_where, company, empty, my_brands, on, rs, prefs
 from .enterprise_models import EntApproval, EntBranch, EntBudget, EntCampaign, EntCampaignItem, EntCharge, EntCompany
 
 router = APIRouter(); B = EntBudget
@@ -80,7 +80,7 @@ def refund(db: Session, adv_id: str, amount: int, campaign_id: str | None, of: s
 def _alert(db: Session, b: EntBudget, amount: int, now: int):
     """One notice when a limit passes 80%, one when it is used up: to the owner and the admins."""
     co = db.get(EntCompany, b.company_id)
-    if (co.settings or {}).get("alerts") is False: return
+    if prefs(co).get("alerts") is False: return
     u = used(b, now); hit = [(p, w) for w in WINDOWS if (cap := getattr(b, w)) for p in (100, 80) if (u[w] - amount) * 100 < p * cap <= u[w] * 100]
     if not hit: return
     from .routes_org import _org
@@ -186,7 +186,7 @@ def known(x: Ctx, level: str, ref: str) -> bool:
     if level == "company": return ref == ""
     if level == "brand": return x.db.scalar(select(Brand.id).where(Brand.id == ref, Brand.advertiser_id == x.id)) is not None
     if level == "branch": return x.db.scalar(select(EntBranch.id).where(EntBranch.id == ref, EntBranch.company_id == x.id, EntBranch.status != "removed")) is not None
-    return bool(ref) and (ref in ((x.co.settings or {}).get("zones") or []) or x.db.scalar(select(EntBranch.id).where(EntBranch.company_id == x.id, EntBranch.zone == ref).limit(1)) is not None)
+    return bool(ref) and (ref in (prefs(x.co).get("zones") or []) or x.db.scalar(select(EntBranch.id).where(EntBranch.company_id == x.id, EntBranch.zone == ref).limit(1)) is not None)
 
 def get(x: Ctx, level: str, ref: str) -> EntBudget | None: return x.db.scalar(select(B).where(B.company_id == x.id, B.level == level, B.ref == ref).execution_options(populate_existing=True))
 def caps(b: EntBudget | None) -> dict: return {w: getattr(b, w) if b else None for w in WINDOWS}

@@ -30,3 +30,10 @@ export const canAsk = (sections: string[]): boolean => sections.includes('rji');
 export const askable = (q: string): boolean => { const n = q.trim().length; return n >= 2 && n <= 500; };
 /** The titles of the help pages an answer came from. */
 export const pagesOf = (a: Answer): string[] => (a.sources ?? []).map(s => s?.title).filter((t): t is string => typeof t === 'string' && !!t);
+/** A decision about money: one question at a time, and it goes out only on a clear yes. Cancel, a tap outside, Back and a second tap while the question is open send nothing. */
+export async function onlyOnYes(gate: { open: boolean }, ask: () => Promise<boolean>, go: () => Promise<void>): Promise<boolean> {
+  if (gate.open) return false;
+  gate.open = true;
+  try { if (await ask() !== true) return false; } finally { gate.open = false; }
+  await go(); return true;
+}
