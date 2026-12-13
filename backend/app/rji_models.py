@@ -30,13 +30,15 @@ DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"),
 MODELS = {
     "qwen2.5:1.5b-instruct": {"size": "1.0 GB", "ram": "~2.5 GB", "offline": True, "note": "Default free model — fast, multilingual, runs on most phones and small servers."},
     "qwen2.5:3b-instruct":   {"size": "1.9 GB", "ram": "~4 GB",   "offline": True, "note": "Sharper replies; a bit more RAM."},
+    "qwen2.5:7b":            {"size": "4.7 GB", "ram": "~8 GB",   "offline": True, "note": "Server model (Apache-2.0): best replies of this list; for the server, not for phones."},
     "llama3.2:1b":           {"size": "1.3 GB", "ram": "~2.5 GB", "offline": True, "note": "Very light; good for low-end phones."},
     "llama3.2:3b":           {"size": "2.0 GB", "ram": "~4 GB",   "offline": True, "note": "Balanced quality and size."},
     "gemma2:2b":             {"size": "1.6 GB", "ram": "~3 GB",   "offline": True, "note": "Strong small model."},
 }
 DEVICES = ("cpu", "gpu", "phone")
-SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Answer in the language the person writes in "
-          "(Tamil, Hindi, Hinglish and Tanglish are fine), in 1-4 short sentences. You never send, publish, pay or change anything yourself: "
+SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Answer in the same language and script as the person's last message: "
+          "English for English, and likewise for any Indian language or a mix such as Hinglish or Tanglish. If they write Hindi in Devanagari, answer in Hindi in Devanagari; if they write Tamil, Hindi or another language in English letters, answer the same way. Use 1-4 short sentences. "
+          "You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. You never send, publish, pay or change anything yourself: "
           "when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
 
 
