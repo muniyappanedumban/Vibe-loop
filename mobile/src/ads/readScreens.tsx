@@ -8,6 +8,9 @@ import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
+import { OutreachLeads } from './outreachLeads';
+import { LeadChatBtn } from './leadChat';
+import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
@@ -60,7 +63,7 @@ function CampaignActions({ campaign, can, onChanged }: { campaign: Campaign; can
 function BudgetChange({ campaign, can, owner, onChanged }: { campaign: Campaign; can?: string[]; owner: boolean; onChanged: (c: Campaign) => void }) {
   const [open, setOpen] = useState(false); const [text, setText] = useState(''); const [why, setWhy] = useState('');
   const [ask, setAsk] = useState<{ paise: number; raise: boolean } | null>(null); const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null); const moBudget = useMotion('glow.budget_slider');
   if (!mayEditBudget(campaign.status, can)) return null;
   const check = () => { const r = checkBudget(text, why, campaign, owner); if (r.ok) { setMsg(null); setAsk({ paise: r.paise, raise: r.raise }); } else setMsg(r.error); };
   const send = async () => {
@@ -75,7 +78,7 @@ function BudgetChange({ campaign, can, owner, onChanged }: { campaign: Campaign;
   };
   return <Card>
     <Text style={T.h3}>Budget</Text>
-    <Text style={T.small}>{rupees(campaign.budget)} · spent {rupees(campaign.spent)}{owner ? '' : ' · you can lower it; only the owner can raise it'}</Text>
+    <Fx on={moBudget} kind="slide" trigger={campaign.budget} changesOnly><Text style={T.small}>{rupees(campaign.budget)} · spent {rupees(campaign.spent)}{owner ? '' : ' · you can lower it; only the owner can raise it'}</Text></Fx>
     {!open ? <Btn small kind="ghost" title="Change budget" onPress={() => { setOpen(true); setMsg(null); }} /> : ask ? <>
       <Text style={[T.body, { marginTop: S.sm }]}>{ask.raise ? 'Raise' : 'Lower'} the budget from {rupees(campaign.budget)} to {rupees(ask.paise)}?{ask.raise ? ' More can be spent from your wallet.' : ''}</Text>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
@@ -102,11 +105,11 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
   const [now, setNow] = useState<Campaign>(campaign); const acct = useLoad<Advertiser>(loadAccount);
   const feats = useLoad<Record<string, unknown>>(loadFeatures); const org = useLoad<{ myRole?: string } | 'none'>(loadOrg);
   const r = useLoad<GoalResults>(() => loadResults(cid), [cid]);
-  const rep = useLoad<Report>(() => loadReport(cid), [cid]);
+  const rep = useLoad<Report>(() => loadReport(cid), [cid]); const moLive = useMotion('glow.campaign_live');
   const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
   const c = { data: ({ ...(rep.data ?? campaign), status: now.status }) as CampaignFull, err: null as string | null };
   return <Screen>
-    <Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(c.data.status) : undefined} back={false} />
+    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(c.data.status) : undefined} back={false} /></Fx>
     <Btn small kind="ghost" title="Back" onPress={onBack} />
     {c.err ? <Note text={c.err} /> : null}
     <CampaignActions campaign={now} can={acct.data?.can} onChanged={setNow} />
@@ -138,7 +141,7 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
 }
 
 function LeadsView({ onBack }: { onBack: () => void }) {
-  const q = useLoad<{ leads: Lead[]; retentionDays: number }>(loadLeads);
+  const q = useLoad<{ leads: Lead[]; retentionDays: number }>(loadLeads); const moLead = useMotion('glow.lead_arrives');
   const org = useLoad<{ myRole?: string } | 'none'>(loadOrg); const owner = org.data ? canSetStage(org.data) : false;
   const [ask, setAsk] = useState<{ id: string; stage: string } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   const [stages, setStages] = useState<Record<string, string>>({});
@@ -149,8 +152,9 @@ function LeadsView({ onBack }: { onBack: () => void }) {
     finally { setBusy(false); }
   };
   return <Screen>
-    <Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} back={false} />
+    <Fx on={moLead && !!q.data?.leads.length} kind="pop" trigger={q.data?.leads.length}><Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} back={false} /></Fx>
     <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <OutreachLeads />
     {q.err ? <Note text={q.err} /> : null}
     {q.data && !q.data.leads.length ? <Note text="No leads yet." /> : null}
     {q.data?.leads.map(l => <Card key={l.id}>
@@ -166,6 +170,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
         {STAGES.filter(st => st !== stageOf({ stage: stages[l.id] ?? l.stage })).map(st => <Btn key={st} small kind="ghost" title={STAGE_LABEL[st]} onPress={() => setAsk({ id: l.id, stage: st })} />)}
       </View>) : null}
       {err?.id === l.id ? <Text style={T.small} accessibilityLiveRegion="polite">{err.text}</Text> : null}
+      <LeadChatBtn lid={l.id} />
     </Card>)}
   </Screen>;
 }

@@ -295,8 +295,8 @@ export function EventCountdowns() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="EventCountdowns" id="your-countdowns" index={0} title={`Your countdowns (${d.mine.filter(c => !c.past).length}/${d.max})`}><Card>
-        {d.mine.map(c => <Row key={c.id} icon="calendar" title={c.title} sub={`${left(c.eventAt)} · ${when(c.eventAt)} · ${c.subscribers} subscribed`}
-          right={<SmallTag label={$t("app.screens.extras.B10.delete", "Delete")} onPress={() => !busy && run(() => call('DELETE', `/addons/b10/countdowns/${c.id}`), 'Deleted')} />} />)}
+        {d.mine.map(c => <Ev key={c.id} motionKey="hush.event_countdown" kind="rise"><Row icon="calendar" title={c.title} sub={`${left(c.eventAt)} · ${when(c.eventAt)} · ${c.subscribers} subscribed`}
+          right={<SmallTag label={$t("app.screens.extras.B10.delete", "Delete")} onPress={() => !busy && run(() => call('DELETE', `/addons/b10/countdowns/${c.id}`), 'Deleted')} />} /></Ev>)}
         {!d.mine.length ? <Empty text="No countdowns yet." /> : null}
       </Card></CollapsibleSection>
       <CollapsibleSection screen="EventCountdowns" id="you-re-subscribed" index={1} title={$t("app.screens.extras.B10.you_re_subscribed", "You're subscribed")}><Card>

@@ -117,7 +117,7 @@ export interface Advertiser { id: string; advertiserType?: 'normal' | 'professio
   taxId: string; representative: string; status: string; reviewNote: string | null; wallet: number; at: number;
   walletHistory?: { kind: string; amount: number; campaignId: string | null; orderId: string | null; note: string; at: number }[];
   /** what this person's workspace role may do (older servers: not sent) */ can?: string[];
-  policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; /** goals the admin switched off for new campaigns */ goalsOff?: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number } } }
+  policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; /** goals the admin switched off for new campaigns */ goalsOff?: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number; map?: { url: string; credit?: string } | null } } }
 export interface Campaign { id: string; name: string; type: string; objective: string; postId: string | null; creative: Record<string, unknown>; pricing: string;
   budget: number; dailyCap: number | null; startAt: number; endAt: number; targeting: Record<string, unknown>; placements: string[]; status: string;
   reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number }

@@ -168,8 +168,8 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
         _alert(db, p, f"{by} reported {status}, but this payout was not sent there")
         if p.status == "approved": p.status = "processing"      # money may have left: it must not be sent again
         db.flush(); return p
-    if amount is not None and amount != round(p.amount * 100):
-        _alert(db, p, f"{by} reported {status} for {amount} paise, the payout is {round(p.amount * 100)}"); return p
+    if amount is not None and amount != p.amount_paise:
+        _alert(db, p, f"{by} reported {status} for {amount} paise, the payout is {p.amount_paise}"); return p
     if p.status == status: return p
     if p.status == "approved" and t and t.status == "refused" and status == "failed": return p
     late = p.status in ("paid", "failed")
@@ -261,15 +261,15 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(perm("payouts.approve")
     if b.provider == "sandbox" and not sandbox.enabled(): raise HTTPException(409, "The sandbox is only available on staging/dev")
     if b.provider != "sandbox" and not cfg: raise HTTPException(409, f"{b.provider} isn't configured (Admin → Integrations) — use provider 'sandbox' on staging")
     if cfg and _mode(b.provider, cfg) == "live" and not live_allowed(db): raise HTTPException(409, "Live payouts are off until the owner allows them. Nothing was sent")
-    if (g := MC.gate(db, a, "payout_paid", "payout.send", {"pid": pid, "provider": b.provider}, round(p.amount * 100), f"send payout {pid} (₹{p.amount:g}) via {b.provider}")): return g
+    if (g := MC.gate(db, a, "payout_paid", "payout.send", {"pid": pid, "provider": b.provider}, p.amount_paise, f"send payout {pid} (₹{p.amount:g}) via {b.provider}")): return g
     if b.provider == "sandbox":
         ref = sandbox.ref("UTR", p.id)
         db.merge(PayoutTransfer(payout_id=p.id, provider="sandbox", ref=ref, status="processing", sent_by=a.handle)); p.status = "processing"
         audit(db, a.handle, "payout.send", f"{p.id} via sandbox ref {ref}"); db.flush()
         settle(db, p.id, "paid", ref, "sandbox"); db.commit()
         return {"id": p.id, "status": p.status, "provider": "sandbox", "ref": ref, "sandbox": True}
-    u = db.get(M.User, p.creator_id); paise = round(p.amount * 100)
-    args = dict(payout_id=p.id, amount=paise, name=k.legal_name, email=u.email if u else None, bank=json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None,
+    u = db.get(M.User, p.creator_id); paise = p.amount_paise
+    args = dict(payout_id=p.id, amount=paise, name=k.legal_name, email=(__import__("app.v2common", fromlist=["x"]).real_email(u.email) or None) if u else None, bank=json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None,
                 vpa=C.decrypt(k.vpa_enc) if k.vpa_enc else None, creator_id=p.creator_id)
     # Claimed and committed before the call: a second click, or the other provider, finds it "processing". One payout, one provider.
     db.merge(PayoutTransfer(payout_id=p.id, provider=b.provider, ref=None, status="processing", error="", settled_at=None, sent_by=a.handle, at=M.now_ms())); p.status = "processing"

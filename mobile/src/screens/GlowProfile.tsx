@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 // Glow gaps batch 2 (tab vibeloop7; server backend/app/glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and
 // hidden numbers. Each reads its own switch with === true.
 import { t as $t } from '../lib/config';
@@ -11,7 +12,7 @@ import { useSwitch } from '../lib/config';
 import { useSocial } from '../store/useSocial';
 import { Mo } from '../lib/motionKit';
 
-const Off = () => <Card><Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text></Card>;
+const Off = () => <OffNote text={$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")} />;
 type Tile = { id: string; text?: string; kind?: string; scheduled?: boolean; pinned?: boolean; audience?: string };
 
 function Grid({ items }: { items: Tile[] }) {
@@ -31,7 +32,7 @@ export function ProfilePreview() {
   useEffect(() => { if (!on) return; setItems(null); setErr(null); call<any>('GET', as === 'grid' ? '/me/grid-preview' : '/me/preview').then(r => setItems(r.items ?? r.posts ?? [])).catch(e => setErr(e?.message ?? 'Error')); }, [as, on]);
   return <Screen><Header title={$t("app.screens.GlowProfile.preview_title", "Preview my profile")} sub={$t("app.screens.GlowProfile.preview_sub", "See what others see, and how your grid will look")} />
     {!on ? <Off /> : <>
-      <View style={{ flexDirection: 'row', marginBottom: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: S.md }}>
         <Chip label={$t("app.screens.GlowProfile.as_others", "As others see it")} active={as === 'stranger'} onPress={() => setAs('stranger')} />
         <Chip label={$t("app.screens.GlowProfile.my_grid", "My grid with scheduled")} active={as === 'grid'} onPress={() => setAs('grid')} />
       </View>
@@ -60,7 +61,7 @@ export function ProfileOptions() {
     {!layoutOn && !metricsOn ? <Off /> : null}
     {layoutOn ? <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{$t("app.screens.GlowProfile.layout", "Layout")}</Text>
-      <View style={{ flexDirection: 'row', marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: S.sm }}>
         <Chip label={$t("app.screens.GlowProfile.layout_grid", "Grid")} active={layout === 'grid'} onPress={() => pick('grid')} />
         <Chip label={$t("app.screens.GlowProfile.layout_list", "List")} active={layout === 'list'} onPress={() => pick('list')} />
         <Chip label={$t("app.screens.GlowProfile.layout_featured", "Pinned first")} active={layout === 'featured'} onPress={() => pick('featured')} />

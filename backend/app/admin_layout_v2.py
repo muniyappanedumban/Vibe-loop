@@ -6,3 +6,7 @@ from .feature_registry import META
 
 BASE["features"].setdefault("adminLayoutV2", False)
 META["adminLayoutV2"] = ("core", "vibeloop6", "normal", [])
+
+# Owner decision 34 (12 Dec): the 20 numbered sidebar sections (admin/src/adminSections.ts). OFF by default; layout only.
+BASE["features"]["adminNav20"] = True   # owner approved the numbered sidebar on 12 Dec (redesign preview, decision 1); an admin can still switch it off
+META["adminNav20"] = ("core", "vibeloop5", "normal", [])

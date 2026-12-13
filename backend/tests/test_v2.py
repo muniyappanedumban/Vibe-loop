@@ -74,7 +74,10 @@ def test_handle_rules(client, riya):
     client.put("/admin/kv/reserved/@Brand.X", headers=login(client, "admin@vibeloop.app"), json={"on": True})
     assert reg("brand.x") == 409
     r = client.post("/me/handle", headers=riya, json={"handle": "@riya.new"}); assert r.status_code == 200 and r.json()["handle"] == "@riya.new"
+    adm = login(client, "admin@vibeloop.app"); from app.cache import cache
+    from tests.test_trust_safety import cfg; cfg(client, adm, {"limits": {"handleChangeCooldownDays": 30}}); cache.clear()      # the wait is an admin setting; 0 (any time) by default since 12 Dec
     r = client.post("/me/handle", headers=riya, json={"handle": "riya.newer"}); assert r.status_code == 429 and "again on" in r.json()["detail"]
+    cfg(client, adm, {"limits": {"handleChangeCooldownDays": 0}}); cache.clear()
     assert reg("riya.makes") == 409  # old handle reserved 30 days
     assert client.get("/users/lookup?handle=riya.new", headers=riya).json()["id"] == "usr_riya"
 
@@ -133,12 +136,12 @@ def test_request_gate_and_nobody(client, riya):
     c = client.post("/conv", headers=riya, json={"members": ["u5"]}).json()
     assert not c["request"] and c["awaitingAccept"]
     assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "hi Rohan"}).status_code == 200
-    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 409
+    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 200   # owner 13 Dec: no limit by default
     u5 = u(client, "u5")
     theirs = next(x for x in client.get("/conv", headers=u5).json() if x["id"] == c["id"])
-    assert theirs["request"] and client.post(f"/conv/{c['id']}/messages", headers=u5, json={"text": "yo"}).status_code == 409
-    client.patch(f"/conv/{c['id']}", headers=u5, json={"accept": True})
-    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 200
+    assert theirs["request"] and client.post(f"/conv/{c['id']}/messages", headers=u5, json={"text": "yo"}).status_code == 200   # a reply accepts
+    theirs = next(x for x in client.get("/conv", headers=u5).json() if x["id"] == c["id"])
+    assert not theirs["request"]
     assert client.post("/conv", headers=riya, json={"members": ["u5"]}).json()["id"] == c["id"]  # reuse
     client.patch("/me/profile", headers=u(client, "u2"), json={"who_can_message": "nobody"})
     assert client.post("/conv", headers=riya, json={"members": ["u2"]}).status_code == 403

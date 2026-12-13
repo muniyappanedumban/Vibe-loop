@@ -16,7 +16,7 @@ const KIND: Record<string, string> = { play_store: 'Google Play', app_store: 'Ap
 const when = (t?: number) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const blank = (): App => ({ name: '', tagline: '', iconUrl: '', enabled: false, order: 10, android: { url: '', enabled: true }, ios: { url: '', enabled: true }, web: { url: '', enabled: false }, where: { scope: 'global', states: [], cities: [] } });
 
-const img = (u?: string) => (u ? (u.startsWith('/media/') ? API_URL + u : u) : '');
+const img = (u?: string) => (u ? (u.startsWith('/media/') ? API_URL + u : /^https:\/\//.test(u) ? u : '') : '');   // CodeQL xss-through-dom: only our /media/ or https
 function LogoField({ label, value, onChange }: { label: string; value?: string; onChange: (u: string) => void }) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const pick = async (f?: File | null) => { if (!f) return; setBusy(true); setErr(null);

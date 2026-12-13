@@ -62,7 +62,7 @@ def client():
     from app.ratelimit import limiter
     from app.cache import cache
     _join_background_scans()
-    _reset_db(); limiter.reset(); cache.clear()
+    _reset_db(); limiter.reset(); cache.clear(); __import__("app.feed_scale", fromlist=["x"]).reset_publish_throttle()
     from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
 

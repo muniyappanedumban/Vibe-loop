@@ -138,8 +138,6 @@ export function JoinClips({ navigation }: any) {
         </Card> : null}
         {waits && jobId ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title="Check again" onPress={() => follow(jobId)} /><Btn small kind="ghost" title="Start over" onPress={() => { setJobId(null); setWaits(''); setPhase('pick'); }} /></View></> : null}
         <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || saving || clips.length < 2} onPress={join} />
-        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.JoinClips.up_to_10_clips_and_3_minutes_in_total_cl", "Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.")}</Text>
-        <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || clips.length < 2} onPress={join} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.JoinClips.up_to_10_clips_and_3_minutes", "Up to 10 clips and 3 minutes in total. Clips are fitted into the frame; clips without sound get silence.")}</Text>
       </>}
     </Screen>{toast}</View>

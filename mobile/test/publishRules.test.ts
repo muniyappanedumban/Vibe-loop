@@ -28,3 +28,10 @@ test('the publish rules switch exists, is OFF by default, and the composer check
   assert.match(st, /useSwitch\('publishRules'\)/);
   assert.match(st, /publishProblem\(/);
 });
+
+test('a Flick takes one video and no photos (same rule as the server)', () => {
+  assert.equal(publishProblem('flick', { photos: 0, videos: 1 }), null);
+  assert.match(publishProblem('flick', { photos: 1, videos: 0 }) ?? '', /one video and no photos/);
+  assert.match(publishProblem('flick', { photos: 1, videos: 1 }) ?? '', /one video and no photos/);
+  assert.match(publishProblem('flick', { photos: 0, videos: 2 }) ?? '', /one video and no photos/);
+});

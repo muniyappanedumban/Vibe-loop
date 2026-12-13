@@ -109,6 +109,31 @@ def post_setting(pid: str, b: AllowIn, u: M.User = Depends(current_user), db: Se
     audit(db, u.handle, "post.duet_setting", f"{pid} {b.allow}"); db.commit()
     return {"postId": pid, "allowDuets": b.allow}
 
+@router.put("/posts/{pid}/embed-settings")
+def embed_setting(pid: str, b: AllowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """L1468 (11 Dec): per Drop, may other websites show it (the public embed, features["publicSite.embed"])? Default: allowed."""
+    from .public_discover import EMBED_OFF
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
+    r = db.get(M.KV, (EMBED_OFF, p.id))
+    if b.allow and r: db.delete(r)
+    elif not b.allow and not r:
+        from .kvutil import kv_put
+        kv_put(db, EMBED_OFF, p.id, {"at": M.now_ms()})
+    audit(db, u.handle, "post.embed_setting", f"{p.id} {b.allow}"); db.commit()
+    return {"postId": p.id, "allowEmbed": b.allow}
+
+
+@router.get("/posts/{pid}/share-settings")
+def share_settings(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """L1468: the author's per-Drop choices in one place: remix (duets/stitch), embed and downloads."""
+    from .public_discover import EMBED_OFF
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
+    return {"postId": p.id, "allowDuets": db.get(M.KV, (OFF, p.id)) is None, "allowEmbed": db.get(M.KV, (EMBED_OFF, p.id)) is None,
+            "allowDownloads": bool((db.get(M.KV, ("mediadl", p.id)) or M.KV(value={})).value.get("downloads"))}
+
+
 @router.put("/me/duet-settings")
 def account_setting(b: AllowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_trust import is_teen

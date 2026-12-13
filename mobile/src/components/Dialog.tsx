@@ -24,7 +24,7 @@ export function DialogHost({ hush }: { hush: boolean }) {
         <Fx on={mo} kind="pop" trigger={top} style={{ width: 360, maxWidth: '100%' }}>
           <Pressable {...HOLDS} onPress={() => {}} style={{ backgroundColor: P.bg, borderRadius: 24, padding: 22, borderWidth: 1, borderColor: P.line }}>
             <Text accessibilityRole="header" accessibilityLiveRegion="assertive" style={{ fontSize: 19, fontWeight: '800', color: P.ink }}><Lx s={top.title} /></Text>
-            {top.message ? <ScrollView style={{ maxHeight: 300, marginTop: 8 }}><Text style={{ fontSize: 15, lineHeight: 21, color: P.soft }}><Lx s={top.message} /></Text></ScrollView> : null}
+            {top.message ? <ScrollView style={{ maxHeight: 300, marginTop: 8 }}><Text style={{ fontSize: 15, lineHeight: 22, color: P.soft }}><Lx s={top.message} /></Text></ScrollView> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
               {top.buttons.map(b => {
                 const bg = b.kind === 'secondary' ? P.bg : b.kind === 'destructive' ? C.danger : P.primary;

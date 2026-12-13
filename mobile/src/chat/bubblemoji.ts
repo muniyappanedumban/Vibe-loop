@@ -29,6 +29,11 @@ const MOUTHS = [
   `<path d="M20 26.5c2.5 2.5 5.5 2.5 8 0" stroke="${W}" stroke-width="2.8" stroke-linecap="round" fill="none"/><path d="M25.5 28.5c0 2.6 2.6 2.6 2.6 0" fill="#FF6B9A"/>`,
   `<circle cx="24" cy="27.5" r="2" fill="${W}"/>`,
 ];
+// Owner "no green anywhere" under Skyline (vl9 device check 13 Dec): the tick and the green palettes take the module's blue then.
+let sky: { solid: string; soft: string } | null = null;      // set by theme/skylineTheme while Skyline is on (no import here: tests run without React Native)
+export const setMojiSky = (x: { solid: string; soft: string } | null) => { sky = x; };
+const TICK = () => sky?.solid ?? '#00B39B';
+const GREEN_PALS = new Set([0, 4]);      // mint and lime bodies; the others are blue, warm or violet
 const ACCS = [
   '', `<circle cx="38" cy="8" r="1.8" fill="${K}"/><circle cx="42" cy="8" r="1.8" fill="${K}"/><circle cx="46" cy="8" r="1.8" fill="${K}"/>`,
   `<path d="M42 2v7M42 12v.5" stroke="#FF5A5A" stroke-width="3" stroke-linecap="round"/>`,
@@ -36,7 +41,7 @@ const ACCS = [
   `<path d="M38 3h5l-5 5h5M43 9h3l-3 3h3" stroke="${K}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
   `<path d="M42 3l1.3 3 3.2.7-3.2.8L42 11l-1.3-3.5-3.2-.8 3.2-.7z" fill="#FFC93C"/>`,
   `<path d="M42 7.5c-1.2-1.6-3.6-.8-3.6 1.1 0 1.8 3.6 4 3.6 4s3.6-2.2 3.6-4c0-1.9-2.4-2.7-3.6-1.1z" fill="#FF5A8A"/>`,
-  `<path d="m38 7 3 3 6-6" stroke="#00B39B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  `<path d="m38 7 3 3 6-6" stroke="${TICK()}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
 ];
 const CATS = ['Chatty', 'Cheer', 'Calm', 'Curious', 'Cozy', 'Cheeky'];
 const A = ['Tidal', 'Pebbleo', 'Lagoon', 'Mango', 'Coral', 'Airy', 'Hushy', 'Zippy', 'Comfy', 'Sunlit', 'Foggy', 'Snappy', 'Lofi', 'Beamy', 'Fluffy', 'Spearmint', 'Dozy', 'Perky', 'Wavy', 'Chirpy', 'Toasty', 'Swirly', 'Snoozy', 'Peppy', 'Silky'];
@@ -53,7 +58,7 @@ export const BUBBLEMOJI: BubbleDef[] = (() => {
 })();
 export const BUBBLE_CATEGORIES = CATS;
 export function bubbleSvg(id: number, uid = ''): string {
-  const d = BUBBLEMOJI[(id - 1 + BUBBLEMOJI.length) % BUBBLEMOJI.length]; const g = `bm${id}${uid}`; const [a, b] = PALS[d.pal];
+  const d = BUBBLEMOJI[(id - 1 + BUBBLEMOJI.length) % BUBBLEMOJI.length]; const g = `bm${id}${uid}`; const [a, b] = GREEN_PALS.has(d.pal) && sky ? [sky.soft, sky.solid] : PALS[d.pal];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="${BODIES[d.body]}" fill="url(#${g})"/><path d="${BODIES[d.body]}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/><ellipse cx="17" cy="11" rx="8" ry="3.6" fill="#fff" opacity=".24"/>${EYES[d.eyes]}${MOUTHS[d.mouth]}${ACCS[d.acc]}</svg>`;
 }
 /** Chat quick-reaction row (Emoji Pop / Emoji Burst). */

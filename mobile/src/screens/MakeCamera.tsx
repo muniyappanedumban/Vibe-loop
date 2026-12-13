@@ -3,6 +3,7 @@
    limits.shortVideoMaxSec). What you take goes back to Make (route param `captured`), into the same media tray as the Gallery.
    The looks carousel is tab vibeloop5's ONE filter catalog (features.filterCatalog): drawn live with LensOverlay, the pick goes back as `lens`.
    Reduce Motion: no animation here. Needs a development build (expo-camera). */
+import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -72,7 +73,7 @@ export function MakeCamera({ navigation }: any) {
     {/* what the crop keeps: shaded bars outside the chosen shape */}
     <View pointerEvents="none" style={[bar, { left: 0, right: 0, top: 0, height: g.y }]} /><View pointerEvents="none" style={[bar, { left: 0, right: 0, top: g.y + g.h, bottom: 0 }]} />
     <View pointerEvents="none" style={[bar, { left: 0, top: g.y, width: g.x, height: g.h }]} /><View pointerEvents="none" style={[bar, { right: 0, top: g.y, width: g.x, height: g.h }]} />
-    <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
       <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.close", "Close camera")} hitSlop={10}><Icon name="close" size={26} color="#fff" /></Pressable>
       <View style={{ flex: 1 }} />
       <Pressable onPress={() => setFlash(f => (f === 'off' ? 'on' : 'off'))} accessibilityRole="switch" accessibilityState={{ checked: flash === 'on' }} accessibilityLabel={$t("app.screens.MakeCamera.flash", "Flash")} hitSlop={10}><Icon name="bolt" size={24} color={flash === 'on' ? '#FFD54A' : '#fff'} /></Pressable>
@@ -83,16 +84,16 @@ export function MakeCamera({ navigation }: any) {
       <Pressable onPress={() => setFacing(f => (f === 'back' ? 'front' : 'back'))} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.flip", "Switch camera")} hitSlop={10}><Icon name="redo" size={24} color="#fff" /></Pressable>
     </View>
     {count ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 96, fontWeight: '900' }}>{count}</Text></View> : null}
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: 12 }}>
-      {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>{err}</Text> : null}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 12 }}>{$t("app.screens.MakeCamera.guide", "Guide")}</Text>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
-      {mode === 'video' ? <View style={{ flexDirection: 'row', gap: 8 }}>{VIDEO_SECS.filter(s => s <= max || s === VIDEO_SECS[0]).map(s => <Chip key={s} label={`${s}s`} active={secs === s} onPress={() => setSecs(s)} />)}</View> : null}
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: S.md }}>
+      {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: S.sm, paddingVertical: S.xs, borderRadius: 8 }}>{err}</Text> : null}
+      <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 12 }}>{$t("app.screens.MakeCamera.guide", "Guide")}</Text>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
+      {mode === 'video' ? <View style={{ flexDirection: 'row', gap: S.sm }}>{VIDEO_SECS.filter(s => s <= max || s === VIDEO_SECS[0]).map(s => <Chip key={s} label={`${s}s`} active={secs === s} onPress={() => setSecs(s)} />)}</View> : null}
       {!recording ? <LooksCarousel kind={mode} value={look} onPick={setLook} /> : null}
       <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={recording ? $t("app.screens.MakeCamera.stop", "Stop recording") : mode === 'photo' ? $t("app.screens.MakeCamera.take", "Take photo") : $t("app.screens.MakeCamera.record", "Record video")}
         style={{ width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: recording ? 28 : 60, height: recording ? 28 : 60, borderRadius: recording ? 6 : 30, backgroundColor: mode === 'video' ? '#E5484D' : '#fff' }} />
+        <Ev motionKey="glow.camera_shutter" kind="pop" trigger={recording}><View style={{ width: recording ? 28 : 60, height: recording ? 28 : 60, borderRadius: recording ? 6 : 30, backgroundColor: mode === 'video' ? '#E5484D' : '#fff' }} /></Ev>
       </Pressable>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: S.sm }}>
         <Chip label={$t("app.screens.MakeCamera.photo", "Photo")} active={mode === 'photo'} onPress={() => !recording && setMode('photo')} />
         <Chip label={$t("app.screens.MakeCamera.video", "Video")} active={mode === 'video'} onPress={() => !recording && setMode('video')} />
       </View>

@@ -4,6 +4,8 @@ import { Icon } from './Icon';
 import type { Feature, Visual as VisualT } from '../content/features';
 import { track } from '../lib/analytics';
 import routesMeta from '../content/routes.json';
+import { useSiteLook } from '../lib/siteLook';
+import { skyShot } from '../lib/skyShots';
 
 /** Sets title / description / robots on client-side navigation. The prerender step writes the same tags into static HTML. */
 export function useSeo(path?: string) {
@@ -29,11 +31,12 @@ export function ArrowLink({ to, children }: { to: string; children: ReactNode })
 }
 
 export function Phone({ shot, eager, className = '' }: { shot: { src: string; alt: string }; eager?: boolean; className?: string }) {
+  const src = skyShot(shot.src, useSiteLook()?.skyline === true);   // R190: the Skyline picture while the website's Skyline is on
   return (
     <div className={`phone ${className}`}>
       <picture>
-        {shot.src.endsWith('.jpg') && <source type="image/webp" srcSet={shot.src.replace(/\.jpg$/, '.webp')} />}
-        <img src={shot.src} alt={shot.alt} width={390} height={844} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} />
+        {src.endsWith('.jpg') && <source type="image/webp" srcSet={src.replace(/\.jpg$/, '.webp')} />}
+        <img src={src} alt={shot.alt} width={390} height={844} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} />
       </picture>
     </div>
   );

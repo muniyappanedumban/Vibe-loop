@@ -1,0 +1,53 @@
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { skyName, SKY_NAMES, LEXICON, TERMS } from '../src/lib/lexicon';
+// R190 names (owner 12 Dec): plain English while Skyline is ON; display only.
+test('whole labels map to plain English', () => {
+  assert.equal(skyName('Hub'), 'Home'); assert.equal(skyName('Drift'), 'Find'); assert.equal(skyName('You'), 'Me');
+  assert.equal(skyName('Flicks'), 'Clips'); assert.equal(skyName('Adforge'), 'Ads Manager'); assert.equal(skyName('My Stash'), 'My Shop');
+});
+test('inside copy only coined words change; everyday words stay', () => {
+  assert.equal(skyName('Share to Flicks'), 'Share to Clips');
+  assert.equal(skyName('You have 3 Updates'), 'You have 3 Updates');
+  assert.equal(skyName('Glow'), 'Glow');   // the app's name is not touched
+});
+test('no other platform section names among the new names', () => {
+  const banned = /^(Reels?|Stories|Story|Explore|Shorts|Snaps?|Feed|For You|Spaces|Duets?|Streaks?|Highlights|Discover|Status|Communities|Threads)$/;
+  for (const v of Object.values(SKY_NAMES)) assert.doesNotMatch(v, banned, v);
+  void LEXICON; void TERMS;
+});
+test('owner 12 Dec: the last coined labels are plain too; Drop stays', () => {
+  assert.equal(skyName('Pings'), 'Notifications'); assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Kickoff'), 'New campaign');
+  assert.equal(skyName('Seek people, Drops, #tags, Hoods…'), 'Search people, Drops, #tags, Hoods…');
+  assert.equal(skyName('Your Blink'), 'Your Today'); assert.equal(skyName('Glowplus'), 'More in Glow'); assert.equal(skyName('New Drop'), 'New Drop');
+});
+test('owner 13 Dec: the creator area reads in plain words, as a tile label and inside a sentence', () => {
+  assert.equal(skyName('Makerspace'), 'Creator Studio'); assert.equal(skyName('Bag Check'), 'Earnings'); assert.equal(skyName('Flop Files'), 'Lessons');
+  assert.equal(skyName('Brain Map'), 'What Works'); assert.equal(skyName('Cashout'), 'Withdraw'); assert.equal(skyName('New Loop'), 'New Post');
+  assert.equal(skyName('Open Cashout to withdraw'), 'Open Withdraw to withdraw'); assert.equal(skyName('Loop'), 'Post');
+});
+
+test('the Make area reads in plain words', async () => {
+  const { skyName } = await import('../src/lib/lexicon.ts');
+  assert.equal(skyName('Vibeworks'), 'Create'); assert.equal(skyName('Memeforge'), 'Meme Maker'); assert.equal(skyName('Kiosk item'), 'Shop item');
+  assert.equal(skyName('Soundlab'), 'Sounds'); assert.equal(skyName('Cutroom · several clips'), 'Video Editor · several clips');
+});
+
+test('the account area reads in plain words', async () => {
+  const { skyName } = await import('../src/lib/lexicon.ts');
+  assert.equal(skyName('Footprint'), 'Account Activity'); assert.equal(skyName('Knocks'), 'Follow Requests'); assert.equal(skyName('Guardrail'), 'Security');
+  assert.equal(skyName('Lingo'), 'Language & Region'); assert.equal(skyName('Speak Up'), 'Report');
+});
+
+test('no coined Lexicon name is left under Skyline: unlisted ones fall back to the plain title they replaced', async () => {
+  const { LEXICON, SKY_NAMES, skyName, skyTitle } = await import('../src/lib/lexicon.ts');
+  for (const [plain, coined] of Object.entries(LEXICON)) { if (plain === coined) continue; const shown = skyTitle(coined, plain); assert.ok(shown === SKY_NAMES[coined] || shown in LEXICON, `${coined} -> ${shown}`); }
+  assert.equal(skyName('Hideaway'), 'Hidden Vault'); assert.equal(skyName('Billbook'), 'Billing & invoices'); assert.equal(skyName('Helpdesk'), 'Help & Support');
+  assert.equal(skyName('Send a Nudge now'), 'Send a Nudge now');   // inside a sentence: as written
+});
+
+test('notes under titles: the Lexicon words go back to plain ones', async () => {
+  const { skyName, lexText } = await import('../src/lib/lexicon.ts');
+  assert.equal(skyName(lexText('2 Followers · Explore more')), '2 Followers · Find more');
+  assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /skyWords\(skyText\(/);
+});

@@ -1,3 +1,4 @@
+import { noGreen, skyHero } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { useSectionOn } from '../lib/useSection';
 import React, { useState } from 'react';
@@ -67,13 +68,13 @@ export function Memory({ navigation }: any) {
   const [txt, setTxt] = useState('');
   const { toast, show } = useToast();
   const scored = st.loops.map(l => ({ l, sc: loopScore(l) })).filter(x => x.sc !== null);
-  const topics = topicsOf(st.loops); const colors = [C.violet, '#14B88D', C.pink, C.tangerine, '#6B6785'];
+  const topics = topicsOf(st.loops); const colors = [C.violet, noGreen('#14B88D'), C.pink, C.tangerine, C.inkSoft];
   const nodes = [{ x: 150, y: 110, r: 34, label: 'You', c: C.ink }, ...topics.map((t, i) => ({ ...t, c: colors[i] }))];
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Library.brain_map", "Brain Map")} sub={$t("app.screens.Library.what_works_uniquely_for_you", "What works — uniquely for you")} />
-        {topics.length ? <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
+        {topics.length ? <LinearGradient colors={skyHero(['#22389F', '#0E1838'])} style={{ borderRadius: 28, padding: 8 }}>
           <Mo motionKey="glow.r72_loops_lifereel_memory_nodes_connect"><Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
             {nodes.map(n => (<React.Fragment key={n.label}>
@@ -105,7 +106,7 @@ export function Memory({ navigation }: any) {
                 <Text style={[T.body, { lineHeight: 20 }]}>{i.text}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
                   <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Library.source", "Source:")} {i.source}</Text>
-                  {i.corrected ? <Tag label={$t("app.screens.Library.corrected_by_you", "CORRECTED BY YOU")} color="#0D795C" bg={C.mintSoft} /> : null}
+                  {i.corrected ? <Tag label={$t("app.screens.Library.corrected_by_you", "CORRECTED BY YOU")} color={noGreen('#0D795C')} bg={C.mintSoft} /> : null}
                   <Pressable accessibilityRole="button" onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Library.edit", "Edit")}</Text></Pressable>
                 </View>
               </>)}
@@ -117,7 +118,7 @@ export function Memory({ navigation }: any) {
             <Card key={l.id} style={{ marginBottom: 10 }}>
               <Text style={T.h3} numberOfLines={1}>{l.title}</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color="#0D795C" bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg="#FFEEDF" />
+                <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color={noGreen('#0D795C')} bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg="#FFEEDF" />
               </View>
             </Card>
           ))}

@@ -2,7 +2,9 @@
 // A plain index of real screens (no new settings are invented here); favourites live on this device only.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
+import { Icon } from '../components/Icon';
+import { useSkyline } from '../theme/skylineHooks';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, C } from '../theme/tokens';
 import { Card, Row, Field } from '../components/UI';
@@ -15,7 +17,7 @@ import { useSession } from '../lib/api';
 /** Other words people use for the same thing (English, plus common Hindi/Tamil terms in Latin letters). */
 const SYN: Record<string, string> = {
   account: 'security safety login sign in passcode', privacy: 'data gdpr dpdp erase remove', notif: 'notification bell ringtone silence dnd',
-  money: 'money earnings income withdraw paisa', region: 'bhasha mozhi country', trust: 'safety harassment', well: 'break rest digital wellbeing',
+  money: 'money earnings income withdraw paisa', region: 'bhasha mozhi state rajya', trust: 'safety harassment', well: 'break rest digital wellbeing',
   hnotif: 'notification preview silence dnd', hchats: 'fade vanish font', hsec: 'security password passcode', hprivacy: 'privacy seen blue ticks typing', hcalls: 'call video voice',
 };
 
@@ -27,7 +29,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'creation', t: 'VibeFlow', d: 'AI caps, render quality, language', route: 'Settings', params: { section: 'creation' }, words: 'creation costs' },
   { id: 'money', t: 'VibeCreator', d: 'Payout minimum, currency', route: 'Settings', params: { section: 'monetisation' }, words: 'monetisation money earn payout bank' },
   { id: 'audit', t: 'VibeVault', d: 'Everything you did on this device', route: 'Settings', params: { section: 'audit' }, words: 'audit trail' },
-  { id: 'region', t: 'Region & Lingo', d: 'App language, country, zone', route: 'LanguageRegion', words: 'hindi tamil telugu language' },
+  { id: 'region', t: 'Region & Lingo', d: 'App language and state', route: 'LanguageRegion', words: 'hindi tamil telugu language' },
   { id: 'trust', t: 'Privacy & Safety', d: 'Private account, block, restrict, Comment Guard', route: 'Trust', words: 'block restrict comments' },
   { id: 'travel', t: 'Places and travel', d: 'Place details, street view, 360°', route: 'TravelSettings', words: 'travel places map trip 360 street' },
   { id: 'datause', t: 'What uses your data', d: 'Optional features, device vs server', route: 'DataUse', words: 'data map privacy features' },
@@ -48,6 +50,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'seccenter', t: 'Security centre', d: 'Security check-up and alerts', route: 'SecurityCenter', words: 'hacked safe checkup' },
   { id: 'twofactor', t: 'Two-step sign-in', d: 'A code as well as your password', route: 'TwoFactor', words: '2fa otp authenticator two factor' },
   { id: 'devices', t: 'Devices', d: 'Where you are signed in; sign out a device', route: 'Devices', words: 'sessions logout phone' },
+  { id: 'handoff', t: 'Send to my devices', d: 'Text or a file between your phone, iPhone and computer', route: 'SendToDevices', words: 'transfer mac windows laptop computer iphone android copy paste send file' },
   { id: 'activity', t: 'Account activity', d: 'Sign-ins and changes to your account', route: 'AccountActivity', words: 'login history' },
   { id: 'delete', t: 'Delete account', d: 'Close your account for good', route: 'DeleteAccount', words: 'remove close deactivate' },
   { id: 'mydata', t: 'My data', d: 'Download a copy of your data', route: 'MyData', words: 'export download copy' },
@@ -85,11 +88,12 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
     return () => { live = false; }; }, [KEY, RECENT]);
   const toggle = (id: string) => { const next = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id].slice(-8); setFavs(next); AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {}); };
   const open = (e: Entry) => { const next = [e.id, ...recent.filter(x => x !== e.id)].slice(0, 10); setRecent(next); AsyncStorage.setItem(RECENT, JSON.stringify(next)).catch(() => {}); openEntry(e, navigation, useSectionsOpen.getState().reveal, tabAlias); };
+  const sky = useSkyline('glow');   // R190: the favourite mark is an icon, not a text star
   const hits = useMemo(() => search(INDEX, q, { side, features, sections, favs, recent }), [q, side, features, sections, favs, recent]);
   if (!searchShown(features, mine)) return null;
   const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features, sections }).some(h => h.e.id === e.id));
   const row = (e: Entry, other = false) => <Row key={e.id} icon="spark" title={e.t} sub={other ? `${e.side === 'hush' ? 'Hush' : 'Glow'} · ${e.d}` : e.d} onPress={() => open(e)}
-    right={<Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
+    right={sky ? <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color={favs.includes(e.id) ? sky.c.accent : sky.c.inkSoft} /></Pressable> : <Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (
     <View style={{ marginBottom: 12 }}>
       <Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} />

@@ -71,7 +71,7 @@ def send(oid: str, b: EnquiryIn, req: Request, u: M.User = Depends(current_user)
 def _view(db: Session, v: dict) -> dict:
     s = db.get(M.User, v["from"])
     sender = {"handle": s.handle if s else None, "name": s.name if s else None}
-    if v.get("shareContact") and s: sender["email"] = s.email
+    if v.get("shareContact") and s: sender["email"] = __import__("app.v2common", fromlist=["x"]).real_email(s.email) or None
     return {**{k: v[k] for k in ("id", "subject", "message", "topic", "status", "at", "updatedAt")}, "from": sender}
 
 

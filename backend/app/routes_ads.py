@@ -22,7 +22,7 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "settings", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
+def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
          u: M.User = Depends(current_user), db: Session = Depends(get_db), x_app_version: str = Header(default="")):
     db.info["app_version"] = x_app_version[:20] or None   # R114 port: app-version targeting (ad_targeting)
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask: they never get one (new builds ask hush_inbox)
@@ -49,7 +49,7 @@ def slot(place: Literal["feed", "explore", "settings", "flicks", "blinks", "chat
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712
     if not ads: return {"ad": None, "slab": slab}
-    a = random.choice(ads); a.impressions += 1; db.commit()
+    a = random.choice(ads); __import__("app.house_ads", fromlist=["count"]).count(a.id)   # scale: counted off the row, flushed by house_ads.flush_loop
     return {"ad": {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "label": "Sponsored"},
             "slab": slab, "frequency": rule.get("frequency", 8)}
 
@@ -58,7 +58,7 @@ class AdIn(BaseModel):
     cta: str = Field(default="Learn more", min_length=1, max_length=30); url: str = Field(pattern=r"^https://[^\s]{3,290}$"); sponsor: str = Field(min_length=1, max_length=80)
     places: list[Literal["feed", "explore", "settings"]] = Field(default_factory=lambda: ["feed"]); active: bool = True
 def ad_json(a: M.Ad) -> dict:
-    return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions,
+    return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions + __import__("app.house_ads", fromlist=["pending"]).pending(a.id),
             "advertiserType": "house"}   # R26: admin house ads
 
 @router.get("/admin/ads")

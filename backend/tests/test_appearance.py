@@ -4,11 +4,13 @@ from tests.test_v4 import upload, PNG
 
 def test_defaults_and_admin_layer(client, admin):
     a = client.get("/app-config").json()["appearance"]
-    # ON as in the released app: schedule mode, Black, separate looks, chat wallpapers, keyboard look (test_released_defaults.py)
-    assert a["split"] and a["amoled"]["enabled"] and a["wallpapers"]["enabled"] and a["keyboard"]["enabled"] and "schedule" in a["modes"]["chat"]
+    # ON as in the released app: Black, separate looks, chat wallpapers, keyboard look (test_released_defaults.py).
+    # Owner order 11 Dec (repeated 12 Dec): light, dark and glass only by default, light for both; system / schedule are the admin's to add.
+    assert a["split"] and a["amoled"]["enabled"] and a["wallpapers"]["enabled"] and a["keyboard"]["enabled"]
+    assert a["modes"] == {"social": ["light", "dark", "glass"], "chat": ["light", "dark", "glass"]} and a["defaults"] == {"social": "light", "chat": "light"}
     assert client.put("/admin/config/base", headers=admin, json={"appearance": {"modes": {"social": ["light", "dark", "system", "schedule"], "chat": ["light", "dark", "system", "schedule"]}, "amoled": {"enabled": True}, "split": True}}).status_code == 200
     a = client.get("/app-config").json()["appearance"]
-    assert a["split"] and a["defaults"] == {"social": "light", "chat": "system"} and set(a["modes"]["chat"]) == {"light", "dark", "system", "schedule"} and a["amoled"]["enabled"] and a["schedule"] == {"from": "19:00", "to": "07:00"}
+    assert a["split"] and a["defaults"] == {"social": "light", "chat": "light"} and set(a["modes"]["chat"]) == {"light", "dark", "system", "schedule"} and a["amoled"]["enabled"] and a["schedule"] == {"from": "19:00", "to": "07:00"}
     bad = [{"appearance": {"modes": {"chat": ["sepia"]}}}, {"appearance": {"defaults": {"chat": "dark"}, "modes": {"chat": ["light"]}}},
            {"appearance": {"wallpapers": {"presets": [{"id": "x1", "name": "X", "kind": "gradient", "colors": ["#fff"]}]}}},
            {"appearance": {"wallpapers": {"presets": [{"id": "f1", "name": "F", "kind": "filter", "image": "/media/abcd1234.jpg", "tint": "#000000", "tintOpacity": 2}]}}},

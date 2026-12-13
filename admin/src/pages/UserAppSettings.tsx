@@ -40,6 +40,9 @@ const HUSH_RELATED = ['moodMedia', 'chatMedia', 'readReceipts', 'typing', 'voice
 const GLOW_RELATED = ['lenses', 'storyViewers', 'followRequests', 'liveCamera', 'polls', 'live'];
 const MOD_LABEL = { glow: 'Glow', hush: 'Hush', global: 'Global' } as const;
 
+/** Help text without the build-ticket prefix ("R164: ", "vlq #378: "), so staff read a plain sentence. */
+export const plainHelp = (h: string) => { const t = h.replace(/^\s*(vlq\s*#\d+|[RL]\d+|#\d+)\s*[:.]\s*/i, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+
 function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draft: J; upd: (f: (d: J) => void) => void; disabled: boolean }) {
   const { Toggle, Pill } = KIT;
   const v = getP(eff, s.path); const set = getP(draft, s.path) !== undefined; const err = set ? checkValue(s, getP(draft, s.path)) : null;
@@ -54,10 +57,10 @@ function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draf
     <button type="button" className="linkbtn" disabled={disabled} onClick={() => put([...s.options!])}>all</button><button type="button" className="linkbtn" disabled={disabled} onClick={() => put([])}>none</button></div>;
   else input = <input aria-label={s.label} disabled={disabled} value={v ?? ''} maxLength={s.maxLen ?? 20} placeholder={s.type === 'version' ? '1.2.3' : ''} onChange={ev => put(ev.target.value)} />;
   return <div className="frow" data-setting={s.path}>
-    <div className="grow"><b>{s.label}</b> <code>{s.path}</code>{s.help && <small style={{ display: 'block' }}>{s.help}</small>}
+    <div className="grow"><b title={s.path}>{s.label}</b>{s.help && <small style={{ display: 'block' }}>{plainHelp(s.help)}</small>}
       {err && <small style={{ display: 'block', color: '#d33' }} role="alert">{err}</small>}</div>
-    {s.enforced ? <Pill tone="mint">server-enforced</Pill> : <Pill tone="gray">app default</Pill>}
-    {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
+    {s.enforced ? <Pill tone="mint">Checked by the server</Pill> : <Pill tone="gray">Starting value</Pill>}
+    {set ? <Pill tone="violet">Set here</Pill> : <Pill tone="gray">Default</Pill>}
     {set && <button className="iconbtn sm" aria-label={'Clear ' + s.path} onClick={() => upd(d => delP(d, s.path))}><Icon name="x" size={13} /></button>}
     {input}
   </div>;
@@ -87,7 +90,7 @@ export function UserAppSettingsPage() {
     const rows = ss.filter(s => (t ? true : s.module === mod) && (s.label + ' ' + s.path + ' ' + s.help).toLowerCase().includes(t));
     const related = mod === 'hush' ? HUSH_RELATED : mod === 'glow' ? GLOW_RELATED : [];
     return <>
-      <LayerBar e={e} note="Every user-facing default and limit for Glow, Hush and the whole app. “server-enforced” values are checked by the API; “app default” values are what the app starts new users with." />
+      <LayerBar e={e} note="Every user-facing default and limit for Glow, Hush and the whole app. “Checked by the server” values are enforced for everyone; “Starting value” is what a new person begins with and can change." />
       {errs.length > 0 && <div className="errbox" role="alert">{errs.length} value{errs.length > 1 ? 's' : ''} out of range — the server will reject this save: {errs.map(s => s.path).join(', ')}</div>}
       <Card title={t ? `Search · ${rows.length}` : `${MOD_LABEL[mod]} settings · ${rows.length}`} extra={<div className="row">
         <div className="tabs">{(['glow', 'hush', 'global'] as const).map(m => <button key={m} className={mod === m && !t ? 'on' : ''} onClick={() => { setMod(m); setQ(''); }}>{MOD_LABEL[m]}</button>)}</div>

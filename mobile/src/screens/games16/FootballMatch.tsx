@@ -1,3 +1,4 @@
+import { OffNote } from '../../components/OffNote';
 // R77 Football match: 5-a-side on a floodlit pitch drawn in code (react-native-svg). Steer with the stick; Pass and Shoot with the ball, Tackle and
 // Switch without it. Formation and plan can be changed at any time. Against the computer (always its best), two people on one phone (a half each),
 // or two phones. Rules: lib/games16/footballMatch. The moving players ARE the game, so they move with Reduce Motion too; the celebrations don't.
@@ -106,7 +107,7 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
   }, [on, playing, server]);
   const moGoal = useMotion('glow.game_football_goal'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
   const title = <Header title={$t("app.screens.games16.FootballMatch.title", "Football match")} />;
-  if (!on) return <Screen>{title}<Text style={T.small}>{$t("app.screens.games16.FootballMatch.off", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen>{title}<OffNote text={$t("app.screens.games16.FootballMatch.off", "This game is turned off by VibeLoop.")} /></Screen>;
   const notice = live.notice(other);
   if (notice) return <Screen>{title}<Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
   const friend = $t("app.screens.games16.FootballMatch.friend", "Friend"); const pair = matchId ? [myName, other] : s.mode === 'pass' ? [myName, friend] : [myName, $t("app.screens.games16.FootballMatch.computer", "Computer")]; const names = s.swapped ? [pair[1], pair[0]] : pair;

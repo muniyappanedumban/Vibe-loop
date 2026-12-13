@@ -1,3 +1,4 @@
+import { OffNote } from '../../components/OffNote';
 // R77 first playable: Chess, full rules (lib/games16/chess), pass-the-phone. Board and pieces are our own drawings (react-native-svg).
 // Tap a piece to see its moves, tap a square to move. Switch: chatGames AND game_chess (OFF).
 // R79: vs the computer = the server's chess_ai at the hardest level (no level picker); the server judges every move. Pass-the-phone stays.
@@ -74,7 +75,7 @@ export function GameChess({ route, navigation }: any = {}) {
   const white = !matchId || cpu?.players?.[0] === myId || cpu?.state?.colour?.[myId ?? ''] === 'w'; const vsCpu = !!cpu || !!matchId; const s: Chess = vsCpu ? fromServer(cpu?.state) : local; const setS = setLocal;
   const names = matchId ? (white ? [myName, other] : [other, myName]) : [myName, vsCpu ? $t("app.screens.games16.Chess.computer", "Computer") : 'Friend'];
   const moMove = useMotion('glow.game_chess_piece_move'); const moCapture = useMotion('glow.game_chess_capture'); const moCheck = useMotion('glow.game_chess_check'); const moMate = useMotion('glow.game_chess_mate'); const moCastle = useMotion('glow.game_chess_castle'); const moPromote = useMotion('glow.game_chess_promote');   // hooks before the early return
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><Text style={T.small}>{$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><OffNote text={$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
   if (matchId && !cpu) return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><Text style={T.small}>{msg ?? 'Loading…'}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Chess.try_again", "Try again")} onPress={loadMatch} /> : null}</Screen>;
   const st = status(s); const over = st === 'checkmate' || st === 'stalemate' || st === 'draw50' || (vsCpu && cpu?.status !== 'open');
   const hints = sel != null ? targets(s, sel) : [];

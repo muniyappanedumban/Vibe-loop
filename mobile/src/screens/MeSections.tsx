@@ -10,7 +10,7 @@ import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
-import { rowShown } from '../lib/meGate';
+import { rowShown, reachableRoutes } from '../lib/meGate';
 import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -38,8 +38,9 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'VibeMarket', label: 'VibeMarket', sub: 'Sessions, services and things people offer', icon: 'shop', needs: 'vibeMarket' },
     { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
     { route: 'CreatorHub', label: 'Creator Studio', sub: 'Looplab, Cutroom, Mindmap & more', icon: 'wand' },
+    { route: 'RjiAi', label: 'RJI AI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },   // R192: the hub had no way in (vibeloop9 device check, 13 Dec)
     { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
-  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
+  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }, { route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
   { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your Drops', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
     { route: 'FollowRequests', label: 'Follow Knocks', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },
@@ -59,8 +60,9 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
   { key: 'hush-moments', label: 'Zaps', icon: 'camera', module: 'chat', rows: [
-    { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }] },
+    { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }, { route: 'CreatorTeam', label: 'Creator team', icon: 'users', needs: 'creatorTeams' }, { route: 'ScriptTogether', label: 'Script Together', icon: 'text', needs: 'scriptTogether' }, { route: 'DropSeries', label: 'My series', icon: 'book', needs: 'dropSeries' }, { route: 'StickerStore', label: 'Sticker packs', icon: 'smile', needs: 'stickerStore' }] },
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
+    { route: 'RjiAi', label: 'RJI AI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
     { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' },
@@ -70,7 +72,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
 /** Sections for a module: admin config (menus.meSections) or the defaults; rows filtered by screen switches + features. */
 export function useMeSections(module: 'social' | 'chat', navigation: any): MeSectionDef[] {
   const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = useStrings();
-  let names: string[] = []; try { names = navigation.getParent?.()?.getState?.()?.routeNames ?? navigation.getState?.()?.routeNames ?? []; } catch {}
+  const names = reachableRoutes(navigation);
   const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))

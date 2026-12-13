@@ -21,7 +21,7 @@ export function Coupons() {
   const now = Date.now(); const state = (c: Coupon) => c.endedAt ? 'Ended' : now < c.startAt ? 'Not started' : now >= c.endAt ? 'Over' : c.max && c.paid + c.opened >= c.max ? 'Used up' : 'Live';
   return <>
     <Card title="New coupon code">
-      <p className="muted small">A code lowers the first period of a plan. Renewals cost the plan’s own price. Each person can use a code once. People see codes only while “coupons” is on in Switch Desk.</p>
+      <p className="muted small">A code lowers the first period of a plan. Renewals cost the plan’s own price. Each person can use a code once. People see codes only while “coupons” is on in Switch desk.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <form onSubmit={e => { e.preventDefault(); add(); }}>
         <div className="row" style={{ flexWrap: 'wrap' }}>

@@ -34,7 +34,7 @@ export type UserAppDefaults = {
 export type UserAppAccess = { signupOpen: boolean; maintenance: boolean; maintenanceMessage: string; minAppVersion: string; forceUpdate: boolean; latestAppVersion?: string; updateMessage?: string };
 /** Numeric keys in cfg.limits (all optional on the client; server defaults in backend/app/user_app.py). */
 export type LimitKey = 'configRefreshMin' | 'shortVideoMaxSec' | 'videoMinSec' | 'postExpiryMinMin' | 'postExpiryMaxDays' | 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
-  | 'maxPhotosPerPost' | 'uploadMaxMB' | 'uploadMaxBytes' | 'photoUploadMaxMB' | 'videoUploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays' | 'chatMultiSendMax' | 'creatorLinksMax' | 'townBoardPosts' | 'townFileMaxMb' | 'nammaVoiceMaxSec';
+  | 'maxPhotosPerPost' | 'uploadMaxMB' | 'uploadMaxBytes' | 'photoUploadMaxMB' | 'videoUploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays' | 'chatMultiSendMax' | 'creatorLinksMax' | 'townBoardPosts' | 'townFileMaxMb' | 'nammaVoiceMaxSec' | 'lowBatteryPct';
 const nav = (keys: [string, string, string][]) => keys.map(([key, label, icon], i) => ({ key, label, icon, enabled: true, order: i + 1 }));
 export const DEFAULT_CONFIG: AppConfig = {
   version: 0, resolvedFor: { country: 'IN', zone: 'IN', slab: 'starter', lang: 'en' }, modules: { social: true, chat: true },
@@ -61,18 +61,20 @@ export const langNeedsReview = (l: string) => { const m = (useConfig.getState().
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
-export async function loadConfig() {
+export function loadConfig(): Promise<void> { return require('./sharedGet').sharedGet('app-config', loadConfigNow, 0); }   // 0: share only while in flight, so a foreground or admin-change reload always fetches   // launch + sign-in hydration asked twice at once: one fetch
+async function loadConfigNow() {
   try { const lang = useConfig.getState().cfg.resolvedFor.lang;
     // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
     // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
     const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
-    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); await syncTheme(cfg.theme); }
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); await syncTheme(cfg.theme); /* R190: a changed Skyline switch reloads once */ require('../theme/skylineTheme').syncSkyline((cfg.features as any)?.skyline === true).catch(() => {}); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
 /** R100 (owner, 2 Dec): English only until a native reviewer signs off each language. Packs apply only with features.languagePacks === true
  *  (OFF by default); until then the picker offers English alone and no pack text is shown, even to someone whose profile says another language. */
 export const langPacksOn = (features: Record<string, unknown> | undefined | null) => features?.languagePacks === true;
 export const offeredLangs = (cfg: Pick<AppConfig, 'features' | 'languages'>): string[] => (langPacksOn(cfg.features as any) ? cfg.languages.available : ['en']);
+export { langsFirst } from './langsFirst';
 export const shownLang = (cfg: Pick<AppConfig, 'features' | 'resolvedFor'>): string => (langPacksOn(cfg.features as any) ? cfg.resolvedFor?.lang ?? 'en' : 'en');
 const packText = (cfg: AppConfig, key: string): string | undefined => (langPacksOn(cfg.features as any) ? cfg.languages.strings[key] : undefined);
 const NO_STRINGS: Record<string, string> = {};

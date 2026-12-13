@@ -16,7 +16,8 @@ CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),  
          ("sandbox_pay", "get", "/sandbox/pay/ord_x?t=bad", None),
          ("sandbox_pay", "post", "/sandbox/pay/ord_x?t=bad", None),
          ("cert_verify", "get", "/certificates/VL-INT-0000000000000000", None),      # R78 internship certificate check (vibeloop2)
-         ("public_legal", "get", "/public/legal", None)]      # R111a registered business name (vibeloop3; CE 2 Dec: new public bucket)
+         ("public_legal", "get", "/public/legal", None),
+         ("help_vote", "post", "/public/help/ask/vote", {"slug": "pay", "helpful": True})]      # Ask VibeLoop was-this-helpful (vibeloop8 fold)      # R111a registered business name (vibeloop3; CE 2 Dec: new public bucket)
 
 @pytest.mark.parametrize("bucket,method,url,body", CALLS, ids=[c[2].split("?")[0] for c in CALLS])
 def test_a_public_route_refuses_past_its_limit(client, monkeypatch, bucket, method, url, body):

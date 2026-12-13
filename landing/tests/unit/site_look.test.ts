@@ -1,4 +1,4 @@
-import { pageHidden, readLook, safeLink, say, shownFeatures, withText } from '../../src/lib/siteLook';
+import { pageHidden, readLook, safeLink, say, sectionOff, shownFeatures, withText } from '../../src/lib/siteLook';
 const EQ = (a: unknown, b: unknown) => expect(a).toEqual(b);
 
 const D = [{ key: 'landing', look: { banner: { text: ' New  offer ', link: '/help', until: 100 }, header: [{ text: 'Docs', link: 'https://example.in/a' }, { text: 'Bad', link: 'javascript:alert(1)' }], footer: [], note: 'n', title: 't', description: '', hideFromSearch: true } }];
@@ -7,7 +7,7 @@ test('the look staff set is read; a banner ends on time; only safe links stay', 
   EQ(l.banner, { text: 'New offer', link: '/help' }); EQ(readLook(D, 'landing', 100)!.banner, null); EQ(l.header, [{ text: 'Docs', link: 'https://example.in/a' }]); EQ(l.hideFromSearch, true);
   for (const bad of ['//evil.in', '/\\evil.in', 'http://x.in', 'data:x', 'https://u:p@x.in', 'https://x.in:8', ' /a', 5, null]) EQ(safeLink(bad), '');
   for (const none of [null, {}, [], [{ key: 'landing' }], 'x', D.map(x => ({ ...x, key: 'other' }))]) EQ(readLook(none, 'landing', 1), null);
-  EQ(readLook([{ key: 'landing', look: {} }], 'landing', 1), { banner: null, header: [], footer: [], note: '', title: '', description: '', hideFromSearch: false, hidePages: [] });
+  EQ(readLook([{ key: 'landing', look: {} }], 'landing', 1), { banner: null, header: [], footer: [], note: '', title: '', description: '', hideFromSearch: false, hidePages: [], off: [] });
 });
 
 test('R160: staff hide landing pages; only the pages that may be hidden count', () => {
@@ -28,4 +28,19 @@ describe('B30: landing text from admin, the built text otherwise', () => {
     expect(shownFeatures(look, fs)).toEqual([{ slug: 'glow', tagline: 'Be seen', summary: 'All of Glow' }]);
     expect(withText(null, fs[1])).toBe(fs[1]);
   });
+});
+
+test('parts switched off on the Switch Desk: contact, login and signup are hidden pages; tour, faq and other apps are parts; unknown names are ignored', () => {
+  const l = readLook([{ key: 'landing', off: ['contact', 'faq', 'privacy', 3] }], 'landing', 1)!;
+  EQ(l.off, ['contact', 'faq']); EQ(pageHidden(l, 'contact'), true); EQ(pageHidden(l, 'login'), false); EQ(pageHidden(l, 'privacy'), false);
+  EQ(sectionOff(l, 'faq'), true); EQ(sectionOff(l, 'tour'), false); EQ(sectionOff(null, 'faq'), false);
+  EQ(readLook([{ key: 'landing' }], 'landing', 1), null);      // nothing set and nothing off: the site as built
+});
+
+test('R190: the website wears Skyline only when the server says so', async () => {
+  const { applySkyline } = await import('../../src/lib/siteLook');
+  const on = readLook([{ key: 'landing', skyline: true }], 'landing', 1)!; const off = readLook([{ key: 'landing', look: {} }], 'landing', 1)!;
+  expect(on.skyline).toBe(true); expect(off.skyline).toBeUndefined(); expect(readLook([{ key: 'web', skyline: true }], 'landing', 1)).toBeNull();
+  const root = { dataset: {} as Record<string, string | undefined> };
+  applySkyline(on, root); expect(root.dataset.skyline).toBe('on'); applySkyline(off, root); expect('skyline' in root.dataset).toBe(false); applySkyline(null, root);
 });

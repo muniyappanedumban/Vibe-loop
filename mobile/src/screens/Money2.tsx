@@ -1,4 +1,6 @@
 import { FeeLine } from '../components/FeeLine';
+import { useSkyline } from '../theme/skylineHooks';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { PlanTrial } from '../components/PlanTrial';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
@@ -17,7 +19,7 @@ import { uploadMedia } from '../lib/uploads';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
-import { useConfig, useT } from '../lib/config';
+import { useConfig, useSwitch, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
 import { RefundRule } from '../components/RefundRule';
@@ -122,7 +124,7 @@ export function Stash({ navigation }: any) {
       <Header title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
-      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
+      <PayLabel /><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !items.length ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -160,6 +162,7 @@ function SubHistory() {
 // R67 no duplicates: the plan itself (see, cancel, resume, change) lives on one screen, My plan (MyPlan.tsx, vibeloop5 7d679c7f).
 
 export function BackstagePass({ navigation, route }: any) {
+  const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const forBiz = route?.params?.type === 'business';
   const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => {
@@ -173,8 +176,8 @@ export function BackstagePass({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={forBiz ? $t("app.screens.BusinessPage.plans", "Business plans") : tr('name.subscription', 'Backstage Pass')} sub={forBiz ? $t("app.screens.BusinessPage.plans_sub", "Optional. You can have one plan at a time, for you or your business.") : $t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
-      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('BackstagePass')} /></Card></Shine><SubHistory />
-      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
+      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint={skyOn ? C.money : noGreen('#0D795C')} title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('BackstagePass')} /></Card></Shine><SubHistory />
+      <PayLabel /><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
       {plans.map(p => (
@@ -185,8 +188,8 @@ export function BackstagePass({ navigation, route }: any) {
           <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('BackstagePass')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
-      {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
-      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
+      {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}
+      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_in_rupees", "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
     </Screen>{toast}</View>
   );
 }
@@ -199,7 +202,7 @@ export function Props({ route }: any) {
       <Header title={`${tr('name.tip', 'Props')} for ${c.name.split(' ')[0]}`} sub={$t("app.screens.Money2.a_small_thank_you_straight_to_the_creato", "A small thank-you, straight to the creator")} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[2000, 5000, 10000, 25000].map(a => <Chip key={a} label={`₹${a / 100}`} active={amt === a} onPress={() => setAmt(a)} />)}</View>
       <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Money2.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} /></View>
-      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
+      <PayLabel /><PayMethods />
       <RefundRule creatorId={to} /><FeeLine kind="tip" amount={amt} creatorId={to} />
       <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
@@ -283,4 +286,10 @@ function Eligibility() {
       <Text style={[T.small, { marginTop: 6 }]}>{e.note}</Text>
     </Card>
   );
+}
+
+/** Skyline ON: the label in sentence case; OFF = as it was. */
+function PayLabel() {
+  const sky = useSkyline('glow');
+  return <Text style={T.tiny}>{sky ? $t("app.screens.Money2.pay_securely_sky", "Pay securely") : $t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text>;
 }

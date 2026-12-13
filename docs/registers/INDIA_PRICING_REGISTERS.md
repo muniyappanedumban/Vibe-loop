@@ -184,6 +184,7 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `trust.trustcheck.regional` | trust | Trustcheck, regional | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
 | `trust.trustcheck.national` | trust | Trustcheck, national | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
 | `trust.trustcheck.seva` | trust | Trustcheck, seva | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `stickers.sticker_pack` | stickers | Sticker pack | 0 | proposed | sticker_pack | buyer | sticker_pack | refund_if_not_delivered | no |
 
 Owner approval 28 Nov: the §7 Glow ad rate card is live at exactly its proposed amounts (setup ₹5, creative review ₹0,
 minimum budget ₹50, CPM ₹20/1,000, CPC ₹2, CPV ₹1, CPI ₹5, CPA ₹10, fixed placement ₹99/day; CPL = leads.valid_lead_response ₹1);

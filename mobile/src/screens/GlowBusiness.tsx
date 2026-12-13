@@ -24,7 +24,7 @@ export function GlowBusiness() {
   const pick = async (id: string | null) => { try { await call('PUT', '/business/community', { townId: id }); setCommunity(id); show(id ? $t('app.screens.GlowBusiness.community_shown', 'Shown on your page') : $t('app.screens.GlowBusiness.community_removed', 'Removed from your page')); } catch (e: any) { show(e?.message ?? $t('app.common.not_saved', 'Not saved'), 'err'); } };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.GlowBusiness.title', 'Glow Business')} sub={$t('app.screens.GlowBusiness.sub', 'Your public business on Glow. Hush Business is set separately.')} />
-    {no ? <Text style={T.small}>{no}</Text> : !st ? <Text style={T.small}>{$t('app.screens.GlowBusiness.loading', 'Loading…')}</Text> : <>
+    {no ? <Card><Text style={T.body}>{no}</Text></Card> : !st ? <Text style={T.small}>{$t('app.screens.GlowBusiness.loading', 'Loading…')}</Text> : <>
       <Section title={$t('app.screens.GlowBusiness.settings', 'Settings')}><Card>{st.map(s => <ToggleRow key={s.key} label={$t(`app.screens.GlowBusiness.s_${s.key}`, s.label)} value={s.on} onChange={v => flip(s.key, v)} />)}</Card></Section>
       <Section title={$t('app.screens.GlowBusiness.community', 'Community')}><Card>
         <Text style={[T.small, { marginBottom: S.sm }]}>{$t('app.screens.GlowBusiness.community_hint', 'Show one open Town you run on your business page.')}</Text>

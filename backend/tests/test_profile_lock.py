@@ -113,7 +113,7 @@ def test_two_connections_at_once(client, name):
     with S() as db: assert db.get(M.User, U).profile["social_private"] is True
 
 # Who writes u.profile / u.social without fresh(), and why that is right.
-WITHOUT = {"interests.py": {"_mirror": "called after fresh() by put_mine and admin_merge"}, "routes_profile.py": {"apply_v4_profile": "called after fresh() by routes_identity.patch_profile, its only caller"}, "new_accounts.py": {"apply_defaults": "a new account, not committed yet"}, "routes_trust.py": {"apply_age": "a new account, not committed yet"}, "private_account.py": {"set_private": "called after fresh()"}, "routes_onboarding.py": {"_social": "called after fresh()"}, "seed.py": None}
+WITHOUT = {"interests.py": {"_mirror": "called after fresh() by put_mine and admin_merge"}, "routes_profile.py": {"apply_v4_profile": "called after fresh() by routes_identity.patch_profile, its only caller"}, "new_accounts.py": {"apply_defaults": "a new account, not committed yet"}, "routes_trust.py": {"apply_age": "a new account, not committed yet"}, "private_account.py": {"set_private": "called after fresh()"}, "routes_onboarding.py": {"_social": "called after fresh()"}, "signup_id.py": {"mark_new": "a new account, not committed yet, or called after fresh() by signup_proof.done"}, "seed.py": None}
 def writers(tree):
     for f in ast.walk(tree):
         if not isinstance(f, ast.FunctionDef): continue

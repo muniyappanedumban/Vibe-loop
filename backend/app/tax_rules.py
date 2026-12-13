@@ -1,0 +1,74 @@
+"""Owner decision 2 (12 Dec): TDS/TCS rates, SAC codes per category and how promo credit is booked, as finance settings
+(features.taxRules, OFF). Values come from the owner and the CA; nothing is filled in here: every SAC is blank and both rates are unset
+until finance enters them (maker-checker, like the GST settings). Invoice numbering already has its own settings (gst_series).
+
+  GET /admin/finance/tax-rules   (finance)
+  PUT /admin/finance/tax-rules   (finance, maker-checker "tax") {sac: {category: code}, tdsBps, tcsBps, promoCredit, caReference, reason}
+
+Read by: receipts and invoice PDFs (SAC of the category when set). TDS/TCS are stored for the payout and seller-settlement work; no
+amount is deducted anywhere until that work reads them with the switch on."""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .perms import perm
+from .security import audit
+
+router = APIRouter()
+FIN = perm("finance")
+CATEGORIES = ("shop", "subscription", "membership", "product", "tip", "gift", "coaching", "service", "ticket", "ad_spend", "rji")
+DEFAULTS = {"sac": {}, "tdsBps": None, "tcsBps": None, "promoCredit": "discount", "caReference": ""}
+
+
+def on(db: Session) -> bool:
+    from .realtime import feature
+    return feature(db, None, "taxRules") is True
+
+
+def get(db: Session) -> dict:
+    r = db.get(M.KV, ("money", "tax_rules")); return {**DEFAULTS, **((r.value if r else None) or {})}
+
+
+def sac_for(db: Session, category: str) -> str | None:
+    """The SAC finance set for this category, or None (switch off or not set): never a guessed code."""
+    return (get(db)["sac"].get(category) or None) if on(db) else None
+
+
+class RulesIn(BaseModel):
+    sac: dict[str, str] = Field(default_factory=dict)
+    tdsBps: int | None = Field(default=None, ge=0, le=3000)
+    tcsBps: int | None = Field(default=None, ge=0, le=3000)
+    promoCredit: Literal["discount", "expense"] = "discount"      # promo credit: a discount on the invoice, or a marketing expense
+    caReference: str = Field(default="", max_length=200)
+    reason: str = Field(min_length=5, max_length=300)
+
+
+@router.get("/admin/finance/tax-rules")
+def read(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    if not on(db): raise HTTPException(404, "Not available")
+    return {**get(db), "categories": list(CATEGORIES)}
+
+
+@router.put("/admin/finance/tax-rules")
+def write(b: RulesIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    if not on(db): raise HTTPException(404, "Not available")
+    import re
+    bad = [k for k in b.sac if k not in CATEGORIES]
+    if bad: raise HTTPException(400, f"Unknown categories: {', '.join(sorted(bad))}")
+    if any(v and not re.fullmatch(r"99\d{4}", v) for v in b.sac.values()): raise HTTPException(400, "A SAC for services is 6 digits starting with 99")
+    from . import makerchecker as MC
+    val = b.model_dump(exclude={"reason"}); val["sac"] = {k: v for k, v in b.sac.items() if v}
+    if (r := MC.gate(db, a, "tax", "tax.rules", b.model_dump(), 0, f"Tax rules: TDS {b.tdsBps}, TCS {b.tcsBps}, promo {b.promoCredit}")): return r
+    kv = db.get(M.KV, ("money", "tax_rules"))
+    if kv: kv.value = val
+    else: db.add(M.KV(ns="money", key="tax_rules", value=val))
+    audit(db, a.handle, "tax.rules", f"{val} · {b.reason}"[:300]); db.commit()
+    return {**get(db), "categories": list(CATEGORIES)}
+
+
+def _register():
+    from . import makerchecker as MC
+    MC.register("tax.rules")(lambda db, payload, approver: write(RulesIn(**payload), approver, db))
+_register()

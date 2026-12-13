@@ -83,7 +83,7 @@ def looks(db: Session) -> dict[str, dict]:
 
 def shown(db: Session, site: str) -> dict | None:
     """What visitors get; None while nothing was set. A banner whose time is over is gone."""
-    v = cache.get_or_set(CACHE_KEY, 30, lambda: looks(db))[site]
+    v = cache.get_or_set(CACHE_KEY, 30, lambda: looks(db)).get(site, EMPTY)
     if (u := v["banner"]["until"]) and u <= time.time() * 1000: v = {**v, "banner": EMPTY["banner"]}
     return v if v != EMPTY else None
 

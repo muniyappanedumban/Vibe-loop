@@ -10,6 +10,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { openRoute } from '../lib/guard';
 import { useTravelOn } from '../lib/travel';
+import { Ev } from '../lib/motionEvent';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { areaName } from '../lib/smallRules';
@@ -62,12 +63,12 @@ export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpen
   if (tk.t === 'mystery') return (
     <Pressable onPress={() => setOpen(true)} style={{ minWidth: 200 }} accessibilityRole="button" accessibilityLabel={$t("app.chat.smart.reveal_mystery_drop", "Reveal Mystery Drop")}>
       <Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.mystery_drop", "Mystery Drop")}</Text>
-      <Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: 15 }}>{open ? tk.text : 'Tap to reveal'}</Text>
+      <Ev motionKey="hush.mystery_drop" kind="pop" trigger={open}><Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: 15 }}>{open ? tk.text : 'Tap to reveal'}</Text></Ev>
     </Pressable>);
-  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
+  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><Ev motionKey="hush.together_timer" kind="pop"><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View></Ev><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
   if (tk.t === 'place') return (<>
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
-      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View>
+      <Ev motionKey="hush.location_message" kind="pop"><View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View></Ev>
       <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text>{areaName(tk.name) ? <Text style={{ color: soft }} numberOfLines={1}>{areaName(tk.name)}</Text> : null}<Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
     </Pressable>
       <NearPlace p={tk} color={me ? '#fff' : CC.teal} /></>);

@@ -10,7 +10,7 @@ few demo rows (demo=true) and are filled by CSV import from the admin; real data
 CSV columns: districts = state_code,name ; pincodes = pin,state_code,district,office[,latitude,longitude] (office and the point optional;
 India Post's All-India Pincode Directory on data.gov.in has them; the point only names a place in /places/reverse, never shown as numbers)."""
 import csv, io, re
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Boolean, BigInteger, Float, Index, select, func, delete, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -79,11 +79,37 @@ def sj(s: GeoState) -> dict: return {"code": s.code, "name": s.name, "kind": s.k
 def states(db: Session = Depends(get_db)):
     ensure_seed(db); return [sj(s) for s in db.scalars(select(GeoState).order_by(GeoState.name))]
 
+def _like(q: str) -> str:   # the person's text matched literally: % and _ are not wildcards
+    return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
 @router.get("/geo/states/{code}/districts")
-def districts(code: str, db: Session = Depends(get_db)):
+def districts(code: str, q: str = Query("", max_length=60), db: Session = Depends(get_db)):
+    """A state's districts, sorted by name; q narrows them by name (case ignored)."""
     ensure_seed(db)
     if not db.get(GeoState, code.upper()): raise HTTPException(404, "Unknown state")
-    return [{"id": d.id, "name": d.name, "demo": d.demo} for d in db.scalars(select(GeoDistrict).where(GeoDistrict.state_code == code.upper()).order_by(GeoDistrict.name))]
+    w = [GeoDistrict.state_code == code.upper()]
+    if q.strip(): w.append(GeoDistrict.name.ilike(_like(q.strip()), escape="\\"))
+    return [{"id": d.id, "name": d.name, "demo": d.demo} for d in db.scalars(select(GeoDistrict).where(*w).order_by(GeoDistrict.name))]
+
+
+@router.get("/geo/districts/{did}/pins", dependencies=[Depends(_ip_limit("geo"))])
+def district_pins(did: str, q: str = Query("", max_length=60), after: str = Query("", max_length=6), limit: int = Query(50, ge=1, le=100),
+                  db: Session = Depends(get_db)):
+    """One district's PIN codes, a page at a time (sorted by PIN; pass the last PIN as after). q: digits match the start of the PIN,
+    anything else the post office name. next is the PIN to pass as after, or null at the end."""
+    ensure_seed(db)
+    if not db.get(GeoDistrict, did): raise HTTPException(404, "Unknown district")
+    w = [GeoPin.district_id == did]
+    t = q.strip()
+    if t.isdigit(): w.append(GeoPin.pin.like(t[:6] + "%"))
+    elif t: w.append(GeoPin.office.ilike(_like(t), escape="\\"))
+    if after:
+        if not after.isdigit(): raise HTTPException(400, "after is a PIN code")
+        w.append(GeoPin.pin > after)
+    rows = list(db.scalars(select(GeoPin).where(*w).order_by(GeoPin.pin).limit(limit + 1)))
+    more = len(rows) > limit; rows = rows[:limit]
+    return {"pins": [{"pin": r.pin, "office": r.office, "demo": r.demo} for r in rows], "next": rows[-1].pin if more else None}
 
 @router.get("/geo/pin/{pin}", dependencies=[Depends(_ip_limit("geo"))])
 def pin_lookup(pin: str, db: Session = Depends(get_db)):

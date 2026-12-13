@@ -206,7 +206,7 @@ type PostB = { id: string; text: string; mediaUrl: string | null; mediaKind: str
 type TbEntry = { id: string; caption: string; at: number; user: U; mine: boolean; post: PostB };
 type Prompt = { id: string; week: string; text: string; opensAt: number; closesAt: number; open: boolean; entries: number };
 type Tb = { prompt: Prompt | null; entries: TbEntry[]; mine: TbEntry | null; minAgeDays: number; past: Prompt[] };
-const PostThumb = ({ p }: { p: PostB }) => <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: '#F4F2FA' }}>
+const PostThumb = ({ p }: { p: PostB }) => <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: C.bg }}>
   {p.mediaUrl && p.mediaKind !== 'video' ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 150, borderRadius: 8, marginBottom: 6 }} accessibilityLabel={$t("app.screens.extras.B11.original_post", "Original post")} /> : null}
   <Text style={T.small} numberOfLines={3}>{p.text || (p.mediaKind === 'video' ? '(video post)' : '(media post)')}</Text>
   <Text style={T.tiny}>{$t("app.screens.extras.B11.originally_posted", "Originally posted")} {new Date(p.at).toLocaleDateString('en-IN')}</Text>

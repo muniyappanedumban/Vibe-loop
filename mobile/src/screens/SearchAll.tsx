@@ -1,20 +1,34 @@
 // R165 / R169 s10: one search over every category (GET /search/all). Switch features.unifiedSearch (OFF): the screen isn't offered without it.
 // Each category is a section; a result can be reported (POST /speakup with the target the server names). "Private" keeps no history.
 // Marks: the server names a VL_* id per category (vibemarks.json, tab vibeloop6); they are drawn once the shared mark component is in this copy.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Chip, Row, useToast } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
+import { resultRoute } from '../lib/searchRoute';
+import { useSkyline } from '../theme/skylineHooks';
+import { searchLook } from '../lib/searchSkyline';
+import { Icon } from '../components/Icon';
+import { clearRecent, loadRecent, saveRecent } from '../lib/recentSearches';
+import { withRecent } from '../lib/recentSearchList';
 
 const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
   people: 'People', creators: 'Creators', posts: 'Drops', flicks: 'Flicks', blinks: 'Blinks', hashtags: 'Hashtags', groups: 'Groups', hoods: 'Hoods',
   places: 'Places', travel: 'Travel', food: 'Food', stays: 'Stays', events: 'Events', jobs: 'Jobs', ads: 'Sponsored',
-  businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships',
+  businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships', audio: 'Audio',
 };
-type Answer = { q: string; results: Record<string, any[]>; failed: string[]; marks?: Record<string, string>; emptyMark?: string };
+type Answer = { q: string; results: Record<string, any[]>; failed: string[]; marks?: Record<string, string>; emptyMark?: string; more?: Record<string, boolean> };
+type Extra = { items: any[]; page: number; more: boolean };
+const LAST_PAGE = 9;
+// R187 §2: the tabs; each shows only while its switch is on (the server refuses a tab that's off and leaves its kinds out of All)
+const TABS: { key: string; label: string; flag: string | null }[] = [
+  { key: 'all', label: 'All', flag: null }, { key: 'people', label: 'People', flag: 'searchTabPeople' }, { key: 'posts', label: 'Posts', flag: 'searchTabPosts' },
+  { key: 'videos', label: 'Videos', flag: 'searchTabVideos' }, { key: 'hashtags', label: 'Hashtags', flag: 'searchTabHashtags' },
+  { key: 'places', label: 'Places', flag: 'searchTabPlaces' }, { key: 'audio', label: 'Audio', flag: 'searchTabAudio' },
+  { key: 'businesses', label: 'Businesses', flag: 'searchTabBusinesses' }];      // the server answers pages 0–9
 
 function label(c: string, x: any): { title: string; sub?: string } {
   if (c === 'people' || c === 'creators') return { title: x.name ?? x.handle, sub: x.handle };
@@ -25,45 +39,82 @@ function label(c: string, x: any): { title: string; sub?: string } {
   return { title: x.title ?? x.name ?? x.text ?? '', sub: x.area ?? x.place ?? x.category ?? x.kind ?? undefined };
 }
 
-export function SearchAll({ navigation }: any) {
+export function SearchAll({ navigation, route }: any) {
   const on = useConfig(s => (s.cfg.features as any).unifiedSearch === true);
+  const feats = useConfig(s => s.cfg.features as Record<string, unknown>);
+  const tabs = TABS.filter(x => !x.flag || feats?.[x.flag] === true); const [tabPick, setTab] = useState(String(route?.params?.tab ?? 'all'));
+  // from a profile: only that person's posts (the server keeps to its own visibility rules); the chip clears it
+  const [author, setAuthor] = useState(String(route?.params?.author ?? '')); const authorName = route?.params?.authorName;
+  const tab = tabs.some(x => x.key === tabPick) ? tabPick : 'all';
   const [q, setQ] = useState(''); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
   const { toast, show } = useToast();
+  // R187 §3: recent searches on this device (never a private search), a retry after an error, suggestions while typing
+  const account = useSession(x => x.activeId);
+  const [mine, setMine] = useState<string[]>([]); const [tries, setTries] = useState(0); const [sugg, setSugg] = useState<{ kind: string; text: string }[]>([]);
+  useEffect(() => { let live = true; loadRecent(account).then(l => { if (live) setMine(l); }); return () => { live = false; }; }, [account]);
+  const remember = (text: string) => { if (priv || !text.trim()) return; const next = withRecent(mine, text); setMine(next); saveRecent(account, next); };
+  // R187: "Show more" for one kind (features.searchPaging, OFF): the next page of that kind only; a result already shown is never shown again.
+  const paging = useConfig(s => (s.cfg.features as any).searchPaging === true);
+  const [extra, setExtra] = useState<Record<string, Extra>>({}); const [busy, setBusy] = useState('');
+  const shownQ = useRef(''); useEffect(() => { setExtra({}); shownQ.current = d?.q ?? ''; }, [d]);
+  const showMore = (c: string) => { if (!d || busy) return;
+    const page = (extra[c]?.page ?? 0) + 1; if (page > LAST_PAGE) return; const asked = d.q; setBusy(c);
+    call<Answer>('GET', `/search/all?q=${encodeURIComponent(d.q)}&cats=${c}&limit=5&page=${page}${author ? `&author=${encodeURIComponent(author)}` : ''}${priv ? '&private=1' : ''}`)
+      // a late answer for an earlier search is dropped
+      .then(x => shownQ.current === asked && setExtra(e => { const had = new Set([...(d.results[c] ?? []), ...(e[c]?.items ?? [])].map(i => i.id).filter(Boolean));
+        const add = (x.results[c] ?? []).filter(i => !i.id || !had.has(i.id));
+        return { ...e, [c]: { items: [...(e[c]?.items ?? []), ...add], page, more: !!x.more?.[c] } }; }))
+      .catch(err2 => show(err2.message, 'err')).finally(() => setBusy('')); };
   useEffect(() => {
     const k = q.trim(); if (!on || k.length < 1 || !online()) { setD(null); return; }
-    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${priv ? '&private=1' : ''}`)
+    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${tab !== 'all' ? `&tab=${tab}` : ''}${author ? `&author=${encodeURIComponent(author)}` : ''}${priv ? '&private=1' : ''}`)
       .then(x => { if (live) { setD(x); setErr(''); } }).catch(e => { if (live) setErr(e.message); }), 300);
     return () => { live = false; clearTimeout(t); };
-  }, [q, priv, on]);
-  const [recent, setRecent] = useState<{ q: string }[]>([]); const [trend, setTrend] = useState<{ q: string }[]>([]);
+  }, [q, priv, on, tries, tab, author]);
+  useEffect(() => {
+    const k = q.trim(); if (!on || !k || priv || !online()) { setSugg([]); return; }
+    let live = true; const t = setTimeout(() => call<{ kind: string; text: string }[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`)
+      .then(x => { if (live) setSugg(Array.isArray(x) ? x.slice(0, 6) : []); }).catch(() => { if (live) setSugg([]); }), 150);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, on, priv]);
+  const [trend, setTrend] = useState<{ q: string }[]>([]);
   const loadHome = () => { if (!on || !online()) return;
-    call<{ q: string }[]>('GET', '/me/search-history').then(setRecent).catch(() => setRecent([]));
     call<{ q: string }[]>('GET', '/search/trending?limit=8').then(setTrend).catch(() => setTrend([])); };
   useEffect(loadHome, [on]);
-  const clearAll = () => call('DELETE', '/me/search-history?module=all').then(() => { setRecent([]); show($t(K + 'cleared', 'Search history cleared')); }).catch(e => show(e.message, 'err'));
+  const clearAll = () => { setMine([]); clearRecent(account);
+    call('DELETE', '/me/search-history?module=all').then(() => show($t(K + 'cleared', 'Search history cleared'))).catch(e => show(e.message, 'err')); };
   const report = (r: { targetType: string; targetId: string }) => call('POST', '/speakup', { category: 'other', targetType: r.targetType, targetId: r.targetId, details: 'Reported from search' })
     .then(() => show($t(K + 'reported', 'Reported. Staff will look at it.'))).catch(e => show(e.message, 'err'));
+  const sk = searchLook(useSkyline('glow'));   // R190 Skyline (choice 1); null while skyline is OFF = today's look
   if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
   const cats = d ? Object.keys(d.results).filter(c => d.results[c]?.length) : [];
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t(K + 'title', 'Search')} />
-      <TextInput value={q} onChangeText={setQ} placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
-        accessibilityLabel={$t(K + 'title', 'Search')} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} />
+      <View style={sk ? sk.bar : undefined}>{sk ? <Icon name="search" size={18} color={sk.icon} /> : null}
+      <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => remember(q)} returnKeyType="search" placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
+        accessibilityLabel={$t(K + 'title', 'Search')} style={sk ? sk.input : { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} /></View>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
       </View>
-      {err ? <Text style={T.small}>{err}</Text> : null}
-      {!q.trim() && recent.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{recent.slice(0, 10).map(r => <Chip key={'r' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View>
+      {author ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Chip active label={`${$t(K + 'only', 'Only')} ${authorName ?? $t(K + 'this_profile', 'this profile')} ✕`} onPress={() => setAuthor('')} /></View> : null}
+      {tabs.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
+        {tabs.map(x => <Chip key={x.key} label={$t(K + 'tab_' + x.key, x.label)} active={tab === x.key} onPress={() => setTab(x.key)} />)}</View> : null}
+      {q.trim() && !online() ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offline', "You're offline. Search needs a connection.")}</Text></Card> : null}
+      {err ? <Card style={{ marginBottom: S.md }}><Text style={T.small}>{err}</Text><Chip label={$t(K + 'retry', 'Try again')} onPress={() => { setErr(''); setTries(n => n + 1); }} /></Card> : null}
+      {q.trim() && sugg.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{sugg.map(x => <Chip key={'s' + x.kind + x.text} label={x.text} onPress={() => setQ(x.text)} />)}</View> : null}
+      {!q.trim() && mine.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{mine.map(r => <Chip key={'r' + r} label={r} onPress={() => setQ(r)} />)}</View>
         <Chip label={$t(K + 'clear', 'Clear history')} onPress={clearAll} /></Card> : null}
-      {!q.trim() && trend.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
+      {!q.trim() && trend.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}
       {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
-      {cats.map(c => <Card key={c} style={{ marginBottom: S.md }}>
-        <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
-        {d!.results[c].map((x, i) => { const l = label(c, x); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
+      {cats.map(c => <Card key={c} style={sk ? sk.card : { marginBottom: S.md }}>
+        <Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
+        {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
+          onPress={to ? () => { remember(q); navigation.navigate(to.name, to.params); } : undefined}
           right={x.report ? <Chip label={$t(K + 'report', 'Report')} onPress={() => report(x.report)} /> : undefined} />; })}
+        {paging && (extra[c]?.page ?? 0) < LAST_PAGE && (extra[c] ? extra[c].more : d!.more?.[c]) ? <Chip label={busy === c ? $t(K + 'loading', 'Loading…') : $t(K + 'more', 'Show more')} onPress={() => showMore(c)} /> : null}
       </Card>)}
       {d?.failed?.length ? <Text style={T.small}>{$t(K + 'failed', 'Some kinds of results could not be searched just now.')}</Text> : null}
     </Screen>{toast}</View>

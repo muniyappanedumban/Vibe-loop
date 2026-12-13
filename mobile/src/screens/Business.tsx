@@ -1,4 +1,6 @@
 import { t as $t, useConfig } from '../lib/config';
+import { OutreachLeads } from '../ads/outreachLeads';
+import { useStyles } from '../theme/useStyles';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -18,6 +20,7 @@ import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
 import { useMediaTray } from '../lib/media';
 import { campaignCounts } from '../lib/boostRules';
+import { AdQrCard } from '../components/AdQrCard';
 import { call, online, useSession } from '../lib/api';
 import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProblem, type Enquiry, type Part } from '../lib/adEnquiry';
 import { LocationPicker } from '../components/LocationPicker';
@@ -41,6 +44,8 @@ function useLoad<T>(path: string | null, deps: any[] = []) {
 
 // ---------------- home / sign-up ----------------
 export function Business({ navigation }: any) {
+  const st = useStyles(make_st, 'screens.Business.st');
+  const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RJI helps inside Ads Manager (OFF by default)
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
   const [topup, setTopup] = useState('500'); const [pay, setPay] = useState<PayOrder | null>(null);
@@ -53,14 +58,16 @@ export function Business({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={$t("app.screens.Business.promote_your_business_on_glow", "Promote your business on Glow")} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
-      <Card><Text style={T.h3}>{$t("app.screens.Business.create_your_business_account", "Create your business account")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.we_verify_every_advertiser_before_ads_ru", "We verify every advertiser before ads run. Ads appear only in Glow — never in Hush chats, calls or Moods.")}</Text></Card>
-      <Field label={$t("app.screens.Business.business_name", "Business name")} value={f.businessName} onChangeText={v => setF({ ...f, businessName: v })} maxLength={120} />
+      <Card><Text style={T.h3}>{$t("app.screens.Business.start_advertising", "Start advertising")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.any_account_can_advertise", "Any account can advertise. Your personal account stays as it is; switching to Professional is optional.")}</Text>
+        <Btn small kind="ghost" title={$t("app.screens.Business.account_mode", "Account mode")} icon="user" style={{ alignSelf: 'flex-start', marginTop: S.xs }} onPress={() => navigation.navigate('AccountMode')} /></Card>
+      <Card style={{ marginTop: S.md, marginBottom: S.md }}><Text style={T.h3}>{$t("app.screens.Business.create_your_business_account", "Create your business account")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.we_verify_every_advertiser_before_ads_ru", "We verify every advertiser before ads run. Ads appear only in Glow — never in Hush chats, calls or Moods.")}</Text></Card>
+      <Field label={$t("app.screens.Business.name_on_your_ads", "Name shown on your ads (yours or your business)")} value={f.businessName} onChangeText={v => setF({ ...f, businessName: v })} maxLength={120} />
       <Field label={$t("app.screens.Business.business_email", "Business email")} value={f.email} onChangeText={v => setF({ ...f, email: v.trim() })} autoCapitalize="none" keyboardType="email-address" />
       <PhoneField label={$t("app.screens.Business.phone_optional", "Phone (optional)")} value={f.phone} onChange={v => setF({ ...f, phone: v })} />
       <Field label={$t("app.screens.Business.website_optional", "Website (optional)")} value={f.website} onChangeText={v => setF({ ...f, website: v.trim() })} autoCapitalize="none" />
       <Field label={$t("app.screens.Business.gstin_tax_id_optional", "GSTIN / tax id (optional)")} value={f.taxId} onChangeText={v => setF({ ...f, taxId: v.toUpperCase() })} autoCapitalize="characters" maxLength={40} />
       <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.category", "CATEGORY")}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{CATS.map(c => <Chip key={c} label={c} active={f.category === c} onPress={() => setF({ ...f, category: c })} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{CATS.map(c => <Chip key={c} label={c[0].toUpperCase() + c.slice(1)} active={f.category === c} onPress={() => setF({ ...f, category: c })} />)}</View>
       <Btn title={busy ? 'Creating…' : 'Create business'} icon="check" disabled={busy || f.businessName.trim().length < 2 || !f.email.includes('@')} onPress={create} />
     </Screen>{toast}</View>);
   const a = acc.d; const cs: any[] = list.d?.campaigns ?? list.d ?? [];
@@ -68,6 +75,7 @@ export function Business({ navigation }: any) {
     <FooterHost><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={a?.businessName ?? 'Your business'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
+      {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
@@ -279,6 +287,7 @@ export function BusinessCampaign({ route }: any) {
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         <AdPreview c={c} />
+        <AdQrCard campaignId={id} status={c.status} parts={parts.d?.creatives ?? []} />
         {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>{$t("app.screens.Business.by_day", "By day")}</Text>
@@ -356,6 +365,7 @@ export function BusinessLeads({ navigation }: any) {
   return (
     <Screen>
       <Fx on={moLead && !!l.d?.leads?.length} kind="pop" trigger={l.d?.leads?.length}><Header title={$t("app.screens.Business.leads", "Leads")} sub={l.d ? `Kept for ${l.d.retentionDays} days, then deleted` : ''} /></Fx>
+      {!noAccount(l.err) ? <OutreachLeads /> : null}
       {noAccount(l.err) ? <SetUpBusiness what="leads" navigation={navigation} /> : l.err ? <LoadError msg={l.err.msg} onRetry={l.reload} /> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>{$t("app.screens.Business.no_leads_yet_add_a_lead_form_to_a_creati", "No leads yet. Add a lead form to a creative to collect them.")}</Text></Card> :
         l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700', color: C.ink }}>{k}: </Text>{String(v)}</Text>)}</Card>)}
       <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Business.lead_details_are_stored_encrypted_every_", "Lead details are stored encrypted. Every time you open this list it’s recorded.")}</Text>
@@ -363,6 +373,6 @@ export function BusinessLeads({ navigation }: any) {
   );
 }
 
-const st = StyleSheet.create({
+const make_st = () => StyleSheet.create({
   bar: { height: 6, borderRadius: 3, backgroundColor: C.track, marginVertical: 8, overflow: 'hidden' }, fill: { height: 6, backgroundColor: C.violet },
 });

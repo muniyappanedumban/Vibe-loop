@@ -15,7 +15,7 @@ CHAT_PREFIXES = ("/friends", "/pings", "/conv", "/messages", "/search/messages",
 # Shared surfaces (/me, /users, /search, /notices, /uploads, /media) stay open so Hush keeps working when Glow is off.
 SOCIAL_PREFIXES = ("/posts", "/comments", "/collections", "/feed", "/follow", "/sparks", "/stickers", "/chains", "/echoes",
                    "/vouches", "/trends", "/sounds", "/creators")   # not /lifereel: it spans Glow and Hush
-OTP_PATHS = ("/auth/otp/request", "/auth/register")
+OTP_PATHS = ("/auth/otp/request", "/auth/register", "/auth/phone/start")
 
 async def _send_json(send, status: int, detail: str, extra=()):
     body = json.dumps({"detail": detail}).encode()

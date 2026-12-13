@@ -23,7 +23,7 @@ test('a second tap meanwhile is not sent; the next one is', async () => { const 
 test('no screen here moves a saved setting before the answer, or turns a block over', () => {
   for (const f of ['screens/Hub.tsx', 'screens/MutedAndBlocked.tsx', 'chat/screens/HushSettings.tsx']) { assert.doesNotMatch(src(f), /call(<any>)?\('POST', `\/edges\/(block|restrict)/, f); assert.match(src(f), /from '\.\.\/(\.\.\/)?lib\/blocked'/, f); }  // lib/blocked asks with the wanted state (gone.test: nobody else asks)
   const fp = src('screens/FeedPrefs.tsx'); for (const r of ['feed-dial', 'interests', 'personalization']) assert.match(fp, new RegExp(`keep\\w+\\(\\(\\) => call[^;]*'PUT', '/me/${r}'`)); assert.doesNotMatch(fp, /setDial\(n\)|setMine\(n\)|setPz\(n\)/);
-  const hs = src('chat/screens/HushSettings.tsx'); assert.doesNotMatch(hs, /setSt\(prev\)|const prev = st/); assert.match(hs, /if \(!st \|\| !p\) return <Loading[^\n]*title=[^\n]*Privacy/);
+  const hs = src('chat/screens/HushSettings.tsx'); assert.doesNotMatch(hs, /setSt\(prev\)|const prev = st/); assert.match(hs, /if \(!st\) return <Loading[^\n]*title=[^\n]*Privacy/); assert.match(hs, /\{p \? <CRow icon=\"clock\"/);   // profile rows wait for the profile, never a default
   assert.doesNotMatch(src('chat/screens/PrivacyCheckup.tsx'), /setS\(\(x: any\)/); const sy = src('screens/System.tsx'); assert.doesNotMatch(sy, /catch\(\(\) => set[PD]\([pd]\)\)/);
   assert.match(src('screens/EditProfile.tsx'), /const save = async \(\) => \{\s*if \(!p\) return/); assert.match(src('screens/BrandEnquiry.tsx'), /on === null \? /);
 });

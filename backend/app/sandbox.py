@@ -67,6 +67,7 @@ def checkout(oid: str, t: str = "", db: Session = Depends(get_db)):
     amt = f"₹{o.amount / 100:,.2f}"
     if o.status != "created":
         return PAGE.format(title="Already " + html.escape(o.status), amount=amt, body="You can go back to the VibeLoop app.", actions="")
+    oid, t = html.escape(str(oid), quote=True), html.escape(str(t or ""), quote=True)   # CodeQL reflective XSS: both come from the URL
     actions = (f'<form method=post action="/sandbox/pay/{oid}?t={t}"><input type=hidden name=result value=paid><button class=pay>Pay {amt} (test)</button></form>'
                f'<form method=post action="/sandbox/pay/{oid}?t={t}"><input type=hidden name=result value=failed><button class=fail>Simulate a failed payment</button></form>')
     return PAGE.format(title=html.escape(o.kind.replace("_", " ").title()), amount=amt,

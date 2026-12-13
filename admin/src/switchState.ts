@@ -1,4 +1,4 @@
-// All Switches (R94 J3 F1/F2): what a switch really is when no layer sets it, and which feature keys are listed.
+// All switches (R94 J3 F1/F2): what a switch really is when no layer sets it, and which feature keys are listed.
 // The server's registry (/admin/features/registry) is the truth: an unset feature is its code default (almost always OFF), never "ON".
 export type RegRow = { key: string; default: boolean; sensitivity?: 'normal' | 'money' | 'protected' };   // sensitivity: the server's registry (feature_registry)
 
@@ -9,7 +9,7 @@ export const isPlainKey = (k: string) => !k.includes('.');
 export function featureKeys(own: readonly string[], reg: RegRow[] | null | undefined): string[] {
   const out = [...own]; const seen = new Set(own);
   for (const r of reg ?? []) if (isPlainKey(r.key) && !seen.has(r.key)) { seen.add(r.key); out.push(r.key); }
-  return out;
+  return out.filter(k => !(k in PLANNED_SWITCHES));   // L1792: switches with no feature behind them stay in deadSwitches.ts, hidden from the lists
 }
 
 /** ON or OFF as the app will see it. A value set on a layer wins; unset = the registry default; not in the registry = OFF (safe). */
@@ -32,4 +32,4 @@ export const deadNote = (k: string): string => PLANNED_SWITCHES[k] ? `NOT CONNEC
 export const DEAD_NOTE = 'NOT CONNECTED: nothing in the server, app or web reads this switch, so changing it would do nothing.';
 
 /** The Games filter: `games`, `game_chess`, `gameRewards`, `brandGames`; not a word that only starts the same way (`gamerTag`). */
-export const isGameSwitch = (k: string): boolean => /^games?(?![a-z])|Games?(?![a-z])/.test(k);
+export const isGameSwitch = (k: string): boolean => /(?:^games?|Games?)(?![a-z])/.test(k);

@@ -1,0 +1,185 @@
+"""RJI AI plans: Free Lifetime (₹0, always), Plus, Pro, Business (monthly or yearly) and Enterprise (custom), as a SEPARATE subscription from the
+VibeLoop plan, in its own table, so buying RJI AI Plus never replaces a Backstage Pass or a business plan (routes_subs.current_sub keeps one row
+per person). An admin may also BUNDLE a tier into any VibeLoop plan: a key "rji:<tier>" among that plan's features (KV plan_features, the
+existing admin page) gives the tier to everyone entitled to the plan. India pricing rules of the money engine apply: nothing renews by itself;
+the person pays each period through a provider link (create_order, kind "rji"); the webhook's mark_paid calls on_paid here.
+  tier_of(db, u)     admin override (with its end) > paid RJI AI plan > bundled in the VibeLoop plan > "free"
+  GET  /rji/plans                     the tiers, prices (minor units INR), trial days, what each gives (for the Plans screen)
+  POST /rji/subscribe {tier, period}  → a payment link (sandbox in dev); the plan starts when it is paid
+  POST /rji/trial {tier}              once per person per tier, when the admin set trialDays > 0
+  POST /rji/cancel                    nothing renews anyway: this ends the plan at its end date and says so
+  GET/PUT /admin/rji/plans            prices, yearly, trialDays, on/off, name (finance perm, audited). Free cannot be turned off or priced."""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import BigInteger, String, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+from . import models as M
+from .db import Base, get_db
+from .kvutil import kv_lock
+from .perms import perm
+from .security import audit, current_user
+
+router = APIRouter(tags=["rji-ai"])
+NS = "rji"
+TIERS = ("free", "plus", "pro", "business", "enterprise")
+RANK = {t: i for i, t in enumerate(TIERS)}
+DAY = 86_400_000
+PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY}
+DEFAULT_PLANS = {
+    "free":       {"name": "Free Lifetime",   "month": 0,     "year": 0,      "trialDays": 0,  "on": True,  "custom": False, "blurb": "On-device AI chat, voice, basic automation. Forever, no card."},
+    "plus":       {"name": "RJI AI Plus",     "month": 19900, "year": 199900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "More usage, advanced models, more automation rules."},
+    "pro":        {"name": "RJI AI Pro",      "month": 49900, "year": 499900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "Workflows, business replies, advertising analysis."},
+    "business":   {"name": "RJI AI Business", "month": 99900, "year": 999900, "trialDays": 14, "on": True,  "custom": False, "blurb": "Team, business inbox, multiple accounts, knowledge base."},
+    "enterprise": {"name": "RJI AI Enterprise","month": 0,    "year": 0,      "trialDays": 0,  "on": False, "custom": True,  "blurb": "Custom deployment, policies and integrations."},
+}
+
+
+class RjiSub(Base):
+    """One RJI AI plan period of a person. source: paid | trial | admin. A new period after the old one ends is a new row (history stays)."""
+    __tablename__ = "rji_subscriptions"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("rji"))
+    user_id: Mapped[str] = mapped_column(String(40), index=True)
+    tier: Mapped[str] = mapped_column(String(12)); period: Mapped[str] = mapped_column(String(8), default="month")
+    status: Mapped[str] = mapped_column(String(12), default="active")          # active | ended | cancelled
+    source: Mapped[str] = mapped_column(String(8), default="paid")
+    starts_at: Mapped[int] = mapped_column(BigInteger); ends_at: Mapped[int] = mapped_column(BigInteger, index=True)
+    order_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+def plans(db: Session) -> dict:
+    r = db.get(M.KV, (NS, "plans")); over = (r.value if r else None) or {}
+    out = {t: {**DEFAULT_PLANS[t], **{k: v for k, v in (over.get(t) or {}).items() if k in DEFAULT_PLANS[t]}} for t in TIERS}
+    out["free"]["on"], out["free"]["month"], out["free"]["year"] = True, 0, 0
+    return out
+
+def current(db: Session, uid: str) -> RjiSub | None:
+    now = M.now_ms()
+    # "cancelled" still counts until its end date: the person paid for the period and was told they keep it (audit 12 Dec). "ended" (money went back, staff) does not.
+    rows = db.scalars(select(RjiSub).where(RjiSub.user_id == uid, RjiSub.status.in_(("active", "cancelled")), RjiSub.ends_at > now).order_by(RjiSub.ends_at.desc())).all()
+    return max(rows, key=lambda s: RANK[s.tier]) if rows else None
+
+def bundled(db: Session, u: M.User) -> str | None:
+    """A tier the person's VibeLoop plan carries ("rji:plus" in its features), while that plan is entitled."""
+    from .routes_subs import current_sub, entitled, plan_features
+    s = current_sub(db, u.id)
+    if not (s and entitled(s)): return None
+    ts = [k[4:] for k in plan_features(db, s.plan_id) if k.startswith("rji:") and k[4:] in TIERS]
+    return max(ts, key=RANK.get) if ts else None
+
+def tier_of(db: Session, u: M.User) -> str:
+    from .rji_ai import user_admin
+    a = user_admin(db, u.id)
+    if a.get("tier") in TIERS and (not a.get("until") or int(a["until"]) > M.now_ms()): return a["tier"]
+    best = "free"
+    if (s := current(db, u.id)): best = s.tier
+    if (b := bundled(db, u)) and RANK[b] > RANK[best]: best = b
+    return best
+
+def sub_json(db: Session, u: M.User) -> dict:
+    s = current(db, u.id); b = bundled(db, u)
+    from .rji_ai import user_admin
+    a = user_admin(db, u.id); p = plans(db)
+    return {"tier": tier_of(db, u), "name": p[tier_of(db, u)]["name"], "paid": ({"id": s.id, "tier": s.tier, "period": s.period, "source": s.source, "endsAt": s.ends_at, "status": s.status} if s else None),
+            "bundled": b, "adminGrant": ({"tier": a["tier"], "until": a.get("until")} if a.get("tier") else None), "renewsItself": False}
+
+def on_paid(db: Session, o: M.Order) -> bool:
+    """mark_paid: an order of kind "rji" (ref_id "<tier>:<period>") starts the tier, or extends the same tier from its current end."""
+    if o.kind != "rji": return False
+    tier, _, period = (o.ref_id or "").partition(":")
+    if tier not in TIERS or period not in PERIOD_MS: return False
+    if db.scalar(select(RjiSub.id).where(RjiSub.order_id == o.id).limit(1)): return True     # idempotent: a webhook may come twice
+    now = M.now_ms(); cur = current(db, o.user_id)
+    start = cur.ends_at if cur and cur.tier == tier else now
+    db.add(RjiSub(user_id=o.user_id, tier=tier, period=period, source="paid", starts_at=start, ends_at=start + PERIOD_MS[period], order_id=o.id))
+    audit(db, f"order:{o.id}", "rji.plan.paid", f"{o.user_id} {tier} {period}"); return True
+
+
+def on_money_back(db: Session, o: M.Order) -> int:
+    """All of an "rji" order went back (full refund, or a lost chargeback): its plan period ends now. Called by routes_recon and disputes."""
+    if o.kind != "rji": return 0
+    n = 0
+    for s in db.scalars(select(RjiSub).where(RjiSub.order_id == o.id, RjiSub.status.in_(("active", "cancelled")))):
+        s.status = "ended"; n += 1
+    if n: audit(db, f"order:{o.id}", "rji.plan.ended", f"{o.user_id} money went back")
+    return n
+
+
+# ---------------------------------------------------------------- the person
+def _on(db: Session, u: M.User):
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+
+@router.get("/rji/plans")
+def list_plans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    from .rji_ai import CATALOGUE, entitlements
+    ent = entitlements(db); p = plans(db)
+    return {"mine": sub_json(db, u), "renewsItself": False, "note": "Nothing renews by itself: you pay each period when you choose to. No card details are stored by VibeLoop.",
+            "tiers": [{"tier": t, **p[t], "features": {fid: ent[fid][t] for fid in CATALOGUE}} for t in TIERS if p[t]["on"] or t == tier_of(db, u)]}
+
+class SubscribeIn(BaseModel):
+    tier: Literal["plus", "pro", "business"]; period: Literal["month", "year"] = "month"
+    provider: Literal["razorpay", "cashfree"] | None = None; coupon: str | None = Field(default=None, max_length=40)
+
+@router.post("/rji/subscribe")
+def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    p = plans(db)[b.tier]
+    if not p["on"] or p["custom"]: raise HTTPException(404, "This plan is not offered right now")
+    amount = int(p[b.period] or 0)
+    if amount <= 0: raise HTTPException(409, "This plan has no price yet")
+    from .routes_money import create_order, gate
+    gate(db, u, "subscriptions")
+    note = ""; used = None
+    if b.coupon:
+        from . import coupons as CP
+        CP.on(db, u); amount, row = CP.price(db, u, b.coupon, f"rji:{b.tier}", amount, hold=True); note = CP.note(row.key)
+        def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}      # the code's use is counted, as for a VibeLoop plan (audit 12 Dec)
+    return create_order(db, u, kind="rji", ref_id=f"{b.tier}:{b.period}", creator_id=None, amount=amount, currency="INR", provider=b.provider,
+                        description=f"{p['name']} ({b.period})", note=note, **({"on_created": used} if used else {}))
+
+class TrialIn(BaseModel): tier: Literal["plus", "pro", "business"]
+
+@router.post("/rji/trial")
+def trial(b: TrialIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    p = plans(db)[b.tier]
+    if not p["on"] or not p["trialDays"]: raise HTTPException(404, "No trial for this plan right now")
+    db.get(M.User, u.id, with_for_update=True)      # two taps at once: one trial (audit 12 Dec)
+    if db.scalar(select(RjiSub.id).where(RjiSub.user_id == u.id, RjiSub.tier == b.tier, RjiSub.source == "trial").limit(1)): raise HTTPException(409, "You have already had this trial")
+    if (c := current(db, u.id)) and RANK[c.tier] >= RANK[b.tier]: raise HTTPException(409, "You already have this plan or a higher one")
+    now = M.now_ms(); s = RjiSub(user_id=u.id, tier=b.tier, period="trial", source="trial", starts_at=now, ends_at=now + p["trialDays"] * DAY)
+    db.add(s); audit(db, u.handle, "rji.plan.trial", f"{b.tier} {p['trialDays']}d"); db.commit()
+    return sub_json(db, u)
+
+@router.post("/rji/cancel")
+def cancel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    s = current(db, u.id)
+    if not s or s.source == "admin": raise HTTPException(404, "No RJI AI plan to cancel")
+    for later in db.scalars(select(RjiSub).where(RjiSub.user_id == u.id, RjiSub.status == "active", RjiSub.source == "paid", RjiSub.ends_at > M.now_ms())): later.status = "cancelled"
+    s.status = "cancelled"; audit(db, u.handle, "rji.plan.cancel", s.id); db.commit()
+    return {"cancelled": True, "keepsUntil": s.ends_at, "message": "Your plan is not charged again. You keep it until the end date, then you are on Free Lifetime."}
+
+
+# ---------------------------------------------------------------- the Super Admin
+FIN = perm("finance")
+
+class PlanIn(BaseModel):
+    name: str | None = Field(default=None, max_length=40); month: int | None = Field(default=None, ge=0, le=100_000_000); year: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    trialDays: int | None = Field(default=None, ge=0, le=90); on: bool | None = None; blurb: str | None = Field(default=None, max_length=200)
+
+@router.get("/admin/rji/plans")
+def admin_plans(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return plans(db)
+
+@router.put("/admin/rji/plans")
+def put_plans(b: dict[str, PlanIn], a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    for t, x in b.items():
+        if t not in TIERS: raise HTTPException(422, f"unknown tier {t}")
+        if t == "free" and (x.on is False or x.month or x.year): raise HTTPException(409, "Free Lifetime stays on and free")
+    row = kv_lock(db, NS, "plans", {}); cur = dict(row.value or {})
+    for t, x in b.items(): cur[t] = {**(cur.get(t) or {}), **x.model_dump(exclude_none=True)}
+    row.value = cur; audit(db, a.handle, "rji.plans", ",".join(sorted(b))); db.commit()
+    return plans(db)

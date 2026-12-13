@@ -5,6 +5,11 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /sealed-sender/key",      # L1514 sealed sender (sealedSender OFF): the server's public verify key, the same for everyone; nothing private in it
+    "POST /sealed-sender/deliver/{uid}",      # L1514: no sign-in BY DESIGN (the server must not learn the sender); needs the recipient's access key (hash compared), IP rate limit, the same 401 for every failure, inbox capped
+    "POST /auth/qr-pair",      # owner 12 Dec (e) QR sign-in (qrPair OFF): the computer asking to be signed in has no session yet; otp_request limit by IP; answers only a random id + secret
+    "POST /auth/qr-pair/poll",      # same: needs the secret from the ask (hash compared), otp_verify limit; a session only after the phone approved
+    "GET /q/{code}",      # ad QR scan (routes_ad_qr): a printed code opened by anyone's camera; only a redirect to the campaign destination, or 404
     "POST /bot/send",      # R164 group bots (groupBots OFF): a bot token instead of a sign-in (HMAC compared in constant time), only to groups that added the bot, owner must still be here, limits.botPerMinute per bot
     "GET /app/pinning",      # owner decision 5 (vl4-packages): the signed list of certificate pins, read at launch before sign-in; limited per network address (NET_LIMITS "pinning") and cached for a minute
     "POST /auth/phone/ask",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); the same answer for any account typed
@@ -20,7 +25,7 @@ PUBLIC = {
     "GET /l/{code}",
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
-    "GET /public/help/ask", "GET /public/help/ask/status",      # owner 4 Dec: the website help box, answers from published help only, nothing about the asker; 404 while off; per-IP limit (public_help_ask)
+    "GET /public/help/ask", "GET /public/help/ask/status", "POST /public/help/ask/vote",      # owner 4 Dec: the website help box, answers from published help only, nothing about the asker; 404 while off; per-IP limit (public_help_ask)
     "GET /public/ads/library",      # gap L1552: ads shown in the last 90 days, ranges only, adults-only and restricted ones left out; 404 while off; per-IP limit (routes_ad_measure)
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
     "GET /legal/company",      # Company & legal details: published by law (IT Rules 2021 / DPDP): business name, grievance officer name, email, postal address, support email, court city, refund policy; never the registered address, CIN, nodal contact or a private phone (legal_settings.public_company, test_company_legal)
@@ -70,7 +75,9 @@ PUBLIC = {
     "GET /errors/catalog",
     "GET /f/{code}",
     "GET /geo/pin/{pin}",
+    "GET /geo/districts/{did}/pins",      # 84a3b6ee9: the PIN codes of one district for the place picker; public reference data, no person
     "GET /geo/states",
+    "GET /geo/districts/{did}/pins",      # public India Post PIN list of one district, paged; same IP limit "geo" as its siblings, no person data
     "GET /geo/states/{code}/districts",
     "GET /geo/zones-of",
     "GET /glow/brand-drops",
@@ -112,6 +119,9 @@ PUBLIC = {
     "POST /auth/otp/request",
     "POST /auth/otp/resend",
     "POST /auth/otp/verify",
+    "POST /auth/phone/start",
+    "POST /auth/phone/verify",
+    "GET /handles/random",
     "POST /auth/refresh",
     "POST /auth/register",
     "POST /auth/register/verify",

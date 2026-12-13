@@ -134,3 +134,22 @@ def test_account_erased(client, riya, on):
     _drop(canvas={"stickers": [PLAIN]}); client.post("/sparks", headers=riya, json={"id": "ly_blink", "text": "x", "layers": [T]})
     with SessionLocal() as db: purge_user(db, db.get(M.User, "usr_riya"), "test"); db.commit()
     with SessionLocal() as db: assert db.get(M.Post, "ly_drop").canvas is None and db.get(M.KV, (LR.NS, "ly_blink")) is None
+
+
+def test_draft_only_name_and_hidden_are_never_stored():
+    """R187 (vibeloop1, 11 Dec): a layer's `name` and `hidden` live in the draft only. The app never sends them (a hidden layer isn't
+    posted at all); if a client sends them anyway, the server keeps neither, so a viewer can't read a draft-only name."""
+    stored = L.check([L.Sticker(kind="text", value="hi", x=0.5, y=0.5, name="my label", hidden=True)], True)
+    assert stored and "name" not in stored[0] and "hidden" not in stored[0]
+
+
+def test_a_draft_keeps_name_and_hidden_and_posting_strips_them(client, riya):
+    """R187 (vibeloop1, 11 Dec): saved to the server and reopened, a draft keeps each layer's name and hidden; posting stores neither."""
+    layers = [{**T, "id": "l1", "name": "my label"}, {**T, "id": "l2", "value": "secret", "hidden": True}]
+    assert client.put("/me/drafts/dr_layers", headers=riya, json={"kind": "post", "body": {"text": "x", "layers": layers}, "device": "phone"}).status_code == 200
+    items = client.get("/me/drafts", headers=riya).json()["items"]           # reopened: the list the app reads drafts from
+    back = next(d for d in items if d["id"] == "dr_layers")["body"]["layers"]
+    assert back[0]["name"] == "my label" and back[1]["hidden"] is True        # the draft round-trip keeps both
+    _drop(); r = client.put("/posts/ly_drop/canvas", headers=riya, json={"stickers": [{**T, "name": "my label", "hidden": True}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["canvas"]["stickers"] == [PLAIN]                           # a client that sends them anyway: neither is stored

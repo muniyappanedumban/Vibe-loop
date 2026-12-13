@@ -21,7 +21,7 @@ recount(); onPlainChange(recount);
 AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });
 const here = (m: unknown) => (m === 'chat' ? 'chat' as const : 'social' as const);
-export const reduceMotion = () => allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);
+export const reduceMotion = () => safeMode() || allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);   // L1776 safe mode: still
 /** The one setting every motion helper reads (motionRules.allStill). */
 export function useReduceMotion(): boolean {
   const phone = usePhoneStill(); const picks = useMyPicks(); const side = useSession(s => here(s.module));
@@ -141,13 +141,15 @@ export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; l
 // (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
 import CATALOGUE from './motionCatalogue.json';
 import { placeAllowed, type Row } from './motionAllow';
+import { lowEndNow } from './deviceClass';
 import { allStill, type MotionPicks } from './motionRules';
 import { useSession } from './api';
 const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
-export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
+export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks, lowEndNow(cfg)); }
 import { useConfig } from './config';
 import { myPicks, useMyPicks } from './motionPick';
 import { adminStill } from './motionAllow';
+import { safeMode } from './recovery';
 export function useMotion(key: string): boolean {
   const rm = usePhoneStill(); const picks = useMyPicks();
   return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes

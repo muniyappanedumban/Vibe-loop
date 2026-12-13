@@ -1,6 +1,7 @@
 // Shopping tags (vlq #118). ProductTags: "Shop · n" chip under a Drop that carries canvas.products; tap → product cards,
 // card → ProductView. ProductTagPicker: in the composer, pick up to 5 of your own active Stash products.
 // Both hide when features.shoppingTags or features.store is off.
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
@@ -24,7 +25,7 @@ export function ProductTags({ postId, count, navigation }: { postId: string; cou
     <View style={{ marginHorizontal: 12, marginTop: 8 }}>
       <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={`Shop ${count} tagged product${count === 1 ? '' : 's'}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: '#E5F6EE' }}>
-        <Icon name="shop" size={13} color="#0D795C" /><Text style={{ color: '#0E7A4F', fontWeight: '700', fontSize: 12 }}>{$t("app.components.ProductTags.shop", "Shop ·")} {count}</Text>
+        <Icon name="shop" size={13} color={noGreen('#0D795C')} /><Text style={{ color: '#0E7A4F', fontWeight: '700', fontSize: 12 }}>{$t("app.components.ProductTags.shop", "Shop ·")} {count}</Text>
       </Pressable>
       {open ? (items === null ? <ActivityIndicator color={C.violet} style={{ marginTop: 6 }} /> : (
         <View style={{ gap: 6, marginTop: 6 }}>

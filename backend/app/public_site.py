@@ -414,6 +414,10 @@ def legal(slug: str, req: Request, db: Session = Depends(get_db)): return _one(r
 def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     from .v2common import find_by_handle
     u = find_by_handle(db, handle)
+    if not u:      # the @ID was changed: its old link leads to the new one while the old @ID is reserved
+        from .v2common import moved_to
+        from fastapi.responses import RedirectResponse
+        if _visible_user(n := moved_to(db, handle)): return RedirectResponse(f'{cfg(req)["base"]}/@{n.handle.lstrip("@")}', status_code=302)
     if not _visible_user(u): return not_found(req)
     c = cfg(req); idx = indexable_user(u)
     posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712

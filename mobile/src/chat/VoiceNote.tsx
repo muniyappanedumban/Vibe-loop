@@ -38,7 +38,7 @@ export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
       <Pressable accessibilityRole="button" onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), audio.playback().then(() => player.play())))} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={5} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <ChatIcon name={st.playing ? 'mute' : 'mic'} size={18} color={me ? '#fff' : CC.teal} />
+        <Ev motionKey="hush.voice_playback" kind="pop" trigger={st.playing}><ChatIcon name={st.playing ? 'mute' : 'mic'} size={18} color={me ? '#fff' : CC.teal} /></Ev>
       </Pressable>
       <View style={{ flex: 1 }}>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: me ? 'rgba(255,255,255,.3)' : CC.line }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: me ? '#fff' : CC.teal }} /></View>

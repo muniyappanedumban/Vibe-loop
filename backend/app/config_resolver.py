@@ -84,6 +84,11 @@ BASE["features"]["deviceRateLimit"] = False  # L64: writes also counted per phon
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"].setdefault("passwordChange", False)  # change or reset a password (routes_password.py)
 BASE["features"].setdefault("audioSlides", False)  # M3 a sound among the photos and videos of a post (routes_schedule.check_media_list); older apps can't show it
+BASE["features"].setdefault("signupId", False)  # R193: a new account opens after one ID proof is accepted (signup_id.py); OFF until the owner and a lawyer say
+BASE["features"].setdefault("recovery", False)  # L1776: restore last tab, safe mode after 3 failed starts, app details on support tickets (mobile/src/lib/recovery.ts)
+BASE["features"].setdefault("adultBlock", False)  # R193 (c): posts marked 18+ are never shown to anyone not known to be 18+ (adult_posts.py)
+BASE["features"].setdefault("sectionAge", False)  # R193: an admin age for Glow, Hush, Blink and Drift (section_age.py)
+BASE["features"].setdefault("teenSignup", False)  # R193: 16-17 may sign up, only while guardian consent (safety.parentalConsent) is on too
 BASE["features"].setdefault("blinkShots", False)  # B5 the author is told about a screenshot of a Blink (routes_v6.py); the app has to report it
 BASE["features"].setdefault("relatedPosts", False)  # G17 "more like this" under a post (related_posts.py)
 BASE["features"].setdefault("safetySignals", False)  # flags for staff: adults writing first to many under-18s, waves of reports (safety_signals.py)
@@ -144,6 +149,7 @@ BASE["features"]["groupMediaLinks"] = False  # R23 (c): group files open only fo
 BASE["features"]["tabEditor"] = False  # audit 5C: people reorder / hide optional Glow tabs (vibeloop4); OFF until the admin turns it on
 BASE["features"].setdefault("membersPosts", False)  # R105: members-only posts (with Earn memberships and the creator's own tiers)
 BASE["features"]["languagePacks"] = False  # R100 (owner, 2 Dec): English only until a native reviewer signs off each language; ON = the 18 packs apply
+BASE["features"]["skyline"] = True  # R190: the Skyline design, ON (owner 12 Dec); a person or group can still be switched back via access grants
 BASE["features"]["amoledTheme"] = False  # R90: the Black (AMOLED) appearance choice (vibeloop4), OFF until the admin turns it on
 for _k in ("quizTimer", "wanderVisited", "loopStagePill", "hubTabs", "motionPreview", "settingsReset", "permissionExplain", "saathiSources", "saathiSuggest", "speakUpVoice", "fanTally", "musicSticker", "wordCards"): BASE["features"][_k] = False   # R72 slice 4 parts (tab vibeloop4), OFF until the admin turns them on
 for _k in ("viewerSwipeDown", "searchJump", "draftLabel"): BASE["features"][_k] = False   # R72 slice 1 parts (tab vibeloop4), OFF
@@ -171,6 +177,8 @@ BASE["features"]["smartReplyChoice"] = False  # curated 089: the person's own "S
 BASE["features"]["hushCatchUp"] = True  # the Hush catch-up screen (released): its own admin switch (vibeloop7 admin sweep, vibeloop2)
 BASE["features"]["langDrafts"] = False  # R84: serve the packs' machine-drafted app strings (reviewed=false) — OFF until a native speaker reviews them (vibeloop2)
 BASE["features"]["catchUp"] = False  # audit-A G9: "You are all caught up" line in the Circle feed (vibeloop7), OFF until the admin turns it on
+BASE["features"]["tagMemory"] = False  # L1633: the make screen offers the hashtags this person used before (kept on the phone only), OFF
+BASE["features"]["publishBiometric"] = False  # L1558: releasing a Loop asks for this phone's fingerprint, face or screen lock first (as a cash-out does), OFF
 BASE["features"]["commentThreads"] = False  # R95: collapsible comment threads (vibeloop7), OFF until the admin turns it on
 BASE["features"]["mentionSuggest"] = False  # R95: @mention suggestions in the comment box (vibeloop7), OFF until the admin turns it on
 BASE["features"]["shareProfileCard"] = False  # R95: share-profile card with QR on Glow Profile (vibeloop7), OFF until the admin turns it on
@@ -251,7 +259,11 @@ BASE["features"].setdefault("adCoupons", False)  # L1485: promo codes that give 
 BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble"]})  # which packs the keyboard shows: vibe = VibeMoji, bubble = BubbleMoji; none = both
+BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask VibeLoop (decision 9): which language chips the help box shows; unknown codes are dropped
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
+# Landing website parts the admin can switch off (Switch Desk; vibeloop7's admin audit, 6 Dec). Released, so ON; web_properties tells the site which are off.
+for _k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"): BASE["features"].setdefault(_k, True)
+BASE["features"].setdefault("landingSkyline", False)   # R190: the public website in the Skyline design; OFF by default (needs skyline)
 BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
 BASE.setdefault("limits", {}).update({"businessPlanSeats": 5, "businessPlanUpdates": 5, "accountsPerPhone": 5}); BASE["features"].setdefault("phoneAccounts", False); BASE["features"].setdefault("businessPlans", False); BASE["features"].setdefault("businessPage", False)  # R153 business profile (business_page.py)
 BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
@@ -278,6 +290,18 @@ BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
 BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
+BASE["features"].setdefault("trustAutoDecide", False)  # owner 12 Dec: a genuine proof is accepted by itself; a bad number is asked again
+BASE["features"].setdefault("invoiceRegister", False)  # R193: one invoice register for finance
+BASE["features"].setdefault("invoiceNotice", False)  # R193: in-app notice when a payment's receipt is ready
+BASE["features"].setdefault("shopShipping", False)  # owner decision 5: physical goods delivered (address, shipped, received) after seller KYC
+BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access (owner 41 decisions)
+BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
+BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
+BASE["features"].setdefault("leadChat", False)  # owner 12 Dec leads part B: chat with a lead (Hush/Glow), a group per lead form
+BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF
+BASE["features"].setdefault("adsPrepayFull", False)  # R191: a per-impression campaign starts only when the wallet covers its whole budget
+BASE["features"].setdefault("adworks.ctaByGoal", False)  # R191 part 6: an ad's button must fit its campaign goal (routes_ad_creatives.CTA_GOALS)
+BASE["features"].setdefault("rootedWarning", False)  # L1528: a warning in Login & security when the phone looks rooted/jailbroken (expo-device)
 BASE["features"].setdefault("chatPhotos", True)  # R184 item 4: photos in chats (released: ON)
 BASE["features"].setdefault("chatVideos", True)  # R184 item 4: videos in chats (released: ON)
 BASE["features"].setdefault("chatDocuments", True)  # R184 item 4: documents in chats (released: ON)
@@ -296,6 +320,7 @@ BASE["features"]["staff_scopes"] = False  # R136 item 6: per-staff read-only/dra
 # R132 + R114 Ads Manager web (Glow side only; the web reads features[k] === true): all OFF until the owner turns them on
 # vibeloop7's admin-switch audit: each released Ads Manager page gets its own switch, ON as released (adsManager still closes them all)
 BASE["features"].update(dict.fromkeys(("adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius"), True))
+BASE["features"].update(dict.fromkeys(("adworks.newCampaigns", "adworks.walletTopup"), True))   # 12 Dec coverage sweep: starting a campaign and adding money, ON as released; running campaigns, bills and invoices stay open
 BASE["features"]["adworks.planner"] = False      # L1044 / L926 Campaign Planner: a month calendar of the business's own campaigns (web Ads Manager), OFF
 BASE["features"]["adworks.brandSwitch"] = False      # L347 BrandSwitch: work on one brand at a time in the web Ads Manager, OFF
 BASE["features"].update({"adworks.appeals": False, "adworks.audienceReport": False, "adworks.abTests": False, "adworks.teamRoles": False, "adworks.testEvents": False})     # last of the owner's 18 advertiser portal screens (web/src/portal.tsx)
@@ -375,6 +400,7 @@ BASE["features"]["phoneColors"] = False  # curated 060: a person may keep their 
 BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
 BASE["features"]["postVersions"] = False  # R187 §19 (bg vibeloop4): replacing a Drop's media keeps the old media as a version and marks "Media updated"; OFF until an admin turns it on
 BASE["features"]["draftsRecovery"] = False  # R187 §17 (bg vibeloop4): the composer keeps a copy on the phone and offers Continue where you left off after a close, crash or restart; OFF until an admin turns it on
+BASE["features"]["feedPrecompute"] = False  # scale (vl9 13 Dec): For You reads a worker-kept candidate pool and pages by keyset (feed_scale.py); OFF = the SQL path as before
 # R112: ON in the code defaults; staff can still turn each one OFF. Source: the owner, 2 Dec 2026 19:34 IST (vibeloop4's chat), asked us to follow our own
 # recommendation for features that were OFF. They named no features: this list is our recommendation, and the owner confirms it before any deploy.
 # Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21),
@@ -528,6 +554,7 @@ def user_layer(db: Session, uid: str) -> dict | None:
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
+TOP_KEYS["landingHelpAskSettings"] = dict
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -560,14 +587,17 @@ ZONE_LEVELS = ("region", "zone", "city", "town", "local_area")
 
 def is_regional(z: dict) -> bool:
     """A zone limited to part of a country. Being in the country alone never puts anyone in it."""
-    return bool(z.get("states") or z.get("districts") or z.get("pins"))
+    return bool(z.get("states") or z.get("districts") or z.get("pins") or z.get("shapes"))
 
-def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "") -> str:
+def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "", point: tuple | None = None) -> str:
     """EM-11: the most specific zone wins — PIN, then district (STATE:slug or name), then state, then country, then "*".
     Before this only the country was used, so a zone's states never applied to config."""
     from .india_states import codes, hit   # Telangana TG/TS and Odisha OD/OR are one state (restacked 74188271)
     st, dist = (state or "").upper(), (district or "").lower()
     keys = {f"{c.lower()}:{dist.split(':', 1)[-1]}" for c in codes(st)}
+    if point:      # a drawn map area (map_shapes) is the most specific match; only resolve() passes one, and only while features.mapZones is ON
+        from .map_shapes import pick
+        if (k := pick(zs, point[0], point[1])): return k
     if pin:
         for k, z in zs.items():
             if pin in (z.get("pins") or []): return k
@@ -727,7 +757,11 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     eng = english_only(m["layers"])
     if eng: lang = "en"      # R100: no other language's strings while languagePacks is OFF, whatever the profile says
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
-    zone = zone if zone in m["zones"] else zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
+    point = None
+    if user and zone not in m["zones"] and p.get("pin"):
+        from . import map_shapes as _MS
+        if _MS.is_on(m["layers"]) and _MS.any_shapes(m["zones"]): point = _MS.pin_point(db, str(p["pin"]))
+    zone = zone if zone in m["zones"] else zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""), point)
     camp = active_campaign(m.get("camps") or [], zone)
     ls = m["layers"]; c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""          # bounded: never a raw client string in a cache key
@@ -761,7 +795,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     rolls = m.get("rollouts") or {}
     feats, _ = FR.apply(cfg["features"], rolls, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls, m.get("where")))
-    cfg = overlay({**cfg, "features": feats})
+    cfg = _AP.for_person(overlay({**cfg, "features": feats}))     # R190: Skyline and its glass mode only for people who have it
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
     return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),
                                  "userToggles": switchable(m.get("rules"), m.get("userToggles"))}))

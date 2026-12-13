@@ -69,4 +69,43 @@ function Invoices() {
         <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => open?.id === i.id ? setOpen(null) : run(async () => setOpen(await api<Full>(`/admin/ads/invoices/${i.id}`)))}>{open?.id === i.id ? 'Close' : 'Buyer'}</button></td></tr>)}</tbody></table>{r.data!.invoices.length >= 500 ? <p className="muted small">Only the newest 500 are shown. Choose a month to see the others.</p> : null}</div>}</Gate></Card>;
 }
 
-export function TaxDesk() { return <div className="grid"><Details /><Summary /><Invoices /></div>; }
+type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[] };
+/** Owner decision 2: SAC per category, TDS/TCS and promo credit booking (tax_rules.py, switch taxRules). Nothing is preset: values come from the CA. */
+function TaxRules() {
+  const { Card, Gate } = KIT; const r = useApi<Rules>('/admin/finance/tax-rules'); const [e, setE] = useState<Partial<Rules> & { tds?: string; tcs?: string; reason?: string }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  return <Gate rs={[r]}>{() => {
+    const g = r.data!; const sac = { ...g.sac, ...(e.sac ?? {}) }; const pct = (v: number | null) => v === null ? '' : String(v / 100);
+    const tds = e.tds ?? pct(g.tdsBps), tcs = e.tcs ?? pct(g.tcsBps); const bps = (v: string) => v.trim() === '' ? null : Math.round(Number(v) * 100);
+    const bad = Object.values(sac).some(v => v && !/^99\d{4}$/.test(v)) || [tds, tcs].some(v => v.trim() !== '' && !(Number(v) >= 0 && Number(v) <= 30)) || (e.reason ?? '').trim().length < 5;
+    const save = async () => { setBusy(true); setMsg('');
+      try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: e.caReference ?? g.caReference, reason: e.reason } });
+        setE({}); setMsg(res?.approvalRequired ? 'Sent for approval: a second finance person must approve it' : 'Saved'); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
+    return <Card title="Tax rules (from your CA)">
+      <p className="small">SAC codes per category, TDS/TCS rates and how promo credit is booked. Blank means not set: nothing is guessed. TDS/TCS are stored only; nothing is deducted yet.</p>
+      <div className="fgrid">{g.categories.map(c => <label key={c}><small>SAC · {word(c)}</small><input maxLength={6} value={sac[c] ?? ''} placeholder="99xxxx" onChange={ev => setE({ ...e, sac: { ...(e.sac ?? {}), [c]: ev.target.value.trim() } })} /></label>)}</div>
+      <div className="fgrid mt">
+        <label><small>TDS in %</small><input type="number" min={0} max={30} step={0.1} value={tds} onChange={ev => setE({ ...e, tds: ev.target.value })} /></label>
+        <label><small>TCS in %</small><input type="number" min={0} max={30} step={0.1} value={tcs} onChange={ev => setE({ ...e, tcs: ev.target.value })} /></label>
+        <label><small>Promo credit is</small><select value={e.promoCredit ?? g.promoCredit} onChange={ev => setE({ ...e, promoCredit: ev.target.value as Rules['promoCredit'] })}><option value="discount">a discount on the invoice</option><option value="expense">a marketing expense</option></select></label>
+        <label><small>CA reference</small><input maxLength={200} value={e.caReference ?? g.caReference} onChange={ev => setE({ ...e, caReference: ev.target.value })} /></label>
+        <label><small>Why (for the record)</small><input maxLength={300} value={e.reason ?? ''} onChange={ev => setE({ ...e, reason: ev.target.value })} /></label></div>
+      <div className="row mt"><button className="btn sm" disabled={busy || bad} onClick={save}>Save</button></div>
+      {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+  }}</Gate>;
+}
+
+/** R193: every invoice and receipt in one list (routes_invoice_register.py, switch invoiceRegister). */
+function Register() {
+  const { Card } = KIT; const [from, setFrom] = useState(thisMonth); const [to, setTo] = useState(thisMonth); const [cat, setCat] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const ok = !!from && !!to && from <= to; const q = `from=${from}&to=${to}&category=${cat}`;
+  const r = useApi<{ items: { at: number; category: string; document: string; number: string; ref: string; gross: number; status: string }[]; count: number }>(ok ? `/admin/finance/invoices?${q}` : null);
+  const file = async () => { setBusy(true); setMsg(''); try { await downloadCsv(`/admin/finance/invoices?${q}&format=csv`, `invoices-${from}-${to}.csv`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Invoice register" extra={<button className="btn sm ghost" disabled={busy || !ok} onClick={file}>Download file</button>}>
+    <div className="row"><input type="month" value={from} onChange={e => setFrom(e.target.value)} /><input type="month" value={to} onChange={e => setTo(e.target.value)} />
+      <select value={cat} onChange={e => setCat(e.target.value)}><option value="">All</option><option value="orders">Payments</option><option value="ads">Advertising</option></select></div>
+    {r.error ? <p className="small">{r.error}</p> : r.data ? <table className="mt"><thead><tr><th>Date</th><th>Category</th><th>Document</th><th>Number</th><th>Amount</th><th>Status</th></tr></thead>
+      <tbody>{r.data.items.slice(0, 200).map(x => <tr key={x.ref}><td>{day(x.at)}</td><td>{x.category}</td><td>{x.document}</td><td>{x.number || '—'}</td><td>{rs(x.gross)}</td><td>{x.status}</td></tr>)}</tbody></table> : null}
+    {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}
+
+export function TaxDesk() { return <div className="grid"><Details /><TaxRules /><Summary /><Register /><Invoices /></div>; }

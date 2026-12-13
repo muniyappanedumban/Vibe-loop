@@ -1,3 +1,4 @@
+import { OffNote } from '../../components/OffNote';
 // R77 Volleyball (vibeloop6): 2 vs 2, you + a teammate against two computer players, drawn in code (react-native-svg): sand court,
 // lines, net with posts, our own player figures, a striped ball with its shadow (height = shadow gap). Rules/flight: lib/games16/volleyball.
 // Jump at the net to block their attack, or before a spike to hit harder.
@@ -60,7 +61,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on, playing]);
   const moServe = useMotion('glow.game_volleyball_serve'); const moSpike = useMotion('glow.game_volleyball_spike'); const moPoint = useMotion('glow.game_volleyball_point'); const moWin = useMotion('glow.game_volleyball_win'); const moBlock = useMotion('glow.game_volleyball_block'); const moTurn = useMotion('glow.game_volleyball_rotation');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><OffNote text={$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
   const p = ballAt(s); const mine = canTouch(s, 0); const serving = !s.ball && s.server === 0 && (!s.four || s.four.srv === 0) && s.winner == null;
   const doShot = (k: Shot) => { const aim = s.pl[2].x + s.pl[3].x > 1 ? 0.12 : 0.88; put.current(play(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });

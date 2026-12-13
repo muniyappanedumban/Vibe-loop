@@ -86,7 +86,7 @@ export function Login() {
       if (!/^\d{6,8}$/.test(code.trim())) { setState({ kind: 'error', message: 'Enter the 6-digit code from your authenticator app.' }); return; }
       setState({ kind: 'busy' });
       try { const r = await auth.verifyMfa({ ticket, code: code.trim() }); setTicket(null); setCode(''); await finish(r.token, r.user?.handle); }
-      catch (err) { setState({ kind: 'error', message: (err as ApiError).message }); }
+      catch (err) { const e = err as ApiError; setState({ kind: 'error', message: e.status === 404 ? 'Signing in on the website is turned off right now. Please use the VibeLoop app.' : e.message }); }
       return;
     }
     const errs = validateLogin(v); setErrors(errs);
@@ -98,7 +98,8 @@ export function Login() {
       if (isMfa(r)) { setV(s => ({ ...s, password: '' })); setTicket(r.mfaTicket); setState({ kind: 'idle' }); return; }
       await finish(r.token, r.user?.handle);
     } catch (err) {
-      setState({ kind: 'error', message: (err as ApiError).message });
+      const e = err as ApiError;      // 404: sign-in on the website is switched off (landingLogin), also halfway through the second step
+      setState({ kind: 'error', message: e.status === 404 ? 'Signing in on the website is turned off right now. Please use the VibeLoop app.' : e.message });
       track({ name: 'form_result', form: 'login', outcome: 'error' });
     }
   }
@@ -171,7 +172,8 @@ export function Signup() {
       setState({ kind: 'done', handle: r.user?.handle ?? '@' + normaliseHandle(v.handle) });
       track({ name: 'form_result', form: 'signup', outcome: 'success' });
     } catch (err) {
-      setState({ kind: 'error', message: (err as ApiError).message });
+      const e = err as ApiError;      // 404: joining on the website is switched off (landingSignup)
+      setState({ kind: 'error', message: e.status === 404 ? 'Joining on the website is turned off right now. Please get the VibeLoop app.' : e.message });
       track({ name: 'form_result', form: 'signup', outcome: 'error' });
     }
   }

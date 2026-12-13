@@ -179,3 +179,69 @@ def answer(fid: str, action: Literal["accept", "decline"], u: M.User = Depends(c
     audit(db, u.handle, "leadform.invite_accept", f"{fid} {res}"); db.commit()
     if res not in ("joined", "already"): raise HTTPException(409, "You can't join this group")
     return {"status": "accepted", "result": res}
+
+
+# ---------------------------------------------------------------- owner 12 Dec, leads part B: chat with a lead, a group per form
+# features.leadChat (OFF). Only people who said yes to being contacted (lead form: marketing opt-in; ad lead: consent) and who
+# are signed-in VibeLoop users. The chat is the normal one-per-pair chat (open_dm): a stranger gets it as a message request,
+# and blocks win. The group is a normal Hush group the form owner runs; people still join only by saying yes (do_join, invites).
+class ChatIn(BaseModel):
+    module: Literal["hush", "glow"] = "hush"
+
+
+def _chat_on(db: Session, u: M.User):
+    from .realtime import feature
+    if feature(db, u, "leadChat") is not True: raise HTTPException(404, "Not available")
+
+
+def _open_lead_chat(db: Session, me: M.User, uid: str | None, module: str) -> dict:
+    t = db.get(M.User, uid) if uid else None
+    if not t or getattr(t, "deleted", False): raise HTTPException(409, "This lead has no VibeLoop account to chat with")
+    if t.id == me.id: raise HTTPException(400, "That's you")
+    from .routes_chat import open_dm
+    c = open_dm(db, me, t, module); return {"convId": c.id, "module": module}
+
+
+@router.post("/lead-forms/{fid}/responses/{rid}/chat")
+def chat_form_lead(fid: str, rid: str, b: ChatIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from .routes_leadforms import LeadResponse, _on, _own
+    _on(db, u); _chat_on(db, u); f = _own(db, fid, u)
+    r = db.get(LeadResponse, rid)
+    if not r or r.form_id != f.id: raise HTTPException(404, "Lead not found")
+    if r.status in ("invalid", "withdrawn") or not r.marketing_opt_in: raise HTTPException(403, "This person didn't agree to be contacted")
+    out = _open_lead_chat(db, u, r.user_id, b.module)
+    if r.status == "new": r.status = "contacted"
+    audit(db, u.handle, "leadform.chat", f"{fid} {rid}"); db.commit(); return out
+
+
+@router.post("/business/leads/{lid}/chat")
+def chat_ad_lead(lid: str, b: ChatIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    _chat_on(db, u)
+    from .routes_ad_creatives import AdLead
+    from .routes_advertisers import my_adv
+    a = my_adv(db, u); x = db.get(AdLead, lid)
+    if not x or x.advertiser_id != a.id: raise HTTPException(404, "Lead not found")
+    if not x.consent: raise HTTPException(403, "This person didn't agree to be contacted")
+    out = _open_lead_chat(db, u, x.user_id, b.module)
+    if not x.stage: x.stage = "contacted"
+    audit(db, u.handle, "leads.chat", lid); db.commit(); return out
+
+
+@router.post("/lead-forms/{fid}/auto-group")
+def auto_group(fid: str, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    """A Hush group for this form, run by its owner, made once; the form then leads there. Its size limit is the admin's
+    leads joinCaps.group (1,000 by default), checked on every join."""
+    from .routes_leadforms import _on, _own
+    from .routes_groups import G, need_parent
+    from . import lead_billing as LB
+    _on(db, u); _chat_on(db, u); f = _own(db, fid, u)
+    j = (f.spec or {}).get("join") or {}
+    if j.get("auto") and (c := db.get(M.Conv, j.get("refId") or "")) and c.group:
+        need_parent(db, c, u.id)                                              # R44: a ban from the group it made still holds
+        return {"join": j, "convId": c.id, "made": False, "cap": int(LB.settings(db)["joinCaps"]["group"])}
+    c = M.Conv(title=(" ".join(f.name.split()) or "Leads")[:80], group=True, members=[u.id], created_by=u.id,
+               state={u.id: {}, G: {"owner": u.id, "admins": [], "onlyAdminsPost": False}})
+    db.add(c); db.flush(); need_parent(db, c, u.id)                           # R44: same ban check as every other way in
+    j = {"kind": "group", "refId": c.id, "auto": True}; f.spec = {**(f.spec or {}), "join": j}
+    audit(db, u.handle, "leadform.auto_group", f"{fid} {c.id}"); db.commit()
+    return {"join": j, "convId": c.id, "made": True, "cap": int(LB.settings(db)["joinCaps"]["group"])}

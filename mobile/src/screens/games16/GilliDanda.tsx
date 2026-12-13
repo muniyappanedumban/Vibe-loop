@@ -1,3 +1,4 @@
+import { OffNote } from '../../components/OffNote';
 // R77 first playable: Gilli-Danda (new style, id gillidanda2), side view drawn in code: village ground at dusk, the batter with the danda,
 // three fielders, the gilli's flight. Two timing taps (pop, then strike). The meters ARE the game, so they run even with Reduce Motion;
 // the flight then lands at once. Switch: chatGames AND game_gillidanda2 (OFF). The old Gilli screen stays (OFF), untouched.
@@ -37,7 +38,7 @@ export function GameGilliDanda() {
     const loop = () => { setT(Date.now() - t0.current); raf.current = requestAnimationFrame(loop); }; raf.current = requestAnimationFrame(loop);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); }; }, [phase]);
   useEffect(() => { if (phase === 'fly' && fly && t / 1000 >= fly.h.flight) { const n = record(m, fly.h); setM(n); setPhase('ready'); if (n.over) setParty(true); } }, [t, phase]);
-  if (!on) return <Screen><Header title={$t("app.screens.games16.GilliDanda.title", "Gilli Danda")} /><Text style={T.small}>{$t("app.screens.games16.GilliDanda.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.GilliDanda.title", "Gilli Danda")} /><OffNote text={$t("app.screens.games16.GilliDanda.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
   const v = meter(t);
   const tap = () => {
     if (m.over) return;

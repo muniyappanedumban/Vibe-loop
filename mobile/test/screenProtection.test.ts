@@ -26,7 +26,7 @@ test('the guard is on the Hush chat room and on private Glow posts, and is relea
 });
 test('uses the server contract and the entry rows exist', () => {
   const s = __RFS(new URL('../src/screens/ScreenProtection.tsx', import.meta.url), 'utf8');
-  for (const k of ["'/me/screen-protection'", "'/me/hush-settings', { blockScreenshots: on }", "'PUT', '/me/screen-protection', { glow: on }"]) assert.ok(s.includes(k), k);
+  for (const k of ["'/me/screen-protection'", "patchHush({ blockScreenshots: on })", "'PUT', '/me/screen-protection', { glow: on }"]) assert.ok(s.includes(k), k);
   assert.match(__RFS(new URL('../src/chat/screens/HushSettings.tsx', import.meta.url), 'utf8'), /go\('ScreenProtection'\)/);
 });
 test('owner spec: the switch shows only when the admin allows a choice; otherwise a clear VibeLoop state (and the same for disappearing messages)', () => {

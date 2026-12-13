@@ -1,9 +1,12 @@
+import { OffNote } from '../components/OffNote';
 // R51 batch 3 (16 games): skill games on one timing meter, the two race boards, three team games, Antakshari, Draw & Guess.
 // Plain RN Views only; each OFF unless the admin turned it on (chatGames AND game_<id> exactly true); pass-the-phone where 2+.
+import { SkyGlyph } from '../components/SkyGlyph';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Screen, Header, Btn, Field } from '../components/UI';
+import { Screen, Header, Btn, Field, Card } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { gamesOn } from '../lib/games';
@@ -16,7 +19,7 @@ import { WORDS, pixNew, pixToggle, pixClear } from '../lib/games5/pixel';
 import { isRight } from '../lib/games5/content';
 
 const useAllowed = (id: string) => useConfig(x => gamesOn(x.cfg.features) && x.cfg.features[`game_${id}`] === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Games5c.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5c.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
 const PC = ['#3E63DD', '#E5484D', '#30A46C', '#F5A524'];
 
 function SkillGame({ id }: { id: SkillId }) {
@@ -28,7 +31,7 @@ function SkillGame({ id }: { id: SkillId }) {
   return <Screen><View testID={`game-${id}`}><Header title={def.name} sub={s.over ? `Done · ${s.score.map((x, i) => `P${i + 1} ${x}`).join(' · ')}` : `Round ${s.round + 1} of ${s.rounds}${players > 1 ? ` · Player ${s.turn + 1}` : ''} · ${s.score.join(' – ')}`} />
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[1, 2, 3, 4].map(n => <Btn key={n} small kind={players === n ? 'prism' : 'ghost'} title={n === 1 ? 'Solo' : `${n} players`} onPress={() => { setPlayers(n); setS(skNew(id, n)); }} />)}</View>
     <View testID={`game-${id}-board`} style={{ height: 56, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, marginVertical: S.lg, overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', left: `${a}%`, width: `${b - a}%`, top: 0, bottom: 0, backgroundColor: '#30A46C44' }} />
+      <View style={{ position: 'absolute', left: `${a}%`, width: `${b - a}%`, top: 0, bottom: 0, backgroundColor: noGreen('#30A46C') + '44' }} />
       <View style={{ position: 'absolute', left: `${pos}%`, width: 6, marginLeft: -3, top: 0, bottom: 0, backgroundColor: C.ink }} />
     </View>
     <Text style={T.small}>{$t("app.screens.Games5c.tap_when_the_line_is_inside_the_green_ba", "Tap when the line is inside the green band. The closer to its centre, the better.")}</Text>
@@ -49,7 +52,7 @@ function RaceGame({ id }: { id: RaceId }) {
       {r.pawns.map((ps, p) => <View key={p} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Text style={{ width: 24, fontWeight: '800', color: PC[p] }}>P{p + 1}</Text>
         {ps.map((st, k) => <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Pawn ${k + 1} of player ${p + 1}, ${st < 0 ? 'at home' : st >= len ? 'finished' : `step ${st}`}`} disabled={p !== r.turn || thr == null || r.winner != null}
           onPress={() => { setR(raceMove(r, k, thr!)); setThr(null); }} style={{ flex: 1, height: 40, borderRadius: 10, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: p === r.turn && thr != null ? '#FFF4D6' : C.surface }}>
-          <Text style={{ fontWeight: '700', color: C.ink }}>{st < 0 ? 'home' : st >= len ? '✓' : st}</Text></Pressable>)}</View>)}
+          <Text style={{ fontWeight: '700', color: C.ink }}>{st < 0 ? 'home' : st >= len ? <SkyGlyph name="check" off="✓" size={16} /> : st}</Text></Pressable>)}</View>)}
     </View>
     <Text style={T.small}>{$t("app.screens.Games5c.throw_the_4_cowries_a_4_or_an_8_none_fac", "Throw the 4 cowries. A 4 or an 8 (none face up) lets a pawn in and gives another throw. Land exactly on")} {len} {$t("app.screens.Games5c.to_finish", "to finish.")}</Text>
     {r.winner == null && thr == null ? <Btn title={$t("app.screens.Games5c.throw_cowries", "Throw cowries")} onPress={() => setThr(throwValue([0, 1, 2, 3].filter(() => Math.random() < 0.5).length))} style={{ marginTop: S.md }} /> : null}
@@ -85,7 +88,7 @@ export function GameAntakshari() {
   return <Screen><View testID="game-antakshari"><Header title={$t("app.screens.Games5c.antakshari", "Antakshari")} sub={`Team ${team ? 'B' : 'A'} · ${lines.filter(l => l.by === 0 && !l.pass).length} – ${lines.filter(l => l.by === 1 && !l.pass).length}`} />
     <Text style={T.small}>{$t("app.screens.Games5c.sing_a_line_that_starts_with_the_last_le", "Sing a line that starts with the last letter of the other team’s line, then type the first words here. The app checks the letter only; songs are never played or stored. Sing songs you wrote or that you may sing.")}</Text>
     <View testID="game-antakshari-board" style={{ marginVertical: S.md, alignItems: 'center' }}>
-      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: team ? '#E0F2F1' : '#FFF4D6', alignItems: 'center', justifyContent: 'center', marginBottom: S.sm }}><Text style={{ fontSize: 44, fontWeight: '800', color: C.ink }} accessibilityLabel={need ? `Next letter ${need}` : 'Any letter'}>{need || '★'}</Text></View>
+      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: team ? '#E0F2F1' : '#FFF4D6', alignItems: 'center', justifyContent: 'center', marginBottom: S.sm }}><Text style={{ fontSize: 44, fontWeight: '800', color: C.ink }} accessibilityLabel={need ? `Next letter ${need}` : 'Any letter'}>{need || <SkyGlyph name="star" off="★" size={44} />}</Text></View>
       <Text style={T.small}>{need ? `Team ${team ? 'B' : 'A'}: start with “${need}”` : `Team ${team ? 'B' : 'A'} starts: any line`}</Text>
       {lines.slice(-6).map((l, i) => <Text key={i} style={[T.small, { alignSelf: 'stretch' }]}>{l.by ? 'B' : 'A'}: {l.pass ? 'passed' : l.t}</Text>)}</View>
     <Field value={txt} onChangeText={t => { setTxt(t); setErr(''); }} placeholder={$t("app.screens.Games5c.first_words_of_your_line", "First words of your line")} maxLength={80} />
@@ -118,7 +121,7 @@ export function GameWordChain() {
   const play = (w: string) => { const v = w.trim().toLowerCase(); if (!chains(prev, v)) return setErr(`Start with “${need}”`); if (used.includes(v)) return setErr('Already used'); setUsed([...used, v]); setTxt(''); setErr(''); };
   return <Screen><View testID="game-wordchain"><Header title={$t("app.screens.Games5c.word_chain", "Word Chain")} sub={`${used.length} words · Player ${(used.length % 2) + 1}`} />
     <View testID="game-wordchain-board" style={{ alignItems: 'center', marginVertical: S.md }}>
-      <View style={{ width: 96, height: 96, borderRadius: 24, backgroundColor: '#EEF2FF', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-4deg' }] }}><Text style={{ fontSize: 44, fontWeight: '800', color: C.ink }}>{need || '★'}</Text></View>
+      <View style={{ width: 96, height: 96, borderRadius: 24, backgroundColor: '#EEF2FF', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-4deg' }] }}><Text style={{ fontSize: 44, fontWeight: '800', color: C.ink }}>{need || <SkyGlyph name="star" off="★" size={44} />}</Text></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.md }}>{used.slice(-8).map((w, i) => <Text key={i} style={{ paddingHorizontal: S.sm, paddingVertical: 4, borderRadius: 10, backgroundColor: i % 2 ? '#E0F2F1' : '#FFF4D6', color: C.ink, fontWeight: '700' }}>{w}</Text>)}</View>
     </View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'center', marginBottom: S.sm }}>{offer.map(w => <Btn key={w} small kind="ghost" title={w} onPress={() => play(w)} />)}</View>

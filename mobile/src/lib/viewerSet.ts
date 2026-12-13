@@ -3,7 +3,7 @@
 export type ViewerItem = { key: string; kind: 'image' | 'video'; uri: string; caption?: string; from?: string; at?: number; durationSec?: number | null;
   state?: 'ready' | 'tap' | 'pending' | 'failed' | 'held' | 'gone'; progress?: number; note?: string; expiresAt?: number | null; preload?: boolean; edit?: any; photoEdit?: any;
   lens?: string | null; recipe?: unknown; city?: string | null; stickers?: any[] | null; over?: { text: string; color: string; y: number } | null;   // what the card draws over the media (lens, text stickers, canvas caption)
-  priv?: boolean };   // tap: auto-download is off, nothing is fetched until asked. held: not available. note: the sentence to show. priv: private video (VideoClip gets it when it has the prop)
+  priv?: boolean; resumeId?: string };   // resumeId: the Drop's id, so a long video carries on where I stopped (item 30, features.library)   // tap: auto-download is off, nothing is fetched until asked. held: not available. note: the sentence to show. priv: private video (VideoClip gets it when it has the prop)
 export const keyOf = (postId: string, i: number) => `${postId}:${i}`;
 export const indexOf = (items: readonly ViewerItem[], key: string | null) => items.findIndex(i => i.key === key);
 /** The neighbour, or null at the end or when the current item is no longer in the list (never a guess). */

@@ -64,6 +64,7 @@ def suggested(limit: int = Query(10, ge=1, le=30), u: M.User = Depends(current_u
     if (u.profile or {}).get("teen"):  # teens: no suggestions from adults they don't know
         rows = [s for s in rows if (authors.get(s.author_id) and (authors[s.author_id].profile or {}).get("teen"))]
     rows = [s for s in rows if authors.get(s.author_id) and not authors[s.author_id].suspended]
+    from .reposts import drop_orphans; rows = drop_orphans(db, u, rows)   # a repost Blink never stays without its original (R187 s21)
     mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} | cp["interested"].get("topic", set())
     topics = dict(db.execute(select(M.Post.author_id, func.array_agg(func.lower(M.Post.interest))).where(M.Post.author_id.in_({s.author_id for s in rows} or {""}),
                                                                                                          M.Post.at > now - 30 * DAY).group_by(M.Post.author_id)).all())

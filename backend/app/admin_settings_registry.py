@@ -21,6 +21,7 @@ from .security import audit
 router = APIRouter(tags=["admin"])
 READ = perm("config.read")
 WRITE = perm("config.write")
+PEOPLE = perm("users.read")   # a named person's state is people data: needs this as well as config.read
 NUMBERS = perm("analytics.read")
 TARGET = "settings.registry"
 
@@ -39,7 +40,12 @@ def _high_changed(old: dict, new: dict) -> list[str]:
 
 def _clean(rules: dict) -> dict:
     """The same filter save_rules applies, so what a second person approves is exactly what gets saved."""
-    return {k: {a: b for a, b in x.items() if a in SR.RULE_KEYS} for k, x in (rules or {}).items() if k in SR.BY_ID and isinstance(x, dict)}
+    out = {k: {a: b for a, b in x.items() if a in SR.RULE_KEYS} for k, x in (rules or {}).items() if k in SR.BY_ID and isinstance(x, dict)}
+    for k, x in out.items():
+        if "access" in x and x["access"] not in SR.ACCESS: raise HTTPException(422, f"{k}: access must be any, free or paid")
+        if "rolloutPct" in x and not (isinstance(x["rolloutPct"], int) and not isinstance(x["rolloutPct"], bool) and 0 <= x["rolloutPct"] <= 100):
+            raise HTTPException(422, f"{k}: rolloutPct must be a whole number from 0 to 100")
+    return out
 
 
 @router.get("/admin/settings-registry")
@@ -108,3 +114,31 @@ def _register():
     MC.register(TARGET)(apply)
     MC.LOOK[TARGET] = "Settings rules: compare the privacy, safety or money settings asked for with what people have now."
 _register()
+
+
+@router.get("/admin/settings-registry/{rid}/preview")
+def preview(rid: str, state: str = "", district: str = "", pin: str = "", a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """The effective value of one setting for a place the admin types (state code, STATE:district id, PIN), via its feature's location rule.
+    A setting with no feature gate has no location rule, and says so. Reads no person."""
+    from . import location_rules as LR
+    r = SR.BY_ID.get(rid)
+    if r is None: raise HTTPException(404, "Setting not found")
+    out = {"id": rid, "gate": r.get("gate"), "rule": SR.rules_of(db).get(rid) or {}, "location": None}
+    if r.get("gate"):
+        out["location"] = LR.effective_view(r["gate"], state, district, pin, None, None, "", a, db)
+    return out
+
+
+@router.get("/admin/settings-registry/{rid}/people/{uid}/preview")
+def preview_person(rid: str, uid: str, state: str = "", district: str = "", pin: str = "", a: M.User = Depends(READ), _p: M.User = Depends(PEOPLE), db: Session = Depends(get_db)):
+    """One person's value for one setting, optionally at a place. A private read: logged with who looked, whose, and which setting."""
+    from . import location_rules as LR
+    r = SR.BY_ID.get(rid)
+    if r is None: raise HTTPException(404, "Setting not found")
+    u = db.get(M.User, uid)
+    if u is None: raise HTTPException(404, "Person not found")
+    audit(db, a.handle, "settings.preview_read", f"{rid} uid={uid}"[:300]); db.commit()
+    out = {"id": rid, "gate": r.get("gate"), "person": SR.state(db, u, r, SR.rules_of(db), None), "location": None}
+    if r.get("gate"):
+        out["location"] = LR.effective_view(r["gate"], state, district, pin, None, None, uid, a, db)
+    return out

@@ -1,0 +1,127 @@
+// R190 Skyline: the ONE shared token file (owner GO, 11 Dec; picks = choice 1 everywhere). Every lane restyles from here;
+// nobody writes their own colours, type, spacing, radius or glass. Values are taken from the approved preview
+// (claude.ai artifact QVG21iKmnKXRXBC6BCXGGi: Glow, Hush in light / dark / glass). No green anywhere (owner).
+// Glow: sky blue + indigo-violet. Hush: indigo + orchid ("a little different", owner). Glass: white frosted panels over a
+// dark navy ground lit by three soft colour glows, blur 20.
+// Shown only while features.skyline is ON (default OFF). With it OFF nothing here is read and the app looks as today.
+// Pure: no React. useSkyline() (skylineHooks.ts) picks the mode for the person; screens take tokens from it.
+
+export type SkyModule = 'glow' | 'hush';
+export type SkyMode = 'light' | 'dark' | 'glass';
+
+export type SkyColors = {
+  /** the screen ground (glass: the base under the glows) */ bg: string;
+  /** cards, sheets, bars */ surface: string;
+  /** chips, inputs, quiet fills */ surface2: string;
+  /** main text */ ink: string;
+  /** secondary text, icons at rest */ inkSoft: string;
+  /** hairlines and borders */ line: string;
+  /** the module's accent: links, active tab, focus */ accent: string;
+  /** the second accent, paired with accent in the brand gradient */ accent2: string;
+  /** text and icons on the accent / gradient */ onAccent: string;
+  /** brand gradient, 135deg: primary buttons, the raised centre tab, selected states */ gradient: readonly [string, string];
+  /** danger stays red (not part of the brand palette) */ danger: string;
+  /** warning / story ring warm tones (orange to pink to violet), never green */ warm: readonly [string, string, string];
+};
+
+export type SkyGlass = {
+  /** the glows painted over bg: [colour, x%, y%, reach%] */ glows: readonly (readonly [string, number, number, number])[];
+  /** panel fill and the stronger fill for chips / pressed */ fill: string; fillStrong: string;
+  /** panel border */ line: string;
+  /** secondary text on glass */ inkSoft: string;
+  /** backdrop blur radius (px) */ blur: number;
+  /** how strong the glows are painted (0-1): 0.35 keeps text on a frosted panel at 4.5:1 over the brightest glow (checked) */ alpha: number;
+  /** the accent on glass: a light tint, readable on the frosted panel (the module's darker accent fails there) */ accent: string;
+};
+
+const WARM = ['#FDBA74', '#F472B6', '#7C3AED'] as const;
+const DANGER_LIGHT = '#C80013', DANGER_DARK = '#FF6B7A';
+
+const GLOW: Record<'light' | 'dark', SkyColors> = {
+  light: { bg: '#EAF2FF', surface: '#FFFFFF', surface2: '#DCE8FF', ink: '#0E1C44', inkSoft: '#46557F', line: '#CBDAF6',
+    accent: '#2F6BFF', accent2: '#7C5CFF', onAccent: '#FFFFFF', gradient: ['#2F6BFF', '#7C5CFF'], danger: DANGER_LIGHT, warm: WARM },
+  dark: { bg: '#0C1638', surface: '#16245A', surface2: '#1F3170', ink: '#EEF3FF', inkSoft: '#AEBDE8', line: '#2B3F84',
+    accent: '#6FA8FF', accent2: '#A58BFF', onAccent: '#0C1638', gradient: ['#6FA8FF', '#A58BFF'], danger: DANGER_DARK, warm: WARM },
+};
+
+const HUSH: Record<'light' | 'dark', SkyColors> = {
+  light: { bg: '#EEEFFB', surface: '#FFFFFF', surface2: '#E0E0F8', ink: '#151938', inkSoft: '#4B5078', line: '#D0D1EE',
+    accent: '#5A55E0', accent2: '#C04BD6', onAccent: '#FFFFFF', gradient: ['#5A55E0', '#C04BD6'], danger: DANGER_LIGHT, warm: WARM },
+  dark: { bg: '#0C0E24', surface: '#171A3C', surface2: '#22264F', ink: '#ECEDFF', inkSoft: '#AAB0DA', line: '#2D3263',
+    accent: '#9C99FF', accent2: '#E08BF0', onAccent: '#0C0E24', gradient: ['#9C99FF', '#E08BF0'], danger: DANGER_DARK, warm: WARM },
+};
+
+const GLASS_BASE = '#0A0C1E';
+const GLASS: Record<SkyModule, SkyGlass> = {
+  glow: { glows: [['#3B82F6', 12, 10, 42], ['#8B5CF6', 92, 38, 40], ['#60A5FA', 28, 96, 46]],
+    fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#D6E4FF' },
+  hush: { glows: [['#6366F1', 12, 10, 42], ['#C026D3', 92, 38, 40], ['#3B82F6', 28, 96, 46]],
+    fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#E4E2FF' },
+};
+
+/** Colours for one module in one mode. Glass keeps the dark accents and reads white text on the frosted panels. */
+export function skyColors(m: SkyModule, mode: SkyMode): SkyColors {
+  const base = (m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'];
+  if (mode !== 'glass') return base;
+  const g = GLASS[m];
+  return { ...base, bg: GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line, accent: g.accent };   // buttons keep the gradient + onAccent
+}
+export const skyGlass = (m: SkyModule): SkyGlass => GLASS[m];
+
+/** Type: Manrope for headings, Plus Jakarta Sans for everything else (the preview's two families). Sizes from the preview. */
+export const SKY_FONT = { heading: 'Manrope', body: 'PlusJakartaSans', headingWeb: "'Manrope', sans-serif", bodyWeb: "'Plus Jakarta Sans', sans-serif" } as const;
+/** The fontFamily to set, or undefined: the phone's own font. On iOS and Android the two families need their files loaded first
+ *  (an unknown family warns on iOS), so until `loaded` is true they are left unset; the web has them from the CSS stack. */
+export function skyFontFamily(kind: 'heading' | 'body', os: string, loaded: boolean): string | undefined {
+  if (os === 'web') return kind === 'heading' ? SKY_FONT.headingWeb : SKY_FONT.bodyWeb;
+  return loaded ? (kind === 'heading' ? SKY_FONT.heading : SKY_FONT.body) : undefined;
+}
+// Line height is at least 1.45x the size so Devanagari/Tamil marks are not clipped on Android (vibeloop9 audit 12 Dec).
+export const SKY_TYPE = {
+  display: { fontSize: 28, lineHeight: 41, fontWeight: '800' as const },
+  title: { fontSize: 22, lineHeight: 32, fontWeight: '800' as const },
+  h3: { fontSize: 18, lineHeight: 27, fontWeight: '700' as const },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: '500' as const },
+  bodySm: { fontSize: 14, lineHeight: 21, fontWeight: '500' as const },
+  label: { fontSize: 13, lineHeight: 19, fontWeight: '600' as const },
+  small: { fontSize: 12, lineHeight: 18, fontWeight: '500' as const },
+  tiny: { fontSize: 11, lineHeight: 16, fontWeight: '600' as const },
+  micro: { fontSize: 10, lineHeight: 15, fontWeight: '600' as const },
+} as const;
+
+/** Spacing steps used by the preview. */
+export const SKY_SPACE = { xxs: 3, xs: 4, s: 6, sm: 8, m: 10, md: 12, l: 16, xl: 20, xxl: 24 } as const;
+/** Corner radii by role. */
+export const SKY_RADIUS = { chip: 11, input: 14, card: 16, sheet: 22, tile: 18, hero: 26, screen: 40, pill: 999 } as const;
+/** Shadows (light mode; dark and glass use none, the border carries the edge). */
+export const SKY_SHADOW = {
+  card: { shadowColor: '#14286E', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  cta: { shadowColor: '#2F6BFF', shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
+} as const;
+
+/** Every colour this file defines, for the no-green check and the admin preview. */
+export function allSkyColors(): string[] {
+  const out: string[] = [];
+  for (const m of ['glow', 'hush'] as const) for (const mode of ['light', 'dark', 'glass'] as const) {
+    const c = skyColors(m, mode); out.push(c.bg, c.surface, c.surface2, c.ink, c.inkSoft, c.line, c.accent, c.accent2, c.onAccent, ...c.gradient, c.danger, ...c.warm);
+    out.push(...GLASS[m].glows.map(g => g[0]), GLASS[m].accent);
+  }
+  return out.filter(x => x.startsWith('#'));
+}
+
+/** R190 full rebuild: the preview's text scale for every screen that writes with T.* (sizes, line heights and weights; colours stay as set).
+ *  Line heights keep Indian scripts unclipped. Called once at start-up, only while Skyline is ON. */
+export function skylineType(T: Record<string, any>, type: Record<string, { fontSize: number; lineHeight: number; fontWeight: string }>) {
+  const map: Record<string, string> = { h1: 'display', h2: 'title', h3: 'h3', body: 'body', small: 'label', tiny: 'tiny' };
+  for (const k of Object.keys(map)) if (T[k] && type[map[k]]) Object.assign(T[k], type[map[k]], k === 'small' ? { fontWeight: '500' } : null, { letterSpacing: 0 });
+}
+
+/** R190 (owner: icons, not text symbols): a label that starts with a tick, cross or star, or ends with an arrow, gives its words
+ *  and the icon to draw instead. Used by the kit only while Skyline is on. A star after a number ("4.5\u2605") is a rating and stays. */
+export function skyWords(s: string): { text: string; icon?: 'check' | 'close' | 'star' } {
+  if (typeof s !== 'string') return { text: s };
+  let text = s.replace(/\s*[\u203A\u00BB\u2192]\s*$/u, ''); let icon: 'check' | 'close' | 'star' | undefined;
+  const m = text.match(/^\s*([\u2713\u2714\u2717\u2715\u2605\u2606])\s*/u);
+  if (m) { icon = '\u2713\u2714'.includes(m[1]) ? 'check' : '\u2717\u2715'.includes(m[1]) ? 'close' : 'star'; text = text.slice(m[0].length); }
+  return text ? { text, icon } : { text: s };
+}

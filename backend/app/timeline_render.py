@@ -321,6 +321,7 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         size = frame_size(video) if items else None
         if items and size:
             from PIL import Image
+            from . import image_limits  # noqa: F401
             from .layer_export import tile_placed
             from .layer_export import own_picture
             def own_image(v):          # the same rule as the photo export: the author's own clean pictures only, never a public file of someone else

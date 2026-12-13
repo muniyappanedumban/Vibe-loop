@@ -62,7 +62,7 @@ export async function pickMedia(source: 'gallery' | 'camera', allow: 'all' | 'im
 export type Aspect = 'orig' | '1:1' | '4:5' | '16:9' | '9:16';
 export const ASPECTS: { key: Aspect; label: string; ar?: number }[] = [
   { key: 'orig', label: 'Original' }, { key: '1:1', label: 'Square', ar: 1 }, { key: '4:5', label: 'Portrait', ar: 4 / 5 },
-  { key: '16:9', label: 'Wide', ar: 16 / 9 }, { key: '9:16', label: 'Tall', ar: 9 / 16 }];
+  { key: '16:9', label: 'Wide', ar: 16 / 9 }, { key: '9:16', label: 'Story / Flick 9:16', ar: 9 / 16 }  /* a Story and a Flick cover are the same vertical shape */];
 /** Editor state for one item. cx/cy = centre of the crop (0..1 of the rotated source), zoom 1..3. */
 export type MediaEdit = { aspect: Aspect; zoom: number; cx: number; cy: number; rotate: 0 | 90 | 180 | 270; flip: boolean; filter: string; light: number };
 export const NO_EDIT: MediaEdit = { aspect: 'orig', zoom: 1, cx: 0.5, cy: 0.5, rotate: 0, flip: false, filter: 'none', light: 0 };

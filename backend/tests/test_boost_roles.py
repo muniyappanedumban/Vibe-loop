@@ -183,6 +183,15 @@ def test_every_other_door_to_a_business_is_under_business():
         "spark_boost.py:one /boosts/{bid}",
         "spark_boost.py:stop_mine /boosts/{bid}/stop",
         "vibe_bridge.py:bridge /bridge",
+        # R192 RJI AI (vibeloop10), reviewed: /rji/ads/* enforce a real business-role check via rji_content._ads_access (biz_access.role_in + GRANTS),
+        # not a list entry — ads_overview needs campaigns.read, ads_draft needs campaigns.write, ads_budget is owner/admin only; each raises 403 on a role
+        # that lacks the grant (test_rji_content.test_rji_ads_enforces_business_role). chat/voice/phone/intent act on the caller's own data and touch no business. Bare-name static flags:
+        "rji_chat.py:chat /rji/chat",
+        "rji_content.py:ads_budget /rji/ads/{cid}/budget",
+        "rji_content.py:ads_draft /rji/ads/draft",
+        "rji_content.py:ads_overview /rji/ads/overview",
+        "rji_phone.py:intent /rji/phone/intent",
+        "rji_voice.py:turn /rji/voice/turn",
         # flagged by name only (unresolved bare call that shares a business helper's name):
         "app_installs.py:store /ads/campaigns/{cid}/store",
         "notes.py:answer_invite /me/notes/invites/{owner}/{nid}",
@@ -200,6 +209,8 @@ def test_every_other_door_to_a_business_is_under_business():
         "routes_addons_b12.py:pet_update /addons/b12/pets/{pid}",
         "routes_app_family.py:decide /admin/app-family/changes/{cid}/{decision}",
         "routes_app_family.py:propose_shop /admin/app-family/shops/{sid}",
+        "routes_learn_route.py:listing /learn-route/listings/{lid}",       # 7c8d84121: its _on() switch helper shares a business helper's name;
+        "routes_learn_route.py:listings /learn-route/listings",            # reviewed: staff-verified course listings, no business data
         "routes_search2.py:search_v2 /search/v2",
         "routes_search2.py:suggest /search/suggest",
         "routes_security.py:mfa_setup /me/2fa/setup",

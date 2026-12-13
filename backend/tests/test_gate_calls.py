@@ -37,6 +37,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     P("/admin/commission/rules/" + P("/admin/commission/rules", {"scope": "global", "creatorSharePct": 70})["id"] + "/end")
     P("/admin/ledger/adjustments", {"creatorId": "usr_riya", "amount": 100, "reason": "test", "idempotencyKey": "gate-calls-1"})
     U("/admin/rights/settings", {"strikeLimit": 20}); U("/admin/promotions/settings", {"nonSkippable": True}); P("/admin/promotions/kill"); P("/admin/promotions/unkill"); U("/admin/gst/settings", {"enabled": False})
+    from app.config_resolver import BASE as _B; from app.cache import cache as _c; monkeypatch.setitem(_B["features"], "taxRules", True); _c.clear(); U("/admin/finance/tax-rules", {"tdsBps": 100, "reason": "gate calls"})
     with SessionLocal() as db: x = A.Advertiser(owner_id="u3", business_name="B", email="a@b.co", category="food", status="verified"); db.add(x); db.commit(); aid = x.id
     U(f"/admin/advertisers/{aid}/credit", {"creditLimit": 1000, "reason": "test"})
     with SessionLocal() as db: x = A.Campaign(advertiser_id=aid, name="Gate", budget=1000, start_at=1, end_at=2, spent=500); db.add(x); db.commit(); cmp = x.id
@@ -126,11 +127,21 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.put("/admin/features/where/polls/emergency", headers=admin, json={"off": True, "reason": "gate calls", "version": rule["stopVersion"]}).status_code == 202
     ev = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
     assert client.put("/admin/features/where-emergency", headers=admin, json={"off": True, "reason": "gate calls", "version": ev}).status_code == 202
+    evv = client.get("/admin/features/where-events", headers=admin).json()["version"]      # L1533 a safety event, and ending one early
+    ev = {"name": "Gate calls", "endsAt": now_ms() + 3_600_000, "keys": ["polls"], "place": {"state": {"KA": "off"}}, "reason": "gate calls", "version": evv}
+    assert client.put("/admin/features/where-events", headers=admin, json=ev).status_code == 202
+    with SessionLocal() as db:
+        from app import location_rules as _LR
+        from types import SimpleNamespace as _NS
+        _LR.add_event(db, {"event": {**_LR._event_in(db, ev), "id": "ev_gatecalls"}, "reason": "gate calls", "base": None}, _NS(handle="owner"))
+    evv = client.get("/admin/features/where-events", headers=admin).json()["version"]
+    assert client.request("DELETE", "/admin/features/where-events/ev_gatecalls", headers=admin, json={"reason": "gate calls", "version": evv}).status_code == 202
     from tests.test_campaign_budget import _active      # a running campaign's budget raise: a second person when it is big
     monkeypatch.setitem(BASE["features"], "adsBudgetChange", True); cache.clear()
     cp = _active(client, admin, riya)
     assert client.put("/admin/ads/policy", headers=admin, json={"budgetSecondPersonAbove": 100}).status_code == 200
     assert client.put(f"/business/campaigns/{cp['id']}/budget", headers=riya, json={"budget": 400000, "reason": "gate calls"}).status_code == 202
+    assert client.put("/admin/affiliate/settings", headers=admin, json={"percent": 7, "windowDays": 10, "linksPerDay": 20}).status_code == 202      # affiliate commission: always a second person
     assert TARGETS - set(asked) == set()
 
 

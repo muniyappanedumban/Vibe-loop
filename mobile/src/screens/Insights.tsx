@@ -32,7 +32,7 @@ function useLoad<X>(path: string | null, deps: any[] = []) {
   useFocusEffect(load);
   return { data, err, reload: load, setData };
 }
-const Empty = ({ text }: { text: string }) => <Text style={[T.small, { textAlign: 'center', marginTop: 24 }]}>{text}</Text>;
+const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: 24 }]}>{text}</Text>;
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 const money = (minor: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -181,7 +181,7 @@ export function CreatorInsights() {
   const [days, setDays] = useState(30); const a = useLoad<any>(`/me/creator/analytics?days=${days}`, [days]);
   const reachOn = useSwitch('insightsReachBars');   // R72 slice 3 (OFF = as before)
   const d = a.data;
-  const stat = (label: string, v: string | number) => <View style={st2.stat}><Text style={T.h3}>{v}</Text><Text style={T.tiny}>{label.toUpperCase()}</Text></View>;
+  const stat = (label: string, v: string | number) => <View style={st2.stat}><Text style={T.h3}>{v}</Text><Text style={T.tiny} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label.toUpperCase()}</Text></View>;
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.creator_insights", "Creator insights")} sub={$t("app.screens.Insights.how_your_glow_posts_are_doing", "How your Glow posts are doing")} />
@@ -333,8 +333,8 @@ const st2 = StyleSheet.create({
   coverText: { color: '#fff', fontWeight: '700', fontSize: 10, textAlign: 'center' },
   mini: { width: 48, height: 72, borderRadius: 10, padding: 4 },
   miniText: { color: '#fff', fontSize: 8, fontWeight: '700' },
-  stats: { flexDirection: 'row', marginBottom: 10 },
-  stat: { flex: 1 },
+  stats: { flexDirection: 'row', marginBottom: 10, gap: 8 },   // R187/Skyline #4: labels kept apart at 360
+  stat: { flex: 1, minWidth: 0 },
   dataGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   dataCell: { width: '33%' },
 });

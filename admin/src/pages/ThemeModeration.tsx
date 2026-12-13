@@ -1,7 +1,7 @@
 /* R114 port (the moderation part of Appearance from c04a2e714): shared themes people published (vibeloop8 server user_themes; sharing
    is OFF: features.sharedThemes). A theme is only colours, a preset wallpaper and a font. Moderators hide or show one (audited); a hidden
    theme answers 404 to everyone else. The appearance extras themselves (Black, chat wallpapers, keyboard look, schedule) are config
-   switches (All Switches / config layers). GET /admin/themes?reported=, POST /admin/themes/{code}/hide|unhide (moderation). */
+   switches (All switches / config layers). GET /admin/themes?reported=, POST /admin/themes/{code}/hide|unhide (moderation). */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';

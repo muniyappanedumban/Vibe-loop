@@ -1,5 +1,7 @@
+import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 17 (Hush) — Silent Check · Shared Notes Pad · Group Anniversary · Poll of Plans.
 // Every screen talks to /addons/b17/* — the server enforces each switch (addons.hush.*), membership, friendship and every rule.
+import { SkyGlyph } from '../../components/SkyGlyph';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
@@ -216,14 +218,14 @@ function PollOfPlansScreen({ route }: any) {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_squad_moods_hoods_plan_winner_rise" kind="rise"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text>
-        {p.closed ? <Tag label={$t("app.screens.extras.B17.locked_in", "LOCKED IN")} color="#0D795C" /> : <Tag label={`${p.responded} REPLIED`} />}</View>
+        {p.closed ? <Tag label={$t("app.screens.extras.B17.locked_in", "LOCKED IN")} color={noGreen("#0D795C")} /> : <Tag label={`${p.responded} REPLIED`} />}</View>
       <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{$t("app.screens.extras.B17.by", "by")} {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
       {p.slots.map(s => { const final = p.finalSlot === s.i; const best = !p.closed && p.best === s.i; const mine = p.myTicks.includes(s.i);
         return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }} aria-checked={mine}
           style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: final || best ? 2 : 1, borderColor: final ? C.money : best ? C.violet : C.line, opacity: p.closed && !final ? 0.5 : 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? '✓ ' : '☐ '}{when(s.startsAt)}</Text>
-            {best ? <Tag label={$t("app.screens.extras.B17.best", "BEST")} /> : null}{final ? <Tag label={$t("app.screens.extras.B17.chosen", "CHOSEN")} color="#0D795C" /> : null}
+            <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? <><SkyGlyph name="check" off="✓" /> </> : '☐ '}{when(s.startsAt)}</Text>
+            {best ? <Tag label={$t("app.screens.extras.B17.best", "BEST")} /> : null}{final ? <Tag label={$t("app.screens.extras.B17.chosen", "CHOSEN")} color={noGreen("#0D795C")} /> : null}
             <Text style={[T.small, { marginLeft: 8 }]}>{s.count}</Text>
           </View>
           {s.who.length ? <Text style={[T.tiny, { marginTop: 4 }]}>{s.who.map(w => w?.name).join(', ')}</Text> : null}

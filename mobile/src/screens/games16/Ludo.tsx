@@ -1,3 +1,4 @@
+import { OffNote } from '../../components/OffNote';
 // R77 first playable: Ludo, drawn in code (R75 style). Pass-the-phone for 2 or 4; real name on your colour. Switch: chatGames AND game_ludo (OFF).
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
@@ -49,7 +50,7 @@ export function GameLudo({ route, navigation }: any = {}) {
   }, [g?.version]);
   const [vs, setVs] = useState(false); const ease = useComputer('ludo', on && vs && !matchId); const bot = vs && !matchId && s.turn > 0 && s.winner == null; const turnOf = useRef(() => {});   // against the computer, every colour but mine is played by it
   useEffect(() => { if (!on || !bot || busy) return; const h = setTimeout(() => turnOf.current(), DUR.emphasis * 2); return () => clearTimeout(h); }, [on, bot, busy, s]);
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><Text style={T.small}>{$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><OffNote text={$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")} /></Screen>;
   if (matchId && !v) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Ludo.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const nameOf = (id: string) => (id === myId ? myName : v && v.players.length === 2 ? other : `${NAME[v?.players.indexOf(id) ?? 0] ?? ''} player`);
   const names = (c: number) => (v ? nameOf(v.players[c]) : c === s.players[0] ? myName : vs ? (s.players.length === 2 ? 'Computer' : `${NAME[c]} computer`) : `${NAME[c]} player`); const mine = !matchId || (g?.status === 'open' && v?.turn === myId); const over = s.winner != null || (!!matchId && g?.status !== 'open');

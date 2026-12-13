@@ -60,3 +60,18 @@ def test_saved_costs_the_same_for_fifty_as_for_one(client, riya, monkeypatch):
         return len(asked)
     one = cost(1); fifty = cost(50)
     assert fifty <= one + 3, (one, fifty)
+
+
+def test_resume_long_videos(client, admin, riya):
+    """Item 30: where I stopped in a long video; nothing near the start or end, or for short clips; cleared with history."""
+    assert client.get("/me/library/resume/p9", headers=riya).status_code == 403
+    _cfg(client, admin, library=True)
+    u5 = login(client, "u5@demo.vibeloop.app")
+    assert client.put("/me/library/resume/p9", headers=u5, json={"at": 134, "dur": 600}).json()["at"] == 134
+    assert client.get("/me/library/resume/p9", headers=u5).json()["at"] == 134
+    assert client.put("/me/library/resume/p9", headers=u5, json={"at": 20, "dur": 40}).json()["at"] is None     # a short clip
+    client.put("/me/library/resume/p9", headers=u5, json={"at": 134, "dur": 600})
+    assert client.put("/me/library/resume/p9", headers=u5, json={"at": 595, "dur": 600}).json()["at"] is None   # watched to the end
+    assert client.put("/me/library/resume/nope", headers=u5, json={"at": 50, "dur": 600}).status_code == 404
+    client.put("/me/library/resume/p9", headers=u5, json={"at": 134, "dur": 600}); client.delete("/me/library/history", headers=u5)
+    assert client.get("/me/library/resume/p9", headers=u5).json()["at"] is None

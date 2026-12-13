@@ -16,7 +16,8 @@ test('the new sign-in reuses today\'s OTP calls and nothing new on the server', 
   const s = src('screens/NewSignIn.tsx');
   assert.match(s, /requestOtp\(ident\)/);
   assert.match(s, /verifyOtp\(ident, c\)/);
-  assert.match(s, /\/me\/deletion/);
+  assert.match(s, /goHomeAfterLogin\(navigation, r\)/);      // the same routing, moved as it was to lib/afterLogin (shared with the phone-first screen)
+  assert.match(src('lib/afterLogin.ts'), /\/me\/deletion/);
 });
 
 test('the NEW parts stay out: no password field, no Google or Apple button', () => {

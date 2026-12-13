@@ -86,9 +86,20 @@ def _count(db: Session, sq, where=None) -> int:
 def insights(pid: str, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "creatorAnalytics"); _limit(req, u)
     p = db.get(M.Post, pid[:40])
-    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    from .creator_team import may          # L1557: the creator, or someone on their team whose role reads insights
+    if not p or p.hidden or not may(db, p.author_id, u, "insights.read"): raise HTTPException(404, "Post not found")
+    a = u if p.author_id == u.id else db.get(M.User, p.author_id)
+    if not a: raise HTTPException(404, "Post not found")
     from .cache import cache
-    return cache.get_or_set(f"insights:{p.id}", 600, lambda: _insights(db, u, p))
+    return cache.get_or_set(f"insights:{p.id}", 600, lambda: _insights(db, a, p))    # always the creator's own view, whoever reads it
+
+
+def _quality(people: int, eng: int, saves: int, fav: int) -> str | None:
+    """L1673: quality of engagement for one post, as a band. Deep actions (comments and reactions, saves, follows after a view)
+    per person reached; no band under 50 people, so a small audience is never ranked."""
+    if people < 50: return None
+    r = (eng + 2 * saves + 3 * fav) / people
+    return "high" if r >= 0.25 else "medium" if r >= 0.08 else "low"
 
 
 def _insights(db: Session, u: M.User, p: M.Post) -> dict:
@@ -116,10 +127,10 @@ def _insights(db: Session, u: M.User, p: M.Post) -> dict:
                     "organic": {"reach": k(_count(db, o))}, "paid": {"reach": _paid(_count(db, pd), few)},
                     "total": {"reach": k(tot), "engagement": k(eng), "saves": k(saves)},
                     "followsAfterView": k(fav), "sources": {s or "other": k(n) for s, n in src.items()},
-                    "states": shown})          # 50+ viewers, states with 5+ of them, each coarse; no "other" remainder (it would be exact)
-    return {"postId": p.id, "publishedAt": t0, "windows": out,
+                    "states": shown, "quality": _quality(tot, eng, saves, fav)})          # 50+ viewers, states with 5+ of them, each coarse; no "other" remainder (it would be exact)
+    return {"postId": p.id, "publishedAt": t0, "windows": out, "asOf": now,      # L1674: when these were counted (kept up to 10 min)
             "method": "Reporting windows after publish, not promised delivery. People counts are coarse (multiples of 5; under 5 = 'fewer than 5'); "
-                      "a window that adds fewer than 5 people shows the earlier numbers. Reach counts each person once. Follows within 24 h after a view. IST clock."}
+                      "a window that adds fewer than 5 people shows the earlier numbers. Reach counts each person once. Follows within 24 h after a view. Quality (50+ people): reactions and comments, saves x2 and follows x3 per person reached, as low/medium/high. IST clock."}
 
 
 @router.get("/me/growth")
@@ -142,7 +153,7 @@ def _growth(db: Session, u: M.User, days: int) -> dict:
     both = union(select(o.c.v), select(pd.c.v)).subquery(); only_paid = select(pd.c.v).except_(select(o.c.v)).subquery()
     top = [pid for pid, _ in db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(mine), M.PostReaction.at >= since)
                                         .group_by(M.PostReaction.post_id).order_by(func.count().desc()).limit(5)).all()]
-    return {"days": days, "followers": [{"day": d, "net": k(n)} for d, n in sorted(per.items())], "reach7d": k(_count(db, union(select(o7.c.v), select(p7.c.v)).subquery())),
+    return {"asOf": M.now_ms(), "days": days, "followers": [{"day": d, "net": k(n)} for d, n in sorted(per.items())], "reach7d": k(_count(db, union(select(o7.c.v), select(p7.c.v)).subquery())),
             "topPosts": top, "organicVsPaid": {"organic": k(_count(db, o)), "paid": _paid(_count(db, only_paid), few), "total": k(_count(db, both))},
             "method": "New followers per India day (unfollows aren't recorded, so 'net' = new). Coarse counts (multiples of 5; under 5 = 'fewer than 5'). "
                       "Paid = people reached only by boosts or sponsored posts."}

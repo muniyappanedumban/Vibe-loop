@@ -131,3 +131,22 @@ def look(emoji: str = Query(..., min_length=1, max_length=8), cursor: int = Quer
     rows = list(db.scalars(q.order_by(M.Post.at.desc()).limit(SCAN)))
     items = _show(db, u, [p.id for p in rows]); at = {p.id: p.at for p in rows}
     return {"items": items, "next": at[items[-1]["id"]] if len(items) == PAGE else None}
+
+
+# ---------- L304 regional calendar (features.regionalCalendar, OFF) ----------
+# No second calendar: the admin's festival themes (EM-04-036 theme campaigns) that start in the next 90 days in the picked state's zone.
+def upcoming_festivals(db: Session, state: str, now: int | None = None, days: int = 90) -> list[dict]:
+    import time
+    from . import config_resolver as R
+    now = now or int(time.time() * 1000); until = now + days * 86_400_000
+    zone = R.zone_for("IN", R.zones(db), state)
+    camps = (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
+    rows = [c for c in camps if c.get("enabled", True) and c.get("endAt", 0) > now and c.get("startAt", 0) < until and (not c.get("zones") or zone in c["zones"])]
+    return [{"key": c["key"], "name": c.get("name") or c["key"], "startAt": c["startAt"], "endAt": c["endAt"], "now": c["startAt"] <= now}
+            for c in sorted(rows, key=lambda c: c["startAt"])][:20]
+
+@router.get("/glow/calendar")
+def regional_calendar(state: str | None = Query(None, max_length=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "regionalCalendar"); st = _state(db, u, state)
+    return {"state": st, "items": upcoming_festivals(db, st) if st else []}
+

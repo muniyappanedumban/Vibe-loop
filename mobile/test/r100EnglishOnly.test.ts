@@ -20,7 +20,7 @@ test('only languagePacks === true opens the packs (truthy strings do not)', () =
 test('t() and useT() never show pack text while packs are off; the picker, RTL and the language banner follow the switch', () => {
   assert.match(cfgSrc, /export const t = \(key: string, fallback: string\) => packText\(/); assert.match(cfgSrc, /packText\(cfg, key\) \?\? fallback/);
   assert.match(cfgSrc, /langPacksOn\(cfg\.features as any\) \? cfg\.languages\.strings\[key\] : undefined/); assert.match(cfgSrc, /syncRtl\(shownLang\(/);
-  const me = rd('src/chat/screens/Me.tsx'); assert.match(me, /offeredLangs\(cfg\)\.map/); assert.doesNotMatch(me, /cfg\.languages\.available\.map/);
+  const me = rd('src/chat/screens/Me.tsx'); assert.match(me, /langsFirst\(offeredLangs\(cfg\), placeLangs\)\.map/); assert.doesNotMatch(me, /cfg\.languages\.available\.map/);
   assert.match(rd('src/screens/CreatorHub.tsx'), /banner\.suggestLang && online\(\) && langPacksOn\(/);
 });
 

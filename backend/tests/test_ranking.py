@@ -114,6 +114,8 @@ def test_why_and_the_feed_with_every_switch_on(client, riya, monkeypatch):
         if not isinstance(v, dict): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear()
     pid = _post("u1", "a plain english post about the morning walk")
+    with SessionLocal() as db:   # R193 section ages are among "every switch": riya is a known adult
+        x = db.get(M.User, "usr_riya"); x.profile = {**(x.profile or {}), "birthDate": "1995-01-01"}; db.commit()
     for langs in ([], ["en"]):
         with SessionLocal() as db:
             x = db.get(M.User, "usr_riya"); x.settings = {**(x.settings or {}), "discovery": {**((x.settings or {}).get("discovery") or {}), "langs": langs}}; db.commit()

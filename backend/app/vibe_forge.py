@@ -42,6 +42,8 @@ def may_edit(db: Session, p: M.Post | None, u: M.User) -> bool:
     for both, no block either way, and neither of them turned VibeForge off since."""
     if not p or p.hidden: return False
     if p.author_id == u.id: return True
+    from .creator_team import may as team_may      # L1557: an editor on the creator's team (role checked now)
+    if team_may(db, p.author_id, u, "posts.edit"): return True
     r = db.get(M.KV, (NS, f"{p.id}:{u.id}"))
     if not r or (r.value or {}).get("status") != "accepted": return False
     a = db.get(M.User, p.author_id)

@@ -1,4 +1,5 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
 import { CtaBand, Crumbs } from '../components/ui';
 import { ProductCard, StoreButtons } from '../components/ProductCard';
@@ -17,12 +18,14 @@ export function ProductsIndex() {
         <h1>Everyday apps, built as complete systems.</h1>
         <p className="lead">Rides, parcels and social — each app is built as a complete system, so riders, drivers and creators each get the tools they need.</p>
       </section>
+      <On part="otherApps">
       <section className="section" aria-labelledby="rides">
         <div className="container">
           <H2 id="rides">Rides and parcels</H2>
           <div className="grid grid--3">{OTHER_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
         </div>
       </section>
+      </On>
       <section className="section section--alt" aria-labelledby="social">
         <div className="container grid grid--2" style={{ alignItems: 'center' }}>
           <div className="stack">

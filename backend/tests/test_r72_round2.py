@@ -148,11 +148,15 @@ def test_tags_refuse_minors_declined_stays_and_one_notice(client, riya, on):
     with SessionLocal() as db: assert not db.query(M.KV).filter(M.KV.ns.in_(["phototag", "phototold"]), M.KV.key.startswith(pid + ":")).count()   # gone with the Drop
 
 
-def test_no_reposts_of_a_minors_drop_and_default_is_settings_safe(client, riya, on):
+def test_a_minors_public_drop_can_be_reposted_with_credit_and_default_is_settings_safe(client, riya, on):
+    # owner, 5 Dec: a minor's Drops may be reposted like anyone's, always crediting the original
     on("reposts"); pid = _photo(client, riya, "teen drop"); zoya = login(client, U4)
     client.put(f"/posts/{pid}/reposts", headers=riya, json={"allow": True})
     _teen("usr_riya")
-    try: assert client.post(f"/posts/{pid}/repost", headers=zoya, json={}).status_code == 403
+    try:
+        r = client.post(f"/posts/{pid}/repost", headers=zoya, json={}); assert r.status_code == 200, r.text
+        of = client.get(f"/posts/{r.json()['id']}/repost-of", headers=zoya); assert of.status_code == 200, of.text
+        assert of.json()["post"]["id"] == pid and of.json()["author"]["id"] == "usr_riya"     # credited to its author
     finally: _teen("usr_riya", False)
     assert client.put("/me/reposts-default", headers=riya, json={"allow": True}).json() == {"allow": True}
     from app.user_json import OWN_ROUTE, SHAPES
@@ -255,7 +259,7 @@ def test_repost_info_says_whether_the_button_shows(client, riya, on):
     client.put(f"/posts/{pid}/reposts", headers=riya, json={"allow": True})
     assert info(zoya)["canRepost"] is True and info(riya) == {"canRepost": False, "allow": True}   # never your own
     _teen("usr_riya")
-    try: assert info(zoya)["canRepost"] is False                                     # a minor's Drop
+    try: assert info(zoya)["canRepost"] is True                                      # a minor's public Drop: allowed, credited (owner, 5 Dec)
     finally: _teen("usr_riya", False)
     with SessionLocal() as db: db.add(M.Edge(user_id="u4", kind="block", target="usr_riya")); db.commit()
     try: assert client.get(f"/posts/{pid}/repost-info", headers=zoya).status_code == 404 or info(zoya)["canRepost"] is False   # a block

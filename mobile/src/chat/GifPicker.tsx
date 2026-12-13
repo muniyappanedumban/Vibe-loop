@@ -38,7 +38,7 @@ export function GifPicker({ onPick, onClose }: { onPick: (url: string) => void; 
         {d?.shared.length ? <><Text style={{ color: CC.ink, fontWeight: '700', marginVertical: 4 }}>{$t("app.chat.GifPicker.shared_by_people_on_vibeloop", "Shared by people on VibeLoop")}</Text>{grid(d.shared)}</> : null}
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
           <CChip icon="plus" label={busy ? 'Adding…' : 'Add a GIF'} onPress={busy ? undefined : add} />
-          <CChip label={share ? '✓ Offer to everyone (reviewed first)' : 'Offer to everyone (reviewed first)'} active={share} onPress={() => setShare(!share)} />
+          <CChip label="Offer to everyone (reviewed first)" icon={share ? 'check' : undefined} active={share} onPress={() => setShare(!share)} />
         </View>
       </ScrollView>
     </View>

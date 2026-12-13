@@ -23,6 +23,7 @@ from .perms import perm
 from .adult import is_known_adult
 
 log = logging.getLogger("vibeloop.onetap"); router = APIRouter()
+from .log_safe import one_line
 App = Literal["food", "ride"]
 KEY = {"food": "oneTapFood", "ride": "oneTapRide"}
 RANK = {"unknown": 0, "placed": 1, "accepted": 2, "on_the_way": 3, "done": 9, "cancelled": 9, "refused": 9}
@@ -96,7 +97,7 @@ def place(app: App, b: PlaceIn, u: M.User = Depends(write_limit("post")), db: Se
         db.rollback(); db.execute(update(O).where(O.id == got, O.state == "unknown").values(state="refused", updated_at=M.now_ms(), purge_at=M.now_ms() + _keep_days(db) * DAY)); db.commit()
         raise HTTPException(409, {"message": str(e), **({"total": e.total_minor, "currency": e.currency} if isinstance(e, Changed) else {})})
     except Exception as e:
-        db.rollback(); log.error("onetap %s: no answer (%s)", app, type(e).__name__); o = db.get(O, got, populate_existing=True); return out(o) if o else {"id": got, "state": "gone"}      # unknown: asked by its key
+        db.rollback(); log.error("onetap %s: no answer (%s)", one_line(app), type(e).__name__); o = db.get(O, got, populate_existing=True); return out(o) if o else {"id": got, "state": "gone"}      # unknown: asked by its key
     o = take(db, got, a); db.commit(); return out(o, True) if o else {"id": got, "state": "gone"}      # erased meanwhile: the other app has it, VibeLoop keeps nothing
 
 class Spot(BaseModel): lat: float = Field(ge=-90, le=90); lng: float = Field(ge=-180, le=180)

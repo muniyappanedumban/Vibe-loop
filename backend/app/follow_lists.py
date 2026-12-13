@@ -51,3 +51,23 @@ def my_followers_count(u: M.User = Depends(current_user), db: Session = Depends(
     """R72 (LiveRoom liveNewFollowers): one number, so a live host's phone needn't load their Drops to read it."""
     from sqlalchemy import func
     return {"followers": db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0}
+
+@router.get("/me/graph")
+def my_graph(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """L1650 personal graph export (features.graphExport OFF): my followers and the people I follow as a CSV, by the same
+    rules as the lists above (blocked, hidden, leaving and deleted people left out). Handles and names only."""
+    from .realtime import feature
+    from .security import audit
+    if not feature(db, u, "graphExport"): raise HTTPException(404, "Not found")
+    def every(which):
+        out, c = [], 0
+        while c is not None: r = _list(u.id, which, c, "", u, db); out += r["items"]; c = r["next"]
+        return {p["id"]: p for p in out}
+    fs, fg = every("followers"), every("following")
+    import csv, io
+    safe = lambda v: ("'" + v) if (v := str(v or "")) and v[0] in "=+-@\t\r" else v      # a spreadsheet must not run a cell as a formula
+    buf = io.StringIO(); w = csv.writer(buf, lineterminator="\n"); w.writerow(["handle", "name", "follows_you", "you_follow"])
+    for i, p in sorted({**fs, **fg}.items(), key=lambda x: (x[1]["name"] or x[1]["handle"] or "").lower()):
+        w.writerow([safe(p["handle"]), safe(p["name"]), "yes" if i in fs else "no", "yes" if i in fg else "no"])
+    audit(db, u.handle, "graph.export", f"{len(fs)} followers {len(fg)} following"); db.commit()
+    return {"csv": buf.getvalue(), "followers": len(fs), "following": len(fg)}   # JSON so the app's call() reads it; the app saves or shares the csv

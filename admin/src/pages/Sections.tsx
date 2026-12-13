@@ -20,8 +20,14 @@ type Entry = { shown?: boolean; open?: boolean; forced?: boolean };   // forced 
 type Tri = 'inherit' | 'yes' | 'no';
 const tri = (v: boolean | undefined): Tri => (v === undefined ? 'inherit' : v ? 'yes' : 'no');
 
+/** The compose-tray tools, same ids as mobile/src/chat/trayTools.ts (screen AttachSheet). */
+export const TRAY_TOOLS: [string, string, string][] = [   // id, the title the app shows, what else must be on
+  ['media', 'Photos, GIFs and files', ''], ['send-as', 'Send as', ''], ['stickers', 'My stickers', 'Also needs the stickers switch'],
+  ['moji-favs', 'Favourite Mojis', 'Also needs the favourite Mojis switch'], ['date', 'Share a date', 'Also needs the My plans switch'],
+  ['share', 'Share', ''], ['fun', 'Fun', ''], ['later', 'Future Drop', ''],
+];
 export function SectionsPage() {
-  const { useLayerEditor, LayerBar, Gate, Card, Pill, Search, cfgMerge } = KIT;
+  const { useLayerEditor, LayerBar, Gate, Card, Pill, Search, cfgMerge, Toggle } = KIT;
   const e = useLayerEditor();
   const [q, setQ] = useState(''); const [ns, setNs] = useState(''); const [ni, setNi] = useState('');
   return <Gate rs={e.rs}>{() => {
@@ -45,6 +51,11 @@ export function SectionsPage() {
     const okNew = NAME.test(ns) && NAME.test(ni);
     return <>
       <LayerBar e={e} note="Which collapsible sections show on each app screen, and which start open. A person's own open/closed choice on their phone still wins. Sections with Report, Block, child safety or Delete account can't be hidden." />
+      <Card title="Message tray tools (Hush chat)">
+        <p className="muted small">The tools a person sees when they open the tray beside the message box. OFF hides the tool for everyone in this layer. A person can also hide a tool for themselves in the app.</p>
+        <table><thead><tr><th>Tool</th><th>Note</th><th>Shown</th></tr></thead><tbody>{TRAY_TOOLS.map(([id, name, what]) => { const on = eff.AttachSheet?.[id]?.shown !== false;
+          return <tr key={id}><td><b>{name}</b></td><td className="muted">{what}</td><td><Toggle on={on} disabled={e.isLang} label={`Show ${name} in the message tray`} onClick={() => setE('AttachSheet', id, 'shown', on ? 'no' : (e.inherited.sections?.AttachSheet?.[id]?.shown === false ? 'yes' : 'inherit'))} /></td></tr>; })}</tbody></table>
+      </Card>
       <Card title="Sections" extra={<Search v={q} set={setQ} ph="Filter screens or sections…" />}>
         {e.isLang && <p className="note">Language layers can't change sections. Pick base, a country, zone or slab.</p>}
         {screens.map(screen => {

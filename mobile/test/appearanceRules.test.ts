@@ -42,3 +42,10 @@ test('a saved choice the admin switched off is only set aside, and the released 
   const s = readFileSync(new URL('../src/theme/appearance.ts', import.meta.url), 'utf8'); const sync = s.slice(s.indexOf('function syncAppearanceDefaults'), s.indexOf('export function applyAppearance'));
   assert.doesNotMatch(sync, /removeItem|KEYS\./); assert.match(s, /'vl\.amoled'/);
 });
+
+test('R190: a stored glass choice is kept while the server allows it, dropped when it does not, and glass counts as dark', async () => {
+  const { inForce, darkNow } = await import('../src/theme/appearanceRules.ts');
+  assert.equal(inForce('glass', ['light', 'dark', 'glass']), 'glass');
+  assert.equal(inForce('glass', ['light', 'dark']), null);
+  assert.equal(darkNow('glass', false, false), true);
+});

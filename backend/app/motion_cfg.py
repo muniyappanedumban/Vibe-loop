@@ -32,11 +32,13 @@ SLOTS = [r["key"] for r in CATALOGUE if r["upload"]]
 IMAGE_MIMES = {"image/png", "image/webp", "image/gif", "image/jpeg"}   # no SVG: it can carry script when opened from the media origin
 
 DEFAULT = {"master": True, "areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE},
-           "reduced": {"social": False, "chat": False}, "userControl": {"social": False, "chat": False}}
+           "reduced": {"social": False, "chat": False}, "userControl": {"social": False, "chat": False},
+           "heavyLowEnd": False}      # R190 Skyline (preview "Heavy motion on low-end phones"): OFF = places marked heavy stay still on low-end phones
 
 def validate(v: dict) -> str | None:
-    bad = set(v) - {"master", "areas", "places", "reduced", "userControl"}
+    bad = set(v) - {"master", "areas", "places", "reduced", "userControl", "heavyLowEnd"}
     if "master" in v and not isinstance(v["master"], bool): return "motion.master must be true/false"
+    if "heavyLowEnd" in v and not isinstance(v["heavyLowEnd"], bool): return "motion.heavyLowEnd must be true/false"
     if bad: return f"motion: unknown keys {sorted(bad)} (master switch and speed are Theme Studio motion tokens)"
     for name, allowed in (("areas", set(AREAS)), ("places", set(KEYS)),
                           ("reduced", {"social", "chat"}), ("userControl", {"social", "chat"})):

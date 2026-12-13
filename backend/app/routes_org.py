@@ -132,7 +132,7 @@ class LegalIn(BaseModel):
 def _area(db: Session, address: str) -> str | None:
     """The state a "line, city, State PIN" address is in, as its GST code: the state's name at the end, else the PIN."""
     from .geo_india import STATES, GeoPin
-    at = re.sub(r"[\s,-]*[0-9]{6}$", "", address.lower())
+    at = re.sub(r"[\s,-]*[0-9]{6}$", "", address.lower()[:300])   # CodeQL ReDoS: bounded input
     if st := next((gst for _, name, _, gst in STATES if re.search(rf"(^|[\s,]){re.escape(name.lower())}$", at)), None): return st
     pin = db.get(GeoPin, address[-6:]); return next((gst for code, _, _, gst in STATES if pin and code == pin.state_code), None)
 
@@ -181,7 +181,9 @@ def _paid_review_order(db: Session, u: M.User, oid: str | None) -> str:
     from .price_book import OrderLine
     from .models_recon import Refund
     o = db.scalar(select(M.Order).where(M.Order.id == (oid or "")).with_for_update())
-    if not o or o.user_id != u.id or o.status != "paid": raise HTTPException(402, "Pay the company review fee first")
+    if not o or o.user_id != u.id or o.status != "paid":
+        from .user_app import setting
+        raise HTTPException(402, str(setting(db, "fees.companyReviewRefundText", u) or "Pay the company review fee first"))   # owner decision 1: the admin's words
     if not db.scalar(select(OrderLine.id).where(OrderLine.order_id == o.id, OrderLine.code == FEE_CODE, OrderLine.status == "paid")):
         raise HTTPException(402, "That order doesn't include the company verification review")
     if any(o.id in ((r.value or {}).get("reviewOrders") or []) for r in db.scalars(select(M.KV).where(M.KV.ns == "org"))):

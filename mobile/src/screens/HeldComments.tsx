@@ -1,3 +1,4 @@
+import { OffNote } from '../components/OffNote';
 // Comments that wait for the author of a Drop, and who else's comments should wait (features.commentFilters, strict OFF). Server: comment_review.py.
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -47,7 +48,7 @@ export function HeldComments({ navigation }: any) {
     catch (e: any) { if (same(who)) show(e.message, 'err'); } finally { setBusy(false); }
   };
   const title = $t("app.screens.HeldComments.title", "Comments to review");
-  if (!on) return <Screen><Header title={title} /><Card><Text style={T.body}>{$t("app.screens.HeldComments.off", "This isn’t available right now.")}</Text></Card></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t("app.screens.HeldComments.off", "This isn’t available right now.")} /></Screen>;
   const items = all ? shown(blocked, all) : null;
   return <View style={{ flex: 1 }}><Screen onRefresh={async () => load()}>
     <Header title={title} sub={$t("app.screens.HeldComments.row_sub", "Only you can see these")} />

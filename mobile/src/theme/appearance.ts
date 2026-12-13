@@ -9,7 +9,7 @@ import { C, T } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair } from './appearanceRules';
 import { CC } from '../chat/theme';
 
-export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
+export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black' | 'glass';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
 export type Mod = 'social' | 'chat';
 export type KeyboardLook = 'auto' | 'light' | 'dark';
 const KEY = 'vl.appearance';                 // today's single choice: still read as the value for both modules
@@ -102,7 +102,7 @@ export async function syncMyColors(enabled?: boolean) {
   } catch {}
 }
 export const myColors = () => mine;
-function reloadApp() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
+async function reloadApp() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
 export const restartToApply = reloadApp;
 
 /** Preview palettes (built-in light/dark), so a look can be seen before the app restarts. */
@@ -175,5 +175,5 @@ export async function setA11y(next: A11y, restart = true) {
   if (next.text === a11y.text && next.contrast === a11y.contrast) return; a11y = next;
   await AsyncStorage.setItem(A11Y_KEY, JSON.stringify(next)); if (!restart) return;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
-  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
+  try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
 }

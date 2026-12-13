@@ -29,9 +29,10 @@ def clean(t: dict) -> dict:
     if z is None: return t
     from .promotions import Zone
     if not isinstance(z, dict): raise HTTPException(400, "zone must be an object")
+    z = {k: v for k, v in z.items() if k != "shapes"}      # drawn areas on a zone are for admin promotions; paid campaigns use targeting.radius / polygon
     try: m = Zone(**{"strict": True, **z})
     except ValidationError as e: raise HTTPException(400, f"zone: {e.errors()[0]['msg']}")
-    zd = {k: (sorted({s.upper() for s in v}) if k in ("states", "excludeStates") else sorted(set(v))) if isinstance(v, list) else v for k, v in m.model_dump().items()}
+    zd = {k: (sorted({s.upper() for s in v}) if k in ("states", "excludeStates") else sorted(set(v))) if isinstance(v, list) else v for k, v in m.model_dump().items() if k != "shapes"}
     if not (zd["states"] or zd["pins"] or zd["excludeStates"] or zd["excludePins"] or zd.get("districts") or zd.get("excludeDistricts")): return {k: v for k, v in t.items() if k != "zone"}
     return {**t, "zone": zd}
 

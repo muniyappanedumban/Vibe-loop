@@ -9,7 +9,7 @@ PARTS: dict[str, list[str]] = {
     "exploreCaptions": [], "exploreCollabAvatars": [], "explorePeek": [], "exploreAltText": ["explorePeek"],
     "exploreReactions": ["explorePeek"], "exploreSaveToCollection": ["explorePeek"], "exploreTranslate": ["explorePeek", "translation"],
     "exploreOwnStats": ["explorePeek", "creatorAnalytics"], "exploreSuggestions": [],
-    "flicksSeekTap": [], "flicksSpeedChip": [], "flicksBuffering": [], "flicksWatchAgain": [], "flicksSwipeHint": [], "flicksSoundPage": ["sounds"],
+    "flicksSeekTap": [], "flicksSpeedChip": [], "flicksBuffering": [], "flicksWatchAgain": [], "flicksSwipeHint": [], "flickFit": [], "flicksSoundPage": ["sounds"],
     "productWishlist": [], "productZoom": [], "audioWaveform": [],
     "searchRecentRemove": [], "noticeDayHeaders": [], "profileCoverParallax": [], "highlightsViewer": ["highlights"], "blinkArchiveMonths": [],
     "blogReadProgress": [], "earnDonut": [], "earnPayoutCountdown": [], "insightsReachBars": [], "growthStreak": [],

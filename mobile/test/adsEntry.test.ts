@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+test('Ads Manager entry: a new person lands on the business sign-up, an advertiser on the Ads pages', () => {
+  assert.match(src('../src/ads/section.ts'), /adsEntryRoute = \(advertiser: boolean\) => \(advertiser \? 'AdsMore' : 'Business'\)/);
+});
+test('the entry shows on the switch alone (not only for advertisers), in Profile, Settings and Earn', () => {
+  const s = src('../src/ads/section.ts');
+  assert.match(s, /adsManagerApp === true && sectionOn\('Business', f\)/);
+  assert.match(s, /return \{ show: on,/);
+  assert.match(src('../src/screens/Money.tsx'), /navigation\.navigate\(ads\.route\)/);
+  assert.match(src('../src/screens/Earn.tsx'), /ads\.show \? <Card[^]*navigation\.navigate\(ads\.route\)/);
+  assert.match(src('../src/screens/MeSections.tsx'), /key: 'money'[^\n]*route: 'Business', label: 'Ads Manager'/);
+});
+test('any personal account can start advertising; switching account mode stays optional', () => {
+  const b = src('../src/screens/Business.tsx');
+  assert.match(b, /any_account_can_advertise/);
+  assert.match(b, /navigation\.navigate\('AccountMode'\)/);
+});
+test('RJI helps inside Ads Manager only while rji and rjiAds are ON', () => {
+  const b = src('../src/screens/Business.tsx');
+  assert.match(b, /rji === true && \(x\.cfg\.features as any\)\?\.rjiAds === true/);
+  assert.match(b, /rjiAds \? <Card[^\n]*navigate\('RjiAds'\)/);
+});

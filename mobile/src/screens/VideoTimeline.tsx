@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, Share } from 'react-native';
 import { Screen, Header, Btn, Field, Chip } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
+import { useSkyline } from '../theme/skylineHooks';   // R190 Skyline tokens
 import { Fx, useMotion } from '../lib/motion';
 import { useConfig } from '../lib/config';
 import { TRACKS, TRACK_NAMES, hNew, add, move, resize, setHidden, setLocked, duplicate, remove, restore, undo, redo, onTrack, setCut, type Hist, type Track, type El } from '../lib/timeline';
@@ -18,6 +19,7 @@ const SEC = 24;   // pixels per second on the axis
 const COL: Record<Track, string> = { video: '#5B6B82', voice: '#2A9D8F', captions: '#E07A2F', translation: '#9D7CD8', motion: '#4A78D0', broll: '#7E5BC2', music: '#3E9A6E', sfx: '#C2577A', animation: '#9A7D62', overlay: '#6F7F95' };
 export function VideoTimeline({ route, navigation }: any) {
   const moEnter = useMotion('both.r132_screen_video_editor_enter');   // R132 (OFF until the admin)
+  const sky = useSkyline(route?.params?.mode === 'hush' ? 'hush' : 'glow');   // R190 Skyline (OFF = today's look): the track lanes and the selection
   const on = useConfig(x => x.cfg.features.videoTimeline === true); const mode: 'hush' | 'glow' = route?.params?.mode === 'hush' ? 'hush' : 'glow';
   const [h, setH] = useState<Hist>(() => hNew(Number(route?.params?.duration) || 20, route?.params?.els ?? []));
   const [sel, setSel] = useState<string | null>(null); const [cmd, setCmd] = useState(''); const [said, setSaid] = useState(''); const [out, setOut] = useState<string | null>(null);
@@ -33,16 +35,16 @@ export function VideoTimeline({ route, navigation }: any) {
     <ScrollView horizontal testID="video-timeline-board" style={{ marginBottom: S.md }}><View>
       <View style={{ flexDirection: 'row', marginLeft: 92 }}>{Array.from({ length: Math.ceil(h.now.duration / 5) + 1 }, (_, i) => <Text key={i} style={{ width: 5 * SEC, fontSize: 10, color: C.inkSoft }}>{i * 5}s</Text>)}</View>
       {TRACKS.map(t => <View key={t} style={{ flexDirection: 'row', alignItems: 'center', height: 36 }}>
-        <Pressable onPress={() => addOn(t)} accessibilityRole="button" accessibilityLabel={`Add to ${TRACK_NAMES[t]}`} style={{ width: 88, marginRight: 4 }}><Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: C.ink }}>{TRACK_NAMES[t]} ＋</Text></Pressable>
-        <View style={{ width: W, height: 30, backgroundColor: C.surface, borderRadius: 6 }}>
+        <Pressable onPress={() => addOn(t)} accessibilityRole="button" accessibilityLabel={`Add to ${TRACK_NAMES[t]}`} style={{ width: 88, marginRight: S.xs }}><Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: C.ink }}>{TRACK_NAMES[t]} ＋</Text></Pressable>
+        <View style={{ width: W, height: 30, backgroundColor: sky ? sky.c.surface2 : C.surface, borderRadius: sky ? sky.radius.chip : 6 }}>
           {onTrack(h.now, t).map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${TRACK_NAMES[t]} ${x.label}, ${x.start} to ${x.end} seconds${x.locked ? ', locked' : ''}${x.hidden ? ', hidden' : ''}${x.data?.cut ? ', cut out' : ''}`} onPress={() => setSel(x.id)}
-            style={{ position: 'absolute', left: x.start * SEC, width: Math.max(8, (x.end - x.start) * SEC), top: 2, bottom: 2, borderRadius: 6, backgroundColor: x.data?.cut ? C.inkSoft : COL[t], opacity: x.hidden ? 0.35 : 1, borderWidth: sel === x.id ? 2 : 0, borderColor: C.ink, justifyContent: 'center', paddingHorizontal: 4 }}>
+            style={{ position: 'absolute', left: x.start * SEC, width: Math.max(8, (x.end - x.start) * SEC), top: 2, bottom: 2, borderRadius: 6, backgroundColor: x.data?.cut ? C.inkSoft : COL[t], opacity: x.hidden ? 0.35 : 1, borderWidth: sel === x.id ? 2 : 0, borderColor: sky ? sky.c.accent : C.ink, justifyContent: 'center', paddingHorizontal: S.xs }}>
             <Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{x.locked ? 'Locked · ' : ''}{x.data?.cut ? $t("app.screens.VideoTimeline.cut_out", "Cut out") : x.label}</Text></Pressable>)}
         </View></View>)}
     </View></ScrollView>
     {e ? <View style={{ gap: S.sm, marginBottom: S.md }}>
       <Text style={T.h3}>{TRACK_NAMES[e.track]} · {e.label} · {e.start}s–{e.end}s</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
         <Chip label="1s earlier" onPress={() => setH(move(h, e.id, -1))} /><Chip label="1s later" onPress={() => setH(move(h, e.id, 1))} />
         <Chip label={$t("app.screens.VideoTimeline.shorter", "Shorter")} onPress={() => setH(resize(h, e.id, 'end', e.end - 1))} /><Chip label={$t("app.screens.VideoTimeline.longer", "Longer")} onPress={() => setH(resize(h, e.id, 'end', e.end + 1))} />
         <Chip label={e.hidden ? 'Show' : 'Hide'} active={!!e.hidden} onPress={() => setH(setHidden(h, e.id, !e.hidden))} />
@@ -56,7 +58,7 @@ export function VideoTimeline({ route, navigation }: any) {
     {id ? <DuckPicker postId={id} /> : null}
     <Field value={cmd} onChangeText={setCmd} placeholder={$t("app.screens.VideoTimeline.type_an_edit_bigger_captions_make_a_30_s", "Type an edit: bigger captions · make a 30 second version · remove music · add title: …")} maxLength={120} />
     <Btn title={$t("app.screens.VideoTimeline.apply", "Apply")} disabled={!cmd.trim()} onPress={() => { const c = parse(cmd); if (id && c.kind === 'pauses') { setAsk({ kind: 'silence', n: Date.now() }); setSaid(''); setCmd(''); return; } const r = apply(h, c); setH(r.h); setSaid(r.said); setCmd(''); }} />
-    {said ? <Text style={[T.small, { marginTop: 6 }]}>{said}</Text> : null}
+    {said ? <Text style={[T.small, { marginTop: S.xs }]}>{said}</Text> : null}
     </> : null}
     {id ? <TimelineSync id={id} h={h} setH={setH} ask={ask} onOpen={onOpen} onTeaser={url => navigation?.navigate('NewPost', { fromTeaser: { url } })} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_srt", "Subtitles (SRT)")} onPress={() => setOut(toSrt(cues()))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_vtt", "Subtitles (VTT)")} onPress={() => setOut(toVtt(cues()))} /></View>

@@ -6,11 +6,16 @@ own small ranking model picks the best FAQ answer or article summary. No match: 
 Signed out, nothing stored about the asker: a miss keeps at most 6 plain words, with emails, @IDs, links and anything with a digit removed, 500 texts a month at most (help_center.record_miss), limited per IP.
 Behind the landing proxy the backend needs TRUST_PROXY=1 to see each visitor's address; without it all visitors share one per-IP budget.
 
-  GET /public/help/ask/status   → {on}
-  GET /public/help/ask?q=…      → {answer, source: {slug, title}, more: [{slug, title}], automated: true} | {answer: null, contact: true}
+  GET /public/help/ask/status   → {on, langs} (langs only when on) langs = admin list (config landingHelpAskSettings.langs), only known codes
+  POST /public/help/ask/vote {slug, helpful} → {ok}   counts askHelpful / askUnhelpful in helpStats (admin /admin/help/stats); no user id, per-IP limit
+  GET /public/help/ask?q=…&lang=en|hi|ta|hinglish
+                                → {answer, source: {slug, title}, more: [{slug, title}], sources: [{slug, title}], automated: true}
+                                  | {answer: null, sources: [], contact: true}
+                                  sources = source then more: the simple contract RJI (vibeloop10) calls. Ask VibeLoop, decision 9, 13 Dec.
                                    404 while the switch is off."""
 from __future__ import annotations
 import math, re
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -65,22 +70,48 @@ def rank(q: str, ps: list[dict]) -> list[tuple[float, dict]]:
 def answer(q: str, articles: list[dict]) -> dict:
     from .ai_saathi import expand
     r = rank(expand(q), pieces(articles))
-    if not r or r[0][0] < MIN_SCORE: return {"answer": None, "contact": True, "automated": True}
+    if not r or r[0][0] < MIN_SCORE: return {"answer": None, "sources": [], "contact": True, "automated": True}
     best = r[0][1]; more = []
     for _, p in r[1:]:
         if p["slug"] != best["slug"] and all(m["slug"] != p["slug"] for m in more): more.append({"slug": p["slug"], "title": p["title"]})
         if len(more) == 3: break
-    return {"answer": best["text"][:800], "source": {"slug": best["slug"], "title": best["title"]}, "more": more, "automated": True}
+    src = {"slug": best["slug"], "title": best["title"]}
+    return {"answer": best["text"][:800], "source": src, "more": more, "sources": [src, *more], "automated": True}
 
 
 @router.get("/public/help/ask/status")
-def status(db: Session = Depends(get_db)): return {"on": on(db)}
+def status(db: Session = Depends(get_db)): return {"on": True, "langs": langs(db)} if on(db) else {"on": False}
+
+
+LANGS = ("en", "hi", "ta", "hinglish")
+
+
+def langs(db: Session) -> list[str]:
+    from .config_resolver import resolve
+    want = ((resolve(db, None) or {}).get("landingHelpAskSettings") or {}).get("langs")
+    got = [l for l in dict.fromkeys(want) if l in LANGS] if isinstance(want, list) else []
+    return got or list(LANGS)
+
+
+class VoteIn(BaseModel):
+    slug: str = Field(..., min_length=1, max_length=120, pattern=r"^[a-z0-9][a-z0-9-]*$")
+    helpful: bool
+
+
+@router.post("/public/help/ask/vote", dependencies=[Depends(ip_limit("help_vote"))])
+def vote(b: VoteIn, db: Session = Depends(get_db)):
+    """Was this helpful? Only for a published help article; nothing about the visitor is kept."""
+    if not on(db): raise HTTPException(404, "Not found")
+    from .help_center import _articles, _ctx, _bump
+    if all(a["slug"] != b.slug for a in _articles(db, _ctx(None, "web", None, None, None, None, None))): raise HTTPException(404, "No such help article")
+    _bump(db, "helpStats", b.slug, "askHelpful" if b.helpful else "askUnhelpful"); db.commit()
+    return {"ok": True}
 
 
 @router.get("/public/help/ask", dependencies=[Depends(ip_limit("help_search"))])
-def ask(q: str = Query(..., min_length=2, max_length=200), db: Session = Depends(get_db)):
+def ask(q: str = Query(..., min_length=2, max_length=200), lang: str = Query("en", pattern="^(en|hi|ta|hinglish)$"), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
     from .help_center import _articles, _ctx, record_miss
-    out = answer(q, _articles(db, _ctx(None, "web", None, None, None, None, None)))
+    out = answer(q, _articles(db, _ctx(None, "web", None, "en" if lang == "hinglish" else lang, None, None, None)))
     if out["answer"] is None: record_miss(db, q); db.commit()      # scrubbed and capped (vibeloop2 MED)
     return out

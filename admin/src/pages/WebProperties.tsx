@@ -50,7 +50,7 @@ export function WebPropertiesPage() {
   const r = useApi<Prop[]>('/admin/web-properties');
   return <><Card title="Websites">
     <p className="note">Each website stays hidden from everyone until you switch it <b>ON</b> and give its <b>address</b> (https, a real domain you own).
-      Switching OFF hides it at once — visitors get “not found”. Every change needs a reason and is recorded in Paper Trail.
+      Switching OFF hides it at once — visitors get “not found”. Every change needs a reason and is recorded in Change history.
       The admin console itself is never hidden. Public profile and post pages are controlled in Website Control.</p>
     <Gate rs={[r]}>{() => <table><thead><tr><th>Website</th><th>Status</th><th>Address</th><th className="r">Switch</th></tr></thead>
       <tbody>{r.data!.map(p => <Row key={p.key + (p.at ?? '')} p={p} reload={r.reload} />)}</tbody></table>}</Gate>

@@ -122,6 +122,8 @@ def start_scheduled(lid: str, later: BackgroundTasks, mode: Literal["video", "au
 @router.delete("/live/scheduled/{lid}")
 def cancel(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); v = _mine(db, lid, u)
+    from .live_tickets import sold
+    if sold(db, v.id): raise HTTPException(409, "Tickets are sold for this live: refund them before cancelling")
     v.status = "cancelled"; v.ended_at = now_ms()
     db.query(M.Edge).filter(M.Edge.kind == "remind", M.Edge.target == v.id).delete(synchronize_session=False)
     audit(db, u.handle, "live.cancel", v.id); db.commit(); return {"ok": True}

@@ -14,6 +14,6 @@ export const mayOpen = (can: readonly string[] | undefined, path: string): boole
 
 // vibeloop7's admin-switch audit: released Ads Manager pages with their own switch. ON unless the server says exactly false (so an older
 // server without the key keeps every page); the server refuses the audiences and library calls too while off.
-export const PAGE_KEYS: Record<string, string> = { '/compose': 'adworks.compose', '/audiences': 'adworks.audiences', '/installs': 'adworks.installs',
+export const PAGE_KEYS: Record<string, string> = { '/create': 'adworks.newCampaigns', '/compose': 'adworks.compose', '/audiences': 'adworks.audiences', '/installs': 'adworks.installs',
   '/library': 'adworks.creativeLibrary', '/team': 'adworks.team', '/leads': 'adworks.leadsInbox' };
 export const pageOn = (f: Record<string, unknown> | null | undefined, key: string) => f?.[key] !== false;

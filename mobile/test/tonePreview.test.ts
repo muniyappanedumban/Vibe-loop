@@ -13,5 +13,5 @@ test('every tone has its file in the app', () => {
 });
 test('the screen asks the strict switch and the admin list', () => {
   const s = readFileSync(new URL('../src/chat/screens/HushSettings.tsx', import.meta.url), 'utf8');
-  assert.match(s, /tonePreview === true/); assert.match(s, /offeredTones\(.*defaults\?\.hush\?\.tones/);
+  assert.match(s, /tonePreview === true/); assert.match(s, /defaults\?\.hush\?\.tones/); assert.match(s, /offeredTones\(raw\)/);   // the raw admin list, made into tones outside the store selector (React #185)
 });

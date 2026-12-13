@@ -1,8 +1,11 @@
 /** Audit A/P2 profile themes (features.profileThemes, OFF): fixed choices, the same as backend/app/profile_theme.py. Pure (test/profileTheme.test.ts). */
-export type ProfileTheme = { colour: string; font: string; layout: string };
+export type ProfileTheme = { colour: string; font: string; layout: string; frame?: string };
 /** Cover colours when there is no cover photo or video; the first one is also the ring around the photo. */
 export const COLOURS: Record<string, [string, string]> = { sunset: ['#C2410C', '#BE185D'], ocean: ['#0369A1', '#0F766E'], forest: ['#166534', '#3F6212'], berry: ['#86198F', '#4C1D95'], night: ['#1E293B', '#312E81'], gold: ['#92400E', '#713F12'] };
-export const FONTS = ['serif', 'mono']; export const LAYOUTS = ['grid', 'list', 'mosaic'];
+export const FONTS = ['serif', 'mono']; export const LAYOUTS = ['grid', 'list', 'mosaic']; export const FRAMES = ['circle', 'soft', 'square'];
+/** M14 the photo frame's corner radius for a frame of `size`; null = the design's own shape. */
+export const frameRadius = (t: ProfileTheme | null | undefined, size: number): number | null =>
+  t?.frame === 'circle' ? size / 2 : t?.frame === 'soft' ? Math.round(size * 0.3) : t?.frame === 'square' ? Math.round(size * 0.12) : null;
 export const coverColours = (t?: ProfileTheme | null) => COLOURS[t?.colour ?? ''] ?? null;
 /** A font every phone and browser has; nothing is downloaded. */
 export const nameFont = (t: ProfileTheme | null | undefined, os: string): { fontFamily: string } | null =>

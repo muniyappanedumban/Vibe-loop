@@ -1,4 +1,5 @@
 // Earn → Shop links, sessions and shared sales; the same things on the creator's profile and inside a Loop. OFF: features.creatorSales.
+import { AffiliateEntry } from './AffiliateLinks';
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -104,6 +105,7 @@ function Shares({ me, navigation }: { me: string; navigation: any }) {
   const mine = a!.filter(p => p.creatorId === me);
   return <Section title={$t("app.screens.CreatorSales.share_what_you_earn", "Share what you earn from an item")}>
     {mine.length ? <Card>{mine.map(p => <Row key={p.id} icon="users" title={p.title} onPress={() => navigation.navigate('SaleSplit', { id: p.id })} />)}</Card> : <Text style={T.small}>{$t("app.screens.CreatorSales.no_items", "You have nothing in the Kiosk yet.")}</Text>}
+    <AffiliateEntry navigation={navigation} />
   </Section>;
 }
 

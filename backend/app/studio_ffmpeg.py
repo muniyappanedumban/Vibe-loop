@@ -50,6 +50,7 @@ def _mark(b: str, src: str, job: dict, tmp: str) -> str | None:
     w = job.get("watermark") or {}
     if job["type"] not in ("export", "cut_video") or w.get("mark", "none") == "none": return None
     from PIL import Image
+    from . import image_limits  # noqa: F401
     from .db import SessionLocal
     from .wm_copy import label_png
     with SessionLocal() as db: handle = db.get(M.User, job["owner"]).handle
@@ -82,6 +83,7 @@ MAX_END = 10 ** 6
 def _photo(b: str, src: str, out: str, job: dict, tmp: str):
     """One moment as a picture. The engine has no PNG, so it hands over the plain picture."""
     from PIL import Image
+    from . import image_limits  # noqa: F401
     from .studio_jobs import CantMake
     p = job["params"]; raw = os.path.join(tmp, "f.ppm")
     subprocess.run([b, "-hide_banner", "-nostdin", "-y", "-ss", str(float(p["start"])), *ONLY, "-i", src, "-map", "0:v:0", "-frames:v", "1", "-c:v", "ppm", "-f", "image2", "-update", "1", raw], capture_output=True, timeout=TIMEOUT, check=True)

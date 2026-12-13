@@ -50,7 +50,8 @@ def fetch(db: Session, since: int, until: int) -> tuple[list[dict], list[dict]]:
         if not cfg: continue
         try: rows += [{"provider": name, "test": False, **s} for s in mod.settlements(cfg, since=since, until=until)]
         except Exception as e:  # noqa: BLE001  one gateway down mustn't block the other
-            errors.append({"provider": name, "error": str(e)[:200]})
+            log.warning("settlements %s failed (%s)", name, type(e).__name__)
+            errors.append({"provider": name, "error": f"Couldn't reach {name}. Try again later."})      # CodeQL stack-trace: no exception text to the client
     return rows, errors
 
 def sync(db: Session, days: int = 3, now: int | None = None, by: str = "system") -> dict:

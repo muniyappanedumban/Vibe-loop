@@ -31,13 +31,25 @@ def handle_problem(db: Session, raw: str, for_user: M.User | None = None) -> tup
     if held and (not for_user or held.user_id != for_user.id): return 409, "That @ID was recently released and is reserved for 30 days"
     return None
 
+def moved_to(db: Session, raw: str) -> M.User | None:
+    """Whoever had this @ID and changed it within the 30 days it stays reserved (owner, 12 Dec: old profile links lead to the new @ID). After that the @ID is free for anybody, so nothing."""
+    h = bare_handle(raw)
+    if not HANDLE_RE.match(h): return None
+    hc = db.scalar(select(M.HandleChange).where(M.HandleChange.old == "@" + h, M.HandleChange.at > M.now_ms() - 30 * DAY).order_by(M.HandleChange.at.desc()).limit(1))
+    return db.get(M.User, hc.user_id) if hc else None
+
 def find_by_handle(db: Session, raw: str) -> M.User | None:
     h = bare_handle(raw)
     if not HANDLE_RE.match(h): return None
     return db.scalar(select(M.User).where(M.User.handle == "@" + h))
 
+def real_email(e: str | None) -> str:
+    """The address to show or hand on: empty for an account made by its number alone (its column holds auth_otp.NOMAIL's placeholder)."""
+    return "" if (e or "").lower().endswith("@phone.vibeloop.invalid") else (e or "")
+
 def mask_email(e: str) -> str:
     local, _, dom = (e or "").partition("@")
+    if dom.lower() == "phone.vibeloop.invalid": return ""      # an account made by its number alone (auth_otp.NOMAIL): there is no address to show, anywhere
     return f"{local[:1]}***@{dom}" if dom else "***"
 
 def mask_ip(ip: str) -> str:

@@ -1,4 +1,8 @@
+import { skyHero, noGreen } from '../theme/skylineTheme';
+import { useSkyline } from '../theme/skylineHooks';
+import { Lx } from '../lib/lexicon';
 import { t as $t } from '../lib/config';
+import { greeting } from '../lib/delight';
 import { sectionOn } from '../lib/sectionSwitches';
 import { routeFor } from '../lib/pushOpen';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -21,6 +25,7 @@ import { glowUnread } from '../lib/counts';
 
 /** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
+  const sky = useSkyline('glow');   // Skyline: the lime label turns accent blue and vanished on the blue hero; OFF = C.lime
   const moEnter = useMotion('both.r132_screen_creator_dashboard_enter');   // R132 (OFF until the admin)
   const screensCfg = useConfig(s => s.cfg.screens); const feats = useConfig(s => s.cfg.features); const on = (k: string) => screensCfg[k] !== false && sectionOn(k, feats as any);
   const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useShownLang();
@@ -33,11 +38,11 @@ export default function CreatorHub({ navigation }: any) {
   const [bal, setBal] = useState<number | null>(null);   // the server's ledger, in rupees; hidden until it answers
   useEffect(() => { if (!online()) return; let alive = true; const who = scope(); call<any>('GET', '/me/earnings').then(r => { if (alive && same(who) && typeof r?.available === 'number') setBal(r.available / 100); }).catch(() => {}); return () => { alive = false; }; }, []);
   const hr = new Date().getHours();
-  const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  const [greetKey, greet] = greeting(hr, Math.floor(Date.now() / 86_400_000), useFeature('delight'));   // M87: varied while features.delight is on
   const quick0: { icon: IconName; label: string; route: string; colors: [string, string] }[] = [
-    { icon: 'loops', label: 'New Loop', route: 'NewLoop', colors: ['#5B4CF5', '#4A3CE0'] },
-    { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: ['#1B2F86', '#0E1838'] },
-    { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: ['#1B2F86', '#0E1838'] },
+    { icon: 'loops', label: 'New Loop', route: 'NewLoop', colors: skyHero(['#5B4CF5', '#4A3CE0']) },
+    { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: skyHero(['#1B2F86', '#0E1838']) },
+    { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: skyHero(['#1B2F86', '#0E1838']) },
   ];
   const quick = quick0.filter(q => on(q.route));
   const more: { icon: IconName; label: string; route: string }[] = ([
@@ -57,7 +62,7 @@ export default function CreatorHub({ navigation }: any) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={st.user.name} hue={280} size={46} ring />
         <View style={{ flex: 1 }}>
-          <Text style={T.small}>{tr('home.greet', greet)},</Text>
+          <Text style={T.small}>{tr(greetKey, greet)},</Text>
           <Text style={[T.h3, { fontSize: 19 }]}>{st.user.name.split(' ')[0]} </Text>
         </View>
         <IconBtn name="search" label={$t("app.screens.CreatorHub.search", "Search")} onPress={() => navigation.navigate('Search')} />
@@ -66,10 +71,10 @@ export default function CreatorHub({ navigation }: any) {
 
       {hero ? (
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('LoopDetail', { id: hero.id })} style={{ marginTop: S.xl }}>
-          <LinearGradient colors={['#1B2F86', '#0E1838']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+          <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
             <View style={s.heroGlow} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={s.liveDot} /><Text style={{ color: C.lime, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{$t("app.screens.CreatorHub.live_loop", "LIVE LOOP")}</Text>
+              <View style={s.liveDot} /><Text style={{ color: sky ? sky.c.onAccent : C.lime, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{$t("app.screens.CreatorHub.live_loop", "LIVE LOOP")}</Text>
               <View style={{ flex: 1 }} />{hero.demo ? <DemoTag /> : null}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 16 }}>
@@ -98,7 +103,7 @@ export default function CreatorHub({ navigation }: any) {
         {quick.filter(q => on(q.route)).map(q => (
           <Pressable key={q.label} onPress={() => navigation.navigate(q.route)} style={{ flex: 1, alignItems: 'center' }} accessibilityRole="button" accessibilityLabel={q.label}>
             <LinearGradient colors={q.colors} style={s.quick}><Icon name={q.icon} size={24} color="#fff" /></LinearGradient>
-            <Text style={{ fontWeight: '700', fontSize: 12, marginTop: 6, color: C.ink }}>{q.label}</Text>
+            <Text style={{ fontWeight: '700', fontSize: 12, marginTop: 6, color: C.ink }}><Lx s={q.label} /></Text>
           </Pressable>
         ))}
       </View>
@@ -106,14 +111,14 @@ export default function CreatorHub({ navigation }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.lg }}>
         {more.filter(m => on(m.route)).map(m => (
           <Pressable key={m.label} onPress={() => (m.route === '__chat' ? switchModule(navigation, 'chat') : m.route === '__hoods' ? switchModule(navigation, 'chat', { screen: 'ChatMain' }) : navigation.navigate(m.route))} style={s.more} accessibilityRole="button" accessibilityLabel={m.label}>
-            <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: 11, color: C.ink, marginTop: 4 }}>{m.label}</Text>
+            <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: 11, color: C.ink, marginTop: 4 }}><Lx s={m.label} /></Text>
           </Pressable>))}
       </View>
 
       {ready.length || st.notices.some(n => n.kind === 'approval' && !n.read) ? <Section title={$t("app.screens.CreatorHub.on_your_plate", "On your plate")} action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
         {ready.map(l => (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => navigation.navigate('ReleaseGate', { id: l.id })}>
-            <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color="#0D795C" /></View>
+            <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color={noGreen('#0D795C')} /></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.screens.CreatorHub.ready_for_release_gate", "Ready for release gate")}</Text><Text style={T.small}>{l.title} {$t("app.screens.CreatorHub.cleared", "cleared")} {l.minScore}</Text></View>
             <Icon name="chevron" color={C.inkSoft} />
           </Card>

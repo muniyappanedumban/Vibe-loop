@@ -53,6 +53,21 @@ FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "ex
 # Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
 TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
 CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group", "Order now", "Install", "Call now", "See the job")
+# R191 part 6: the buttons that fit each campaign goal (features.adworks.ctaByGoal, OFF: any button, as today). Format rules stay as they are.
+_INFO, _SHOP, _ACT = ("Learn more", "Get offer"), ("Shop now", "Order now", "Get offer", "Book now"), ("Sign up", "Contact us", "Message us", "Apply now", "Book now")
+CTA_GOALS = {"reach": _INFO + ("Book now", "Contact us", "Message us"), "local": _INFO + ("Book now", "Contact us", "Message us"),
+             "engagement": ("Learn more", "Watch more", "Message us", "Sign up"), "profile_visits": ("Learn more", "Watch more", "Message us"),
+             "followers": ("Learn more", "Watch more"), "creator_promo": ("Learn more", "Watch more", "Sign up"), "video_views": ("Watch more", "Learn more"),
+             "clicks": ("Learn more",) + _SHOP, "discovery": ("Learn more",) + _SHOP, "products": ("Learn more",) + _SHOP,
+             "leads": _ACT + ("See the job",), "enquiries": _ACT, "app_installs": ("Install", "Download", "Learn more"), "app_engagement": ("Install", "Download", "Learn more"),
+             "events": ("Book now", "Sign up", "Learn more"), "subscriptions": ("Sign up", "Learn more"),
+             "sales": _SHOP + ("Learn more",), "conversions": _SHOP + ("Learn more", "Sign up"), "store_visits": ("Get offer", "Learn more", "Book now")}
+CTA_GOALS = {k: tuple(dict.fromkeys(v + ("Join group",))) for k, v in CTA_GOALS.items()}      # "Join group" stays bound to group-invite ads only
+
+
+def cta_fits(db: Session, objective: str, cta: str) -> bool:
+    from .realtime import feature
+    return feature(db, None, "adworks.ctaByGoal") is not True or cta in CTA_GOALS.get(objective, CTAS)
 LEAD_FIELDS = ("name", "phone", "email", "city")
 SAFETY_DEFAULTS = {"blockedTerms": ["guaranteed returns", "miracle cure", "100% cure", "get rich quick", "fairness cream", "lose 10 kg in"],
                    "reviewTerms": ["free", "limited time", "only today", "cure", "investment", "loan"],
@@ -281,9 +296,9 @@ def _group_card(db: Session, cr) -> dict | None:
 
 
 def call_phone(db: Session, a: A.Advertiser | None) -> str:
-    """The number of the business's own profile, never one typed into an ad. Empty: no call button (features.adCallButton, OFF)."""
-    from .realtime import feature
-    return a.phone if a and a.phone and feature(db, None, "adCallButton") else ""
+    """R191 (owner, 12 Dec): VibeLoop-only ads, no call ads. Always empty, whatever features.adCallButton says: a "Call now" button is
+    refused on new ads and never served; stored ones stop at the next serve check."""
+    return ""
 
 
 def erase(db: Session, uid: str) -> None:
@@ -365,6 +380,7 @@ def _own_creative(db: Session, u: M.User, crid: str) -> tuple[A.Advertiser, A.Ca
 def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: CreativeIn):
     media = [{k: v for k, v in (m or {}).items() if k in ("mediaId", "headline", "url")} for m in b.media]
     validate(db, a.owner_id, b.format, media, b)
+    if not cta_fits(db, c.objective, b.cta): raise HTTPException(400, f"'{b.cta}' doesn't fit this campaign's goal; choose one of: {', '.join(CTA_GOALS.get(c.objective, CTAS))}")
     bad = [p for p in (c.placements or []) if p not in FORMAT_PLACEMENTS[b.format]]
     if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")
     cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media = b.format, b.title.strip(), b.body.strip(), b.cta, b.url.strip(), media
@@ -386,7 +402,7 @@ def add_creative(cid: str, b: CreativeIn, u: M.User = Depends(current_user), db:
 def list_creatives(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, _ = _own(db, u, cid)
     return {"creatives": [cr_json(db, x) for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == cid).order_by(AdCreative.at))],
-            "formats": {f: list(p) for f, p in FORMAT_PLACEMENTS.items()}, "ctas": [x for x in CTAS if x != "Call now" or call_phone(db, a)], "leadFields": list(LEAD_FIELDS)}
+            "formats": {f: list(p) for f, p in FORMAT_PLACEMENTS.items()}, "ctas": [x for x in CTAS if x != "Call now" or call_phone(db, a)], "ctasByGoal": {k: list(v) for k, v in CTA_GOALS.items()}, "leadFields": list(LEAD_FIELDS)}
 
 @router.put("/business/creatives/{crid}")
 def edit_creative(crid: str, b: CreativeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

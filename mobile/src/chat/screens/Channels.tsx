@@ -72,7 +72,7 @@ export function Channels({ navigation }: any) {
       {!mine && !err ? <ListSkeleton rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
       {mine?.owned.length ? <><Text style={[ct.tiny, { marginBottom: 8 }]}>{$t("app.chat.screens.Channels.your_channels", "YOUR CHANNELS")}</Text>{mine.owned.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
       {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.subscribed", "SUBSCRIBED")}</Text><Fx on={moCh} kind="rise" changesOnly trigger={mine.subscribed.length}>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</Fx></> : null}
-      <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "DISCOVER")}</Text>
+      <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "Discover")}</Text>
       <CInput placeholder={$t("app.chat.screens.Channels.search_channels", "Search channels")} value={q} onChangeText={setQ} />
       <HushSponsoredRow place="hush_channels" />
       {found.filter(c => !c.subscribed).map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
@@ -130,7 +130,7 @@ export function Channel({ navigation, route }: any) {
         {!c.public && !c.subscribed && !c.mine ? <Text style={ct.small}>{$t("app.chat.screens.Channels.subscribe_to_read_this_private_channel", "Subscribe to read this private channel.")}</Text> : null}
         {posts.map(p => (
           <CCard key={p.id} style={{ marginBottom: 8 }}>
-            <Text style={{ color: CC.ink, fontSize: 15, lineHeight: 21 }}>{p.text}</Text>
+            <Text style={{ color: CC.ink, fontSize: 15, lineHeight: 22 }}>{p.text}</Text>
             <Text style={[ct.tiny, { marginTop: 6 }]}>{when(p.at)}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {vlOn ? EMOJI.map(([k]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>

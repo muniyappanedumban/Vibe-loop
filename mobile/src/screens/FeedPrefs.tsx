@@ -18,6 +18,8 @@ const LEVELS = [{ v: 0.2, l: 'Less' }, { v: 0.5, l: 'Balanced' }, { v: 0.85, l: 
 const KIND = { interested: 'More of', ni: 'Not interested', hide: 'Hidden', mute: 'Muted' } as const;
 const what = (p: Pref) => p.user ? `${p.user.name} (@${p.user.handle.replace(/^@/, '')})` : p.targetType === 'keyword' ? `“${p.target}”` : p.targetType === 'hashtag' ? `#${p.target}` : p.targetType === 'post' ? 'a post' : p.targetType === 'story' ? 'a Blink' : p.target;
 
+/** The catalogue is a tree of {id, name, children} (FSI-2); the chips take names. Old servers sent plain names. */
+const names = (xs: any[]): string[] => xs.flatMap((x: any) => typeof x === 'string' ? [x] : [x?.name, ...names(x?.children ?? [])]).filter((n: any): n is string => typeof n === 'string' && !!n);
 export function FeedPrefs({ navigation }: any) {
   const { toast, show } = useToast(); const [err, setErr] = useState<string | null>(null);
   const [dial, setDial] = useState<Dial | null>(null); const [mine, setMine] = useState<string[]>([]); const [catalog, setCatalog] = useState<string[]>([]);
@@ -26,7 +28,7 @@ export function FeedPrefs({ navigation }: any) {
     if (!online()) { setErr('Sign in to change your Stream preferences.'); return; }
     setErr(null);
     Promise.all([call<Dial>('GET', '/me/feed-dial'), call<any>('GET', '/me/interests'), call<Prefs>('GET', `/me/content-prefs?module=${mod}`), call<any[]>('GET', `/me/search-history?module=${mod}`).catch(() => [])])
-      .then(([d, i, h, s]) => { setDial(d); setMine(i.interests ?? i ?? []); setCatalog(i.catalog ?? i.available ?? []); setPrefs(h); call<any>('GET', '/me/personalization').then(setPz).catch(() => {}); setHist(s); })
+      .then(([d, i, h, s]) => { setDial(d); setMine(i.interests ?? i ?? []); setCatalog(names(i.catalog ?? i.available ?? [])); setPrefs(h); call<any>('GET', '/me/personalization').then(setPz).catch(() => {}); setHist(s); })
       .catch(e => setErr(e.message));
   };
   useEffect(load, [mod]);

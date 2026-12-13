@@ -52,7 +52,7 @@ test('avatars: Saffron rounded squares with a saffron ring, Midnight circles wit
   assert.deepEqual(avatarLook('tiles', 40), { radius: 14, ring: null });
   assert.deepEqual(avatarLook('saffron', 40), { radius: 11, ring: '#C2410C' }); assert.deepEqual(avatarLook('midnight', 40), { radius: 20, ring: '#22D3EE' });
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
-  assert.match(ui, /const rad = al \? al\.radius : size \/ 2;/); assert.equal((ui.match(/borderRadius: al \? rad : size/g) ?? []).length, 2);
+  assert.match(ui, /const rad = radius \?\? \(al \? al\.radius : size \/ 2\);/); assert.equal((ui.match(/borderRadius: al (\|\| radius !== undefined )?\? rad : size/g) ?? []).length, 2);      // R190: a screen's own radius; none = today
 });
 test('layoutFor: no design = today on every key screen; each layout design has its own variant', async () => {
   const { layoutFor } = await import('../src/theme/designLook');

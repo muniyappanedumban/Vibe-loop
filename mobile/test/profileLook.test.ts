@@ -15,5 +15,5 @@ test('Stage puts the name on the cover, Tiles makes number tiles, Aura centres a
 test('the name is drawn once: on the cover or under it, never both', () => {
   const s = readFileSync(new URL('../src/components/ProfileHero.tsx', import.meta.url), 'utf8');
   assert.equal((s.match(/accessibilityRole="header"/g) ?? []).length, 2);
-  assert.match(s, /look\?\.nameOnCover \? null : <Text style=\{\[T\.h1, mid\]\}/);
+  assert.match(s, /look\?\.nameOnCover \? null : <Text style=\{\[T\.h1, mid[\],]/);      // R190 Skyline adds its own style after mid
 });

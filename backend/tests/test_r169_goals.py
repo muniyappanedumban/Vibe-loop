@@ -7,7 +7,7 @@ from sqlalchemy import select, func
 from tests.conftest import login
 from tests.test_ad_creatives import setup, go_live, upload, fake_provider  # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated")
-NEW = ["discovery", "enquiries", "creator_promo", "subscriptions"]
+NEW = ["discovery", "enquiries", "creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local"]      # R191 added six
 
 
 def test_new_goals_off_until_offered(client, admin, riya):
@@ -20,7 +20,7 @@ def test_new_goals_off_until_offered(client, admin, riya):
     assert client.put("/admin/ads/policy", headers=admin, json={"goalsOff": []}).json()["goalsOff"] == NEW
     assert client.put("/admin/ads/policy", headers=admin, json={"goalsOn": ["nonsense"]}).status_code == 400
     r = client.put("/admin/ads/policy", headers=admin, json={"goalsOn": ["discovery", "enquiries"]})      # the admin offers two, by name
-    assert r.status_code == 200 and r.json()["goalsOff"] == ["creator_promo", "subscriptions"]
+    assert r.status_code == 200 and r.json()["goalsOff"] == ["creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local"]
     from app.db import SessionLocal as S
     with S() as db: assert db.scalar(select(M.Audit.detail).where(M.Audit.action == "ads.policy").order_by(M.Audit.id.desc()).limit(1)).count("offered: discovery, enquiries")
     assert new("discovery").status_code == 200 and new("enquiries").status_code == 200 and new("subscriptions").status_code == 400

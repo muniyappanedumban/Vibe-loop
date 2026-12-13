@@ -8,6 +8,8 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Toggle
 import { withParams } from '../components/RouteGuard';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkylinePills } from '../components/SkylinePills';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 
 type Drop = { id: string; text: string };
@@ -40,13 +42,14 @@ function SeriesViewScreen({ navigation, route }: any) {
 type Plan = { items: { id: string; date: string; format: string; title: string }[] };
 export function CreatorPlanner() {
   const cal = useGet<Plan>('/me/calendar'); const fm = useGet<{ proven: string[] }>('/me/proven-formats'); const { busy, act, toast } = useAct();
+  const sky = useSkyline('glow');      // R190 Skyline: formats as pills; null (switch OFF) = today's chips
   const [date, setDate] = useState(''); const [title, setTitle] = useState(''); const [format, setFormat] = useState<string | null>(null); const iso = toIsoDate(date);
   const add = () => act(async () => { await call('POST', '/me/calendar', { date: iso, title: title.trim(), format }); setDate(''); setTitle(''); await cal.load(); });
   return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} />
     {fm.d?.proven.length ? <Card style={{ marginBottom: S.md }}>
       <Field label={$t("app.screens.CreatorLearn.date", "Date (DD-MM-YYYY)")} value={date} onChangeText={setDate} maxLength={10} placeholder="24-12-2026" />
       <Field label={$t("app.screens.CreatorLearn.about", "What it's about")} value={title} onChangeText={setTitle} maxLength={80} />
-      <View style={wrap}>{fm.d.proven.map(f => <Chip key={f} label={f} active={format === f} onPress={() => setFormat(f)} />)}</View>
+      {sky ? <SkylinePills sky={sky} options={fm.d.proven.map(f => ({ key: f, label: f }))} value={format ?? ''} onChange={setFormat} /> : <View style={wrap}>{fm.d.proven.map(f => <Chip key={f} label={f} active={format === f} onPress={() => setFormat(f)} />)}</View>}
       <Btn small icon="plus" title={$t("app.screens.CreatorLearn.add", "Add")} disabled={busy || !iso || !format} onPress={add} style={left} /></Card>
       : <LoadState loading={!fm.d && !fm.err} err={fm.err} onRetry={fm.load} empty={$t("app.screens.CreatorLearn.no_formats", "Post at least two Drops of one kind first. Then you can plan more of the kinds people like.")} />}
     {cal.d?.items.length ? <Card>{cal.d.items.map(x => <Row key={x.id} icon="calendar" title={x.title || x.format} sub={`${showIsoDate(x.date)} · ${x.format}`}

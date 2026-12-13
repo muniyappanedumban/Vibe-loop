@@ -1,0 +1,45 @@
+"""Landing parts on the Switch Desk (features.landing*: released, ON): GET /web-properties names those switched off as "off" on the landing entry."""
+from app import config
+from app.cache import cache
+from app.config_resolver import BASE
+from app import web_properties as W
+
+KEYS = ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps")
+
+
+def test_released_parts_start_on_and_are_registered():
+    from app import feature_registry as FR
+    assert all(BASE["features"][k] is True for k in KEYS) and all(FR.META[k][0] == "core" for k in KEYS)
+    assert set(W.LANDING_PARTS.values()) == set(KEYS)
+
+
+def test_switched_off_parts_are_named(client, monkeypatch):
+    from app.db import SessionLocal
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    with SessionLocal() as db: assert W.landing_off(db) == []
+    for k in ("landingContact", "landingSignup"): monkeypatch.setitem(BASE["features"], k, False)
+    cache.clear()
+    with SessionLocal() as db: assert W.landing_off(db) == ["contact", "signup"]
+    monkeypatch.setattr(W, "state", lambda db: {"landing": {"key": "landing", "label": "Website", "url": "https://vibeloop.example", "enabled": True},
+                                               "web": {"key": "web", "label": "Web app", "url": "https://app.vibeloop.example", "enabled": True}})
+    got = {p["key"]: p for p in client.get("/web-properties").json()}
+    assert got["landing"]["off"] == ["contact", "signup"] and "off" not in got["web"]
+    cache.clear()
+
+
+def test_landing_skyline_is_off_by_default_and_needs_both_switches(client, monkeypatch):
+    """R190: the website wears Skyline only while skyline AND landingSkyline are ON; default OFF, registered with its dependency."""
+    from app.db import SessionLocal
+    from app import feature_registry as FR
+    assert BASE["features"]["landingSkyline"] is False and FR.META["landingSkyline"][3] == ["skyline"]
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    monkeypatch.setattr(W, "state", lambda db: {"landing": {"key": "landing", "label": "Website", "url": "https://vibeloop.example", "enabled": True},
+                                               "web": {"key": "web", "label": "Web app", "url": "https://app.vibeloop.example", "enabled": True}})
+    monkeypatch.setitem(BASE["features"], "skyline", True)
+    assert all("skyline" not in p for p in client.get("/web-properties").json())
+    monkeypatch.setitem(BASE["features"], "landingSkyline", True); cache.clear()
+    got = {p["key"]: p for p in client.get("/web-properties").json()}
+    assert got["landing"]["skyline"] is True and "skyline" not in got["web"]
+    monkeypatch.setitem(BASE["features"], "skyline", False); cache.clear()
+    with SessionLocal() as db: assert W.landing_skyline(db) is False
+    cache.clear()

@@ -1,4 +1,6 @@
 import { DesignTabBar, barFor } from './DesignTabBar';
+import { SkylineTabBar } from './SkylineTabBar';
+import { useSkyline } from '../theme/skylineHooks';
 import { MarkOr } from '../components/Mark';
 import { NAV_MARK } from '../lib/vibemarks';
 import { partOf } from '../theme/designs';
@@ -26,6 +28,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useStrings(); const cfgNav = useConfig(s => s.cfg.nav.social);
   const editOn = useConfig(s => tabEditorOn(s.cfg.features as any)); const prefs = useTabPrefs(); const shown = arrange(state.routes.map(r => r.name), prefs, editOn);   // audit 5C tab editor (OFF)
   const routes = shown.map(n => state.routes.find(r => r.name === n)!).filter(Boolean);
+  const sky = useSkyline('glow');   // R190 Skyline (OFF = null): the owner's pick of bar, same routes and tabPress
+  if (sky) return <SkylineTabBar sky={sky} items={routes.map(r => { const focused = state.routes[state.index]?.key === r.key; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
+    return { key: r.key, name: r.name, icon: base.icon, focused, centre: r.name === 'Create', label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label,
+      onPress: () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); } }; })} />;
   const bar = barFor(partOf('bar'));   // R110: Stage, Tiles and Aura draw their own bar; today's look and the other designs keep this one
   if (bar) return <DesignTabBar kind={bar} items={routes.map(r => { const focused = state.routes[state.index]?.key === r.key; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
     return { key: r.key, name: r.name, icon: base.icon, focused, label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label,

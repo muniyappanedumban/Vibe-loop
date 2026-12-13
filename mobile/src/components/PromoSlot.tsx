@@ -1,5 +1,6 @@
 // VibeLoop's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
 import { t as $t } from '../lib/config';
+import { sharedGet } from '../lib/sharedGet';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Image, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,7 +27,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
       // Promotion Centre slot (vibeloop3): unified own-brand + partner promos with brand, version and events. Falls back to
       // the older /promos list when the server doesn't have it yet.
       try {
-        const r = await call<any>('GET', `/promos/slot?surface=${SURFACE[placement] ?? placement}&deviceId=${encodeURIComponent(await deviceId())}`);
+        const url = `/promos/slot?surface=${SURFACE[placement] ?? placement}&deviceId=${encodeURIComponent(await deviceId())}`; const r = await sharedGet(url, () => call<any>('GET', url), 3000);   // banner + in-feed slot: one ask
         const x = r?.item; if (!x) { setP(null); return; }
         setP({ id: x.id, version: x.version, title: x.title ?? x.headline ?? '', body: x.text ?? x.caption ?? '', kind: x.media?.kind === 'video' ? 'video' : x.media ? 'image' : 'card', mediaUrl: x.media?.url ?? null,
                url: x.cta?.url ?? null, deepLink: x.cta?.deepLink ?? null, cta: x.cta?.label ?? null, label: x.labelText ?? x.label ?? 'From VibeLoop', brand: x.brand?.name ?? null });

@@ -72,7 +72,7 @@ export function SmartFilters() {
           </tr>)}
           {EXTRA.map(([k, label]) => <tr key={k}><td>{label}</td><td><Toggle on={on(`features.${k}`)} disabled={busy} label={label} onClick={() => saveBase(set(base, `features.${k}`, !on(`features.${k}`)), `${label}: saved`)} /></td><td /><td /></tr>)}
         </tbody></table>
-        <p className="muted small">These live in the base settings layer: see and put back any change on All Switches → history. Weather information stays off in the app until a real weather source is connected.</p>
+        <p className="muted small">These live in the base settings layer: see and put back any change on All switches → history. Weather information stays off in the app until a real weather source is connected.</p>
       </Card>
       <Card title="New template (saved as a draft)">
         <div className="row">

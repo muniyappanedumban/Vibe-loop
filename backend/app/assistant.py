@@ -163,7 +163,8 @@ def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user),
         from .realtime import feature as _feat
         if _feat(db, u, "saathiClaude"):      # owner 5 Dec: Claude Haiku 5.5 for what the help pages don't answer (OFF; the plug must be on too)
             from .ai_stop import spend; from . import claude_ai
-            if claude_ai.config(db): spend(db, u, "saathi"); ai = claude_ai.help_reply(db, text, [x["title"] for x in found], lang)
+            mode = str((u.settings or {}).get("talkMode") or "auto") if _feat(db, u, "regionalTalkModes") else "auto"     # L1621 (OFF)
+            if claude_ai.config(db): spend(db, u, "saathi"); ai = claude_ai.help_reply(db, text, [x["title"] for x in found], lang, mode)
         if ai:
             parts.append(ai); reply["ai"] = True; reply["offerHandover"] = True
         elif not found:

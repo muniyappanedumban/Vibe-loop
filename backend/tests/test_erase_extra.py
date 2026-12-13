@@ -70,13 +70,18 @@ def test_every_post_column_is_decided():
 
 def test_what_is_erased_is_written_down_twice():
     """A namespace taken off a list by accident fails here."""
-    assert set(E.BY_PERSON) == {"hushbiz", "hushbiz_day", "hushbiz_ok", "vibelink_of", "friendcode_of", "e2eesign", "e2eevouch", "e2eeroot", "taken_down", "taken_rows", "idea_vote", "flashcards", "study_reminder", "hood_saved", "backup_reminder", "group_notice", "app_feedback_last", "comment_rules", "pwreset", "contact_find", "passkeys", "ent", "access_pref", "ext_layout", "access_groups", "short_id_reissue", "notes", "notes_in", "planner", "planner_in", "col_shared", "notif_digest", "enq_open", "pro_profile", "shield_dismiss", "email_change", "email_own", "late_proof", "recovery_cooldown", "acct_mode", "usage_split",
+    assert set(E.BY_PERSON) == {"script", "bridge_in", "handoff", "stickerown", "dropseries", "creator_team", "hushbiz", "hushbiz_day", "hushbiz_ok", "vibelink_of", "friendcode_of", "e2eesign", "e2eevouch", "e2eeroot", "taken_down", "taken_rows", "idea_vote", "flashcards", "study_reminder", "hood_saved", "backup_reminder", "group_notice", "app_feedback_last", "comment_rules", "pwreset", "contact_find", "passkeys", "ent", "access_pref", "ext_layout", "access_groups", "short_id_reissue", "notes", "notes_in", "planner", "planner_in", "col_shared", "notif_digest", "enq_open", "pro_profile", "shield_dismiss", "email_change", "email_own", "late_proof", "recovery_cooldown", "acct_mode", "usage_split",
                                 "helpVotes", "leadinv", "ctool", "loopx", "cheer", "localtalent", "guardian", "org_invite", "totpUsed", "signup_from", "recovered", "r78prof", "r78winner", "r78grant",
                                 "audienceReview", "thumbs", "thumbs_busy", "signupReview", "gmatchq", "gmatched", "ghist", "feedlog", "suggestlog",   # R53/R71/R77 (vibeloop2)
                                 "hoodrules", "hoodrsvp", "quiet_held", "themereport",   # audit A Hood extras (vibeloop8)
                                 "acadone",   # R90 Admin Academy passes (vibeloop5)
+                                "flamewarn",   # L1567 a Flame reminder was sent (vibeloop7)
+                                "frankproof",   # L1531 proven report text (vibeloop7)
+                                "ssaccess", "ssbox", "ssshare",   # L1514 sealed sender (vibeloop7)
+                                "blinkrepost",   # R187 s21 Blink reposts (vibeloop7)
                                 "hypecircle",   # L731 Hype Circle: the group a creator chose (vibeloop4)
                                 "intapp",   # R78 internship applications (vibeloop2)
+                                "rji",   # R192 RJI AI (vibeloop10)
                                 "invite_of", "invited_by",   # L281 invite attribution (vibeloop2)
                                 "trust_subject", "trust_views", "trust_profession",
                                 "phone_also", "phone_also_of", "phone_key", "phone_ticket",   # R153 accounts that share a phone number (vibeloop7tab)

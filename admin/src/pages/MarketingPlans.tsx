@@ -25,7 +25,7 @@ export function MarketingPlansPage() {
     try { const [p, c] = await Promise.all([api<Plan[]>(`${PATH}/plans`), api<Caps>(`${PATH}/caps`)]); setPlans(p); setCaps(c); setOff(false); setLim({ daily: String(c.daily / 100), monthly: String(c.monthly / 100), reason: '' }); }
     catch (e) { if ((e as { status?: number }).status === 404) setOff(true); else setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
-  if (off) return <Card title="Marketing plans"><p className="muted">Marketing plans are off. Turn them on in All Switches.</p></Card>;
+  if (off) return <Card title="Marketing plans"><p className="muted">Marketing plans are off. Turn them on in All switches.</p></Card>;
   if (!plans || !caps) return <Card title="Marketing plans"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
   const run = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await fn(); await load(); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const budget = paise(f.budget), spend = paise(sp.amount), daily = paise(lim.daily), monthly = paise(lim.monthly);

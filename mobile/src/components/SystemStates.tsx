@@ -4,6 +4,9 @@ import { errCode } from '../lib/errCode';
 // Mounted once in App.tsx. None of them blocks the app: the update note can be dismissed per version, the slow-network
 // pill disappears when requests get fast again, and the error screen offers Try again (remounts the app tree).
 import { MotionArt } from './MotionArt';
+import { Icon, type IconName } from './Icon';
+import { useMotionArt } from '../lib/motion';
+import { C } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -90,16 +93,19 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
 
 /** EM-17-141/142/149: one honest panel for "no permission", "not available" and "nothing here yet", chosen from the
  *  API error status, so screens don't each invent their own wording. */
+const ICON: Record<'empty' | 'forbidden' | 'gone' | 'region' | 'offline' | 'error', IconName> = { empty: 'spark', forbidden: 'lock', gone: 'eye', region: 'globe', offline: 'bolt', error: 'flag' };
 export function StatusPanel({ status, message, onRetry, empty }: { status?: number; message?: string | null; onRetry?: () => void; empty?: string }) {
+  const art = useMotionArt('admin.empty_state_art');      // L26: the admin's picture when uploaded; otherwise a built-in icon for every state
   const kind = empty ? 'empty' : status === 403 ? 'forbidden' : status === 404 || status === 410 ? 'gone' : status === 451 ? 'region' : status === 0 ? 'offline' : 'error';
   const title = { empty: 'Nothing here yet', forbidden: "You don't have access", gone: 'This isn’t available', region: 'Not available in your region', offline: "You're offline", error: 'Something went wrong' }[kind];
   const body = empty ?? ({ forbidden: 'It may be private, or the owner limited who can see it.', gone: 'It may have been removed or expired.', region: 'This isn’t offered where you are yet.', offline: 'Check your connection and try again.', error: message ?? 'Please try again.' } as any)[kind];
   return (
     <View accessibilityRole="summary" style={{ alignItems: 'center', padding: 24 }}>
-      {kind === 'empty' ? <MotionArt slot="admin.empty_state_art" motionKey="admin.empty_state_art" kind="float" style={{ width: 140, height: 110, marginBottom: 10 }} /> : null}
-      <Text style={{ fontSize: 18, fontWeight: '800', textAlign: 'center', color: '#0E1838' }}>{title}</Text>
-      <Text style={{ textAlign: 'center', color: '#5B6178', marginTop: 6 }}>{body}</Text>
-      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: '#6C3BFF', fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
+      {kind === 'empty' && art ? <MotionArt slot="admin.empty_state_art" motionKey="admin.empty_state_art" kind="float" style={{ width: 140, height: 110, marginBottom: 10 }} />
+        : <View accessible={false} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Icon name={ICON[kind]} size={32} color={C.violet} /></View>}
+      <Text style={{ fontSize: 18, fontWeight: '800', textAlign: 'center', color: C.ink }}>{title}</Text>
+      <Text style={{ textAlign: 'center', color: C.inkSoft, marginTop: 6 }}>{body}</Text>
+      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
     </View>
   );
 }

@@ -3,7 +3,8 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card } from '../components/UI';
+import { Screen, Header, Card, Row } from '../components/UI';
+import { useSkyline } from '../theme/skylineHooks';
 import { t as $t } from '../lib/config';
 
 const LINKS: { to: string; title: string; sub: string }[] = [
@@ -17,11 +18,13 @@ const LINKS: { to: string; title: string; sub: string }[] = [
 ];
 
 export default function AccountHub({ navigation }: any) {
+  const sky = useSkyline('glow');   // R190 full rebuild: the kit's list line (icon chevron, left edge)
   return (
     <Screen>
       <Header title={$t('app.screens.AccountHub.title', 'Account')} sub={$t('app.screens.AccountHub.sub', 'Your sign-in, security and data in one place')} />
       <Card>
         {LINKS.map((l, i) => (
+          sky ? <Row key={l.to} title={$t(`app.screens.AccountHub.${l.to}`, l.title)} sub={$t(`app.screens.AccountHub.${l.to}_sub`, l.sub)} onPress={() => navigation.navigate(l.to)} /> :
           <Pressable key={l.to} onPress={() => navigation.navigate(l.to)} accessibilityRole="button" accessibilityLabel={l.title}
             style={[st.row, i === LINKS.length - 1 && { borderBottomWidth: 0 }]}>
             <View style={{ flex: 1 }}>

@@ -136,7 +136,7 @@ function VideoB({ src, caption, autoplay }: any) {
   const uri = media(src);
   const player = useVideoPlayer(clipSource(uri ?? null), pl => { pl.muted = true; pl.loop = true; if (autoplay) pl.play(); });
   if (!uri) return null;
-  return <View style={{ marginBottom: 10 }}><VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 420, borderRadius: 14 }} nativeControls />{caption ? <Text style={T.small}>{caption}</Text> : null}</View>;
+  return <View style={{ marginBottom: 10 }}><VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 420, borderRadius: 14 }} nativeControls fullscreenOptions={{ enable: false }} />{caption ? <Text style={T.small}>{caption}</Text> : null}</View>;
 }
 function AudioB({ src, title }: any) {
   const uri = media(src);

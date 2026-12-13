@@ -17,6 +17,7 @@ from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, J
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
+from .kvutil import kv_ms
 from . import models as M
 from .models import now_ms, nid
 from .security import current_user, audit
@@ -128,7 +129,9 @@ def create_form(b: FormIn, u: M.User = Depends(write_limit("post")), db: Session
     f = LeadForm(owner_id=u.id, name=b.name.strip(), purpose=b.purpose.strip(), template=b.template, spec=spec, retention_days=b.retentionDays,
                  expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount,
                  status="held" if _review_on(db, u) else "active")   # held: not shown or answerable until staff approve (R114)
-    db.add(f); db.flush(); audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
+    db.add(f); db.flush()
+    if f.status == "active": LB.go_live(db, f)   # chargeWhen before/both: the deposit, or 409 and nothing is created
+    audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
 
 def _export_form(db: Session, fid: str, u: M.User, req: Request) -> LeadForm:
     f = db.get(LeadForm, fid)
@@ -203,7 +206,10 @@ def public_form(code: str, authorization: str = Header(default=""), db: Session 
     """What the respondent sees before answering: who receives it, why, for how long. No install or sign-in needed."""
     u = _viewer(db, authorization); _on(db, u); x, f = _by_code(db, code)
     db.execute(update(LeadPlacement).where(LeadPlacement.id == x.id).values(views=LeadPlacement.views + 1)); db.commit()
-    return {**form_json(f, owner=db.get(M.User, f.owner_id)), "placement": x.kind}
+    from . import lead_billing as LB
+    fee = LB.apply_fee(db, f) or None
+    return {**form_json(f, owner=db.get(M.User, f.owner_id)), "placement": x.kind, "applyFeePaise": fee,   # the fee is shown before anyone answers
+            **({"myFee": LB.my_fee(db, u.id, f.id)} if fee and u else {})}   # the fee is shown before anyone answers
 
 class AnswerIn(BaseModel):
     values: dict[str, str] = Field(default_factory=dict); consent: bool = False; marketingOptIn: bool = False
@@ -225,6 +231,8 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
     x, f = _by_code(db, code)
     _adult(u)
     if u and u.id == f.owner_id: raise HTTPException(400, "You can't answer your own form")
+    from . import lead_billing as LB
+    LB.require_fee_paid(db, f, u)      # applicant fee on: a paid, server-verified fee order first (POST /f/{code}/fee); never for hiring
     if not b.consent: raise HTTPException(400, "Tick the box to share your answers with this recipient")
     ans: dict[str, str] = {}
     for k in f.spec.get("fields", []):
@@ -265,7 +273,7 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
                         "marketingOptIn": b.marketingOptIn, **({"joined": joined} if joined else {})}}
 
 @router.get("/lead-forms/{fid}/responses")
-def responses(fid: str, resp: Response, status: str | None = None, limit: int = Query(500, ge=1, le=500), before: str | None = Query(None, max_length=80),
+def responses(fid: str, resp: Response, status: str | None = None, due: bool = False, limit: int = Query(500, ge=1, le=500), before: str | None = Query(None, max_length=80),
               side: Literal["hush", "glow"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner view (decrypted, audited). Statuses, assignment and export arrive with the inbox (HGV2-14)."""
     from .crypto_store import decrypt
@@ -274,17 +282,23 @@ def responses(fid: str, resp: Response, status: str | None = None, limit: int = 
     if status: q = q.where(LeadResponse.status == status)
     if side: q = q.where(LeadResponse.placement_id.in_(select(LeadPlacement.id).where(LeadPlacement.form_id == f.id, LeadPlacement.kind.in_(SIDES[side]))))
     from .paging import page
+    if due: q = q.where(LeadResponse.id.in_(select(M.KV.key).where(M.KV.ns == FOLLOW, kv_ms("at") <= now_ms())))      # L1547: follow-ups that are due
     rows = page(db, q, LeadResponse.at, LeadResponse.id, limit, before, resp)
+    fu = follow_ups(db, [r.id for r in rows])
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     audit(db, u.handle, "leadform.read", f"{f.id} {len(rows)}"); db.commit()
     from . import lead_billing as LB; bill = LB.billing_of(db, [r.id for r in rows])   # R67: billed / amount / reason per lead, from the wallet
-    return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": json.loads(decrypt(r.answers) or "{}"),
-             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at, "billing": bill[r.id]} for r in rows]
+    seen = revealed(db, u, [r.id for r in rows])      # L1452: contact masked until revealed (features.maskedContact, OFF)
+    return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": masked(json.loads(decrypt(r.answers) or "{}"), seen, r.id), "contactShown": seen is None or r.id in seen,
+             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "followUpAt": fu.get(r.id), "at": r.at, "billing": bill[r.id]} for r in rows]
 
 def purge_expired(db: Session) -> int:
     """Retention: delete responses past their purge date (called by the background loop)."""
     from sqlalchemy import delete
-    n = db.execute(delete(LeadResponse).where(LeadResponse.purge_at <= now_ms())).rowcount; db.commit(); return n or 0
+    n = db.execute(delete(LeadResponse).where(LeadResponse.purge_at <= now_ms())).rowcount
+    db.execute(delete(M.KV).where(M.KV.ns == FOLLOW, M.KV.key.not_in(select(LeadResponse.id))))      # a follow-up goes with its answer
+    db.execute(delete(M.KV).where(M.KV.ns == REVEAL, M.KV.key.not_in(select(LeadResponse.id))))      # L1452: a reveal goes with its answer
+    db.commit(); return n or 0
 
 
 # ---------- HGV2-14 lead inbox: funnel, statuses, assignment, notes, export, revoke, dispute ----------
@@ -306,6 +320,7 @@ def funnel(fid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 class TriageIn(BaseModel):
     status: Literal[OWNER_SETS] | None = None  # type: ignore[valid-type]
     assignee: str | None = Field(default=None, max_length=40); note: str | None = Field(default=None, max_length=1000)
+    followUpAt: int | None = Field(default=None, ge=0, le=4_102_444_800_000)      # L1547: ms; 0 clears it
 
 def _resp(db: Session, fid: str, rid: str, u: M.User) -> tuple[LeadForm, LeadResponse]:
     f = _own(db, fid, u); r = db.get(LeadResponse, rid)
@@ -319,10 +334,20 @@ def team(db: Session, owner_id: str) -> set[str]:
     adv = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == owner_id).limit(1))
     return {owner_id} | (set(_org(db, adv.id)["members"]) if adv else set())
 
+FOLLOW = "leadFollow"      # L1547: kv leadFollow/<response id> {at, form}: when the business means to get back to them; gone with the answer
+
+
+def follow_ups(db: Session, ids: list[str]) -> dict[str, int]:
+    if not ids: return {}
+    return {r.key: int((r.value or {}).get("at") or 0) for r in db.scalars(select(M.KV).where(M.KV.ns == FOLLOW, M.KV.key.in_(ids)))}
+
+
 def note_parts(note: str | None) -> tuple[str, str]:
     """(the owner's words, the lines of a check: "[dispute] ...", "[staff valid] ...")."""
     m = re.search(r"^\[(dispute|staff (valid|invalid))\] ", note or "", re.M); i = m.start() if m else len(note or "")
     return (note or "")[:i].strip(), (note or "")[i:].strip()
+
+LB_REJECTED = ("no_interest", "invalid")      # lead_billing.REJECTED
 
 @router.patch("/lead-forms/{fid}/responses/{rid}")
 def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -339,15 +364,25 @@ def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), d
         r.assignee = who
         if who and r.status == "new" and not b.status: r.status = "assigned"
     if b.status: r.status = b.status
+    if b.status in LB_REJECTED and r.user_id:      # turned down: a paid applicant fee goes back
+        from . import lead_billing as LB; LB.refund_fee(db, r.user_id, f.id, "the application was turned down")
     if b.note is not None:      # only the owner's words: the lines of a check stay, also when staff decided after the page was opened
         r.note = "\n".join(x for x in (note_parts(b.note)[0], note_parts(r.note)[1]) if x)
+    if b.followUpAt is not None:
+        k = db.get(M.KV, (FOLLOW, r.id))
+        if b.followUpAt == 0:
+            if k: db.delete(k)
+        else: db.merge(M.KV(ns=FOLLOW, key=r.id, value={"at": b.followUpAt, "form": f.id}))
     audit(db, u.handle, "leadform.triage", f"{r.id} {r.status}"); db.commit()
-    return {"id": r.id, "status": r.status, "assignee": r.assignee, "note": r.note}
+    return {"id": r.id, "status": r.status, "assignee": r.assignee, "note": r.note, "followUpAt": (b.followUpAt or None) if b.followUpAt is not None else follow_ups(db, [r.id]).get(r.id)}
 
 @router.delete("/lead-forms/{fid}/responses/{rid}")
 def revoke_response(fid: str, rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner deletes a response (e.g. the person asked): the data is gone, not hidden."""
-    _on(db, u); f, r = _resp(db, fid, rid, u); db.delete(r); audit(db, u.handle, "leadform.delete_response", rid); db.commit(); return {"deleted": True}
+    _on(db, u); f, r = _resp(db, fid, rid, u); db.delete(r)
+    if (k := db.get(M.KV, (FOLLOW, rid))): db.delete(k)
+    if (k := db.get(M.KV, (REVEAL, rid))): db.delete(k)      # L1452
+    audit(db, u.handle, "leadform.delete_response", rid); db.commit(); return {"deleted": True}
 
 @router.get("/lead-forms/{fid}/export.csv")
 def export_csv(fid: str, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -364,8 +399,9 @@ def export_csv(fid: str, req: Request, u: M.User = Depends(current_user), db: Se
     import datetime as dt
     from .csv_safe import row
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); n = 0
+    seen = revealed(db, u, None, f.id)
     for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
-        a = json.loads(decrypt(r.answers) or "{}")
+        a = masked(json.loads(decrypt(r.answers) or "{}"), seen, r.id)
         # spreadsheet formula injection guard
         w.writerow([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
                     *row(str(a.get(c, "")) for c in cols)]); n += 1
@@ -409,6 +445,8 @@ def review_form(fid: str, b: ReviewIn, a: M.User = Depends(REVIEWER), db: Sessio
     if b.action == "refuse" and not b.reason.strip(): raise HTTPException(400, "Tell the owner why")
     if b.seen != f.version: raise HTTPException(409, "The form changed, reload")
     f.status = "active" if b.action == "approve" else "refused"
+    if f.status == "active":
+        from . import lead_billing as LB; LB.go_live(db, f)   # chargeWhen before/both: no deposit, no going live
     f.spec = {**(f.spec or {}), "review": {"reason": b.reason.strip()[:300] if b.action == "refuse" else None, "at": now_ms()}}   # no staff name to the owner
     db.add(M.Notice(user_id=f.owner_id, kind="business", title=f"Lead form {'approved' if b.action == 'approve' else 'not approved'}: {f.name}",
                     body=b.reason.strip()[:300], route="Business"))
@@ -427,6 +465,7 @@ def _report_remove(db: Session, fid: str):
     f = db.get(LeadForm, fid)
     if not f: return None
     f.status = "closed"
+    from . import lead_billing as LB; LB.refund_deposit(db, f)
     return f"closed lead_form:{fid}"
 
 try:
@@ -437,14 +476,15 @@ except ImportError:
 
 
 # ---------- #347: Excel + PDF exports (same permitted columns, same audit, same formula guard as the CSV) ----------
-def _export_table(db: Session, f: LeadForm) -> tuple[list[str], list[list[str]]]:
+def _export_table(db: Session, f: LeadForm, u: M.User | None = None) -> tuple[list[str], list[list[str]]]:
     import datetime as dt
     from .crypto_store import decrypt
     cols = list(f.spec.get("fields", [])) + [q["id"] for q in f.spec.get("questions", [])]
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); rows = []
+    seen = revealed(db, u or db.get(M.User, f.owner_id), None, f.id)
     for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
-        a = json.loads(decrypt(r.answers) or "{}")
+        a = masked(json.loads(decrypt(r.answers) or "{}"), seen, r.id)
         rows.append([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
                      *[("'" + v if (v := str(a.get(c, "")))[:1] in ("=", "+", "-", "@") else v) for c in cols]])
     return ["received_ist", "source", "status", "marketing_opt_in", *cols], rows
@@ -454,7 +494,71 @@ def export_file(fid: str, fmt: Literal["xlsx", "pdf"], req: Request, u: M.User =
     from fastapi.responses import Response
     from . import lead_billing as LB
     _on(db, u); f = _export_form(db, fid, u, req)
-    header, rows = _export_table(db, f)
+    header, rows = _export_table(db, f, u)
     data, mime = LB.export_bytes(fmt, f"{f.name} · leads", header, rows)
     audit(db, u.handle, "leadform.export", f"{f.id} {len(rows)} {fmt}"); db.commit()
     return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{f.id}.{fmt}"'})
+
+
+# ---------- L1452 masked contact: phone and email stay masked in the inbox and every export until someone with the inbox right
+# reveals one lead, which is audited and kept (kv leadReveal/<response id> {by, at}; gone with the answer). The respondent's consent is
+# the form's own explicit consent; a lead that is invalid or withdrawn is never revealed. features.maskedContact (OFF = as before). ----------
+from .config_resolver import BASE  # noqa: E402
+from .feature_registry import META  # noqa: E402
+BASE["features"].setdefault("maskedContact", False); META["maskedContact"] = ("glow", "vibeloop9", "privacy", [])
+REVEAL = "leadReveal"
+CONTACT = ("phone", "email")
+
+
+def _mask(k: str, v) -> str:
+    v = str(v or "")
+    if not v: return v
+    if k == "email" and "@" in v:
+        name, dom = v.split("@", 1); return (name[:1] + "•••@" + dom) if name else "•••@" + dom
+    digits = [c for c in v if c.isdigit()]
+    return "••••••" + "".join(digits[-4:]) if len(digits) >= 4 else "••••"
+
+
+def masked(a: dict, seen: set | None, rid: str) -> dict:
+    if seen is None or rid in seen: return a
+    return {k: (_mask(k, v) if k in CONTACT else v) for k, v in a.items()}
+
+
+def revealed(db: Session, u: M.User | None, rids: list[str] | None, fid: str | None = None) -> set | None:
+    """None = masking is off for this person (show everything, as before); else the response ids already revealed."""
+    from .realtime import feature
+    if u is None or not feature(db, u, "maskedContact"): return None
+    q = select(M.KV.key).where(M.KV.ns == REVEAL)
+    q = q.where(M.KV.key.in_(rids)) if rids is not None else q.where(M.KV.key.in_(select(LeadResponse.id).where(LeadResponse.form_id == fid)))
+    return set(db.scalars(q))
+
+
+@router.post("/lead-forms/{fid}/responses/{rid}/reveal")
+def reveal(fid: str, rid: str, u: M.User = Depends(write_limit("lead_reveal")), db: Session = Depends(get_db)):
+    from .crypto_store import decrypt
+    _on(db, u); f = _own(db, fid, u)
+    from .realtime import feature
+    if not feature(db, u, "maskedContact"): raise HTTPException(404, "Not available")
+    r = db.get(LeadResponse, rid)
+    if not r or r.form_id != f.id or r.purge_at <= now_ms(): raise HTTPException(404, "Not found")
+    if r.status in ("invalid", "withdrawn"): raise HTTPException(409, "This person's answer can't be revealed")
+    if not db.get(M.KV, (REVEAL, rid)):
+        db.add(M.KV(ns=REVEAL, key=rid, value={"by": u.id, "at": now_ms(), "form": f.id}))
+    audit(db, u.handle, "leadform.reveal", f"{f.id} {rid}"); db.commit()
+    a = json.loads(decrypt(r.answers) or "{}")
+    return {"id": rid, "contact": {k: a.get(k) for k in CONTACT if a.get(k)}}
+
+
+@router.get("/admin/leads/reveals")
+def reveal_log(limit: int = Query(100, ge=1, le=500), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    """L1452 for staff: whether masking is on (base switch) and who showed which lead's contact, newest first. Never the contact itself."""
+    rows = sorted(db.scalars(select(M.KV).where(M.KV.ns == REVEAL).limit(5000)), key=lambda r: -int((r.value or {}).get("at") or 0))[:limit]
+    ids = {(r.value or {}).get("by") for r in rows} - {None}
+    who = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
+    forms = {(r.value or {}).get("form") for r in rows} - {None}
+    names = {f.id: f.name for f in db.scalars(select(LeadForm).where(LeadForm.id.in_(forms)))} if forms else {}
+    from .config_resolver import layers, deep_merge
+    base = deep_merge({"features": dict(BASE["features"])}, layers(db).get("base") or {})   # the code default plus the admin's base layer
+    return {"on": (base.get("features") or {}).get("maskedContact") is True,
+            "items": [{"response": r.key, "form": (r.value or {}).get("form"), "formName": names.get((r.value or {}).get("form")),
+                       "by": who.get((r.value or {}).get("by")), "at": (r.value or {}).get("at")} for r in rows]}

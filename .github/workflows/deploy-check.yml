@@ -4,9 +4,9 @@ name: Deploy check
 on:
   push:
     branches: [main, develop, Krishna35250]
-    paths: ["deploy/**", "landing/**", "admin/package*.json", "backend/requirements*", "backend/alembic.ini", ".github/workflows/deploy-check.yml"]
+    paths: ["deploy/**", "landing/**", "admin/package*.json", "backend/requirements*", "backend/alembic.ini", "backend/migrations/**", "backend/scripts/migration_safety.py", ".github/workflows/deploy-check.yml"]
   pull_request:
-    paths: ["deploy/**", "landing/**", "admin/package*.json", "backend/requirements*", "backend/alembic.ini", ".github/workflows/deploy-check.yml"]
+    paths: ["deploy/**", "landing/**", "admin/package*.json", "backend/requirements*", "backend/alembic.ini", "backend/migrations/**", "backend/scripts/migration_safety.py", ".github/workflows/deploy-check.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -45,3 +45,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -f "${{ matrix.file }}" -t "check-${{ matrix.name }}" "${{ matrix.context }}"
+
+  migrations:
+    name: Migration round trip
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: vibeloop, POSTGRES_PASSWORD: vibeloop, POSTGRES_DB: vibeloop_mig }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U vibeloop" --health-interval 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://vibeloop:vibeloop@localhost:5432/vibeloop_mig
+      MIGRATION_SCRATCH_OK: "1"   # this job's own throwaway Postgres service
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock }
+      - run: pip install --require-hashes -r requirements.lock
+      - run: python scripts/migration_safety.py heads
+      - run: python scripts/migration_safety.py roundtrip      # upgrade head, downgrade one step, upgrade again
+      - run: python scripts/migration_safety.py backup "$RUNNER_TEMP/predeploy.dump"   # the backup step itself works
