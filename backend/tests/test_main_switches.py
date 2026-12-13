@@ -162,3 +162,15 @@ def test_add_ons_go_off_with_their_side_and_the_safety_ones_stay(client, admin, 
     assert {k for k, v in off["hush"].items() if v is True} <= {"emergencyCard", "safeArrival", "silentCheck"} and off["hush"].get("emergencyCard") == before["hush"].get("emergencyCard")
     assert off["glow"] == before["glow"]
     put(client, admin, "hush", True); assert ad() == before
+
+
+def test_notices_of_a_side_that_is_off_wait_and_account_notices_stay(client, admin, riya):
+    from app import models as M
+    from app.db import SessionLocal
+    uid = client.get("/me", headers=riya).json()["id"]; db = SessionLocal()
+    db.add_all([M.Notice(user_id=uid, kind=k, module=m, title=f"sides {k}") for k, m in (("message", "chat"), ("like", "social"), ("mention", "social"), ("security", "social"))]); db.commit(); db.close()
+    seen = lambda: {n["title"] for n in client.get("/notices?limit=100", headers=riya).json()["items"] if n["title"].startswith("sides ")}
+    assert seen() == {"sides message", "sides like", "sides mention", "sides security"}
+    put(client, admin, "hush", False); assert seen() == {"sides like", "sides mention", "sides security"}
+    put(client, admin, "hush", True); put(client, admin, "glow", False); assert seen() == {"sides message", "sides security"}
+    put(client, admin, "glow", True); assert len(seen()) == 4
