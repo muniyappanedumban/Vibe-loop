@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actions, changes, level, meters, order, tabsOf, used } from '../src/lib/company.ts';
+import { actions, askable, canAsk, changes, level, meters, order, pagesOf, tabsOf, used } from '../src/lib/company.ts';
 
 test('only the pages the server lists', () => { assert.deepEqual(tabsOf(['dashboard', 'brands', 'ads', 'later']), ['home', 'ads']); assert.deepEqual(tabsOf([]), []); });
 test('how full a limit is: 0 allowed means full, no limit is never full', () => { assert.equal(used(5, null), null); assert.equal(used(0, 0), 100); assert.equal(used(799, 1000), 79); assert.equal(used(2000, 1000), 100); assert.equal(level(79), 'ok'); assert.equal(level(80), 'near'); assert.equal(level(100), 'full'); });
@@ -11,4 +11,9 @@ test('a budget request shows each limit that changes, also one that is taken awa
   const ask = (kind: string, items: any[]) => ({ kind, data: { items } } as any);
   assert.deepEqual(changes(ask('budget', [{ level: 'brand', ref: 'x', total: 500, monthly: null, daily: 5, before: { total: null, monthly: 900, daily: 5 } }])), [{ level: 'brand', ref: 'x', parts: [{ key: 'total', from: null, to: 500 }, { key: 'monthly', from: 900, to: null }] }]);
   assert.deepEqual(changes(ask('campaign', [{}])), []); assert.deepEqual(changes({ kind: 'budget', data: null } as any), []);
+});
+test('asking: only when the server lists it, 2 to 500 characters, and the pages an answer came from', () => {
+  assert.equal(canAsk(['dashboard']), false); assert.equal(canAsk(['dashboard', 'rji']), true);
+  assert.deepEqual(['', ' a ', 'ok', 'x'.repeat(500), 'x'.repeat(501)].map(askable), [false, false, true, true, false]);
+  assert.deepEqual(pagesOf({ kind: 'help', answer: 'A', sources: [{ title: 'Branches' }, {}] }), ['Branches']); assert.deepEqual(pagesOf({ kind: 'none', answer: null }), []);
 });

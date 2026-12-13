@@ -21,3 +21,12 @@ type Key = 'total' | 'monthly' | 'daily';
 export type Change = { level: string; ref: string; parts: { key: Key; from: number | null; to: number | null }[] };
 /** What a budget request changes, every line of it, so nobody approves new limits without seeing them. */
 export const changes = (a: Ask): Change[] => a.kind !== 'budget' ? [] : ((a.data?.items ?? []) as any[]).map(i => ({ level: i.level, ref: i.ref, parts: (['total', 'monthly', 'daily'] as const).filter(k => (i[k] ?? null) !== (i.before?.[k] ?? null)).map(key => ({ key, from: i.before?.[key] ?? null, to: i[key] ?? null })) }));
+// "Ask about your company" (GET /ent/rji, POST /ent/rji/ask): the company's own figures and the Enterprise help pages; no AI model writes the answers.
+export type AskInfo = { on: boolean; helpPages: number; topics: string[] };
+export type Answer = { kind: string; answer: string | null; say?: string; sources?: { title?: string }[] };
+/** The row shows only when the server lists the page for this person. */
+export const canAsk = (sections: string[]): boolean => sections.includes('rji');
+/** 2 to 500 characters, as the server takes it. */
+export const askable = (q: string): boolean => { const n = q.trim().length; return n >= 2 && n <= 500; };
+/** The titles of the help pages an answer came from. */
+export const pagesOf = (a: Answer): string[] => (a.sources ?? []).map(s => s?.title).filter((t): t is string => typeof t === 'string' && !!t);

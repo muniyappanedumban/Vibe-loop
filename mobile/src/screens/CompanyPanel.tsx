@@ -9,7 +9,7 @@ import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { rupees } from '../lib/billPreview';
-import { actions, changes, level, meters, order, tabsOf, used, type Ask, type Bud, type Tab } from '../lib/company';
+import { actions, askable, canAsk, changes, level, meters, order, pagesOf, tabsOf, used, type Answer, type Ask, type AskInfo, type Bud, type Tab } from '../lib/company';
 
 type Me = { company: { name: string; status: string }; scope: unknown; can: string[]; sections: string[] };
 type Part = { id: string; name: string; status: string; budget: number; spent: number };
@@ -55,11 +55,26 @@ export function CompanyPanel() {
 }
 type P = { me: Me; show: (m: string, k?: 'ok' | 'err') => void };
 
-function Home({ show }: P) {
+function Home({ me, show }: P) {
+  const [ask, setAsk] = useState(false);
   const q = useGet<{ brands: number; branches: number; spendMonth: number | null; waiting: number; alerts: { name: string; level: string; percent: number }[] }>('/ent/dashboard'); const d = q.d;
+  if (ask) return <AskPage back={() => setAsk(false)} />;
   return <>{!d ? <Wait q={q} /> : <><Card><StatStrip wrap items={[{ label: $t("app.screens.CompanyPanel.brands", "Brands"), value: String(d.brands) }, { label: $t("app.screens.CompanyPanel.branches", "Branches"), value: String(d.branches) }, ...(d.spendMonth != null ? [{ label: $t("app.screens.CompanyPanel.month", "This month"), value: rupees(d.spendMonth), money: true }] : [])]} /></Card>
     {d.alerts.length ? <Section title={$t("app.screens.CompanyPanel.look", "Budgets to look at")}><Card>{d.alerts.map(a => <Meter key={a.level + a.name} label={a.name} pct={a.percent} note={`${a.percent}%`} />)}</Card></Section> : null}</>}
-    <Approvals show={show} done={q.again} /></>;
+    <Approvals show={show} done={q.again} />
+    {canAsk(me.sections) ? <Card style={{ marginTop: S.md }}><Row icon="spark" title={$t("app.screens.CompanyPanel.ask", "Ask about your company")} sub={$t("app.screens.CompanyPanel.ask_sub", "Branches, limits and how things work")} onPress={() => setAsk(true)} /></Card> : null}</>;
+}
+const ASKS: Record<string, () => string> = { branches: () => $t("app.screens.CompanyPanel.ask_branches", "How many branches do we have?"), brands: () => $t("app.screens.CompanyPanel.ask_brands", "How many brands do we have?"), limits: () => $t("app.screens.CompanyPanel.ask_limits", "What are our limits?"), role: () => $t("app.screens.CompanyPanel.ask_role", "What is my role?") };
+/** One question at a time. The server answers from the company's own figures or the help pages; nothing here is written by a model. */
+function AskPage({ back }: { back: () => void }) {
+  const q = useGet<AskInfo>('/ent/rji'); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [got, setGot] = useState<{ q: string; a: Answer } | null>(null);
+  const send = async (t: string) => { if (busy || !askable(t)) return; setBusy(true); setErr(''); try { setGot({ q: t.trim(), a: await call<Answer>('POST', '/ent/rji/ask', { question: t.trim() }) }); setText(''); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
+  const from = (a: Answer) => [$t("app.screens.CompanyPanel.auto", "Automated answer"), a.kind === 'data' ? $t("app.screens.CompanyPanel.from_figures", "from your company's own figures") : pagesOf(a).join(', ')].filter(Boolean).join(' · ');
+  return <><Btn small kind="ghost" icon="back" title={$t("app.screens.CompanyPanel.home", "Company")} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} onPress={back} />
+    {!q.d ? <Wait q={q} /> : <><Card><Field label={$t("app.screens.CompanyPanel.question", "Your question")} value={text} onChangeText={setText} maxLength={500} returnKeyType="send" onSubmitEditing={() => { void send(text); }} />
+      <Btn title={$t("app.screens.CompanyPanel.ask_btn", "Ask")} disabled={busy || !askable(text)} onPress={() => { void send(text); }} />{err ? <Text style={[T.small, { color: C.danger, marginTop: S.sm }]} accessibilityLiveRegion="polite">{err}</Text> : null}</Card>
+      {got ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{got.q}</Text><Text style={[T.body, { marginVertical: S.sm }]} accessibilityLiveRegion="polite">{got.a.answer ?? got.a.say ?? $t("app.screens.CompanyPanel.no_answer", "There is no answer for this yet.")}</Text><Text style={T.small}>{from(got.a)}</Text></Card>
+        : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{q.d.topics.filter(t => ASKS[t]).slice(0, 3).map(t => <Btn key={t} small kind="ghost" title={ASKS[t]()} disabled={busy} onPress={() => { void send(ASKS[t]()); }} />)}</View>}</>}</>;
 }
 function Approvals({ show, done }: { show: P['show']; done: () => void }) {
   const q = useGet<Items<Ask>>('/ent/approvals'); const [no, setNo] = useState(''); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false);
