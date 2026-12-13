@@ -25,20 +25,27 @@ export function NotifTypes() {
   </View>;
 }
 
-type Rules = { mentionsFrom: 'everyone' | 'following' | 'nobody'; slowSec: number; on: boolean };
+type Who = 'everyone' | 'following' | 'nobody';
+type Rules = { mentionsFrom: Who; slowSec: number; tagsFrom?: Who; on: boolean };
 /** Shown while the admin offers it, and to anyone who has a rule set, so it can always be taken back. */
 export function CommentRules() {
+  const photoTags = useConfig(s => (s.cfg.features as any).photoTags === true);
   const [d, setD] = useState<Rules | null>(null); const [no, setNo] = useState(''); const now = useRef<Rules | null>(null); now.current = d;      // read when it is sent: two quick taps don't undo each other
   useEffect(() => { let live = true; if (online()) call<Rules>('GET', '/me/comment-rules').then(r => { if (live) setD(r); }).catch(() => {}); return () => { live = false; }; }, []);
   const keep = useRef(inTurn(saver<any>({ set: r => { now.current = r; setD(r); setNo(''); }, load: () => call('GET', '/me/comment-rules'), fail: e => setNo(e.message) }))).current;
-  if (!d || (!d.on && d.mentionsFrom === 'everyone' && !d.slowSec)) return null;
-  const put = (b: Partial<Rules>) => { keep(() => call('PUT', '/me/comment-rules', { mentionsFrom: now.current!.mentionsFrom, slowSec: now.current!.slowSec, ...b })); };
+  if (!d || (!d.on && d.mentionsFrom === 'everyone' && !d.slowSec && (d.tagsFrom ?? 'everyone') === 'everyone')) return null;
+  const put = (b: Partial<Rules>) => { keep(() => call('PUT', '/me/comment-rules', { mentionsFrom: now.current!.mentionsFrom, slowSec: now.current!.slowSec, tagsFrom: now.current!.tagsFrom, ...b })); };
   const who = [['everyone', $t("app.components.PersonRules.everyone", "Everyone")], ['following', $t("app.components.PersonRules.following", "People I follow")], ['nobody', $t("app.components.PersonRules.nobody", "Nobody")]] as const;
   const slow = [[0, $t("app.components.PersonRules.off", "Off")], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']] as const;
   const line = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 } as const;
   return <View style={{ marginTop: 10 }}>
     <Text style={T.h3}>{$t("app.components.PersonRules.mention", "Who can mention me")}</Text>
     <View style={line}>{who.map(([k, l]) => <Chip key={k} label={l} active={d.mentionsFrom === k} onPress={() => put({ mentionsFrom: k })} />)}</View>
+    {d.tagsFrom && (photoTags || d.tagsFrom !== 'everyone') ? <>
+      <Text style={T.h3}>{$t("app.components.PersonRules.tag", "Who can tag me in photos")}</Text>
+      <Text style={T.small}>{$t("app.components.PersonRules.tag_sub", "You still approve each tag before it shows")}</Text>
+      <View style={line}>{who.map(([k, l]) => <Chip key={k} label={l} active={d.tagsFrom === k} onPress={() => put({ tagsFrom: k })} />)}</View>
+    </> : null}
     <Text style={T.h3}>{$t("app.components.PersonRules.slow", "Slow comments on my Drops")}</Text>
     <Text style={T.small}>{$t("app.components.PersonRules.slow_sub", "The time one person waits between two comments")}</Text>
     <View style={line}>{slow.map(([k, l]) => <Chip key={k} label={l} active={d.slowSec === k} onPress={() => put({ slowSec: k })} />)}</View>

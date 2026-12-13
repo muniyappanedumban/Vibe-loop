@@ -54,7 +54,7 @@ GIVEN = {
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
-    "comment_rules": (["{u}"], some("mentionsFrom", "slowSec")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "access_pref": (["{u}"], _own),
+    "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "access_pref": (["{u}"], _own),
     "vdub": (["=by"], some("lang", "status", "lines", "at")),   # R49/R125 dubbing: their speech as text and its translation (the .m4a is in their media)
     "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
     "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),

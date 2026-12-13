@@ -1756,6 +1756,8 @@
   "app.components.PersonRules.off": "Off",
   "app.components.PersonRules.mention": "Who can mention me",
   "app.components.PersonRules.slow": "Slow comments on my Drops",
+  "app.components.PersonRules.tag": "Who can tag me in photos",
+  "app.components.PersonRules.tag_sub": "You still approve each tag before it shows",
   "app.components.PersonRules.slow_sub": "The time one person waits between two comments",
   "app.components.SoundFromFile.cutting": "Cutting…",
   "app.components.SoundFromFile.did_not_work": "That didn't work. Try again.",

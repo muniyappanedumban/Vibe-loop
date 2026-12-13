@@ -29,11 +29,11 @@ def put(c, h, **v): return c.put("/me/comment-rules", json=v, headers=h)
 def test_off_by_default_and_the_defaults_can_always_be_restored(client, riya, drop):
     assert put(client, riya, slowSec=30).status_code == 503
     rule("usr_riya", slowSec=30); rule("u1", slowSec=900); assert put(client, riya).status_code == 200
-    assert client.get("/me/comment-rules", headers=riya).json() == {"mentionsFrom": "everyone", "slowSec": 0, "on": False}
+    assert client.get("/me/comment-rules", headers=riya).json() == {"mentionsFrom": "everyone", "slowSec": 0, "tagsFrom": "everyone", "on": False}
     assert [say(client, riya, drop).status_code for _ in "ab"] == [200, 200]
 
 def test_saved_and_only_the_offered_values(client, riya, on):
-    assert put(client, riya, mentionsFrom="nobody", slowSec=60).json() == {"mentionsFrom": "nobody", "slowSec": 60, "on": True}
+    assert put(client, riya, mentionsFrom="nobody", slowSec=60).json() == {"mentionsFrom": "nobody", "slowSec": 60, "tagsFrom": "everyone", "on": True}
     assert put(client, riya, slowSec=7).status_code == 422 and put(client, riya, mentionsFrom="x").status_code == 422
 
 def test_slow_mode(client, riya, admin, on, drop):

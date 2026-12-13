@@ -59,6 +59,8 @@ def add_tag(pid: str, b: TagIn, u: M.User = Depends(write_limit("post")), db: Se
     if len(rows) >= MAX and not any(r.key == f"{p.id}:{t.id}" for r in rows): raise HTTPException(409, f"Up to {MAX} people per photo")
     r = db.get(M.KV, (NS, f"{p.id}:{t.id}"))
     if r and (r.value or {}).get("status") == "declined": raise HTTPException(400, "You can't tag this person")   # they said no or took it off: not again on this Drop
+    from .comment_rules import may_tag
+    if not r and not may_tag(db, t, u): raise HTTPException(400, "You can't tag this person")      # their own "who can tag me"
     if r: r.value = {**(r.value or {}), "x": b.x, "y": b.y}   # moving it keeps their answer
     else:
         r = M.KV(ns=NS, key=f"{p.id}:{t.id}", value={"by": u.id, "x": b.x, "y": b.y, "status": "pending", "at": M.now_ms(), "told": True}); db.add(r)
