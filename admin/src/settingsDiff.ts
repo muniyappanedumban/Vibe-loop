@@ -4,7 +4,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /** Lists whose items have their own key (menus, tabs) are compared item by item, like the server merges them. */
 const keyed = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.length > 0 && v.every(x => isObj(x) && typeof x.key === 'string') && new Set(v.map(x => x.key)).size === v.length;
 const open = (v: unknown): [string, unknown][] | null => keyed(v) ? v.map(x => [String(x.key), x]) : isObj(v) && Object.keys(v).length ? Object.entries(v) : null;
-export const show = (v: unknown): string => v === undefined ? 'Not set' : v === true ? 'ON' : v === false ? 'OFF' : typeof v === 'string' ? (v || '(empty)') : JSON.stringify(v);
+export const show = (v: unknown): string => v === undefined ? 'Not set' : v === true ? 'ON' : v === false ? 'OFF' : typeof v === 'string' ? (v || '(empty)') : Array.isArray(v) && !v.length ? 'None' : Array.isArray(v) && v.every(x => typeof x === 'string' || typeof x === 'number') ? v.join(', ') : JSON.stringify(v);
 
 function flat(v: unknown, path: string, out: Map<string, unknown>) {
   const kids = open(v);
