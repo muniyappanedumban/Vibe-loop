@@ -91,3 +91,13 @@ def pin_point(db: Session, pin: str) -> tuple[float, float] | None:
     from .geo_india import GeoPin
     r = db.get(GeoPin, pin) if pin and len(pin) == 6 and pin.isdigit() else None
     return (r.lat, r.lng) if r is not None and r.lat is not None and r.lng is not None else None
+
+
+_TILE = __import__("re").compile(r"^https://[^\s\"'<>]{4,280}$")
+def map_tiles(db: Session) -> dict | None:
+    """The map background the admin chose (Admin Panel, Map and location: settings / mapTiles), for the Ads website's area picker.
+    Only while it is switched on and the address is https and names the tile; else None and the picker shows its plain grid."""
+    r = db.get(__import__("app.models", fromlist=["KV"]).KV, ("settings", "mapTiles")); v = r.value if r is not None and isinstance(r.value, dict) else {}
+    url = str(v.get("url") or "").strip()
+    if v.get("on") is not True or not _TILE.match(url) or any(t not in url for t in ("{z}", "{x}", "{y}")): return None
+    return {"url": url, "credit": str(v.get("credit") or "")[:120]}

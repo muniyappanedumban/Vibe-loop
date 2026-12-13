@@ -1,11 +1,11 @@
 /* A map to pick an ad's area by clicking: the centre of a radius, or the corners of a map area. It only fills in the same
    radius / polygon fields the form already has; the server's checks (India only, the admin's km limits, smallest size) are unchanged. */
 import { useRef, useState } from 'react';
-import { CITIES, H, INDIA, ring, toLatLng, toXY, viewFor, W, type View } from './mapMath';
+import { bgOk, CITIES, H, INDIA, ring, tilesFor, tileUrl, toLatLng, toXY, viewFor, W, type MapBg, type View } from './mapMath';
 import { inIndia } from './placeTargets';
 
 type Pt = [number, number];
-export function AreaMap({ radius, corners, mode, onPick }: { radius: { lat: number; lng: number; km: number; minKm?: number } | null; corners: Pt[]; mode: 'radius' | 'polygon'; onPick: (lat: number, lng: number) => void }) {
+export function AreaMap({ radius, corners, mode, onPick, bg }: { bg?: MapBg | null; radius: { lat: number; lng: number; km: number; minKm?: number } | null; corners: Pt[]; mode: 'radius' | 'polygon'; onPick: (lat: number, lng: number) => void }) {
   const [v, setV] = useState<View>(() => radius ? viewFor(radius.lat, radius.lng, radius.km) : corners.length ? { lat: corners[0][0], lng: corners[0][1], span: 2 } : INDIA);
   const [note, setNote] = useState(''); const svg = useRef<SVGSVGElement>(null); const drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
   const path = (pts: Pt[], close = true) => pts.map((p, i) => (i ? 'L' : 'M') + toXY(v, p[0], p[1]).map(n => n.toFixed(1)).join(' ')).join(' ') + (close ? ' Z' : '');
@@ -24,6 +24,7 @@ export function AreaMap({ radius, corners, mode, onPick }: { radius: { lat: numb
           const [la, ln] = toLatLng(v, (e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
           if (!inIndia(la, ln)) return setNote('That point is outside India'); setNote(''); onPick(la, ln); }}>
         <rect width={W} height={H} className="areamap__bg" />
+        {bgOk(bg) ? <g aria-hidden="true">{tilesFor(v).map(t => <image key={`${t.z}/${t.x}/${t.y}`} href={tileUrl(bg.url, t)} x={t.left} y={t.top} width={t.size + 0.5} height={t.size + 0.5} preserveAspectRatio="none" />)}</g> : null}
         {lines.map(([isLat, a]) => { const [x, y] = isLat ? toXY(v, a, v.lng) : toXY(v, v.lat, a); return isLat
           ? <g key={'a' + a}><line x1={0} x2={W} y1={y} y2={y} className="areamap__grid" /><text x={4} y={y - 3} className="areamap__tick">{a}° N</text></g>
           : <g key={'o' + a}><line y1={0} y2={H} x1={x} x2={x} className="areamap__grid" /><text x={x + 3} y={H - 5} className="areamap__tick">{a}° E</text></g>; })}
@@ -37,6 +38,7 @@ export function AreaMap({ radius, corners, mode, onPick }: { radius: { lat: numb
         <button type="button" className="btn btn--link" onClick={() => setV(INDIA)}>All India</button>
         {radius ? <button type="button" className="btn btn--link" onClick={() => setV(viewFor(radius.lat, radius.lng, radius.km))}>Show my area</button> : null}
         <span className="muted small">{mode === 'radius' ? 'Click to set the centre.' : 'Click to add a corner.'} Drag to move.</span></div>
+      {bgOk(bg) && bg.credit ? <p className="muted small">Map: {bg.credit}</p> : null}
       {note ? <p className="muted small" role="status">{note}</p> : null}
     </div>
   );
