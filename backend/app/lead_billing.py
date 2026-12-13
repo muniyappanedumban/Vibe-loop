@@ -83,6 +83,15 @@ def require_fee_paid(db: Session, f, u: M.User | None = None) -> None:
     if not apply_fee(db, f): return
     if not u or not fee_order(db, u.id, f.id): raise HTTPException(402, "This form asks for a fee to apply. Pay it first, then send your answers.")
 
+def my_fee(db: Session, uid: str, fid: str) -> dict:
+    """The respondent's own fee state for the form screen: paid or not, and a refund's progress (requested → processed / failed)."""
+    o = fee_order(db, uid, fid) or db.scalar(select(M.Order).where(M.Order.user_id == uid, M.Order.kind == FEE_KIND, M.Order.ref_id == fid,
+                                                                     M.Order.status == "refunded").order_by(M.Order.at.desc()).limit(1))
+    if not o: return {"paid": False, "refund": None}
+    from . import models_recon as RR
+    r = db.scalar(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.reason.like(FEE_REFUND + "%")).limit(1))
+    return {"paid": True, "orderId": o.id, "refund": {"status": r.status, "amount": r.amount} if r else None}
+
 def refund_fee(db: Session, uid: str, fid: str, why: str) -> dict | None:
     """Asks the normal refund path to return a paid application fee (models_recon.Refund "requested"; finance returns it through the
     provider and marks it processed; the ledger reverses then). Once per order. Does not commit."""
@@ -115,6 +124,12 @@ def pay_fee(code: str, b: FeeIn = Body(default_factory=FeeIn), u: M.User = Depen
     fee = apply_fee(db, f)
     if not fee: raise HTTPException(409, "This form has no fee")
     if fee_order(db, u.id, f.id): raise HTTPException(409, "You've already paid. Send your answers now.")
+    from .pay_orders import OPEN
+    from sqlalchemy import text as _t
+    db.execute(_t("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"applyfee:{u.id}:{f.id}"})   # a double tap: one at a time
+    if (open_ := db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == FEE_KIND, M.Order.ref_id == f.id, M.Order.status.in_(OPEN),
+                                                 M.Order.amount == fee).order_by(M.Order.at.desc()).limit(1))) and open_.pay_url:
+        return {"orderId": open_.id, "status": open_.status, "payUrl": open_.pay_url, "amount": open_.amount, "currency": open_.currency, "testMode": open_.test_mode, "reused": True}   # one open page, never two
     from .routes_money import create_order
     return create_order(db, u, kind=FEE_KIND, ref_id=f.id, creator_id=f.owner_id, amount=fee, currency="INR", provider=b.provider,
                         description=f"Application fee · {f.name}"[:120])

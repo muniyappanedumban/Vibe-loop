@@ -9,10 +9,12 @@ import { Text, View } from 'react-native';
 import { Screen, Header, Card, Btn, Field, ToggleRow, LoadError } from '../components/UI';
 import { C, T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { PaySheet, PayOrder } from '../components/PaySheet';
+import { feeLine, footerMode, MyFee, NOT_CONFIRMED, payLabel } from '../lib/applyFee';
 
 type Q = { id: string; label: string; type: 'text' | 'choice' | 'number' | 'yesno'; options: string[]; required: boolean };
 type Form = { name: string; purpose: string; recipient?: string; consent: string; retentionDays: number; fields: string[]; questions: Q[];
-  join?: { kind: 'group' | 'town'; refId: string } | null; thankYou?: string };
+  join?: { kind: 'group' | 'town'; refId: string } | null; thankYou?: string; applyFeePaise?: number | null; myFee?: MyFee };
 const LABEL: Record<string, string> = { name: 'Name', phone: 'Phone (10 digits)', email: 'Email', city: 'City', state: 'State', pin: 'PIN code' };
 
 export function LeadFormFill({ route, navigation }: any) {
@@ -20,14 +22,19 @@ export function LeadFormFill({ route, navigation }: any) {
   const [f, setF] = useState<Form | null>(null); const [err, setErr] = useState<string | null>(null);
   const [v, setV] = useState<Record<string, string>>({});
   const [consent, setConsent] = useState(false); const [mkt, setMkt] = useState(false); const [join, setJoin] = useState(false);
-  const [busy, setBusy] = useState(false); const [done, setDone] = useState<any>(null);
+  const [busy, setBusy] = useState(false); const [done, setDone] = useState<any>(null); const [pay, setPay] = useState<PayOrder | null>(null);
   const load = () => { setErr(null); call<Form>('GET', `/f/${encodeURIComponent(code)}`).then(setF).catch(e => setErr(e?.message ?? 'This form is not available')); };
   useEffect(load, [code]);
   const set = (k: string, x: string) => setV(s => ({ ...s, [k]: x }));
   const send = async () => {
     setBusy(true); setErr(null);
     try { setDone(await call('POST', `/f/${encodeURIComponent(code)}`, { values: v, consent, marketingOptIn: mkt, join })); }
-    catch (e: any) { setErr(e?.message ?? 'Could not send'); } finally { setBusy(false); }
+    catch (e: any) { if (e?.status === 402) { setErr(NOT_CONFIRMED); load(); } else setErr(e?.message ?? 'Could not send'); } finally { setBusy(false); }
+  };
+  const payFee = async () => {
+    setBusy(true); setErr(null);
+    try { setPay(await call<PayOrder>('POST', `/f/${encodeURIComponent(code)}/fee`, {})); }
+    catch (e: any) { setErr(e?.message ?? 'The payment page could not be opened'); load(); } finally { setBusy(false); }
   };
   if (done) {
     const r = done.receipt;
@@ -42,6 +49,7 @@ export function LeadFormFill({ route, navigation }: any) {
   return <FooterHost><Screen>
     <Header title={f.name} sub={f.recipient ? `Answers go to ${f.recipient}` : undefined} />
     <Card><Text style={T.small}>{f.purpose}</Text><Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t("app.screens.LeadFormFill.kept_for", "Kept for")} {f.retentionDays} {$t("app.screens.LeadFormFill.days_then_deleted", "days, then deleted.")}</Text></Card>
+    {f.applyFeePaise ? <Card style={{ marginTop: 12 }}><Text style={T.small}>{feeLine(f.applyFeePaise, f.myFee)}</Text></Card> : null}
     {f.fields.map(k => <Field key={k} label={LABEL[k] ?? k} value={v[k] ?? ''} onChangeText={x => set(k, x)} keyboardType={k === 'phone' || k === 'pin' ? 'number-pad' : k === 'email' ? 'email-address' : 'default'} />)}
     {f.questions.map(q => q.type === 'choice' || q.type === 'yesno'
       ? <View key={q.id} style={{ marginTop: 10 }}><Text style={T.small}>{q.label}{q.required ? ' *' : ''}</Text>
@@ -55,5 +63,8 @@ export function LeadFormFill({ route, navigation }: any) {
       {f.join ? <ToggleRow value={join} onChange={setJoin} label={`Also add me to their ${f.join.kind === 'group' ? 'Hush group' : 'Town'} (optional)`} /> : null}
     </Card>
     {err && <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{err}</Text>}
-  </Screen><FixedFooter><Btn title={busy ? 'Sending…' : 'Send'} disabled={!consent || busy} onPress={send} style={{ flex: 1 }} /></FixedFooter></FooterHost>;
+  </Screen><FixedFooter>{footerMode(f.applyFeePaise, f.myFee) === 'pay'
+    ? <Btn title={busy ? 'Opening…' : payLabel(f.applyFeePaise!)} icon="cash" disabled={busy} onPress={payFee} style={{ flex: 1 }} />
+    : <Btn title={busy ? 'Sending…' : 'Send'} disabled={!consent || busy} onPress={send} style={{ flex: 1 }} />}</FixedFooter>
+    <PaySheet order={pay} title={`Application fee · ${f.name}`} onClose={() => { setPay(null); load(); }} /></FooterHost>;
 }
