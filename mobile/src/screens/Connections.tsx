@@ -8,12 +8,15 @@ import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { TABS, connectionsOn, type Tab } from '../lib/connections';
 import { Avatar, Btn, Card, Chip, Header, LoadState, Screen } from '../components/UI';
+import { useSimple } from '../lib/simple';
+import PeopleSimple from '../chat/screens/PeopleSimple';
 import { useSocial } from '../store/useSocial';
 import { S, T } from '../theme/tokens';
 
 type P = { id: string; name: string; handle: string; hue?: number };
 
-export function Connections({ navigation }: any) {
+export function Connections(p: any) { const simple = useSimple(); return simple && online() ? <PeopleSimple {...p} /> : <ConnectionsFull {...p} />; }   // simple version: the one People page
+function ConnectionsFull({ navigation }: any) {
   const on = useConfig(s => connectionsOn(s.cfg.features)); const f = useConfig(s => s.cfg.features as any); const me = useSession(s => s.activeId) ?? '';
   const so = useSocial(); const [tab, setTab] = useState<Tab>('requests'); const [counts, setCounts] = useState<Record<string, number>>({});
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);

@@ -52,7 +52,7 @@ def test_hours_handover_feedback_delete_retention(client, admin, riya):
     rep = client.get("/admin/assistant/report", headers=admin).json()
     assert rep["handedToHuman"] == 1 and rep["helpful"] == 1 and rep["provider"] is None
     assert client.get("/admin/assistant/report", headers=riya).status_code == 403
-    assert client.delete("/assistant/conversations", headers=riya).json()["deleted"] == 1
+    did = client.delete("/assistant/conversations", headers=riya).json(); assert did["deleted"] == 1
     c2 = conv(client, riya)
     with SessionLocal() as db:
         r = db.get(M.KV, ("assistantConv", c2["id"])); r.value = {**r.value, "at": 1}; db.commit()
@@ -72,7 +72,7 @@ def test_claude_answers_only_when_both_switches_are_on(client, admin, riya, monk
         def create(self, **kw):
             sent.append(kw); return NS(stop_reason=self.stop, content=[NS(type="text", text="Open Settings, then Privacy.")])
     c = conv(client, riya)
-    monkeypatch.setattr(claude_ai, "_client", lambda key: Fake())
+    monkeypatch.setattr(claude_ai, "_client", lambda key: Fake()); monkeypatch.setattr("app.paid_ai.on", lambda db: True)      # the owner's paid-AI lock is its own test (test_paid_ai); here it is open
     assert not say(client, riya, c["id"], "zxqv blorp wibble").get("ai") and not sent                  # switch OFF: nothing is called
     monkeypatch.setitem(BASE["features"], "saathiClaude", True)
     assert not say(client, riya, c["id"], "zxqv blorp wibble").get("ai") and not sent                  # the plug is off
@@ -95,7 +95,7 @@ def test_talk_mode_reaches_saathi_only_when_switched_on(client, admin, riya, mon
     class Fake:
         def __init__(self): self.messages = self
         def create(self, **kw): sent.append(kw); return NS(stop_reason="end_turn", content=[NS(type="text", text="Settings kholo.")])
-    monkeypatch.setattr(claude_ai, "_client", lambda key: Fake()); monkeypatch.setitem(BASE["features"], "saathiClaude", True)
+    monkeypatch.setattr(claude_ai, "_client", lambda key: Fake()); monkeypatch.setitem(BASE["features"], "saathiClaude", True); monkeypatch.setattr("app.paid_ai.on", lambda db: True)
     monkeypatch.setattr(routes_integrations, "get_config", lambda db, name: {"enabled": True, "provider": "anthropic", "apiKey": "k", "model": ""})
     assert BASE["features"]["regionalTalkModes"] is False
     assert client.put("/settings", headers=riya, json={"talkMode": "hinglish"}).status_code == 200

@@ -12,6 +12,7 @@ import { View, Text, Share } from 'react-native';
 import { GroupExtrasCard } from '../cat10kCards';  // CAT10K M029/M030 extras
 import { TopicsCard, RolesCard, AutomodCard, BotsCard, VoiceRoomCard, BoostNicknameCard } from '../CommunityCards';  // R164 (each OFF until its switch)
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggleRow, CAvatar, useCToast, ct } from '../ui';
+import { CC } from '../theme';
 import { useConfig } from '../../lib/config';
 import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
 import { call, online } from '../../lib/api';
@@ -155,7 +156,7 @@ export function AdmissionCodePanel({ cid }: { cid: string }) {
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.admission_code", "Admission code")}</Text>
       <Text style={[ct.small, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.a_one_time_6_digit_code_for_one_person_v", "A one-time 6-digit code for one person, valid 24 hours. They open the join link and type the code.")}</Text>
-      {code ? <><Text style={{ fontSize: 30, fontWeight: '800', letterSpacing: 6, textAlign: 'center', marginVertical: 6 }} selectable>{code.code}</Text>
+      {code ? <><Text style={{ color: CC.ink, fontSize: 30, fontWeight: '800', letterSpacing: 6, textAlign: 'center', marginVertical: 6 }} selectable>{code.code}</Text>
         <Text style={ct.small} selectable>{`vibeloop://open/JoinCode?group=${cid}`}</Text></> : null}
       <CBtn small title={code ? 'Make another' : 'Make a code'} onPress={make} />
       {toast}
@@ -240,7 +241,7 @@ function GroupReports({ id, count }: { id: string; count: number }) {
       {!rows ? (err ? <CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /> : <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.loading", "Loading…")}</Text>) : !rows.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.nothing_to_review", "Nothing to review.")}</Text> : rows.map(r => (
         <View key={r.id} style={{ paddingVertical: 6 }}>
           <Text style={ct.small}>{r.reason.replace('_', ' ')}{r.count > 1 ? ` · ${r.count} reports` : ''}</Text>
-          <Text numberOfLines={3}>{r.message?.deleted ? 'Already removed' : r.message?.text ?? 'Message no longer available'}</Text>
+          <Text style={{ color: CC.ink }} numberOfLines={3}>{r.message?.deleted ? 'Already removed' : r.message?.text ?? 'Message no longer available'}</Text>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}><CChip label={$t("app.chat.screens.GroupInfo.remove_message", "Remove message")} onPress={() => resolve(r.id, 'remove')} /><CChip label={$t("app.chat.screens.GroupInfo.keep", "Keep")} onPress={() => resolve(r.id, 'dismiss')} /></View>
         </View>))}
     </CCard>

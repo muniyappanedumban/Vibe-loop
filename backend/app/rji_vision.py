@@ -1,8 +1,8 @@
-"""RJI Vision (R192, owner decision 8, 12 Dec): the 15 AI/vision features under one admin-controlled engine.
+"""RAJI Vision (R192, owner decision 8, 12 Dec): the 15 AI/vision features under one admin-controlled engine.
 features.rjiVision OFF by default; every feature has its own admin on/off. No outside AI spend: the ready ones
 run on tools already here (ffmpeg via video_ops, Whisper via captions, the free local text model via rji_models);
 the ones that need an image/audio model stay honestly 'waiting for the model' until the owner installs one and the
-admin registers its path — never faked (same honest rule as RJI Studio's lip-sync). The Hugging Face account that
+admin registers its path — never faked (same honest rule as RAJI Studio's lip-sync). The Hugging Face account that
 downloads a model is the owner's; its token lives on the server, never in the app or repo."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
@@ -73,10 +73,10 @@ def status_of(db: Session, cfg: dict, key: str) -> str:
 def ensure(db: Session, key: str) -> dict:
     """Run-time guard for a Vision feature. Raises until the engine is really present. Callers get the needs/engine back."""
     from .realtime import feature
-    if feature(db, None, "rjiVision") is not True: raise HTTPException(404, "RJI Vision is off")
+    if feature(db, None, "rjiVision") is not True: raise HTTPException(404, "RAJI Vision is off")
     if key not in FEATURES: raise HTTPException(404, "Unknown vision feature")
     cfg = config(db); st = status_of(db, cfg, key)
-    if st == "off": raise HTTPException(403, f"{FEATURES[key]['name']} is off in RJI Vision settings")
+    if st == "off": raise HTTPException(403, f"{FEATURES[key]['name']} is off in RAJI Vision settings")
     if st == "waiting_model": raise HTTPException(409, f"engine_waiting: {FEATURES[key]['name']} needs a model the owner has not installed yet")
     return {"needs": FEATURES[key]["needs"], "cfg": cfg}
 

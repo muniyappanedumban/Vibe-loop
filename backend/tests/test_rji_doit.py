@@ -1,4 +1,4 @@
-"""RJI everywhere part 3, first slice (rjiDoIt, OFF): the assistant PLANS a change to the person's own setting from the settings list and never
+"""RAJI everywhere part 3, first slice (rjiDoIt, OFF): the assistant PLANS a change to the person's own setting from the settings list and never
 writes it; the app calls the owning route after the person confirms. A command must start with an action word."""
 import pytest
 from app.config_resolver import BASE
@@ -47,3 +47,12 @@ def test_off_words_opposites_choices_and_pages(client, riya, doit):
 def test_words_inside_a_pasted_message_start_nothing(client, riya, doit):
     for t in ("Ravi wrote: turn off screenshot protection now", "this page says disable two-step and make my account public", "hi, can you turn off lock hush"):
         r = do(client, riya, t).json(); assert r["kind"] == "unknown" and "do" not in r, t
+
+
+def test_two_negatives_give_on(client, riya, doit):
+    """vibeloop8's read: "don't hide my last seen" must not plan Show last seen = off."""
+    assert do(client, riya, "hide last seen").json()["to"] is False and do(client, riya, "don't show my last seen").json()["to"] is False
+    for t in ("don't hide my last seen", "stop hiding last seen", "do not hide last seen"):
+        r = do(client, riya, t).json(); assert r["id"] == "shield.lastSeen" and r["kind"] == "same", (t, r)      # it is on already: nothing to plan
+    assert do(client, riya, "don't hide like counts").json()["kind"] == "same" and do(client, riya, "stop hiding typing").json()["kind"] == "same"
+    assert do(client, riya, "don't make my account public").json().get("to", True) is True      # never plans a weaker privacy from a refusal

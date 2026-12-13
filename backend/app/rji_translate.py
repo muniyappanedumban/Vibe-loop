@@ -1,5 +1,5 @@
-"""RJI language help (R192, preview #4 + #11): in-chat translation and Hinglish->native-script transliteration.
-features.rjiTranslate OFF by default; admin + the person's RJI switch gate it. Runs on the free local model
+"""RAJI language help (R192, preview #4 + #11): in-chat translation and Hinglish->native-script transliteration.
+features.rjiTranslate OFF by default; admin + the person's RAJI switch gate it. Runs on the free local model
 (rji_models.generate, prefer server) — no outside AI spend. When no model is installed it says so honestly and
 returns available:false; it never invents a translation."""
 from fastapi import APIRouter, Depends, HTTPException

@@ -1,6 +1,6 @@
 /* R172 Connections desk (owner approved, 5 Dec): friend and follow request counts and accounts sending many requests fast.
    Never anyone's contacts, messages or location. Switches (connectionsCenter, contactMatch, nearby…) stay on the Switches page.
-   API: GET /admin/connections?days=1..30 (perm moderation, audited). */
+   API: GET /admin/connections?days=1..30 (perm moderation, kept in the history). */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi } from '../api';

@@ -1,4 +1,4 @@
-"""RJI AI Studio engines (owner 12 Dec: approved the CPU set — OpenVoice-class voice clone + Wav2Lip-class lip-sync).
+"""RAJI Studio engines (owner 12 Dec: approved the CPU set — OpenVoice-class voice clone + Wav2Lip-class lip-sync).
 
 Honest and zero-cost. This module does NOT ship any model. It wraps a wrapper script the OWNER installs on the server
 and registers in admin (KV "studio" → engines.{voiceClone,lipSync} = {"bin": <path>, "model": <path>}). An engine counts as

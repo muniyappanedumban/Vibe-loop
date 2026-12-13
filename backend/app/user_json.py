@@ -43,7 +43,7 @@ class T:
 
 class L(T):
     """A list. Items of the wrong type are left out; the others stay."""
-    def __init__(self, item): self.item = item
+    def __init__(self, item): super().__init__(None); self.item = item
     def ok(self, v): return v is None or (isinstance(v, list) and all(x is not None and self.item.ok(x) for x in v))
     def clean(self, v): return [c for x in v if (c := self.item.clean(x)) is not BAD] if isinstance(v, list) else BAD
 
@@ -55,7 +55,7 @@ class Hide(L):
 class D(T):
     """Fixed fields; others are kept as they are. every= gives unlisted fields one type. closed= field -> what it reads as when it is
     present but wrong; when the whole object is wrong, all of them apply."""
-    def __init__(self, fields=None, every=None, closed=None): self.fields, self.every, self.closed = fields or {}, every, closed or {}
+    def __init__(self, fields=None, every=None, closed=None): super().__init__(None); self.fields, self.every, self.closed = fields or {}, every, closed or {}
     def _t(self, k): return self.fields.get(k, self.every)
     def ok(self, v): return v is None or (isinstance(v, dict) and all((t := self._t(k)) is None or t.ok(x) for k, x in v.items()))
     def fallback(self):

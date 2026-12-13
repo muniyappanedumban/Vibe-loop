@@ -14,8 +14,8 @@ import { numberIn, peopleRows, Person, wordOf } from './people';
 import { chat, useChat } from './useChat';
 
 const K = 'app.chat.PeopleFinder.';
-export function PeopleFinder({ navigation, onPick, right, known = true, hide, glow, note, children }: { /** people who are in already */ hide?: readonly string[]; navigation: any; onPick?: (p: Person) => void; /** a button or tick at the end of a row */ right?: (p: Person) => React.ReactNode;
-  /** list friends and people I follow before anything is typed */ known?: boolean; glow?: boolean; /** under people I don't know */ note?: string; /** shown while the box is empty */ children?: React.ReactNode }) {
+export function PeopleFinder({ navigation, onPick, right, known = true, hide, glow, note, children, after }: { /** people who are in already */ hide?: readonly string[]; navigation: any; onPick?: (p: Person) => void; /** a button or tick at the end of a row */ right?: (p: Person) => React.ReactNode;
+  /** list friends and people I follow before anything is typed */ known?: boolean; glow?: boolean; /** under people I don't know */ note?: string; /** shown while the box is empty */ children?: React.ReactNode; /** the same, under the contacts card */ after?: React.ReactNode }) {
   const me = useSession(s => s.activeId); const friends = useChat(s => s.friends); const numbersOn = useConfig(s => (s.cfg.features as any).contactMatch === true);
   const [q, setQ] = useState(''); const [following, setFollowing] = useState<Person[]>([]); const [found, setFound] = useState<Person[]>([]); const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [done, setDone] = useState(false); const [findable, setFindable] = useState<boolean | null>(null);
@@ -50,6 +50,7 @@ export function PeopleFinder({ navigation, onPick, right, known = true, hide, gl
         {findable === false ? <><CBtn small kind="ghost" title={$t(K + 'be_found', 'Let people who have my number find me')} disabled={busy} onPress={beFound} />
           <Text style={[ct.small, { marginTop: S.xs }]}>{$t(K + 'be_found_note', 'Nobody sees your number. You can turn this off at any time in Find people by number.')}</Text></> : null}
       </CCard> : null}
+      {!q ? after : null}
       {num ? numbersOn ? <CBtn icon="search" title={$t(K + 'look_up', 'Look up this number')} disabled={busy} onPress={lookUp} /> : <Text style={ct.small}>{$t(K + 'numbers_off', 'Finding people by number is switched off. Use their name or @ID.')}</Text> : null}
       {said ? <Text accessibilityLiveRegion="polite" style={[ct.small, { marginVertical: S.md, color: CC.ink }]}>{said}</Text> : null}
       {list.known.length ? <CCard style={{ marginBottom: S.lg }}>{list.known.map(row)}</CCard> : null}

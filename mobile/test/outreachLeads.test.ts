@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('Ads Manager app Leads shows RJI Outreach leads, hidden when the server refuses (rjiOutreach OFF)', () => {
+test('Ads Manager app Leads shows RAJI Outreach leads, hidden when the server refuses (rjiOutreach OFF)', () => {
   const s = src('../src/ads/outreachLeads.tsx');
   assert.match(s, /\/rji\/outreach\/leads/);
   assert.match(s, /catch\(\(\) => \{ if \(live\) setItems\(null\)/);

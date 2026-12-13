@@ -162,6 +162,8 @@ def test_smtp(cfg: dict) -> dict:
     except smtplib.SMTPNotSupportedError: return {"ok": False, "message": "SMTP server doesn't offer STARTTLS on this port — use port 465 (implicit TLS) or 587"}
     except (OSError, smtplib.SMTPException) as e: return {"ok": False, "message": f"SMTP connection failed over {how} ({type(e).__name__})"}
 
+PAID_AI_HOSTS = ("api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com")      # read by paid_ai (the owner's lock) and its test
+
 def test_ai(cfg: dict) -> dict:
     """List models with the key (no tokens spent). Anthropic, OpenAI or Google Gemini."""
     prov = (cfg.get("provider") or "anthropic").lower(); key = cfg["apiKey"]
@@ -207,6 +209,7 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     if name == "ai":
         from .ai_stop import refuse
         refuse(db)      # R114 ai_stop port: the emergency stop also stops the admin's key test (an outside AI call), configured or not
+        from .paid_ai import refuse as paid_refuse; paid_refuse(db)      # the paid-AI lock: the key test is an outside paid call too
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts

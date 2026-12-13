@@ -25,8 +25,11 @@ def test_admin_model_catalogue_and_device(client, admin, on):
     assert client.put("/admin/rji/models", headers=admin, json={"serverDevice": "quantum"}).status_code == 422
 
 
-def test_user_model_screen_free_and_fee(client, riya, admin, on):
+def test_user_model_screen_free_and_fee(client, riya, admin, on, monkeypatch):
     on()
+    client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"plus": "advanced"}})
+    assert client.get("/rji/model", headers=riya).json()["advanced"]["unlockTier"] is None      # the owner's paid-AI lock is off: the cloud model is in no plan
+    monkeypatch.setattr("app.paid_ai.on", lambda db: True)      # the rest describes the screen once the owner has opened the lock
     # admin sets the Plus price (the fee) and grants advanced to Plus
     client.put("/admin/rji/plans", headers=admin, json={"plus": {"month": 14900}})
     client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"plus": "advanced"}})
@@ -75,7 +78,7 @@ def test_reply_language_is_decided_in_code_and_sent_to_the_model(monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda url, json, timeout: (sent.update(json) or Resp()))
     cfg = {**R.DEFAULTS, "serverOn": True, "serverModel": "stub"}
     assert R.server_reply(cfg, [{"from": "user", "text": "hello"}, {"from": "rji", "text": "नमस्ते"}, {"from": "user", "text": "నా ఆర్డర్ ఎక్కడ ఉంది?"}]) == "ok"
-    assert sent["messages"][0]["content"].endswith("Reply only in Telugu, in its own script.")          # the person's LAST message decides, not RJI's
+    assert sent["messages"][0]["content"].endswith("Reply only in Telugu, in its own script.")          # the person's LAST message decides, not RAJI's
     R.server_reply(cfg, [{"from": "system", "text": "Translate to Hindi."}, {"from": "user", "text": "Good morning"}])
     assert "Reply in simple English" not in sent["messages"][0]["content"] and "Translate to Hindi." in sent["messages"][0]["content"]   # a caller with its own instructions is not overruled
     assert [m["role"] for m in sent["messages"]] == ["system", "user"]

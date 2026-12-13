@@ -1,7 +1,7 @@
 // Simple version, touch first (owner, 13 Dec, H3). SwipeRow: pull a row sideways for its buttons. SwipeToReply: pull a message to answer it.
 // Built-in PanResponder, like SwipeReveal (one action, Ring Log); no package. Every action here is also in the hold menu and is
 // announced to screen readers as an action, so nobody has to know the gesture. Reduce Motion: no spring, the row just moves.
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 import { reduceMotion } from '../lib/motion';
 import { buzz } from '../lib/comfort';
@@ -10,13 +10,18 @@ import { ACTION_W, REPLY_AT, clampX, pullX, restAt, sideways } from '../lib/swip
 let pulledAt = 0;
 /** The finger has just let go of a pulled row: in a browser that also sends a tap, which must not open the chat. */
 export const justSwiped = () => Date.now() - pulledAt < 350;
+/** One open row at a time: starting to pull a row closes the one that was open. */
+let shutOpen: (() => void) | null = null;
 export type SwipeAction = { key: string; label: string; icon: React.ReactNode; color: string; ink: string; onPress: () => void };
 
 export function SwipeRow({ left = [], right = [], children }: { left?: SwipeAction[]; right?: SwipeAction[]; children: React.ReactNode }) {
   const x = useRef(new Animated.Value(0)).current; const at = useRef(0); const n = useRef([0, 0]); n.current = [left.length, right.length];
   const to = (v: number) => { at.current = v; if (reduceMotion()) x.setValue(v); else Animated.spring(x, { toValue: v, useNativeDriver: true, bounciness: 2, speed: 18 }).start(); };
+  const shut = useRef(() => {}); shut.current = () => to(0); const mine = useRef(() => shut.current()).current;
+  useEffect(() => () => { if (shutOpen === mine) shutOpen = null; }, [mine]);
   const pan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (e, g) => e.nativeEvent.touches.length <= 1 && sideways(g.dx, g.dy),
+    onPanResponderGrant: () => { if (shutOpen && shutOpen !== mine) shutOpen(); shutOpen = mine; },
     onPanResponderTerminationRequest: () => false,      // once sideways, the list doesn't take the finger back
     onPanResponderMove: (_, g) => x.setValue(clampX(at.current + g.dx, n.current[0], n.current[1])),
     onPanResponderRelease: (_, g) => { pulledAt = Date.now(); to(restAt(at.current + g.dx, n.current[0], n.current[1])); },

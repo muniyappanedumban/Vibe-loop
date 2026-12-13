@@ -821,14 +821,14 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
 }
 
 // ================= leads =================
-// RJI Outreach leads (replied / waiting / stopped). GET /rji/outreach/leads answers 404 while rjiOutreach is OFF: then nothing shows.
+// RAJI Outreach leads (replied / waiting / stopped). GET /rji/outreach/leads answers 404 while rjiOutreach is OFF: then nothing shows.
 type OutreachLead = { id: string; name: string; handle: string; sentAt: number; stage: 'replied' | 'waiting' | 'stopped' };
 const OUTREACH_STAGE: Record<string, string> = { replied: 'Replied', waiting: 'Waiting', stopped: 'Stopped offers' };
 export function OutreachLeads() {
   const q = useLoad(() => api<{ items: OutreachLead[] }>('/rji/outreach/leads').catch(() => null), []);
   const items = q.data?.items; if (!items) return null;
   return <div className="card" data-outreach-leads>
-    <h2>RJI Outreach</h2>
+    <h2>RAJI Outreach</h2>
     {!items.length ? <p className="muted small">Nobody reached yet.</p> : <table className="table"><thead><tr><th>Business</th><th>Sent</th><th>Stage</th></tr></thead>
       <tbody>{items.map(l => <tr key={l.id}><td>{l.name} <span className="muted">{l.handle}</span></td><td>{new Date(l.sentAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{OUTREACH_STAGE[l.stage] ?? l.stage}</td></tr>)}</tbody></table>}
   </div>;

@@ -1,4 +1,4 @@
-// RJI Outreach (features.rjiOutreach, OFF). Limits and the audit trail; a person's drafts are never sent from here.
+// RAJI Outreach (features.rjiOutreach, OFF). Limits and the audit trail; a person's drafts are never sent from here.
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';

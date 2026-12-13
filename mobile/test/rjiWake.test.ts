@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { afterWake, mayListen } from '../src/lib/rjiWakeCore';
 
-const W = ['hello rji', 'hey rji', 'rji', 'rj', 'rjj', 'r j'];
+const W = ['hello raji', 'hey raji', 'raji', 'rajee', 'hello rji', 'hey rji', 'rji', 'rj', 'rjj', 'r j'];   // owner 13 Dec: the name is RAJI; the old spellings still wake it
 test('the command after the wake word, only when the text starts with it', () => {
-  assert.equal(afterWake('Hello RJI, set an alarm for 6 am', W), 'set an alarm for 6 am');
+  assert.equal(afterWake('Hello RAJI, set an alarm for 6 am', W), 'set an alarm for 6 am');
   assert.equal(afterWake('  hey rji   open maps', W), 'open maps');
-  assert.equal(afterWake('RJI', W), '');
+  assert.equal(afterWake('RAJI', W), '');
+  assert.equal(afterWake('rajee play a song', W), 'play a song'); assert.equal(afterWake('rajiv called', W), null);
   assert.equal(afterWake('rjj call amma', W), 'call amma');
   assert.equal(afterWake('please tell rji to stop', W), null);
   assert.equal(afterWake('rjiabc do it', W), null);          // a longer word that only starts the same is not the wake word

@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; near?: { key: string; name: string }[] };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -64,3 +64,8 @@ export function fitCircle(at: At, km: number, px: number): { z: number; r: numbe
   let z = Z_MAX; while (z > Z_MIN && (km * 2) / perPx(z) > px * 0.8) z--;
   return { z, r: km / perPx(z) };
 }
+
+/** Near me: the layer name the server knows for a group, and the zoom that shows about 5 km around a point. */
+export const nearLayer = (key: string) => `near:${key}`;
+export const NEAR_ZOOM = 14;
+export const NEAR_ICON: Record<string, string> = { food: 'gift', shops: 'shop', fuel: 'bolt', money: 'cash', health: 'shield', views: 'compass' };

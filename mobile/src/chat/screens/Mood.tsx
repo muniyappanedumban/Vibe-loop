@@ -1,3 +1,4 @@
+import { isSimple } from '../../lib/simple';
 import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
 import { patchHush } from '../hushPrefs';
@@ -30,7 +31,8 @@ import { MoodSong } from '../MoodSong';
 import { SignInNeeded } from './Chats';
 import { Mo } from '../../lib/motionKit';
 
-export const audienceName = (a: string) => a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
+// simple version: the same names as the Glow story page (the word list would turn "My Squad" into "My Group", which is not who sees it)
+export const audienceName = (a: string) => isSimple() && (a === 'close' || a === 'friends') ? (a === 'close' ? $t("app.chat.screens.Mood.close_friends", "Close friends") : $t("app.chat.screens.Mood.friends", "Friends")) : a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
   : a === 'selected' ? $t("app.chat.screens.Mood.chosen_people", "Chosen people") : $t("app.chat.screens.Mood.my_squad", "My Squad");
 const hoursText = (n: number) => n === 1 ? $t("app.chat.screens.Mood.1_hour", "1 hour") : `${n} ${$t("app.chat.screens.Mood.hours", "hours")}`;
 const STAGE = '#0B1214';

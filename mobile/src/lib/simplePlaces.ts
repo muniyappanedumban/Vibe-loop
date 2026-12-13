@@ -2,7 +2,7 @@
 // cfg.simple = { home: id | null, tools: [id] } with everything this person may not use already left out. Pure, tested against the server's list.
 export type SimpleItem = { title: string; route: string; icon: string };
 export const SIMPLE_ITEMS: Record<string, SimpleItem> = {
-  ads: { title: 'Ads Manager', route: 'Business', icon: 'chart' }, rji: { title: 'RJI AI', route: 'RjiAi', icon: 'spark' },
+  ads: { title: 'Ads Manager', route: 'Business', icon: 'chart' }, rji: { title: 'RAJI', route: 'RjiAi', icon: 'spark' },
   shop: { title: 'Shop', route: 'VibeMarket', icon: 'shop' }, creator: { title: 'Creator tools', route: 'CreatorHub', icon: 'wand' },
   business: { title: 'Business', route: 'GlowBusiness', icon: 'shop' }, earnings: { title: 'Earnings', route: 'CashFlow', icon: 'cash' },
   insights: { title: 'Insights', route: 'Growth', icon: 'chart' }, travel: { title: 'Area guide', route: 'TravelGuide', icon: 'compass' },

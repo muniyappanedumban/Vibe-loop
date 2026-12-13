@@ -1,5 +1,5 @@
 /* Match Vibes (L998, features.matchVibes OFF): matches whose fan room opens 60 min before the start and closes 6 h after.
-   NO betting, odds, money predictions or fantasy points: the room says so to every fan. GET/PUT /admin/match-vibes (content.read / content.write, audited);
+   NO betting, odds, money predictions or fantasy points: the room says so to every fan. GET/PUT /admin/match-vibes (content.read / content.write, kept in the history);
    POST /admin/match-vibes/{id}/ban keeps one person out of one room. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';

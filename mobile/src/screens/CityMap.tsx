@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
-import { At, INDIA, LAYER_NAMES, MapInfo, SavedMap, TILE, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
+import { At, INDIA, LAYER_NAMES, MapInfo, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, TILE, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
 import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
 
@@ -32,6 +32,13 @@ export function CityMap({ route, navigation }: any) {
     saveCity(side, area, (d, n) => setProg([d, n]), () => stop.current).then(k => { setKept(k); if (k.some(s => s.area === area)) show($t("app.screens.CityMap.kept", "Saved on this phone. It opens without internet.")); })
       .catch(e => show(e?.message ?? 'Not saved', 'err')).finally(() => setProg(null)); };
   useEffect(() => { if (open) load(); }, [open]);
+  // Near me: asks the phone once, with the phone's own permission box, and only moves the map there. Nothing is sent but the map's middle, as for any place search.
+  const [locating, setLocating] = useState(false);
+  const toMe = async () => { setLocating(true);
+    try { const Location = require('expo-location'); const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) { show($t("app.screens.CityMap.no_perm", "Location is off for LoopVib. Drag the map to your area instead."), 'err'); return; }
+      const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); setMid({ lat: c.coords.latitude, lng: c.coords.longitude }); setZ(NEAR_ZOOM);
+    } catch { show($t("app.screens.CityMap.no_fix", "Couldn't find your place. Drag the map to your area instead."), 'err'); } finally { setLocating(false); } };
   // places are asked for only when the map has come to rest, and only from a zoom where they can be told apart
   const at = `${mid.lat.toFixed(3)},${mid.lng.toFixed(3)}`;
   useEffect(() => {
@@ -59,6 +66,13 @@ export function CityMap({ route, navigation }: any) {
     {info ? <>
       {info.cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
         {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setSel(null); }} />)}
+      </View> : null}
+      {info.near?.length && !off ? <View style={{ marginBottom: S.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.CityMap.near_me", "Near me")}</Text>
+          <Btn small kind="ghost" icon="pin" disabled={locating} title={locating ? $t("app.screens.CityMap.finding", "Finding…") : $t("app.screens.CityMap.my_place", "Go to my place")} onPress={toMe} /></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {info.near.map(g => <Chip key={g.key} label={g.name} icon={(NEAR_ICON[g.key] ?? 'pin') as any} active={layer === nearLayer(g.key)} onPress={() => { setLayer(nearLayer(g.key)); setSel(null); if (z < 11) setZ(NEAR_ZOOM); }} />)}</View>
+        <Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t("app.screens.CityMap.near_note", "Places within 5 km of the middle of the map. Your place is used only to move the map; it is not saved or shown to anyone.")}</Text>
       </View> : null}
       <View onLayout={e => setW(e.nativeEvent.layout.width)} {...drag.panHandlers} accessibilityLabel={$t("app.screens.CityMap.map", "Map")}
         style={{ height: H, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: 1, borderColor: C.line }}>

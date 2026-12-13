@@ -1,10 +1,10 @@
-"""RJI writing help (R192, owner decision 10 / roadmap L1723 "AI assistance"): summary, suggested reply, polish, tone, reminders and action items
-from text the person chooses to send. features.rjiAssist OFF; admin + the person's RJI switch gate it.
+"""RAJI writing help (R192, owner decision 10 / roadmap L1723 "AI assistance"): summary, suggested reply, polish, tone, reminders and action items
+from text the person chooses to send. features.rjiAssist OFF; admin + the person's RAJI switch gate it.
 
 Runs on the free model layer (rji_models.generate, server first): no outside AI spend. With no model it says so (available: false) and guesses
 nothing. One part needs no model: "reminders" also returns the times found by the plain-words parser (rji_auto.parse_when), marked as such.
 The server never reads a chat for this: Hush chats are end-to-end encrypted, so the app sends only the text the person picked, and nothing
-here is stored. Translation is rji_translate; voice to text is speech; documents are RJI chat's. Not repeated here.
+here is stored. Translation is rji_translate; voice to text is speech; documents are RAJI chat's. Not repeated here.
   POST /rji/assist {kind: summary|reply|polish|tone|reminders|actions, text, tone?, lang?}   ·   GET /rji/assist/capabilities"""
 import re
 from typing import Literal
@@ -34,7 +34,7 @@ def _gate(db: Session, u: M.User):
     from .realtime import feature
     from .rji_ai import on_for, settings_of
     if not on_for(db, u) or feature(db, u, "rjiAssist") is not True: raise HTTPException(404, "Not available")
-    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "AI Chat is off in your RJI AI settings")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "AI Chat is off in your RAJI settings")
 
 class AssistIn(BaseModel):
     kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions"]; text: str = Field(min_length=2, max_length=4000)
@@ -69,7 +69,7 @@ def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Sessi
     if b.lang: system = system.replace("Reply in the same language and script as the text.", f"Reply in {WRITE[wbase(b.lang)][0]}.")
     out = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": system}, {"from": "user", "text": text}], prefer="server")
     r = {"kind": b.kind, "available": bool(out), "text": None, "items": [], "model": out.get("model") if out else None,
-         "note": None if out else "No language model is switched on yet, so RJI AI cannot write this. Nothing is guessed."}
+         "note": None if out else "No language model is switched on yet, so RAJI cannot write this. Nothing is guessed."}
     if out:
         t = out["text"].strip()[:3000]; r["text"] = t
         if b.kind in ("reminders", "actions"): r["items"] = [] if t.upper().startswith("NONE") else [x.lstrip("-•* ").strip() for x in t.splitlines() if x.strip()][:20]
@@ -91,4 +91,4 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from . import rji_models
     cfg = rji_models.config(db)
     return {"kinds": sorted(PROMPTS), "tones": TONES, "modelOn": bool(cfg.get("serverOn") or cfg.get("externalOn")),
-            "limits": ["Works on the text you send; RJI AI does not read your chats.", "Nothing you send here is stored.", "With no model switched on, only reminder times are found, by rule."]}
+            "limits": ["Works on the text you send; RAJI does not read your chats.", "Nothing you send here is stored.", "With no model switched on, only reminder times are found, by rule."]}

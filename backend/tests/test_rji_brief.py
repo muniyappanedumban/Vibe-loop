@@ -1,4 +1,4 @@
-"""R192 Daily Brief: GET /rji/brief aggregates the person's own RJI inbox, tasks and Shield flags.
+"""R192 Daily Brief: GET /rji/brief aggregates the person's own RAJI inbox, tasks and Shield flags.
 OFF unless features.rji + features.rjiBrief are on; read-only; counts only real stored items."""
 import pytest
 from app import models as M
@@ -16,13 +16,18 @@ def on(monkeypatch):
     return _on
 
 
+def _day_end() -> int:      # the last second of today in India: "in an hour" is tomorrow after 23:00
+    import datetime as dt
+    return int(dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).replace(hour=23, minute=59, second=59, microsecond=0).timestamp() * 1000)
+
+
 def _seed(now):
     with SessionLocal() as db:
         db.merge(M.KV(ns="rji", key="inbox:usr_riya", value={"items": [
             {"id": "ib1", "kind": "dm", "from": "@ravi", "draft": "Yes, in stock — ₹900.", "status": "waiting"},
             {"id": "ib2", "kind": "comment", "from": "@ann", "draft": "Thank you!", "status": "sent"}]}))
         db.merge(M.KV(ns="rji", key="tasks:usr_riya", value={"items": [
-            {"id": "t1", "action": "remind", "status": "waiting", "dueAt": now + 3_600_000, "payload": {"text": "Call supplier"}},
+            {"id": "t1", "action": "remind", "status": "waiting", "dueAt": min(now + 3_600_000, _day_end()), "payload": {"text": "Call supplier"}},
             {"id": "t2", "action": "remind", "status": "waiting", "dueAt": now - 7_200_000, "payload": {"text": "Overdue thing"}},
             {"id": "t3", "action": "remind", "status": "done", "dueAt": now, "payload": {"text": "done"}}]}))
         db.merge(M.KV(ns="rji", key="shield:usr_riya", value={"items": [

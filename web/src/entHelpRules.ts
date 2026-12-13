@@ -41,7 +41,7 @@ export const SHOTS: Record<string, [string, string]> = {
   'ent-payments': ['payments', 'The Payments page of the company panel'],
   'ent-deals': ['deals', 'The Deals page of the company panel'],
   'ent-map': ['map', 'The Branch map page of the company panel'],
-  'ent-rji': ['rji', 'The RJI answers page of the company panel'],
+  'ent-rji': ['rji', 'The RAJI answers page of the company panel'],
 };
 export const shotOf = (slug: string, base: string): { src: string; alt: string } | null => {
   const s = SHOTS[slug]; return s ? { src: `${base.replace(/\/?$/, '/')}help/ent/${s[0]}.webp`, alt: s[1] } : null;

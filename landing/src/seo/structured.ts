@@ -24,7 +24,7 @@ export function structuredData(path: string, site: string): Json[] {
   const organization: Json = {
     '@context': 'https://schema.org', '@type': 'Organization', ...(orgId ? { '@id': orgId } : {}),
     name: COMPANY.name, ...(site ? { url: site + '/about', logo: site + '/loopvib-icon.png' } : {}),
-    email: COMPANY.email, foundingDate: '2024-04', slogan: MISSION, description: MISSION,
+    email: COMPANY.email, slogan: MISSION, description: MISSION,
     foundingLocation: { '@type': 'Place', name: COMPANY.home + ', India' },
     areaServed: 'India', ...(founder ? { founder } : {}),
     brand: ['LoopVib', ...OTHER_APPS.map(a => a.name)].map(name => ({ '@type': 'Brand', name })),

@@ -26,7 +26,7 @@ export function Retention() {
   const exportUser = async () => {
     try { const d = await api(`/admin/privacy/users/${encodeURIComponent(uid.trim())}/export?reason=${encodeURIComponent(why.trim())}`) as { chatsNote?: string; incomplete?: string[] };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = `export-${uid.trim()}.json`; a.click();
-      setMsg(['Export downloaded (audited).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')}.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
+      setMsg(['Export downloaded (kept in the history).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')}.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
   };
   return (
     <div className="grid">
@@ -41,7 +41,7 @@ export function Retention() {
           <button className="btn sm ghost" onClick={() => run(true)}>Dry run</button><button className="btn sm ghost" onClick={() => run(false)}>Purge now</button></div>
       </Card>
       <Card title="Export a user's data (DSAR)">
-        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download JSON</button></div>
+        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download the file</button></div>
       </Card>
       <PrivacyDue />
     </div>

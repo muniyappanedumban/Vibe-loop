@@ -2,8 +2,8 @@
    ships), never from a list in this page. For each game: its own switch (features.game_<id>, OFF until set exactly true here), and a
    mode: on, read only, maintenance or off (feature modes: the server answers 503 with a notice in maintenance). Above them all, the
    chats master (features.chatGames). Players and minutes are each game's own rules (shown); a person can also turn a game off for
-   themselves in the app. Switch changes live in the base layer (versioned, audited, put back on All switches); mode changes need a reason
-   and are audited by the server. Voice rooms are a separate R51 item; anonymous rooms stay adults-only and OFF. */
+   themselves in the app. Switch changes live in the base layer (versioned, kept in the history, put back on All switches); mode changes need a reason
+   and are kept in the history by the server. Voice rooms are a separate R51 item; anonymous rooms stay adults-only and OFF. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';
@@ -52,7 +52,7 @@ export function GamesDesk() {
           <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...feats, ...Object.fromEntries(games.map(g => [`game_${g.id}`, !allOn])) } } }), allOn ? 'All games OFF' : 'All games ON')}>
             {allOn ? 'Turn every game off' : 'Turn every game on'}</button>
         </div>
-        <label className="small">Reason for a mode change (5–300 characters, audited) <input aria-label="Reason" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
+        <label className="small">Reason for a mode change (5–300 characters, kept in the history) <input aria-label="Reason" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
         {msg ? <p className="muted">{msg}</p> : null}
       </Card>
       <Card title={`Games · ${shown.length}`}>
@@ -78,7 +78,7 @@ export function GamesDesk() {
                 <button className="btn sm ghost" disabled={busy || !ok || !tunes[g.id]} onClick={() => resetTune(g.id)}>Back to defaults</button>
               </div>}</td></tr> : null];
           })}</tbody></table>
-        <p className="muted small">Difficulty needs the same reason; it is audited, and people never see a level. A game being played takes it up the next time it is opened. Mode needs a reason above. Maintenance shows the game as under maintenance; read only lets running games be seen but not played.
+        <p className="muted small">Difficulty needs the same reason; it is kept in the history, and people never see a level. A game being played takes it up the next time it is opened. Mode needs a reason above. Maintenance shows the game as under maintenance; read only lets running games be seen but not played.
           Each switch's full history (and put back) is on All switches.</p>
       </Card>
     </div>

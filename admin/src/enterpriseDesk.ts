@@ -7,7 +7,7 @@ export type EntTemplate = { features: string[]; radiusM: number; limits: EntLimi
 
 export const TYPES: [string, string][] = [['food', 'Food'], ['retail', 'Retail'], ['travel', 'Travel'], ['other', 'Other']];
 export const FEATURE_NAMES: Record<string, string> = { panel: 'Company panel', hush: 'Hush for the company', glow: 'Glow pages', campaigns: 'Campaigns for many branches', budgets: 'Budgets and limits', payments: 'One payment for all brands (test mode)',
-  deals: 'Deals', branchMap: 'Branch map', rji: 'RJI AI answers', bulkSetup: 'Bulk branch setup' };
+  deals: 'Deals', branchMap: 'Branch map', rji: 'RAJI answers', bulkSetup: 'Bulk branch setup' };
 export const featureName = (k: string) => FEATURE_NAMES[k] ?? k;
 export const LIMIT_NAMES: [keyof EntLimits, string, boolean][] = [['brands', 'Brands', false], ['branches', 'Branches', false], ['people', 'People', false], ['monthlySpend', 'Spend each month (₹)', true], ['approvalAbove', 'Second person approves above (₹)', true]];
 

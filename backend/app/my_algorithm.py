@@ -91,6 +91,7 @@ class AlgoIn(BaseModel):
     on: bool | None = None; more: list[str] | None = Field(None, max_length=200); less: list[str] | None = Field(None, max_length=200)
 
 def _put(db: Session, u: M.User, v: dict | None):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     s = {k: x for k, x in (u.settings or {}).items() if k != "myAlgo"}; u.settings = {**s, "myAlgo": {**v, "at": M.now_ms()}} if v else s; db.commit()
 
 @router.get("/me/algorithm")

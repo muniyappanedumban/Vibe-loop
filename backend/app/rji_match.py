@@ -1,4 +1,4 @@
-"""RJI matched audience for the admin's OWN promotions (owner 12 Dec: "include mobile numbers"). features.rjiMatchedAudience OFF.
+"""RAJI matched audience for the admin's OWN promotions (owner 12 Dec: "include mobile numbers"). features.rjiMatchedAudience OFF.
 
 The SAFE, and only built, form of "target by mobile number". It never reveals a number, an identity or a location, and it is NOT the
 surveillance switch that was refused. Hardened against using it to learn whether a given number is on LoopVib (vibeloop1 + vibeloop5):

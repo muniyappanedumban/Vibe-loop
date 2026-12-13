@@ -29,6 +29,8 @@ HELP_SYSTEM = ("You are Saathi, the in-app help assistant of LoopVib, an Indian 
 
 def config(db: Session) -> dict | None:
     """The usable AI plug, or None (off, other provider, no key)."""
+    from .paid_ai import on as paid_on
+    if not paid_on(db): return None      # the owner's lock over every paid AI service: off means no call, whatever else is set
     from .routes_integrations import get_config
     c = get_config(db, "ai") or {}
     if c.get("enabled") is not True or (c.get("provider") or "anthropic") != "anthropic" or not c.get("apiKey"): return None

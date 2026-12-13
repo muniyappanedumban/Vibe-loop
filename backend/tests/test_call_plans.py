@@ -29,7 +29,7 @@ def test_off_by_default_and_registered(client, riya):
     now = M.now_ms()
     assert client.post("/conv/cv_u1/call-plans", json={"startsAt": now + 30 * MIN}, headers=riya).status_code == 404
     for p in ("/conv/cv_u1/call-plans", "/me/call-plans"): assert client.get(p, headers=riya).status_code == 404
-    assert client.delete("/call-plans/x", headers=riya).status_code == 404 and tick(now) == 0
+    did = client.delete("/call-plans/x", headers=riya); assert did.status_code == 404 and tick(now) == 0
 
 
 def test_plan_card_reminder_join_window_and_cancel(client, riya, on):
@@ -46,7 +46,7 @@ def test_plan_card_reminder_join_window_and_cancel(client, riya, on):
     assert tick(at) == 2 and "Video call starts now" in notices("u1")
     with SessionLocal() as db: assert [r.value["what"] for r in db.scalars(select(M.KV).where(M.KV.ns == NS))] == ["end"]      # fired timers are gone; one keeps the plan listed for its join hour
     r2 = client.post("/conv/cv_u1/call-plans", json={"startsAt": at + MIN, "remindMin": 5}, headers=riya).json(); before = len(notices("u1"))
-    assert client.delete(f"/call-plans/{r2['id']}", headers=a1).status_code == 403 and client.delete(f"/call-plans/{r2['id']}", headers=riya).json() == {"ok": True, "status": "cancelled"}
+    did = client.delete(f"/call-plans/{r2['id']}", headers=a1).status_code == 403 and client.delete(f"/call-plans/{r2['id']}", headers=riya).json() == {"ok": True, "status": "cancelled"}; assert did
     assert tick(at + 2 * MIN) == 0 and len(notices("u1")) == before and m["id"] in [p["id"] for p in client.get("/conv/cv_u1/call-plans", headers=riya).json()["items"]]
     assert r2["id"] not in [p["id"] for p in client.get("/conv/cv_u1/call-plans", headers=riya).json()["items"]]
 
@@ -60,7 +60,7 @@ def test_group_limit_own_switch_mute_and_a_deleted_plan(client, riya, on):
     ids = [client.post("/conv/cv_weekend/call-plans", json={"startsAt": at + i * MIN, "remindMin": 0}, headers=riya).json()["id"] for i in range(5)]
     assert client.post("/conv/cv_weekend/call-plans", json={"startsAt": at}, headers=riya).status_code == 409      # five waiting in one chat
     assert tick(at) == 2 and notices("u1") == [] and notices("u4") == [] and notices("u6") == ["Voice call starts now"]      # u1 switched it off, u4 muted the group
-    assert client.delete(f"/messages/{ids[1]}", headers=riya).status_code in (200, 204)
+    did = client.delete(f"/messages/{ids[1]}", headers=riya); assert did.status_code in (200, 204)
     assert tick(at + MIN) == 0                                                                                      # a deleted plan reminds nobody
     assert tick(at + 200 * MIN) == 0 and client.get("/conv/cv_weekend/call-plans", headers=riya).json()["items"] == []      # late timers are dropped, old plans leave the list
 

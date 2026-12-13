@@ -10,7 +10,7 @@ type Place = { key: string; area: string; default: boolean; upload: boolean; hea
 type Motion = { master?: boolean; areas: Record<string, boolean>; places: Record<string, boolean>; [k: string]: unknown };
 type Cat = { areas: string[]; places: Place[] };
 type Slot = { key: string; area: string; asset: { mediaUrl: string; alt: string; startAt?: number | null; endAt?: number | null } | null };
-const nice = (s: string) => s.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const nice = (s: string) => s.replace(/^r\d+[-_ ]/i, '').replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());      // no build-ticket number in front of a group's name
 const label = (k: string) => k.split('.')[1].replace(/^r72_/, '').replace(/_/g, ' ');
 // R72 (owner confirmed 2 Dec): the 626 new places carry keys "<module>.r72_…" in areas "r72-…"; all start OFF.
 const isNew = (p: Place) => p.area.startsWith('r72-');

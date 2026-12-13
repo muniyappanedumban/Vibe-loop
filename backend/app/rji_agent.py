@@ -1,10 +1,10 @@
-"""RJI super agent (R192, owner 12 Dec): ONE entry point for help — chat, account questions, enquiries — routed inside. features.rjiSuperAgent OFF.
+"""RAJI super agent (R192, owner 12 Dec): ONE entry point for help — chat, account questions, enquiries — routed inside. features.rjiSuperAgent OFF.
 
-People and RJI work the same desk. Nothing new is invented here: the answer is rji_support's (help pages), the hours are help_center.availability
+People and RAJI work the same desk. Nothing new is invented here: the answer is rji_support's (help pages), the hours are help_center.availability
 (the admin's support hours), the case is support_desk's real ticket. This module only decides WHO takes a question:
   1. a topic the admin marked "always a person" (humanOnly), or words that call for a person  → a ticket for the team, always;
   2. a question about the asker's OWN account ("my plan", "my payment"; not one with refund/safety words) → the person's own account summary (rji_support.account), if their accountChecks switch is on;
-  3. a topic with an admin playbook → that saved reply, word for word;   4. otherwise RJI's help-page answer.
+  3. a topic with an admin playbook → that saved reply, word for word;   4. otherwise RAJI's help-page answer.
 When no answer is found: a ticket. The reply says honestly whether the team is in its hours now ("online") or the case waits in the queue.
 Payments and account deletion are never done here; they keep their own confirmations.
   POST /rji/agent {text, lang?, module?}   ·   POST /rji/agent/voice {url, module?}   ·   admin GET/PUT /admin/rji/agent {humanOnly, playbooks, tone, langs, autoQueue}
@@ -49,7 +49,7 @@ def _queue(db: Session, req: Request, u: M.User, module: str | None, cat: str, q
     """The real support ticket, as the person would file it. None when it could not be filed (the reply then says so)."""
     from .support_desk import NewIn, create
     try:
-        t = create(NewIn(module=module or "glow", category=cat, subject=q[:120] if len(q) >= 4 else "Help needed", details=f"[asked RJI AI first] {q}".ljust(10, ".")), req, u, db)
+        t = create(NewIn(module=module or "glow", category=cat, subject=q[:120] if len(q) >= 4 else "Help needed", details=f"[asked RAJI first] {q}".ljust(10, ".")), req, u, db)
         return {"code": t.get("ticket"), "id": t.get("id")}
     except HTTPException as e: db.rollback(); log.info("rji agent could not queue: %s", e.detail); return None
 
@@ -68,7 +68,7 @@ def _route(db: Session, req: Request, u: M.User, q: str, lang: str | None, modul
     human = base["escalate"] or (cat in cfg["humanOnly"] and not mine)
     if not human and mine:
         if s["switches"].get("accountChecks", True) is False:
-            return {**out, "handledBy": "rji", "kind": "answer", "say": "Account checks are off in your RJI AI settings. Turn them on there and ask again."}
+            return {**out, "handledBy": "rji", "kind": "answer", "say": "Account checks are off in your RAJI settings. Turn them on there and ask again."}
         return {**out, "handledBy": "rji", "kind": "account", "account": account(u, db), "say": "Here is your own account, from the records named below."}
     if not human and cfg["playbooks"].get(cat):
         return {**out, "handledBy": "rji", "kind": "playbook", "say": cfg["playbooks"][cat], "source": "Saved reply from the LoopVib team"}
@@ -104,7 +104,7 @@ def agent_voice(b: VoiceIn, req: Request, u: M.User = Depends(write_limit("rji_v
     from .rji_voice import config as vcfg, speech_for
     from .speech import clip_to_text
     s = settings_of(db, u)
-    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RJI AI settings")
+    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
     text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
     if not text: return {"heard": "", "handledBy": "rji", "kind": "answer", "say": "I did not catch that. Please try again or type."}
     out = _route(db, req, u, text[:500], None, b.module, heard)
@@ -119,7 +119,7 @@ class CfgIn(BaseModel):
 @router.get("/admin/rji/agent")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     return {**config(db), "categories": CATS, "tones": TONES, "languages": sorted(LANGS),
-            "note": "Agent hours are your Support hours (Help Centre). humanOnly topics always go to a person. A playbook is sent word for word. Payments and deletions are never done by RJI."}
+            "note": "Agent hours are your Support hours (Help Centre). humanOnly topics always go to a person. A playbook is sent word for word. Payments and deletions are never done by RAJI."}
 
 @router.put("/admin/rji/agent")
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
@@ -138,9 +138,9 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
     kv_put(db, NS, "agent", v); audit(db, staff.handle, "rji.agent.config", ",".join(sorted(v["humanOnly"]))); db.commit(); return v
 
 
-# ---------------- RJI everywhere, part 1 and 2 (owner 13 Dec, .coord/RJI_EVERYWHERE_13DEC.md; features.rjiEverywhere, OFF) ----------------
+# ---------------- RAJI everywhere, part 1 and 2 (owner 13 Dec, .coord/RJI_EVERYWHERE_13DEC.md; features.rjiEverywhere, OFF) ----------------
 # ONE door: POST /rji/ask. It is the desk above with two things added: the NAME of the screen the person is on (never what the screen shows), used
-# only to finish a short question such as "how does this work"; and, for a member of a company whose panel has RJI, company figures go to /ent/rji.
+# only to finish a short question such as "how does this work"; and, for a member of a company whose panel has RAJI, company figures go to /ent/rji.
 # "What's new": at most one tip a day, written by staff, shown once; a person can switch tips off. Nothing here does anything for the person:
 # doing things (with confirm and Undo) is part 3.
 import re as _re
@@ -165,7 +165,7 @@ def with_screen(q: str, screen: str | None) -> str:
 def _door(db: Session, u: M.User, screen: str | None = None) -> dict:
     if feature(db, u, "rjiEverywhere") is not True: raise HTTPException(404, "Not available")
     cfg = everywhere(db)
-    if screen and cfg["places"].get(screen) is False: raise HTTPException(403, "RJI help is switched off on this page")
+    if screen and cfg["places"].get(screen) is False: raise HTTPException(403, "RAJI help is switched off on this page")
     return cfg
 
 class AskIn(BaseModel):
@@ -190,7 +190,7 @@ def ask_status(screen: str | None = None, u: M.User = Depends(write_limit("assis
 
 def _mine(db: Session, u: M.User):
     from .kvutil import kv_lock
-    return kv_lock(db, NS, f"settings:{u.id}", {})      # the person's own RJI row: exported and erased with their RJI settings
+    return kv_lock(db, NS, f"settings:{u.id}", {})      # the person's own RAJI row: exported and erased with their RAJI settings
 
 @router.get("/rji/tips/next")
 def tip_next(u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
@@ -231,16 +231,16 @@ def ev_put(b: EvIn, db: Session = Depends(get_db), staff=Depends(perm("config"))
     kv_put(db, NS, "everywhere", cur); audit(db, staff.handle, "rji.everywhere", f"places off {len(cur['places'])}, tips {len(cur['tips'])}"); db.commit(); return cur
 
 
-# ---------- RJI everywhere, part 3 (first slice): "do it for me" for the person's own settings ----------
-# RJI only PLANS. It names the one setting from the settings list (settings_registry), says what it is now and what it would become, and hands the app
-# the owning route to call after the person confirms, plus the body that undoes it. RJI never writes a setting itself, so every existing check stays.
+# ---------- RAJI everywhere, part 3 (first slice): "do it for me" for the person's own settings ----------
+# RAJI only PLANS. It names the one setting from the settings list (settings_registry), says what it is now and what it would become, and hands the app
+# the owning route to call after the person confirms, plus the body that undoes it. RAJI never writes a setting itself, so every existing check stays.
 # No model: fixed commands. A command must START with an action word, so words inside a pasted message or page cannot start anything.
 import re as _re
 BASE["features"].setdefault("rjiDoIt", False)
 META["rjiDoIt"] = ("rji", "vibeloop10", "high", ["rji", "rjiEverywhere"])
 _START = _re.compile(r"^(please\s+)?(turn|switch|make|set|enable|disable|stop|start|allow|block|show|hide|lock|unlock|pause|resume|silence|use|hold|don'?t|do not)\b", _re.I)
 _OFF = _re.compile(r"\b(turn off|switch off|disable|stop|don'?t|do not|never|no more)\b", _re.I)
-_OPP = {"show": "hide", "hide": "show", "pause": "resume", "lock": "unlock", "allow": "block", "silence": "unsilence", "use": "stop using", "hold": "release"}
+_OPP = {"show": r"hid(e|ing)", "hide": r"show(ing)?", "pause": r"resum(e|ing)", "lock": r"unlock(ing)?", "allow": r"block(ing)?", "silence": r"unsilenc(e|ing)", "hold": r"releas(e|ing)"}      # the word that means the opposite of a setting's own verb
 _SKIP = {"my", "the", "for", "who", "can", "may", "me", "in", "i'm", "im", "when", "with", "a", "an", "to", "of", "on", "off", "is", "sees", "see", "after", "new", "please", "account"}
 _words = lambda s: [w for w in _re.findall(r"[a-z']+", s.lower()) if w not in _SKIP]
 
@@ -275,9 +275,9 @@ def plan_setting(db: Session, u: M.User, text: str) -> dict:
     _, r, lead = best[0]; s = state(db, u, r, rules_of(db), server_version())
     if not s["may"]: return {"kind": "blocked", "id": r["id"], "name": r["name"], "say": f"{r['name']} cannot be changed here: {s['why']}."}
     if r["kind"] == "bool":
-        to = not _OFF.search(low)
-        if lead == "public": to = False
-        elif lead and _re.search(r"\b" + _OPP[lead] + r"\b", low): to = False      # "hide last seen" turns "Show last seen" off
+        to = lead != "public"
+        if lead in _OPP and _re.search(r"\b" + _OPP[lead] + r"\b", low): to = not to      # "hide last seen" turns "Show last seen" off
+        if _OFF.search(low): to = not to      # and a second no turns it back: "don't hide my last seen" is on
     else:
         allowed = [a for a in (s.get("allowed") or []) if isinstance(a, str)]; said = [a for a in allowed if a.lower() in have]
         if len(said) != 1: return {"kind": "value", "id": r["id"], "name": r["name"], "say": f"{r['name']}: which one?", "options": allowed, "open": "VibeControl"}
@@ -286,7 +286,7 @@ def plan_setting(db: Session, u: M.User, text: str) -> dict:
     word = lambda v: "on" if v is True else "off" if v is False else str(v)
     return {"kind": "plan", "id": r["id"], "name": r["name"], "from": s["value"], "to": to, "high": bool(r["high"]),
             "say": f"{r['name']}: {word(s['value'])} → {word(to)}." + (" This is a privacy or safety setting." if r["high"] else "") + " Confirm to change it.",
-            "do": _body(r, to), "undo": _body(r, s["value"]), "open": "VibeControl"}      # do is None: the app opens the page; nothing is changed by RJI itself
+            "do": _body(r, to), "undo": _body(r, s["value"]), "open": "VibeControl"}      # do is None: the app opens the page; nothing is changed by RAJI itself
 
 class DoIn(BaseModel):
     text: str = Field(min_length=3, max_length=200)

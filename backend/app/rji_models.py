@@ -1,4 +1,4 @@
-"""RJI AI models: where an answer comes from, in this order, each step only when it is switched on for the person and reachable:
+"""RAJI models: where an answer comes from, in this order, each step only when it is switched on for the person and reachable:
   1 the person's own API key or LoopVib's external provider (claude_ai; needs rjiExternalModels, the plug, and a tier that has it)
   2 the LoopVib server model: an Ollama server (open models, CPU; OLLAMA_URL, default http://127.0.0.1:11434), with a daily quota per tier
   3 the rule path (rji_chat answers from help articles and the person's own data; never invents).
@@ -37,7 +37,7 @@ MODELS = {
     "gemma2:2b":             {"size": "1.6 GB", "ram": "~3 GB",   "offline": True, "note": "Strong small model."},
 }
 DEVICES = ("cpu", "gpu", "phone")
-SYSTEM = ("You are RJI AI, the assistant inside LoopVib, an Indian social and business app. Use 1-4 short sentences. "
+SYSTEM = ("You are RAJI, the assistant inside LoopVib, an Indian social and business app. Use 1-4 short sentences. "
           "You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. "
           "You never send, publish, pay or change anything yourself: when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
 
@@ -45,14 +45,15 @@ SYSTEM = ("You are RJI AI, the assistant inside LoopVib, an Indian social and bu
 
 def config(db: Session) -> dict:
     r = db.get(M.KV, (NS, "models")); v = (r.value if r else None) or {}
-    out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS}}; out["serverPerDay"] = {**DEFAULTS["serverPerDay"], **(v.get("serverPerDay") or {})}; return out
+    out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS}}; out["serverPerDay"] = {**DEFAULTS["serverPerDay"], **(v.get("serverPerDay") or {})}
+    from .paid_ai import on as paid_on; out["paidOpen"] = paid_on(db); return out      # the owner's lock: a public model address is called only while it is open
 
 def _scrub(text: str) -> str:
     from .claude_ai import scrub
     return scrub(text)
 
 TANGLISH = {"naalaikku", "nalaikku", "inniku", "innaiku", "enna", "eppadi", "epdi", "irukku", "iruku", "illa", "illai", "sollu", "sollunga", "venum", "vendum", "theriyuma", "kadai", "romba", "panna", "pannu", "pannunga", "evlo", "evvalavu", "enga", "inga", "anga", "seri", "aama", "thirakkuma", "varuma", "vaanga", "ponga"}
-EXTRA_PLACES = ("RJI AI", "Settings", "Help", "Me", "Search", "Notifications", "Ads Manager")
+EXTRA_PLACES = ("RAJI", "Settings", "Help", "Me", "Search", "Notifications", "Ads Manager")
 
 def places() -> list[str]:
     """The names of app sections a reply may use: the single plain-names list (owner 13 Dec) plus a few fixed ones."""
@@ -107,13 +108,15 @@ def _ask(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None
     import httpx
     body = {"model": model, "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
             "messages": [{"role": "system", "content": system}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:] if m["from"] != "system"]]}
-    r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))
+    from .paid_ai import url_allowed
+    if not url_allowed(cfg.get("paidOpen") is True, cfg["serverUrl"]): log.info("server model not used: public address while paid AI is locked"); return None
+    r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))      # httpx follows no redirect unless asked: a 30x is no answer (test_paid_ai)
     if r.status_code != 200: log.info("server model answered %s", r.status_code); return None
     return (((r.json().get("message") or {}).get("content") or "").strip())[:2000] or None
 
 def server_reply(cfg: dict, messages: list[dict]) -> str | None:
     """A reply from the Ollama chat API, checked in code. None when it is off, unreachable, has no such model, times out, or fails the checks twice.
-    A caller that sends its own system message (assist, translate, tools) gets one plain call with that message added; RJI chat gets the language plan,
+    A caller that sends its own system message (assist, translate, tools) gets one plain call with that message added; RAJI chat gets the language plan,
     the real list of app sections, the checks, one retry, then None (the caller's rules answer instead of a wrong reply)."""
     off = cfg.get("disabledModels") or []
     if not cfg["serverOn"] or not cfg["serverModel"] or cfg["serverModel"] in off: return None      # a model the admin disabled never answers
@@ -194,6 +197,8 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     from .rji_plans import TIERS
     if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
     if b.serverUrl and _cloud_internal(b.serverUrl): raise HTTPException(422, "That address is a hosting provider's internal service, not a model server")
+    from . import paid_ai
+    if b.serverUrl and not paid_ai.url_allowed(paid_ai.on(db), b.serverUrl): raise HTTPException(422, "The free model must run on this server or a private address. A public address needs the owner to open the paid-AI lock.")
     row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
     if "modelByLang" in d:
         from .rji_lang import WRITE
@@ -208,13 +213,13 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
 
 @router.get("/rji/model/phone")
 def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """What the app needs to fetch and run the model on the phone itself: one file, its size and checksum, and RJI's rules. 404 while the admin has
+    """What the app needs to fetch and run the model on the phone itself: one file, its size and checksum, and RAJI's rules. 404 while the admin has
     it off. The server sends nothing to the phone by itself: the app downloads only after the person says yes, and they can delete it any time."""
     from .rji_ai import on_for, settings_of
     cfg = config(db)
     if not on_for(db, u) or not cfg["phoneOn"]: raise HTTPException(404, "Not available")
-    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "AI Chat is off in your RJI AI settings")
-    return {"name": cfg["phoneModelName"] or "RJI AI on this phone", "url": cfg["phoneModelUrl"], "sizeMb": cfg["phoneModelMb"], "md5": cfg["phoneModelMd5"],
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "AI Chat is off in your RAJI settings")
+    return {"name": cfg["phoneModelName"] or "RAJI on this phone", "url": cfg["phoneModelUrl"], "sizeMb": cfg["phoneModelMb"], "md5": cfg["phoneModelMd5"],
             "minRamGb": cfg["phoneMinRamGb"], "wifiOnly": cfg["phoneWifiOnly"], "system": SYSTEM, "maxTokens": min(int(cfg["maxTokens"]), 400),
             "note": "Free. Runs on this phone, works with no internet, and what you ask it never leaves the phone. It can chat; it cannot send, post or pay."}
 
@@ -224,6 +229,8 @@ def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
                              "disabledModels": cfg["disabledModels"], "currentDisabled": cfg["serverModel"] in cfg["disabledModels"]}
     try:
         import httpx
+        from .paid_ai import url_allowed
+        if not url_allowed(cfg["paidOpen"], cfg["serverUrl"]): raise PermissionError("public address while paid AI is locked")
         r = httpx.get(cfg["serverUrl"].rstrip("/") + "/api/tags", timeout=3.0)
         if r.status_code == 200:
             out["reachable"] = True; out["models"] = [m.get("name") for m in r.json().get("models") or []]
