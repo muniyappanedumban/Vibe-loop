@@ -15,3 +15,11 @@ export function diff(a: unknown, b: unknown): Change[] {
   const x = new Map<string, unknown>(), y = new Map<string, unknown>(); flat(a, '', x); flat(b, '', y);
   return [...new Set([...x.keys(), ...y.keys()])].sort().filter(p => JSON.stringify(x.get(p)) !== JSON.stringify(y.get(p))).map(p => ({ path: p, a: show(x.get(p)), b: show(y.get(p)) }));
 }
+
+const GROUP: Record<string, string> = { features: 'Switch', limits: 'Limit', defaults: 'Starting value', access: 'Access', auth: 'Sign-in', security: 'Security', safety: 'Safety', privacy: 'Privacy', fees: 'Fee', theme: 'Look', nav: 'Navigation', languages: 'Language', moduleNames: 'Module name', motion: 'Motion', screens: 'Screen', sections: 'Section' };
+const words = (k: string) => { const w = k.replace(/[_-]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim().toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); };
+/** A setting's path in plain words for the review list: "features.mapZones" reads "Switch: Map zones". The exact path stays as the row's tooltip. */
+export function plainPath(path: string): string {
+  const [head, ...rest] = path.split(/\s*›\s*|\./); const g = GROUP[head] ?? GROUP[head.charAt(0).toLowerCase() + head.slice(1)];
+  return g && rest.length ? `${g}: ${rest.map(words).join(', ')}` : [head, ...rest].map(words).join(', ');
+}
