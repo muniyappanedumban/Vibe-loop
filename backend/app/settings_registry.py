@@ -70,7 +70,7 @@ ROWS = [
     row("taste.safeSearch", "taste", "settings.safeSearch", "bool", False, "/me/safe-search", name="Safe search"),
     row("taste.adsPersonalized", "reach", "social.adPrefs.personalized", "bool", True, "/me/ad-preferences", name="Personalised ads", high=True),
     row("sound.autoplay", "sound", "settings.mediaPrefs.autoplay", "enum", "always", "/me/media-prefs", allowed=["always", "wifi", "never"], name="Autoplay"),
-    row("control.lowBattery", "control", "settings.lowBattery", "enum", "off", "/settings", gate="lowBatteryMode", allowed=["off", "on", "auto"], name="Low-battery mode"),
+    row("control.lowBattery", "control", "settings.lowBattery", "enum", "auto", "/settings", gate="lowBatteryMode", allowed=["off", "on", "auto"], name="Low-battery mode"),
     row("lingo.language", "lingo", "settings.lang", "text", "en", "/settings", name="App language"),
     row("lingo.talkMode", "lingo", "settings.talkMode", "enum", "auto", "/settings", gate="regionalTalkModes", allowed=["auto", "english", "hinglish", "tanglish", "script"], name="Conversation style"),
     row("lingo.region", "lingo", "route:/me/region", "route", None, "/me/region", gate="homeDistrict", name="Home state and district"),
