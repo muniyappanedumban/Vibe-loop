@@ -30,3 +30,12 @@ test('it starts only with Skyline, after the files are loaded', () => {
   const s = readFileSync(new URL('../index.ts', import.meta.url), 'utf8');
   assert.match(s, /if \(on\) \{ await loadSkyFonts\(\); skyFontEverywhere\(\); \}/);
 });
+test('a text inside a text keeps its parent face unless it sets its own weight', () => {
+  const w = wrapped('ios'); const plain = { style: { color: 'red' }, children: 'Riya' }, strong = { style: { fontWeight: '800' }, children: '!' };
+  const a = w(Text, plain), b = w(Text, strong);
+  const outer = w(Text, { style: { fontWeight: '700' }, children: ['Hi ', a, b] });
+  assert.equal(outer.props.children[1].props, plain);                                       // as written: inherits the bold face
+  assert.equal(flat(outer.props.children[2].props.style).fontFamily, 'Manrope');            // its own weight, its own face
+  assert.equal(flat(outer.props.style).fontFamily, 'PlusJakartaSans-Bold');
+  assert.equal(flat(w(Text, plain).props.style).fontFamily, 'PlusJakartaSans');             // the same text on its own still gets the font
+});
