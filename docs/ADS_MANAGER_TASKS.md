@@ -1,7 +1,7 @@
 # Ads Manager app: parity checklist (website page → app screen)
 
 Goal (owner, via vibeloop1): the Ads Manager APP has everything the Ads Manager WEBSITE has, on Android and iOS, built as the
-`APP_VARIANT=ads` variant of `mobile/` (app id `app.vibeloop.ads`, name "VibeLoop Ads"). Ads made in it show to users inside the
+`APP_VARIANT=ads` variant of `mobile/` (app id `app.loopvib.ads`, name "VibeLoop Ads"). Ads made in it show to users inside the
 VibeLoop app as today. Nothing here saves, charges or sends until each screen is built, tested and approved.
 
 Status: `done` = built and unit-tested (read only), `todo` = not built yet. "Read" means view only; "Act" means it changes data.

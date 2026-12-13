@@ -36,7 +36,7 @@ STARTER = ["Schools and Colleges", "Universities", "Coaching Centres", "Training
 HTTPS = re.compile(r"^https://[^\s/$.?#][^\s]{1,1990}$", re.I)
 APP_LINK = re.compile(r"^[a-z][a-z0-9+.-]{1,30}://[^\s]{1,500}$", re.I)
 PIN = re.compile(r"^\d{6}$")
-NO_SCHEMES = {"javascript", "data", "file", "intent", "content", "vbscript", "about", "blob", "vibeloop", "http"}      # app links: an app's own scheme only
+NO_SCHEMES = {"javascript", "data", "file", "intent", "content", "vbscript", "about", "blob", "vibeloop", "loopvib", "http"}      # app links: an app's own scheme only
 
 
 def _tag(uid: str) -> str:

@@ -1,4 +1,4 @@
-package app.vibeloop.mobile
+package app.loopvib.mobile
 
 // 1:1 call background blur (features.callBackground1to1, OFF; owner OK 13 Dec). Registered as "vlBlur" with
 // react-native-webrtc; the app turns it on with track._setVideoEffects(["vlBlur"]). The person is found by Google

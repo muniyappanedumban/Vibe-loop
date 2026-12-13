@@ -7,7 +7,7 @@ Last run: 2026-11-27 by vibeloop2. Screenshots are in `docs/evidence/studio-2026
 
 | Item | Value | Source |
 |---|---|---|
-| App ID (staging) | `app.vibeloop.mobile.staging` (prod: `app.vibeloop.mobile`) | `mobile/app.config.js` |
+| App ID (staging) | `app.loopvib.mobile.staging` (prod: `app.loopvib.mobile`) | `mobile/app.config.js` |
 | Build | develop `84f0eaf`, test-key signed, versionCode 139, versionName 1.0.0 | `dumpsys package` on the emulator |
 | minSdk / targetSdk | **24 (Android 7.0) / 36** | `dumpsys package` (Expo SDK 58 defaults; `expo-build-properties` doesn't override them) |
 | Stack | Expo SDK 58, React Native 0.88.1 | `mobile/package.json` |

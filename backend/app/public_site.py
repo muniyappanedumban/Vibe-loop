@@ -583,7 +583,8 @@ def og():
 def assetlinks():
     """Android App Links: lets https://<site>/@handle and /p/<id> open in the app. Needs the release key fingerprint."""
     fps = [x.strip() for x in os.environ.get("ANDROID_SHA256", "").split(",") if x.strip()]
-    pkgs = ["app.vibeloop.mobile"] + (["app.vibeloop.mobile.staging"] if os.environ.get("ENV", "dev") != "prod" else [])
+    ids = ("app.loopvib.mobile", "app.vibeloop.mobile")   # new app ID first; the old one stays while phones still have that app
+    pkgs = [*ids, *([f"{i}.staging" for i in ids] if os.environ.get("ENV", "dev") != "prod" else [])]
     return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls", *(["delegate_permission/common.get_login_creds"] if os.environ.get("PASSKEY_RP_ID") else [])], "target": {"namespace": "android_app", "package_name": p, "sha256_cert_fingerprints": fps}} for p in pkgs] if fps else [])
 
 

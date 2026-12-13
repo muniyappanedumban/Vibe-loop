@@ -32,6 +32,7 @@ def test_links_resolve_ours_only(client, riya):
     assert client.get("/links/resolve", headers=riya, params={"url": f"vibeloop://p/{pid}"}).json()["route"] == "PostDetail"
     r = client.get("/links/resolve", headers=riya, params={"url": f"vibeloop://@{me['handle'].lstrip('@')}"}).json()
     assert r == {"route": "CreatorProfile", "params": {"id": me["id"]}}
+    assert client.get("/links/resolve", headers=riya, params={"url": f"loopvib://p/{pid}"}).json()["route"] == "PostDetail"
     for bad in ("https://evil.example/p/" + pid, f"{site}/p/{pid}/../../admin", "javascript:alert(1)", f"{site}/settings", "vibeloop://p/nope-not-there"):
         assert client.get("/links/resolve", headers=riya, params={"url": bad}).status_code in (404, 422), bad
 

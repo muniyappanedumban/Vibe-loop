@@ -69,7 +69,7 @@ GOT="$("$KT" -printcert -jarfile "$AAB" 2>/dev/null | fingerprint)"
 
 MANIFEST="$(find android/app/build/intermediates/merged_manifest/release android/app/build/intermediates/merged_manifests/release -name AndroidManifest.xml 2>/dev/null | head -1 || true)"
 [[ -n "$MANIFEST" ]] || { echo "Merged manifest not found: the permissions can't be checked"; exit 1; }
-grep -q 'package="app.vibeloop.mobile"' "$MANIFEST" || { echo "Wrong package name in the bundle"; exit 1; }
+grep -q 'package="app.loopvib.mobile"' "$MANIFEST" || { echo "Wrong package name in the bundle"; exit 1; }
 grep -q "android:versionCode=\"$ANDROID_VERSION_CODE\"" "$MANIFEST" || { echo "Wrong version code in the bundle"; exit 1; }
 if grep -q 'android:debuggable="true"' "$MANIFEST"; then echo "The bundle is debuggable"; exit 1; fi
 if grep -q 'android:usesCleartextTraffic="true"' "$MANIFEST"; then echo "The bundle allows plain HTTP"; exit 1; fi

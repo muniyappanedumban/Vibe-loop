@@ -22,7 +22,7 @@ paths = [
   # Deliberately planted fake secrets ("whsecPLANTo5qq") that the test proves never reach the logs (owner approved 2 Dec 2026).
   '''backend/tests/test_o5_no_secrets_in_logs\.py''',
   # Firebase Android client config: its API key is a public app identifier by design (Google: "not a secret").
-  # It must be restricted to package app.vibeloop.mobile in Google Cloud Console (owner action).
+  # It must be restricted to packages app.loopvib.mobile and app.loopvib.mobile.staging in Google Cloud Console (owner action).
   '''mobile/google-services\.json''',
 ]
 # Animation place names in motionKey="glow.r72_…" props: dotted lowercase names, not secrets (rule-level, owner approved 2 Dec 2026).

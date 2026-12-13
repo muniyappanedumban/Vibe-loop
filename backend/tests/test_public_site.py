@@ -102,5 +102,8 @@ def test_row1797_a_public_video_shows_its_first_frame(client, riya, monkeypatch)
 def test_ios_universal_links_file_is_empty_until_configured(client, monkeypatch):
     monkeypatch.delenv("IOS_APP_IDS", raising=False)
     assert client.get("/_site/.well-known/apple-app-site-association").json() == {"applinks": {"details": []}}
-    monkeypatch.setenv("IOS_APP_IDS", "ABCDE12345.app.vibeloop.mobile")
-    assert client.get("/_site/.well-known/apple-app-site-association").json()["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.app.vibeloop.mobile"]
+    monkeypatch.setenv("ANDROID_SHA256", "AA:BB"); pk = lambda: [x["target"]["package_name"] for x in client.get("/_site/.well-known/assetlinks.json").json()]  # noqa: E731
+    both = ["app.loopvib.mobile", "app.vibeloop.mobile"]; monkeypatch.setenv("ENV", "dev"); assert pk() == both + [f"{p}.staging" for p in both]
+    monkeypatch.setenv("ENV", "prod"); assert pk() == both; monkeypatch.setenv("ENV", "dev")
+    monkeypatch.setenv("IOS_APP_IDS", "ABCDE12345.app.loopvib.mobile")
+    assert client.get("/_site/.well-known/apple-app-site-association").json()["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.app.loopvib.mobile"]
