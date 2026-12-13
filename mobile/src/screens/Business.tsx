@@ -46,6 +46,7 @@ function useLoad<T>(path: string | null, deps: any[] = []) {
 export function Business({ navigation }: any) {
   const st = useStyles(make_st, 'screens.Business.st');
   const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RJI helps inside Ads Manager (OFF by default)
+  const payOpen = useConfig(x => (x.cfg.features as any)?.money === true && (x.cfg.features as any)?.ads === true);      // payments closed: drafts only, and the page says so
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
   const [topup, setTopup] = useState('500'); const [pay, setPay] = useState<PayOrder | null>(null);
@@ -94,11 +95,11 @@ export function Business({ navigation }: any) {
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
         <Card>
           <Text style={T.h3}>{$t("app.screens.Business.add_funds", "Add funds")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
+          {!payOpen ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.payments_closed", "Payments are not open yet. You can prepare campaigns now; they are kept as drafts.")}</Text> : <><View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
             <View style={{ flex: 1 }}><Field label={`Amount (min ${inr(a.policy?.minTopup)})`} value={topup} onChangeText={v => setTopup(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" /></View>
             <Btn small title={busy ? '…' : 'Pay'} icon="cash" disabled={busy || a.status !== 'verified'} onPress={addFunds} style={{ marginBottom: 12 }} />
           </View>
-          {a.status !== 'verified' ? <Text style={T.small}>{$t("app.screens.Business.funds_can_be_added_once_your_business_is", "Funds can be added once your business is verified.")}</Text> : null}
+          {a.status !== 'verified' ? <Text style={T.small}>{$t("app.screens.Business.funds_can_be_added_once_your_business_is", "Funds can be added once your business is verified.")}</Text> : null}</>}
         </Card>
         </CollapsibleSection>
         <CollapsibleSection screen="Business" id="billing" index={2} title={$t("app.screens.Business.billing_leads", "Billing & leads")}>

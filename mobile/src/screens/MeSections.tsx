@@ -25,6 +25,7 @@ export type MeRow = { route: string; label: string; sub?: string; icon?: IconNam
 export type MeSectionDef = { key: string; label: string; icon: IconName; module: 'social' | 'chat'; rows: MeRow[]; enabled?: boolean; order?: number };
 
 export const DEFAULT_SECTIONS: MeSectionDef[] = [
+  { key: 'ads', label: 'Ads Manager', icon: 'chart', module: 'social', rows: [{ route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // its own card, first in Library > Tools (owner: easy to find)
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
     { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
     { route: 'Scheduled', label: 'Scheduled', sub: 'Drops set to go live later', icon: 'clock' },
@@ -41,7 +42,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'CreatorHub', label: 'Creator Studio', sub: 'Looplab, Cutroom, Mindmap & more', icon: 'wand' },
     { route: 'RjiAi', label: 'RJI AI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },   // R192: the hub had no way in (vibeloop9 device check, 13 Dec)
     { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
-  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }, { route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
+  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
   { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your Drops', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
     { route: 'FollowRequests', label: 'Follow Knocks', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },
@@ -67,7 +68,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
     { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' },
-    { route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // shown only while ads and money are on (sectionSwitches: OPT_IN_ROUTES)
+    { route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // shown while adsManagerApp is on, or ads and money are (sectionSwitches: OPT_IN_ROUTES)
 ];
 
 /** Sections for a module: admin config (menus.meSections) or the defaults; rows filtered by screen switches + features. */
