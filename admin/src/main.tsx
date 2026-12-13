@@ -1,3 +1,5 @@
+import { startPlainNames } from './plainNames'
+import { API_URL } from './api'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -16,3 +18,5 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+void startPlainNames(API_URL)
