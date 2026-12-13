@@ -7,7 +7,7 @@ from app import models as M
 
 # An explicit expected count, changed on purpose (and logged in CHANGED_EXPECTATIONS) whenever motion keys are added.
 # The server catalogue and its mirror file must both equal it, so a key added in one place only fails here.
-CATALOGUE_ROWS = 1374
+CATALOGUE_ROWS = 1376
 MIRROR_ROWS = len(json.loads((pathlib.Path(__file__).resolve().parents[1] / "app" / "data" / "motion_catalogue.json").read_text()))
 assert MIRROR_ROWS == CATALOGUE_ROWS, "app/data/motion_catalogue.json and the expected count differ: log the change in CHANGED_EXPECTATIONS"
 
