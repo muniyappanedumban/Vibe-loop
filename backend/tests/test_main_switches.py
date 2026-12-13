@@ -126,8 +126,13 @@ def test_each_side_closes_all_of_itself_and_nothing_of_the_other(client, admin, 
 def test_calls_start_over_the_socket_so_their_switch_goes_off_with_hush(client, admin, riya):
     f = lambda: client.get("/app-config", headers=riya).json()["features"]
     assert f()["calls"] is True
-    put(client, admin, "hush", False); g = f(); assert not any(g.get(k) for k in ("calls", "groupCalls", "towns", "statuses", "snaps")) and g["push"] is True and g["liveCamera"] is True
+    put(client, admin, "hush", False); g = f(); assert not any(g.get(k) for k in ("calls", "groupCalls", "snaps")) and g["push"] is True and g["liveCamera"] is True
     put(client, admin, "hush", True); assert f()["calls"] is True
+
+
+def test_deleting_my_own_story_stays_open_with_hush_off(client, admin, riya):
+    put(client, admin, "hush", False)
+    assert client.get("/status/public").status_code == 200 and client.delete("/status/none", headers=riya).status_code in (204, 404)
 
 
 def test_a_module_with_both_sides_keeps_the_side_that_is_on():
