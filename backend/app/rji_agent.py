@@ -136,3 +136,96 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
         v["langs"] = sorted(set(b.langs))
     if b.autoQueue is not None: v["autoQueue"] = b.autoQueue
     kv_put(db, NS, "agent", v); audit(db, staff.handle, "rji.agent.config", ",".join(sorted(v["humanOnly"]))); db.commit(); return v
+
+
+# ---------------- RJI everywhere, part 1 and 2 (owner 13 Dec, .coord/RJI_EVERYWHERE_13DEC.md; features.rjiEverywhere, OFF) ----------------
+# ONE door: POST /rji/ask. It is the desk above with two things added: the NAME of the screen the person is on (never what the screen shows), used
+# only to finish a short question such as "how does this work"; and, for a member of a company whose panel has RJI, company figures go to /ent/rji.
+# "What's new": at most one tip a day, written by staff, shown once; a person can switch tips off. Nothing here does anything for the person:
+# doing things (with confirm and Undo) is part 3.
+import re as _re
+BASE["features"].setdefault("rjiEverywhere", False); META["rjiEverywhere"] = ("core", "vibeloop10", "low", ["rji", "rjiSuperAgent"])
+SCREEN = _re.compile(r"^[A-Za-z][A-Za-z0-9]{1,39}$"); TIP_ID = _re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
+POINTING = ("this", "here", "it", "yeh", "ye", "isme", "yahan", "idhu", "inga", "यह", "यहाँ", "इसमें", "இது", "இங்கே")
+EV_DEFAULTS = {"places": {}, "tips": []}
+
+def everywhere(db: Session) -> dict:
+    r = db.get(M.KV, (NS, "everywhere")); return {**EV_DEFAULTS, **((r.value if r else None) or {})}
+
+def screen_words(name: str) -> str:
+    """'CallLinks' -> 'call links': the screen's own name as words, nothing else about it."""
+    return _re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name).lower()
+
+def with_screen(q: str, screen: str | None) -> str:
+    """A short question that points ("how does this work", "help") is finished with the screen's name; a full question is left as asked."""
+    if not screen: return q
+    words = _re.findall(r"\w+", q.lower())
+    return f"{q} {screen_words(screen)}" if len(words) <= 7 and (any(w in POINTING for w in words) or len(words) <= 2) else q
+
+def _door(db: Session, u: M.User, screen: str | None = None) -> dict:
+    if feature(db, u, "rjiEverywhere") is not True: raise HTTPException(404, "Not available")
+    cfg = everywhere(db)
+    if screen and cfg["places"].get(screen) is False: raise HTTPException(403, "RJI help is switched off on this page")
+    return cfg
+
+class AskIn(BaseModel):
+    text: str = Field(min_length=2, max_length=500); screen: str | None = Field(default=None, max_length=40); lang: str | None = Field(default=None, max_length=10); module: Literal["glow", "hush"] | None = None
+
+@router.post("/rji/ask")
+def ask_door(b: AskIn, req: Request, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    screen = b.screen if b.screen and SCREEN.match(b.screen) else None      # a name that isn't one is dropped, not passed on
+    _door(db, u, screen); q = b.text.strip()
+    from . import rji_support as S
+    try: S._ent(u, db); company = True
+    except HTTPException: company = False
+    if company and S._ent_topic(q): return {"door": "company", "screen": screen, **S.ent_rji_ask(S.EntAskIn(question=q), u, db)}
+    asked = with_screen(q, screen)
+    return {"door": "help", "screen": screen, "screenUsed": asked != q, **_route(db, req, u, asked, b.lang, b.module)}
+
+@router.get("/rji/ask/status")
+def ask_status(screen: str | None = None, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    if feature(db, u, "rjiEverywhere") is not True: return {"on": False}
+    r = db.get(M.KV, (NS, f"settings:{u.id}"))
+    return {"on": everywhere(db)["places"].get(screen or "") is not False, "tips": ((r.value if r else None) or {}).get("tips") is not False}
+
+def _mine(db: Session, u: M.User):
+    from .kvutil import kv_lock
+    return kv_lock(db, NS, f"settings:{u.id}", {})      # the person's own RJI row: exported and erased with their RJI settings
+
+@router.get("/rji/tips/next")
+def tip_next(u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    """The one tip for today, or none: tips off, one already shown today, or nothing new. Showing it counts as today's tip."""
+    from .rji_ai import _day
+    cfg = _door(db, u); row = _mine(db, u); v = dict(row.value or {}); now = M.now_ms()
+    if v.get("tips") is False or v.get("tipDay") == _day(): return {"tip": None}
+    seen = set(v.get("tipsSeen") or [])
+    t = next((t for t in cfg["tips"] if t.get("on") is not False and t["id"] not in seen and (t.get("from") or 0) <= now), None)
+    if not t: return {"tip": None}
+    row.value = {**v, "tipDay": _day(), "tipsSeen": [*list(seen)[-199:], t["id"]]}; db.commit()
+    return {"tip": {"id": t["id"], "title": t["title"], "text": t["text"], "route": t.get("route")}}
+
+class TipsOn(BaseModel): on: bool
+
+@router.put("/rji/tips")
+def tips_mine(b: TipsOn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    _door(db, u); row = _mine(db, u); row.value = {**dict(row.value or {}), "tips": b.on}; db.commit(); return {"on": b.on}
+
+class Tip(BaseModel):
+    id: str = Field(max_length=40); title: str = Field(min_length=2, max_length=60); text: str = Field(min_length=2, max_length=200); route: str | None = Field(default=None, max_length=40); on: bool = True; from_: int | None = Field(default=None, alias="from", ge=0)
+class EvIn(BaseModel): places: dict[str, bool] | None = None; tips: list[Tip] | None = Field(default=None, max_length=50)
+
+@router.get("/admin/rji/everywhere")
+def ev_get(db: Session = Depends(get_db), _=Depends(perm("config"))): return everywhere(db)
+
+@router.put("/admin/rji/everywhere")
+def ev_put(b: EvIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
+    cur = everywhere(db)
+    if b.places is not None:
+        if len(b.places) > 400 or any(not SCREEN.match(k) for k in b.places): raise HTTPException(422, "A place is a screen's name: letters and digits only")
+        cur["places"] = {k: v for k, v in b.places.items() if v is False}      # only the places switched off are kept
+    if b.tips is not None:
+        ids = [t.id for t in b.tips]
+        if len(set(ids)) != len(ids) or any(not TIP_ID.match(i) for i in ids): raise HTTPException(422, "Each tip needs its own id: small letters, digits and dashes")
+        if any(t.route and not SCREEN.match(t.route) for t in b.tips): raise HTTPException(422, "A tip opens a screen by its name")
+        cur["tips"] = [{"id": t.id, "title": " ".join(t.title.split()), "text": " ".join(t.text.split()), "route": t.route, "on": t.on, "from": t.from_ or 0} for t in b.tips]
+    kv_put(db, NS, "everywhere", cur); audit(db, staff.handle, "rji.everywhere", f"places off {len(cur['places'])}, tips {len(cur['tips'])}"); db.commit(); return cur
