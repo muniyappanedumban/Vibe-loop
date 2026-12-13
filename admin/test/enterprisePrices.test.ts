@@ -29,3 +29,10 @@ test('turning a price off sends everything it has, and its state follows its dat
   assert.equal(state(P, 5), 'on'); assert.equal(state({ ...P, on: false }, 5), 'off'); assert.equal(state({ ...P, startAt: 9 }, 5), 'not started'); assert.equal(state({ ...P, endAt: 5 }, 5), 'ended');
   assert.equal(dayMs('2026-12-14'), Date.UTC(2026, 11, 13, 18, 30)); assert.equal(dayMs('14-12-2026'), null);
 });
+
+test('a price may name only a brand of the chosen company, and says which part it covers', async () => {
+  const { brandsOf, partWords } = await import('../src/enterprisePrices.ts');
+  const all = [{ id: 'b1', advertiserId: 'c1' }, { id: 'b2', advertiserId: 'c2' }, { id: 'b3', advertiserId: null }];
+  assert.deepEqual(brandsOf(all, 'c1').map(b => b.id), ['b1']); assert.deepEqual(brandsOf(all, ''), []); assert.deepEqual(brandsOf(null, 'c1'), []);
+  assert.equal(partWords('', ' ', ''), ''); assert.equal(partWords('Tiffin', ' South ', 'hush'), 'brand Tiffin, zone South, Hush only');
+});

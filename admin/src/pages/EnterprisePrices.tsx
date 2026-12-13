@@ -5,7 +5,7 @@ import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
 import { ask } from '../Ask';
 import { reasonOk, rupees, type EntCompany } from '../enterpriseDesk';
-import { KIND_NAMES, billing, bodyOf, buildModel, chargeName, dayMs, kindsFor, modelWords, state, unitName, type EntPrice, type Kind, type StepRow } from '../enterprisePrices';
+import { KIND_NAMES, brandsOf, partWords, billing, bodyOf, buildModel, chargeName, dayMs, kindsFor, modelWords, state, unitName, type EntPrice, type Kind, type StepRow } from '../enterprisePrices';
 
 type Say = (m: string | null) => void;
 type Sent = { approvalRequired?: boolean } | null;
@@ -15,6 +15,9 @@ function AddPrice({ companies, charges, say, done }: { companies: EntCompany[]; 
   const [company, setCompany] = useState(''); const [charge, setCharge] = useState('view'); const [kind, setKind] = useState<Kind>('rate'); const [amount, setAmount] = useState('');
   const [steps, setSteps] = useState<StepRow[]>([{ upTo: '', rupees: '' }]); const [on, setOn] = useState(true); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [brand, setBrand] = useState(''); const [module, setModule] = useState(''); const [zone, setZone] = useState('');
+  const all = useApi<{ id: string; name: string; advertiserId: string | null }[]>(company ? '/admin/brands' : null);        // marketing staff only; without it the price is for the whole company
+  const brands = brandsOf(all.data, company); const brandId = brands.some(b => b.id === brand) ? brand : '';
   const kinds = kindsFor(charge); const k = kinds.includes(kind) ? kind : 'rate';
   const step = (i: number, p: Partial<StepRow>) => setSteps(steps.map((s, j) => j === i ? { ...s, ...p } : s));
   const send = async () => {
@@ -23,16 +26,23 @@ function AddPrice({ companies, charges, say, done }: { companies: EntCompany[]; 
     if (startAt && endAt && endAt <= startAt) { setErr('The end must be after the start.'); return; }
     setErr(null);
     const who = company ? companies.find(c => c.id === company)?.name ?? company : 'every company';
-    const reason = await ask(`New price for ${who}: ${chargeName(charge)}, ${modelWords(m.model!, charge)}. ${charge === 'view' ? 'It changes the bill of campaigns approved after it is on.' : 'Quote only: it charges nothing by itself.'}\nWhy? (kept in the activity record)`);
+    const part = partWords(brands.find(b => b.id === brandId)?.name ?? '', zone, module);
+    const reason = await ask(`New price for ${who}${part ? ` (${part})` : ''}: ${chargeName(charge)}, ${modelWords(m.model!, charge)}. ${charge === 'view' ? 'It changes the bill of campaigns approved after it is on.' : 'Quote only: it charges nothing by itself.'}\nWhy? (kept in the activity record)`);
     if (reason === null) { say('Cancelled: nothing was sent.'); return; }
     if (!reasonOk(reason)) { say('Not sent: write a reason of 3 characters or more.'); return; }
     setBusy(true);
-    try { const r = await api<Sent>('/admin/ent/prices', { method: 'POST', body: { companyId: company || null, charge, model: m.model, on, startAt, endAt, reason: reason.trim() } }); say(r?.approvalRequired ? WAITS : 'Saved.'); done(); }
+    try { const r = await api<Sent>('/admin/ent/prices', { method: 'POST', body: { companyId: company || null, brandId, module, zone: zone.trim(), charge, model: m.model, on, startAt, endAt, reason: reason.trim() } }); say(r?.approvalRequired ? WAITS : 'Saved.'); done(); }
     catch (e) { if (e instanceof ApprovalPending) { say(WAITS); done(); } else say(`Not sent: ${(e as Error).message}`); }
     finally { setBusy(false); }
   };
   return <form className="grid" style={{ gap: 10, maxWidth: 640 }} onSubmit={e => { e.preventDefault(); void send(); }}>
     <label>Company<select value={company} onChange={e => setCompany(e.target.value)}><option value="">Every company</option>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    {company ? <label>Brand<select value={brandId} onChange={e => setBrand(e.target.value)}><option value="">Every brand of the company</option>{brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+      {all.error ? <small className="muted">The brand list needs the marketing permission. This price will cover every brand.</small> : null}</label> : null}
+    <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+      <label>Side<select value={module} onChange={e => setModule(e.target.value)}><option value="">Glow and Hush</option><option value="glow">Glow only</option><option value="hush">Hush only</option></select></label>
+      <label>Zone (optional)<input value={zone} maxLength={60} onChange={e => setZone(e.target.value)} placeholder="Every zone" /></label></div>
+    <p className="muted" style={{ margin: 0 }}>The closest price wins: a brand's price before the company's, then zone, then side.</p>
     <label>Charge<select value={charge} onChange={e => setCharge(e.target.value)}>{charges.map(c => <option key={c} value={c}>{chargeName(c)}{c === 'view' ? '' : ' (quote only)'}</option>)}</select></label>
     <label>Kind of price<select value={k} onChange={e => setKind(e.target.value as Kind)}>{kinds.map(x => <option key={x} value={x}>{KIND_NAMES[x]}</option>)}</select></label>
     {k !== 'steps' ? <label>{k === 'rate' ? `Rupees per ${unitName(charge)}` : 'Rupees'}<input inputMode="decimal" value={amount} maxLength={14} onChange={e => setAmount(e.target.value)} placeholder="120" /></label> : <div>
