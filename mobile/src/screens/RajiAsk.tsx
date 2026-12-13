@@ -7,7 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
-import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks } from '../lib/raji';
+import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText } from '../lib/raji';
 
 const K = 'app.screens.RajiAsk.';
 export function RajiAsk({ navigation, route }: any) {
@@ -15,16 +15,22 @@ export function RajiAsk({ navigation, route }: any) {
   const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(load, []);
-  const send = async (q0?: string) => {
+  const send = async (q0?: string, at?: { lat: number; lng: number }) => {
     const q = (q0 ?? txt).trim(); if (busy || !askable(q)) return;
     setBusy(true); setTxt(''); setTurns(t => [...t, { q }]);
     try {
-      const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q }, 60000);
+      const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q, ...(at ?? {}) }, 60000);
       setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
       if (a.left !== undefined) setSt(s => (s ? { ...s, left: a.left } : s));
     } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? 'That did not work. Try again.' } : x))); }
     finally { setBusy(false); }
   };
+  // "Near me" questions: RAJI asks for the place once; the person taps, the phone's own box asks, and the point goes with that one question only.
+  const withPlace = async (q: string) => {
+    try { const Location = require('expo-location'); const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) { setErr($t(K + 'no_perm', 'Location is off for LoopVib. Name the town in your question instead.')); return; }
+      const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); await send(q, { lat: +c.coords.latitude.toFixed(4), lng: +c.coords.longitude.toFixed(4) });
+    } catch { setErr($t(K + 'no_fix', "Couldn't find your place. Name the town in your question instead.")); } };
   const mine = (on: boolean) => call<{ mine: boolean }>('PUT', '/raji/me', { on }).then(r => setSt(s => (s ? { ...s, mine: r.mine } : s))).catch(() => {});
   if (st && !st.on) return <Screen><Header title="RAJI" /><Text style={T.small}>{$t(K + 'off', "RAJI isn't available right now.")}</Text></Screen>;
   return (
@@ -48,6 +54,12 @@ export function RajiAsk({ navigation, route }: any) {
                   <Text style={T.h3}>{c.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{c.comingSoon ? `${c.line} · ${$t(K + 'soon', 'Not out yet')}` : c.line}</Text>
                   {storeLinks(c).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>{storeLinks(c).map(l => <Btn key={l.label} small kind="ghost" title={l.label} onPress={() => openLinkSafely(l.url)} />)}</View> : null}
                 </View>) : null}
+                {t.a.kind === 'needPoint' ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" disabled={busy} title={$t(K + 'use_place', 'Use my place for this answer')} onPress={() => withPlace(t.q)} /> : null}
+                {t.a.kind === 'places' ? (t.a.places ?? []).map(p => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
+                  <Text style={T.h3}>{p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{[kmText(p.km), p.hours].filter(Boolean).join(' · ')}</Text>
+                  <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p.lat, lng: p.lng })} /></View>) : null}
+                {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${it.budget.toLocaleString('en-IN')}` : ''}</Text>)}
+                  {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
                 {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
                 {t.a.kind === 'unknown' && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'help', 'Open Help')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}
                 <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{noteUnder(t.a)}</Text>

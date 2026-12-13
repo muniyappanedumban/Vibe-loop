@@ -1,8 +1,10 @@
 // RAJI 1.0 (owner approved the preview, 13 Dec 2026): what POST /raji/ask answers and the small rules for showing it.
 // The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
 export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
-export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit'; say: string; why?: string; fact?: string;
+export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip'; say: string; group?: string;
+  places?: RajiPlace[]; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string;
   cards?: RajiCard[]; sources?: { slug: string; title: string }[]; open?: string; left?: number | null };
+export type RajiPlace = { id: string; name: string; kind: string; hours?: string | null; phone?: string | null; lat: number; lng: number; km?: number };
 export type RajiStatus = { on: boolean; label?: string; mine?: boolean; perDay?: number; left?: number | null };
 export type RajiTurn = { q: string; a?: RajiAnswer; err?: string };
 export const RAJI_MAX = 600;
@@ -12,6 +14,8 @@ export const askable = (t: string) => { const n = t.trim().length; return n >= 2
 export function noteUnder(a: RajiAnswer): string {
   if (a.kind === 'answer') return `${a.label} · can be wrong, check important things`;
   if (a.kind === 'app') return `${a.label} · from LoopVib Help`;
+  if (a.kind === 'places') return `${a.label} · ${a.source ?? 'LoopVib map data'}`;
+  if (a.kind === 'trip') return `${a.label} · your own amounts, not prices`;
   return a.label;
 }
 /** Questions left today, or nothing to say (staff have no limit; fixed answers and refusals do not use it). */
@@ -23,3 +27,5 @@ export function leftToday(left: number | null | undefined): string {
 export const storeLinks = (c: RajiCard): { label: string; url: string }[] => c.comingSoon ? [] :
   [c.googlePlay ? { label: 'Google Play', url: c.googlePlay } : null, c.appStore ? { label: 'App Store', url: c.appStore } : null].filter(Boolean) as { label: string; url: string }[];
 export const STARTERS = ['What is 18% GST on ₹500?', 'How does my post reach more people?', 'How do I run an ad for my shop?', 'Who made LoopVib?'];
+/** "1.2 km" / "300 m" for a place card. */
+export const kmText = (km?: number) => km == null ? '' : km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1)} km`;
