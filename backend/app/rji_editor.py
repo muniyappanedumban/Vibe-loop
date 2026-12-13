@@ -23,7 +23,7 @@ from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
 from .ratelimit import write_limit
-from .rji_lang import LANGS, WRITE, base, detect, wbase
+from .rji_lang import WRITE, detect, wbase
 from .security import audit, current_user
 
 BASE["features"].setdefault("rjiEditor", False); META["rjiEditor"] = ("core", "vibeloop-rji", "normal", ["rji"])

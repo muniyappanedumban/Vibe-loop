@@ -70,7 +70,7 @@ def viewable_posts(db: Session, ids, me: M.User) -> set[str]:
 def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests", "topics"] = "foryou", cursor: str = Query("0", max_length=400),
          tag: str | None = Query(None, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """cursor: the nextCursor of the page before (a number; with features.feedPrecompute For You pages by a keyset string instead)."""
-    from . import feed_scale as FS
+    from . import feed_scale as FS; cursor = str(cursor)      # direct callers (tests, bootstrap) may still pass the old int
     keyset = mode == "foryou" and not cursor.isdigit()
     if not cursor.isdigit() and not (keyset and FS.on(db, u)): raise HTTPException(422, "cursor must be a whole number ≥ 0")
     from .user_app import setting, LEGACY_TABS

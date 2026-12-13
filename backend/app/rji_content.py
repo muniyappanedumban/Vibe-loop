@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .ratelimit import write_limit
-from .rji_lang import LANGS, WRITE, base, detect, inr, wbase
+from .rji_lang import WRITE, base, detect, inr, wbase
 from .security import audit, current_user
 
 log = logging.getLogger("vibeloop.rji")

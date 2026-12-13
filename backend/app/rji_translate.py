@@ -9,7 +9,7 @@ from . import models as M
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
-from .rji_lang import LANGS, WRITE, base, label, wbase
+from .rji_lang import WRITE, label, wbase
 from .security import current_user
 
 BASE["features"].setdefault("rjiTranslate", False); META["rjiTranslate"] = ("core", "vibeloop-rji", "low", ["rji"])

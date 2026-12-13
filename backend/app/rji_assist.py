@@ -15,7 +15,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .ratelimit import write_limit
-from .rji_lang import LANGS, WRITE, base, wbase
+from .rji_lang import WRITE, wbase
 from .security import current_user
 
 BASE["features"].setdefault("rjiAssist", False); META["rjiAssist"] = ("core", "vibeloop-rji", "low", ["rji"])
