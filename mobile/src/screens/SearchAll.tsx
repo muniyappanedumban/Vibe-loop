@@ -96,6 +96,7 @@ export function SearchAll({ navigation, route }: any) {
         accessibilityLabel={$t(K + 'title', 'Search')} style={sk ? sk.input : { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} /></View>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
+        {feats.rji === true && feats.rjiEverywhere === true ? <Chip label={$t(K + 'ask_rji', 'Ask RJI')} onPress={() => navigation.navigate('RjiSupport', { screen: 'Search', q: q.trim() || undefined })} /> : null}
       </View>
       {author ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Chip active label={`${$t(K + 'only', 'Only')} ${authorName ?? $t(K + 'this_profile', 'this profile')} ✕`} onPress={() => setAuthor('')} /></View> : null}
       {tabs.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
