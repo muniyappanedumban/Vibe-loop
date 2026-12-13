@@ -21,3 +21,9 @@ test('glass mode: Screen paints the glowing ground and Card is frosted, from the
   assert.match(u, /const frost = sky\?\.glass \? \{ backgroundColor: sky\.glass\.fill, borderColor: sky\.glass\.line, borderWidth: 1 \} : null;/);
   assert.doesNotMatch(g, /#[0-9A-Fa-f]{6}/);
 });
+test('glass on phones: the tab bar veils and blurs what scrolls under it, and the ground glows fade at the rim', () => {
+  const b = readFileSync(new URL('../src/navigation/SkylineTabBar.tsx', import.meta.url), 'utf8'), g = readFileSync(new URL('../src/components/SkyGlassGround.tsx', import.meta.url), 'utf8');
+  assert.match(b, /glass && Platform\.OS !== 'web' \? <View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, \{ borderRadius: radius\.hero, overflow: 'hidden' \}\]\}>/);
+  assert.match(b, /backgroundColor: c\.bg, opacity: 0\.78/); assert.match(b, /<GlassBlur blur=\{glass\.blur\} \/>/);
+  assert.match(g, /<Stop offset="0" stopColor=\{c\} stopOpacity=\{glass\.alpha\} \/><Stop offset="1" stopColor=\{c\} stopOpacity=\{0\} \/>/);
+});
