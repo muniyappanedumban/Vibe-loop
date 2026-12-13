@@ -82,16 +82,17 @@ def test_reply_language_is_decided_in_code_and_sent_to_the_model(monkeypatch):
 
 
 def test_replies_are_checked_in_code_retried_once_then_dropped(monkeypatch):
-    """13 Dec Gemma test: invented app sections, another script's letters in Kannada/Malayalam, Hinglish answered in English."""
+    """13 Dec Gemma tests: invented or wrong app sections, another script's letters, Hinglish answered in English, Tanglish misread."""
     import httpx
     from app import rji_models as R
-    te = R.reply_plan("నా ఆర్డర్ ఎక్కడ ఉంది?"); kn = R.reply_plan("ನನ್ನ ಆರ್ಡರ್ ಎಲ್ಲಿದೆ?")
-    assert R.reply_faults("క్షమించండి, యాప్‌లో చూడండి. VibeLoop", te) == []                      # own script + Latin brand name is fine
+    te = R.reply_plan("నా ఆర్డర్ ఎక్కడ ఉంది?"); kn = R.reply_plan("ನನ್ನ ಆರ್ಡರ್ ಎಲ್ಲಿದೆ?"); en = R.reply_plan("where is my money"); hl = R.reply_plan("Kal payment aayega kya? Mera payout pending hai")
+    assert R.reply_faults("క్షమించండి, VibeLoop యాప్‌లో చూడండి. 2 నిమిషాలు.", te) == []            # own script, the brand name, digits and joiners are fine
     assert R.reply_faults("ನಿಮ್ಮ ಆર્ડರ್ ನೋಡಿ", kn) == ["script"]                                   # Gujarati letters inside Kannada
-    assert R.reply_faults("Check the 'Payments' section", R.reply_plan("where is my money")) == ["place"]
-    assert "Home" in R.places() and R.reply_faults("Open 'Home' to see it", R.reply_plan("where is it")) == []
-    tg = R.reply_plan("naalaikku kadai thirakkuma? oru vari la sollu"); assert tg["lang"] == "ta-Latn" and tg["note"] and tg["rule"].startswith("Reply in simple English")
-    assert R.reply_plan("Kal payment aayega kya? Mera payout pending hai")["lang"] == "hi-Latn"
+    assert R.reply_faults("ನಿಮ್ಮ разрешение ನೋಡಿ", kn) == ["script"]                              # any other writing system
+    assert R.reply_faults("ನೀವು Account Activity ವಿಭಾಗದಲ್ಲಿ ನೋಡಬಹುದು", kn) == ["place"]            # an English name inside an Indian-language reply
+    assert R.reply_faults("Check the 'Payments' part", en) == ["place"] and R.reply_faults("Go to the Payout Details section", en) == ["place"]
+    assert R.reply_faults("I can't see your payments. Please look in the app.", en) == []          # an apostrophe is not a quotation mark
+    assert R.reply_faults("Let's check your payout in the app.", hl) == ["lang"] and R.reply_faults("Main aapka payout nahi dekh sakta, app mein dekhiye.", hl) == []
     calls = []; answers = []
     class Resp:
         status_code = 200
@@ -100,13 +101,12 @@ def test_replies_are_checked_in_code_retried_once_then_dropped(monkeypatch):
     def post(url, json, timeout): calls.append(json); return Resp(answers.pop(0))
     monkeypatch.setattr(httpx, "post", post)
     cfg = {**R.DEFAULTS, "serverOn": True, "serverModel": "big", "modelByLang": {"hi-Latn": "small", "ta": "gone"}, "disabledModels": ["gone"]}
-    answers[:] = ["Look in the 'Orders' section.", "Please look in the app."]
+    answers[:] = ["Look in the Orders section.", "Please look in the app."]
     assert R.server_reply(cfg, [{"from": "user", "text": "Where is my order?"}]) == "Please look in the app."
-    assert len(calls) == 2 and "broke a rule" in calls[1]["messages"][0]["content"] and "The only app sections you may name are:" in calls[0]["messages"][0]["content"]
-    answers[:] = ["See 'Orders'.", "See 'Payments'."]; assert R.server_reply(cfg, [{"from": "user", "text": "Where is my order?"}]) is None       # twice wrong: no reply, never a wrong one
+    assert len(calls) == 2 and "broke a rule" in calls[1]["messages"][0]["content"] and "Never name an app screen" in calls[0]["messages"][0]["content"]
+    answers[:] = ["See the Orders tab.", "See the Payments page."]; assert R.server_reply(cfg, [{"from": "user", "text": "Where is my order?"}]) is None       # twice wrong: no reply, never a wrong one
     answers[:] = ["Kal tak aa jayega, app mein dekh lijiye."]; calls.clear()
     assert R.server_reply(cfg, [{"from": "user", "text": "Kal payment aayega kya? Mera payout pending hai"}]) and calls[0]["model"] == "small"      # per-language model
     answers[:] = ["ஆப்பில் பாருங்கள்."]; calls.clear()
     assert R.server_reply(cfg, [{"from": "user", "text": "என் ஆர்டர் எங்கே இருக்கிறது?"}]) and calls[0]["model"] == "big"                         # a disabled model is never used
-    answers[:] = ["I cannot see shop timings. Please ask the shop in the app."]
-    assert R.server_reply(cfg, [{"from": "user", "text": "naalaikku kadai thirakkuma? oru vari la sollu"}]).endswith("I will reply in Tamil.)")
+    calls.clear(); assert R.server_reply(cfg, [{"from": "user", "text": "naalaikku kadai thirakkuma? oru vari la sollu"}]) == R.CANT_READ and calls == []   # no model call, no guess

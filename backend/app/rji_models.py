@@ -74,15 +74,28 @@ def reply_plan(text: str) -> dict:
 
 def reply_rule(text: str) -> str: return reply_plan(text)["rule"]
 
+OK_LATIN = {"vibeloop", "rji", "ai", "otp", "upi", "pin", "sms", "ok", "app", "glow", "hush"}
+CANT_READ = "I could not understand that well enough to answer. Please write it in Tamil letters or in English."
+
 def reply_faults(answer: str, plan: dict) -> list[str]:
-    """Checks made in code on what the model wrote: letters of another Indian script, and a quoted app section that is not a real one."""
+    """Checks made in code on what the model wrote (second Gemma run, 13 Dec: given the list of sections it picked wrong ones, so a reply may
+    name NO section). script: a letter of another writing system. place: quotation marks, an English name inside an Indian-language reply, or
+    the words section/tab/screen/page/menu. lang: a Hinglish reply with no Hinglish words."""
     import re
+    from .rji_lang import HINGLISH
     from .text_script import SCRIPTS
     out = []; want = plan["script"]
-    if any(a <= ord(ch) <= b and k != want for ch in answer for k, a, b in SCRIPTS): out.append("script")
-    real = {p.lower() for p in places()}
-    for q in re.findall(r"[‘'\"“]([^‘’'\"“”\n]{2,30})[’'\"”]", answer):
-        if q.strip().lower() not in real: out.append("place"); break
+    def foreign(ch):
+        o = ord(ch)
+        if o < 0x0250: return False                                    # ASCII and Latin letters are judged below
+        if 0x2000 <= o <= 0x206F or not ch.isalpha() and not (0x0900 <= o <= 0x0D7F): return False   # punctuation, joiners, digits
+        return not any(k == want and a <= o <= b for k, a, b in SCRIPTS)
+    if any(foreign(ch) for ch in answer): out.append("script")
+    words = re.findall(r"[A-Za-z]{2,}", answer)
+    if re.search(r"[‘’“”\"]|(?<![A-Za-z])'|'(?![A-Za-z])", answer): out.append("place")
+    elif want != "latin" and any(w.lower() not in OK_LATIN for w in words): out.append("place")
+    elif want == "latin" and re.search(r"\b(section|tab|screen|page|menu)s?\b", answer, re.I): out.append("place")
+    if plan["lang"] == "hi-Latn" and sum(w.lower() in HINGLISH for w in words) < 2: out.append("lang")
     return out
 
 def _ask(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
@@ -105,12 +118,13 @@ def server_reply(cfg: dict, messages: list[dict]) -> str | None:
         plan = reply_plan(next((m["text"] for m in reversed(messages) if m["from"] != "rji"), ""))
         by = cfg.get("modelByLang") or {}; model = by.get(plan["lang"]) or cfg["serverModel"]
         if model in off: model = cfg["serverModel"]
-        system = f'{SYSTEM} The only app sections you may name are: {", ".join(places())}. If none fits, say "in the app" and name no section. {plan["rule"]}'
-        for strict in ("", " Your last answer broke a rule. Name no app section at all, use no quotation marks, and use only the letters of the language asked for."):
+        if plan["lang"] == "ta-Latn": return CANT_READ             # 13 Dec: both free models misread Tamil in English letters; an honest line beats a wrong answer
+        system = f'{SYSTEM} Never name an app screen, section, tab or menu: say only that it is in the app. Use no quotation marks. {plan["rule"]}'
+        for strict in ("", " Your last answer broke a rule. Name no app section at all, use no quotation marks and no English words, and use only the letters of the language asked for."):
             t = _ask(cfg, model, system + strict, messages)
             if not t: return None
             faults = reply_faults(t, plan)
-            if not faults: return t + (" " + plan["note"] if plan["note"] else "")
+            if not faults: return t
             log.info("server model reply rejected: %s", ",".join(faults))
         return None
     except Exception as e:
