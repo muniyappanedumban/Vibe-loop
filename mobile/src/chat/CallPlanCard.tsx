@@ -25,7 +25,7 @@ export function CallPlanCard({ msg, me }: { msg: Msg; me: boolean }) {
   const p = msg.ref as unknown as Plan; const navigation = useNavigation<any>(); const on = useOn(); const [now, setNow] = useState(Date.now()); const [busy, setBusy] = useState(false);
   const c = useChat(s => s.convs.find(x => x.id === msg.convId));
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
-  const open = on && joinOpen(p, now) && !!c && !c.request; const over = p.status === 'planned' && now >= p.startsAt + JOIN_FOR; const ink = me ? '#fff' : CC.ink;
+  const open = on && joinOpen(p, now) && !!c && !c.request && !c.self; const over = p.status === 'planned' && now >= p.startsAt + JOIN_FOR; const ink = me ? '#fff' : CC.ink;
   const join = () => c && (c.group ? navigation.navigate('GroupCall', { convId: c.id, media: p.media, title: c.title }) : navigation.navigate('Call', { peer: c.members[0], media: p.media }));
   const cancel = async () => { setBusy(true); try { await call('DELETE', `/call-plans/${msg.id}`); } catch { /* the card stays as it is; the next sync shows the truth */ } setBusy(false); };
   return (

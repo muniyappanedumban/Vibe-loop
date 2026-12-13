@@ -347,8 +347,9 @@ export default function App() {
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
           <Stack.Screen name="AccountRecovery" component={AccountRecovery} />
-          <Stack.Screen name="Main" component={SocialTabs} options={{ animation: 'fade' }} />
-          <Stack.Screen name="ChatMain" component={ChatTabs} options={{ animation: 'fade', contentStyle: { backgroundColor: CC.bg } }} />
+          {/* no fade between Glow and Hush: the old side went half see-through over a dark window, which looked like the app blinking (owner's phone, 14 Dec) */}
+          <Stack.Screen name="Main" component={SocialTabs} options={{ animation: 'none' }} />
+          <Stack.Screen name="ChatMain" component={ChatTabs} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
       </NavigationContainer>

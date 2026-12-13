@@ -74,4 +74,4 @@ def get_card(variant: Variant = "glow", u: M.User = Depends(current_user), db: S
 
 @router.get("/me/profile-card.pdf")
 def get_pdf(variant: Variant = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return Response(pdf(card(db, u, variant)), media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="vibeloop-card.pdf"', "Cache-Control": "private, no-store"})
+    return Response(pdf(card(db, u, variant)), media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="loopvib-card.pdf"', "Cache-Control": "private, no-store"})

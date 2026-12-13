@@ -12,7 +12,7 @@ export const SWITCHES: [string, string, string][] = [
   ['soundWatch', 'Equaliser and volume while watching', 'Videos and stories. Needs the next app version.'],
   ['headsetDetect', 'Find a headset automatically', 'Uses the Headset mode and its lower volume limit. Needs the next app version.'],
   ['strongClean', 'Strongest voice clean-up', 'RNNoise on Android, Voice Isolation on iPhone. Needs the next app version.'],
-  ['rjiSound', 'RJI may offer sound changes', 'RJI asks; the person taps yes or no.']];
+  ['rjiSound', 'RAJI may offer sound changes', 'RAJI asks; the person taps yes or no.']];
 export const FIELDS: [keyof Range, string, number, number, number][] = [
   ['volumeMax', 'Highest volume (%)', 100, 200, 5], ['headphonesMax', 'Highest volume when with a headset or at the ear (%)', 100, 200, 5], ['volumeStep', 'Each tap changes volume by (%)', 5, 25, 5], ['volumeStart', 'Volume at the start (%)', 50, 100, 5],
   ['pictureMax', 'Strongest clear picture (%)', 50, 200, 10], ['pictureStep', 'Picture choices are this far apart (%)', 10, 50, 5]];

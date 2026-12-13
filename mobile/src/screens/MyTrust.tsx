@@ -49,11 +49,12 @@ export function MyTrust({ navigation }: any) {
     </>}{toast}</Screen>;
 }
 
-export function MyTrustDoc({ navigation }: any) {
+export function MyTrustDoc({ navigation, route }: any) {
   const vault = useConfig(on('trustVault')); const account = useSession(s => s.activeId); const { toast, show } = useToast(); const [busy, setBusy] = useState('');
   const empty: Draft = { kind: '', number: '', last4: '', fields: {}, files: [] }; const [d, setD] = useState<Draft>(empty); const [note, setNote] = useState('');
   useEffect(() => { setD(empty); if (vault) call<Catalogue>('GET', '/trust/seals/catalogue').then(c => setNote(c.aadhaarNote ?? '')).catch(() => {}); }, [account, vault]);   // what one account typed or uploaded is never saved by another
   if (!vault) return <Off title="Add a document" />;
+  const only: string[] | undefined = route?.params?.kinds;      // sign-up: only the papers that can open the account
   const k = DOCS[d.kind];
   const add = async (from: 'camera' | 'gallery' | 'pdf') => { if (busy || d.files.length >= 2) return; setBusy('Uploading…'); const who = account;
     try { let f: any; if (from === 'pdf') { const r = await DocumentPicker.getDocumentAsync({ type: TRUST_MIME, copyToCacheDirectory: true }); const a = r.assets?.[0]; f = a && { uri: a.uri, name: a.name, mime: a.mimeType ?? '', size: a.size }; } else f = await pickMedia(from, 'images');
@@ -61,7 +62,7 @@ export function MyTrustDoc({ navigation }: any) {
   const save = async () => { const p = docProblem(d); if (p) return show(p, 'err'); if (busy) return; setBusy('Saving…'); const who = account;
     try { await call('POST', '/me/trust/docs', docBody(d)); if (useSession.getState().activeId !== who) return; setD(empty); navigation.goBack(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
   return <Screen><Ev motionKey="both.r132_screen_doc_upload_enter" kind="rise"><Header title="Add a document" sub="Encrypted. Never shown on your profile." /></Ev>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{Object.entries(DOCS).map(([key, x]) => <Chip key={key} label={x.label} active={d.kind === key} onPress={() => setD({ ...empty, kind: key })} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{Object.entries(DOCS).filter(([key]) => !only?.length || only.includes(key)).map(([key, x]) => <Chip key={key} label={x.label} active={d.kind === key} onPress={() => setD({ ...empty, kind: key })} />)}</View>
     {k ? <Card>
       {d.kind === 'aadhaar' ? <><Text style={T.small}>{note || 'Use only the masked Aadhaar, with just the last 4 digits showing. Never type the full number.'}</Text>
         <Field label="Last 4 digits" value={d.last4} onChangeText={v => setD(x => ({ ...x, last4: v.replace(/\D/g, '').slice(0, 4) }))} keyboardType="number-pad" maxLength={4} /></>
