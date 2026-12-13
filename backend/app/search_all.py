@@ -273,7 +273,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     from .routes_search2 import norm
     qq = norm(q).lstrip("#@")
     if not qq: return {"q": q, "results": {}, "failed": []}
-    short = len(qq) < MIN_LIKE      # one letter: every LIKE '%q%' would read whole tables; the same answer shape, nothing found
+    short = len(qq) < MIN_LIKE      # one letter: only names and tags that start with it (their indexes); LIKE '%q%' would read the other tables whole
     if tab and tab != "all":
         if tab not in TABS or not _on(db, u, TAB_SWITCH[tab]): raise HTTPException(404, "Not available")
         cats = ",".join(TABS[tab])
@@ -287,7 +287,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         enforce_write("search_page", u.id, "", db, u)      # a late page reads up to ten times the rows of the first
     out, failed, F, more = {}, [], finders(), {}
     alts = _indic_alts(db, u, qq)
-    for c in ([] if short else want):
+    for c in ([c for c in want if c in ONE_LETTER] if short else want):
         sp = db.begin_nested()
         try:
             n = limit * (page + 1) + 1 if paging else limit      # OFF: exactly the query as before
@@ -314,7 +314,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
 
 
-MIN_LIKE = 2      # the shortest query the LIKE path runs for
+MIN_LIKE, ONE_LETTER = 2, ("people", "creators", "hashtags")      # the shortest query every category is searched for, and what a shorter one finds
 INDIC_CATS = ("posts", "flicks", "audio", "hashtags")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
 POST_CATS = ("posts", "flicks", "audio")      # R187 §3: what a search inside one person's profile shows
 
