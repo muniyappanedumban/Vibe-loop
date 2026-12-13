@@ -70,7 +70,8 @@ def _senders(db: Session) -> dict:
 
 def hosts() -> list[str]:
     from .config import PUBLIC_API_URL
-    us = [urlsplit(u) for u in (PUBLIC_API_URL, os.environ.get("SITE_URL", ""))]
+    from .host_aliases import pairs
+    us = [urlsplit(u) for u in (PUBLIC_API_URL, os.environ.get("SITE_URL", ""), *(f"https://{new}" for _, new in pairs()))]
     return list(dict.fromkeys(f"{u.hostname}:{u.port or 443}" for u in us if u.scheme == "https" and u.hostname))
 
 

@@ -10,9 +10,10 @@ if (IS_ADS) process.env.EXPO_PUBLIC_APP_VARIANT = 'ads';      // index.ts reads 
 // §18 deep links: the public site host (e.g. the staging site host) comes from the build env, never hard-coded here.
 // Unset = no App Links / universal links (the vibeloop:// scheme still works). The server's /links/resolve decides
 // what a link opens, and assetlinks.json / apple-app-site-association (ANDROID_SHA256 / IOS_APP_IDS) must match the build.
-const SITE_HOST = (process.env.EXPO_PUBLIC_SITE_HOST || '').trim();
-const LINK_FILTERS = SITE_HOST ? [{ action: 'VIEW', autoVerify: true, category: ['BROWSABLE', 'DEFAULT'],
-  data: [{ scheme: 'https', host: SITE_HOST, pathPrefix: '/p/' }, { scheme: 'https', host: SITE_HOST, pathPrefix: '/@' }] }] : [];
+// Two hosts, comma separated, while the site answers on both its old and its new address. One filter per host: Android checks each on its own.
+const SITE_HOSTS = (process.env.EXPO_PUBLIC_SITE_HOST || '').split(',').map(h => h.trim()).filter(Boolean);
+const LINK_FILTERS = SITE_HOSTS.map(host => ({ action: 'VIEW', autoVerify: true, category: ['BROWSABLE', 'DEFAULT'],
+  data: [{ scheme: 'https', host, pathPrefix: '/p/' }, { scheme: 'https', host, pathPrefix: '/@' }] }));
 // iOS push via FCM: GoogleService-Info.plist from Firebase, used only if present (not committed).
 const IOS_GOOGLE = fs.existsSync(`${__dirname}/GoogleService-Info.plist`) ? './GoogleService-Info.plist' : undefined;
 // HTTPS-only builds (staging / production APKs) must not allow cleartext HTTP. Local dev against http://10.0.2.2 keeps it.
@@ -42,7 +43,7 @@ module.exports = ({ config }) => ({
   ios: {
     ...config.ios,
     bundleIdentifier: IS_ADS ? 'app.vibeloop.ads' : config.ios.bundleIdentifier,
-    ...(SITE_HOST ? { associatedDomains: [...(config.ios.associatedDomains || []), `applinks:${SITE_HOST}`] } : {}),
+    ...(SITE_HOSTS.length ? { associatedDomains: [...(config.ios.associatedDomains || []), ...SITE_HOSTS.map(h => `applinks:${h}`)] } : {}),
     infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'VibeLoop β' } : {}) },
     ...(IOS_GOOGLE ? { googleServicesFile: IOS_GOOGLE } : {}),
   },
