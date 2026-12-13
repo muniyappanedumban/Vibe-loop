@@ -41,7 +41,7 @@ def _fold(counts: dict[str, int]) -> list[dict]:
     if rest: out.append({"key": "other", "count": rest})
     return out
 
-def build(db: Session, days: int) -> dict:
+def build(db: Session, days: int, a: M.User) -> dict:
     from .rji_ai import CATALOGUE, entitlements
     from .rji_plans import tier_of
     today = dt.datetime.now(dt.timezone.utc).date(); a0 = today - dt.timedelta(days=days - 1); b0 = a0 - dt.timedelta(days=days)
@@ -76,7 +76,7 @@ def build(db: Session, days: int) -> dict:
     used = {f["feature"] for f in feats if f["uses"]}
     from .realtime import feature
     for fid, (name, sw, _r, _v) in CATALOGUE.items():
-        if fid not in used and feature(db, None, sw) is True and feature(db, None, "rji") is True and len(improve) < 8:
+        if fid not in used and feature(db, a, sw) is True and feature(db, a, "rji") is True and len(improve) < 8:
             improve.append({"rule": "unused", "text": f"{name} is switched on but nobody used it in {days} days. Check that people can find it, or switch it off."})
     if hit >= MIN_GROUP: improve.append({"rule": "limit", "text": f"{hit} people reached the free chat limit of {free_chat} a day. Consider a higher free limit or a clearer Plus offer."})
     top = max(by_lang.items(), key=lambda x: x[1], default=None)
@@ -92,8 +92,8 @@ def build(db: Session, days: int) -> dict:
 @router.get("/admin/rji/insights")
 def insights(days: int = Query(7, ge=1, le=31), write: bool = False, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .realtime import feature
-    if feature(db, None, "rjiInsights") is not True: raise HTTPException(404, "RJI Insights is off")
-    out = build(db, days)
+    if feature(db, a, "rjiInsights") is not True: raise HTTPException(404, "RJI Insights is off")
+    out = build(db, days, a)
     if write:
         from . import rji_models
         facts = "\n".join(f"- {x['text']}" for x in out["improve"])

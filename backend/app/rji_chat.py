@@ -193,6 +193,8 @@ def conversations(u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 @router.get("/rji/conversations/{cid}")
 def conversation(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")      # the main switch (owner 13 Dec); the delete routes stay open so a person can always remove their own rows
     v = _doc(db, f"conv:{cid[:40]}")
     if not v or v.get("user") != u.id: raise HTTPException(404, "Conversation not found")
     return {"id": cid, **v}

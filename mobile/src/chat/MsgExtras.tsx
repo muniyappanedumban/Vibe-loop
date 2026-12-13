@@ -21,7 +21,8 @@ export function VoiceTranscript({ msgId, me, uri }: { msgId: string; me: boolean
   if (!on) return null;
   if (t) return <View style={{ marginTop: 6 }}><Text style={{ color: me ? '#fff' : CC.ink }}>{t.text || '(no speech found)'}</Text>
     <Text style={{ fontSize: 10, color: tone(me) }}>Automatic transcript{t.confidence != null ? ` · ${t.confidence >= 0.8 ? 'clear' : t.confidence >= 0.6 ? 'mostly clear' : 'unclear — listen to be sure'}` : ''}</Text>
-    {!me && t.text ? <RjiReplyIdea heard={t.text} /> : null}</View>;
+    {!me && t.text ? <RjiReplyIdea heard={t.text} /> : null}
+    {t.text ? <VoiceActions text={t.text} me={me} /> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); const viaServer = () => server ? call<any>('POST', `/messages/${msgId}/transcript`) : Promise.reject(new Error('This phone can\'t transcribe this language on its own'));
     const { canOnPhone, transcribeOnPhone } = require('../lib/phoneTranscript');
     const lang = `${shownLang(useConfig.getState().cfg)}-IN`;   // the person's app language, Indian variant (hi-IN, ta-IN, en-IN…)
@@ -41,6 +42,18 @@ function RjiReplyIdea({ heard }: { heard: string }) {
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setNote(null);
     call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? 'RJI AI could not write a reply right now.')).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>
     <Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Thinking…' : 'Ask RJI AI for a reply idea'}</Text>{note ? <Text style={{ fontSize: 10, color: CC.teal }}>{note}</Text> : null}</Pressable>;
+}
+
+/** Curated 084: "Make action list" under a voice note's transcript, by RJI AI (features.rji + rjiAssist + rjiVoiceActions, all OFF by default).
+ *  One tap sends the transcript text to VibeLoop's own model; with no model the server picks lines by keywords and says so. Nothing is saved. */
+function VoiceActions({ text, me }: { text: string; me: boolean }) {
+  const on = useConfig(s => { const f = s.cfg.features as any; return f?.rji === true && f?.rjiAssist === true && f?.rjiVoiceActions === true; });
+  const [r, setR] = useState<{ items: string[]; foundBy?: string; note?: string | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  if (!on) return null;
+  if (r) return <View style={{ marginTop: 6 }}>{r.items.length ? r.items.map((x, i) => <Text key={i} style={{ color: me ? '#fff' : CC.ink }}>{`• ${x}`}</Text>) : <Text style={{ fontSize: 11, color: tone(me) }}>{$t('app.chat.MsgExtras.no_actions', 'No action items found.')}</Text>}
+    <Text style={{ fontSize: 10, color: tone(me) }}>{r.foundBy === 'model' ? $t('app.chat.MsgExtras.by_model', 'Automatic list by RJI AI. Check it against the note.') : $t('app.chat.MsgExtras.by_keywords', 'Picked by keywords, no AI model. Check it against the note.')}</Text></View>;
+  return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); call<any>('POST', '/rji/assist', { kind: 'actions', text: text.slice(0, 4000), source: 'voiceNote' }).then(setR).catch(e => setErr(e.message)).finally(() => setBusy(false)); }}>
+    <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.listing', 'Making the list…') : $t('app.chat.MsgExtras.make_actions', 'Make action list')}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
 
 /** 087 (owner, 4 Dec): translate one incoming message in place, by VibeLoop's own model; "Show original" is one tap away. Never for a chat

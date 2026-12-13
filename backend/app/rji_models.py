@@ -21,7 +21,7 @@ router = APIRouter(tags=["rji-ai"])
 log = logging.getLogger("vibeloop.rji")
 NS = "rji"
 DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"), "serverModel": "qwen2.5:1.5b-instruct", "serverOn": True, "externalOn": False,
-            "externalModel": "", "serverDevice": "cpu", "hfAccount": "",
+            "externalModel": "", "disabledModels": [], "serverDevice": "cpu", "hfAccount": "",
             # the model a phone may download and run by itself (owner go, 12 Dec): OFF until the admin enters a file and turns it on
             "phoneOn": False, "phoneModelName": "", "phoneModelUrl": "", "phoneModelMb": 0, "phoneModelMd5": "", "phoneMinRamGb": 4, "phoneWifiOnly": True, "timeoutSec": 20, "maxTokens": 400,
             "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
@@ -50,7 +50,7 @@ def _scrub(text: str) -> str:
 
 def server_reply(cfg: dict, messages: list[dict]) -> str | None:
     """One call to the Ollama chat API. None when it is off, unreachable, has no such model, or times out."""
-    if not cfg["serverOn"] or not cfg["serverModel"]: return None
+    if not cfg["serverOn"] or not cfg["serverModel"] or cfg["serverModel"] in (cfg.get("disabledModels") or []): return None      # a model the admin disabled never answers
     try:
         import httpx
         body = {"model": cfg["serverModel"], "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
@@ -95,6 +95,7 @@ class ModelsIn(BaseModel):
     serverDevice: Literal["cpu", "gpu", "phone"] | None = None; hfAccount: str | None = Field(default=None, max_length=120)
     phoneOn: bool | None = None; phoneModelName: str | None = Field(default=None, max_length=80); phoneModelUrl: str | None = Field(default=None, max_length=300, pattern=r"^(https://\S+\.gguf)?$")
     phoneModelMb: int | None = Field(default=None, ge=0, le=8000); phoneModelMd5: str | None = Field(default=None, pattern=r"^([0-9a-f]{32})?$"); phoneMinRamGb: int | None = Field(default=None, ge=2, le=32); phoneWifiOnly: bool | None = None
+    disabledModels: list[str] | None = Field(default=None, max_length=50)      # owner 13 Dec: the admin picks, enables and disables local models
     timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
 
 def _cloud_internal(url: str) -> bool:
@@ -120,6 +121,9 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
     if b.serverUrl and _cloud_internal(b.serverUrl): raise HTTPException(422, "That address is a hosting provider's internal service, not a model server")
     row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
+    if "disabledModels" in d: d["disabledModels"] = sorted({m.strip()[:80] for m in d["disabledModels"] if m.strip()})
+    off = d.get("disabledModels", (v.get("disabledModels") or [])); pick = d.get("serverModel")
+    if pick and pick in off: raise HTTPException(409, "That model is disabled. Enable it first.")
     if "serverPerDay" in d: d["serverPerDay"] = {**(v.get("serverPerDay") or {}), **d["serverPerDay"]}
     nv = {**v, **d}
     if nv.get("phoneOn") and not (nv.get("phoneModelUrl") and nv.get("phoneModelMd5") and nv.get("phoneModelMb")): raise HTTPException(409, "Enter the phone model's file address, size and MD5 before turning it on")
@@ -139,7 +143,8 @@ def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.get("/admin/rji/models/health")
 def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    cfg = config(db); out = {"serverUrl": cfg["serverUrl"], "serverModel": cfg["serverModel"], "reachable": False, "models": [], "hasModel": False}
+    cfg = config(db); out = {"serverUrl": cfg["serverUrl"], "serverModel": cfg["serverModel"], "reachable": False, "models": [], "hasModel": False,
+                             "disabledModels": cfg["disabledModels"], "currentDisabled": cfg["serverModel"] in cfg["disabledModels"]}
     try:
         import httpx
         r = httpx.get(cfg["serverUrl"].rstrip("/") + "/api/tags", timeout=3.0)

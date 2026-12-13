@@ -125,3 +125,30 @@ def test_free_plan_is_the_admins_choice_and_staff_never_pay(client, riya, admin,
     assert client.put("/admin/rji/plans", json={"free": {"month": 0, "on": False}}, headers=admin).status_code == 200   # switched off
     assert client.post("/rji/memory", json={"text": "z"}, headers=riya).status_code == 200                           # the paid period is honoured
     tiers = [t["tier"] for t in client.get("/rji/plans", headers=admin).json()["tiers"]]; assert "free" not in tiers
+
+
+def test_voice_note_action_list_keywords_when_no_model(client, riya, on, monkeypatch):
+    """Curated 084: OFF by default; with no model the lines are picked by keywords and the answer says so; with a model, the model's list."""
+    from app import rji_models
+    on(); monkeypatch.setattr(rji_models, "generate", lambda *a, **k: None)
+    body = {"kind": "actions", "source": "voiceNote", "text": "Hi Riya. Please send the invoice today. The weather is nice. Kal 10 pieces bhej do. Call the tailor at 5."}
+    assert BASE["features"]["rjiVoiceActions"] is False and client.post("/rji/assist", json=body, headers=riya).status_code == 404
+    monkeypatch.setitem(BASE["features"], "rjiVoiceActions", True); monkeypatch.setitem(BASE["features"], "rjiAssist", True)
+    assert client.post("/rji/assist", json={**body, "kind": "summary"}, headers=riya).status_code == 404          # the button asks for actions only
+    r = client.post("/rji/assist", json=body, headers=riya).json()
+    assert r["available"] is False and r["items"] == ["Please send the invoice today", "Kal 10 pieces bhej do", "Call the tailor at 5"] and "keywords" in r["foundBy"] and r["text"] is None
+    monkeypatch.setattr(rji_models, "generate", lambda *a, **k: {"text": "- Send the invoice\n- Call the tailor", "model": "stub"})
+    r = client.post("/rji/assist", json=body, headers=riya).json(); assert r["items"] == ["Send the invoice", "Call the tailor"] and r["foundBy"] == "model"
+
+
+def test_admin_picks_enables_and_disables_local_models(client, admin, on):
+    """Owner 13 Dec: the model page picks, enables and disables local models. A disabled model never answers and cannot be picked."""
+    from app import rji_models
+    on()
+    c = client.put("/admin/rji/models", headers=admin, json={"disabledModels": ["qwen2.5:7b", " qwen2.5:7b "]}).json(); assert c["disabledModels"] == ["qwen2.5:7b"]
+    assert client.put("/admin/rji/models", headers=admin, json={"serverModel": "qwen2.5:7b"}).status_code == 409
+    assert client.put("/admin/rji/models", headers=admin, json={"disabledModels": [], "serverModel": "qwen2.5:7b"}).json()["serverModel"] == "qwen2.5:7b"
+    client.put("/admin/rji/models", headers=admin, json={"disabledModels": ["qwen2.5:7b"]})
+    with SessionLocal() as db: cfg = rji_models.config(db)
+    assert rji_models.server_reply(cfg, [{"from": "user", "text": "hi"}]) is None                                 # disabled: no call, no answer
+    assert client.get("/admin/rji/models/health", headers=admin).json()["currentDisabled"] is True
