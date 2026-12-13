@@ -5,6 +5,8 @@
 import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { skyColors } from './skyline';
+import { C as C0 } from './tokens';
+import { inkOn } from '../lib/contrast';
 import type { Theme, ModTheme } from './applyTheme';
 import { AQUA, BUBBLE_THEMES } from '../chat/theme';
 import { setMojiSky } from '../chat/bubblemoji';
@@ -32,19 +34,28 @@ export const noGreen = (hex: string) => skyGreen?.solid ?? hex;
 /** Letter avatars: a green hue (70 to 170) moves to the blue-violet side while Skyline is on; other hues stay. */
 export const skyHue = (h: number) => { const x = ((h % 360) + 360) % 360; return skyGreen && x >= 70 && x <= 170 ? x + 140 : h; };
 export const noGreenSoft = (hex: string) => skyGreen?.soft ?? hex;
-
+/** For the few places outside React that word or draw something differently under Skyline. */
 export const skylineOn = () => skyGrad !== null;
+/** A fixed pale fill of the old designs (cream, mint): Skyline's quiet fill instead, so the theme's own ink stays readable on it in dark too. OFF = the colour as it was. */
+export const skyTint = (hex: string) => skyGrad ? C0.violetSoft : hex;
+/** Text and icons ON the spark colour (C.lime). Skyline's spark is the accent blue, so the dark ink of the old designs was hard to read there: white or navy by contrast. OFF = the colour as it was. */
+export const onSpark = (ink: string) => skyGrad ? inkOn(C0.lime) : ink;
+/** The spark colour ON a Skyline gradient hero was blue on blue: white there. OFF = the colour as it was. */
+export const sparkOnHero = (hex: string) => skyGrad ? skyColors('glow', 'light').onAccent : hex;
+
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
   const g = skyColors('glow', dark.social ? 'dark' : 'light'), h = skyColors('hush', dark.chat ? 'dark' : 'light');
-  C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft;
+  C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft; C.danger = g.danger;      // dark: the light mode's deep red was hard to see
   // "No green anywhere" (owner, via vibeloop1, 11 Dec): while Skyline is on, money and positive values use the module's blue,
   // and their soft fills the quiet fill; the meaning is carried by a + sign or arrow, never by colour alone. Old designs keep green.
   Object.assign(C, { money: g.accent, moneySoft: g.surface2, mint: g.accent, mintSoft: g.surface2 });
+  if (dark.social) C.tangerine = g.accent;      // the navy label colour vanished on dark tags
   skyGreen = { solid: g.accent, soft: g.surface2 };
   const lg = skyColors('glow', 'light').gradient; skyGrad = [lg[0], lg[1]];      // white text sits on heroes: the light gradient keeps 4.5:1 in dark mode too
   if ('money' in CC) CC.money = h.accent;
   if ('moneySoft' in CC) CC.moneySoft = h.surface2;
   if ('sunSoft' in CC) CC.sunSoft = h.surface2;
+  if ('tealSoft' in CC) CC.tealSoft = h.surface2;      // value boxes (Mood settings) looked dark green in dark
   // vl9 device check 13 Dec: the Hush pill, + button, sent bubbles and mic were the sea-teal AQUA pair, and CC.aqua/sun teal.
   if ('aqua' in CC) CC.aqua = h.accent;
   if ('aquaSoft' in CC) CC.aquaSoft = h.surface2;

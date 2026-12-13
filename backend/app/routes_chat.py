@@ -27,6 +27,10 @@ CARD_SWITCH = {"mystery": "mysteryDrop", "timer": "togetherTimer", "place": "pla
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
+def _place_from_map(db: Session, u: M.User) -> bool:
+    """A public place picked on the map may be sent as a place card while "Send a place in a chat" is open for this person in Hush (travel.py), even with Place Drop off."""
+    from . import travel; return travel.may(db, u, "travelSendPlace", "hush")
+
 def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 # reactions marked "priv" (P17 private reaction mode) show as "someone" to everyone but the reactor
 
@@ -205,6 +209,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     return {"id": c.id, "title": title, "group": c.group, "members": seals_on([user_json(x) for x in others]), "folder": st.get("folder"), **({"moodBubbles": mb} if (mb := __import__("app.mood_bubble", fromlist=["moods_of"]).moods_of(db, c, me)) else {}), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
+            **({"self": True} if not c.group and c.pair_key == pair_key(me.id, me.id) else {}),      # "Message yourself": nobody to call or to encrypt to
             "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
@@ -626,7 +631,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     _mx = int(_setting(db, "limits.messageTextMax", u) or 4000)   # R96: admins may lower it (4000 = the model's ceiling)
     if b.text and len(b.text) > _mx: raise HTTPException(422, f"A message is at most {_mx} characters")
     from .realtime import feature as _feature
-    if b.text and (card := CARD_SWITCH.get((re.match(r"^\[\[(mystery|timer|place):", b.text) or [None, ""])[1])) and not _feature(db, u, card): raise HTTPException(403, "This card is turned off")      # L1792: the admin's switch, on the server too
+    if b.text and (card := CARD_SWITCH.get((re.match(r"^\[\[(mystery|timer|place):", b.text) or [None, ""])[1])) and not _feature(db, u, card) and not (card == "placeDrop" and _place_from_map(db, u)): raise HTTPException(403, "This card is turned off")      # L1792: the admin's switch, on the server too
     from .review_account import NO, marked
     if b.kind == "contact" and marked(db, u.id): raise HTTPException(403, NO)
     if b.id and (ex := db.get(M.ChatMsg, b.id)):  # v4 idempotent re-send from the offline outbox
@@ -755,7 +760,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     out = msg_json(db, m, u)
     if not c.group:
         from . import biz_tools; biz_tools.after_message(db, c, m, u)      # R163: away or greeting message of a business (switches OFF)
-        from . import rji_auto, rji_shield; rji_auto.after_message(db, c, m, u); rji_shield.after_message(db, c, m, u)   # R192: the receiver's RJI AI rule and RJI Shield scam check (switches OFF)
+        from . import rji_auto, rji_shield; rji_auto.after_message(db, c, m, u); rji_shield.after_message(db, c, m, u)   # R192: the receiver's RAJI rule and RAJI Shield scam check (switches OFF)
     return out
 
 ALBUM_EXT = {"jpg", "jpeg", "png", "webp", "heic", "gif", "mp4", "mov", "m4v", "webm"}

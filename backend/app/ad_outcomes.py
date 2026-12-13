@@ -57,7 +57,7 @@ def room(db: Session, c: A.Campaign, now: int) -> int:
     from .routes_advertisers import day, spent_on
     left = c.budget - c.spent
     if c.daily_cap: left = min(left, c.daily_cap - spent_on(db, c.id, day(now)))
-    return BILL.can_spend(db, c.advertiser_id, left, now) if left > 0 else 0
+    return BILL.can_spend(db, c.advertiser_id, left, now, c.id) if left > 0 else 0
 
 def room_any(db: Session, c: A.Campaign, now: int) -> int:
     """room() without the outcome-billing switch: what a flat-day bid (adsMoreBids) can still be charged."""
@@ -65,7 +65,11 @@ def room_any(db: Session, c: A.Campaign, now: int) -> int:
     from .routes_advertisers import day, spent_on
     left = c.budget - c.spent
     if c.daily_cap: left = min(left, c.daily_cap - spent_on(db, c.id, day(now)))
-    return BILL.can_spend(db, c.advertiser_id, left, now) if left > 0 else 0
+    return BILL.can_spend(db, c.advertiser_id, left, now, c.id) if left > 0 else 0
+
+def paid_today(db: Session, c: A.Campaign, now: int) -> bool:
+    from .routes_advertisers import day
+    return db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now), A.AdEvent.cost > 0).limit(1)) is not None
 
 def more_on(db: Session) -> bool:
     from .realtime import feature
@@ -88,7 +92,7 @@ def bill(db: Session, c: A.Campaign | None, kind: str, ref: str) -> AdBillingEve
     db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
     if db.scalar(select(AdBillingEvent.id).where(AdBillingEvent.advertiser_id == c.advertiser_id, AdBillingEvent.dedup_key == key)): return None
     amount = b.max_bid
-    if room(db, c, M.now_ms()) < amount: return None                           # not enough money: the outcome is free, never part-billed
+    if (room_any if b.bid_type == "cpa" else room)(db, c, M.now_ms()) < amount: return None                           # not enough money: the outcome is free, never part-billed
     e = AdBillingEvent(advertiser_id=c.advertiser_id, campaign_id=c.id, kind=kind, ref=ref, dedup_key=key, amount=amount)
     try:
         with db.begin_nested(): db.add(e); db.flush()
@@ -122,7 +126,7 @@ def _refund(db: Session, e: AdBillingEvent, why: str, by: str) -> None:
     if e.status == "refunded": return
     c = db.get(A.Campaign, e.campaign_id, with_for_update=True, populate_existing=True)   # staff may have refunded the campaign: together never more than it spent
     n = min(e.amount, max(0, c.spent - refunded_of(db, c.id))) if c else e.amount
-    if n and wallet_add(db, e.advertiser_id, "refund", n, idem=f"refund:{e.id}", campaign_id=e.campaign_id, note=f"{e.kind} {e.ref}: {why[:80]}"):   # once, whatever the row says
+    if n and wallet_add(db, e.advertiser_id, "refund", n, idem=f"refund:{e.id}", of=f"outcome:{e.dedup_key}", campaign_id=e.campaign_id, note=f"{e.kind} {e.ref}: {why[:80]}"):   # once, whatever the row says
         # vibeloop5 MED-1: the books follow the money, as the admin campaign refund does; c.spent is left alone (refunds count via wallet entries)
         from . import ledger as L, journal
         L._add(db, account="platform", creator_id=None, kind="refund", gross=-n, commission=-n, net=-n, status="booked", idem=f"refund:{e.id}", note=f"campaign {e.campaign_id}: {e.kind} {e.ref}")

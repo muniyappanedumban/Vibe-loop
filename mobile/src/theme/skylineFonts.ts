@@ -49,3 +49,6 @@ export function wearSkyFonts(...sets: Record<string, any>[]) {
   const web = Platform.OS === 'web', heading = web ? SKY_FONT.headingWeb : 'Manrope', body = web ? SKY_FONT.bodyWeb : 'PlusJakartaSans';
   for (const set of sets) for (const [k, st] of Object.entries(set)) if (st && typeof st === 'object' && typeof st.fontSize === 'number') st.fontFamily = HEADINGS.has(k) ? heading : body;
 }
+
+/** The family for text drawn inside an SVG (charts, boards): the JSX wrap only reaches Text, so browsers drew it in a serif. Undefined = as it was. */
+export const svgFace = (): string | undefined => !loaded ? undefined : Platform.OS === 'web' ? SKY_FONT.bodyWeb : 'PlusJakartaSans';

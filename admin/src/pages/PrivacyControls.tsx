@@ -1,7 +1,7 @@
 /* R44 Privacy controls (owner spec 1 Dec, 21:20): screenshot protection and chat privacy mode, each with a GLOBAL master and a Hush
    and a Glow switch, the chat-privacy time bounds, and the chats under a moderation or legal hold (their messages are kept, not swept).
    People get their own switch only where the admin offers it (the server's two layers: screen_protect.offered / chat_privacy).
-   Every value lives in the base config layer, so each save is versioned, audited and can be rolled back (shown below). */
+   Every value lives in the base config layer, so each save is versioned, kept in the history and can be rolled back (shown below). */
 import { useCallback, useEffect, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { was } from '../settingsTag';
@@ -85,7 +85,7 @@ export function PrivacyControls() {
         {holds == null ? <p className="muted">Holds can't be read with your role.</p> : holds.length === 0 ? <p className="muted">No chat is held.</p> : (
           <table className="tbl"><thead><tr><th>Chat</th><th>Kind</th><th>Why</th><th>By</th><th>Since (IST)</th></tr></thead>
             <tbody>{holds.map(h => <tr key={h.cid}><td className="mono">{h.cid}</td><td>{h.kind}</td><td>{h.reason}</td><td>{h.by}</td><td>{h.at ? when(h.at) : ''}</td></tr>)}</tbody></table>)}
-        <p className="muted small">A hold is placed or lifted from the chat's case (privacy permission), with a reason, and audited.</p>
+        <p className="muted small">A hold is placed or lifted from the chat's case (privacy permission), with a reason, and kept in the history.</p>
       </Card>
       <Card title="Changes to these settings">
         {hist.length === 0 ? <p className="muted">No changes yet.</p> : (

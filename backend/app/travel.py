@@ -19,19 +19,26 @@ router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
-           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
-         "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)", "travelGoogleMap": "Google Maps inside the app (needs the owner's key; Google bills past its free allowance)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap")
-NOT_BUILT = {"travelSendPlace", "travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
+         "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)", "travelGoogleMap": "Google Maps inside the app (needs the owner's key; Google bills past its free allowance)",
+         "travelNearMe": "Near me: food, shops, fuel, cash, health and views around the person or the middle of the map (owner 13 Dec; open map data only)",
+         "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe")
+NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
 ALONE = {"view360"}   # works without Places and travel, and for every age: it only turns a picture
 KINDS = {"travelSights": ("attraction", "museum", "gallery", "viewpoint"), "travelStays": ("hotel", "guest_house", "hostel"), "travelFood": ("restaurant", "cafe"),
          "travelWays": ("ferry_terminal", "bus_station", "station", "metro"), "travelHelp": ("hospital", "pharmacy", "police", "fuel", "charging_station", "atm", "toilets")}
-ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"}
+# Near me (owner 13 Dec 2026, RAJI + VibeMap preview): groups of public places from the imported open-data files. No Google, no live feed.
+NEAR = {"food": ("restaurant", "cafe", "fast_food", "tea_stall"), "shops": ("supermarket", "convenience", "shop", "mall", "marketplace"), "fuel": ("fuel",),
+        "money": ("atm", "bank"), "health": ("hospital", "clinic", "pharmacy"), "views": ("viewpoint", "peak", "attraction")}
+NEAR_NAMES = {"food": "Food", "shops": "Shops", "fuel": "Fuel", "money": "ATM and bank", "health": "Hospital and pharmacy", "views": "Hills and views"}
+NEAR_KM = 5.0
+ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v}
 Side = Literal["glow", "hush"]
 REACH = {"travelWays": 5.0, "travelHelp": 5.0}   # km; the others 2
 SHOWN, SAVES = 10, 300
@@ -193,7 +200,51 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
     from .map_shapes import map_tiles
     mids = {x: (la, lo) for x, la, lo in db.execute(select(TravelPlace.area, func.avg(TravelPlace.lat), func.avg(TravelPlace.lng)).group_by(TravelPlace.area))} if areas(db) else {}
     return {"tiles": map_tiles(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
-            "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db)}
+            "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
+            "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
+            "near": [{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []}
+
+OFFLINE = {"radiusKm": (8, 1, 25), "maxZoom": (14, 11, 16), "maxTiles": (800, 50, 3000)}   # default, least, most
+OFFLINE_FROM = 10      # the widest level kept: the whole city on one screen
+
+def offline_rules(db: Session) -> dict:
+    """How much of a city one phone may keep (Admin Panel, Places and travel: settings / travelMapOffline). Out-of-range values fall back."""
+    r = db.get(M.KV, ("settings", "travelMapOffline")); v = r.value if r is not None and isinstance(r.value, dict) else {}
+    return {k: v[k] if isinstance(v.get(k), int) and not isinstance(v.get(k), bool) and lo <= v[k] <= hi else d for k, (d, lo, hi) in OFFLINE.items()}
+
+def _tile(lat: float, lng: float, z: int) -> tuple[int, int]:
+    import math
+    n = 2 ** z; la = math.radians(max(-85.0, min(85.0, lat)))
+    return min(n - 1, max(0, int((lng + 180) / 360 * n))), min(n - 1, max(0, int((1 - math.asinh(math.tan(la)) / math.pi) / 2 * n)))
+
+def offline_pack(lat: float, lng: float, rules: dict) -> dict:
+    """The background pictures around a city centre: every level from the whole city down to street level, deepest levels dropped
+    until the count fits the admin's limit. Never more than the limit, so one phone cannot flood the map provider."""
+    import math
+    dlat = rules["radiusKm"] / 111.0; dlng = rules["radiusKm"] / (111.0 * max(0.2, math.cos(math.radians(lat))))
+    zooms = []
+    for z in range(OFFLINE_FROM, rules["maxZoom"] + 1):
+        x0, y0 = _tile(lat + dlat, lng - dlng, z); x1, y1 = _tile(lat - dlat, lng + dlng, z)
+        zooms.append({"z": z, "x0": x0, "x1": x1, "y0": y0, "y1": y1, "n": (x1 - x0 + 1) * (y1 - y0 + 1)})
+    while len(zooms) > 1 and sum(q["n"] for q in zooms) > rules["maxTiles"]: zooms.pop()
+    if sum(q["n"] for q in zooms) > rules["maxTiles"]: zooms = []
+    return {"zooms": zooms, "count": sum(q["n"] for q in zooms)}
+
+@router.get("/travel/map/offline")
+def map_offline(area: str = Query(min_length=1, max_length=80), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What a phone may keep for one city: the picture list (as ranges) and the city's public places. Needs the map, the offline switch,
+    and a map background chosen by the admin. Nothing about the person is stored: the server keeps no record of who saved what."""
+    _need(db, u, "travelMap", side); _need(db, u, "travelOfflineMap", side)
+    from .map_shapes import map_tiles
+    tiles = map_tiles(db)
+    if tiles is None: raise HTTPException(404, "The map background isn't set yet")
+    mid = db.execute(select(func.avg(TravelPlace.lat), func.avg(TravelPlace.lng), func.count()).where(TravelPlace.area == area, TravelPlace.kind != "area")).one()
+    if not mid[2]: raise HTTPException(404, "No such city")
+    rules = offline_rules(db); pack = offline_pack(float(mid[0]), float(mid[1]), rules)
+    if not pack["count"]: raise HTTPException(409, "This city is too large to save with the present limit")
+    rows = db.execute(select(TravelPlace).where(TravelPlace.area == area, TravelPlace.kind != "area").order_by(TravelPlace.name).limit(500)).scalars().all()
+    return {"area": area, "tiles": tiles, "mid": {"lat": round(float(mid[0]), 4), "lng": round(float(mid[1]), 4)}, "radiusKm": rules["radiusKm"], **pack,
+            "places": [{"id": p.id, "name": p.name, "kind": p.kind, "lat": p.lat, "lng": p.lng} for p in rows]}
 
 @router.get("/travel/map/places")
 def map_places(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), layer: str = Query("places", max_length=20), side: Side = "glow",
@@ -202,6 +253,8 @@ def map_places(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le
     _need(db, u, "travelMap", side)
     if layer == "places": kinds = tuple(k for key, ks in KINDS.items() if may(db, u, key, side) for k in ks)
     elif layer in LAYERS: _need(db, u, layer, side); kinds = LAYERS[layer]
+    elif layer.startswith("near:") and layer[5:] in NEAR:          # the point is used for this answer only: never saved, never shown to anyone
+        _need(db, u, "travelNearMe", side); return {"places": near(db, lat, lng, NEAR[layer[5:]], NEAR_KM, n=30)}
     else: raise HTTPException(422, "Unknown layer")
     return {"places": near(db, lat, lng, kinds, 10.0, n=60) if kinds else []}
 
@@ -270,7 +323,7 @@ def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     f = resolve(db, None)["features"]
     rows = db.execute(select(TravelPlace.area, func.count(), func.max(TravelPlace.at)).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
     return {"switches": [{"key": k, "title": "Everything" if k == "travel" else PARTS[k], "on": f.get(k) is True, "glow": f.get(f"glow.{k}") is not False, "hush": f.get(f"hush.{k}") is not False, "built": k not in NOT_BUILT} for k in KEYS],
-            "areas": [{"area": x, "places": n, "at": t} for x, n, t in rows], "starter": "Fort Kochi", "audience": audience(db), "audiences": list(AUDIENCES), "googleKeySet": _google(db)}
+            "areas": [{"area": x, "places": n, "at": t} for x, n, t in rows], "starter": "Fort Kochi", "audience": audience(db), "audiences": list(AUDIENCES), "googleKeySet": _google(db), "offline": offline_rules(db), "offlineLimits": {k: [lo, hi] for k, (_d, lo, hi) in OFFLINE.items()}}
 
 class SwitchIn(BaseModel): key: str; side: Side | None = None; on: bool
 
@@ -298,6 +351,14 @@ def set_audience(b: AudienceIn, a: M.User = Depends(WRITE), db: Session = Depend
     if b.key not in MAP_KEYS: raise HTTPException(422, "Unknown switch")
     v = {**audience(db), b.key: b.who}; db.merge(M.KV(ns="settings", key="travelMapAudience", value=v))
     audit(db, a.handle, "travel.audience", f"{b.key}: {b.who}"); db.commit(); return overview(a, db)
+
+class OfflineIn(BaseModel): radiusKm: int = Field(ge=1, le=25); maxZoom: int = Field(ge=11, le=16); maxTiles: int = Field(ge=50, le=3000)
+
+@router.put("/admin/travel/offline")
+def set_offline(b: OfflineIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """How big a saved city map may be. The switch itself is travelOfflineMap, with the other map switches."""
+    db.merge(M.KV(ns="settings", key="travelMapOffline", value=b.model_dump()))
+    audit(db, a.handle, "travel.offline", f"{b.radiusKm} km, level {b.maxZoom}, {b.maxTiles} pictures"); db.commit(); return overview(a, db)
 
 class CloseIn(BaseModel): userId: str = Field(min_length=2, max_length=40, pattern=r"^\w+$"); closed: bool
 

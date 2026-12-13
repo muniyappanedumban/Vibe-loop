@@ -63,7 +63,7 @@ META = {
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
-           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "tanglishTyping": [], "indicTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
@@ -133,6 +133,8 @@ META.update({"duressPin": ("hush", "vibeloop5", "privacy", []), "screenProtectio
 STAFF_ONLY = frozenset(k for k, m in META.items() if m[2] == "staff")      # development aids: never ON for people in production (routes_config.app_config)
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])
+META["contactLookOneWay"] = ("core", "vibeloop3", "normal", ["contactMatch"])
+META["glowMessages"] = ("glow", "vibeloop3", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSend"] = ("hush", "vibeloop6", "normal", [])   # L1203/L1204/L1208, OFF
 META["multiIdentity"] = ("glow", "vibeloop6", "normal", [])   # L1179, OFF
@@ -232,6 +234,7 @@ META["shopShipping"] = ("money", "vibeloop4", "normal", ["bizCatalog"])      # o
 META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
 META["adsPerson"] = ("ads", "vibeloop4", "money", [])      # owner 12 Dec: per-person ads ON/OFF, ON by default
 META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
+META["campaignMirror"] = ("reach", "vibeloop4", "normal", [])      # 41 decisions #32: web campaigns on the public site, OFF
 META["adsMoreBids"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # vl5 audit #44: CPA/CPE/day/whole-run bids, OFF
 META["forgotPassword"] = ("core", "vibeloop4", "normal", [])      # vl5 audit #31: forgot password by code, OFF
 META["leadChat"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # owner 12 Dec leads part B: chat with a lead, a group per form, OFF

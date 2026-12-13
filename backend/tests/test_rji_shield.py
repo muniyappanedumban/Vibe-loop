@@ -1,4 +1,4 @@
-"""R192 RJI Shield: scam, phishing and threat checks; alerts for the person and the admin; caller check. Rules only, nothing external."""
+"""R192 RAJI Shield: scam, phishing and threat checks; alerts for the person and the admin; caller check. Rules only, nothing external."""
 import pytest
 from sqlalchemy import select
 from app import models as M
@@ -52,7 +52,7 @@ def test_shield_flags_a_scam_message_tells_the_person_and_the_admin(client, riya
         assert len(a) == 1 and a[0]["by"] == "rji" and a[0]["uid"] == dev_id and a[0]["status"] == "open"
     ov = client.get("/admin/rji/shield/overview", headers=admin).json()
     assert ov["flags"] == 1 and ov["byLevel"] == {"danger": 1} and ov["openAdminAlerts"] == 1 and ov["takeMeThere"][0]["page"] == "safetydesk" and "unknown" in ov["byState"] or ov["byState"]
-    assert client.delete(f"/rji/shield/{items[0]['id']}", headers=riya).status_code == 200 and client.get("/rji/shield", headers=riya).json()["items"] == []
+    did = client.delete(f"/rji/shield/{items[0]['id']}", headers=riya); assert did.status_code == 200 and client.get("/rji/shield", headers=riya).json()["items"] == []
     # the person's own switch
     client.put("/rji/settings", headers=riya, json={"switches": {"shield": False}})
     client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "You have won a lottery, pay processing fee now"})

@@ -25,8 +25,11 @@ def test_admin_model_catalogue_and_device(client, admin, on):
     assert client.put("/admin/rji/models", headers=admin, json={"serverDevice": "quantum"}).status_code == 422
 
 
-def test_user_model_screen_free_and_fee(client, riya, admin, on):
+def test_user_model_screen_free_and_fee(client, riya, admin, on, monkeypatch):
     on()
+    client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"plus": "advanced"}})
+    assert client.get("/rji/model", headers=riya).json()["advanced"]["unlockTier"] is None      # the owner's paid-AI lock is off: the cloud model is in no plan
+    monkeypatch.setattr("app.paid_ai.on", lambda db: True)      # the rest describes the screen once the owner has opened the lock
     # admin sets the Plus price (the fee) and grants advanced to Plus
     client.put("/admin/rji/plans", headers=admin, json={"plus": {"month": 14900}})
     client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"plus": "advanced"}})
@@ -64,7 +67,7 @@ def test_reply_language_is_decided_in_code_and_sent_to_the_model(monkeypatch):
     """13 Dec real-model test: 'match the language' made a 7B model answer English in Hindi. The order is now explicit, from the person's last message."""
     import httpx
     from app import rji_models as R
-    assert R.reply_rule("How do I check a scam message?").startswith("Reply in English only")
+    assert R.reply_rule("How do I check a scam message?").startswith("Reply in simple English only")
     assert "Hindi, in its own script" in R.reply_rule("कल सुबह 6 बजे का अलार्म")
     assert "Hinglish" in R.reply_rule("Kal payment aayega kya? Mera payout pending hai")
     assert "Tamil" in R.reply_rule("என் ஆர்டர் எங்கே") and "Telugu" in R.reply_rule("నా ఆర్డర్ ఎక్కడ ఉంది?")
@@ -75,6 +78,41 @@ def test_reply_language_is_decided_in_code_and_sent_to_the_model(monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda url, json, timeout: (sent.update(json) or Resp()))
     cfg = {**R.DEFAULTS, "serverOn": True, "serverModel": "stub"}
     assert R.server_reply(cfg, [{"from": "user", "text": "hello"}, {"from": "rji", "text": "नमस्ते"}, {"from": "user", "text": "నా ఆర్డర్ ఎక్కడ ఉంది?"}]) == "ok"
-    assert sent["messages"][0]["content"].endswith("Reply only in Telugu, in its own script.")          # the person's LAST message decides, not RJI's
+    assert sent["messages"][0]["content"].endswith("Reply only in Telugu, in its own script.")          # the person's LAST message decides, not RAJI's
     R.server_reply(cfg, [{"from": "system", "text": "Translate to Hindi."}, {"from": "user", "text": "Good morning"}])
-    assert "Reply in English only" not in sent["messages"][0]["content"]                              # a caller with its own instructions is not overruled
+    assert "Reply in simple English" not in sent["messages"][0]["content"] and "Translate to Hindi." in sent["messages"][0]["content"]   # a caller with its own instructions is not overruled
+    assert [m["role"] for m in sent["messages"]] == ["system", "user"]
+
+
+def test_replies_are_checked_in_code_retried_once_then_dropped(monkeypatch):
+    """13 Dec Gemma tests: invented or wrong app sections, another script's letters, Hinglish answered in English, Tanglish misread."""
+    import httpx
+    from app import rji_models as R
+    te = R.reply_plan("నా ఆర్డర్ ఎక్కడ ఉంది?"); kn = R.reply_plan("ನನ್ನ ಆರ್ಡರ್ ಎಲ್ಲಿದೆ?"); en = R.reply_plan("where is my money"); hl = R.reply_plan("Kal payment aayega kya? Mera payout pending hai")
+    assert R.reply_faults("క్షమించండి, LoopVib యాప్‌లో చూడండి. 2 నిమిషాలు.", te) == []            # own script, the brand name, digits and joiners are fine
+    assert R.reply_faults("ನಿಮ್ಮ ಆર્ડರ್ ನೋಡಿ", kn) == ["script"]                                   # Gujarati letters inside Kannada
+    assert R.reply_faults("మీ ఆర్డర్ల విభాగంలో చూడండి", te) == ["place"] and R.reply_faults("ಆರ್ಡರ್ ಟ್ಯಾಬ್ ನೋಡಿ", kn) == ["place"]   # a section named in the language's own letters
+    assert R.reply_faults("ನಿಮ್ಮ разрешение ನೋಡಿ", kn) == ["script"]
+    bn = R.reply_plan("আমার অর্ডার কোথায়?"); assert R.reply_faults("আপনার অর্ডার অ্যাপে দেখুন। আমি এটি দেখতে পারি না।", bn) == [] and R.reply_faults("ಕ್ಷಮಿಸಿ, ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡಿ।", kn) == []   # the danda belongs to every Indian script
+    assert R.reply_faults("আপনার order অ্যাপে আছে।", bn) == [] and R.reply_faults("আপনার Orders এ দেখুন", bn) == ["place"] and R.reply_faults("আপনার order history দেখুন", bn) == ["place"]   # one everyday word passes; a name or a phrase does not                              # any other writing system
+    assert R.reply_faults("ನೀವು Account Activity ವಿಭಾಗದಲ್ಲಿ ನೋಡಬಹುದು", kn) == ["place"]            # an English name inside an Indian-language reply
+    assert R.reply_faults("Check the 'Payments' part", en) == ["place"] and R.reply_faults("Go to the Payout Details section", en) == ["place"]
+    assert R.reply_faults("I can't see your payments. Please look in the app.", en) == []          # an apostrophe is not a quotation mark
+    assert R.reply_faults("Let's check your payout in the app.", hl) == ["lang"] and R.reply_faults("Main aapka payout nahi dekh sakta, app mein dekhiye.", hl) == []
+    calls = []; answers = []
+    class Resp:
+        status_code = 200
+        def __init__(self, t): self.t = t
+        def json(self): return {"message": {"content": self.t}}
+    def post(url, json, timeout): calls.append(json); return Resp(answers.pop(0))
+    monkeypatch.setattr(httpx, "post", post)
+    cfg = {**R.DEFAULTS, "serverOn": True, "serverModel": "big", "modelByLang": {"hi-Latn": "small", "ta": "gone"}, "disabledModels": ["gone"]}
+    answers[:] = ["Look in the Orders section.", "Please look in the app."]
+    assert R.server_reply(cfg, [{"from": "user", "text": "Where is my order?"}]) == "Please look in the app."
+    assert len(calls) == 2 and "broke a rule" in calls[1]["messages"][0]["content"] and "Never name an app screen" in calls[0]["messages"][0]["content"]
+    answers[:] = ["See the Orders tab.", "See the Payments page."]; assert R.server_reply(cfg, [{"from": "user", "text": "Where is my order?"}]) is None       # twice wrong: no reply, never a wrong one
+    answers[:] = ["Kal tak aa jayega, app mein dekh lijiye."]; calls.clear()
+    assert R.server_reply(cfg, [{"from": "user", "text": "Kal payment aayega kya? Mera payout pending hai"}]) and calls[0]["model"] == "small"      # per-language model
+    answers[:] = ["ஆப்பில் பாருங்கள்."]; calls.clear()
+    assert R.server_reply(cfg, [{"from": "user", "text": "என் ஆர்டர் எங்கே இருக்கிறது?"}]) and calls[0]["model"] == "big"                         # a disabled model is never used
+    calls.clear(); assert R.server_reply(cfg, [{"from": "user", "text": "naalaikku kadai thirakkuma? oru vari la sollu"}]) == R.CANT_READ and calls == []   # no model call, no guess

@@ -7,12 +7,15 @@ from tests.test_conv_list_perf import count_queries, person
 N = 8
 
 
+def asked(fn): return min(count_queries(fn) for _ in range(3))      # settings kept for a few seconds may run out in the middle of one: the least is the list's own
+
+
 def flat(client, h, url, add, shown):
     """As many questions with N more rows as with a few."""
     add(0, 2); client.get(url, headers=h); r = client.get(url, headers=h); assert r.status_code == 200, r.text
-    few = count_queries(lambda: client.get(url, headers=h)); add(2, 2 + N); client.get(url, headers=h)
+    few = asked(lambda: client.get(url, headers=h)); add(2, 2 + N); client.get(url, headers=h)
     r = client.get(url, headers=h); assert shown(r.json()) >= 2 + N, r.text[:300]
-    many = count_queries(lambda: client.get(url, headers=h)); assert many == few, (url, few, many)
+    many = asked(lambda: client.get(url, headers=h)); assert many == few, (url, few, many)
 
 
 def rows(make):

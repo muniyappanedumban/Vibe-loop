@@ -1,3 +1,4 @@
+import { skylineOn } from '../../theme/skylineTheme';
 import { LightStatusBar } from '../../components/LightStatusBar';
 import { liveSheet } from '../../theme/liveSheet';
 // Hush group calls (mesh WebRTC, up to limits.groupCallMax people). Signalling: call.group.* over /ws.
@@ -213,7 +214,7 @@ function GroupRoom({ navigation, route }: any) {
     const t = setInterval(async () => { const lv: [string, number][] = []; for (const [pid, x] of peers.current) { try { const st = await x.pc.getStats(); st.forEach((r: any) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && typeof r.audioLevel === 'number') lv.push([pid, r.audioLevel]); }); } catch {} }
       if (live) setSpeaking(loudest(lv)); }, 600); return () => { live = false; clearInterval(t); }; }, [outlineOn, onSfu]);
   return (
-    <View style={{ flex: 1, backgroundColor: '#0B1F24', paddingTop: 56 }}>
+    <View style={{ flex: 1, backgroundColor: skylineOn() ? '#0C0E24' : '#0B1F24', paddingTop: 56 }}>
       <Text style={gs.title} numberOfLines={1}>{prm.title || 'Group call'}</Text>
       <Ev motionKey="hush.incoming_call" kind="pop" when={phase === 'ring'}><Ev motionKey="hush.connected" kind="pop" when={phase === 'in'} trigger={phase}><Ev motionKey="hush.call_ended" kind="pop" when={phase === 'ended'} trigger={phase}><Text style={gs.sub} accessibilityLiveRegion="polite">
         {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? 'Someone'} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}

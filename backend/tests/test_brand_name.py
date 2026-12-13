@@ -32,3 +32,15 @@ def test_the_new_name_is_protected_like_the_old_one():
 def test_nothing_a_person_sees_still_carries_the_old_name():
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "rename_brand.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-3000:]
+
+
+def test_no_sentence_names_it_in_small_letters():
+    """"(vibeloop public pages)" stood in the posting question (owner, 14 Dec): a small-letter name followed by a plain word is text, not a technical name."""
+    import re
+    say = re.compile(r"(?<![\w./@-])vibeloop [a-z]{3,}"); bad = []
+    for d in ("mobile/src", "admin/src", "web/src", "landing/src"):
+        for p in (ROOT / d).rglob("*.ts*"):
+            for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                code = re.sub(r"(^|\s)//.*|/\*.*?\*/", "", line)
+                if not line.strip().startswith(("*", "//")) and say.search(code): bad.append(f"{p.relative_to(ROOT)}:{n}")
+    assert not bad, bad

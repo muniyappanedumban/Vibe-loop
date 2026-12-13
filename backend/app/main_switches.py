@@ -6,7 +6,7 @@ the switch that already exists, so there is one source and no duplicate key.
   landing  Public website               web property landing
   hush     Hush (private chat, calls)   modules.chat             (middleware answers 503 while off)
   glow     Glow (public social)         modules.social
-  rji      RJI AI                       features.rji             (RjiOff below: every /rji/* call answers 404 while off)
+  rji      RAJI                       features.rji             (RjiOff below: every /rji/* call answers 404 while off)
 
 A change needs a reason and is written to the audit log by the store it belongs to (settings version + snapshot, or the website history).
 """
@@ -25,7 +25,7 @@ SWITCHES: dict[str, tuple[str, str, str, str]] = {      # key: (label, store, na
     "landing": ("Public website", "web", "landing", "The public website is not served."),
     "hush": ("Hush", "modules", "chat", "Private chat and calls are hidden and the server refuses them."),
     "glow": ("Glow", "modules", "social", "The public feed and posting are hidden and the server refuses them."),
-    "rji": ("RJI AI", "features", "rji", "Every RJI entry point is hidden and the server refuses every RJI call."),
+    "rji": ("RAJI", "features", "rji", "Every RAJI entry point is hidden and the server refuses every RAJI call."),
 }
 
 
@@ -64,8 +64,8 @@ def put_one(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessi
 
 class RjiOff:
     """While features.rji is off for the caller, every /rji/* call answers 404 before anything else runs (body checks included), the
-    same answer the RJI routes give themselves. /rji/status stays open: it is how the app learns RJI is off. Ways out stay open too
-    (vibeloop10): a person deleting their own RJI rows and leaving a team; those routes decide for themselves. Pure ASGI."""
+    same answer the RAJI routes give themselves. /rji/status stays open: it is how the app learns RAJI is off. Ways out stay open too
+    (vibeloop10): a person deleting their own RAJI rows and leaving a team; those routes decide for themselves. Pure ASGI."""
     def __init__(self, app): self.app = app
 
     async def __call__(self, scope, receive, send):

@@ -8,7 +8,7 @@ export type Draft = { kind: string; number: string; last4: string; fields: Recor
 /** both: exactly two files, in this order (trust.py shop_proof); its fields are optional */
 type Def = { label: string; both?: [string, string]; num?: string; re?: RegExp; eg?: string; fields: [string, string][] };
 export const DOCS: Record<string, Def> = {
-  pan: { label: 'PAN', num: 'PAN number', re: /^[A-Z]{5}\d{4}[A-Z]$/, eg: 'ABCDE1234F', fields: [['name', 'Name on the PAN']] },
+  pan: { label: 'PAN', num: 'PAN number', re: /^[A-Z]{5}\d{4}[A-Z]$/, eg: 'ABCPE1234F', fields: [['name', 'Name on the PAN']] },
   aadhaar: { label: 'Aadhaar (masked)', fields: [['name', 'Name on the Aadhaar'], ['yob', 'Year of birth']] },
   passport: { label: 'Passport', num: 'Passport number', re: /^[A-Z]\d{7}$/, eg: 'A1234567', fields: [['name', 'Name on the passport'], ['dob', 'Date of birth']] },
   driving_licence: { label: 'Driving licence', num: 'Licence number', re: /^[A-Z0-9-]{8,20}$/, eg: 'TN2920200001234', fields: [['name', 'Name on the licence'], ['dob', 'Date of birth']] },

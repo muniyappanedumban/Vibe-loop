@@ -2,6 +2,7 @@
 // Approximate (~1 km) by default; precise only if you pick it. No history is kept. Your position is sent while this
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
+import { svgFace } from '../theme/skylineFonts';
 import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
@@ -170,7 +171,7 @@ function FriendRadar({ withMe }: { withMe: Incoming[] }) {
       <Svg width={r * 2} height={r * 2} accessibilityLabel={pts.map(p => `${p.s.owner.name} ${distanceWords(p.km, p.s.precision === 'precise')}`).join(', ')}>
         {[0.33, 0.66, 1].map(f => <Circle key={f} cx={r} cy={r} r={(r - 2) * f} stroke={C.line} strokeWidth={1} fill="none" />)}
         <Circle cx={r} cy={r} r={7} fill={C.violet} />
-        {pts.map(p => <React.Fragment key={p.s.id}><Circle cx={p.x} cy={p.y} r={8} fill={C.money} /><SvgText x={p.x + 11} y={p.y + 4} fontSize={12} fill={C.ink}>{p.s.owner.name.split(' ')[0]}</SvgText></React.Fragment>)}
+        {pts.map(p => <React.Fragment key={p.s.id}><Circle cx={p.x} cy={p.y} r={8} fill={C.money} /><SvgText x={p.x + 11} y={p.y + 4} fontSize={12} fontFamily={svgFace()} fill={C.ink}>{p.s.owner.name.split(' ')[0]}</SvgText></React.Fragment>)}
       </Svg></Ev>
     {pts.map(p => <Text key={p.s.id} style={T.small}>{p.s.owner.name} · {distanceWords(p.km, p.s.precision === 'precise')}</Text>)}
     <Btn small kind="ghost" title={$t("app.screens.Orbit.friend_map_hide", "Hide the map")} onPress={() => setMe(null)} style={{ marginTop: S.sm }} />

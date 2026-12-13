@@ -84,6 +84,8 @@ KEPT = {
         "PUT /biz-orders/{oid}/address", "POST /biz-orders/{oid}/shipped", "POST /biz-orders/{oid}/received"],
     "creator early access (L1415, early_access.py, vibeloop4): the buyer pays for one Drop; create_order answers with the caller's own order only, and a leaving or blocked author's Drop is never offered": [
         "POST /posts/{pid}/early-access/buy"],
+    "share groups (chosen_posts.py): the only name written here is the group's own, as its owner typed it; the people are picked() and listed by _people(), which leave out who is leaving": [
+        "PUT /me/share-groups"],
     "send to my own devices (owner 12 Dec (e), vibeloop9): only the caller's own items between the caller's own devices; 'from' is a device id of the caller, never another person": ["POST /me/handoff"],
     "Creator Room (L754): the creator opens a private Hush group with their own team; every POST /conv rule holds (blocks, leaving people left out), so the answer is the caller's own group": ["POST /me/team/room"],
     "one's own sign-up ID check (R193, signup_id.py): /me/signup-id reads only the caller's own documents and profile and answers with the state and the pre-check of their own latest document, never another person": [
@@ -115,7 +117,17 @@ KEPT = {
     "no person's name: price-item names (price book), a staff handle into the audit, the live's own fields without its host (FINAL B, vibeloop2)": [
         "GET /badges/types", "GET /me/service-orders", "GET /me/service-orders/{oid}/receipt", "GET /media/{name}", "GET /pricing", "POST /auth/session/end",
         "POST /live/scheduled", "POST /live/scheduled/{lid}/remind", "POST /live/scheduled/{lid}/start", "POST /me/badges/{t}/apply", "POST /pricing/quote", "POST /pricing/quotes/{qid}/confirm"],
+    "company budgets, approvals and campaigns (Enterprise, vibeloop4): the names are the company's own brands, branches and campaigns; the one person named is a team member who asked or decided, for the same company's staff, like GET /ent/people": [
+        "GET /ent/approvals", "GET /ent/budgets", "GET /ent/campaigns", "GET /ent/campaigns/{i}", "GET /ent/campaigns/{i}/report", "POST /ent/campaigns", "POST /ent/campaigns/check", "POST /ent/campaigns/{i}/send",
+        "POST /ent/campaigns/{i}/{what}", "POST /ent/deals", "PUT /ent/campaigns/{i}",
+        "POST /ent/payments/{pid}/pay",      # create_order: the caller's own order
+    ],
+    "an ad is charged and the company's budget may reach its limit (enterprise_budgets._alert): the notice to the company names its own brand or branch; the answer to the caller says nothing of it": [
+        "GET /ads/slot", "GET /feed/v2", "POST /ads/campaigns/{cid}/event", "POST /ads/creatives/{crid}/lead", "POST /boosts/seen", "POST /business/campaigns/{cid}/billing-events/{eid}/dispute",
+        "POST /business/promo", "POST /me/orders/{oid}/check", "POST /sandbox/pay/{oid}",
+    ],
     "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": [
+        "DELETE /call-plans/{mid}", "GET /conv/{cid}/call-plans", "POST /conv/{cid}/call-plans",      # a planned call: a card in the chat, to its members
         "PUT /conv/{cid}/theme",
         "DELETE /addons/b15/convs/{cid}/cards/{card_id}", "DELETE /addons/b15/countdowns/{cd_id}", "DELETE /addons/b15/place-notes/{note_id}", "DELETE /addons/b16/lost/{lid}", "DELETE /addons/b16/packing/{pid}", "DELETE /addons/b16/recipes/{rid}", "DELETE /addons/b16/workouts/{wid}", "DELETE /addons/b17/plan-polls/{pid}", "DELETE /addons/b6/convs/{cid}/birthdays", "DELETE /addons/b6/plans/{pid}", "DELETE /addons/b7/chores/{xid}", "DELETE /addons/b7/lends/{lid}", "DELETE /addons/b7/santa/{sid}", "DELETE /addons/b7/trips/{tid}", "DELETE /addons/b7/watch/{wid}", "DELETE /addons/b8/jar/{jid}", "DELETE /addons/b8/notes/{nid_}", "DELETE /addons/b9/budgets/{bid}", "DELETE /addons/b9/confessions/{fid}", "DELETE /addons/b9/shelf/{sid}", "DELETE /addons/pacts/{pid}", "DELETE /addons/tabs/{tid}", "DELETE /conv/{cid}/bans/{uid}", "DELETE /conv/{cid}/boost", "DELETE /loop-chat/requests/{rid}", "DELETE /loop-chat/tasks/{rid}", "GET /conv/{cid}/boost", "GET /conv/{cid}/games", "GET /conv/{cid}/group/extras", "GET /conv/{cid}/group/held", "GET /conv/{cid}/group/modlog", "GET /conv/{cid}/group/reports", "GET /conv/{cid}/group/roles", "GET /conv/{cid}/media", "GET /conv/{cid}/messages", "GET /conv/{cid}/nicknames", "GET /conv/{cid}/planned", "GET /conv/{cid}/threads/{mid}", "GET /conv/{cid}/topics", "GET /conv/{cid}/topics/{tid}/messages", "GET /conv/{cid}/translate", "GET /conv/{cid}/voice-room", "GET /games/{gid}", "POST /addons/b9/confession-boxes/{bid}/notes", "POST /addons/b9/confessions/{fid}/react", "POST /businesses/{biz}/cart/order", "POST /conv/{cid}/archive", "POST /conv/{cid}/batch", "POST /conv/{cid}/boost", "POST /conv/{cid}/catalogue-card", "POST /conv/{cid}/file-request", "POST /conv/{cid}/games", "POST /conv/{cid}/group/held/{hid}", "POST /conv/{cid}/pay-request", "POST /conv/{cid}/upi-request", "GET /upi-requests/{rid}/link", "POST /conv/{cid}/read", "POST /conv/{cid}/screenshot", "POST /games/{gid}/leave", "POST /games/{gid}/move", "POST /games/{gid}/tick", "POST /loop-chat/requests/{rid}", "POST /loop-chat/tasks/{rid}", "POST /me/hush-business/offers", "PUT /addons/b17/convs/{cid}/anniversary/mute", "PUT /conv/{cid}/biz-labels", "PUT /conv/{cid}/bots/{bid}", "PUT /conv/{cid}/group/automod", "PUT /conv/{cid}/group/keywords", "PUT /conv/{cid}/group/members/{uid}", "PUT /conv/{cid}/group/roles", "PUT /conv/{cid}/nickname", "PUT /conv/{cid}/topics", "PUT /conv/{cid}/translate", "PUT /conv/{cid}/voice-room", "PUT /games/{gid}/snapshot","GET /conv/{cid}/export.pdf",
         "DELETE /me/lifereel/shares/{sid}", "DELETE /messages/{mid}", "PATCH /messages/{mid}", "POST /conv/{cid}/group/reports/{rid}/resolve", "POST /conv/{cid}/leave",
@@ -261,6 +273,7 @@ KEPT = {
         "POST /status/{sid}/reply",
     ],
     "one's own workspace": [
+        "GET /ent/people", "GET /ent/activity", "POST /ent/rji/ask",      # the company panel: the same member list as GET /org, the company's own log; RAJI answers with counts
         "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
     ],
     "loop_sessions.hidden_from (gone_for per host) before a session is shown (VibeSync)": [
@@ -296,8 +309,12 @@ KEPT = {
         "POST /addons/b4/photo-prompt/entries", "POST /addons/b4/recipes", "POST /addons/b5/missions", "POST /addons/b5/missions/{mid}/close", "POST /addons/b5/moodboards",
         "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
     ],
+    "not a person: a company's brands and branches, and the brand of a web campaign": [
+        "GET /ent/brands", "GET /ent/branches", "GET /ent/branches.csv", "GET /ent/dashboard", "POST /ent/branches", "POST /ent/branches/check", "POST /ent/branches/import", "PUT /ent/branches/{bid}",
+        "GET /public/promos/web",
+    ],
     'a public place has a name too': [
-        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places", "GET /travel/map/places",
+        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",
@@ -355,9 +372,11 @@ KEPT = {
         "POST /pricing/quotes/{qid}/pay-credits",
         "PUT /hiring/jobs/{jid}",
     ],
-    "R192 RJI AI (vibeloop10), each the caller's own or admin/platform-scoped, names no person who is leaving: the admin desk ad overview is banded counts; an ad draft and a budget change are on the admin's own campaign through review; an inbox reply sends to the caller's own chat members (publish_msg); subscribe makes the caller's own order (create_order); a support ticket is raised for the caller themselves. All behind OFF switches": [
+    "R192 RAJI (vibeloop10), each the caller's own or admin/platform-scoped, names no person who is leaving: the admin desk ad overview is banded counts; an ad draft and a budget change are on the admin's own campaign through review; an inbox reply sends to the caller's own chat members (publish_msg); subscribe makes the caller's own order (create_order); a support ticket is raised for the caller themselves. All behind OFF switches": [
         "GET /rji/ads/overview", "POST /rji/ads/draft", "POST /rji/ads/{cid}/budget", "POST /rji/inbox/{iid}/send", "POST /rji/subscribe", "POST /rji/support/ticket",
         "POST /rji/agent", "POST /rji/agent/voice",
-        "POST /rji/outreach/approve"],      # RJI Outreach: an approved offer is an ordinary first message through open_dm + send_into, which refuse a person who is leaving (can_message)
+        "POST /rji/ask",      # the one Ask RAJI door: the same desk as /rji/agent, and for a company member the counts of /ent/rji/ask
+        "POST /raji/ask",      # names map places and the person's own saved trip budget, never a person
+        "POST /rji/outreach/approve"],      # RAJI Outreach: an approved offer is an ordinary first message through open_dm + send_into, which refuse a person who is leaving (can_message)
        #      # the super agent: the caller's own account answer and the caller's own support ticket (same code as /rji/support/account and /rji/support/ticket)
 }

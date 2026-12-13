@@ -60,9 +60,9 @@ def _rji_routes():
 
 def test_rji_off_refuses_every_route_and_status_says_off(client, admin, riya):
     routes = list(_rji_routes()); assert len(routes) > 60
-    out = lambda m, p: m == "delete" or p.endswith("/leave")                    # ways out stay open with RJI off: deleting your own rows, leaving a team
+    out = lambda m, p: m == "delete" or p.endswith("/leave")                    # ways out stay open with RAJI off: deleting your own rows, leaving a team
     open_ = [(m, p, c) for m, p in routes if not out(m, p) and (c := getattr(client, m)(p, headers=riya).status_code) != 404]
-    assert open_ == []                                                           # no RJI route answers while the main switch is off
+    assert open_ == []                                                           # no RAJI route answers while the main switch is off
     s = client.get("/rji/status", headers=riya); assert s.status_code == 200 and s.json().get("on") is not True
     assert client.get("/app-config", headers=riya).json()["features"].get("rji") is not True
     assert put(client, admin, "rji", True).json()["on"] is True

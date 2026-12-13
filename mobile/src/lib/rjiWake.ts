@@ -1,4 +1,4 @@
-// "Hello RJI" listener (audit row 13; features.rjiWakeWord, OFF; the person's own opt-in in RJI AI settings; expo-speech-recognition).
+// "Hello RAJI" listener (audit row 13; features.rjiWakeWord, OFF; the person's own opt-in in RAJI settings; expo-speech-recognition).
 // It uses the phone's own recogniser set to on-device only, so no audio leaves the phone for this, and it runs only while LoopVib is open
 // and in front. It stops on low battery, when the app goes to the background and when the screen that asked for it closes. It never listens
 // with the screen off: this package gives no background service, and none is claimed. Nothing is kept: only the words after the wake word

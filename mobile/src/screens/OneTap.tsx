@@ -61,7 +61,7 @@ export function OneTap() {
           </Card>
         ))}
         <Text accessibilityRole="header" style={[T.h3, { marginTop: 8 }]}>My orders and rides</Text>
-        <Text style={[T.small, { marginBottom: 10 }]}>{orderLine(d.count, d.unknown)}</Text>
+        {d.count > 0 ? <MomentArt motionKey="both.moment_onetap_66" trigger={d.count} size={28} /> : null}<Text style={[T.small, { marginBottom: 10 }]}>{orderLine(d.count, d.unknown)}</Text>
         {d.items.map(o => (
           <Ev key={o.id} motionKey="both.moment_onetap_64" kind="rise"><Card style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>

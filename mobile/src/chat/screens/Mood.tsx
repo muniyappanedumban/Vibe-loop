@@ -1,3 +1,4 @@
+import { isSimple } from '../../lib/simple';
 import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
 import { patchHush } from '../hushPrefs';
@@ -30,7 +31,8 @@ import { MoodSong } from '../MoodSong';
 import { SignInNeeded } from './Chats';
 import { Mo } from '../../lib/motionKit';
 
-export const audienceName = (a: string) => a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
+// simple version: the same names as the Glow story page (the word list would turn "My Squad" into "My Group", which is not who sees it)
+export const audienceName = (a: string) => isSimple() && (a === 'close' || a === 'friends') ? (a === 'close' ? $t("app.chat.screens.Mood.close_friends", "Close friends") : $t("app.chat.screens.Mood.friends", "Friends")) : a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
   : a === 'selected' ? $t("app.chat.screens.Mood.chosen_people", "Chosen people") : $t("app.chat.screens.Mood.my_squad", "My Squad");
 const hoursText = (n: number) => n === 1 ? $t("app.chat.screens.Mood.1_hour", "1 hour") : `${n} ${$t("app.chat.screens.Mood.hours", "hours")}`;
 const STAGE = '#0B1214';
@@ -193,7 +195,7 @@ export function MoodSettings({ navigation }: any) {
   const save = (p: Partial<MoodChoices>) => { if (busy.current) return; busy.current = true; setPick(null);      // what is shown is always what is saved
     patchHush<any>({ mood: p }).then(x => { setRules({ ...r, mood: x.settings.mood }); show($t("app.chat.screens.Mood.saved", "Saved")); }).catch(e => show(e.message, true)).finally(() => { busy.current = false; }); };
   const whoName = (w: string) => w === 'friends' ? $t("app.chat.screens.Mood.my_squad", "My Squad") : w === 'nobody' ? $t("app.chat.screens.Mood.nobody", "Nobody") : $t("app.chat.screens.Mood.everyone_who_sees_it", "Everyone who sees it");
-  const pill = (s: string) => <View style={{ backgroundColor: CC.tealSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '55%' }}><Text style={{ color: CC.ink, fontWeight: '700' }} numberOfLines={1}>{s}</Text></View>;
+  const pill = (s: string) => <View style={{ backgroundColor: CC.tealSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '60%' }}><Text style={{ color: CC.ink, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{s}</Text></View>;
   const hours = Math.min(m.hours || r.maxHours, r.maxHours);
   const opts: [string | number, string][] = pick === 'audience' ? ['friends', 'close', ...(r.moodCircle ? ['selected'] : []), 'public'].map(a => [a, audienceName(a)]) : pick === 'hours' ? endChoices(r.maxHours, hours).map(h => [h, hoursText(h)]) : ['everyone', 'friends', 'nobody'].map(a => [a, whoName(a)]);
   const names = { audience: $t("app.chat.screens.Mood.new_moods_are_for", "New Moods are for"), react: $t("app.chat.screens.Mood.who_can_react", "Who can react"), reply: $t("app.chat.screens.Mood.who_can_reply", "Who can reply"), hours: $t("app.chat.screens.Mood.moods_end_after", "Moods end after") };

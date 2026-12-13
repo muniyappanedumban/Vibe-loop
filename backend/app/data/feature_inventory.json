@@ -951,6 +951,13 @@
   "place": "Glow",
   "status": "development"
  },
+ "campaignMirror": {
+  "name": "Campaign Mirror",
+  "purpose": "A campaign placed on the web also shows on the public website",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
  "adsMoreBids": {
   "name": "More ways to pay for ads",
   "purpose": "Advertisers can pay per action, per engagement, a flat price per day or for the whole run",
@@ -3573,6 +3580,34 @@
     "place": "Hush",
     "screen": "Chats"
   },
+  "designMaker": {
+    "name": "Design maker",
+    "purpose": "Make a card, invitation or poster from a few words. The admin sets the free ones a day, paid or free, the price steps, ads and the plans with no daily limit",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "storyMaker": {
+    "name": "Story maker",
+    "purpose": "Make a story from text or a source. The admin sets the free ones a day, paid or free, the price steps, ads and the plans with no daily limit",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "makerFromLink": {
+    "name": "Make from a link",
+    "purpose": "Paste a link: the page's public words start a design or a story, with the source named. Pictures, video and music from the link are never taken",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "simpleMode": {
+    "name": "Simple LoopVib",
+    "purpose": "An easy app for everyone: Glow has Home, Search, +, Videos, Profile; Hush has Chats, Updates, Calls, Me; one Glow/Hush switch, no floating button. Nothing is removed: a person can turn More tools on",
+    "category": "core",
+    "place": "Glow and Hush",
+    "screen": "Home"
+  },
   "postVersions": {
     "name": "Media versions after posting",
     "purpose": "Replacing a posted Drop's photos or videos keeps the post, its likes and comments, and keeps the old media as a version",
@@ -3779,6 +3814,18 @@
   "chainFrameRepair": {"name": "Repair: private files for older chain frames", "purpose": "One-off staff repair: frames added to a chosen-people Blink Chain before the fix get its audience and a private file", "category": "core", "place": "Admin", "screen": "Switches"},
   "fileSharePermission": {"name": "Don't forward this file", "purpose": "When you send a file you can ask that others don't forward it", "category": "social", "place": "Hush", "screen": "ChatRoom"},
   "recentFiles": {"name": "Recent files", "purpose": "Your documents from all your chats in one list, newest first; locked chats stay out", "category": "utility", "place": "Hush", "screen": "ChatMedia"},
+  "contactLookOneWay": {
+    "name": "Look up numbers without being findable",
+    "purpose": "On: a person may look for friends by number without being findable by number themselves. Off: it works both ways only. Nobody is ever findable without turning it on themselves",
+    "category": "core",
+    "place": "Find people by number"
+  },
+  "glowMessages": {
+    "name": "Glow messages",
+    "purpose": "Glow has its own inbox with its own message requests. Chats started on Glow show there and not in Hush",
+    "category": "core",
+    "place": "Glow home, Messages button"
+  },
   "chatLayoutV2": {
     "name": "Familiar chat layout",
     "purpose": "Time and ticks inside the bubble, grouped messages, day chips, and the message-request wait shown under the bubble",

@@ -1,7 +1,7 @@
 import { picture } from '../lib/picture';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
-import { skyHue, skylineOn } from '../theme/skylineTheme';
+import { skyHue, onSpark, skylineOn, sparkOnHero, skyTint } from '../theme/skylineTheme';
 import { skyWords } from '../theme/skyline';
 import { SkyGlassGround } from './SkyGlassGround';
 import { inkOn } from '../lib/contrast';
@@ -23,6 +23,7 @@ import { buzz, usePlain } from '../lib/comfort';
 import { isRtl } from '../lib/rtl';
 import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { StatusVeil } from './StatusVeil';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -59,9 +60,9 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
-  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: glass ? glass.c.bg : C.bg }}>{glass && (!background || glassUnder) ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far && !noTop} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
-    {ins.top > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: ins.top, backgroundColor: C.bg }} /> : null}{/* L1793: scrolled content no longer runs under the phone clock and icons */}
-    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
+  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: glass ? glass.c.bg : C.bg }}>{glass && (!background || glassUnder) ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} scrollEnabled={!sh.held} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far && !noTop} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
+    <StatusVeil top={ins.top} color={C.bg} side="glow" />{/* L1793: scrolled content no longer runs under the phone clock and icons */}
+    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
@@ -122,7 +123,7 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
   const h = sky ? (small ? 44 : 50) : small ? 42 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
   const off = !!sky && !!disabled && kind === 'prism';   // conform check 13 Dec: a main button that can't be pressed is a quiet flat pill, so its words stay readable in dark and glass
-  const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : '#fff') : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
+  const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : kind === 'prism' ? sky.c.onAccent : kind === 'danger' ? inkOn(sky.c.danger) : sky.c.onAccent) : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
@@ -165,11 +166,12 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
   );
 }
 
-export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
+export function Tag({ label, color: given = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
+  const color = bg === C.lime && given === C.ink ? onSpark(given) : bg === C.danger && given === '#fff' ? inkOn(bg) : given;   // the spark is accent blue in Skyline: dark ink on it was hard to read
   const sky = useSkyline('glow'); const w = sky ? skyWords(label) : null;   // R190: a tick/cross/star in the label is drawn as an icon
   return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View>;
 }
-export const DemoTag = () => <Tag label={$t("app.components.UI.demo_data", "DEMO DATA")} color={C.inkSoft} bg="#ECE9F5" />;
+export const DemoTag = () => <Tag label={$t("app.components.UI.demo_data", "DEMO DATA")} color={C.inkSoft} bg={skyTint('#ECE9F5')} />;
 export const SyntheticTag = () => { const sky = useSkyline('glow'); return <Tag label={sky ? $t("app.components.UI.ai_generated_plain", "AI-generated") : $t("app.components.UI.ai_generated", "AI-GENERATED")} color={C.pink} bg={C.pinkSoft} />; };
 
 /** A load that failed (network/server): the message plus a way to try again. Not the "not ready" notice. */
@@ -203,14 +205,14 @@ export function NotReady({ feature, why, fallback, always, featureKey }: { featu
 
 export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop Score', target }: { score: number | null; size?: number; stroke?: number; dark?: boolean; label?: string; target?: number }) {
   const gid = 'ring' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r, pct = score === null ? 0 : score / 100;
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, pct = score === null ? 0 : score / 100; const ringC = (x: string) => dark ? sparkOnHero(x) : x;   // on a Skyline hero the ring was blue on blue
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Defs><SG id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={PRISM[0]} /><Stop offset="0.6" stopColor={PRISM[1]} /><Stop offset="1" stopColor={PRISM[2]} /></SG></Defs>
+        <Defs><SG id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={ringC(PRISM[0])} /><Stop offset="0.6" stopColor={ringC(PRISM[1])} /><Stop offset="1" stopColor={ringC(PRISM[2])} /></SG></Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={dark ? 'rgba(255,255,255,0.12)' : C.line} strokeWidth={stroke} fill="none" />
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={`url(#${gid})`} strokeWidth={stroke} fill="none" strokeDasharray={`${c * pct} ${c}`} strokeLinecap="round" />
-        {target ? <Circle cx={size / 2 + r * Math.cos(2 * Math.PI * target / 100)} cy={size / 2 + r * Math.sin(2 * Math.PI * target / 100)} r={stroke / 2.6} fill={C.lime} /> : null}
+        {target ? <Circle cx={size / 2 + r * Math.cos(2 * Math.PI * target / 100)} cy={size / 2 + r * Math.sin(2 * Math.PI * target / 100)} r={stroke / 2.6} fill={dark && skylineOn() ? C.violet : C.lime} /> : null}
       </Svg>
       <Text style={{ fontSize: size * 0.27, fontWeight: '700', color: dark ? '#fff' : C.ink, letterSpacing: -1 }}>{score === null ? '—' : score}</Text>
       <Text style={{ fontSize: Math.max(9, size * 0.08), fontWeight: '700', color: dark ? 'rgba(255,255,255,0.6)' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
@@ -325,7 +327,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><Icon name={icon} size={19} color={tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyTitle).text}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{skyWords(skyText(sub)).text}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 4}>{skyWords(skyText(sub)).text}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);
@@ -349,8 +351,8 @@ export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 
   if (!msg) return null;
   return (
     <Fx on={mo} kind="rise" trigger={msg} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
-      <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={kind === 'ok' ? C.lime : '#fff'} />
-      <Text accessibilityLiveRegion="polite" style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{msg}</Text>
+      <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={inkOn(kind === 'ok' ? C.ink : C.danger)} />
+      <Text accessibilityLiveRegion="polite" style={{ color: inkOn(kind === 'ok' ? C.ink : C.danger)/* dark: the bar is light, white words vanished on it */, fontWeight: '700', flex: 1 }}>{msg}</Text>
     </Fx>
   );
 }
@@ -415,8 +417,9 @@ export function Choices<K extends string>({ options, value, onChange }: { option
 export function StatStrip({ items, style, motionKey, wrap }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string; wrap?: boolean }) {
   // wrap: a label may take two lines instead of being cut (narrow phones; adjustsFontSizeToFit does nothing on web)
   // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
+  const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1 } : null;   // glass: the numbers sit on a frosted panel like the cards below them
   return (
-    <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style]}>
+    <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style, frost]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: 6 }]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={[seg.statL, items.length > 3 && { fontSize: 12 }, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{/* four in a row at 360: a word is never split ("Reques/ted") */}{lexText(it.label)}</Text>
@@ -461,7 +464,7 @@ export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode
   // While the keyboard is up the home-indicator inset isn't needed: keep the button flush above the keyboard
   React.useEffect(() => { const a = Keyboard.addListener('keyboardWillShow', () => setKb(true)); const b = Keyboard.addListener('keyboardWillHide', () => setKb(false));
     const c = Keyboard.addListener('keyboardDidShow', () => setKb(true)); const d = Keyboard.addListener('keyboardDidHide', () => setKb(false)); return () => { a.remove(); b.remove(); c.remove(); d.remove(); }; }, []);
-  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: 10, paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line, flexDirection: 'row', gap: 8 }}>{children}</View>;
+  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: 10, paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, skylineOn() && { width: '100%', maxWidth: 720 - 2 * (S.lg + 4), alignSelf: 'center' }]/* in line with the page above it on wide screens */}>{children}</View></View>;
 }
 /** Wraps a screen that has a FixedFooter: the keyboard pushes the footer up instead of covering it (vibeloop3 L1); the inner Screen then skips its own KAV.
  *  Use in place of the screen's outer <View style={{ flex: 1 }}>. */

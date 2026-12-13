@@ -30,28 +30,28 @@ export function VoiceTranscript({ msgId, me, uri }: { msgId: string; me: boolean
     <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
 
-/** R192: a reply idea from RJI AI for a voice note someone sent me. Only after I asked for the transcript, only when I tap, and only the transcript
- *  text is used (POST /rji/assist, nothing stored). RJI AI never sends it: I copy it and send it myself. Off unless features.rji + rjiAssist. */
+/** R192: a reply idea from RAJI for a voice note someone sent me. Only after I asked for the transcript, only when I tap, and only the transcript
+ *  text is used (POST /rji/assist, nothing stored). RAJI never sends it: I copy it and send it myself. Off unless features.rji + rjiAssist. */
 function RjiReplyIdea({ heard }: { heard: string }) {
   const on = useConfig(s => (s.cfg.features as any)?.rji === true && (s.cfg.features as any)?.rjiAssist === true);
   const [idea, setIdea] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   if (!on) return null;
-  if (idea) return <View style={{ marginTop: 6 }}><Text style={{ fontSize: 10, color: CC.teal }}>RJI AI reply idea</Text><Text style={{ color: CC.ink }}>{idea}</Text>
+  if (idea) return <View style={{ marginTop: 6 }}><Text style={{ fontSize: 10, color: CC.teal }}>RAJI reply idea</Text><Text style={{ color: CC.ink }}>{idea}</Text>
     <Pressable hitSlop={8} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 2 }}>Copy</Text></Pressable>
     {note ? <Text style={{ fontSize: 10, color: CC.teal }}>{note}</Text> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setNote(null);
-    call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? 'RJI AI could not write a reply right now.')).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>
-    <Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Thinking…' : 'Ask RJI AI for a reply idea'}</Text>{note ? <Text style={{ fontSize: 10, color: CC.teal }}>{note}</Text> : null}</Pressable>;
+    call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? 'RAJI could not write a reply right now.')).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>
+    <Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Thinking…' : 'Ask RAJI for a reply idea'}</Text>{note ? <Text style={{ fontSize: 10, color: CC.teal }}>{note}</Text> : null}</Pressable>;
 }
 
-/** Curated 084: "Make action list" under a voice note's transcript, by RJI AI (features.rji + rjiAssist + rjiVoiceActions, all OFF by default).
+/** Curated 084: "Make action list" under a voice note's transcript, by RAJI (features.rji + rjiAssist + rjiVoiceActions, all OFF by default).
  *  One tap sends the transcript text to LoopVib's own model; with no model the server picks lines by keywords and says so. Nothing is saved. */
 function VoiceActions({ text, me }: { text: string; me: boolean }) {
   const on = useConfig(s => { const f = s.cfg.features as any; return f?.rji === true && f?.rjiAssist === true && f?.rjiVoiceActions === true; });
   const [r, setR] = useState<{ items: string[]; foundBy?: string; note?: string | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on) return null;
   if (r) return <View style={{ marginTop: 6 }}>{r.items.length ? r.items.map((x, i) => <Text key={i} style={{ color: me ? '#fff' : CC.ink }}>{`• ${x}`}</Text>) : <Text style={{ fontSize: 11, color: tone(me) }}>{$t('app.chat.MsgExtras.no_actions', 'No action items found.')}</Text>}
-    <Text style={{ fontSize: 10, color: tone(me) }}>{r.foundBy === 'model' ? $t('app.chat.MsgExtras.by_model', 'Automatic list by RJI AI. Check it against the note.') : $t('app.chat.MsgExtras.by_keywords', 'Picked by keywords, no AI model. Check it against the note.')}</Text></View>;
+    <Text style={{ fontSize: 10, color: tone(me) }}>{r.foundBy === 'model' ? $t('app.chat.MsgExtras.by_model', 'Automatic list by RAJI. Check it against the note.') : $t('app.chat.MsgExtras.by_keywords', 'Picked by keywords, no AI model. Check it against the note.')}</Text></View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); call<any>('POST', '/rji/assist', { kind: 'actions', text: text.slice(0, 4000), source: 'voiceNote' }).then(setR).catch(e => setErr(e.message)).finally(() => setBusy(false)); }}>
     <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.listing', 'Making the list…') : $t('app.chat.MsgExtras.make_actions', 'Make action list')}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }

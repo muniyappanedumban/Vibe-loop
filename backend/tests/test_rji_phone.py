@@ -1,4 +1,4 @@
-"""R192 RJI phone actions: wake word stripped, spoken request → device intent the person taps; UPI capped, PIN in the UPI app; admin per-action ON/OFF."""
+"""R192 RAJI phone actions: wake word stripped, spoken request → device intent the person taps; UPI capped, PIN in the UPI app; admin per-action ON/OFF."""
 import pytest
 from app.config_resolver import BASE
 from app.rji_ai import ENGINES
@@ -11,7 +11,7 @@ def on(monkeypatch):
     for k in ("rji", *ENGINES): monkeypatch.setitem(BASE["features"], k, True)
 
 def test_wake_and_parse_rules():
-    assert strip_wake("Hello RJI, set alarm 6 am tomorrow") == ("set alarm 6 am tomorrow", True)
+    assert strip_wake("Hello RAJI, set alarm 6 am tomorrow") == ("set alarm 6 am tomorrow", True)
     assert strip_wake("RRJJ open maps")[0] == "open maps" and strip_wake("set alarm")[1] is False
     a = parse("put tomorrow 6am alarm", DEFAULTS); assert a["kind"] == "alarm" and (a["hour"], a["minute"], a["tomorrow"]) == (6, 0, True) and "SET_ALARM" in a["android"] and a["ios"] is None and a["fallback"]
     assert parse("kal subah saat baje alarm lagao", DEFAULTS)["hour"] == 7 and parse("alarm 9 pm", DEFAULTS)["hour"] == 21
@@ -33,7 +33,7 @@ def test_routes_need_switch_and_admin_controls(client, riya, admin, on):
     client.put("/rji/settings", headers=riya, json={"switches": {"phone": True}})
     assert client.put("/admin/rji/phone", headers=admin, json={"actions": {"upiPay": True}}).status_code == 200
     r = client.post("/rji/phone/intent", headers=riya, json={"text": "hey rji open maps"}); assert r.status_code == 200, r.text; r = r.json(); assert r["woke"] and r["intent"]["kind"] == "openApp" and r["confirmRequired"]
-    c = client.post("/rji/chat", headers=riya, json={"text": "Hello RJI, pay 100 to ravi@okaxis"}).json()["reply"]
+    c = client.post("/rji/chat", headers=riya, json={"text": "Hello RAJI, pay 100 to ravi@okaxis"}).json()["reply"]
     assert c["intent"] == "phone" and c["actions"][0]["url"].startswith("upi://pay?pa=ravi@okaxis") and "PIN" in c["text"]
     assert client.put("/admin/rji/phone", headers=admin, json={"actions": {"upiPay": False}, "upiMaxRupees": 500}).status_code == 200
     assert client.post("/rji/phone/intent", headers=riya, json={"text": "pay 100 to ravi@okaxis"}).json()["intent"] is None

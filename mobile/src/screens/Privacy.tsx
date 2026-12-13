@@ -62,7 +62,7 @@ export function DeleteAccount({ navigation }: any) {
           <Card>
             <Text style={T.h3}>{$t("app.screens.Privacy.what_happens", "What happens")}</Text>
             <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• {d.erasureHeld ? 'Your account is fully erased after a review, within the period the law allows' : `Your account is erased after the grace period (usually ${d.graceDays ?? 30} days)`}. Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, Blinks, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
-            {canDeactivate ? <Btn small kind="ghost" title={$t("app.screens.Privacy.just_need_a_break_deactivate_instead", "Just need a break? Deactivate instead")} icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} /> : null}
+            {canDeactivate ? <Btn small kind="ghost" title={$t("app.screens.Privacy.just_need_a_break_deactivate_instead", "Deactivate instead")} icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} /> : null}
             <Btn small kind="ghost" title={$t("app.screens.Privacy.download_my_data_first", "Download my data first")} icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
             <Btn kind="danger" title={busy ? 'Deleting…' : 'Delete my account'} disabled={busy || confirm.trim().length < 2} onPress={del} />

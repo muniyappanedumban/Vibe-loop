@@ -1,13 +1,13 @@
-"""RJI lead replies (owner 12 Dec: "leads ... RJI also help and reply"). features.rjiLeads OFF.
+"""RAJI lead replies (owner 12 Dec: "leads ... RAJI also help and reply"). features.rjiLeads OFF.
 
-When somebody answers a lead form (routes_leadforms: their own consent, naming the business and the purpose), RJI AI may DRAFT the form
-owner's first chat message to that person. The draft waits in the owner's RJI inbox (rji_auto) and goes out only on the owner's tap,
+When somebody answers a lead form (routes_leadforms: their own consent, naming the business and the purpose), RAJI may DRAFT the form
+owner's first chat message to that person. The draft waits in the owner's RAJI inbox (rji_auto) and goes out only on the owner's tap,
 through the ordinary chat door (open_dm + send_into: blocks, message requests, "friends only", leaving people, teen rules).
 
   * Only answers from a signed-in person, only for forms the owner runs, only answers that arrived AFTER the owner switched this on.
   * The answers themselves are never put in the draft or shown to a model: the draft uses the form's name, the owner's own line and the
     owner's public business facts (rji_auto.business_facts). No model: a plain template, and the item says so.
-  * Both switches: admin (features.rjiLeads + the person's RJI access) AND the owner's own switch. The owner's OFF wins.
+  * Both switches: admin (features.rjiLeads + the person's RAJI access) AND the owner's own switch. The owner's OFF wins.
   * Admin cap per person per day (drafts). Nothing is ever sent by itself here.
 State: KV ns "rji" key leads:{uid} {on, text, since, done[], day, n} (the uid in the key: erased with the person); leadscfg {perDay}.
   GET/PUT /rji/leads   ·   admin GET/PUT /admin/rji/leads {perDay}"""
@@ -87,14 +87,14 @@ def run_leads(db: Session) -> int:
     return made
 
 def send_lead(db: Session, u: M.User, it: dict):
-    """The owner's tap in the RJI inbox. Checked again now: the answer may have been disputed, closed or deleted since the draft."""
+    """The owner's tap in the RAJI inbox. Checked again now: the answer may have been disputed, closed or deleted since the draft."""
     from .routes_chat import MsgIn, open_dm, send_into
     from .routes_leadforms import LeadForm, LeadResponse
     _on(db, u)
-    if not me_of(db, u.id)["on"]: raise HTTPException(403, "Switch on lead replies in RJI AI first")
+    if not me_of(db, u.id)["on"]: raise HTTPException(403, "Switch on lead replies in RAJI first")
     r = db.get(LeadResponse, it.get("respId")); f = db.get(LeadForm, r.form_id) if r else None; t = db.get(M.User, r.user_id) if r and r.user_id else None
     if not r or not f or f.owner_id != u.id or not t or t.id != it.get("to"): raise HTTPException(404, "This lead is no longer there")
-    if r.status in DEAD: raise HTTPException(409, "This lead was disputed or closed; RJI AI will not write to them")
+    if r.status in DEAD: raise HTTPException(409, "This lead was disputed or closed; RAJI will not write to them")
     with db.begin_nested():
         conv = open_dm(db, u, t); send_into(db, conv, MsgIn(text=it["draft"]), u, ref={"type": "lead", "id": r.id}, defer=True)
     audit(db, u.handle, "rji.leads.send", f"{r.id} form={f.id}"); return conv.id
@@ -104,7 +104,7 @@ class MeIn(BaseModel): on: bool = False; text: str = Field(default="", max_lengt
 def _mine(db: Session, u: M.User) -> dict:
     m = me_of(db, u.id); c = cfg(db)
     return {"me": {"on": m["on"], "text": m["text"]}, "draftsToday": m["n"] if m["day"] == M.now_ms() // 86_400_000 else 0, "perDay": c["perDay"],
-            "note": "RJI AI drafts your first message to a new lead. It waits in your RJI inbox; nothing is sent until you tap Send."}
+            "note": "RAJI drafts your first message to a new lead. It waits in your RAJI inbox; nothing is sent until you tap Send."}
 
 @router.get("/rji/leads")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

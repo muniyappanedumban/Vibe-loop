@@ -231,7 +231,7 @@ await check('Numbered steps stay inside the text column on a phone (/delete-acco
 await check('Partner apps are only shown: ordering and paying happen in the partner app (owner ask #81)', async () => {
   await page.goto(base + '/products/nxa-ride');
   const t = await page.locator('main').innerText();
-  assert(/LoopVib only shows it here: you book and pay inside Nxa Ride, with its own account/.test(t), 'the product page does not say where ordering and paying happen');
+  assert(/LoopVib only shows it here: you book and pay inside NXA Ride, with its own account/.test(t), 'the product page does not say where ordering and paying happen');
   assert(!(await page.locator('main form, main [data-checkout]').count()), 'a product page has a form or checkout of its own');
 });
 

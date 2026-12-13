@@ -30,3 +30,8 @@ export async function sendPoint(d: { choice: Choice | null; mine(): boolean; per
   const p = pointFor(d.choice, at.lat, at.lng, at.accuracyM, perm.precise); if (!p) return false;
   await d.post(p); return true;
 }
+
+/** The place question waits for the papers (APK215 fault 7): a required one still open means not now; papers not loaded yet
+ *  means wait, unless the wait is over (an old server never answers). */
+export const mayAskPlace = (c: { needsConsent?: string[] } | null | undefined, required: (d: string) => boolean, waited = false): boolean =>
+  c ? !(c.needsConsent ?? []).some(required) : waited;

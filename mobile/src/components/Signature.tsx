@@ -1,7 +1,9 @@
+import { Lx } from '../lib/lexicon';
 // LoopVib signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
 //  • Streamdial — the user tunes their own For You (Friends to Discover, Calm to Hype).
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
 //  • Echo — 10-second voice reactions on a Drop.
+import { onSpark } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { onLeave } from '../lib/accountScope';
@@ -46,7 +48,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
-        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.Signature.streamdial", "Streamdial")}</Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>· you own your algorithm</Text>
+        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.components.Signature.streamdial", "Streamdial")} /></Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>{$t("app.components.Signature.choose_what_you_see", "· choose what you see")}</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
         {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
@@ -119,7 +121,7 @@ export function CanvasAudio({ url, title }: { url: string; title?: string }) {
   return (
     <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause Canvas audio' : 'Play Canvas audio'}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 10, borderRadius: R.md, backgroundColor: C.night }}>
-      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }}><Icon name={st.playing ? 'pause' : 'play'} size={16} color={C.ink} /></View>
+      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }}><Icon name={st.playing ? 'pause' : 'play'} size={16} color={onSpark(C.ink)} /></View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{title || 'Canvas audio'}</Text>
         <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.2)', marginTop: 6 }}><View style={{ width: `${pct}%`, height: 3, borderRadius: 2, backgroundColor: C.lime }} /></View>

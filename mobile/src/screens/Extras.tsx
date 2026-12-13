@@ -1,4 +1,7 @@
-import { noGreen, skyHero } from '../theme/skylineTheme';
+import { MoreTools } from '../components/MoreTools';
+import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
+import { SettingsSimple } from './SettingsSimple';
+import { useSimple } from '../lib/simple';
 import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
@@ -68,7 +71,7 @@ export function Emoji({ route }: any) {
   const m = sel ? VIBEMOJI[sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160 }}
+      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.Extras.vibemoji", "VibeMoji")} sub={`${list.length} to choose from`} />
           <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.packHero}>
@@ -171,7 +174,7 @@ export function Trust({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Ev motionKey="both.r132_screen_privacy_enter" kind="rise"><Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_lock_block_shield_comment_guard", "Privacy Lock · Block Shield · Comment Guard")} /></Ev>
-        <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
+        <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.trustHero}><Icon name="shield" color={sparkOnHero(C.lime)} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
         <TrustScoreCard />
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.Extras.private_account", "Private account")} sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
@@ -334,7 +337,12 @@ function AccessibilityCard() {
     </Card>
   );
 }
-export function SettingsHub({ navigation }: any) {
+export function SettingsHub({ navigation, route }: any) {
+  const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: 8 groups; "All settings" opens this page in full
+  if (simple) return <SettingsSimple navigation={navigation} />;
+  return <SettingsHubFull navigation={navigation} />;
+}
+function SettingsHubFull({ navigation }: any) {
   const maxAcc = useLimit('maxAccounts', 5);   // R96: the admin's number
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow').length > 0);   // R62 (OFF)
   const vibePulseOn = useConfig(c => (c.cfg.features as any)?.vibePulse === true);   // R167-12, OFF
@@ -349,6 +357,7 @@ export function SettingsHub({ navigation }: any) {
       <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}><Header title={$t("app.screens.Extras.control_room", "Control Room")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} /></Mo>
       <SyncCard navigation={navigation} />
       <SettingsFinder navigation={navigation} side="glow" />
+      <MoreTools />
       {(feats as any).vibeControl === true ? <Card><Row icon="spark" title={$t("app.screens.Extras.vibecontrol", "VibeControl")} sub={$t("app.screens.Extras.vibecontrol_sub", "Every setting of yours, in one place")} onPress={() => navigation.navigate('VibeControl')} /></Card> : null}
       {liteOn ? <LiteCard /> : null}
       <AppLockCard />

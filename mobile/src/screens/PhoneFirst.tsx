@@ -132,8 +132,10 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
           {step === 'done' && me.current ? <ShareProfileCard name={me.current.name} handle={me.current.handle} onForward={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ShareToChat', params: { type: 'profile', id: me.current!.handle, title: me.current!.name } }] })} onDone={m => show(m)} /> : null}
         </View></Fx>
         <Pressable onPress={go} disabled={busy || !ready} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onHoverIn={() => setHover('cta')} onHoverOut={() => setHover(null)} accessibilityRole="button" accessibilityState={{ disabled: busy || !ready }}
-          style={{ marginTop: S.sm, opacity: busy || !ready ? 0.55 : 1, transform: [{ scale: press && down ? 0.97 : hover === 'cta' && ready ? 1.02 : 1 }] }}>
-          <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.cta}><Text style={[st.ctaT, { color: '#fff' }]}>{busy ? '…' : cta}</Text></LinearGradient></Pressable>
+          style={{ marginTop: S.sm, opacity: busy ? 0.7 : 1, transform: [{ scale: press && down ? 0.97 : hover === 'cta' && ready ? 1.02 : 1 }] }}>
+          {/* vibeloop9 phone check: a switched-off button is a flat quiet pill (not a dimmed gradient), and the label uses the colour made for the gradient */}
+          {ready || busy ? <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.cta}><Text style={[st.ctaT, { color: (c as any).onAccent ?? '#fff' }]}>{busy ? '…' : cta}</Text></LinearGradient>
+            : <View style={[st.cta, { backgroundColor: c.surface2, borderWidth: 1, borderColor: c.line }]}><Text style={[st.ctaT, { color: c.inkSoft }]}>{cta}</Text></View>}</Pressable>
         {step === 'done' && me.current?.older ? <Text style={[st.small, { color: c.inkSoft, marginTop: 10, textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.older', 'This number had an older LoopVib account. If it was yours, ask Support to get it back.')}</Text> : null}
         {step === 'done' && me.current?.addEmail ? <Pressable onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ChangeEmail' }] })} accessibilityRole="button" style={st.link}>
           <Text style={[st.small, { color: c.accent, fontWeight: '700', textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.add_email', 'Add an email now, so you can get back in if you lose your number')}</Text></Pressable> : null}

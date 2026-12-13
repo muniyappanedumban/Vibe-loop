@@ -29,23 +29,23 @@ export function Creators() {
           <p className="lead">LoopVib gives creators a place to try ideas with a small group before publishing, a profile that shows their best work, and easy ways to collaborate with other creators.</p>
           <div className="btn-row">
             <CtaLink to="/signup?role=creator" id="creators_signup" variant="prism">Join as a creator</CtaLink>
-            <CtaLink to="/features/loops" id="creators_loops" variant="secondary">See Looplab</CtaLink>
+            <CtaLink to="/features/loops" id="creators_loops" variant="secondary">See drafts</CtaLink>
           </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ src: '/screens/new-loop.jpg', alt: 'Starting a new Loop in LoopVib: title, opening hook, template, loop size and minimum score' }} eager className="phone--sm" />
+          <Visual v={{ src: '/screens/new-loop.jpg', alt: 'Starting a new test in LoopVib: title, opening hook, template, group size and minimum score' }} eager className="phone--sm" />
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="ct">
         <div className="container">
           <H2 id="ct">Your creator toolkit</H2>
           <ItemGrid items={[
-            { icon: 'loops', title: 'Looplab', body: 'Share a draft with a few people you pick, read their reactions and a Loop Score, then release, rework or archive it.', to: '/features/loops' },
-            { icon: 'user', title: 'Profile that works for you', body: 'Your Drops, a cover image, pinned posts and Facets that show the right side of you to each audience.', to: '/features/personas' },
-            { icon: 'people', title: 'Collabs and vouches', body: 'Tag collaborators on a Drop and collect vouches from people you\'ve worked with.', to: '/features/glow' },
-            { icon: 'studio', title: 'Vibeworks', body: 'Camera, Vibe Lenses, captions with #tags and @mentions, and drafts to finish later.', to: '/features/vibe-studio' },
-            { icon: 'dial', title: 'Statsight insights', body: 'See how your Drops and Loops are landing with your audience.', to: '/features/loops' },
-            { icon: 'echo', title: 'Echo', body: 'Hear your audience — fans can react to your Drops with short voice clips.', to: '/features/echo' },
+            { icon: 'loops', title: 'Drafts', body: 'Share a draft with a few people you pick, read their reactions and a score, then release, rework or archive it.', to: '/features/loops' },
+            { icon: 'user', title: 'Profile that works for you', body: 'Your posts, a cover image, pinned posts and Facets that show the right side of you to each audience.', to: '/features/personas' },
+            { icon: 'people', title: 'Collabs and vouches', body: 'Tag collaborators on a post and collect vouches from people you\'ve worked with.', to: '/features/glow' },
+            { icon: 'studio', title: 'Create', body: 'Camera, Vibe Lenses, captions with #tags and @mentions, and drafts to finish later.', to: '/features/vibe-studio' },
+            { icon: 'dial', title: 'Statsight insights', body: 'See how your posts and videos are landing with your audience.', to: '/features/loops' },
+            { icon: 'echo', title: 'Voice replies', body: 'Hear your audience — fans can react to your posts with short voice clips.', to: '/features/echo' },
           ]} />
         </div>
       </section>
@@ -54,9 +54,9 @@ export function Creators() {
           <H2 id="cscreens">A creator's day in LoopVib</H2>
           <ShotGallery items={[
             { file: 'create-studio', title: '1. Make it', tag: 'Vibe Lenses', icon: 'studio', caption: 'Shoot, add a lens, caption.', to: '/features/vibe-studio' },
-            { file: 'new-loop', title: '2. Test it', tag: 'Loop Score', icon: 'loops', caption: 'A small group reacts first.', to: '/features/loops' },
-            { file: 'drift', title: '3. Get discovered', tag: 'Roam', icon: 'glow', caption: 'Released to Glow and Roam.', to: '/features/glow' },
-            { file: 'vibemoji', title: '4. Feel the reaction', tag: '1,000 VibeMoji', icon: 'moods', caption: 'Reactions, emoji and Echoes.', to: '/features/echo' },
+            { file: 'new-loop', title: '2. Test it', tag: 'Score', icon: 'loops', caption: 'A small group reacts first.', to: '/features/loops' },
+            { file: 'drift', title: '3. Get discovered', tag: 'Find', icon: 'glow', caption: 'Released to Glow and Find.', to: '/features/glow' },
+            { file: 'vibemoji', title: '4. Feel the reaction', tag: '1,000 VibeMoji', icon: 'moods', caption: 'Reactions, emoji and voice replies.', to: '/features/echo' },
           ]} />
         </div>
       </section>
@@ -64,7 +64,7 @@ export function Creators() {
       <section className="section section--alt" aria-labelledby="promise">
         <div className="container container--narrow stack">
           <H2 id="promise">Our promise to creators</H2>
-          <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, Fans or income — how a post does depends on your audience, not on a guarantee from us.</p>
+          <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, followers or income — how a post does depends on your audience, not on a guarantee from us.</p>
         </div>
       </section>
       <On part="faq">
@@ -72,14 +72,14 @@ export function Creators() {
         <div className="container container--narrow">
           <H2 id="cfaq">Creator questions</H2>
           <Faq items={[
-            { q: 'Do I need a special account to be a creator?', a: <p>No. Every LoopVib account can post, use Looplab and collaborate.</p> },
-            { q: 'Who sees a Loop I\'m testing?', a: <p>Only the people you invite. It isn't public until you release it.</p> },
+            { q: 'Do I need a special account to be a creator?', a: <p>No. Every LoopVib account can post, use drafts and collaborate.</p> },
+            { q: 'Who sees a draft I\'m testing?', a: <p>Only the people you invite. It isn't public until you release it.</p> },
             { q: 'Can I keep my work life separate?', a: <p>Yes — use Facets to show a work face to people on your work list and a different face to everyone else.</p> },
           ]} />
         </div>
       </section>
       </On>
-      <CtaBand title="Start making on LoopVib." body="Create your account, then open Looplab." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
+      <CtaBand title="Start making on LoopVib." body="Create your account, then open drafts." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
     </>
   );
 }
@@ -92,26 +92,26 @@ export function Business() {
         <div>
         <span className="eyebrow"><Icon name="store" size={16} /> For businesses</span>
         <h1>Meet your customers where they already hang out.</h1>
-        <p className="lead">Local shops, studios, venues and brands can use LoopVib to share what they do, build a community in a <Link to="/features/hoods" className="inline-link">Hood</Link> and work with <Link to="/creators" className="inline-link">creators</Link>. Our partnerships team will help you get set up.</p>
+        <p className="lead">Local shops, studios, venues and brands can use LoopVib to share what they do, build a community in a <Link to="/features/hoods" className="inline-link">local group</Link> and work with <Link to="/creators" className="inline-link">creators</Link>. Our partnerships team will help you get set up.</p>
         <div className="btn-row">
           <CtaLink to="/contact?topic=business" id="business_contact" variant="prism">Talk to our team</CtaLink>
-          <CtaLink to="/features/hoods" id="business_hoods" variant="secondary">See Hoods</CtaLink>
+          <CtaLink to="/features/hoods" id="business_hoods" variant="secondary">See local groups</CtaLink>
         </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ src: '/screens/new-hood.jpg', alt: 'Starting a Hood in LoopVib: name, about and open or secret' }} eager className="phone--sm" />
+          <Visual v={{ src: '/screens/new-hood.jpg', alt: 'Starting a local group in LoopVib: name, about and open or secret' }} eager className="phone--sm" />
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="bhow">
         <div className="container">
           <H2 id="bhow">How businesses use LoopVib</H2>
           <ItemGrid items={[
-            { icon: 'glow', title: 'Show up in Glow', body: 'Post Drops about your products, services and moments so people can discover you in Roam.', to: '/features/glow' },
-            { icon: 'hoods', title: 'Build a Hood', body: 'Give regulars a community with topic rooms, a notice board for announcements and your own house rules.', to: '/features/hoods' },
-            { icon: 'people', title: 'Work with creators', body: 'Collaborate with creators on Drops and Loops, with both names on the work.', to: '/creators' },
-            { icon: 'loops', title: 'Test before you launch', body: 'Use Looplab to get reactions from a small group before a campaign goes public.', to: '/features/loops' },
+            { icon: 'glow', title: 'Show up in Glow', body: 'Share posts about your products, services and moments so people can discover you in Find.', to: '/features/glow' },
+            { icon: 'hoods', title: 'Build a local group', body: 'Give regulars a community with topic rooms, a notice board for announcements and your own house rules.', to: '/features/hoods' },
+            { icon: 'people', title: 'Work with creators', body: 'Collaborate with creators on posts and videos, with both names on the work.', to: '/creators' },
+            { icon: 'loops', title: 'Test before you launch', body: 'Use drafts to get reactions from a small group before a campaign goes public.', to: '/features/loops' },
             { icon: 'persona', title: 'Keep work and personal apart', body: 'Use Facets so customers see your work face and friends see the rest.', to: '/features/personas' },
-            { icon: 'megaphone', title: 'Advertise with Adforge', body: 'Set up a business account in the app, fund an ad wallet and promote your Drops — with GST invoices and lead forms.', to: '/advertisers' },
+            { icon: 'megaphone', title: 'Advertise with Ads Manager', body: 'Set up a business account in the app, fund an ad wallet and promote your posts — with GST invoices and lead forms.', to: '/advertisers' },
             { icon: 'spark', title: 'Festival posters', body: 'Make Diwali, Pongal, Onam or Eid offers and event invitations on your own photos with Festcraft.', to: '/features/festcraft' },
           ]} />
         </div>
@@ -120,10 +120,10 @@ export function Business() {
         <div className="container">
           <H2 id="bscreens">Set up in minutes</H2>
           <ShotGallery items={[
-            { file: 'new-hood', title: 'Start your Hood', tag: 'Community', icon: 'hoods', caption: 'Open or secret, your rules.', to: '/features/hoods' },
-            { file: 'create-studio', title: 'Post your first Drop', tag: 'Drops', icon: 'studio', caption: 'Photos, videos and polls.', to: '/features/vibe-studio' },
-            { file: 'new-loop', title: 'Test a campaign', tag: 'Looplab', icon: 'loops', caption: 'Feedback before launch.', to: '/features/loops' },
-            { file: 'drift', title: 'Get discovered', tag: 'Roam', icon: 'glow', caption: 'Found through #tags and Hoods.', to: '/features/glow' },
+            { file: 'new-hood', title: 'Start your local group', tag: 'Community', icon: 'hoods', caption: 'Open or secret, your rules.', to: '/features/hoods' },
+            { file: 'create-studio', title: 'Share your first post', tag: 'Posts', icon: 'studio', caption: 'Photos, videos and polls.', to: '/features/vibe-studio' },
+            { file: 'new-loop', title: 'Test a campaign', tag: 'Drafts', icon: 'loops', caption: 'Feedback before launch.', to: '/features/loops' },
+            { file: 'drift', title: 'Get discovered', tag: 'Find', icon: 'glow', caption: 'Found through #tags and local groups.', to: '/features/glow' },
           ]} />
         </div>
       </section>
@@ -141,20 +141,20 @@ export function Advertisers() {
       <section className="container page-hero">
         <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span>
         <h1>Advertising that respects the people you reach.</h1>
-        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the LoopVib Ads Manager inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
+        <p className="lead">Run ads yourself with the LoopVib <strong>Ads Manager</strong> inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
-          {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Adforge on the web</a> : null}
+          {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Ads Manager on the web</a> : null}
           <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
         </div>
       </section>
       <section className="section" aria-labelledby="aweb">
         <div className="container">
-          <H2 id="aweb">Adforge on the web</H2>
+          <H2 id="aweb">Ads Manager on the web</H2>
           <p className="lead">The same Ads Manager as in the app, on a bigger screen — for shop owners, creators and agencies who plan campaigns at a desk.</p>
           <div className="grid grid--3">
             {[
               ['One LoopVib account', 'Sign in with the LoopVib account you already use. There is no separate advertiser password, and two-step sign-in works here too.'],
-              ['Campaigns end to end', 'Draft, pick a Drop or your profile, choose an objective, audience (state, district, PIN code, language, interests) and budget in ₹, then submit for review.'],
+              ['Campaigns end to end', 'Draft, pick a post or your profile, choose an objective, audience (state, district, PIN code, language, interests) and budget in ₹, then submit for review.'],
               ['Prepaid ad wallet', 'Top up in rupees through a licensed payment provider. The wallet is credited only after the provider confirms the payment — never on a screenshot.'],
               ['Leads and app installs', 'Consent-based lead forms with a receipt for the person who answers, and app-install campaigns that count an install only when it is verified.'],
               ['GST invoices', 'Add your GSTIN for tax invoices with input credit. Monthly statements and invoices stay in Billing.'],
@@ -167,11 +167,11 @@ export function Advertisers() {
               ['adforge-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices'],
             ].map(([f, cap]) => (
               <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
-                <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Adforge on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
+                <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Ads Manager on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
                 <figcaption className="muted" style={{ padding: 'var(--s-3) var(--s-4)' }}>{cap}</figcaption>
               </figure>))}
           </div>
-          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Adforge on the web. Payments there run in test mode until LoopVib switches on live payments.</p>
+          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Ads Manager on the web. Payments there run in test mode until LoopVib switches on live payments.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="arules">
@@ -194,9 +194,9 @@ export function Advertisers() {
         <div className="container">
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
-            <li><h3>Set up your business</h3><p>Create a business account in Adforge and start verification — you can draft campaigns while it's reviewed.</p></li>
+            <li><h3>Set up your business</h3><p>Create a business account in Ads Manager and start verification — you can draft campaigns while it's reviewed.</p></li>
             <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and LoopVib has opened payments. Billbook keeps your spend limit and invoices.</p></li>
-            <li><h3>Build a campaign</h3><p>Pick a Drop to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
+            <li><h3>Build a campaign</h3><p>Pick a post to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>
         </div>

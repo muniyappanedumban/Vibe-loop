@@ -1,6 +1,6 @@
-// "Hello RJI" wake word (audit row 13): the matching rule, kept free of native code so it can be tested. The server strips the wake word the
+// "Hello RAJI" wake word (audit row 13): the matching rule, kept free of native code so it can be tested. The server strips the wake word the
 // same way (rji_phone.strip_wake). Speech engines often write the name as "RJ", "RJJ" or "R J I", so the admin's list carries those spellings.
-/** The command said after the wake word, or null when the text does not start with one. "Hello RJI, set an alarm" → "set an alarm". */
+/** The command said after the wake word, or null when the text does not start with one. "Hello RAJI, set an alarm" → "set an alarm". */
 export function afterWake(text: string, words: string[]): string | null {
   const t = (text || '').trim().toLowerCase().replace(/\s+/g, ' ');
   for (const w of [...words].sort((a, b) => b.length - a.length)) {

@@ -1,0 +1,80 @@
+"""Design maker + Story maker (owner 13 Dec 2026): OFF by default; free ones a day, plans and slab prices are admin settings; a pasted link gives words only."""
+import pytest
+from app import maker as K
+from app import link_preview as LP
+from app.cache import cache
+from app.config_resolver import BASE
+from app.db import SessionLocal
+
+
+@pytest.fixture
+def on(client, admin):
+    for k in K.KEYS: assert client.put("/admin/maker/switch", headers=admin, json={"key": k, "on": True}).status_code == 200
+    cache.clear(); yield
+    for k in K.KEYS: client.put("/admin/maker/switch", headers=admin, json={"key": k, "on": False})
+    cache.clear()
+
+RULE = {"freePerDay": 2, "paid": False, "slab": None, "ads": False, "plans": []}
+
+
+def test_off_by_default(client, riya):
+    assert not any(BASE["features"][k] for k in K.KEYS)
+    m = client.get("/maker", headers=riya).json()
+    assert m["design"]["on"] is False and m["story"]["on"] is False and m["fromLink"] is False
+    assert client.post("/maker/use", headers=riya, json={"tool": "design"}).status_code == 403
+    assert client.post("/maker/from-link", headers=riya, json={"url": "https://blog.example.com/p", "tool": "story"}).status_code == 403
+    assert client.get("/maker").status_code == 401 and client.get("/admin/maker", headers=riya).status_code == 403
+
+
+def test_free_ones_a_day_then_tomorrow(client, riya, admin, on):
+    assert client.put("/admin/maker", headers=admin, json={"design": RULE, "story": {**RULE, "freePerDay": 0}}).status_code == 200
+    assert client.post("/maker/use", headers=riya, json={"tool": "design"}).json()["freeLeft"] == 1
+    assert client.post("/maker/use", headers=riya, json={"tool": "design"}).json()["freeLeft"] == 0
+    assert client.post("/maker/use", headers=riya, json={"tool": "design"}).status_code == 429
+    assert client.post("/maker/use", headers=riya, json={"tool": "story"}).status_code == 429        # each tool has its own count and rule
+    assert client.get("/maker", headers=riya).json()["design"]["usedToday"] == 2
+    assert client.post("/maker/use", headers=admin, json={"tool": "story"}).json()["unlimited"] is True   # free for the admin
+
+
+def test_paid_shows_the_slab_price_and_charges_nothing(client, riya, admin, on, monkeypatch):
+    from app import routes_money
+    monkeypatch.setattr(routes_money, "settings", lambda db, _f=routes_money.settings: {**_f(db), "money": False})
+    slab = {"type": "graduated", "tiers": [{"from": 1, "to": 2, "unit": 500}, {"from": 3, "unit": 300}]}
+    bad = client.put("/admin/maker", headers=admin, json={"design": {**RULE, "paid": True}, "story": RULE})
+    assert bad.status_code == 422                                                                      # paid needs a price
+    assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "slab": {"type": "nope"}}, "story": RULE}).status_code == 422
+    assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "freePerDay": 1, "paid": True, "slab": slab}, "story": RULE}).status_code == 200
+    one = client.post("/maker/use", headers=riya, json={"tool": "design"}).json()
+    assert one["buyReady"] is False and one["nextPaise"] == 0                                          # money is off: nothing is sold, no price is shown
+    assert client.post("/maker/use", headers=riya, json={"tool": "design"}).status_code == 429
+    from app import maker_pay
+    monkeypatch.setattr(maker_pay, "ready", lambda db, u: True)
+    r = client.post("/maker/use", headers=riya, json={"tool": "design"})
+    assert r.status_code == 402 and r.json()["detail"]["paise"] == 500 and client.get("/maker", headers=riya).json()["design"]["nextPaise"] == 500
+    assert client.get("/maker", headers=riya).json()["design"]["usedToday"] == 1                       # a refused use is not counted
+    rule = K.rules(SessionLocal())["design"]
+    assert [K.price_of_next(rule, n) for n in range(4)] == [500, 500, 300, 300]                       # each step at its own slab
+
+
+def test_broken_saved_rules_fall_back(client):
+    assert K._tool({"freePerDay": True, "paid": True, "slab": {"type": "x"}, "plans": ["gold", "pro"]}) == {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": ["pro"]}
+    assert K.day_of(0) == 0 and K.day_of(K.DAY_MS - K.IST_MS) == 1                                    # the day turns at midnight in India
+
+
+def test_a_link_gives_words_and_the_source_never_a_picture(client, riya, on, monkeypatch):
+    read = {"title": "Monsoon trek in Munnar", "description": "Three days in the hills. What to pack. Where to stay.", "image": "https://cdn.example.com/a.jpg",
+            "siteName": "Example Travel", "url": "https://blog.example.com/p", "domain": "blog.example.com"}
+    monkeypatch.setattr(LP, "fetch", lambda db, url, pool=None: read)
+    o = client.post("/maker/from-link", headers=riya, json={"url": "https://blog.example.com/p", "tool": "story"}).json()
+    assert o["title"] == "Monsoon trek in Munnar" and o["points"] == ["Three days in the hills.", "What to pack.", "Where to stay."]
+    assert o["credit"] == "Source: Example Travel" and o["source"] == "https://blog.example.com/p"
+    assert "image" not in o and "cdn.example.com" not in str(o)
+    monkeypatch.setattr(LP, "fetch", lambda db, url, pool=None: {"title": None, "description": None, "url": url, "domain": "x.example"})
+    assert client.post("/maker/from-link", headers=riya, json={"url": "https://x.example/v", "tool": "design"}).status_code == 422
+
+
+def test_link_switch_is_its_own(client, riya, admin, on):
+    assert client.put("/admin/maker/switch", headers=admin, json={"key": "makerFromLink", "on": False}).status_code == 200
+    cache.clear()
+    assert client.post("/maker/from-link", headers=riya, json={"url": "https://blog.example.com/p", "tool": "design"}).status_code == 403
+    assert client.get("/maker", headers=riya).json()["design"]["on"] is True

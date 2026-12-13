@@ -1,3 +1,4 @@
+import { niceDay } from '../../lib/niceDay';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -261,12 +262,12 @@ export function VibeSwap() {
     <Header title={$t("app.screens.extras.B11.vibe_swap", "Vibe Swap")} sub={$t("app.screens.extras.B11.a_random_partner_each_month_swap_one_rec", "A random partner each month · swap one recommendation")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Row icon="users" title={waiting ? `You're in for ${d.pairedThisMonth ? d.nextMonth : d.month}` : 'Not joined yet'}
-          sub={d.pairedThisMonth ? `This month is paired · ${d.optedIn} waiting for ${d.nextMonth}` : `${d.optedIn} opted in · pairing happens during ${d.month}`} />
+        <Row icon="users" title={waiting ? `You're in for ${niceDay(d.pairedThisMonth ? d.nextMonth : d.month)}` : 'Not joined yet'}
+          sub={d.pairedThisMonth ? `This month is paired · ${d.optedIn} waiting for ${niceDay(d.nextMonth)}` : `${d.optedIn} opted in · pairing happens during ${niceDay(d.month)}`} />
         {waiting ? <Btn kind="ghost" title={$t("app.screens.extras.B11.leave_the_queue", "Leave the queue")} disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/leave'), 'Left')} />
           : <Btn title={busy ? 'Joining…' : `Join ${d.pairedThisMonth ? 'next month' : 'this month'}`} disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/join'), 'You\'re in')} />}
       </Card>
-      <CollapsibleSection screen="VibeSwap" id="partner" index={0} title={`Your partner · ${d.month}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
+      <CollapsibleSection screen="VibeSwap" id="partner" index={0} title={`Your partner · ${niceDay(d.month)}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
         <Row icon="user" title={d.pair.partner ? `${d.pair.partner.name} ${d.pair.partner.handle}` : 'Partner unavailable'} sub={d.pair.complete ? 'Swap complete' : d.pair.theySent ? 'They sent theirs — send yours to unlock it' : 'Waiting on their recommendation'} />
         {d.pair.theirs ? <View style={{ marginTop: 6 }}><Text style={T.tiny}>{$t("app.screens.extras.B11.they_recommend", "THEY RECOMMEND")}</Text><RecView r={d.pair.theirs} show={show} /></View> : null}
         {d.pair.mine ? <Mo motionKey="glow.r72_glow_extras_vibe_swap_spin" trigger={d.pair.mine.title}><View style={{ marginTop: 10 }}><Text style={T.tiny}>{$t("app.screens.extras.B11.you_sent", "YOU SENT")}</Text><RecView r={d.pair.mine} show={show} /></View></Mo> : null}
@@ -280,7 +281,7 @@ export function VibeSwap() {
             onPress={() => run(() => call('POST', '/addons/b11/swap/rec', { kind: f.kind, title: f.title.trim(), note: f.note.trim(), url: f.url.trim() || null }).then(() => setF({ ...f, title: '', note: '', url: '' })), 'Sent')} />
         </View> : null}
       </Card>}</CollapsibleSection>
-      {d.history.length ? <CollapsibleSection screen="VibeSwap" id="past-swaps" index={1} title={$t("app.screens.extras.B11.past_swaps", "Past swaps")}><Card>{d.history.map(h => <Row key={h.id} icon="calendar" title={`${h.month} · ${h.partner?.name ?? 'Partner'}`}
+      {d.history.length ? <CollapsibleSection screen="VibeSwap" id="past-swaps" index={1} title={$t("app.screens.extras.B11.past_swaps", "Past swaps")}><Card>{d.history.map(h => <Row key={h.id} icon="calendar" title={`${niceDay(h.month)} · ${h.partner?.name ?? 'Partner'}`}
         sub={h.theirs ? `They: ${h.theirs.title}${h.mine ? ` · You: ${h.mine.title}` : ''}` : 'Swap not completed'} />)}</Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;

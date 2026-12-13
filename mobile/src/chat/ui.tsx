@@ -1,5 +1,7 @@
+import { useSimple } from '../lib/simple';
 import { picture } from '../lib/picture';
 import { useStyles } from '../theme/useStyles';
+import { StatusVeil } from '../components/StatusVeil';
 import { useSkyline } from '../theme/skylineHooks';
 import { glassCard } from '../theme/skylineGlass';
 import { SkyGlassGround } from '../components/SkyGlassGround';
@@ -50,46 +52,48 @@ export function CScreen({ children, scroll = true, bottom = 120, onRefresh, onNe
   const doRefresh = onRefresh ?? (online() ? () => Promise.all([require('./useChat').chat.refreshConvs(), pullScreen(key)]) : undefined);   // as Glow's Screen
   const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const side = useSideRoom(); const left = useLeftRoom();
-  const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingLeft: 18 + left, paddingRight: 18 + side, paddingBottom: bottom }}>{children}</View>;
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingLeft: 18 + left, paddingRight: 18 + side, paddingBottom: bottom }, skyG && { width: '100%', maxWidth: 720, alignSelf: 'center' }]/* readable width on tablets and the web, as Glow's Screen */}>{children}</View>;
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: glass && ground === CC.bg ? glass.c.bg : ground }}>{glass && ground === CC.bg ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : undefined} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={ground} /><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
-    {ins.top > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: ins.top, backgroundColor: CC.bg }} /> : null}{/* L1793: scrolled content no longer runs under the phone clock and icons */}
-    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.chat.ui.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
+    <StatusVeil top={ins.top} color={CC.bg} side="hush" />{/* L1793: scrolled content no longer runs under the phone clock and icons */}
+    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(CC.coral), backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.chat.ui.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
 /** v7 Hush home header (every Hush tab): one calm floating card — Me · Glow⇄Hush · tab actions — then the big title. */
 export function CTop({ title, sub, right, onTitleLongPress }: { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
+  const simple = useSimple();
   const skyT = useSkyline('hush');   // vl9 iOS: the big title was dark-on-dark in dark and glass; Skyline ink follows the live mode
   return (
     <View style={{ marginBottom: 14 }}>
-      <View style={[s.topCard, { marginRight: -useSideRoom() }, ctl()?.bar]}>
+      <View style={[s.topCard, { marginRight: -useSideRoom() }, ctl()?.bar, skyT?.glass ? { backgroundColor: skyT.glass.fill, borderColor: skyT.glass.line, borderWidth: 1 } : null]}>
         <Pressable onPress={() => nav.navigate(tabAlias('ChatMe'))} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.your_hush_profile", "Your Hush profile")}><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
+        {simple ? <CIconBtn name="bell" label={$t("app.chat.ui.alerts", "Notifications")} onPress={() => nav.navigate('Notifications')} /> : null}{/* Simple LoopVib: alerts sit under the bell, in Glow and in Hush */}
       </View>
       <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 50 }, skyT && { color: skyT.c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
       {sub ? <Text style={[ct.small, { marginTop: 2 }, eleven() && { textAlign: headerLook(design(), false)!.align ?? undefined }, skyT && { color: skyT.c.inkSoft }]}>{sub}</Text> : null}
     </View>
   );
 }
-export function CHeader({ title, sub, right, mark }: { title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
+export function CHeader({ title, sub, right, mark, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
   const nav = useNavigation<any>(); const shown = useLexTitle(title); const sky = useSkyline('hush');
   // R190 full rebuild (Hush): the kit's header shape. Round quiet back button, title left in the heading face, note under it.
   if (sky) return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, marginBottom: sky.space.l, minHeight: 48 }}>
-      {nav.canGoBack() ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.back", "Back")} hitSlop={4}
+      {onBack || nav.canGoBack() ? <Pressable onPress={onBack ?? (() => nav.goBack())} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.back", "Back")} hitSlop={4}
         style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left', flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{mark}</View>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{lexText(sub)}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={2}>{lexText(sub)}</Text> : null}
       </View>
       {right}
     </View>
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-      {nav.canGoBack() ? <CIconBtn name="back" label={$t("app.chat.ui.back", "Back")} onPress={() => nav.goBack()} /> : null}
+      {onBack || nav.canGoBack() ? <CIconBtn name="back" label={$t("app.chat.ui.back", "Back")} onPress={onBack ?? (() => nav.goBack())} /> : null}
       <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[ct.h3, { fontSize: 20, flexShrink: 1 }]} numberOfLines={1} accessibilityRole="header">{shown}</Text>{mark}</View>{sub ? <Text style={ct.small} numberOfLines={1}>{lexText(sub)}</Text> : null}</View>
       {right}
     </View>
@@ -133,12 +137,13 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
   const sky = useSkyline('hush');
   // R190 full rebuild (Hush): pills, one line. aqua = the brand gradient; ink = quiet accent fill; ghost = outline; coral = danger.
   if (sky) {
-    const sfg = kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : '#fff'; const sh = small ? 40 : 50;
-    const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'coral' ? sky.c.danger : undefined;
+    const off = !!disabled && kind === 'aqua';   // as Glow's Btn: a switched-off main button is a quiet flat pill with readable words
+    const sfg = off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : sky.c.onAccent; const sh = small ? 40 : 50;
+    const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' || off ? sky.c.surface2 : kind === 'coral' ? sky.c.danger : undefined;
     const content = <View style={{ height: sh, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sky.space.s, paddingHorizontal: small ? sky.space.l : sky.space.xl }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={sfg} /> : null}<Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={{ color: sfg, fontWeight: '700', fontSize: small ? 13 : 15, fontFamily: sky.font.body, flexShrink: 1 }}>{title}</Text></View>;
     return (
-      <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', opacity: disabled ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
-        {kind === 'aqua' ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
+      <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', maxHeight: sh + (kind === 'ghost' ? 2 : 0)/* beside a taller field the button stretched and its gradient stopped short, which looked cut off */, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
+        {kind === 'aqua' && !off ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
       </PressScale>
     );
   }
@@ -169,16 +174,16 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
     </Pressable>
   );
 }
-export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { icon?: ChatIconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
+export function CRow({ icon, lead, title, sub, right, onPress, tint = CC.teal }: { icon?: ChatIconName; /** a picture in place of the icon tile */ lead?: React.ReactNode; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const sky = useSkyline('hush'); const rowTitle = useLexTitle(title);
   // R190 full rebuild (Hush): the kit's list line. Soft square icon tile, title and note on the left, chevron on the right.
   if (sky) {
     const line = (<>
-      {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
+      {lead}{icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{rowTitle}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 4 : 2}>{lexText(sub)}</Text> : null}
       </View>
       {right ?? (onPress ? <View style={{ transform: [{ scaleX: isRtl() ? 1 : -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={sky.c.inkSoft} /></View> : null)}
     </>);
@@ -186,8 +191,8 @@ export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { ico
     return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={sub ? `${rowTitle}, ${lexText(sub)}` : rowTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
   }
   const inner = (<>
-    {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{rowTitle}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}</View>
+    {lead}{icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{rowTitle}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 4 : 2}>{lexText(sub)}</Text> : null}</View>
     {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={CC.inkSoft} /></View> : null)}
   </>);
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;
@@ -241,9 +246,9 @@ export function useCToast(bottom?: number) {   // bottom: keep the notice above 
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const [t, setT] = React.useState<{ m: string; err?: boolean; undo?: () => void } | null>(null); const tm = React.useRef<any>(null);
   /** EM-14-017 Vibe Undo: pass `undo` to offer a 5-second Undo button. */
-  const show = (m: string, err?: boolean, undo?: () => void) => { clearTimeout(tm.current); setT({ m, err, undo }); tm.current = setTimeout(() => setT(null), undo ? 5000 : 2600); };
-  const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }, bottom != null ? { bottom: bottom + 12 } : null]} accessibilityLiveRegion="polite"><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={t.err ? '#fff' : CC.sun} /><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t.m}</Text>
-    {t.undo ? <Text onPress={() => { const u = t.undo; clearTimeout(tm.current); setT(null); u?.(); }} accessibilityRole="button" style={{ color: CC.sun, fontWeight: '800', paddingHorizontal: 8 }}>Undo</Text> : null}</View> : null;
+  const show = (m: string, err?: boolean, undo?: () => void) => { clearTimeout(tm.current); setT({ m, err, undo }); tm.current = setTimeout(() => setT(null), undo ? 5000 : err ? 4500 : 2600); };
+  const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }, bottom != null ? { bottom: bottom + 12 } : null]} accessibilityLiveRegion="polite"><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={inkOn(t.err ? CC.coral : CC.ink)} /><Text style={{ color: inkOn(t.err ? CC.coral : CC.ink), fontWeight: '700', flex: 1 }}>{t.m}</Text>
+    {t.undo ? <Text onPress={() => { const u = t.undo; clearTimeout(tm.current); setT(null); u?.(); }} accessibilityRole="button" style={{ color: inkOn(t.err ? CC.coral : CC.ink), textDecorationLine: 'underline', fontWeight: '800', paddingHorizontal: 8 }}>Undo</Text> : null}</View> : null;
   return { toast, show };
 }
 /** v6 pill segmented control for Hush (grey-sea track, white raised selection). */

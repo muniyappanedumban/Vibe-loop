@@ -1,4 +1,4 @@
-// RJI panel (#12, #15): each tab calls its route, hides behind its switch, asks before deleting, and is registered and linked.
+// RAJI panel (#12, #15): each tab calls its route, hides behind its switch, asks before deleting, and is registered and linked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -34,7 +34,7 @@ test('deleting asks first with the in-app dialog, never Alert', () => {
 
 test('export shares the file', () => { assert.match(fn('ActivityTab'), /Share\.share\(/); });
 
-test('registered in the navigator and linked from RJI settings', () => {
+test('registered in the navigator and linked from RAJI settings', () => {
   assert.match(src('src/screens/extras/index.ts'), /import \{ RjiPanel \} from '\.\.\/RjiPanel';\nObject\.assign\(ADDON_SCREENS, \{ RjiPanel \}\)/);
   assert.match(src('src/navigation/routes.ts'), /name: 'RjiPanel'/);
   assert.match(src('src/screens/RjiAi.tsx'), /navigation\.navigate\('RjiPanel'\)/);

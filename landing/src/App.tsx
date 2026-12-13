@@ -7,6 +7,7 @@ import { FeatureDetail, FeaturesIndex } from './pages/Features';
 import { Advertisers, Business, Creators } from './pages/Audience';
 import { About, Help, Safety } from './pages/Company';
 import Contact from './pages/Contact';
+import { Enterprise } from './pages/Enterprise';
 import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ChildSafety, DeleteAccount } from './pages/PlayPages';
@@ -14,6 +15,9 @@ import { ProductDetail, ProductsIndex } from './pages/Products';
 
 /** R160: a page staff hid in admin Websites answers as not found; while the answer is on its way it shows as built. */
 function Hideable({ page, children }: { page: string; children: React.ReactElement }) { return pageHidden(useSiteLook(), page) ? <NotFound /> : children; }
+
+/** LoopVib for Enterprise: the page exists only while the admin has both switches on (enterprise, entRequestForm). */
+function EnterpriseGate() { return useSiteLook()?.enterprise === true ? <Enterprise /> : <NotFound />; }
 
 export function AppRoutes() {
   return (
@@ -26,6 +30,7 @@ export function AppRoutes() {
         <Route path="products/:slug" element={<Hideable page="products"><ProductDetail /></Hideable>} />
         <Route path="creators" element={<Hideable page="creators"><Creators /></Hideable>} />
         <Route path="business" element={<Hideable page="business"><Business /></Hideable>} />
+        <Route path="enterprise" element={<EnterpriseGate />} />
         <Route path="advertisers" element={<Hideable page="advertisers"><Advertisers /></Hideable>} />
         <Route path="safety" element={<Safety />} />
         <Route path="delete-account" element={<DeleteAccount />} />

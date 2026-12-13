@@ -8,9 +8,9 @@ from app import db, db_held as H
 
 @pytest.fixture
 def pool(tmp_path):
-    old = db.SessionLocal.kw["bind"]; e = create_engine(f"sqlite:///{tmp_path}/x.db", connect_args={"check_same_thread": False}); db.SessionLocal.configure(bind=e); known = dict(H.HELD); H.HELD.clear()
+    old = db.SessionLocal.kw["bind"]; e = create_engine(f"sqlite:///{tmp_path}/x.db", connect_args={"check_same_thread": False}); db.SessionLocal.configure(bind=e); known = dict(H.HELD); H.HELD.clear(); mine = H._mine(); left = list(mine); mine.clear()      # a session an earlier test left open is not this one's
     yield e.pool
-    H.HELD.clear(); H.HELD.update(known); db.SessionLocal.configure(bind=old); e.dispose()
+    H.HELD.clear(); H.HELD.update(known); mine.clear(); mine.update(left); db.SessionLocal.configure(bind=old); e.dispose()
 
 
 def test_a_held_connection_is_named_once_it_matters(pool):

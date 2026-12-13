@@ -12,7 +12,7 @@ WORDS = r"Instagram|WhatsApp|Snapchat|TikTok|YouTube|Facebook|Messenger|Telegram
 STR = re.compile(r"""(['"`])((?:(?!\1).){0,400}?\b(?:""" + WORDS + r""")\b(?:(?!\1).){0,400}?)\1""", re.I)
 SKIP_FILES = {"mobile/src/lib/lexicon.ts"}     # the map FROM borrowed words TO ours
 ALLOWED = {                                     # file → why a provider must be named there
-    "backend/app/rji_shield.py": "RJI Shield scam patterns quote the apps scammers name (e.g. 'pay on WhatsApp'); never shown as a feature",
+    "backend/app/rji_shield.py": "RAJI Shield scam patterns quote the apps scammers name (e.g. 'pay on WhatsApp'); never shown as a feature",
     "admin/src/store.ts": "admin integrations list (real providers staff connect)",
     "admin/src/App.tsx": "admin integrations / keys",
     "backend/app/routes_keys.py": "provider key slots",
@@ -22,6 +22,7 @@ ALLOWED = {                                     # file → why a provider must b
     "backend/app/alert_sink.py": "webhook formats",
     "mobile/src/lib/linkSafety.ts": "lookalike-domain check: the real hosts it protects people from imitations of",
     "backend/app/web_views.py": "tells link-preview robots (by their user-agent) from people, to send them a small page; never shown",
+    "backend/app/rji_zero.py": "RAJI 1.0 question patterns: words people type (matched against the question, never shown)",
     "backend/app/ai_spam.py": "spam/scam DETECTION patterns (chat-link hosts like t.me / wa.me), matched against comments, never shown to people",
 }
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic

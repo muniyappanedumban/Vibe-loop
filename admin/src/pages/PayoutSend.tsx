@@ -12,6 +12,21 @@ const NAME: Record<string, string> = { razorpayx: 'RazorpayX', cashfreePayouts: 
 const rs = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' IST';
 
+type Live = { live: boolean; gateways: { name: string; set: boolean; webhookSet: boolean; mode: 'test' | 'live' | null; source: 'server' | 'admin' | null }[] };
+/** Taking real money from customers: are the keys there, test or live, and the owner's switch (OFF until the owner allows it). Keys are never shown. */
+export function PayLive() {
+  const { ApiErr } = KIT; const q = useApi<Live>('/admin/money/live'); const me = useApi<{ role: string }>('/admin/me/permissions'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  if (q.error) return <ApiErr msg={q.error} retry={q.reload} />;
+  if (!q.data) return null;
+  const set = async (on: boolean) => { if (on && !(await sure('Allow live payments? Customers will then pay real money when live keys are set.'))) return; setBusy(true); setMsg('');
+    try { await api('/admin/money/live', { method: 'PUT', body: { on } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <div className="banner"><p><b>Customer payments</b></p>
+    {q.data.gateways.map(g => <p key={g.name}>{g.name === 'razorpay' ? 'Razorpay' : 'Cashfree'}: {g.set ? `keys set (${g.source === 'server' ? 'server secrets' : 'saved in admin'}), ${g.mode === 'live' ? 'LIVE: real money' : 'test: no real money'}, webhook secret ${g.webhookSet ? 'set' : 'not set'}` : 'keys not set'}.</p>)}
+    <p>Taking real money is {q.data.live ? <b>ALLOWED by the owner</b> : 'refused by the server until the owner allows it'}.</p>
+    {q.data.live ? <button className="btn sm" disabled={busy} onClick={() => set(false)}>Stop live payments</button> : me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={() => set(true)}>Allow live payments…</button> : null}
+    {msg ? <p role="alert">{msg}</p> : null}</div>;
+}
+
 /** What is true about sending here, instead of a fixed sentence. */
 export function PayoutRail() {
   const { ApiErr } = KIT; const q = useApi<Info>('/admin/payouts/send-screen'); const me = useApi<{ role: string }>('/admin/me/permissions'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
@@ -20,10 +35,10 @@ export function PayoutRail() {
   const on = q.data.providers.filter(p => p.configured);
   const live = async (v: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/payouts/live', { method: 'PUT', body: { on: v } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const set = async (v: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/payouts/send-screen', { method: 'PUT', body: { on: v } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  return <div className="banner"><p>{on.length ? `Set up for payouts: ${on.map(p => `${NAME[p.name] ?? p.name} (${p.mode === 'live' ? 'LIVE: real money' : 'test: no real money'})`).join(', ')}.` : 'No payout provider is set up, so nothing can be sent.'} Approving a payout doesn’t send it.</p>
+  return <><PayLive /><div className="banner"><p>{on.length ? `Set up for payouts: ${on.map(p => `${NAME[p.name] ?? p.name} (${p.mode === 'live' ? 'LIVE: real money' : 'test: no real money'})`).join(', ')}.` : 'No payout provider is set up, so nothing can be sent.'} Approving a payout doesn’t send it.</p>
     <p>The send screen is {q.data.on ? 'shown' : 'hidden'}. This only shows or hides it.</p>
     <p>Sending real money is {q.data.live ? <b>ALLOWED by the owner</b> : 'refused by the server until the owner allows it'}.</p>
-    {me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={() => set(!q.data!.on)}>{q.data.on ? 'Hide the send screen' : 'Show the send screen'}</button> : null}{q.data.live && me.data ? <button className="btn sm" disabled={busy} onClick={() => live(false)}>Refuse live payouts again</button> : me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={async () => await sure('Allow sending REAL money to creators? Finance staff can then send approved payouts.') && live(true)}>Allow live payouts</button> : null}{msg ? <p role="alert">{msg}</p> : null}</div>;
+    {me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={() => set(!q.data!.on)}>{q.data.on ? 'Hide the send screen' : 'Show the send screen'}</button> : null}{q.data.live && me.data ? <button className="btn sm" disabled={busy} onClick={() => live(false)}>Refuse live payouts again</button> : me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={async () => await sure('Allow sending REAL money to creators? Finance staff can then send approved payouts.') && live(true)}>Allow live payouts</button> : null}{msg ? <p role="alert">{msg}</p> : null}</div></>;
 }
 
 /** Only what OUR server clearly answered. A proxy's own 502, a timeout or a lost connection has no code and is never a no. */

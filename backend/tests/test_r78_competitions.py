@@ -5,7 +5,6 @@ from app import config, competitions as C
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from app import models as M
-import pytest
 
 
 def _on(mp):
@@ -249,7 +248,7 @@ def test_the_lists_the_screens_need(client, riya, admin, monkeypatch):
     assert one(riya)["teams"] == [{"id": t["id"], "name": "Night owls", "members": 1, "mine": False}] and one(riya)["in"] is False
     assert client.post(f"/competitions/{c['id']}/entries/{t['id']}/join", headers=riya).status_code == 200
     assert one(riya)["in"] is True and one(riya)["myName"] == "Night owls"
-    assert client.delete(f"/competitions/{c['id']}/entries/mine", headers=riya).status_code == 200
+    did = client.delete(f"/competitions/{c['id']}/entries/mine", headers=riya); assert did.status_code == 200
     client.post(f"/edges/block/{me2}", headers=riya); assert one(riya)["teams"] == []; client.post(f"/edges/block/{me2}", headers=riya)
     client.post(f"/admin/competitions/{c['id']}/cancel", headers=admin, json={"reason": "test is over"})
     with SessionLocal() as db:

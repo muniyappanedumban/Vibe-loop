@@ -1,14 +1,14 @@
-"""RJI AI for the admin (owner 12 Dec: "RJI for admin business management … admin campaigns … leads … analysis and improvements … Take me there";
-vibeloop1: "RJI Admin Insights on self-hosted Ollama, read-only, every suggestion needs an admin click"). features.rjiAdmin OFF.
+"""RAJI for the admin (owner 12 Dec: "RAJI for admin business management … admin campaigns … leads … analysis and improvements … Take me there";
+vibeloop1: "RAJI Admin Insights on self-hosted Ollama, read-only, every suggestion needs an admin click"). features.rjiAdmin OFF.
 
 One desk, read-only except one DRAFT action:
-  GET  /admin/rji/desk     sections (every RJI engine: on/off + the admin page), queues waiting for a click (promotions in review, lawful
-                           requests logged, RJI integrations waiting for a provider, Studio jobs waiting for an engine, open Shield alerts,
-                           support tickets that came through RJI), numbers (Promotion Centre serves/seen/skipped today and this week, the
-                           paid ads network's active campaigns and verified spend, lead responses, RJI plans by tier) and rule-based
+  GET  /admin/rji/desk     sections (every RAJI engine: on/off + the admin page), queues waiting for a click (promotions in review, lawful
+                           requests logged, RAJI integrations waiting for a provider, Studio jobs waiting for an engine, open Shield alerts,
+                           support tickets that came through RAJI), numbers (Promotion Centre serves/seen/skipped today and this week, the
+                           paid ads network's active campaigns and verified spend, lead responses, RAJI plans by tier) and rule-based
                            suggestions; `summary` from the self-hosted model when rji_models serverOn (labelled, never acts).
   POST /admin/rji/desk/promotion-draft   {idea, brandId, format, surfaces, states?, districts?, skippable, maxSec, startAt?, endAt?}
-                           → RJI drafts title and text (rji_content.draft) and creates a Promotion DRAFT through promotions.create: the same
+                           → RAJI drafts title and text (rji_content.draft) and creates a Promotion DRAFT through promotions.create: the same
                            review, approval and reach rules; nothing goes live from here. The admin's own "ads" are the Promotion Centre:
                            free (no advertiser money), to all or by State / district / PIN, once a day or up to EVENT_CAP, skippable or
                            full-screen non-skippable within the owner's caps, image / video / text / banner / card, counted by the server.
@@ -32,11 +32,11 @@ PAGES = {"rji": "rjiai", "rjiChat": "rjiai", "rjiVoice": "rjiai", "rjiAutomation
          "rjiShield": "safetydesk", "rjiLangDetect": "rjiai", "rjiAdmin": "rjiai", "lawfulRequestDesk": "lawful"}
 TAKE = [("Promotion Centre (your posts, videos, stories and ads to everyone)", "promocentre"), ("Promos", "promos"), ("Ads Desk (paid network)", "adsdesk"), ("Leads", "leads"),
         ("Vibe Desk (support)", "supportdesk"), ("Safety alerts", "safetydesk"), ("Lawful requests", "lawful"), ("Money switches", "money"), ("Our other apps", "appfamily"),
-        ("All switches", "switches"), ("Users", "users"), ("Public website", "publicwebsite"), ("RJI AI", "rjiai")]
+        ("All switches", "switches"), ("Users", "users"), ("Public website", "publicwebsite"), ("RAJI", "rjiai")]
 
 def _on(db: Session) -> None:
     from .realtime import feature
-    if feature(db, None, "rjiAdmin") is not True: raise HTTPException(404, "RJI for admin is off (switch rjiAdmin)")
+    if feature(db, None, "rjiAdmin") is not True: raise HTTPException(404, "RAJI for admin is off (switch rjiAdmin)")
 
 def _count(db: Session, stmt) -> int: return int(db.scalar(stmt) or 0)
 
@@ -73,8 +73,8 @@ def queues(db: Session) -> list[dict]:
     q = [{"what": "Promotions waiting for review", "n": _count(db, select(func.count()).select_from(Promotion).where(Promotion.status == "in_review")), "page": "promocentre"},
          {"what": "Lawful requests logged, not yet approved", "n": _count(db, select(func.count()).select_from(M.KV).where(M.KV.ns == "lawful", M.KV.value["status"].as_string() == "logged")), "page": "lawful"},
          {"what": "Studio clips waiting for an engine", "n": _count(db, select(func.count()).select_from(M.KV).where(M.KV.ns == "rji", M.KV.key.like("studio:%"), M.KV.value["status"].as_string() == "engine_waiting")), "page": "rjiai"},
-         {"what": "Open RJI Shield alerts", "n": _count(db, select(func.count()).select_from(M.KV).where(M.KV.ns == NS_ALERT, M.KV.value["type"].as_string() == "rji_scam", M.KV.value["status"].as_string() == "open")), "page": "safetydesk"},
-         {"what": "Support tickets that came through RJI, open", "n": _count(db, select(func.count()).select_from(M.Ticket).where(M.Ticket.details.like("[asked RJI AI first]%"), M.Ticket.status.in_(("open", "assigned", "reviewing", "escalated", "reopened")))), "page": "supportdesk"}]
+         {"what": "Open RAJI Shield alerts", "n": _count(db, select(func.count()).select_from(M.KV).where(M.KV.ns == NS_ALERT, M.KV.value["type"].as_string() == "rji_scam", M.KV.value["status"].as_string() == "open")), "page": "safetydesk"},
+         {"what": "Support tickets that came through RAJI, open", "n": _count(db, select(func.count()).select_from(M.Ticket).where(M.Ticket.details.like("[asked RAJI first]%"), M.Ticket.status.in_(("open", "assigned", "reviewing", "escalated", "reopened")))), "page": "supportdesk"}]
     try:
         from .rji_auto import ADMIN_DEFAULT, PROVIDERS
         row = db.get(M.KV, {"ns": "rji", "key": "integrations"}); adm = {**ADMIN_DEFAULT, **(dict(row.value or {}) if row else {})}
@@ -90,11 +90,11 @@ def suggestions(n: dict, q: list[dict]) -> list[str]:
     if w["served"] and w["skipped"] / max(w["served"], 1) > 0.5: s.append("More than half of served promotions were skipped: shorten the video, or make the first 2 seconds carry the message.")
     if p["nonSkippableLive"]: s.append(f"{p['nonSkippableLive']} non-skippable promotion(s) live: keep them within the owner's caps and give the reason people see.")
     if p["inReview"]: s.append(f"{p['inReview']} promotion(s) wait for a second person's review before anyone sees them.")
-    if not p["live"]: s.append("No promotion is live. Draft one here: RJI writes the text, you review it in the Promotion Centre.")
+    if not p["live"]: s.append("No promotion is live. Draft one here: RAJI writes the text, you review it in the Promotion Centre.")
     for x in q:
         if x["n"] and x["what"].startswith("Lawful"): s.append("A lawful request is logged and needs a second security admin.")
     if n.get("paidAds") and n["paidAds"]["pendingReview"]: s.append(f"{n['paidAds']['pendingReview']} paid campaign(s) wait for review in the Ads Desk.")
-    return s or ["Nothing stands out today. Numbers are measured server-side; RJI suggests, you decide."]
+    return s or ["Nothing stands out today. Numbers are measured server-side; RAJI suggests, you decide."]
 
 def _summary(db: Session, n: dict, q: list[dict], s: list[str]) -> dict | None:
     from .rji_models import config, server_reply
@@ -109,7 +109,7 @@ def desk(db: Session = Depends(get_db), a: M.User = Depends(perm("config"))):
     _on(db)
     from .rji_ai import ENGINES
     n = numbers(db); q = queues(db); s = suggestions(n, q)
-    sections = [{"key": k, "name": v, "on": bool(BASE["features"].get(k)), "page": PAGES.get(k, "switches")} for k, v in [("rji", "RJI AI (master)"), *ENGINES.items(), ("rjiAdmin", "RJI for admin (this desk)"), ("lawfulRequestDesk", "Lawful-request desk")]]
+    sections = [{"key": k, "name": v, "on": bool(BASE["features"].get(k)), "page": PAGES.get(k, "switches")} for k, v in [("rji", "RAJI (master)"), *ENGINES.items(), ("rjiAdmin", "RAJI for admin (this desk)"), ("lawfulRequestDesk", "Lawful-request desk")]]
     return {"sections": sections, "queues": q, "numbers": n, "suggestions": s, "summary": _summary(db, n, q, s), "takeMeThere": [{"label": l, "page": p} for l, p in TAKE],
             "rules": ["Read-only: every change is a click on the page it links to.", "Admin promotions are free and counted by the server; no advertiser money is involved.",
                       "No targeting by mobile number; State and district come from the profile or PIN."]}
@@ -124,7 +124,7 @@ class DraftIn(BaseModel):
 
 @router.post("/admin/rji/desk/promotion-draft")
 def promotion_draft(b: DraftIn, db: Session = Depends(get_db), a: M.User = Depends(perm("marketing"))):
-    """RJI writes; the Promotion Centre's own create (validation, brand rights, review flow) stores a DRAFT. Nothing is live."""
+    """RAJI writes; the Promotion Centre's own create (validation, brand rights, review flow) stores a DRAFT. Nothing is live."""
     _on(db)
     from .promotions import PromotionIn, create, Media, Zone
     from .rji_content import draft

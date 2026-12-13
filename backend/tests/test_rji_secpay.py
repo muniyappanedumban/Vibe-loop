@@ -1,4 +1,4 @@
-"""Security and payments audit, 12 Dec (RJI plans): a coupon's use is counted on RJI orders, once per person and up to its limit."""
+"""Security and payments audit, 12 Dec (RAJI plans): a coupon's use is counted on RAJI orders, once per person and up to its limit."""
 import pytest
 from app import config_resolver as R, models as M
 from app.db import SessionLocal
@@ -24,7 +24,7 @@ def test_caller_details_only_while_that_person_is_ringing_you(client, riya, monk
     from app import rji_ai
     monkeypatch.setattr(rji_ai, "gate", lambda *a, **k: {"tier": "free"})
     from app.config_resolver import BASE
-    monkeypatch.setitem(BASE["features"], "rji", True)      # main RJI switch on (vl5 RjiOff answers 404 under it while off)
+    monkeypatch.setitem(BASE["features"], "rji", True)      # main RAJI switch on (vl5 RjiOff answers 404 under it while off)
     with SessionLocal() as db:
         other = db.query(M.User).filter(M.User.id != "usr_riya").order_by(M.User.id).first()
         oid = other.id

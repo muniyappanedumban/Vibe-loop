@@ -8,7 +8,8 @@ services:
     ports: ["80:80", "443:443"]
     environment: { API_HOST: "${API_HOST:?set API_HOST}", ADMIN_HOST: "${ADMIN_HOST:?set ADMIN_HOST}", WEB_HOST: "${WEB_HOST:-www-staging.vibeloop.dendoadd.in}",
       API_HOST_NEW: "${API_HOST_NEW:-}", ADMIN_HOST_NEW: "${ADMIN_HOST_NEW:-}", WEB_HOST_NEW: "${WEB_HOST_NEW:-}",   # LoopVib addresses, beside the old
-      API_ORIGINS_NEW: "${API_HOST_NEW:+https://${API_HOST_NEW} wss://${API_HOST_NEW}}", OLD_PAGES_REDIRECT: "${OLD_PAGES_REDIRECT:-off}" }
+      API_ORIGINS_NEW: "${API_HOST_NEW:+https://${API_HOST_NEW} wss://${API_HOST_NEW}}", OLD_PAGES_REDIRECT: "${OLD_PAGES_REDIRECT:-off}",
+      SITE_GATE: "${SITE_GATE:-gate_off}", SITE_USER: "${SITE_USER:-loopvib}", SITE_HASH: "${SITE_HASH:-}" }   # password on the admin and website hosts (the deploy sets it)
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro", "./ads-portal:/srv/ads:ro"]   # web-app: user app web build (publish-web-app.sh)
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped

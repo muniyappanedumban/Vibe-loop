@@ -30,7 +30,7 @@ def test_english_only_and_the_old_preset_is_put_right_once(client, monkeypatch):
     from app import models as M
     from app.db import SessionLocal
     from app.routes_config import bump
-    monkeypatch.setenv("ENV", "staging"); lang = ("languagePacks", "langDrafts", "pushInLanguage")
+    monkeypatch.setenv("ENV", "staging"); lang = ("languagePacks", "langDrafts", "pushInLanguage", "sealed", "sealedGroups")
 
     def features():
         with SessionLocal() as db: return (db.get(M.KV, ("config", "base")).value or {}).get("features") or {}
@@ -38,7 +38,8 @@ def test_english_only_and_the_old_preset_is_put_right_once(client, monkeypatch):
     def put(db, value):
         db.merge(M.KV(ns="config", key="base", value=value)); bump(db); db.commit()
     with SessionLocal() as db:
-        on, kept = SP.plan(db); assert not set(lang) & set(on) and all(kept[k] == "English only" for k in lang)
+        on, kept = SP.plan(db); assert not set(lang) & set(on) and all(kept[k] == "English only" for k in lang[:3]) and all(kept[k] == "needs keys on every phone" for k in lang[3:])
+        assert "travelOfflineMap" not in on and kept["travelOfflineMap"] == "map provider terms"
         row = db.get(M.KV, ("config", "base")); first = dict(row.value) if row else None
         put(db, {**(first or {}), "features": {**((first or {}).get("features") or {}), **{k: True for k in lang}}})
     try:

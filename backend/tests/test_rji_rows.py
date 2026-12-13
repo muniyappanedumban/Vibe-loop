@@ -168,3 +168,28 @@ def test_wake_word_needs_the_admin_switch_and_the_persons_own_opt_in(client, riy
     assert client.get("/rji/phone/capabilities", headers=riya).json()["wake"]["listening"] is True
     assert client.put("/rji/settings", json={"wakeWord": False}, headers=riya).status_code == 200
     assert client.get("/rji/phone/capabilities", headers=riya).json()["wake"]["listening"] is False               # the person's own no
+
+
+def test_no_lifetime_promise_in_any_rji_text_or_saved_plan(client, riya, admin, on):
+    """Owner 13 Dec: no "Free Lifetime". None in what RAJI's code, screens or English strings say; an admin can't save one; one saved before the rule is not shown."""
+    import json, pathlib, re
+    from app import models as M
+    from app.db import SessionLocal
+    from app.rji_plans import NO_PROMISE, NS
+    root = pathlib.Path(__file__).resolve().parents[2]; bad = []
+    files = [*root.glob("backend/app/rji_*.py"), *root.glob("mobile/src/screens/Rji*.tsx"), root / "mobile/src/screens/rjiKit.tsx", *root.glob("admin/src/pages/Rji*.tsx")]
+    assert len(files) > 20
+    for f in files:
+        for n, line in enumerate(f.read_text().split("\n"), 1):
+            for q in re.findall(r"""(?:"[^"\n]*"|'[^'\n]*'|>[^<{\n]+<)""", line):      # what a person can read: strings and screen text, not code comments
+                if NO_PROMISE.search(q) and "NO_PROMISE" not in line: bad.append(f"{f.name}:{n} {q[:60]}")
+    for k, v in json.loads((root / "backend/app/i18n_packs/_app_strings.json").read_text()).items():
+        if "Rji" in k and NO_PROMISE.search(str(v)): bad.append(f"{k} {v[:60]}")
+    assert not bad, bad
+    on()
+    for body in ({"free": {"name": "Free Lifetime"}}, {"plus": {"blurb": "Yours forever"}}, {"free": {"name": "Life-time Free"}}):
+        assert client.put("/admin/rji/plans", headers=admin, json=body).status_code == 400, body
+    with SessionLocal() as db: db.merge(M.KV(ns=NS, key="plans", value={"free": {"name": "Free Lifetime", "blurb": "Free for life"}})); db.commit()
+    free = next(t for t in client.get("/rji/plans", headers=riya).json()["tiers"] if t["tier"] == "free")
+    assert free["name"] == "Free" and not NO_PROMISE.search(json.dumps(client.get("/rji/plans", headers=riya).json()))
+    assert not NO_PROMISE.search(json.dumps(client.get("/admin/rji/plans", headers=admin).json()))

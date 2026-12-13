@@ -1,3 +1,6 @@
+import { useSimple } from '../../lib/simple';
+import { SettingsSimple } from '../../screens/SettingsSimple';
+import { MoreTools } from '../../components/MoreTools';
 import { shortWords } from '../shortWords';
 import { maySignOut } from '../../lib/maySignOut';
 import { usePulled } from '../../lib/usePulled';
@@ -11,6 +14,7 @@ import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsibl
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
 import { FeedbackPrompt } from '../../components/FeedbackPrompt';
+import { SkySide } from '../../theme/skylineHooks';
 import { catalogOn, itemId } from '../../lib/catalog10k';
 import { StorageToolsCard, NotifRulesCard, PrivacyExceptionsCard } from '../cat10kCards';
 import { inTurn, saver } from '../../lib/saver';
@@ -82,15 +86,17 @@ const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6)
 
 // ---------------- hub ----------------
 import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
-export function HushSettings({ navigation }: any) {
+export function HushSettings({ navigation, route }: any) {
+  const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: the same 8 groups as Glow; "All settings" opens this page in full
   const on = useFeature('hushSettings'); const sess = useSession(); const p = useChat(s => s.profile); const { st } = useHush();
   if (!on) return <Off title={$t("app.chat.screens.HushSettings.hush_control_room", "Hush Control Room")} />;
   if (!online()) return <SignInNeeded navigation={navigation} />;
+  if (simple) return <SettingsSimple navigation={navigation} side="hush" />;
   const me = sess.accounts.find(a => a.id === sess.activeId); const go = (r: string, params?: any) => () => navigation.navigate(r, params);
   return (
     <CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.hush_control_room", "Hush Control Room")} sub={$t("app.chat.screens.HushSettings.your_quiet_side_your_rules", "Your quiet side, your rules")} />
-      <SettingsFinder navigation={navigation} side="hush" />
+      <SkySide.Provider value="hush"><SettingsFinder navigation={navigation} side="hush" /><MoreTools /></SkySide.Provider>
       <CCard onPress={go('HushProfile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <CAvatar name={p?.name ?? me?.name ?? ''} h={me?.hue ?? 180} size={52} uri={p?.avatar_chat ?? p?.avatar_social} />
         <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
@@ -303,7 +309,7 @@ export function HushChats({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.how_hush_looks_behaves", "How Hush looks & behaves")} />
-      <FeedbackPrompt app="hush" />
+      <SkySide.Provider value="hush"><FeedbackPrompt app="hush" /></SkySide.Provider>
       {fFade ? <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.default_fade_timer_for_new_chats", "Default fade timer for new chats")}</Text>
         <Chips opts={[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']]} value={s.defaultFadeSec} onPick={v => patch({ defaultFadeSec: v })} />
@@ -490,7 +496,7 @@ export function HushAbout({ navigation, route }: any) {
       <CHeader title={glow ? 'About LoopVib' : 'About Hush'} />
       <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
         <Text style={ct.h3}>{glow ? 'LoopVib · Glow & Hush' : 'Hush · the quiet side of LoopVib'}</Text>
-        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID, no phone number.' : 'Private chats, your Squad, Moods and Hoods. No phone number, ever.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
+        <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, your Squad, Moods and Hoods, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
       </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>

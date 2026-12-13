@@ -1,4 +1,4 @@
-// RJI Duet in a 1:1 Hush chat: hidden unless all three switches are on, asks only when both turned it on, and the posted message is labelled.
+// RAJI Duet in a 1:1 Hush chat: hidden unless all three switches are on, asks only when both turned it on, and the posted message is labelled.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ test('asking needs both people, a real question and no request in flight', () =>
 });
 test('the chat message says it is AI-written and shows the question', () => {
   const m = duetPost('  Where to eat? ', ' Try the mess near the bus stand. ');
-  assert.ok(m.startsWith('RJI AI (AI-written)\n')); assert.match(m, /Asked: Where to eat\?\n\nTry the mess/);
+  assert.ok(m.startsWith('RAJI (AI-written)\n')); assert.match(m, /Asked: Where to eat\?\n\nTry the mess/);
   assert.match(DUET_PRIVACY, /does not read this chat/);
 });
 test('the chat screen mounts both controls once, and the controls check the switches themselves', () => {

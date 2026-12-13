@@ -11,6 +11,7 @@ import { Fx, useMotion } from '../lib/motion';
 import { openPaymentResult } from './Payments';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native';
+import { RadiusMap } from '../components/RadiusMap';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { FixedFooter, FooterHost } from '../components/UI';
@@ -26,6 +27,7 @@ import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProbl
 import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { countWord } from '../lib/glowGaps';
+import { CompanyRow } from './CompanyPanel';
 
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -45,7 +47,8 @@ function useLoad<T>(path: string | null, deps: any[] = []) {
 // ---------------- home / sign-up ----------------
 export function Business({ navigation }: any) {
   const st = useStyles(make_st, 'screens.Business.st');
-  const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RJI helps inside Ads Manager (OFF by default)
+  const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RAJI helps inside Ads Manager (OFF by default)
+  const payOpen = useConfig(x => (x.cfg.features as any)?.money === true && (x.cfg.features as any)?.ads === true);      // payments closed: drafts only, and the page says so
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
   const [topup, setTopup] = useState('500'); const [pay, setPay] = useState<PayOrder | null>(null);
@@ -53,7 +56,7 @@ export function Business({ navigation }: any) {
   const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
     try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) setPay({ ...r, amount: amt }); else if (r.orderId) openPaymentResult(r.orderId); else show(r.message ?? 'Order created'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (!online()) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><Card><Text style={T.small}>{$t("app.screens.Business.sign_in_to_manage_ads", "Sign in to manage ads.")}</Text></Card></Screen>;
-  if (acc.err?.status === 403) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><Card><Text style={T.small}>{$t("app.screens.Business.ads_manager_is_switched_off_right_now", "Ads Manager is switched off right now.")}</Text></Card></Screen>;
+  if (acc.err?.status === 403) return <Screen><Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} /><CompanyRow navigation={navigation} /><Card><Text style={T.small}>{$t("app.screens.Business.ads_manager_is_switched_off_right_now", "Ads Manager is switched off right now.")}</Text></Card></Screen>;
   if (acc.err?.status === 404) return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={$t("app.screens.Business.promote_your_business_on_glow", "Promote your business on Glow")} />
@@ -75,7 +78,8 @@ export function Business({ navigation }: any) {
     <FooterHost><Screen>
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={a?.businessName ?? 'Your business'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
-      {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
+      <CompanyRow navigation={navigation} />
+      {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RAJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
@@ -94,11 +98,11 @@ export function Business({ navigation }: any) {
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
         <Card>
           <Text style={T.h3}>{$t("app.screens.Business.add_funds", "Add funds")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
+          {!payOpen ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.payments_closed", "Payments are not open yet. You can prepare campaigns now; they are kept as drafts.")}</Text> : <><View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
             <View style={{ flex: 1 }}><Field label={`Amount (min ${inr(a.policy?.minTopup)})`} value={topup} onChangeText={v => setTopup(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" /></View>
             <Btn small title={busy ? '…' : 'Pay'} icon="cash" disabled={busy || a.status !== 'verified'} onPress={addFunds} style={{ marginBottom: 12 }} />
           </View>
-          {a.status !== 'verified' ? <Text style={T.small}>{$t("app.screens.Business.funds_can_be_added_once_your_business_is", "Funds can be added once your business is verified.")}</Text> : null}
+          {a.status !== 'verified' ? <Text style={T.small}>{$t("app.screens.Business.funds_can_be_added_once_your_business_is", "Funds can be added once your business is verified.")}</Text> : null}</>}
         </Card>
         </CollapsibleSection>
         <CollapsibleSection screen="Business" id="billing" index={2} title={$t("app.screens.Business.billing_leads", "Billing & leads")}>
@@ -195,6 +199,7 @@ export function BusinessCampaignNew({ navigation, route }: any) {
           {townsNo ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{townsNo}</Text> : null}
           {rp?.enabled ? <><Row icon="pin" title={at ? at.label : $t("app.screens.Business.around_one_place", "Around one place")} sub={at ? `${km} km` : undefined} onPress={() => setPickAt(true)} right={at ? <Btn small kind="ghost" title={$t("app.screens.Business.remove_place", "Remove")} onPress={() => setAt(null)} /> : undefined} />
             {at ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...new Set([2, 5, 10, 25, 50, 100].filter(n => n >= rp.minKm && n <= rp.maxKm).concat(km))].sort((a, b) => a - b).map(n => <Chip key={n} label={`${n} km`} active={km === n} onPress={() => setKm(n)} />)}</View> : null}
+            {at ? <RadiusMap at={at} km={km} bg={rp.map} /> : null}
             <LocationPicker visible={pickAt} onClose={() => setPickAt(false)} onPick={p => { if (p && p.lat != null && p.lng != null) setAt({ lat: p.lat, lng: p.lng, label: p.place }); else if (p) show('Choose a place from the list, so we know where it is', 'err'); else setAt(null); }} /></> : null}
         </View> : null}
         <Card style={{ marginTop: S.md }}><Row icon="shield" title={$t("app.screens.Business.adults_only_18", "Adults only (18+)")} sub={$t("app.screens.Business.required_for_restricted_categories", "Required for restricted categories")} right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label={$t("app.screens.Business.adults_only", "Adults only")} />} /></Card>
@@ -346,6 +351,7 @@ export function BusinessBilling({ navigation }: any) {
       <Card>
         {(inv.d?.invoices ?? []).map((i: any) => <Row key={i.id} icon="book" title={`${i.number} · ${i.month ?? i.fy}`} sub={`${inr(i.gross)}${i.tax ? ` incl. GST ${inr(i.tax)}` : ''}${i.taxInvoice ? ' · tax invoice' : ''}`} onPress={() => view(i.id)} />)}
         {inv.d && !(inv.d.invoices ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.no_invoices_yet_they_re_issued_monthly_f", "No invoices yet — they’re issued monthly for what you spent.")}</Text> : null}
+        {inv.err && noAccount(inv.err) ? <Text style={T.small}>{$t("app.screens.Business.invoices_after_setup", "Your invoices show here after you set up a business account.")}</Text> : null}
         {inv.err && !noAccount(inv.err) ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices aren’t available right now.' : inv.err.msg}</Text> : null}
       </Card>
       {open ? <Card style={{ marginTop: S.md }}>

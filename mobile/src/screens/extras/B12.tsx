@@ -1,3 +1,4 @@
+import { niceDay } from '../../lib/niceDay';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -272,7 +273,7 @@ export function DailyDoodlePrompt() {
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => new Date(Date.now() - i * DAY).toISOString().slice(0, 10));
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.daily_doodle", "Daily Doodle")} sub={$t("app.screens.extras.B12.one_word_a_day_draw_it_snap_it_share_it", "One word a day — draw it, snap it, share it")} />
-    <Chips>{days.map((x, i) => <Chip key={x} label={i === 0 ? 'Today' : x.slice(5)} active={(day ?? days[0]) === x} onPress={() => setDay(i === 0 ? null : x)} />)}</Chips>
+    <Chips>{days.map((x, i) => <Chip key={x} label={i === 0 ? 'Today' : niceDay(x, false)} active={(day ?? days[0]) === x} onPress={() => setDay(i === 0 ? null : x)} />)}</Chips>
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{d.today ? "TODAY'S WORD" : `WORD FOR ${d.day}`}</Text><Mo motionKey="glow.r72_glow_extras_doodle_prompt_scribble" trigger={d.word}><Text style={[T.h1, { marginTop: 6 }]}>{d.word}</Text></Mo>

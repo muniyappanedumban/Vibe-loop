@@ -12,11 +12,15 @@ import { pastedLink } from '../../lib/pastedLink';
 import { scanKind } from '../../lib/scanKind';
 import { openIncoming } from '../../lib/links';
 import { useSwitch } from '../../lib/config';
+import { useSimple } from '../../lib/simple';
+import { CodePage } from './CodePage';
+import { MyCodeFull } from './People';
 
 const tokenOf = (s: string) => { const m = s.trim().match(/(?:(?:loopvib|vibeloop):\/\/qr\/|\/qr\/)?([A-Za-z0-9_-]{10,64})$/); return m ? m[1] : null; };
 type Preview = { kind: 'join' | 'request'; target: { kind: 'town' | 'group'; id: string; name: string; rules?: boolean; members?: number; purpose?: string }; alreadyMember: boolean; expiresAt: number };
 
-export function QrJoin({ navigation, route }: any) {
+export function QrJoin(p: any) { const simple = useSimple(); return simple && !p.route?.params?.token ? <CodePage first="scan" mine={top => <MyCodeFull top={top} />} scan={top => <QrScan {...p} top={top} />} /> : <QrScan {...p} />; }   // simple version: the Scan tab of My code; an opened link goes straight to what it joins
+export function QrScan({ navigation, route, top }: any) {
   const postQr = useSwitch('postQr'); const qrPair = useSwitch('qrPair'); const sent = useRef('');   // owner 12 Dec (d): the scanner also opens post, Flick and profile links (OFF = join codes only)
   const { toast, show } = useCToast(); const [raw, setRaw] = useState<string>(route?.params?.token ?? ''); const [tok, setTok] = useState<string | null>(route?.params?.token ?? null);
   const [pv, setPv] = useState<Preview | null>(null); const [err, setErr] = useState<string | null>(null); const [rules, setRules] = useState(false); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
@@ -35,12 +39,12 @@ export function QrJoin({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.QrJoin.scan_to_join", "Scan to join")} sub={$t("app.chat.screens.QrJoin.hoods_and_hush_groups", "Hoods and Hush groups")} />
+      {top ?? <CHeader title={$t("app.chat.screens.QrJoin.scan_to_join", "Scan to join")} sub={$t("app.chat.screens.QrJoin.hoods_and_hush_groups", "Hoods and Hush groups")} />}
       {!tok ? <>
         {Cam && perm?.granted ? <View style={{ height: 280, borderRadius: 18, overflow: 'hidden', marginBottom: 12 }}>
           <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }: any) => { const k = scanKind(String(data), postQr, qrPair); if (k?.kind === 'join') setTok(k.token); else if (k?.kind === 'pair' && sent.current !== k.id) { sent.current = k.id; navigation.replace('QrPairApprove', { id: k.id, n: k.n }); } else if (k?.kind === 'link' && sent.current !== k.url) { sent.current = k.url; openIncoming(k.url, navigation.navigate); } }} />
         </View> : Cam ? <CBtn title={$t("app.chat.screens.QrJoin.allow_the_camera_to_scan", "Allow the camera to scan")} icon="camera" onPress={() => ask()} /> : null}
-        <CInput label={$t("app.chat.screens.QrJoin.or_paste_the_invite_link", "Or paste the invite link")} value={raw} onChangeText={setRaw} autoCapitalize="none" placeholder={$t("app.chat.screens.QrJoin.vibeloop_qr", "vibeloop://qr/…")} />
+        <CInput label={top ? $t("app.chat.screens.CodePage.paste", "Paste an invite link or a group's code link") : $t("app.chat.screens.QrJoin.or_paste_the_invite_link", "Or paste the invite link")} value={raw} onChangeText={setRaw} autoCapitalize="none" placeholder={top ? undefined : $t("app.chat.screens.QrJoin.vibeloop_qr", "vibeloop://qr/…")} />
         <CBtn title={$t("app.chat.screens.QrJoin.open", "Open")} disabled={!other && !tokenOf(raw)} onPress={() => other ? navigation.replace(other.route, other.params) : setTok(tokenOf(raw))} />
       </> : err ? <CCard><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.scan_another", "Scan another")} onPress={() => { setTok(null); setErr(null); }} /></CCard>
         : !pv ? <Text style={ct.small}>{$t("app.chat.screens.QrJoin.checking_the_code", "Checking the code…")}</Text> : (

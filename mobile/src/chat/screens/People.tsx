@@ -37,6 +37,13 @@ import { MediaTray } from '../../components/MediaTray';
 import { useMediaTray } from '../../lib/media';
 import { AppState, Image, Platform } from 'react-native';
 import { SignInNeeded } from './Chats';
+import UpdatesSimple from './UpdatesSimple';
+import PeopleSimple from './PeopleSimple';
+import { CodePage } from './CodePage';
+import { QrScan } from './QrJoin';
+import { useSectionOn } from '../../lib/useSection';
+import { PeopleFinder } from '../PeopleFinder';
+import { isSimple, useSimple } from '../../lib/simple';
 import { audienceName, loadMoodRules, MoodRules } from './Mood';
 import { HoodBadges, HoodEventsRow } from './HoodEvents';
 import { Mo } from '../../lib/motionKit';
@@ -50,9 +57,10 @@ import { TownPollsCard } from '../TownPolls';
 import { TownCover, TownMediaTab } from '../TownMedia';
 import { TownFilesCard } from '../TownFiles';
 
-export function Friends({ navigation }: any) {
+export function Friends(p: any) { const simple = useSimple(); return simple && online() ? <PeopleSimple {...p} /> : <FriendsFull {...p} />; }   // simple version: one People page
+function FriendsFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
-  const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
+  const st = useChat(); const tr = useT(); const { toast, show } = useCToast();
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
   const moReq = useMotion('hush.friend_request'); const moAccept = useMotion('hush.accept'); const moSquad = useMotion('hush.squad_list');
   const [sentN, setSentN] = useState(0); const [acceptN, setAcceptN] = useState(0);
@@ -64,8 +72,10 @@ export function Friends({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.Friends', 'Squad')} right={<View style={{ flexDirection: 'row', gap: 6 }}>{connOn ? <CIconBtn name="friends" label={$t("app.chat.screens.People.connections", "Connections")} onPress={() => navigation.navigate('Connections')} /> : null}<CIconBtn name="qr" label={$t("app.chat.screens.People.my_code", "My code")} onPress={() => navigation.navigate('MyCode')} /></View>} />
-      <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.add_by_exact_id", "Add by exact @ID")} value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" /></View>
-        <Fx on={moReq} kind="pop" changesOnly trigger={sentN}><CBtn title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => { const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { run(Promise.reject(new Error('Type their @ID first')), ''); return; } chat.friendRequest('@' + v).then(() => { show('Friend request sent'); setH(''); setSentN(n => n + 1); }).catch(e => show(e.message, true)); }} /></Fx></View>
+      <Fx on={moReq} kind="pop" changesOnly trigger={sentN}><PeopleFinder navigation={navigation} known={false} right={p => st.friends.some(f => f.id === p.id) ? undefined
+        : st.outgoing.some(o => o.to.id === p.id) ? <Text style={ct.small}>{$t('app.chat.screens.People.asked', 'Asked')}</Text>
+        : <CBtn small title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => chat.friendRequest('@' + p.handle.replace(/^@/, '')).then(() => { show($t('app.chat.screens.People.sent', 'Friend request sent')); setSentN(n => n + 1); }).catch(e => show(e.message, true))} />}
+        onPick={p => navigation.navigate('CreatorProfile', { id: p.id })} /></Fx>
       <FriendCodeCard show={show} />
       <VibeLinkCard show={show} navigation={navigation} />
       {circleOn ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t("app.screens.VibeCircle.title", "My Circle")} sub={$t("app.screens.VibeCircle.sub", "The friends you trust most")} onPress={() => navigation.navigate('VibeCircle')} /></CCard> : null}
@@ -99,17 +109,18 @@ export function Friends({ navigation }: any) {
             <CChip label={$t("app.chat.screens.People.remove_friend", "Remove friend")} icon="close" onPress={() => asker.ask(`Remove ${f.name} as a friend? They aren't told.`, 'Remove friend', 'Remove').then(yes => { if (yes && !going.has(f.id)) leave(f.id, () => run(chat.unfriend(f.id), `${f.name.split(' ')[0]} was removed`)); })} />
           </View>
         </CCard></Leaving>))}</Fx>
-      {!st.friends.length ? <Text style={ct.small}>{$t("app.chat.screens.People.no_friends_yet_add_someone_by_id", "No friends yet — add someone by @ID.")}</Text> : null}
+      {!st.friends.length ? <Text style={ct.small}>{$t('app.chat.screens.People.no_friends_yet', 'No friends yet. Find someone with the box above.')}</Text> : null}
     </CScreen>{toast}</View>
   );
 }
 
-export function MyCode() {
+export function MyCode(p: any) { const simple = useSimple(); const scan = useSectionOn('QrJoin'); return simple ? <CodePage first="mine" mine={top => <MyCodeFull top={top} />} scan={scan && online() ? top => <QrScan {...p} top={top} /> : undefined} /> : <MyCodeFull />; }   // simple version: My code and Scan on one page
+export function MyCodeFull({ top }: { top?: React.ReactNode }) {
   const s = useStyles(make_s, 'chat.People.s');
   const sess = useSession(); const me = sess.accounts.find(a => a.id === sess.activeId); const handle = me?.handle ?? '@you'; const link = profileLink(handle);
   return (
     <CScreen>
-      <CHeader title={$t("app.chat.screens.People.id_card", "ID Card")} sub={$t("app.chat.screens.People.share_this_instead_of_a_phone_number", "Share this instead of a phone number")} />
+      {top ?? <CHeader title={$t("app.chat.screens.People.id_card", "ID Card")} sub={$t("app.chat.screens.People.share_this_instead_of_a_phone_number", "Share this instead of a phone number")} />}
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.card}>
         <CAvatar name={me?.name ?? 'You'} h={me?.hue ?? 180} size={64} />
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
@@ -123,7 +134,8 @@ export function MyCode() {
 }
 
 const BGS = ['#00B39B', '#14A8E6', '#FF6B5A', '#0B1F24', '#7B5CFF', '#FFC93C'];
-export function Vibes({ navigation }: any) {
+export function Vibes(p: any) { const simple = useSimple(); return simple && online() ? <UpdatesSimple {...p} /> : <VibesFull {...p} />; }   // simple version: Updates = Moods, then channels
+function VibesFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
   const st = useChat(); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
   const moRing = useMotion('hush.moods_ring');
@@ -165,7 +177,7 @@ function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
   );
 }
 export function StatusCompose({ navigation }: any) {
-  const s = useStyles(make_s, 'chat.People.s');
+  const s = useStyles(make_s, 'chat.People.s'); const simple = useSimple(); const [more, setMore] = useState(false);   // simple version (duplicates row 9): the story page's order and words: what, caption, who, Share; the rest under More choices, and what is set there still counts
   const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24); const [hours, setHours] = useState<number | null>(null);   // #335 end sooner
   // V7 media: pick several photos/videos at once — each becomes its own Mood, in tray order.
   const tray = useMediaTray(10); const file: PickedMedia | null = tray.items[0]?.file ?? null;
@@ -177,8 +189,8 @@ export function StatusCompose({ navigation }: any) {
   const rec = useVoiceRecorder(f => setVoiceClip({ uri: f.uri, durationSec: Math.min(60, f.durationSec) }), m => show(m, true));  // EM-12-081 voice Mood, ≤60 s
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.People.new_mood", "New Mood")} sub={`${statusH} hours · you choose who sees it`} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}><CChip label={$t("app.chat.screens.People.text_mood", "Text Mood")} icon="edit" active={kind === 'text'} onPress={() => setKind('text')} /><CChip label={$t("app.chat.screens.People.emoji_mood", "Emoji Mood")} icon="spark" active={kind === 'mood'} onPress={() => setKind('mood')} />{mediaOn && rules?.voice !== false ? <CChip label={$t("app.chat.screens.People.voice_mood", "Voice Mood")} icon="mic" active={kind === 'voice'} onPress={() => setKind('voice')} /> : null}{mediaOn && (rules?.photo !== false || rules?.video !== false) ? <CChip label={$t("app.chat.screens.People.photo_video", "Photo / Video")} icon="camera" active={kind === 'photo' || kind === 'video'} onPress={() => setKind(file?.kind === 'video' ? 'video' : 'photo')} /> : null}</View>
+      <CHeader title={$t("app.chat.screens.People.new_mood", "New Mood")} sub={simple ? undefined : `${statusH} hours · you choose who sees it`} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}><CChip label={simple ? $t("app.chat.screens.People.words", "Words") : $t("app.chat.screens.People.text_mood", "Text Mood")} icon="edit" active={kind === 'text'} onPress={() => setKind('text')} />{!simple || more || kind === 'mood' ? <CChip label={simple ? $t("app.chat.screens.People.emoji", "Emoji") : $t("app.chat.screens.People.emoji_mood", "Emoji Mood")} icon="spark" active={kind === 'mood'} onPress={() => setKind('mood')} /> : null}{mediaOn && rules?.voice !== false ? <CChip label={simple ? $t("app.chat.screens.People.voice", "Voice") : $t("app.chat.screens.People.voice_mood", "Voice Mood")} icon="mic" active={kind === 'voice'} onPress={() => setKind('voice')} /> : null}{mediaOn && (rules?.photo !== false || rules?.video !== false) ? <CChip label={simple ? $t("app.chat.screens.People.photo_or_video", "Photo or video") : $t("app.chat.screens.People.photo_video", "Photo / Video")} icon="camera" active={kind === 'photo' || kind === 'video'} onPress={() => setKind(file?.kind === 'video' ? 'video' : 'photo')} /> : null}</View>
       {kind === 'voice' ? (<View style={[s.preview, { backgroundColor: CC.teal, gap: 10 }]}>
         {voiceClip ? <><VoicePlayer uri={voiceClip.uri} me durationSec={voiceClip.durationSec} /><CBtn small kind="ghost" title={$t("app.chat.screens.People.record_again", "Record again")} onPress={() => setVoiceClip(null)} /></>
           : <CBtn title={rec.on ? 'Stop (max 60 s)' : 'Hold the mic: tap to record'} icon="mic" onPress={() => (rec.on ? rec.stop(true) : rec.start())} />}
@@ -191,16 +203,16 @@ export function StatusCompose({ navigation }: any) {
         <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.add_a_caption_optional", "Add a caption (optional)")} maxLength={300} />
       </>) : (<>
       {kind === 'text' ? <TalkCardButton onText={t => setText(x => (x ? x + ' ' : '') + t)} /> : null}
-      <Mo motionKey="glow.r72_blinks_stories_bg_colour_cycle" trigger={bg}><View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: inkOn(bg), fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || 'Type your Vibe…'}</Text>}</View></Mo>
+      <Mo motionKey="glow.r72_blinks_stories_bg_colour_cycle" trigger={bg}><View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: inkOn(bg), fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || (simple ? $t("app.chat.screens.People.type_something", "Type something") : 'Type your Vibe…')}</Text>}</View></Mo>
       <View style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.md }}>{BGS.map(b => <Pressable key={b} accessibilityRole="button" accessibilityState={{ selected: bg === b }} onPress={() => setBg(b)} accessibilityLabel={`${$t("app.lib.colourName.background", "Background colour")}: ${colourName(b)}`} hitSlop={4} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: b, borderWidth: bg === b ? 3 : 0, borderColor: CC.sun }} />)}</View>
-      {kind === 'text' ? <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.what_s_the_vibe", "What's the vibe?")} multiline maxLength={200} /> : (<>
+      {kind === 'text' ? <CInput value={text} onChangeText={setText} placeholder={simple ? $t("app.chat.screens.People.type_something", "Type something") : $t("app.chat.screens.People.what_s_the_vibe", "What's the vibe?")} multiline maxLength={200} /> : (<>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{BUBBLE_CATEGORIES.map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 10 }}>{BUBBLEMOJI.filter(b => b.category === cat).slice(0, 30).map(b => <Pressable key={b.id} accessibilityRole="button" accessibilityState={{ selected: moji === b.id }} onPress={() => setMoji(b.id)} style={[s.moji, moji === b.id && { borderColor: CC.teal }]} accessibilityLabel={b.name}><BubbleMoji id={b.id} size={36} /></Pressable>)}</View>
       </>)}
       </>)}
-      <Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.who_can_see_it", "WHO CAN SEE IT")}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{[['close', audienceName('close'), 'shield'], ['friends', audienceName('friends'), 'friends'], ['public', audienceName('public'), 'globe'], ...(ghostOn ? [['ghost', $t("app.chat.screens.People.ghost", "Only while we’re both online"), 'eye']] : []), ...(circleOn ? [['selected', `Only…${pickedIds.length ? ` (${pickedIds.length})` : ''}`, 'user']] : [])].map(([k, l, i]) => <CChip key={k} label={l} icon={i as any} active={aud === k} onPress={() => { setAud(k); if (k === 'selected') setPicker('only'); }} />)}
-        {circleOn ? <CChip label={`Hide from${hideIds.length ? ` (${hideIds.length})` : '…'}`} icon="eye" active={!!hideIds.length} onPress={() => setPicker('hide')} /> : null}</View>
+      {simple ? <Text accessibilityRole="header" style={[ct.h3, { marginTop: S.md, marginBottom: S.sm }]}>{$t("app.chat.screens.People.who_sees_it", "Who can see it")}</Text> : <Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.who_can_see_it", "WHO CAN SEE IT")}</Text>}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{[['close', audienceName('close'), 'shield'], ['friends', audienceName('friends'), 'friends'], ['public', audienceName('public'), 'globe'], ...(ghostOn && (!simple || more || aud === 'ghost') ? [['ghost', $t("app.chat.screens.People.ghost", "Only while we’re both online"), 'eye']] : []), ...(circleOn ? [['selected', `${simple ? audienceName('selected') : 'Only…'}${pickedIds.length ? ` (${pickedIds.length})` : ''}`, 'user']] : [])].map(([k, l, i]) => <CChip key={k} label={l} icon={i as any} active={aud === k} onPress={() => { setAud(k); if (k === 'selected') setPicker('only'); }} />)}
+        {circleOn && (!simple || more || hideIds.length) ? <CChip label={`Hide from${hideIds.length ? ` (${hideIds.length})` : '…'}`} icon="eye" active={!!hideIds.length} onPress={() => setPicker('hide')} /> : null}</View>
       {picker ? <CCard style={{ marginBottom: S.md }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{picker === 'only' ? 'Only these people see it' : 'Hide this Mood from'}</Text>
         {squad.length ? squad.map(f => { const list = picker === 'only' ? pickedIds : hideIds; const on = list.includes(f.id); const set = picker === 'only' ? setPickedIds : setHideIds;
@@ -210,8 +222,9 @@ export function StatusCompose({ navigation }: any) {
           </Pressable>; }) : <Text style={ct.small}>{$t("app.chat.screens.People.add_friends_to_your_squad_first", "Add friends to your Squad first.")}</Text>}
         <CBtn small kind="ghost" title={$t("app.chat.screens.People.done", "Done")} style={{ marginTop: S.sm }} onPress={() => setPicker(null)} />
       </CCard> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.sm }}>{[...new Set([1, 6, 12, 24, 48, 72, ...(hours ? [hours] : [])])].sort((a, b) => a - b).filter(h => h <= statusH).map(h => <CChip key={h} label={h === statusH ? `${h} h (default)` : `${h} h`} active={(hours ?? statusH) === h} onPress={() => setHours(h === statusH ? null : h)} />)}</View>
-      <Fx on={moMood} kind="pop" changesOnly trigger={moodN}><CBtn title={$t("app.chat.screens.People.share_mood", "Share Mood")} icon="send" onPress={() => { if (kind === 'text' && !text.trim()) return show('Write something first', true); const media = kind === 'photo' || kind === 'video'; if (media && !file) return show('Pick a photo or video first', true); if (kind === 'voice' && !voiceClip) return show('Record your voice first', true); if (tray.isLocked()) return; const release = tray.hold(); const base = { text: text.trim(), moji: kind === 'mood' ? moji : undefined, bg, audience: aud, ...(aud === 'selected' ? { audienceIds: pickedIds } : {}), ...(hideIds.length ? { hideFrom: hideIds } : {}) }; (aud === 'selected' && !pickedIds.length ? Promise.reject(new Error('Pick at least one person')) : Promise.resolve()).then(async () => { if (kind === 'voice') return chat.postStatus({ kind: 'voice', ...base }, { uri: voiceClip!.uri, name: 'mood.m4a', mime: 'audio/mp4', size: 0 } as any); if (!media) return chat.postStatus({ kind: kind as any, ...base }); for (const it of tray.items) await chat.postStatus({ kind: it.file.kind === 'video' ? 'video' : 'photo', ...base }, { uri: it.file.uri, name: it.file.name, mime: it.file.mime, size: it.file.size }); }).then(() => { show(tray.items.length > 1 ? `${tray.items.length} Moods shared for ${statusH}h` : `Mood shared for ${statusH}h`); setMoodN(n => n + 1); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true)).finally(release); }} /></Fx>
+      {simple ? <CCard style={{ marginBottom: S.md }}><CRow icon="more" title={more ? $t("app.chat.screens.People.fewer_choices", "Fewer choices") : $t("app.chat.screens.People.more_choices", "More choices")} sub={`${$t("app.chat.screens.People.goes_away", "Goes away after")} ${hours ?? statusH} ${$t("app.chat.screens.People.hours", "hours")}`} onPress={() => setMore(!more)} /></CCard> : null}
+      {simple && !more ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.sm }}>{[...new Set([1, 6, 12, 24, 48, 72, ...(hours ? [hours] : [])])].sort((a, b) => a - b).filter(h => h <= statusH).map(h => <CChip key={h} label={h === statusH ? `${h} h (default)` : `${h} h`} active={(hours ?? statusH) === h} onPress={() => setHours(h === statusH ? null : h)} />)}</View>}
+      <Fx on={moMood} kind="pop" changesOnly trigger={moodN}><CBtn title={simple ? $t("app.chat.screens.People.share", "Share") : $t("app.chat.screens.People.share_mood", "Share Mood")} icon="send" onPress={() => { if (kind === 'text' && !text.trim()) return show('Write something first', true); const media = kind === 'photo' || kind === 'video'; if (media && !file) return show('Pick a photo or video first', true); if (kind === 'voice' && !voiceClip) return show('Record your voice first', true); if (tray.isLocked()) return; const release = tray.hold(); const base = { text: text.trim(), moji: kind === 'mood' ? moji : undefined, bg, audience: aud, ...(aud === 'selected' ? { audienceIds: pickedIds } : {}), ...(hideIds.length ? { hideFrom: hideIds } : {}) }; (aud === 'selected' && !pickedIds.length ? Promise.reject(new Error('Pick at least one person')) : Promise.resolve()).then(async () => { if (kind === 'voice') return chat.postStatus({ kind: 'voice', ...base }, { uri: voiceClip!.uri, name: 'mood.m4a', mime: 'audio/mp4', size: 0 } as any); if (!media) return chat.postStatus({ kind: kind as any, ...base }); for (const it of tray.items) await chat.postStatus({ kind: it.file.kind === 'video' ? 'video' : 'photo', ...base }, { uri: it.file.uri, name: it.file.name, mime: it.file.mime, size: it.file.size }); }).then(() => { show(tray.items.length > 1 ? `${tray.items.length} Moods shared for ${statusH}h` : `Mood shared for ${statusH}h`); setMoodN(n => n + 1); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true)).finally(release); }} /></Fx>
     </CScreen>{toast}</View>
   );
 }
@@ -231,27 +244,27 @@ export function Towns({ navigation }: any) {
   const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role);
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CTop title={tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label={$t("app.chat.screens.People.channels", "Channels")} onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label={$t("app.chat.screens.People.start_a_hood", "Start a Hood")} onPress={() => navigation.navigate('CreateTown')} /></View>} />
+      <CTop title={isSimple() ? $t("app.chat.screens.People.local_groups", "Local groups") : tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label={$t("app.chat.screens.People.channels", "Channels")} onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label={isSimple() ? $t("app.chat.screens.People.start_group", "Start a local group") : $t("app.chat.screens.People.start_a_hood", "Start a Hood")} onPress={() => navigation.navigate('CreateTown')} /></View>} />
       <OfflineNote what="Hoods" />
       <CampusBuzz navigation={navigation} show={show} />
       {pubOn ? <CRow icon="chats" title={$t("app.chat.screens.People.public_group_chats", "Public group chats")} sub={`Group chats anyone can find · a Hood is a ${LABEL_HOOD.split(' ')[1].replace(/[()]/g, '')}`} onPress={() => navigation.navigate('PublicGroups')} /> : null}
-      <Fx on={moJoin} kind="pop" changesOnly trigger={joinN}><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.your_hoods", "Your Hoods ·")} {mine.length}</Text></Fx>
+      <Fx on={moJoin} kind="pop" changesOnly trigger={joinN}><Text style={[ct.tiny, { marginBottom: S.sm }]}>{isSimple() ? $t("app.chat.screens.People.your_groups", "Your groups ·") : $t("app.chat.screens.People.your_hoods", "Your Hoods ·")} {mine.length}</Text></Fx>
       <Fx on={moHoods} kind="rise" changesOnly trigger={mine.length}>{mine.map(t => (
         <CCard key={t.id} onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
           <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name="towns" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
-          <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.open ? 'Open Hood' : 'Secret Hood'} · {t.members} {$t("app.chat.screens.People.members", "members ·")} {t.role}</Text></View>
+          <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{isSimple() ? (t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")) : t.open ? 'Open Hood' : 'Secret Hood'} · {t.members} {$t("app.chat.screens.People.members", "members ·")} {t.role}</Text></View>
           {t.role === 'owner' ? <ChatIcon name="crown" size={18} color="#C98A00" /> : null}
         </CCard>))}</Fx>
       <Text style={[ct.tiny, { marginVertical: S.sm }]}>{$t("app.chat.screens.People.discover", "Discover")}</Text>
-      {!discover.length ? <Text style={ct.small}>{hoodsNetOn ? 'No new Hoods to discover right now.' : 'Discover loads when you’re back online.'}</Text> : null}
+      {!discover.length ? <Text style={ct.small}>{hoodsNetOn ? (isSimple() ? $t("app.chat.screens.People.no_new_groups", "No new groups right now.") : 'No new Hoods to discover right now.') : 'Discover loads when you’re back online.'}</Text> : null}
       {discover.map(t => (
         <CCard key={t.id} style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
             <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name={t.open ? 'towns' : 'lock'} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
-            <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? 'Open Hood' : 'Invite only')} · {t.members} {$t("app.chat.screens.People.members_2", "members")}</Text></View>
+            <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? (isSimple() ? $t("app.chat.screens.People.open_group", "Open group") : 'Open Hood') : 'Invite only')} · {t.members} {$t("app.chat.screens.People.members_2", "members")}</Text></View>
           </View>
           {t.rules && rulesFor === t.id ? <Mo motionKey="glow.r72_squad_moods_hoods_town_card_unfold" now><View style={{ marginTop: 10, padding: S.md, borderRadius: 14, backgroundColor: CC.bg }}>
-            <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.People.hood_rules", "HOOD RULES")}</Text><Text style={{ color: CC.ink, lineHeight: 20 }}>{t.rules}</Text>
+            <Text style={[ct.tiny, { marginBottom: 6 }]}>{isSimple() ? $t("app.chat.screens.People.group_rules", "Group rules") : $t("app.chat.screens.People.hood_rules", "HOOD RULES")}</Text><Text style={{ color: CC.ink, lineHeight: 20 }}>{t.rules}</Text>
             <CBtn small title={t.approval ? 'I accept · request to join' : 'I accept · join'} style={{ marginTop: 10 }} onPress={() => { setRulesFor(null); chat.joinTown(t.id, code[t.id], true).then((r: any) => { show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`); if (!r?.requested) setJoinN(n => n + 1); }).catch(e => paidHood(e, navigation, show)); }} />
           </View></Mo> : null}
           {t.requested ? <Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.People.request_sent_waiting_for_a_moderator", "Request sent · waiting for a moderator")}</Text>
@@ -265,16 +278,17 @@ export function CreateTown({ navigation }: any) {
   const [name, setName] = useState(''); const [about, setAbout] = useState(''); const [open, setOpen] = useState(true); const { toast, show } = useCToast();
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.People.start_a_hood", "Start a Hood")} sub={$t("app.chat.screens.People.your_community_your_rules", "Your community, your rules")} />
-      <CInput label={$t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} placeholder={$t("app.chat.screens.People.coimbatore_creators", "Coimbatore Creators")} />
-      <CInput label={$t("app.chat.screens.People.about", "About")} value={about} onChangeText={setAbout} placeholder={$t("app.chat.screens.People.what_s_this_town_for", "What's this Hood for?")} multiline />
-      <CCard><CRow icon={open ? 'globe' : 'lock'} title={open ? 'Open Hood' : 'Secret Hood'} sub={open ? 'Anyone can find & join' : 'Join only with an invite code'} right={<CToggle value={open} onChange={setOpen} label={$t("app.chat.screens.People.open_town", "Open town")} />} /></CCard>
-      <CBtn title={$t("app.chat.screens.People.start_hood", "Start Hood")} icon="towns" style={{ marginTop: S.lg }} onPress={() => { if (name.trim().length < 3) return show('Name needs 3+ characters', true); chat.createTown(name.trim(), open, about.trim()).then(t => navigation.replace('TownRoom', { id: t.id })).catch(e => show(e.message, true)); }} />
+      <CHeader title={isSimple() ? $t("app.chat.screens.People.start_group", "Start a local group") : $t("app.chat.screens.People.start_a_hood", "Start a Hood")} sub={$t("app.chat.screens.People.your_community_your_rules", "Your community, your rules")} />
+      <CInput label={isSimple() ? $t("app.chat.screens.People.group_name", "Group name") : $t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} placeholder={$t("app.chat.screens.People.coimbatore_creators", "Coimbatore Creators")} />
+      <CInput label={$t("app.chat.screens.People.about", "About")} value={about} onChangeText={setAbout} placeholder={isSimple() ? $t("app.chat.screens.People.group_for", "What is this group for?") : $t("app.chat.screens.People.what_s_this_town_for", "What's this Hood for?")} multiline />
+      <CCard><CRow icon={open ? 'globe' : 'lock'} title={isSimple() ? (open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")) : open ? 'Open Hood' : 'Secret Hood'} sub={open ? 'Anyone can find & join' : 'Join only with an invite code'} right={<CToggle value={open} onChange={setOpen} label={$t("app.chat.screens.People.open_town", "Open town")} />} /></CCard>
+      <CBtn title={isSimple() ? $t("app.chat.screens.People.start_group", "Start a local group") : $t("app.chat.screens.People.start_hood", "Start Hood")} icon="towns" style={{ marginTop: S.lg }} onPress={() => { if (name.trim().length < 3) return show('Name needs 3+ characters', true); chat.createTown(name.trim(), open, about.trim()).then(t => navigation.replace('TownRoom', { id: t.id })).catch(e => show(e.message, true)); }} />
     </CScreen>{toast}</View>
   );
 }
 export function TownRoom({ route, navigation }: any) {
   const id = route?.params?.id; const st = useChat(); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
+  const simple = useSimple();   // simple version: one name on the whole page, Local group
   const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch'); const boardOn = useConfig(x => (x.cfg.features as any).townBoard === true);
   const [no, setNo] = useState<string | null>(null); const [shut, setShut] = useState(false); const code: string | undefined = route?.params?.code || undefined;
   const open = () => { setNo(null); setShut(false); if (!useChat.getState().towns.some(x => x.id === id)) chat.ensure();   // the town is already in the store: no full reload (call budget)
@@ -289,40 +303,40 @@ export function TownRoom({ route, navigation }: any) {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} /></Mo>
+      <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={simple ? `${t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")} · ${t.members} ${$t("app.chat.screens.People.members_word", "members")}${t.role ? ` · ${t.role === 'owner' ? $t("app.chat.screens.People.you_own_it", "you own it") : t.role === 'member' ? $t("app.chat.screens.People.you_are_a_member", "you are a member") : $t("app.chat.screens.People.you_help_run_it", "you help run it")}` : ''}` : `${t.open ? 'Open' : 'Secret'} Hood · ${t.members} members · ${t.role === 'owner' ? 'you are the owner' : `you are ${/^[aeiou]/i.test(t.role ?? 'visitor') ? 'an' : 'a'} ${t.role ?? 'visitor'}`}`} /></Mo>
       {t.role ? <HoodIdentity id={id} admin={admin} show={show} /> : null}
       <TownCover tid={id} role={t.role} show={show} />
       {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}
       {boardOn && t.role ? <TownBoardCard tid={id} role={t.role} show={show} /> : null}
       {!(boardOn && t.role) && (t.board.length || admin) ? (
         <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>{$t("app.chat.screens.People.hood_board", "Hood Board")}</Text></View>
-          {t.board.map(b => <View key={b.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: S.sm, marginBottom: S.xs }}><Text style={{ fontWeight: '600', flex: 1 }}>• {b.text}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>{simple ? $t("app.chat.screens.People.board", "Board") : $t("app.chat.screens.People.hood_board", "Hood Board")}</Text></View>
+          {t.board.map(b => <View key={b.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: S.sm, marginBottom: S.xs }}><Text style={{ fontWeight: '600', flex: 1, color: CC.ink }}>• {b.text}</Text>
             {isMod ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/towns/${id}/board/${b.id}`).then(() => { show('Board post removed'); chat.town(id).catch(() => {}); }).catch(e => show(e.message, true))} hitSlop={8} accessibilityLabel={$t("app.chat.screens.People.remove_board_post", "Remove board post")}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}</View>)}
           {admin ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.post_an_announcement", "Post an announcement")} value={board} onChangeText={setBoard} /></View><CBtn small title={$t("app.chat.screens.People.post", "Post")} kind="ink" style={{ height: 50 }} onPress={() => board.trim() && chat.townBoard(id, board.trim()).then(() => setBoard('')).catch(e => show(e.message, true))} /></View> : null}
         </CCard>) : null}
       <HoodEventsRow id={id} navigation={navigation} />
-      {!admin ? <CBtn small kind="ghost" title={$t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show($t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}{/* roadmap M83: report a community, through the one report queue */}
+      {!admin ? <CBtn small kind="ghost" style={{ marginBottom: S.md }} title={simple ? $t("app.chat.screens.People.report_group", "Report this group") : $t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show(simple ? $t("app.chat.screens.People.group_reported", "Thanks. Our team will look at this group.") : $t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}{/* roadmap M83: report a community, through the one report queue */}
       {t.role ? <TownPollsCard tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownMediaTab tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownFilesCard tid={id} role={t.role} show={show} /> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.md }}>{t.channels.map(c => <CChip key={c.id} label={c.name} icon="hash" active={ch === c.id} onPress={() => setCh(c.id)} />)}</ScrollView>
       {msgs.map(m => { const by = typeof m.from === 'string' ? { name: 'You', hue: 180 } : m.from; return (
         <Pressable key={m.id} onLongPress={isMod ? () => call('DELETE', `/towns/${id}/messages/${m.id}`).then(() => { show('Message removed'); chat.townMsgs(id, ch!).catch(() => {}); }).catch(e => show(e.message, true)) : undefined} delayLongPress={450} accessibilityHint={isMod ? 'Long-press to remove' : undefined}>
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2 }}>{m.text}</Text></View><ReportFlag id={`hoodmsg:${m.id}`} mine={typeof m.from === 'string'} /></View></Pressable>); })}
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2, color: CC.ink }}>{m.text}</Text></View><ReportFlag id={`hoodmsg:${m.id}`} mine={typeof m.from === 'string'} /></View></Pressable>); })}
       {!msgs.length ? <Text style={ct.small}>{$t("app.chat.screens.People.no_messages_in_this_channel_yet", "No messages in this channel yet.")}</Text> : null}
       {t.role ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={`Message #${t.channels.find(c => c.id === ch)?.name ?? ''}`} value={txt} onChangeText={setTxt} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" style={{ height: 50 }} onPress={() => ch && txt.trim() && chat.townSend(id, ch, txt.trim()).then(() => setTxt('')).catch(e => show(e.message, true))} /></View> : null}
       {admin ? (
         <CCard style={{ marginTop: 14 }}>
-          <Text style={ct.h3}>{$t("app.chat.screens.People.hood_guard_admin_tools", "Hood Guard · admin tools")}</Text>
+          <Text style={ct.h3}>{simple ? $t("app.chat.screens.People.admin_tools", "Tools for admins") : $t("app.chat.screens.People.hood_guard_admin_tools", "Hood Guard · admin tools")}</Text>
           {watchOn ? <HoodRules tid={id} t={t} show={show} /> : null}
           {t.role === 'owner' ? <HoodPaid tid={id} show={show} /> : null}
-          {require('../../lib/config').feature('regionalCommunities') ? <CRow icon="pin" title={$t("app.chat.screens.People.hood_region", "Hood region")} sub={$t("app.chat.screens.People.tag_a_state_so_people_nearby_can_find_th", "Tag a state so people nearby can find this Hood")} right={<CBtn small kind="ghost" title={$t("app.chat.screens.People.set", "Set")} onPress={() => navigation.navigate('RegionalHoods', { townId: id })} />} /> : null}
+          {require('../../lib/config').feature('regionalCommunities') ? <CRow icon="pin" title={simple ? $t("app.chat.screens.People.group_region", "Where this group is") : $t("app.chat.screens.People.hood_region", "Hood region")} sub={simple ? $t("app.chat.screens.People.group_region_why", "Pick a state so people nearby can find it") : $t("app.chat.screens.People.tag_a_state_so_people_nearby_can_find_th", "Tag a state so people nearby can find this Hood")} right={<CBtn small kind="ghost" title={$t("app.chat.screens.People.set", "Set")} onPress={() => navigation.navigate('RegionalHoods', { townId: id })} />} /> : null}
           <CRow icon="link" title={t.invite ? `Invite code: ${t.invite}` : 'No invite code yet'} sub={$t("app.chat.screens.People.rotating_revokes_the_old_code", "Rotating revokes the old code")} right={<CBtn small kind="ghost" title={t.invite ? 'Rotate' : 'Create'} onPress={() => chat.townInvite(id).then(() => show('Invite code updated')).catch(e => show(e.message, true))} />} />
           {t.invite ? <CBtn small kind="ghost" title={$t("app.chat.screens.People.end_code", "End this code")} onPress={endCode} /> : null}
           <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.new_topic_room_name", "New topic room name")} value={newCh} onChangeText={setNewCh} /></View><CBtn small title={$t("app.chat.screens.People.add_room", "Add room")} kind="ink" style={{ height: 50 }} onPress={() => newCh.trim() && chat.townChannel(id, newCh.trim()).then(() => setNewCh('')).catch(e => show(e.message, true))} /></View>
         </CCard>) : null}
-      {t.role && t.role !== 'owner' ? <CBtn kind="ghost" title={$t("app.chat.screens.People.leave_hood", "Leave Hood")} icon="close" style={{ marginTop: S.md }} onPress={() => chat.leaveTown(id).then(() => show('Left town')).catch(e => show(e.message, true))} /> : null}
+      {t.role && t.role !== 'owner' ? <CBtn kind="ghost" title={simple ? $t("app.chat.screens.People.leave_group", "Leave group") : $t("app.chat.screens.People.leave_hood", "Leave Hood")} icon="close" style={{ marginTop: S.md }} onPress={() => chat.leaveTown(id).then(() => show($t("app.chat.screens.People.left_group", "You left the group"))).catch(e => show(e.message, true))} /> : null}
       {watchOn && isMod && (t.pending ?? 0) > 0 ? <HoodRequests tid={id} show={show} /> : null}
       {t.role ? <HoodMembers tid={id} myRole={t.role} show={show} /> : null}
     </CScreen>{toast}</View>
@@ -332,12 +346,12 @@ const RANK: Record<string, number> = { member: 0, moderator: 1, admin: 2, owner:
 /** Hood Watch: house rules + "approve new members" switch (admins/owner). */
 function HoodRules({ tid, t, show }: { tid: string; t: Town; show: (m: string, err?: boolean) => void }) {
   const [name, setName] = useState(t.name), [about, setAbout] = useState(t.about ?? ''); const [rules, setRules] = useState(t.rules ?? ''); const [approval, setApproval] = useState(!!t.approval);
-  const save = (patch: any) => call('PATCH', `/towns/${tid}/settings`, patch).then(() => { show('Hood settings saved'); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
+  const save = (patch: any) => call('PATCH', `/towns/${tid}/settings`, patch).then(() => { show(isSimple() ? $t("app.chat.screens.People.group_saved", "Group saved") : 'Hood settings saved'); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
   return (<View style={{ marginVertical: S.sm }}>
     <CRow icon="shield" title={$t("app.chat.screens.People.approve_new_members", "Approve new members")} sub={$t("app.chat.screens.People.join_requests_wait_for_a_moderator", "Join requests wait for a moderator")} right={<CToggle value={approval} onChange={v => { setApproval(v); save({ approval: v }); }} label={$t("app.chat.screens.People.approve_new_members", "Approve new members")} />} />
     <CInput label={$t("app.chat.screens.People.house_rules_members_accept_these_to_join", "House rules (members accept these to join)")} value={rules} onChangeText={setRules} multiline maxLength={2000} placeholder={$t("app.chat.screens.People.be_kind_no_spam_stay_on_topic", "Be kind. No spam. Stay on topic.")} />
     <CBtn small kind="ink" title={$t("app.chat.screens.People.save_rules", "Save rules")} onPress={() => save({ rules })} />
-    <View style={{ height: S.md }} /><CInput label={$t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} maxLength={60} /><CInput label={$t("app.chat.screens.People.hood_about", "About")} value={about} onChangeText={setAbout} multiline maxLength={500} />
+    <View style={{ height: S.md }} /><CInput label={isSimple() ? $t("app.chat.screens.People.group_name", "Group name") : $t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} maxLength={60} /><CInput label={$t("app.chat.screens.People.hood_about", "About")} value={about} onChangeText={setAbout} multiline maxLength={500} />
     <CBtn small kind="ink" title={$t("app.chat.screens.People.save_name", "Save name and about")} onPress={() => save({ name, about })} />
   </View>);
 }

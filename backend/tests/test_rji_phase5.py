@@ -1,4 +1,4 @@
-"""R192 phase 5: RJI support (help pages → ticket), Studio (avatar clip queue, consent, AI label), auto-answer of a missed call in chat."""
+"""R192 phase 5: RAJI support (help pages → ticket), Studio (avatar clip queue, consent, AI label), auto-answer of a missed call in chat."""
 import pytest
 from sqlalchemy import select
 from app import models as M
@@ -16,10 +16,10 @@ def on(monkeypatch):
 def test_support_answers_or_opens_a_real_ticket(client, riya, admin, on):
     cap = client.get("/rji/support/capabilities", headers=riya).json(); assert cap["autoTicket"] and "No phone line" in " ".join(cap["limits"])
     r = client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"}); assert r.status_code == 200, r.text; r = r.json()
-    assert r["answer"] is None and r["sources"] == [] and r["next"]["ticket"] and r["label"].startswith("RJI AI")
+    assert r["answer"] is None and r["sources"] == [] and r["next"]["ticket"] and r["label"].startswith("RAJI")
     e = client.post("/rji/support/ask", headers=riya, json={"question": "I want a refund of my money", "lang": "hi-Latn"}).json(); assert e["escalate"] and e["next"]["category"] == "payment"
     t = client.post("/rji/support/ticket", headers=riya, json={"module": "glow", "category": "payment", "subject": "Refund of my plan", "details": "Paid twice for the same plan this month."})
-    assert t.status_code == 200, t.text and t.json()["status"] == "open" and "[asked RJI AI first]" in t.json()["details"]
+    assert t.status_code == 200, t.text and t.json()["status"] == "open" and "[asked RAJI first]" in t.json()["details"]
     assert client.put("/admin/rji/support", headers=admin, json={"autoTicket": False}).status_code == 200
     assert client.post("/rji/support/ticket", headers=riya, json={"module": "glow", "category": "payment", "subject": "Refund again", "details": "Paid twice for the same plan."}).status_code == 403
     assert "contacts" in client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"}).json()
@@ -40,7 +40,7 @@ def test_studio_avatar_needs_own_photo_and_likeness_and_is_labelled(client, riya
     assert st <= {"done", "engine_waiting", "queued", "failed"}                                                             # ffmpeg may or may not be here
     assert client.put("/admin/rji/studio", headers=admin, json={"voiceClone": True}).status_code == 409                   # no engine: cannot be turned on
     a = client.get("/admin/rji/studio", headers=admin).json(); assert a["jobs"]["queued"] + a["jobs"]["done"] + a["jobs"]["engine_waiting"] + a["jobs"]["failed"] >= 2
-    assert client.post("/rji/studio/voice-sample", headers=riya, json={"url": "/media/rjiphoto1.jpg", "consentText": "This is my own voice and I allow RJI AI to clone it."}).status_code == 403   # voice clone is off on Free
+    assert client.post("/rji/studio/voice-sample", headers=riya, json={"url": "/media/rjiphoto1.jpg", "consentText": "This is my own voice and I allow RAJI to clone it."}).status_code == 403   # voice clone is off on Free
     gone = client.delete(f"/rji/studio/jobs/{j['id']}", headers=riya); assert gone.status_code == 200
 
 def test_missed_call_gets_an_rji_reply_in_chat_when_the_person_allows(client, riya, on):
@@ -63,5 +63,5 @@ def test_missed_call_gets_an_rji_reply_in_chat_when_the_person_allows(client, ri
     miss(); assert len(msgs()) == n0                                                                                        # Free tier: autoAnswer is Pro+
     client.post("/rji/trial", headers=riya, json={"tier": "pro"})
     miss(); got = [m for m in msgs() if "Riya is filming" in (m.get("text") or "")]
-    assert len(got) == 1 and "RJI AI" in got[0]["text"]
+    assert len(got) == 1 and "RAJI" in got[0]["text"]
     miss(); assert len([m for m in msgs() if "Riya is filming" in (m.get("text") or "")]) == 1                             # once per half hour

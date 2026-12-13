@@ -47,6 +47,7 @@ class LinkIn(BaseModel): hours: int = Field(ge=1, le=168); maxViews: int | None 
 @router.post("/posts/{pid}/private-links")
 def make(pid: str, b: LinkIn, u: M.User = Depends(write_limit("private_link")), db: Session = Depends(get_db)):
     _on(db, u); p = _mine(db, u, pid); now = M.now_ms()
+    if p.audience == "chosen": raise HTTPException(409, "This Drop is for chosen people only. Add people to its list instead")
     idx = kv_lock(db, NS, "post:" + p.id, [])
     live = [x for x in (idx.value or []) if x["until"] > now and (r := db.get(M.KV, (NS, f"{p.id}:{x['h']}"))) and not (r.value or {}).get("off")]
     if len(live) >= MOST: raise HTTPException(409, f"Up to {MOST} live links a post")

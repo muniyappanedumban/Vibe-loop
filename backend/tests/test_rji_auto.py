@@ -60,7 +60,7 @@ def test_rules_inbox_and_an_approved_chat_reply(client, riya, on, no_model):
     assert _drain() == 1
     inbox = client.get("/rji/inbox", headers=riya).json()
     assert len(inbox["items"]) == 1 and inbox["items"][0]["kind"] == "dm" and inbox["items"][0]["heard"].startswith("Hi, is the blue")
-    it = inbox["items"][0]; assert "RJI AI" in it["draft"] and "AI assistant" in it["draft"] and it["draft"].endswith("Riya will reply within an hour.")     # disclosure first, then the template
+    it = inbox["items"][0]; assert "RAJI" in it["draft"] and "AI assistant" in it["draft"] and it["draft"].endswith("Riya will reply within an hour.")     # disclosure first, then the template
     msgs = _msgs(client, cid, dev); assert len(msgs) == n0 + 1                                                        # nothing sent without the tap
     it = client.put(f"/rji/inbox/{it['id']}", headers=riya, json={"draft": it["draft"] + " Yes, size M is in stock."}).json()
     sent = client.post(f"/rji/inbox/{it['id']}/send", headers=riya).json(); assert sent["status"] == "sent"
@@ -81,7 +81,7 @@ def test_auto_mode_sends_by_itself_only_with_the_persons_auto_approval_and_once_
     client.put("/rji/settings", headers=riya, json={"approval": "auto"})
     client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "kya aap hain?"}); _drain()
     msgs = _msgs(client, cid, dev)
-    assert len(msgs) == n0 + 3 and "RJI AI" in msgs[-1]["text"] and msgs[-1]["text"].endswith("back at 6 pm.")
+    assert len(msgs) == n0 + 3 and "RAJI" in msgs[-1]["text"] and msgs[-1]["text"].endswith("back at 6 pm.")
     client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "hello again"}); _drain()
     assert len(_msgs(client, cid, dev)) == n0 + 4             # once an hour per chat
     # pause all holds it; the person's switch off holds it
@@ -125,7 +125,7 @@ def test_tasks_run_at_their_time_and_recover(client, riya, on, no_model):
         assert n == 3
         uid = client.get("/me", headers=riya).json()["id"]
         titles = [x.title for x in db.scalars(select(M.Notice).where(M.Notice.user_id == uid, M.Notice.kind == "rji"))]
-        assert "Reminder from RJI AI" in titles and "Your RJI AI summary" in titles
+        assert "Reminder from RAJI" in titles and "Your RAJI summary" in titles
     items = client.get("/rji/tasks", headers=riya).json()["items"]
     assert sum(1 for x in items if x["status"] == "done") == 3 and [x for x in items if x["status"] == "waiting" and x["trigger"] == "daily"]   # the daily one was planned again
     client.post("/rji/pause", headers=riya, json={"on": True})

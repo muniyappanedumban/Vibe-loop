@@ -128,12 +128,16 @@ def day(ms: int | None = None) -> str: from .activity import today; return today
 def wallet(db: Session, adv_id: str) -> int:
     return int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == adv_id)) or 0)
 
-def wallet_add(db: Session, adv_id: str, kind: str, amount: int, idem: str, **kw) -> A.AdWalletEntry | None:
+def wallet_add(db: Session, adv_id: str, kind: str, amount: int, idem: str, of: str | None = None, **kw) -> A.AdWalletEntry | None:
+    """of: for a refund, the idem of the charge it gives back (a company's budgets get it back on the day it was charged)."""
     if db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == idem)): return None
     e = A.AdWalletEntry(advertiser_id=adv_id, kind=kind, amount=amount, idem=idem, **kw); db.add(e)
     try:
         with db.begin_nested(): db.flush()
     except IntegrityError: return None
+    from . import enterprise_budgets as EB
+    if kind == "spend" and amount < 0: EB.charge(db, adv_id, idem, -amount, kw.get("campaign_id"), M.now_ms())      # a company's budgets: counted with the charge, or the whole charge is refused
+    elif kind == "refund" and amount > 0: EB.refund(db, adv_id, amount, kw.get("campaign_id"), of)
     return e
 
 def book_revenue(db: Session, c: A.Campaign, amount: int, key: str):
@@ -217,11 +221,17 @@ def my_adv(db: Session, u: M.User) -> A.Advertiser:
     from .biz_access import resolve
     return resolve(db, u)
 
+NOT_OPEN = "Payments are not open yet on LoopVib. Nothing was charged. You can prepare campaigns now; they are kept as drafts."
+
 def drafts_open(db: Session, u: M.User):
     """vibeloop1 4 Dec, after the real-user check: a business, campaigns, creatives and lead forms can be made as drafts while ads is ON, also with
     payments OFF; only sending for review, resuming and spending need money (submit and the money routes ask gate(.., "money") as before)."""
     from . import config_resolver as CR
-    if CR.resolve(db, u)["features"].get("ads") is not True: raise HTTPException(403, "Ads are switched off by LoopVib at the moment. Nothing was saved.")
+    from .first_release import no_payments
+    f = CR.resolve(db, u)["features"]
+    # NO_PAYMENTS forces "ads" off with the money switches (first_release.overlay). Preparing costs nothing, so the admin's own Ads Manager switches decide then;
+    # with payments open, "ads" off is the admin's stop for every advertiser write (A13), as before.
+    if f.get("ads") is not True and not (no_payments() and f.get("adsManager") is True and f.get("adsManagerApp") is True): raise HTTPException(403, "Ads are switched off by LoopVib at the moment. Nothing was saved.")
 
 def spending_open(db: Session, u: M.User):
     from .routes_money import feature_on
@@ -254,11 +264,14 @@ class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider:
 @router.post("/business/wallet/topup")
 def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
-    from .routes_money import create_order, gate
-    gate(db, u, "money"); gate(db, u, "ads")      # off means off: no order and no payment page, also for a business that already has an account
+    from .routes_money import create_order, feature_on
+    if not feature_on(db, u, "ads"): raise HTTPException(403, NOT_OPEN)      # off means off: no order and no payment page, also for a business that already has an account
     a = my_adv(db, u); pol = policy(db)
     if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
+    from .enterprise import on as _ent_on; from .enterprise_models import EntCompany
+    if _ent_on(db, None, "entPayments") and ((_co := db.get(EntCompany, a.id)) and (_co.features or {}).get("payments")):      # a company that pays from its Company page: the same limit for one person here
+        from .enterprise_budgets import alone; alone(db, u, a.id, b.amount, M.nid("topup"))
     return create_order(db, u, kind="ad_topup", ref_id=a.id, creator_id=None, amount=b.amount, currency="INR", provider=b.provider, description=f"Ad wallet top-up · {a.business_name}")
 
 def on_topup_paid(db: Session, o: M.Order) -> bool:
@@ -425,17 +438,23 @@ def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Ca
 @router.post("/business/campaigns")
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     drafts_open(db, u)  # A13: the "ads" switch is enforced on every advertiser write; a draft needs no payments (vibeloop1 4 Dec)
-    a = my_adv(db, u); validate_campaign(db, a, b)
+    c = make_campaign(db, u, my_adv(db, u), b); db.commit(); return cmp_json(c)
+
+def make_campaign(db: Session, u: M.User, a: A.Advertiser, b: CampaignIn) -> A.Campaign:
+    """One draft, checked; the caller commits (the company panel makes several at once)."""
+    from .enterprise_budgets import branded; branded(db, a.id, b.creative)
+    validate_campaign(db, a, b)
     t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c = A.Campaign(advertiser_id=a.id, name=b.name.strip(), type=b.type, objective=b.objective, post_id=b.postId, creative=b.creative or {}, pricing=b.pricing,
                    budget=b.budget, daily_cap=b.dailyCap, start_at=b.startAt, end_at=b.endAt, targeting=t, placements=list(dict.fromkeys(b.placements)))
-    db.add(c); db.flush(); WZ.record(db, c, "create", u.handle); audit(db, u.handle, "campaign.create", f"{c.name} {b.budget}"); db.commit(); return cmp_json(c)
+    db.add(c); db.flush(); WZ.record(db, c, "create", u.handle); audit(db, u.handle, "campaign.create", f"{c.name} {b.budget}"); return c
 
 @router.put("/business/campaigns/{cid}")
 def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if not c or c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
+    from .enterprise_budgets import branded; branded(db, a.id, b.creative, cid)
     validate_campaign(db, a, b)
     t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
@@ -461,7 +480,15 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
+    from .enterprise_budgets import alone, branded, lock_company
+    a, c = owned_campaign(db, u, cid); lock_company(db, a.id); c = HOLD.locked(db, cid)
+    if action in ("submit", "resume"): branded(db, a.id, c.creative, cid)
+    act_campaign(db, u, a, c, action)
+    if action == "submit": alone(db, u, a.id, c.budget, c.id, c.id)      # a company's second person; an ordinary business is never asked
+    db.commit(); return cmp_json(c)
+
+def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action: str) -> None:
+    """submit, pause, resume or cancel, on a campaign whose row is locked; the caller commits."""
     if action in ("submit", "resume"):
         from .ad_limits import kyc_open, person_open; person_open(db, u); kyc_open(db, a, c, policy(db))      # owner 12 Dec: per person, and PAN above the monthly limit
         spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
@@ -481,7 +508,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
         c.status = "cancelled"; HOLD.forget(db, c)
-    WZ.record(db, c, action, u.handle); audit(db, u.handle, f"campaign.{action}", c.id); db.commit(); return cmp_json(c)
+    WZ.record(db, c, action, u.handle); audit(db, u.handle, f"campaign.{action}", c.id)
 
 @router.get("/business/campaigns")
 def my_campaigns(resp: Response, limit: int = Query(200, ge=1, le=200), before: str | None = Query(None, max_length=80),
@@ -592,10 +619,25 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         from .interests import for_ads
         mine = for_ads(u)
         if not mine & {str(x).lower() for x in t["interests"]}: return False
-    if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
-    if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
-    if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1 and not AP.is_house(db, c): return False  # no wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
+    if c.pricing != "cpm" and aid is not None and _ent_stopped(db, aid): return False      # cpm asks the same in can_spend
+    # a fixed price is taken whole at the start: it runs until its end date. No wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
+    if (c.pricing == "cpm" and c.spent >= c.budget) or (c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap) or (c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now, c.id) < 1 and not AP.is_house(db, c)):
+        return day_is_paid(db, c, now) and not _ent_stopped(db, c.advertiser_id)      # a flat day is bought whole: shown until midnight, also when it was the last of the money
     return True
+
+def _ent_stopped(db: Session, adv_id: str) -> bool:
+    from .enterprise import stopped as s; return s(db, adv_id)
+
+def day_is_paid(db: Session, c: A.Campaign, now: int) -> bool:
+    """A flat bid (per day, whole run; features.adsMoreBids) whose India day is charged already."""
+    if c.pricing != "cpm": return False
+    from . import ads_auction as AU
+    from .ad_outcomes import more_on, paid_today
+    return AU.bid_of(db, c).bid_type in AU.FLAT_BIDS and more_on(db) and paid_today(db, c, now)
+
+def spent_out(db: Session, c: A.Campaign, now: int) -> bool:
+    """The budget is used up, and no day that was paid for is still running."""
+    return c.pricing == "cpm" and c.spent >= c.budget and not day_is_paid(db, c, now)
 
 def prepaid_enough(db: Session, c: A.Campaign, now: int) -> bool:
     """R191 addendum (features.adsPrepayFull, OFF: as today): a per-impression campaign starts only when the wallet can pay its whole
@@ -603,7 +645,7 @@ def prepaid_enough(db: Session, c: A.Campaign, now: int) -> bool:
     from .realtime import feature
     if feature(db, None, "adsPrepayFull") is not True or c.pricing != "cpm" or AP.is_house(db, c): return True
     left = max(0, int(c.budget or 0) - int(c.spent or 0))
-    return left == 0 or BILL.can_spend(db, c.advertiser_id, left, now) >= left
+    return left == 0 or BILL.can_spend(db, c.advertiser_id, left, now, c.id) >= left
 
 
 def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
@@ -624,9 +666,9 @@ def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
         if not prepaid_enough(db, c, now): return False      # R191: pay before the ad starts (adsPrepayFull): it stays approved until funded
         db.flush()      # a pause committed since it was read is never overwritten
         went = db.execute(A.Campaign.__table__.update().where(A.Campaign.id == c.id, A.Campaign.status == "approved").values(status="active")).rowcount; db.refresh(c)
-        if went and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+        if went and (now >= c.end_at or spent_out(db, c, now)): c.status = "completed"
         return True
-    if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+    if c.status == "active" and (now >= c.end_at or spent_out(db, c, now)): c.status = "completed"
     return False
 
 def _hold_start(db: Session, c: A.Campaign) -> bool:
@@ -653,7 +695,7 @@ def _start_fixed(db: Session, c: A.Campaign, now: int) -> None:
     if c.status != "approved" or c.pricing != "fixed" or now < c.start_at: return      # another request started, paused or changed it meanwhile
     from .ad_pools import is_house
     paid = is_house(db, c) or db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == f"fixed:{c.id}"))      # started before, paused and resumed: never asked for it again; R170: a house campaign never pays
-    if not paid and BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget:
+    if not paid and BILL.can_spend(db, c.advertiser_id, c.budget, now, c.id) < c.budget:
         HOLD.pause(db, c, "money"); c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
     if not paid and wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
         c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
@@ -668,8 +710,8 @@ def running(db: Session) -> list[A.Campaign]:
 def would_run(db: Session, c: A.Campaign, now: int) -> bool:
     """What start_if_due would make of it, without doing it: looking starts and charges nothing."""
     from .reach_stop import stopped
-    if stopped(db) or prohibited((c.targeting or {}).get("category")) or now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget): return False
-    return c.status == "active" or (now >= c.start_at and prepaid_enough(db, c, now) and (c.pricing != "fixed" or c.spent >= c.budget or BILL.can_spend(db, c.advertiser_id, c.budget, now) >= c.budget))
+    if stopped(db) or prohibited((c.targeting or {}).get("category")) or now >= c.end_at or spent_out(db, c, now): return False
+    return c.status == "active" or (now >= c.start_at and prepaid_enough(db, c, now) and (c.pricing != "fixed" or c.spent >= c.budget or BILL.can_spend(db, c.advertiser_id, c.budget, now, c.id) >= c.budget))
 
 
 def sponsorable(p, owner_id) -> bool:
@@ -767,7 +809,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
             spent_today = spent_on(db, cid, day(now))
             if spent_today >= c.daily_cap: CR.record_invalid(db, cid, u.id, "daily_cap", now); db.commit(); return {"counted": False, "reason": "daily cap reached"}
             cost = min(cost, c.daily_cap - spent_today)
-        cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now)  # wallet + credit line, monthly spend limit
+        cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now, cid)  # wallet + credit line, monthly spend limit
         if cost <= 0:
             if c.spent >= c.budget: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
             return {"counted": False, "reason": "no funds or spend limit reached"}  # resumes after a top-up / next month
@@ -784,7 +826,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
         book_revenue(db, c, cost, f"ev:{ev.id}")
         BILL.after_spend(db, c.advertiser_id)
-        if c.spent >= c.budget: c.status = "completed"
+        if spent_out(db, c, now): c.status = "completed"
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
 
@@ -1055,6 +1097,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if b.action == "approve": SEEN.keep(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
         from . import ad_pricing as _AP; _owner = db.get(M.User, adv_owner) if (adv_owner := getattr(db.get(A.Advertiser, c.advertiser_id), "owner_id", None)) else None; c.cpm_rate = _AP.price(policy(db), c.targeting, db, c.placements, _AP.account_types(db, _owner))["cpm"]
+        from .enterprise_money import cpm as _agreed; c.cpm_rate = _agreed(db, c) or c.cpm_rate      # a company's own agreed price (features.entSlabs OFF)
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))

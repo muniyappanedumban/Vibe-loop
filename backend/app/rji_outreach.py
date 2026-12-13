@@ -1,11 +1,11 @@
-"""RJI Outreach (owner, 12 Dec): a person's offer, drafted for businesses on LoopVib whose public page has a gap. features.rjiOutreach OFF.
+"""RAJI Outreach (owner, 12 Dec): a person's offer, drafted for businesses on LoopVib whose public page has a gap. features.rjiOutreach OFF.
 
 Nothing is sent without the person's tap ("approve all" is a tap too). The person's own switch is OFF until they turn it on, and their OFF wins.
   Source   only live, public business pages on LoopVib (business_page.visible: the same rule as opening the page). No outside lists, no
            scraping, no phone numbers or e-mail: an approved offer is an ordinary first message to the business, through the one send path,
            so blocks, message requests, "friends only" and trust limits all still apply. Never a person who is not a business.
   Gaps     read from the page itself: no opening hours, nothing about the business, no logo, no website, no enquiry or booking form.
-  Draft    the free RJI model on our own server (prefer="server", never an outside provider); when no model answers, a plain template, and
+  Draft    the free RAJI model on our own server (prefer="server", never an outside provider); when no model answers, a plain template, and
            the item says which it was. The draft is the person's to edit.
   Limits   admin settings: drafts a day, sends a day, office hours (India time) for sending, a business hears from one person once and from anybody at most once per N days.
   Opt-in   (owner, 12 Dec) a business hears from Outreach only while its owner switched on "Accept business offers"
@@ -46,7 +46,7 @@ NS, OK, GOT, DAY = "outreach", "outreach_ok", "outreach_got", 86_400_000
 DEFAULTS = {"draftsPerDay": 10, "sendsPerDay": 10, "perBusinessDays": 30, "queueMax": 50, "autoScan": True, "fromHour": 9, "toHour": 19,
             "modules": {"drafts": True, "followUps": False}, "followUpDays": 3, "regions": []}      # regions: state names; empty = every state
 GAPS = {"hours": "no opening hours", "about": "nothing written about the business", "logo": "no logo", "website": "no website", "form": "no enquiry or booking form"}
-STOP = "Don't want offers like this? Open RJI AI, then Outreach, and switch off Accept business offers."
+STOP = "Don't want offers like this? Open RAJI, then Outreach, and switch off Accept business offers."
 
 
 def cfg(db: Session) -> dict:
@@ -69,7 +69,7 @@ def _on(db: Session, u: M.User):
 
 def _mine_on(db: Session, u: M.User) -> dict:
     _on(db, u); m = me_of(db, u.id)
-    if not m["on"]: raise HTTPException(403, "Outreach is off in your RJI AI settings")
+    if not m["on"]: raise HTTPException(403, "Outreach is off in your RAJI settings")
     if len(m["offer"].strip()) < 10: raise HTTPException(422, "Say what you offer first, in a sentence or two")
     c = cfg(db)
     if limits_of(db, u.id, c)["hold"]: raise HTTPException(403, "Outreach is on hold for your account. Ask support.")

@@ -48,6 +48,15 @@ def inventory() -> dict:
     return {k: v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
 
 @functools.lru_cache(maxsize=1)
+def switch_lines() -> dict:
+    """Easy admin (13 Dec): a plain name and one line on what people notice, for the switches Part A's list does not describe.
+    {id: {name, line, ready?}}, written from what the code does; ready false = registered but not built, or no screen uses it (data/switch_lines.json). Part A's list wins where it has the switch."""
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "data", "switch_lines.json"), encoding="utf-8") as f: d = json.load(f)
+    except FileNotFoundError: return {}
+    return {k: v for k, v in d.items() if isinstance(v, dict) and v.get("name") and v.get("line")} if isinstance(d, dict) else {}
+
+@functools.lru_cache(maxsize=1)
 def addons() -> dict:
     from .user_app import SETTINGS
     return {s["path"]: s for s in SETTINGS if s["path"].startswith("addons.") and s["type"] == "bool"}
@@ -70,7 +79,9 @@ def about(key: str, rule: dict | None = None) -> dict:
         m = re.match(r"(?:Add-on: )?([^(]+?) *(?:\((.*)\))?$", s["label"]); name, purpose = (m[1], m[2] or "") if m else (s["label"], "")
     cat = (rule or {}).get("category") or inv.get("category")
     if mod := MODULES.get(key): name = mod[0]      # R155
-    return {"id": key, "name": inv.get("name") or name, "purpose": inv.get("purpose") or purpose, "place": inv.get("place"),
+    if (ln := switch_lines().get(key)) and not (inv.get("purpose") or purpose):
+        name, purpose = (name if name != key else ln["name"]), ln["line"]
+    return {"id": key, "name": inv.get("name") or name, "purpose": inv.get("purpose") or purpose, "place": inv.get("place"), **({"notReady": True} if (ln or {}).get("ready") is False else {}),
             "category": cat if cat in CATEGORIES else "utility" if key in addons() else "core",
             **({"module21": True, "builtOn": mod[1], "built": key in FUNCTIONS, "functions": FUNCTIONS.get(key, {})} if mod else {})}
 
@@ -209,6 +220,9 @@ BASE["features"].setdefault("sharedMoods", False); META.setdefault("sharedMoods"
 BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsights", ("hush", "vibeloop7", "normal", ["statuses"]))
 # R187 / owner order (7 Dec): the modern Hush chat list (appLayoutV2 section 1). OFF: the classic list stays.
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
+# Simple LoopVib (owner 13 Dec): an easy app for everyone. OFF = today's app, unchanged. A person can turn "More tools" on for themselves (settings.moreTools).
+BASE["features"].setdefault("simpleMode", False); META.setdefault("simpleMode", ("both", "vibeloop2", "normal", []))
+for _mk in ("designMaker", "storyMaker", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false

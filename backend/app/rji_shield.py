@@ -1,13 +1,13 @@
-"""RJI Shield (R192, owner 12 Dec): scam, phishing and threat checks on what people receive, with alerts for the person and, at the danger level,
+"""RAJI Shield (R192, owner 12 Dec): scam, phishing and threat checks on what people receive, with alerts for the person and, at the danger level,
 for the admin. Switch features.rjiShield OFF (needs rji). The person's own switch "shield" is on by default and can be turned off.
 
 HONEST LIMITS. Rules, not a model: word and link patterns common in Indian scams (OTP, UPI, KYC, lottery, job fees, "send your Aadhaar"). The server
 reads only what it already stores: public posts and comments, and Hush messages that are not end-to-end encrypted. Encrypted chats and call audio
-are never read (screen 63 rule). A document cannot be proved real or fake here; RJI Shield says what a request for a document looks like and what
+are never read (screen 63 rule). A document cannot be proved real or fake here; RAJI Shield says what a request for a document looks like and what
 to do, and never claims to have verified one. Location: a flag carries only the sender's State as the app already knows it (profile), for admin
 counts by State; no phone-number tracking exists and none is built (owner's words noted; DPDP consent rule).
 
-HOOKS  after_message(db, c, m, sender) from routes_chat (after the RJI AI reply note); after_comment(db, p, cm, by) from the comment route;
+HOOKS  after_message(db, c, m, sender) from routes_chat (after the RAJI reply note); after_comment(db, p, cm, by) from the comment route;
        after_post(db, p, u) from create_post. Never raise. caution|warning → KV ("rji","shield:<uid>") + a Notice for the receiver (warning+);
        danger → also an open alert in safety_rules.NS_ALERT (type "rji_scam", by "rji") so the Safety desk (admin page safetydesk) sees it.
 CHECK  POST /rji/shield/check {text, kind: message|payment|document|link|contact}: the verdict and a safe reply in the person's language.
@@ -58,7 +58,7 @@ SAFE_REPLY = {"en": "I don't share OTPs, PINs, card details or documents over ch
               "hi-Latn": "Main chat par OTP, PIN, card details ya documents nahi bhejta/bhejti. Agar yeh sahi hai to main official app ya number se khud check kar lunga/lungi."}
 DEFAULTS = {"adminAlertLevel": "danger", "notifyUsers": True, "extraKeywords": [], "keepDays": 30}
 TAKE_ME_THERE = [{"label": "Safety alerts and rules", "page": "safetydesk"}, {"label": "Blocked content", "page": "safetyrules"}, {"label": "Mod queue", "page": "moderation"}, {"label": "Members", "page": "users"},
-                 {"label": "Hush and Hoods", "page": "chat"}, {"label": "Ads desk", "page": "adsdesk"}, {"label": "Approvals", "page": "approvals"}, {"label": "Money switches", "page": "money"}, {"label": "Public website", "page": "publicwebsite"}, {"label": "RJI AI", "page": "rjiai"}]
+                 {"label": "Hush and Hoods", "page": "chat"}, {"label": "Ads desk", "page": "adsdesk"}, {"label": "Approvals", "page": "approvals"}, {"label": "Money switches", "page": "money"}, {"label": "Public website", "page": "publicwebsite"}, {"label": "RAJI", "page": "rjiai"}]
 
 
 def config(db: Session) -> dict:
@@ -97,7 +97,7 @@ def _record(db: Session, owner: M.User, sender: M.User | None, verdict: dict, wh
     items.append(it); row.value = {"items": items}
     lang = detect(text, "en")
     if cfg["notifyUsers"] and verdict["level"] in ("warning", "danger"):
-        db.add(M.Notice(user_id=owner.id, kind="rji", title="RJI Shield: " + ("possible scam" if verdict["level"] == "warning" else "scam or threat signs"), body=advice(verdict["level"], lang)[:300], route="RjiShield", params={"id": it["id"]}, module="chat"))
+        db.add(M.Notice(user_id=owner.id, kind="rji", title="RAJI Shield: " + ("possible scam" if verdict["level"] == "warning" else "scam or threat signs"), body=advice(verdict["level"], lang)[:300], route="RjiShield", params={"id": it["id"]}, module="chat"))
     if LEVELS.index(verdict["level"]) >= LEVELS.index(cfg["adminAlertLevel"]):
         from .safety_rules import NS_ALERT
         aid = "rj_" + it["id"][-12:]
@@ -149,7 +149,7 @@ def caller_summary(db: Session, caller: M.User, callee: M.User) -> dict | None:
     verdict = "trusted" if friends and not reports else "caution" if (reports or days < 7) else "unknown"
     why = ([] if friends else ["not a friend"]) + ([f"account {days} days old"] if days < 30 else []) + ([f"{reports} open report(s)"] if reports else []) + (["first call between you"] if first else []) + ([] if caller.phone_verified else ["phone not verified"])
     return {"verdict": verdict, "friend": friends, "accountDays": int(days), "phoneVerified": bool(caller.phone_verified), "openReports": int(reports), "firstCall": first, "sameState": bool(caller.state and caller.state == callee.state), "why": why,
-            "advice": {"trusted": "A friend. Answer as usual.", "unknown": "Not a friend. Never share OTPs, PINs or money on a call. RJI AI can answer first if you turned auto-answer on.", "caution": "Be careful. Let it go to RJI AI or voicemail, or reject."}[verdict],
+            "advice": {"trusted": "A friend. Answer as usual.", "unknown": "Not a friend. Never share OTPs, PINs or money on a call. RAJI can answer first if you turned auto-answer on.", "caution": "Be careful. Let it go to RAJI or voicemail, or reject."}[verdict],
             "note": "Signals from LoopVib's own data only: no phone-number lookup, no outside service."}
 
 
@@ -172,7 +172,7 @@ def check(b: CheckIn, u: M.User = Depends(current_user), db: Session = Depends(g
     v = scan(text, b.kind, config(db)["extraKeywords"])      # the other side's words are scanned as written (masking would hide the very "OTP" the rule looks for); nothing of them is stored
     mask(text)
     out = {**v, "lang": lang, "advice": advice(v["level"], lang) if v["level"] != "none" else "", "safeReply": (SAFE_REPLY.get(lang) or SAFE_REPLY.get(base(lang)) or SAFE_REPLY["en"]) if v["level"] != "none" else None}
-    if b.kind == "document": out["documentNote"] = "RJI Shield cannot tell a real document from a fake one. It can only say whether this request for a document looks like a known scam. Never send ID photos to someone you have not verified."
+    if b.kind == "document": out["documentNote"] = "RAJI Shield cannot tell a real document from a fake one. It can only say whether this request for a document looks like a known scam. Never send ID photos to someone you have not verified."
     if b.kind == "payment": out["paymentNote"] = "Pay only inside LoopVib or an app you opened yourself. Nobody genuine asks for an OTP, a PIN or a fee to receive money."
     return out
 
@@ -183,7 +183,7 @@ def caller(uid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     other = db.get(M.User, uid[:40])
     ringing = other and db.scalar(select(M.Call.id).where(M.Call.caller_id == other.id, M.Call.callee_id == u.id, M.Call.status == "ringing").limit(1))
     if not ringing: raise HTTPException(404, "Person not found")          # audit 12 Dec: was any person's report count and account age, for anyone who asked
-    return caller_summary(db, other, u) or {"verdict": "unknown", "why": [], "note": "RJI Shield is off for you"}
+    return caller_summary(db, other, u) or {"verdict": "unknown", "why": [], "note": "RAJI Shield is off for you"}
 
 @router.delete("/rji/shield/{sid}")
 def forget(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

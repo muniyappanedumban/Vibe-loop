@@ -1,5 +1,6 @@
+import { niceDay } from '../lib/niceDay';
 import { ModuleLinks } from './LoopPosts';
-import { noGreen } from '../theme/skylineTheme';
+import { noGreen, skyTint } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
@@ -82,7 +83,7 @@ export function DailySpark() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${d.total} answer${d.total === 1 ? '' : 's'} today` : 'Today’s question'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Mo motionKey="glow.r72_glow_extras_spark_of_day_glint"><Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {d.day}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card></Mo>
+      <Mo motionKey="glow.r72_glow_extras_spark_of_day_glint"><Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {niceDay(d.day)}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card></Mo>
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>
         <Field label={d.answered ? 'Edit your answer' : 'Your answer (others’ answers unlock after you post)'} value={txt} onChangeText={setTxt} multiline maxLength={280} placeholder={$t("app.screens.Addons.keep_it_real", "Keep it real…")} />
         <Btn title={busy ? 'Posting…' : d.answered ? 'Save' : 'Post answer'} disabled={busy || !txt.trim()} onPress={send} />
@@ -190,7 +191,7 @@ function HushTabScreen({ route }: any) {
   const settle = (t: TabT, uid?: string) => call('POST', `/addons/tabs/${t.id}/settle${uid ? `?uid=${uid}` : ''}`).then(() => { reload(); show('Marked settled'); }).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
     <Ev motionKey="hush.r72_hush_chats_hush_header_calm_in" kind="rise"><Header title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.who_paid_who_owes_no_money_moves_here", "Who paid, who owes — no money moves here")} /></Ev>
-    {d ? <Card style={{ backgroundColor: d.myNet >= 0 ? C.mintSoft : '#FFE9EC' }}><Text style={T.tiny}>{$t("app.screens.Addons.your_balance_in_this_chat", "YOUR BALANCE IN THIS CHAT")}</Text>
+    {d ? <Card style={{ backgroundColor: d.myNet >= 0 ? C.mintSoft : skyTint('#FFE9EC') }}><Text style={T.tiny}>{$t("app.screens.Addons.your_balance_in_this_chat", "YOUR BALANCE IN THIS CHAT")}</Text>
       <Text style={[T.h2, { marginTop: 4 }]}>{d.myNet === 0 ? 'All square' : d.myNet > 0 ? `You’re owed ${money(d.myNet, 'INR')}` : `You owe ${money(-d.myNet, 'INR')}`}</Text></Card> : null}
     <Card style={{ marginTop: S.md }}>
       <Field label={$t("app.screens.Addons.what_for", "What for")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.Addons.dinner_at_toit", "Dinner at Toit")} />

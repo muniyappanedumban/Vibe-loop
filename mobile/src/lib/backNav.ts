@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { useConfig } from './config';
+import { useSession } from './api';
 
 export function useBackNav(navRef: any) {
   const back = useConfig(s => (s.cfg as any).menus?.back) as { home?: string; hush?: string } | undefined;
@@ -13,7 +14,7 @@ export function useBackNav(navRef: any) {
       if (!navRef.isReady() || navRef.canGoBack()) return false;
       const root = navRef.getRootState(); const top = root?.routes?.[root.index ?? 0];
       if (!top || (top.name !== 'Main' && top.name !== 'ChatMain')) return false;
-      if (top.name === 'ChatMain' && (back?.hush ?? 'glow') === 'glow') { navRef.navigate('Main'); return true; }
+      if (top.name === 'ChatMain' && (back?.hush ?? 'glow') === 'glow') { useSession.getState().setModule('social'); navRef.reset({ index: 0, routes: [{ name: 'Main' }] }); return true; }   // like the switch: one side at a time, or both stay alive and Back goes round and round
       const tabs = top.state; const first = tabs?.routes?.[0]?.name;
       if ((back?.home ?? 'confirm') === 'firstTab' && tabs && (tabs.index ?? 0) > 0 && first) { navRef.navigate(top.name, { screen: first }); return true; }
       if ((back?.home ?? 'confirm') === 'confirm') {

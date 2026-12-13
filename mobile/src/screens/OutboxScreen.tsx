@@ -1,4 +1,4 @@
-import { noGreen, noGreenSoft } from '../theme/skylineTheme';
+import { noGreen, noGreenSoft, skyTint } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
@@ -17,7 +17,7 @@ export function OutboxScreen() {
   const had = React.useRef(false); if (mine.length) had.current = true;   // "all sent" moves only when something was waiting here
   return (
     <Screen>
-      <Header title={$t("app.screens.OutboxScreen.outbox", "Outbox")} sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? noGreen('#0D795C') : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
+      <Header title={$t("app.screens.OutboxScreen.outbox", "Outbox")} sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? noGreen('#0D795C') : C.tangerine} bg={online ? C.mintSoft : skyTint('#FFF1E6')} />} />
       {mine.map(i => (
         <Card key={i.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -45,7 +45,7 @@ export function OutboxBanner({ onPress }: { onPress: () => void }) {
   if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: noGreenSoft('#E7F8EE'), marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.OutboxScreen.back_online", "Back online")}</Text></Fx>;
   if (!n && online) return null;
   return (
-    <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: online ? C.violetSoft : '#FFF1E6', marginBottom: 12 }} accessibilityRole="button">
+    <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: online ? C.violetSoft : skyTint('#FFF1E6'), marginBottom: 12 }} accessibilityRole="button">
       <Icon name={online ? 'send' : 'globe'} size={18} color={online ? C.violet : C.tangerine} />
       <Text style={{ flex: 1, fontWeight: '700', color: C.ink }}>{online ? `${n} item${n === 1 ? '' : 's'} sending…` : `Offline${n ? ` · ${n} waiting to send` : ' · you can still read, write and queue posts'}`}</Text>
       <Icon name="chevron" size={16} color={C.inkSoft} />

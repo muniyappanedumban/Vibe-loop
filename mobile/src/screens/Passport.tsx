@@ -26,11 +26,11 @@ export function Passport() {
     call<any>('GET', `/me/profile-card?variant=${v}`).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(e.message); }); return () => { live = false; }; }, [v, on, account, n]);
   const kinds: Record<Variant, string> = { glow: $t("app.screens.Passport.glow", "Glow creator card"), hush: $t("app.screens.Passport.hush", "Hush card"), combined: $t("app.screens.Passport.both_card", "Hush + Glow card") };
   const words: Record<string, string> = { followers: $t("app.screens.Passport.followers", "followers"), following: $t("app.screens.Passport.following", "following"), posts: $t("app.screens.Passport.drops", "Drops") };
-  const save = async () => { if (busy) return; setBusy(true); try { show(await downloadPdf(`/me/profile-card.pdf?variant=${v}`, 'vibeloop-card')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const save = async () => { if (busy) return; setBusy(true); try { show(await downloadPdf(`/me/profile-card.pdf?variant=${v}`, 'loopvib-card')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const [image, setImage] = useState(false); useEffect(() => setImage(false), [d]);
   const stats = d?.glow ? (['followers', 'following', 'posts'] as const).map(k => `${Number(d.glow[k]).toLocaleString('en-IN')} ${words[k]}`).join('  ·  ') : '';
   const note = $t("app.screens.Passport.note", "Profile card. Not an identity document or official verification.");
-  const picture = async (png: string) => { setImage(false); try { if (!png) throw new Error($t("app.screens.Passport.no_picture", "The picture couldn’t be made. Use the PDF.")); if (await savePng(png, 'vibeloop-card')) show($t("app.screens.Passport.saved", "Picture ready")); } catch (e: any) { show(e.message, 'err'); } };
+  const picture = async (png: string) => { setImage(false); try { if (!png) throw new Error($t("app.screens.Passport.no_picture", "The picture couldn’t be made. Use the PDF.")); if (await savePng(png, 'loopvib-card')) show($t("app.screens.Passport.saved", "Picture ready")); } catch (e: any) { show(e.message, 'err'); } };
   return <Screen>
     <Header title={$t("app.screens.Passport.title", "Creator Passport")} sub={$t("app.screens.Passport.sub", "A card to share your profile")} />
     {!on || !online() ? <OffNote text={$t("app.screens.Passport.off", "This isn’t available right now.")} /> : <>

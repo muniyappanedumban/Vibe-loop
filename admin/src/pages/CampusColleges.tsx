@@ -1,7 +1,7 @@
 /* Campus Buzz (L997, features.campusBuzz OFF): the colleges people can find on Hoods. Each has e-mail domains: a person with an address on one
    joins the college's Town with a code sent there; others ask the Town's moderators. Adults only.
    Staff open each college's Town (POST /admin/campus/colleges/{id}/town): until then nobody can verify.
-   GET/PUT /admin/campus/colleges. Needs content.read (view) / content.write (change); every save is audited. */
+   GET/PUT /admin/campus/colleges. Needs content.read (view) / content.write (change); every save is kept in the history. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';

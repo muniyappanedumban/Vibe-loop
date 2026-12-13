@@ -1,3 +1,4 @@
+import { niceDay } from '../../lib/niceDay';
 import { t as $t } from '../../lib/config';
 import { Ev } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
@@ -179,7 +180,7 @@ export function MemoryLane() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const thisYear = new Date().getFullYear();
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B3.memory_lane", "Memory Lane")} sub={d ? `On this day · ${d.day}` : 'Your posts from years past'} />
+    <Header title={$t("app.screens.extras.B3.memory_lane", "Memory Lane")} sub={d ? `On this day · ${niceDay(d.day)}` : 'Your posts from years past'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="MemoryLane" id="on-this-day" index={0} title={$t("app.screens.extras.B3.on_this_day", "On this day")}>{!d.onThisDay.length ? <Empty text="No posts from this day in earlier years — come back tomorrow." /> : d.onThisDay.map(p => <Ev key={p.id} motionKey="hush.r72_hush_extras_memory_lane_scroll" kind="rise"><Card style={{ marginBottom: S.sm }}>
         <Tag label={`${thisYear - p.year} YEAR${thisYear - p.year > 1 ? 'S' : ''} AGO`} /><Text style={[T.body, { marginTop: 6 }]}>{p.text}</Text>

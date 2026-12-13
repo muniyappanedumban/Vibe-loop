@@ -8,7 +8,7 @@ type Pending = { id: string; target: string; key: string | null; off: boolean | 
 type Current = { emergencyOff: boolean; by: string | null; at: number | null; version?: string; pending?: Pending[] };
 const ALL = '__all__';
 
-export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; reason: string; run: (f: () => Promise<unknown>, done: string) => Promise<unknown>; off: boolean }) {
+export function EmergencyStopCard({ keys, reason, run, off, nameOf }: { keys: string[]; reason: string; run: (f: () => Promise<unknown>, done: string) => Promise<unknown>; off: boolean; nameOf?: (key: string) => string }) {
   const { Card } = KIT;
   const [cur, setCur] = useState<Current | null>(null);
   const [scope, setScope] = useState(ALL);
@@ -32,11 +32,11 @@ export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; 
   return <Card title="Emergency location stop">
     <p className="small">{cur === null ? 'Loading…' : cur.emergencyOff ? <b>Stopped: everything is off for everyone right now</b> : 'Not stopped: features run as their switches and place rules say'}
       {cur?.by ? ` (set by ${cur.by}${when ? `, ${when}` : ''})` : ''}</p>
-    <p className="muted small">Takes effect on every server at the next request (shared cache). A single local dev server without Redis can lag up to CONFIG_CACHE_TTL_SEC.</p>
+    <p className="muted small">It can take up to a minute to reach everyone.</p>
     <div className="row">
-      <label className="small">Scope <select value={scope} onChange={e => setScope(e.target.value)} disabled={off}>
+      <label className="small">What to stop <select value={scope} onChange={e => setScope(e.target.value)} disabled={off}>
         <option value={ALL}>Everything, everywhere</option>
-        {keys.map(k => <option key={k} value={k}>{k} (India-wide)</option>)}
+        {keys.map(k => <option key={k} value={k}>{nameOf ? nameOf(k) : k} (all of India)</option>)}
       </select></label>
       <button className="btn sm" disabled={off || !reason || (scope === ALL && cur?.emergencyOff === true)} onClick={() => ask(true)}>Ask to stop</button>
       <button className="btn sm ghost" disabled={off || !reason || (scope === ALL && cur?.emergencyOff !== true)} onClick={() => ask(false)}>Ask to lift</button>
@@ -45,4 +45,20 @@ export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; 
     <p className="muted small">A single feature is stopped India-wide. For one state or district, use Where on the feature.</p>
     {err ? <p className="small" style={{ color: 'var(--danger, #b00)' }}>{err}</p> : null}
   </Card>;
+}
+
+/** The card on its own page (Emergency stops): it loads the list of switches, asks for the reason and shows the answer itself. */
+export function EmergencyLocationStop({ nameOf }: { nameOf?: (key: string) => string }) {
+  const [keys, setKeys] = useState<string[]>([]); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { api<{ key: string }[]>('/admin/features/registry').then(r => setKeys((Array.isArray(r) ? r : []).map(x => x.key))).catch(() => setKeys([])); }, []);
+  const run = async (f: () => Promise<unknown>, done: string) => {
+    setBusy(true); setMsg(null);
+    try { await f(); setMsg(done); setReason(''); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  return <div className="grid" style={{ gap: 8 }}>
+    <label className="small">Reason (5–300 characters, kept in the history)
+      <input aria-label="Reason for the emergency stop" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
+    {msg ? <p className="muted" role="status">{msg}</p> : null}
+    <EmergencyStopCard keys={keys} reason={reason.trim().length >= 5 ? reason.trim() : ''} run={run} off={busy} nameOf={nameOf} />
+  </div>;
 }

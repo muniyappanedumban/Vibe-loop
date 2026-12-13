@@ -14,5 +14,5 @@ test('no made-up staff, chart or flagged accounts', () => {
 test('only emergency stops are left on the Switchboard', () => assert.ok(DEFAULT_FLAGS.length && DEFAULT_FLAGS.every(f => f.kill)));
 test('the feature catalogue and Country pricing (India-only) are out of the menu, the guides and the address bar', () => {
   assert.deepEqual([...HIDDEN_PAGES], ['features', 'countries']);
-  assert.equal(app.match(/!HIDDEN_PAGES\.includes/g)?.length, 4);
+  assert.equal(app.match(/!HIDDEN_PAGES\.includes/g)?.length, 5);      // menu, search, address bar, guides and the "Pages you use most" block
 });

@@ -1,4 +1,4 @@
-// RJI Create (features.rjiSocial / rjiVideo / rjiEditor, all OFF): drafts for posts, a video plan and the editing tools list.
+// RAJI Create (features.rjiSocial / rjiVideo / rjiEditor, all OFF): drafts for posts, a video plan and the editing tools list.
 // Nothing is posted without the person's tap; every result says whether a model wrote it or it is built from their own words.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -26,7 +26,7 @@ export function RjiCreate() {
   const [idea, setIdea] = useState(''); const [kind, setKind] = useState<typeof KINDS[number]>('caption'); const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null); const [text, setText] = useState(''); const [plan, setPlan] = useState<Plan | null>(null); const [sec, setSec] = useState('30'); const [tools, setTools] = useState<Tool[] | null>(null); const [vis, setVis] = useState<Vis[]>([]);
   useEffect(() => { if (cur === 'tools' && !tools) call<{ items: Tool[] }>('GET', '/rji/studio/edits').then(r => setTools(r.items)).catch(() => setTools([])).then(() => call<{ items: Vis[] }>('GET', '/rji/vision/capabilities')).then(r => setVis(r.items)).catch(() => setVis([])); }, [cur, tools]);
-  const title = $t('app.screens.RjiCreate.title', 'Create with RJI AI');
+  const title = $t('app.screens.RjiCreate.title', 'Create with RAJI');
   if (!cur) return <Screen><Header title={title} /><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.off', 'Create is not available right now.')}</Text></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.RjiCreate.not_done', 'Not done'));
   const run = (p: Promise<any>) => { setBusy(true); return p.catch(fail).finally(() => setBusy(false)); };
@@ -47,7 +47,7 @@ export function RjiCreate() {
     </Card> : null}
     {cur === 'write' && draft ? <Section title={$t('app.screens.RjiCreate.draft', 'Your draft')}><Card>
       <Field value={text} onChangeText={setText} multiline maxLength={10000} />
-      <Text style={[T.small, { color: soft }]}>{draft.source === 'rules' ? $t('app.screens.RjiCreate.by_rules', 'No model answered: built from your own words only.') : $t('app.screens.RjiCreate.by_model', 'Written by RJI AI. Edit it before you post.')}</Text>
+      <Text style={[T.small, { color: soft }]}>{draft.source === 'rules' ? $t('app.screens.RjiCreate.by_rules', 'No model answered: built from your own words only.') : $t('app.screens.RjiCreate.by_model', 'Written by RAJI. Edit it before you post.')}</Text>
       <Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy', 'Copy')} onPress={() => copy(text)} />
       {draft.kind === 'caption' || draft.kind === 'promo' || draft.kind === 'announcement' ? <Btn small title={$t('app.screens.RjiCreate.post', 'Post this now')} disabled={busy || !text.trim()} onPress={post} /> : null}
     </Card></Section> : null}
@@ -67,5 +67,5 @@ export function RjiCreate() {
 
 export function RjiCreateEntry({ navigation }: { navigation: any }) {
   const on = useConfig(x => { const f = x.cfg.features as any; return f.rjiSocial === true || f.rjiVideo === true || f.rjiEditor === true; });
-  return on ? <Row title={$t('app.screens.RjiCreate.title', 'Create with RJI AI')} sub={$t('app.screens.RjiCreate.entry', 'Captions, hashtags, scripts and a video plan')} onPress={() => navigation.navigate('RjiCreate')} /> : null;
+  return on ? <Row title={$t('app.screens.RjiCreate.title', 'Create with RAJI')} sub={$t('app.screens.RjiCreate.entry', 'Captions, hashtags, scripts and a video plan')} onPress={() => navigation.navigate('RjiCreate')} /> : null;
 }

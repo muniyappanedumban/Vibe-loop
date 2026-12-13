@@ -1,4 +1,4 @@
-// RJI Outreach (features.rjiOutreach, OFF). Drafts for businesses on LoopVib with a gap on their page; nothing is sent without a tap.
+// RAJI Outreach (features.rjiOutreach, OFF). Drafts for businesses on LoopVib with a gap on their page; nothing is sent without a tap.
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Screen, Header, Btn, Field, Row, Section, ToggleRow, useToast } from '../components/UI';
@@ -25,7 +25,7 @@ export function RjiOutreach({ navigation }: any) {
   const run = (p: Promise<any>) => { setBusy(true); return p.then(load).catch(fail).finally(() => setBusy(false)); };
   const saveMe = (v: Partial<Mine['me']>) => run(call('PUT', '/rji/outreach', { ...d.me, offer, ...v }));
   const drafts = d.items.filter(i => i.status === 'draft'); const rest = d.items.filter(i => i.status !== 'draft' && i.status !== 'sent');
-  const stage = (s: Lead['stage']) => s === 'replied' ? $t('app.screens.RjiOutreach.replied', 'They wrote back') : s === 'stopped' ? $t('app.screens.RjiOutreach.stopped', 'Stopped offers: RJI will not write again') : $t('app.screens.RjiOutreach.waiting', 'Sent, no reply yet');
+  const stage = (s: Lead['stage']) => s === 'replied' ? $t('app.screens.RjiOutreach.replied', 'They wrote back') : s === 'stopped' ? $t('app.screens.RjiOutreach.stopped', 'Stopped offers: RAJI will not write again') : $t('app.screens.RjiOutreach.waiting', 'Sent, no reply yet');
   const approve = (body: { ids?: string[]; all?: boolean }) => run(call<{ sent: number; failed: number; overLimit: number }>('POST', '/rji/outreach/approve', body)
     .then(r => show(`${r.sent} ${$t('app.screens.RjiOutreach.sent', 'sent')}${r.failed ? ` · ${r.failed} ${$t('app.screens.RjiOutreach.failed', 'not sent')}` : ''}${r.overLimit ? ` · ${r.overLimit} ${$t('app.screens.RjiOutreach.over', 'over today\'s limit')}` : ''}`)));
   return <Screen>
@@ -42,7 +42,7 @@ export function RjiOutreach({ navigation }: any) {
       {drafts.map(i => <Card key={i.id}>
         <Row icon="link" title={`${i.name} · ${i.handle}`} sub={i.gaps.map(g => d.gapWords[g] ?? g).join(', ')} />
         {edit?.id === i.id ? <Field value={edit.text} onChangeText={x => setEdit({ id: i.id, text: x })} multiline maxLength={900} /> : <Text style={[T.body, { color: ink }]}>{i.draft}</Text>}
-        <Text style={[T.small, { color: soft }]}>{i.source === 'model' ? $t('app.screens.RjiOutreach.by_model', 'Written by RJI AI') : i.source === 'edited' ? $t('app.screens.RjiOutreach.by_you', 'Edited by you') : $t('app.screens.RjiOutreach.by_template', 'A plain template: no model answered')}</Text>
+        <Text style={[T.small, { color: soft }]}>{i.source === 'model' ? $t('app.screens.RjiOutreach.by_model', 'Written by RAJI') : i.source === 'edited' ? $t('app.screens.RjiOutreach.by_you', 'Edited by you') : $t('app.screens.RjiOutreach.by_template', 'A plain template: no model answered')}</Text>
         {edit?.id === i.id
           ? <Btn small title={$t('app.screens.RjiOutreach.keep', 'Keep my wording')} disabled={busy || edit.text.trim().length < 10} onPress={() => run(call('PUT', `/rji/outreach/items/${i.id}`, { draft: edit.text })).then(() => setEdit(null))} />
           : <Btn small kind="ghost" title={$t('app.screens.RjiOutreach.edit', 'Edit')} onPress={() => setEdit({ id: i.id, text: i.draft })} />}
@@ -62,7 +62,7 @@ export function RjiOutreach({ navigation }: any) {
   </Screen>;
 }
 
-/** The way in, shown in RJI AI settings only while the switch is on. */
+/** The way in, shown in RAJI settings only while the switch is on. */
 export function RjiOutreachEntry({ navigation }: { navigation: any }) {
   const on = useConfig(x => (x.cfg.features as any).rjiOutreach === true);
   return on ? <Row title={$t('app.screens.RjiOutreach.title', 'Outreach')} sub={$t('app.screens.RjiOutreach.entry', 'Offers to businesses, sent only when you approve')} onPress={() => navigation.navigate('RjiOutreach')} /> : null;

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { parseList, emojiTooLong } from '../schedules';
+import { MyAlgorithmCard } from './MyAlgorithmCard';
 
 type Mood = { key: string; label: string; emoji: string; category: string; weight: number; on: boolean };
 type Cfg = {
@@ -28,12 +29,13 @@ export function GlowDiscovery() {
     try {
       take(await api<Cfg>('/admin/glow/discovery', { method: 'PUT', body: { ...c, timebox: { ...c.timebox, durations: parseList(dur).map(Number) },
         digest: { ...c.digest, hours: parseList(hours).map(Number), categories: parseList(cats) } } }));
-      setMsg('Saved (audited).');
+      setMsg('Saved (kept in the history).');
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const num = (label: string, v: number, min: number, max: number, set: (n: number) => void) =>
     <label className="row small">{label} <input type="number" min={min} max={max} value={v} onChange={e => set(+e.target.value)} /></label>;
   const tick = (list: string[], k: string, on: boolean) => on ? [...new Set([...list, k])] : list.filter(x => x !== k);
   return <div className="grid">
+    <MyAlgorithmCard />
     <Card title="TimeBox">
       <p className="muted small">People pick a time and get a finite list; nothing more loads. Switch: features.timeBox.</p>
       <label className="row small">Time choices (minutes, comma separated, 1–6 values of 1–240) <input aria-label="TimeBox choices" value={dur} onChange={e => setDur(e.target.value)} /></label>

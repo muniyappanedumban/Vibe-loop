@@ -24,8 +24,51 @@ test('only pins inside the view, nearest first, capped', () => {
   assert.deepEqual(got.map(p => p.i.id), ['a', 'b']);
   assert.equal(pinsIn(Array.from({ length: 80 }, (_, k) => mk(`p${k}`, k * 1e-5)), chennai, 12, 360, 600).length, 40);
 });
-test('the screen asks the server, shows the credit, and never asks for the phone position', () => {
+test('the screen asks the server, shows the credit, and asks for the phone position only on the Near me button (owner 13 Dec)', () => {
   const s = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
   assert.ok(s.includes('/travel/map') && s.includes('credit') && s.includes("useTravelOn('travelMap'"));
-  assert.ok(!/expo-location|getCurrentPosition|maplibre/i.test(s));
+  assert.ok(!/maplibre/i.test(s)); assert.equal(s.split('expo-location').length - 1, 1); assert.ok(s.indexOf('expo-location') > s.indexOf('const toMe'));   // nothing asks on opening the map
+  assert.ok(!/useEffect\([^)]*toMe/.test(s) && !/Background|watchPosition/.test(s));
+});
+test('a place from the map goes to a chat as a place card, only when the server says it may', () => {
+  const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8'), c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
+  assert.ok(m.includes("info.sendPlace ?") && m.includes("navigate('ShareToChat', { type: 'place'"));
+  assert.ok(c.includes('tok.place(place.lat, place.lng'));
+});
+
+test('VibeMap offline: the pictures of a pack, its folder and which saved city holds a picture', async () => {
+  const M = await import('../src/lib/cityMap.ts');
+  const zooms = [{ z: 10, x0: 729, x1: 729, y0: 484, y1: 485 }, { z: 11, x0: 1458, x1: 1459, y0: 968, y1: 970 }];
+  const all = M.packTiles(zooms); assert.equal(all.length, 2 + 6); assert.deepEqual(all[0], { z: 10, x: 729, y: 484 });
+  assert.deepEqual(M.packTiles(zooms, 5), [], 'over the limit: none'); assert.deepEqual(M.packTiles([{ z: 10, x0: 5, x1: 4, y0: 0, y1: 0 }]), []);
+  assert.equal(M.tileName({ z: 11, x: 1458, y: 969 }), '11_1458_969');
+  assert.equal(M.areaDir('Fort Kochi'), 'fort-kochi'); assert.equal(M.areaDir('../../etc'), 'etc'); assert.match(M.areaDir('कोच्चि'), /^city-[a-z0-9]+$/); assert.notEqual(M.areaDir('कोच्चि'), M.areaDir('दिल्ली'));
+  const saved = [{ area: 'Testpur', at: 1, count: 8, mid: { lat: 9.96, lng: 76.24 }, credit: '', zooms, places: [{ id: 'p1', name: 'Sunset View', kind: 'viewpoint', lat: 9.96, lng: 76.24 }] as any }];
+  assert.equal(M.holderOf(saved, { z: 11, x: 1459, y: 970 })?.area, 'Testpur'); assert.equal(M.holderOf(saved, { z: 12, x: 1459, y: 970 }), null); assert.equal(M.holderOf(saved, { z: 11, x: 1460, y: 970 }), null);
+  assert.equal(M.savedPlacesNear(saved, { lat: 9.97, lng: 76.25 }).length, 1); assert.equal(M.savedPlacesNear(saved, { lat: 28.6, lng: 77.2 }).length, 0);
+  assert.equal(M.packMb(10), 1); assert.equal(M.packMb(800), 16);
+  assert.equal(M.saveFailed(0, 100), false); assert.equal(M.saveFailed(5, 100), false); assert.equal(M.saveFailed(6, 100), true); assert.equal(M.saveFailed(0, 0), true);
+});
+
+test('VibeMap offline: "Save again" keeps the old map until the new one is complete', async () => {
+  const { readFileSync } = await import('node:fs'); const s = readFileSync(new URL('../src/lib/offlineMap.ts', import.meta.url), 'utf8');
+  const fail = s.indexOf('if (stopped() || saveFailed('), swap = s.indexOf('F.moveAsync({ from: d, to: home })');
+  assert.ok(s.includes(".replace(/\\/$/, '.new/')") && fail > 0 && swap > fail, 'the old folder is replaced only after the failure check');
+  assert.ok(!/const d = dir\(area\); await F\.deleteAsync\(d/.test(s));
+});
+
+test('ads: the circle fits the box at every admin radius, and never asks for location', async () => {
+  const { fitCircle, Z_MIN, Z_MAX } = await import('../src/lib/cityMap');
+  for (const km of [1, 2, 10, 50, 100]) { const f = fitCircle({ lat: 11.0, lng: 76.96 }, km, 180); assert.ok(f.z >= Z_MIN && f.z <= Z_MAX); assert.ok(f.r * 2 <= 180 * 0.8 + 0.01, `${km} km`); assert.ok(km > 2 ? f.r * 2 > 180 * 0.35 : f.r > 0); }
+  assert.ok(fitCircle({ lat: 11, lng: 77 }, 1, 180).z > fitCircle({ lat: 11, lng: 77 }, 100, 180).z);
+  const { readFileSync } = await import('node:fs'); const src = readFileSync(new URL('../src/components/RadiusMap.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /expo-location|getCurrentPosition/); assert.match(src, /if \(!bg\?\.url\) return null/);
+});
+
+test('near me: chips only when the server lists groups, and the place of the person only moves the map', async () => {
+  const { nearLayer, NEAR_ICON } = await import('../src/lib/cityMap'); const { readFileSync } = await import('node:fs');
+  assert.equal(nearLayer('food'), 'near:food'); for (const k of ['food', 'shops', 'fuel', 'money', 'health', 'views']) assert.ok(NEAR_ICON[k], k);
+  const src = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
+  assert.match(src, /info\.near\?\.length && !off \?/); assert.match(src, /requestForegroundPermissionsAsync/); assert.doesNotMatch(src, /requestBackgroundPermissionsAsync|watchPositionAsync/);
+  assert.doesNotMatch(src.split('const toMe')[1].split('finally')[0], /call\(|AsyncStorage|setItem/);      // the fix is not sent or kept by this button
 });

@@ -1,5 +1,5 @@
 /* R186 Learn Route (backend/app/routes_learn_route.py; features.learnRoute and its surface switches, all OFF). Categories and listings:
-   nothing shows to people until a listing is verified here, and every change asks for a reason (audited). A dropped category is archived. */
+   nothing shows to people until a listing is verified here, and every change asks for a reason (kept in the history). A dropped category is archived. */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';

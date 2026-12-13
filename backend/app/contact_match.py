@@ -4,7 +4,8 @@
   POST /me/contacts/match {phones: [...]} -> {items: [person]}
   DELETE /me/contacts/data                 turns it off and removes the stored keys
 
-Both sides have to want it: only people who turned it on are found, and only they can look. Both are known adults with a confirmed Indian number.
+Only people who turned it on are found, and only they can look (features.contactLookOneWay, OFF: an admin may let others look too; being found
+stays each person's own choice). Both are known adults with a confirmed Indian number.
 Why the server keys the numbers and the device doesn't hash them: a hash made on the phone with no secret is the same for everybody, and
 Indian mobile numbers are few enough to try every one, so anyone holding such a hash could recover the number. The phone can't hold a secret
 that stays secret, so it sends normalised numbers over TLS in batches, the server keys them with HMAC-SHA256 (a server secret, rotatable, in
@@ -31,6 +32,13 @@ NS, HNS, UNS, MOST = "contact_find", "contact_hmac", "contact_hmac_uid", 500
 def _on(db: Session, u: M.User):
     from .realtime import feature
     if not feature(db, u, "contactMatch"): raise HTTPException(503, "Finding people by phone number isn't available right now")
+
+def _may_look(db: Session, u: M.User) -> None:
+    """Who may look: a known adult with a confirmed number, who can be found too unless the admin has contactLookOneWay on. Who is found never changes: only people who turned it on."""
+    from .realtime import feature
+    if not u.phone_verified: raise HTTPException(403, "Confirm your phone number first")
+    need_adult(u, "Finding people by phone number is for people aged 18 or more")
+    if not findable(db, u.id) and feature(db, u, "contactLookOneWay") is not True: raise HTTPException(403, "Let people find you by your number first. It works both ways")
 
 def _keys() -> list[bytes]:
     ks = [k.strip() for k in os.environ.get("CONTACT_HMAC_KEYS", "").split(",") if k.strip()]
@@ -79,15 +87,18 @@ def delete_data(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     _forget(db, u.id); db.commit(); return {"ok": True}
 
 @router.post("/me/contacts/match")
-def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return found(db, u, b.phones, req, "contact_match")
+
+def found(db: Session, u: M.User, phones: list[str], req: Request, count_as: str) -> dict:
+    """Also for picking one person by number (chosen_posts), which has a daily count of its own."""
     from .auth_otp import normalize_phone
     from .leaving import away_sql, leaving
     from .routes_search2 import is_here, person_json
     _on(db, u)
     keys = _keys()
-    if not findable(db, u.id) or not u.phone_verified or not is_known_adult(u): raise HTTPException(403, "Let people find you by your number first. It works both ways")
-    enforce_daily("contact_match", u.id); enforce_daily("contact_match_ip", client_ip(req))
-    nums = {n for p in b.phones if len(p) <= 30 and (n := normalize_phone(p))} - {normalize_phone(u.phone or "")}
+    _may_look(db, u)
+    enforce_daily(count_as, u.id); enforce_daily("contact_match_ip", client_ip(req))
+    nums = {n for p in phones if len(p) <= 30 and (n := normalize_phone(p))} - {normalize_phone(u.phone or "")}
     if not nums: return {"items": []}
     hit = set(db.scalars(select(M.KV.value).where(M.KV.ns == HNS, M.KV.key.in_(_macs(nums, keys)))).all())
     if not hit: return {"items": []}
@@ -103,7 +114,7 @@ def search_people(q: str = Query("", min_length=3, max_length=40), req: Request 
     from .leaving import away_sql, leaving
     from .routes_search2 import is_here, person_json
     _on(db, u)
-    if not findable(db, u.id) or not u.phone_verified or not is_known_adult(u): raise HTTPException(403, "Let people find you by your number first. It works both ways")
+    _may_look(db, u)
     enforce_daily("contact_search", u.id)
     esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_").strip()
     pat = f"%{esc}%"

@@ -81,8 +81,8 @@ def pool_loop(stop: threading.Event, every_sec: int = POOL_EVERY):
 def _score(e: int, at: int, t0: int, hype: float, boost: float) -> float:
     return math.pow(e + 1, 0.5 + hype) / math.pow((t0 - at) / 3_600_000.0 + 2, 1.5) + boost
 
-def foryou_page(db: Session, u: M.User, q, cursor: str, follows: set, fr: float, hype: float, see, page: int, prep=None):
-    """One For You page from the pool. q: the route's base query (hidden, scheduled, blocks); see(p): the route's can_see; prep(rows) runs on each batch first.
+def foryou_page(db: Session, u: M.User, q, cursor: str, follows: set, fr: float, hype: float, see, page: int, prep=None, tune=None):
+    """One For You page from the pool. q: the route's base query (hidden, scheduled, blocks); see(p): the route's can_see; prep(rows) runs on each batch first; tune(ids): my_algorithm.of_posts.
     cursor: "0" (first page) or the keyset of the last item shown. Returns (posts, next cursor or None)."""
     from .routes_ranking import enc, dec
     c = dec(cursor) if cursor not in ("", "0") else {}
@@ -92,7 +92,8 @@ def foryou_page(db: Session, u: M.User, q, cursor: str, follows: set, fr: float,
         for pid, a, at, e in db.execute(select(M.Post.id, M.Post.author_id, M.Post.at, _eng).where(*_live, M.Post.author_id.in_(follows),
                                         M.Post.at > t0 - 30 * DAY, M.Post.at <= t0).order_by(M.Post.at.desc()).limit(FOLLOW_MAX)):
             cands[pid] = [pid, a, int(at), int(e)]
-    ranked = sorted(((-_score(e, at, t0, hype, 6.0 * fr if a in follows else 0.0), -at, pid) for pid, a, at, e in cands.values()))
+    by = tune(list(cands)) if tune else {}
+    ranked = sorted(((-_score(e, at, t0, hype, 6.0 * fr if a in follows else 0.0) * by.get(pid, 1.0), -at, pid) for pid, a, at, e in cands.values()))
     if after is not None: ranked = [k for k in ranked if k > after]
     out, last, i = [], None, 0
     while i < len(ranked) and len(out) < page:

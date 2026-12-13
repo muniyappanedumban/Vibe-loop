@@ -1,8 +1,8 @@
-// RJI AI panel (#12 user panel, #15 voice and edit plan): activity, export, memory, history, reminders, read aloud, plan an edit.
+// RAJI panel (#12 user panel, #15 voice and edit plan): activity, export, memory, history, reminders, read aloud, plan an edit.
 // Each tab hides behind the switch its server route checks (features.rji master; memory and history need only rji so people can always see and delete their rows; rjiVoice, rjiEditor). All OFF until the owner turns them on.
 // Deleting asks first with the app's own dialog (lib/dialog confirm), never the phone's pop-up.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Share } from 'react-native';
+import { View, Text, Share, ScrollView } from 'react-native';
 import * as Speech from 'expo-speech';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadState } from '../components/UI';
@@ -10,6 +10,7 @@ import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { useSkyline } from '../theme/skylineHooks';
+import { SkylinePills } from '../components/SkylinePills';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { dateTime } from '../lib/locale';
 
@@ -27,14 +28,17 @@ const when = (ms?: number) => ms ? dateTime(ms) : '';
 const Off = () => <Card><Text style={T.small}>{$t('app.screens.RjiPanel.off', 'This is not switched on yet.')}</Text></Card>;
 
 export function RjiPanel() {
-  const on = useFlag('rji'); const [tab, setTab] = useState<Tab>('activity'); const { toast, show } = useToast();
-  if (!on) return <Screen><Header title={$t('app.screens.RjiPanel.title', 'RJI AI: my data')} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
+  const sky = useSkyline('glow'); const on = useFlag('rji'); const [tab, setTab] = useState<Tab>('activity'); const { toast, show } = useToast();
+  if (!on) return <Screen><Header title={$t('app.screens.RjiPanel.title', 'RAJI: my data')} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t('app.screens.RjiPanel.title', 'RJI AI: my data')} sub={$t('app.screens.RjiPanel.sub', 'What RJI AI did, remembers and keeps for you')} />
-    <Segmented<Tab> value={tab} onChange={setTab} style={{ marginBottom: S.md }} options={[
+    <Header title={$t('app.screens.RjiPanel.title', 'RAJI: my data')} sub={$t('app.screens.RjiPanel.sub', 'What RAJI did, remembers and keeps for you')} />
+    {(() => { const opts = [
       { key: 'activity', label: $t('app.screens.RjiPanel.tab_activity', 'Activity') }, { key: 'memory', label: $t('app.screens.RjiPanel.tab_memory', 'Memory') },
       { key: 'history', label: $t('app.screens.RjiPanel.tab_history', 'History') }, { key: 'reminders', label: $t('app.screens.RjiPanel.tab_reminders', 'Reminders') },
-      { key: 'voice', label: $t('app.screens.RjiPanel.tab_voice', 'Read aloud') }, { key: 'plan', label: $t('app.screens.RjiPanel.tab_plan', 'Plan an edit') }]} />
+      { key: 'voice', label: $t('app.screens.RjiPanel.tab_voice', 'Read aloud') }, { key: 'plan', label: $t('app.screens.RjiPanel.tab_plan', 'Plan an edit') }] as { key: Tab; label: string }[];
+      // six tabs do not fit a segmented control at phone width: Skyline shows scrolling pills, the old look scrolls sideways
+      return sky ? <View style={{ marginBottom: S.md }}><SkylinePills sky={sky} options={opts} value={tab} onChange={k => setTab(k as Tab)} /></View>
+        : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.md }}><Segmented<Tab> value={tab} onChange={setTab} options={opts} /></ScrollView>; })()}
     {tab === 'activity' ? <ActivityTab show={show} /> : tab === 'memory' ? <MemoryTab show={show} /> : tab === 'history' ? <HistoryTab show={show} />
       : tab === 'reminders' ? <RemindersTab show={show} /> : tab === 'voice' ? <VoiceTab /> : <PlanTab />}
   </Screen>{toast}</View>;
@@ -48,14 +52,14 @@ function ActivityTab({ show }: P) {
   useEffect(load, []);
   const exp = async () => { setBusy(true); try {
     const d = await call<any>('GET', '/rji/export', undefined, 60000); const json = JSON.stringify(d, null, 2);
-    await Share.share({ title: $t('app.screens.RjiPanel.export_title', 'My RJI AI data'), message: json.length > 90000 ? json.slice(0, 90000) + '\n…' : json });
+    await Share.share({ title: $t('app.screens.RjiPanel.export_title', 'My RAJI data'), message: json.length > 90000 ? json.slice(0, 90000) + '\n…' : json });
   } catch (e: any) { show(e?.message ?? 'Could not export', 'err'); } finally { setBusy(false); } };
   return <View>
-    <Card><Row title={$t('app.screens.RjiPanel.export', 'Export my RJI AI data')} sub={$t('app.screens.RjiPanel.export_sub', 'Settings, memory, reminders and chats as a file you can save or share')}
+    <Card><Row title={$t('app.screens.RjiPanel.export', 'Export my RAJI data')} sub={$t('app.screens.RjiPanel.export_sub', 'Settings, memory, reminders and chats as a file you can save or share')}
       right={<Btn small title={busy ? '…' : $t('app.screens.RjiPanel.export_btn', 'Export')} disabled={busy} onPress={exp} />} /></Card>
     {!items || err ? <LoadState loading={!items && !err} err={err} onRetry={load} /> : items.length === 0 ? <LoadState empty={$t('app.screens.RjiPanel.activity_empty', 'Nothing yet.')} /> :
       <Card>{items.map((a, i) => <Row key={i} title={a.action.replace(/^rji\./, '')} sub={`${when(a.at)}${a.detail ? ` · ${a.detail}` : ''}`} />)}</Card>}
-    <Text style={[T.small, { color: k.soft, marginTop: S.sm }]}>{$t('app.screens.RjiPanel.activity_note', 'The last 100 things RJI AI did for you.')}</Text>
+    <Text style={[T.small, { color: k.soft, marginTop: S.sm }]}>{$t('app.screens.RjiPanel.activity_note', 'The last 100 things RAJI did for you.')}</Text>
   </View>;
 }
 
@@ -68,12 +72,12 @@ function MemoryTab({ show }: P) {
     call<{ items: Item[] }>('DELETE', `/rji/memory/${m.id}`).then(r => { setItems(r.items); show($t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? 'Not deleted', 'err'));
   };
   const forgetAll = async () => {
-    if (!(await confirm({ title: $t('app.screens.RjiPanel.forget_all_ask', 'Forget everything RJI AI remembers?'), ok: $t('app.screens.RjiPanel.forget_all', 'Forget all'), destructive: true }))) return;
+    if (!(await confirm({ title: $t('app.screens.RjiPanel.forget_all_ask', 'Forget everything RAJI remembers?'), ok: $t('app.screens.RjiPanel.forget_all', 'Forget all'), destructive: true }))) return;
     call<{ items: Item[] }>('DELETE', '/rji/memory').then(r => { setItems(r.items); show($t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? 'Not deleted', 'err'));
   };
   if (!on) return <Off />;
   if (!items || err) return <LoadState loading={!items && !err} err={err} onRetry={load} />;
-  if (items.length === 0) return <LoadState empty={$t('app.screens.RjiPanel.memory_empty', 'RJI AI remembers nothing yet.')} />;
+  if (items.length === 0) return <LoadState empty={$t('app.screens.RjiPanel.memory_empty', 'RAJI remembers nothing yet.')} />;
   return <View><Card>{items.map(m => <Row key={m.id} title={m.text} sub={when(m.at)} right={<Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => forget(m)} />} />)}</Card>
     <Btn kind="danger" small title={$t('app.screens.RjiPanel.forget_all', 'Forget all')} onPress={forgetAll} style={{ marginTop: S.md }} /></View>;
 }
@@ -123,8 +127,8 @@ function VoiceTab() {
   if (!on) return <Off />;
   return <Card><Field label={$t('app.screens.RjiPanel.say_label', 'Text to read aloud')} value={text} onChangeText={setText} multiline maxLength={1500} />
     <Btn small title={busy ? '…' : $t('app.screens.RjiPanel.say', 'Read aloud')} disabled={busy || !text.trim()} onPress={say} style={{ marginTop: S.sm }} />
-    {url ? <View style={{ marginTop: S.md }}><AudioPlayer url={url} title={$t('app.screens.RjiAi.rji_ai', 'RJI AI')} start /></View> : null}
-    {err ? <Text style={[T.small, { color: C.pink, marginTop: S.sm }]}>{err}</Text> : <Text style={[T.small, { color: k.soft, marginTop: S.sm }]}>{$t('app.screens.RjiPanel.say_note', 'Automated voice by RJI AI.')}</Text>}</Card>;
+    {url ? <View style={{ marginTop: S.md }}><AudioPlayer url={url} title={$t('app.screens.RjiAi.rji_ai', 'RAJI')} start /></View> : null}
+    {err ? <Text style={[T.small, { color: C.pink, marginTop: S.sm }]}>{err}</Text> : <Text style={[T.small, { color: k.soft, marginTop: S.sm }]}>{$t('app.screens.RjiPanel.say_note', 'Automated voice by RAJI.')}</Text>}</Card>;
 }
 
 function PlanTab() {

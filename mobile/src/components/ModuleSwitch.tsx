@@ -2,7 +2,7 @@
 import { ROUTE_ALIAS } from '../lib/pushOpen';
 import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
-import { noGreen } from '../theme/skylineTheme';
+import { useSkyline } from '../theme/skylineHooks';
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +14,9 @@ import { useVaultForCounts, vaultNow } from '../chat/vault';
 import { spotHidden } from '../lib/vaultRules';
 import { chatOfMessage } from './VaultGate';
 import { glowUnread, hushBadge } from '../lib/counts';
+import { useConfig } from '../lib/config';
+import { inInbox } from '../chat/inbox';
+import { useInboxUnread } from '../chat/useInboxUnread';
 import { Icon } from './Icon';
 import { ChatIcon } from '../chat/ChatIcon';
 import { C, VIVID } from '../theme/tokens';
@@ -42,12 +45,13 @@ export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: s
 export const hopBackTarget = (m: 'social' | 'chat') => lastSpot[m];
 export function usePulse() {
   const socialUnread = useStore(s => glowUnread(s.notices as any));
-  const vault = useVaultForCounts(); const chatPulse = useChat(s => hushBadge({ convs: s.convs, loaded: s.ready, vault, pulse: s.pulse })); const focus = useChat(s => s.profile?.focus_social_muted);
-  return { social: focus ? 0 : socialUnread, chat: chatPulse };
+  const vault = useVaultForCounts(); const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const glowChats = useInboxUnread('glow');   // a Glow chat counts on Glow, never on Hush
+  const chatPulse = useChat(s => hushBadge({ convs: s.convs, loaded: s.ready, vault, pulse: s.pulse, only: c => inInbox(c, 'hush', glowOn) })); const focus = useChat(s => s.profile?.focus_social_muted);
+  return { social: focus ? 0 : socialUnread + glowChats, chat: chatPulse };
 }
 
 export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 'chat' }) {
-  const nav = useNavigation<any>(); const stored = useSession(s => s.module); const module = active ?? stored; const tr = useT(); const p = usePulse(); const moSw = useMotion('both.glow_hush_switch');
+  const nav = useNavigation<any>(); const stored = useSession(s => s.module); const module = active ?? stored; const tr = useT(); const p = usePulse(); const moSw = useMotion('both.glow_hush_switch'); const skG = useSkyline('glow'), skH = useSkyline('hush');   /* APK215 fault 4: Skyline's own pair on each side, no pink or green */
   const go = (m: 'social' | 'chat') => { if (m !== module) switchModule(nav, m); };
   const goRef = useRef(go); goRef.current = go;
   const pan = useRef(PanResponder.create({
@@ -59,28 +63,28 @@ export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 
     const on = module === m;
     return (
       <Pressable onPress={() => go(m)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
-        {on ? <Fx on={moSw} kind="pop" trigger={module} style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? VIVID : AQUA) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
+        {on ? <Fx on={moSw} kind="pop" trigger={module} changesOnly /* the bar is new on each side: without this it popped a second time after every switch */ style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? (skG ? skG.c.gradient : VIVID) : (skH ? skH.c.gradient : AQUA)) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {!wide ? null : m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
           <Text style={s.onT}>{label}</Text></LinearGradient></Fx>
-          : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }]}>{label}</Text></View>}
-        {badge ? <View style={[s.badge, { backgroundColor: m === 'social' ? '#E5006E' : noGreen('#00806F') }]}><Text style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
+          : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }, (skG ?? skH) ? { color: (skG ?? skH)!.c.inkSoft } : null]}>{label}</Text></View>}
+        {badge ? <View style={[s.badge, { backgroundColor: skG ? skG.c.danger : m === 'social' ? '#E5006E' : '#00806F' }]}><Text style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );
   };
   return (
-    <View {...pan.panHandlers} onLayout={e => setWide(e.nativeEvent.layout.width >= 160)} style={[s.track, dark && { backgroundColor: 'rgba(255,255,255,.12)', borderColor: 'transparent' }]} accessibilityRole="tablist" accessibilityHint={$t("app.components.ModuleSwitch.tap_or_swipe_to_switch_between_social_an", "Tap or swipe to switch between Social and Chat")}>
+    <View {...pan.panHandlers} onLayout={e => setWide(e.nativeEvent.layout.width >= 160)} style={[s.track, skG && { borderColor: skG.c.line }, dark && { backgroundColor: 'rgba(255,255,255,.12)', borderColor: 'transparent' }]} accessibilityRole="tablist" accessibilityHint={$t("app.components.ModuleSwitch.tap_or_swipe_to_switch_between_social_an", "Tap or swipe to switch between Social and Chat")}>
       <Side m="social" label={tr('module.social', 'Glow')} badge={p.social} /><Side m="chat" label={tr('module.chat', 'Hush')} badge={p.chat} />
     </View>
   );
 }
 
 export function ChatBubble() {
-  const nav = useNavigation<any>(); const p = usePulse(); const mode = useSession(s => s.mode);
+  const nav = useNavigation<any>(); const p = usePulse(); const mode = useSession(s => s.mode); const skH = useSkyline('hush');
   if (mode !== 'online') return null;
   return (
     <Pressable onPress={() => switchModule(nav, 'chat')} style={s.bubble} accessibilityRole="button" accessibilityLabel={`Open Hush chat${p.chat ? `, ${p.chat} new` : ''}`}>
-      <LinearGradient colors={AQUA as any} style={s.bubbleIn}><ChatIcon name="chats" size={24} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
-      {p.chat ? <View style={[s.badge, { top: -2, right: -2, backgroundColor: '#FF6B5A' }]}><Text style={s.badgeT}>{p.chat}</Text></View> : null}
+      <LinearGradient colors={(skH ? skH.c.gradient : AQUA) as any} style={[s.bubbleIn, skH && { shadowColor: skH.c.accent }]}><ChatIcon name="chats" size={24} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
+      {p.chat ? <View style={[s.badge, { top: -2, right: -2, backgroundColor: skH ? skH.c.danger : '#FF6B5A' }]}><Text style={s.badgeT}>{p.chat}</Text></View> : null}
     </Pressable>
   );
 }

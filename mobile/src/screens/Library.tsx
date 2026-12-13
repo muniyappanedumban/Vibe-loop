@@ -1,4 +1,5 @@
-import { noGreen, skyHero } from '../theme/skylineTheme';
+import { svgFace } from '../theme/skylineFonts';
+import { noGreen, skyHero, onSpark, skyTint } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
 import { useSectionOn } from '../lib/useSection';
@@ -34,7 +35,7 @@ export function Library({ navigation }: any) {
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{st.insights.length} {$t("app.screens.Library.insights", "insights ·")} {st.loops.length} {$t("app.screens.Library.loops_learned_from", "Loops learned from")}</Text>
           </View>
-          <View style={s.memIcon}><Icon name="graph" color={C.ink} /></View>
+          <View style={s.memIcon}><Icon name="graph" color={onSpark(C.ink)} /></View>
         </LinearGradient>
       </Pressable>
       <Field placeholder={$t("app.screens.Library.search_assets", "Search assets")} value={q} onChangeText={setQ} />
@@ -44,7 +45,7 @@ export function Library({ navigation }: any) {
           <Pressable accessibilityRole="button" key={a.id} style={{ width: '48%' }} onPress={() => setOpen(open === a.id ? null : a.id)}>
             <Thumb hue={a.hue} w="100%" h={150} label={a.title}>
               <View style={s.kind}><Icon name={a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'mic' : a.kind === 'image' ? 'eye' : 'text'} size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>v{a.versions.length}</Text></View>
-              {a.coreIdentity ? <View style={s.core}><Icon name="star" size={13} color={C.ink} /></View> : null}
+              {a.coreIdentity ? <View style={s.core}><Icon name="star" size={13} color={onSpark(C.ink)} /></View> : null}
             </Thumb>
             {a.synthetic ? <View style={{ marginTop: 6 }}><SyntheticTag /></View> : null}
           </Pressable>
@@ -81,7 +82,7 @@ export function Memory({ navigation }: any) {
             {nodes.map(n => (<React.Fragment key={n.label}>
               <Circle cx={n.x} cy={n.y} r={n.r + 6} fill={n.c} opacity={0.25} />
               <Circle cx={n.x} cy={n.y} r={n.r} fill={n.label === 'You' ? C.lime : n.c} />
-              <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fill={n.label === 'You' ? C.ink : '#fff'} textAnchor="middle">{n.label}</SText>
+              <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fontFamily={svgFace()} fill={n.label === 'You' ? onSpark(C.ink) : '#fff'} textAnchor="middle">{n.label}</SText>
             </React.Fragment>))}
           </Svg></Mo>
         </LinearGradient> : (
@@ -119,14 +120,14 @@ export function Memory({ navigation }: any) {
             <Card key={l.id} style={{ marginBottom: 10 }}>
               <Text style={T.h3} numberOfLines={1}>{l.title}</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color={noGreen('#0D795C')} bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg="#FFEEDF" />
+                <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color={noGreen('#0D795C')} bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg={skyTint('#FFEEDF')} />
               </View>
             </Card>
           ))}
         </Section> : null}
         <Btn kind="ghost" icon="download" title={$t("app.screens.Library.export_graph_backup_json", "Save a backup of your Brain Map")} style={{ marginTop: S.lg }} onPress={() => {
           const data = JSON.stringify({ insights: st.insights, neverIdeas: st.neverIdeas, loops: st.loops.map(l => ({ id: l.id, title: l.title, dna: realDna(l.dna) ? l.dna : undefined, score: loopScore(l) })) }, null, 2);
-          if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'vibeloop-memory.json'; a.click(); show('Backup downloaded'); } else Share.share({ message: data }).catch(() => {});
+          if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'loopvib-memory.json'; a.click(); show('Backup downloaded'); } else Share.share({ message: data }).catch(() => {});
         }} />
       </Screen>
       {toast}

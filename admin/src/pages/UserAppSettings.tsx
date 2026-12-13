@@ -7,6 +7,7 @@ import { api, useApi } from '../api';
 import { Icon } from '../icons';
 import { featureKeys, featureOn, isGameSwitch, DEAD, deadNote, type RegRow } from '../switchState';
 import { differing, matrix, scopes } from '../controlMatrix';
+import { switchMatches, switchRank, switchWords, type About } from '../easyAdmin';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
@@ -38,7 +39,7 @@ export function checkValue(s: Setting, v: J): string | null {
 
 const HUSH_RELATED = ['moodMedia', 'chatMedia', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'fadeChat', 'viewOnce', 'snaps', 'statuses'];
 const GLOW_RELATED = ['lenses', 'storyViewers', 'followRequests', 'liveCamera', 'polls', 'live'];
-const MOD_LABEL = { glow: 'Glow', hush: 'Hush', global: 'Global' } as const;
+const MOD_LABEL = { glow: 'Glow', hush: 'Hush', global: 'Whole app' } as const;
 
 /** Help text without the build-ticket prefix ("R164: ", "vlq #378: "), so staff read a plain sentence. */
 export const plainHelp = (h: string) => { const t = h.replace(/^\s*(vlq\s*#\d+|[RL]\d+|#\d+)\s*[:.]\s*/i, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -60,8 +61,8 @@ function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draf
     <div className="grow"><b title={s.path}>{s.label}</b>{s.help && <small style={{ display: 'block' }}>{plainHelp(s.help)}</small>}
       {err && <small style={{ display: 'block', color: '#d33' }} role="alert">{err}</small>}</div>
     {s.enforced ? <Pill tone="mint">Checked by the server</Pill> : <Pill tone="gray">Starting value</Pill>}
-    {set ? <Pill tone="violet">Set here</Pill> : <Pill tone="gray">Default</Pill>}
-    {set && <button className="iconbtn sm" aria-label={'Clear ' + s.path} onClick={() => upd(d => delP(d, s.path))}><Icon name="x" size={13} /></button>}
+    {set ? <Pill tone="violet">Changed here</Pill> : <Pill tone="gray">Normal setting</Pill>}
+    {set && <button className="iconbtn sm" aria-label={`Put ${s.label} back to normal`} title="Put back to normal" onClick={() => upd(d => delP(d, s.path))}><Icon name="x" size={13} /></button>}
     {input}
   </div>;
 }
@@ -70,8 +71,8 @@ function DefaultLanguage() {
   const langs = useApi<{ available: string[]; default: string }>('/admin/languages');
   const [msg, setMsg] = useState('');
   if (!langs.data) return null;
-  return <div className="frow" data-setting="languages.default"><div className="grow"><b>Default language</b> <code>languages.default</code><small style={{ display: 'block' }}>Global only (not per layer). Saved immediately · audited as config.languages.</small>{msg && <small style={{ display: 'block' }}>{msg}</small>}</div>
-    <KIT.Pill tone="gray">global</KIT.Pill>
+  return <div className="frow" data-setting="languages.default"><div className="grow"><b>Language the app starts in</b><small style={{ display: 'block' }}>For the whole app. Saved at once and kept in the history.</small>{msg && <small style={{ display: 'block' }}>{msg}</small>}</div>
+    <KIT.Pill tone="gray">whole app</KIT.Pill>
     <select aria-label="Default language" value={langs.data.default} onChange={ev => api('/admin/languages', { method: 'PUT', body: { ...langs.data, default: ev.target.value } }).then(() => { setMsg('Saved.'); langs.reload(); }, e => setMsg((e as Error).message))}>
       {langs.data.available.map(l => <option key={l} value={l}>{l}</option>)}</select></div>;
 }
@@ -88,21 +89,22 @@ export function UserAppSettingsPage() {
     const errs = ss.filter(s => getP(e.draft, s.path) !== undefined && checkValue(s, getP(e.draft, s.path)));
     const t = q.trim().toLowerCase();
     const rows = ss.filter(s => (t ? true : s.module === mod) && (s.label + ' ' + s.path + ' ' + s.help).toLowerCase().includes(t));
+    if (t) { const first = (s: Setting) => s.label.toLowerCase().split(/[^a-z0-9]+/).some(x => x.startsWith(t.split(/\s+/)[0])) ? 0 : 1; rows.sort((a, b) => first(a) - first(b)); }      // a word of the name first
     const related = mod === 'hush' ? HUSH_RELATED : mod === 'glow' ? GLOW_RELATED : [];
     return <>
-      <LayerBar e={e} note="Every user-facing default and limit for Glow, Hush and the whole app. “Checked by the server” values are enforced for everyone; “Starting value” is what a new person begins with and can change." />
-      {errs.length > 0 && <div className="errbox" role="alert">{errs.length} value{errs.length > 1 ? 's' : ''} out of range — the server will reject this save: {errs.map(s => s.path).join(', ')}</div>}
+      <LayerBar e={e} note="What people start with, and the limits, in Glow, Hush and the whole app. “Checked by the server” holds for everyone. “Starting value” is what a new person begins with and may change. Nothing changes until you press Save." />
+      {errs.length > 0 && <div className="errbox" role="alert">{errs.length} value{errs.length > 1 ? 's' : ''} cannot be saved as written. Fix: {errs.map(s => s.label).join(', ')}</div>}
       <Card title={t ? `Search · ${rows.length}` : `${MOD_LABEL[mod]} settings · ${rows.length}`} extra={<div className="row">
         <div className="tabs">{(['glow', 'hush', 'global'] as const).map(m => <button key={m} className={mod === m && !t ? 'on' : ''} onClick={() => { setMod(m); setQ(''); }}>{MOD_LABEL[m]}</button>)}</div>
-        <Search v={q} set={setQ} ph="Filter settings…" /></div>}>
-        {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>Language layers can’t change settings. Pick base, a country, zone or slab.</span></div>}
+        <Search v={q} set={setQ} ph="Search settings by name…" /></div>}>
+        {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t change settings. Pick everyone, a zone or a plan above.</span></div>}
         {rows.map(s => <SettingRow key={s.path} s={s} eff={eff} draft={e.draft} upd={e.upd} disabled={e.isLang} />)}
         {!t && mod === 'global' && <DefaultLanguage />}
       </Card>
       {!t && related.length > 0 && <Card title={`Related ${MOD_LABEL[mod]} switches`} extra={<a href="#/switches" className="linkbtn">All switches →</a>}>
         {related.map(k => { const on = eff.features?.[k] === true; const set = e.draft.features && k in e.draft.features;
-          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? k}</b> <code>features.{k}</code></div>
-            {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
+          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? k}</b><code className="easykey">features.{k}</code></div>
+            {set ? <Pill tone="violet">Changed here</Pill> : <Pill tone="gray">Normal setting</Pill>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
       </Card>}
     </>;
@@ -120,6 +122,7 @@ export function AllSwitchesPage() {
   const { useLayerEditor, LayerBar, Gate, Card, Pill, Toggle, Search, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC } = KIT;
   const e = useLayerEditor();
   const reg = useApi<RegRow[]>('/admin/features/registry');      // the server's defaults and every key it knows (J3 F1/F2)
+  const fc = useApi<{ items: About[] }>('/admin/features/center');      // plain names and what people notice; the list still works without it
   const [q, setQ] = useState('');
   const [mod, setMod] = useState<'all' | 'games' | Mod>('all'); const [view, setView] = useState<'list' | 'matrix'>('list'); const [onlyDiff, setOnlyDiff] = useState(false);
   return <Gate rs={[...e.rs, reg]}>{() => {
@@ -129,7 +132,10 @@ export function AllSwitchesPage() {
       ...featureKeys(FEATURE_KEYS as readonly string[], reg.data).map(k => ({ sec: 'features' as const, k, desc: FEATURE_DESC[k] ?? '', mod: featMod(k, FEATURE_DESC[k]) })),
       ...(SCREEN_KEYS as readonly string[]).map(k => ({ sec: 'screens' as const, k, desc: SCREEN_DESC[k] ?? '', mod: (HUSH_SCREENS.has(k) ? 'hush' : 'glow') as Mod })),
     ];
-    const rows = all.filter(r => (mod === 'all' || (mod === 'games' ? isGameSwitch(r.k) : r.mod === mod)) && `${r.sec}.${r.k} ${r.desc} ${r.mod}`.toLowerCase().includes(t));
+    const about = Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i]));
+    const words = (r: Row) => r.sec === 'features' ? switchWords(r.k, about[r.k], FEATURE_DESC[r.k]) : { name: r.desc || r.k, notice: '', place: '', described: !!r.desc };
+    const rows = all.filter(r => (mod === 'all' || (mod === 'games' ? isGameSwitch(r.k) : r.mod === mod)) && switchMatches(t, `${r.sec}.${r.k}`, words(r), r.mod));
+    if (t) rows.sort((a, b) => switchRank(t, words(a)) - switchRank(t, words(b)));      // name matches first; the sort is stable, so the rest keeps its order
     const isOn = (r: Row) => r.sec === 'features' ? featureOn(e.eff.features?.[r.k], r.k, reg.data) : e.eff[r.sec]?.[r.k] !== false;   // unset feature = registry default (OFF), never shown ON
     const bulk = (on: boolean) => e.upd(d => { for (const r of rows) d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: on }; });
     const clear = () => e.upd(d => { for (const r of rows) if (d[r.sec]) { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; } });
@@ -143,7 +149,7 @@ export function AllSwitchesPage() {
         <div className="tabs"><button onClick={() => setView('list')}>List</button><button className="on">Matrix</button></div>
         <label className="small"><input type="checkbox" checked={onlyDiff} onChange={ev => setOnlyDiff(ev.target.checked)} /> Only where a scope differs from base</label>
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
-        <p className="small muted">What each scope itself sets: on, off, or blank (inherits). "Base" is everyone's default. Per-person choices live with each person and are not shown. To change a cell, open the list view with that layer picked.</p>
+        <p className="small muted">What each scope itself sets: on, off, or blank (inherits). "Base" is everyone's default. Per-person choices live with each person and are not shown. To change a cell, open the list with that group picked.</p>
         <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Switch</th><th>Everyone gets</th>{cols.map(c => <th key={c}><a href={`#/switches?layer=${encodeURIComponent(c)}`} onClick={() => setView('list')}>{c}</a></th>)}</tr></thead><tbody>
           {shown.map(r => <tr key={r.sec + r.key}><td><code>{r.sec}.{r.key}</code></td><td>{r.effective ? 'on' : 'off'}</td>
             {r.cells.map((c, i) => <td key={i} className={c === 'off' ? 'red' : ''}>{c}</td>)}</tr>)}
@@ -152,21 +158,21 @@ export function AllSwitchesPage() {
       </Card>;
     }
     return <>
-      <div className="tabs" style={{ marginBottom: 8 }}><button className="on">List</button><button onClick={() => setView('matrix')}>Matrix (every scope)</button></div>
-      <LayerBar e={e} note="Every feature flag and screen switch in one list. Bulk actions apply to the rows currently shown and only change the draft — review, then Save. Each save is audited." />
+      <div className="tabs" style={{ marginBottom: 8 }}><button className="on">List</button><button onClick={() => setView('matrix')}>Table: every place and plan</button></div>
+      <LayerBar e={e} note="Every switch in one list. Nothing changes until you press Save: look over your changes first. The buttons below act on the rows you see. Every save is kept in the history." />
       <Card title={`All switches · ${rows.length} shown`} extra={<div className="row"><Pill tone="red">{off} off</Pill>
         <div className="tabs">{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['platform', 'Platform'], ['games', 'Games']] as const).map(([k, l]) => <button key={k} className={mod === k ? 'on' : ''} onClick={() => setMod(k)}>{l}</button>)}</div>
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
-        {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>Language layers can’t change switches. Pick base, a country, zone or slab.</span></div>}
+        {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t change switches. Pick everyone, a zone or a plan above.</span></div>}
         <div className="row" style={{ marginBottom: 10 }}>
           <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={() => bulk(true)}>Turn all shown on</button>
           <button className="btn sm danger" disabled={e.isLang || !rows.length} onClick={() => bulk(false)}>Turn all shown off</button>
-          <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={clear}>Clear shown from this layer (inherit)</button></div>
+          <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={clear}>Put all shown back to normal</button></div>
         {rows.map(r => { const on = isOn(r); const set = e.draft[r.sec] && r.k in e.draft[r.sec];
           return <div key={r.sec + r.k} className="frow" data-switch={`${r.sec}.${r.k}`}>
-            <div className="grow"><b>{r.desc || r.k}</b> <code>{r.sec}.{r.k}</code></div>
+            <div className="grow"><b>{words(r).name}</b>{words(r).notice ? <small>{words(r).notice}</small> : null}<code className="easykey">{r.sec}.{r.k}</code></div>
             <Pill tone={r.mod === 'hush' ? 'mint' : r.mod === 'glow' ? 'violet' : 'gray'}>{r.mod}</Pill>
-            {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
+            {set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>}
             {r.sec === 'features' && DEAD.has(r.k) ? <span title={deadNote(r.k)}><Pill tone="coral">not connected</Pill></span> : null}
             <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on }; })} /></div>; })}
         {!rows.length && <p className="empty">No switch matches “{q}”.</p>}

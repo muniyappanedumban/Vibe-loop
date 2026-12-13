@@ -142,6 +142,12 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.put("/admin/ads/policy", headers=admin, json={"budgetSecondPersonAbove": 100}).status_code == 200
     assert client.put(f"/business/campaigns/{cp['id']}/budget", headers=riya, json={"budget": 400000, "reason": "gate calls"}).status_code == 202
     assert client.put("/admin/affiliate/settings", headers=admin, json={"percent": 7, "windowDays": 10, "linksPerDay": 20}).status_code == 202      # affiliate commission: always a second person
+    from app.enterprise_models import EntCompany      # a company's spending limit (a second person while approvals are on) and its price (always)
+    for k in ("enterprise", "entSlabs"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    with SessionLocal() as db: db.add(EntCompany(id=aid)); db.commit()
+    r = client.put(f"/admin/ent/companies/{aid}", headers=admin, json={"limits": {"monthlySpend": 500000}, "reason": "gate calls"}); assert r.status_code in (200, 202), r.text
+    assert client.post("/admin/ent/prices", headers=admin, json={"companyId": aid, "charge": "view", "model": {"type": "per_unit", "unit": 9000}, "on": True, "reason": "gate calls"}).status_code == 202
     assert TARGETS - set(asked) == set()
 
 

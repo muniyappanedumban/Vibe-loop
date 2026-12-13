@@ -86,7 +86,7 @@ describe('site', () => {
 
   it('about page lists our other apps with official store links (R111: the food-delivery apps are archived)', () => {
     at('/about');
-    for (const name of ['Nxa Ride', 'Nxa Ride Partner'])
+    for (const name of ['NXA Ride', 'NXA Ride Partner'])
       expect(screen.getAllByRole('heading', { name }).length).toBeGreaterThan(0);
     const hrefs = screen.getAllByRole('link', { name: /on (Google Play|App Store)/ }).map(a => a.getAttribute('href'));
     expect(hrefs.every(h => /^https:\/\/(play\.google\.com|apps\.apple\.com)\//.test(h!))).toBe(true);

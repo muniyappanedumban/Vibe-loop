@@ -43,7 +43,7 @@ class T:
 
 class L(T):
     """A list. Items of the wrong type are left out; the others stay."""
-    def __init__(self, item): self.item = item
+    def __init__(self, item): super().__init__(None); self.item = item
     def ok(self, v): return v is None or (isinstance(v, list) and all(x is not None and self.item.ok(x) for x in v))
     def clean(self, v): return [c for x in v if (c := self.item.clean(x)) is not BAD] if isinstance(v, list) else BAD
 
@@ -55,7 +55,7 @@ class Hide(L):
 class D(T):
     """Fixed fields; others are kept as they are. every= gives unlisted fields one type. closed= field -> what it reads as when it is
     present but wrong; when the whole object is wrong, all of them apply."""
-    def __init__(self, fields=None, every=None, closed=None): self.fields, self.every, self.closed = fields or {}, every, closed or {}
+    def __init__(self, fields=None, every=None, closed=None): super().__init__(None); self.fields, self.every, self.closed = fields or {}, every, closed or {}
     def _t(self, k): return self.fields.get(k, self.every)
     def ok(self, v): return v is None or (isinstance(v, dict) and all((t := self._t(k)) is None or t.ok(x) for k, x in v.items()))
     def fallback(self):
@@ -104,11 +104,12 @@ SETTINGS = {
         "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": I(-10**6, 10**6), "days": L(I(0, 6))})}))}),
     "storageTools": D({"warnBytes": N, "overrides": D(every=F("photos", "videos"))}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
+    "myAlgo": D({"on": B, "more": IDS, "less": IDS, "at": N}, closed={"on": False}),   # /me/algorithm (my_algorithm.py): unreadable = not used
     "blinkStrangers": B, "search": D({"historyPaused": B, "personalized": B}, closed={"historyPaused": True}),   # unreadable: no strangers' Blinks (blink_order), nothing is remembered (search_pause)
     "mediaPrefs": D({"autoplay": S}),   # /me/media-prefs: always | wifi | never
     "passport": D({"visibility": S}),   # R78 /me/passport: public | friends | private (competitions.py)
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
-    "trustedDevices": L(S), "safeSearch": B, "allowDuets": B, "lowBattery": E("off", "on", "auto"), "repostsDefault": B, "downloadsDefault": B, "snapScoreWho": E("nobody", "friends", "everyone"), "showSettingsSearch": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S, "talkMode": E("auto", "english", "hinglish", "tanglish", "script"), "autoSaveOwn": B, "blinkRepostsOff": B,
+    "trustedDevices": L(S), "safeSearch": B, "allowDuets": B, "moreTools": B, "lowBattery": E("off", "on", "auto"), "repostsDefault": B, "downloadsDefault": B, "snapScoreWho": E("nobody", "friends", "everyone"), "showSettingsSearch": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S, "talkMode": E("auto", "english", "hinglish", "tanglish", "script"), "autoSaveOwn": B, "blinkRepostsOff": B,
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deleteMovedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY, "upiIdEnc": S,
     "totpLastStep": N, "totpPending": S, "totpPin": S,
     "savedSearches": L(ANY), "stories": D({"suggestions": B}),   # FSI-6/7 search prefs + saved searches · story suggestions (own routes)
@@ -133,8 +134,8 @@ SHAPES = {"settings": D(SETTINGS, closed={"snapScoreWho": "nobody", "allowDuets"
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent", "privateChats", "upiIdEnc"}, "social": set()}  # upiIdEnc: chat_upi keeps the UPI ID encrypted on the server; /me never sends it
 # privateChats (CAT10K M028 lock PIN / recovery / unlock hashes) is SERVER: never echoed in /me or settings answers, never in a data export; private_chats.py writes it.
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"repostsDefault", "blinkRepostsOff", "downloadsDefault", "snapScoreWho", "travel", "trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "search", "savedSearches", "stories", "blinkStrangers"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
-CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch", "talkMode", "autoSaveOwn", "lowBattery"},
+OWN_ROUTE = {"settings": {"myAlgo", "repostsDefault", "blinkRepostsOff", "downloadsDefault", "snapScoreWho", "travel", "trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "search", "savedSearches", "stories", "blinkStrangers"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch", "talkMode", "autoSaveOwn", "lowBattery", "moreTools"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 
 

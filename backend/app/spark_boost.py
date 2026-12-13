@@ -151,7 +151,8 @@ def charge(db: Session, b: SparkBoost, viewer: M.User) -> bool:
         from . import models_ads as A
         from .routes_advertisers import wallet
         if not db.scalar(select(A.Advertiser.id).where(A.Advertiser.id == b.advertiser_id).with_for_update(skip_locked=True)) or not may_spend(db, b): return False
-        if b.budget - b.spent < cost or wallet(db, b.advertiser_id) < cost: return False
+        from .enterprise_budgets import room
+        if b.budget - b.spent < cost or wallet(db, b.advertiser_id) < cost or room(db, b.advertiser_id, cost, now) < cost: return False
     elif b.max_impressions is not None and b.impressions >= b.max_impressions: return False
     imp = BoostImpression(boost_id=b.id, viewer_id=viewer.id, day=_day(now), cost=cost)
     try:
@@ -318,6 +319,7 @@ def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if wallet(db, a.id) < b.budget: raise HTTPException(402, f"Add at least ₹{b.budget / 100:g} to your ad wallet first")
     if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
     from .money_settled import may_begin; may_begin(db, u.id)
+    from .enterprise_budgets import alone; alone(db, u, a.id, b.budget, f"boost:{b.targetId}:{M.now_ms()}"[:40])
     now = M.now_ms()
     x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=u.id, kind="paid", advertiser_id=a.id, budget=b.budget,
                    multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), by=u.handle, starts_at=now, ends_at=now + b.days * DAY)

@@ -8,8 +8,6 @@ from app.main import app
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PENDING = {
-    # vibeloop4's Enterprise: its admin page came before its server (vl4-ent-1, in the next batch). The page says so and opens nothing until then.
-    "POST /admin/ent/requests/X", "PUT /admin/ent/templates/X",
     # the Vibe Reach portal's 7 business routes have their server now (vibeloop8 campaign_wizard R114 port): no longer pending
 }
 

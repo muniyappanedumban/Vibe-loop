@@ -188,6 +188,7 @@ def test_genz_names_in_config(client, admin):
     assert [i["key"] for i in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
     s = c["languages"]["strings"]; assert s["module.social"] == "Glow" and s["module.chat"] == "Hush" and s["name.store"] == "Kiosk"
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     assert client.get("/app-config?lang=hi").json()["languages"]["strings"]["module.social"] == "ग्लो"
 
 

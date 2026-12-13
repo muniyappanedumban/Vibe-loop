@@ -1,0 +1,2136 @@
+{
+"adArea": {
+"name": "Ad area choice",
+"line": "Advertisers can pick the towns or distance where their ad runs, and people nearby see it in Glow."
+},
+"adAutoTopup": {
+"name": "Automatic ad top-up",
+"line": "Advertisers can set their ad wallet to refill by itself when the balance runs low (test mode only for now)."
+},
+"adCallButton": {
+"name": "Call now on ads",
+"line": "Ads can show a \"Call now\" button that rings the business's checked number; only adults see it."
+},
+"adCards": {
+"name": "Carousel and event ads",
+"line": "A carousel ad shows all its cards to swipe, and an event ad shows its time and place."
+},
+"adEnquiries": {
+"name": "Enquiry ads",
+"line": "Advertisers can make a campaign in the app that asks people to send a message or fill a form."
+},
+"adLeadForm": {
+"name": "Ad form in app",
+"line": "An ad with a form opens its short form inside LoopVib; nothing is sent until the person ticks the box."
+},
+"addEmailReminder": {
+"name": "Add email reminder",
+"line": "People who joined with only a phone number see a card on Home the next day asking them to add an email."
+},
+"adminLayoutV2": {
+"name": "New admin layout",
+"line": "Staff see the new admin panel layout; the pages and what each person may do stay the same."
+},
+"adminNav20": {
+"name": "Numbered admin menu",
+"line": "Staff see the admin side menu as numbered sections."
+},
+"adminPostDesk": {
+"name": "Admin post desk",
+"line": "Staff get one desk to look through any Glow post and take it down."
+},
+"adultBlock": {
+"name": "Block 18+ posts",
+"line": "Posts marked 18+ are hidden from everyone who is not known to be 18 or older."
+},
+"adworks.guide21": {
+"name": "Guided campaign steps",
+"line": "On the Ads Manager website, advertisers can build a full campaign in 21 short guided steps."
+},
+"adworks.newCampaigns": {
+"name": "New ad campaigns",
+"line": "Advertisers can start new campaigns; when off, running campaigns, edits and reports still work."
+},
+"adworks.walletTopup": {
+"name": "Ad wallet top-up",
+"line": "Advertisers can add money to their ad wallet; when off, balance, bills and invoices can still be seen."
+},
+"ai_fraud": {
+"name": "Smart fraud sorting",
+"line": "Finance staff can sort open fraud alerts so the ones most likely to be real come first."
+},
+"ai_spam": {
+"name": "Spam comment check",
+"line": "Comments on Glow posts that look like spam or scams are held for the post's author to review."
+},
+"approveFlow": {
+"name": "Approval requests",
+"line": "People can send a request in a chat for up to 5 people to approve, one after the other."
+},
+"atoAdminUnlock": {
+"name": "Staff account unlock",
+"line": "Security staff can end a sign-in pause early for a person who asked support, with a reason on record."
+},
+"audienceHours": {
+"name": "Audience active hours",
+"line": "Creators can see at which hours of the day their audience reacts most."
+},
+"audioSlides": {
+"name": "Sound in posts",
+"line": "People can add a sound clip among the photos and videos of one post."
+},
+"audioWaveform": {
+"name": "Recording sound wave",
+"line": "While recording audio, people see the sound level drawn as a wave that stays with the recording."
+},
+"auditChain": {
+"name": "Tamper check on records",
+"line": "Staff can check that the record of staff actions has not been changed or deleted by anyone."
+},
+"autoDub": {
+"name": "Automatic dubbing",
+"line": "Creators can dub a video into another language with automatic translation and voices."
+},
+"autoEditOneTap": {
+"name": "One-tap video edit",
+"line": "Creators get a ready edit in one tap: silent parts cut and the video split on the beat."
+},
+"autoHighlights": {
+"name": "Video highlights",
+"line": "Creators see the liveliest parts of a video, chapter marks and suggested short cuts."
+},
+"autoLook": {
+"name": "Suggested video looks",
+"line": "Creators are offered one or two looks that suit the video's light and colour, and can apply one."
+},
+"autoQuotes": {
+"name": "Quotes from videos",
+"line": "Creators see caption lines from the liveliest parts of a video as quotes to copy or share."
+},
+"autoTeaser": {
+"name": "Automatic teaser",
+"line": "Creators can join a video's best moments into one short teaser and open it as a new post."
+},
+"avatarMaker": {
+"name": "Avatar maker",
+"line": "People can build a drawn avatar from parts and use it as their Glow or Hush photo."
+},
+"backupReminder": {
+"name": "Data backup reminder",
+"line": "People can ask for a reminder every month or three months to download a copy of their data."
+},
+"batchDrop": {
+"name": "Send files together",
+"line": "People can send several files in a Hush chat in one go."
+},
+"bizAway": {
+"name": "Business away message",
+"line": "A business can set an automatic reply for messages that arrive outside its working hours."
+},
+"bizBroadcast": {
+"name": "Business broadcasts",
+"line": "A business can send one message to a list of customers who agreed to receive it."
+},
+"bizCatalog": {
+"name": "Business catalogue",
+"line": "A business can list its products in a catalogue, and customers order them in the chat."
+},
+"bizGreeting": {
+"name": "Business greeting",
+"line": "A business can set an automatic first reply for anyone who writes to it for the first time."
+},
+"bizLabels": {
+"name": "Business chat labels",
+"line": "A business can put its own labels such as \"new customer\" or \"paid\" on chats; only it sees them."
+},
+"bizNotifyOrders": {
+"name": "Order notifications",
+"line": "Buyers get a notification about their order with a business."
+},
+"bizNotifyReply": {
+"name": "Enquiry reply alerts",
+"line": "People get a notification when a business replies to their enquiry, and can turn it off."
+},
+"bizNotifyUpdates": {
+"name": "Business update alerts",
+"line": "Followers who said yes get a notification when a business posts an update."
+},
+"bizPay": {
+"name": "Pay in business chat",
+"line": "Customers can pay for a shop order inside the chat by UPI or the other payment ways offered."
+},
+"bizReplies": {
+"name": "Saved business replies",
+"line": "A business can save replies under a short word and send them quickly while typing."
+},
+"bizStats": {
+"name": "Business chat numbers",
+"line": "A business sees how many chats and messages it got and how many it answered, over 7 or 30 days."
+},
+"blinkArchiveMonths": {
+"name": "Story archive by month",
+"line": "People see their old Stories grouped under month headings instead of one long grid."
+},
+"blinkLimits": {
+"name": "Limited-view Stories",
+"line": "People can post a Story photo or video that each viewer can open only 1, 3 or 5 times, for a few seconds."
+},
+"blinkOrder": {
+"name": "Story row order",
+"line": "The Story row shows you first, then people you know (unseen first), then people you don't know."
+},
+"blogReadProgress": {
+"name": "Reading progress line",
+"line": "A thin line at the top of a blog or news page shows how far the person has read."
+},
+"brainMap": {
+"name": "Memory map",
+"line": "People can open a Memory screen that shows the topics of their own posts as a map."
+},
+"bubbleMojiGallery": {
+"name": "Chat emoji gallery",
+"line": "People can open the gallery of LoopVib's own chat emoji from their profile; each person can hide it."
+},
+"burnedWatermark": {
+"name": "Watermark on downloads",
+"line": "Photos and videos people download free carry the LoopVib watermark inside the file itself."
+},
+"businessAppeals": {
+"name": "Business appeals",
+"line": "A business that staff refused can appeal, and staff decide it at the same appeals desk."
+},
+"businessPage": {
+"name": "Business profile page",
+"line": "A business can make its own page with hours and details that customers see."
+},
+"businessPages": {
+"name": "Company pages",
+"line": "People can see companies, open their pages and send them enquiries."
+},
+"businessPlans": {
+"name": "Business plans",
+"line": "Staff can offer paid plans for businesses that add team members and more updates a day."
+},
+"callControlsAutoHide": {
+"name": "Hide call buttons",
+"line": "In a video call the buttons hide after 4 seconds and come back with a tap."
+},
+"callFilters": {
+"name": "Call list filters",
+"line": "People can filter the call list by missed, incoming and outgoing, and load older calls."
+},
+"callHold": {
+"name": "Call hold",
+"line": "People can put a one-to-one call on hold."
+},
+"callLogSwipe": {
+"name": "Swipe to call back",
+"line": "People can swipe a row in the call list to the left to call back."
+},
+"callMissedLabel": {
+"name": "Missed call label",
+"line": "Missed incoming calls show a \"Missed\" label in the call list."
+},
+"callRelay": {
+"name": "Hide address in calls",
+"line": "People can choose to hide their network address from the other person in calls."
+},
+"callSchedule": {
+"name": "Planned calls",
+"line": "People can plan a call in a chat or Group for a set time; a card shows it and reminders are sent."
+},
+"callScreenShare": {
+"name": "Screen share in calls",
+"line": "People can share their screen in a one-to-one video call, in a browser only."
+},
+"callSimpleBar": {
+"name": "Simple call buttons",
+"line": "A call shows only Mute, Camera, Speaker, More and End; the other buttons open under More."
+},
+"callStats": {
+"name": "Call quality numbers",
+"line": "Phones send how fast calls connect and how smooth they are. Staff see daily totals, never a person."
+},
+"callSwipeAnswer": {
+"name": "Slide to answer",
+"line": "People slide to answer an incoming call instead of pressing the Answer button."
+},
+"callsHub": {
+"name": "Calls page top row",
+"line": "The top of the call list offers a call link, planning a call, and favourite people."
+},
+"campusBuzz": {
+"name": "College groups",
+"line": "Adults can find their college and join its Local group with a college email code or a request."
+},
+"captionTracks": {
+"name": "Translated captions",
+"line": "Creators can add translated captions, and viewers see them in their own app language."
+},
+"certPinning": {
+"name": "Server identity check",
+"line": "The app checks it is talking to the real LoopVib server, so nobody in between can listen in."
+},
+"chatContacts": {
+"name": "Contacts in chats",
+"line": "People can share a contact card in a chat."
+},
+"chatDateChips": {
+"name": "Date labels in chats",
+"line": "Chats show Today, Yesterday or the date between messages of different days."
+},
+"chatDocuments": {
+"name": "Documents in chats",
+"line": "People can send documents in chats."
+},
+"chatDownloads": {
+"name": "Save chat media",
+"line": "People can save a photo or video from a chat to their phone; viewing works either way."
+},
+"chatMarkup": {
+"name": "Draw on chat photos",
+"line": "People can draw on a photo before sending it in a chat."
+},
+"chatMultiSelect": {
+"name": "Select many chats",
+"line": "People can pick several Hush chats and archive, mute or mark them read at once."
+},
+"chatMultiSend": {
+"name": "Send many files",
+"line": "People can send several photos, videos and files at once in a Hush chat, with photos in original quality."
+},
+"chatPhotos": {
+"name": "Photos in chats",
+"line": "People can send photos in chats."
+},
+"chatUnreadDivider": {
+"name": "Unread messages line",
+"line": "An \"Unread messages\" line shows where the new messages start when a chat is opened."
+},
+"chatUpi": {
+"name": "UPI requests in chat",
+"line": "In a one-to-one chat a person can ask for an amount, and the payer's own UPI app opens to pay it."
+},
+"chatVideos": {
+"name": "Videos in chats",
+"line": "People can send videos in chats."
+},
+"chosenFlicks": {
+"name": "Videos for chosen people",
+"line": "People can share a video with only the people they pick, or with everyone except some."
+},
+"chosenPickNumber": {
+"name": "Pick people by number",
+"line": "When choosing who sees a post, people can find someone by phone number, if that person allows it."
+},
+"chosenPosts": {
+"name": "Posts for chosen people",
+"line": "People can share a post with only the people they pick, or with everyone except some."
+},
+"circleBridge": {
+"name": "Invite friends together",
+"line": "From Hush, a Local group's owner or admin can invite several chat friends into it at once."
+},
+"codeLogin": {
+"name": "Sign in with code",
+"line": "People can sign in with a code sent to them; when off, only staff can sign in this way."
+},
+"collabMap": {
+"name": "Collaboration map",
+"line": "A creator's profile shows the creators they have made posts with."
+},
+"companionMatch": {
+"name": "Activity companions",
+"line": "People can find others for activities such as trekking, photography, food or sports."
+},
+"connectionsCenter": {
+"name": "Connections page",
+"line": "People get one Connections page for friends, follows and invitations."
+},
+"contactNotes": {
+"name": "Private contact notes",
+"line": "People can keep a private nickname, note and colour for another person."
+},
+"contentLicensing": {
+"name": "Reuse terms on posts",
+"line": "Authors can pick the terms under which others may reuse a post; staff manage the list of terms."
+},
+"coupons": {
+"name": "Plan coupon codes",
+"line": "People can enter a coupon code to get a lower price on the first period of a plan."
+},
+"creatorAffiliate": {
+"name": "Affiliate links",
+"line": "People can make a link recommending a seller's product, and staff see the paid orders it brought."
+},
+"creatorBooks": {
+"name": "Creator cost book",
+"line": "Creators can record their costs and see their supporters and an estimate of profit."
+},
+"creatorBridge": {
+"name": "Posts made together",
+"line": "Up to 5 creators can be named on one post; each name shows only after that creator says yes."
+},
+"creatorCalendar": {
+"name": "Creator calendar",
+"line": "Creators see a month view of their scheduled posts."
+},
+"creatorCosts": {
+"name": "Creator usage costs",
+"line": "Staff can see how much storage each creator uses in a month and their share of the cost."
+},
+"creatorMemory": {
+"name": "Creator idea notes",
+"line": "Creators can privately note what worked, ideas that failed and things never to repeat."
+},
+"creatorPassport": {
+"name": "Creator profile card",
+"line": "People can make a card to share their Glow or Hush profile; the card says it is not an ID."
+},
+"creatorSales": {
+"name": "Creator sales tools",
+"line": "Creators can add shop links, sell sessions, share a sale with others and thank supporters by name."
+},
+"creatorTeams": {
+"name": "Creator team roles",
+"line": "A creator can give up to 10 people a role to view numbers or help edit; nobody can post as them."
+},
+"creatorTrustCard": {
+"name": "Creator trust card",
+"line": "A creator's profile shows a card with the verified badge, month joined, public posts and collaborations."
+},
+"cutroomLooks": {
+"name": "Clip joining effects",
+"line": "When joining video clips, people can choose transitions between clips and the shape of the video."
+},
+"decisionHub": {
+"name": "Polls with deadline",
+"line": "People can run a poll with a closing time; nobody sees who voted for what."
+},
+"delight": {
+"name": "Changing greeting",
+"line": "The greeting on the creator home changes with the time of day and the day."
+},
+"desiVibes": {
+"name": "Regional picks",
+"line": "People can pick a state and language and see the posts most viewed there."
+},
+"deviceBlock": {
+"name": "Block devices too",
+"line": "When staff block an account, its phones and browsers are blocked too, for any other account as well."
+},
+"deviceNames": {
+"name": "Name your devices",
+"line": "People can give their linked devices a name such as \"Office laptop\"."
+},
+"deviceRateLimit": {
+"name": "Per-phone posting limit",
+"line": "Posting is also counted per phone, which slows down someone using many accounts on one phone."
+},
+"digestHour": {
+"name": "Daily summary timing",
+"line": "Adults get their daily bundle of notifications at the hour they usually read them."
+},
+"discovery": {
+"name": "Discovery pages",
+"line": "People can open the Glow discovery pages, such as browsing by mood; off closes them all."
+},
+"docPreview": {
+"name": "File preview in chats",
+"line": "The first tap on a chat file shows what it is, and \"Open\" then opens it."
+},
+"downloadManager": {
+"name": "Download manager",
+"line": "People get a Downloads page showing what the phone downloaded, with progress, retry, open and delete."
+},
+"draftLabel": {
+"name": "Draft label on chats",
+"line": "The chat list shows a \"Draft\" label on chats where a message was typed but not sent."
+},
+"drawLayers": {
+"name": "Drawing tools",
+"line": "People get more drawing tools, such as strokes and shapes, when drawing on a picture."
+},
+"dropAlerts": {
+"name": "Brand launch alerts",
+"line": "People can ask to be told once when a brand they chose puts out something new."
+},
+"dropRequest": {
+"name": "Ask for a file",
+"line": "People can ask someone in a chat for a file, and the request is marked done when the file is sent."
+},
+"dropSeries": {
+"name": "Creator series",
+"line": "Creators can group their own posts into a named, ordered series that viewers can open."
+},
+"dualFrame": {
+"name": "Two photos in one",
+"line": "People can pick two photos and show them as one picture, side by side or one above the other."
+},
+"duckCurve": {
+"name": "Music under voice",
+"line": "Creators can choose how much the music lowers under the voice in a video."
+},
+"e2eeDeviceCheck": {
+"name": "New device approval",
+"line": "A newly linked device can read private chats only after a trusted device confirms it."
+},
+"e2eeMedia": {
+"name": "Locked chat media",
+"line": "Photos and videos in chats are locked on the sender's phone, so LoopVib's servers cannot see them."
+},
+"earnDonut": {
+"name": "Earnings ring chart",
+"line": "Creators see their earnings by source as a ring chart."
+},
+"earnPayoutCountdown": {
+"name": "Payout countdown",
+"line": "Creators see how many days are left until their pending money becomes available."
+},
+"editorClipDrag": {
+"name": "Drag video clips",
+"line": "In the video editor, people can drag a clip along its track and it snaps into place."
+},
+"editorTimelinePinch": {
+"name": "Pinch to zoom timeline",
+"line": "In the video editor, people can pinch with two fingers to zoom the timeline in and out."
+},
+"entBranchMap": {
+"name": "Company branch map",
+"line": "A company sees its branches on a map in its company panel."
+},
+"entBudgets": {
+"name": "Company budgets",
+"line": "A company can set budgets for the whole company, a brand, a zone or a branch, with a second person approving."
+},
+"entBulkSetup": {
+"name": "Company bulk setup",
+"line": "A company can add many branches at once from a file, and undo an upload."
+},
+"entCampaigns": {
+"name": "Company-wide campaigns",
+"line": "A company can run one campaign across chosen brands, zones or branches and see reports for each."
+},
+"entDeals": {
+"name": "Company deals",
+"line": "A company can create and manage deals from its company panel."
+},
+"entHelp": {
+"name": "Company help pages",
+"line": "Everyone in a company can open the Enterprise help pages from the company panel."
+},
+"entPayments": {
+"name": "Company payments",
+"line": "A company can make one payment for all its brands and see the bill split by brand (test mode only)."
+},
+"entRequestForm": {
+"name": "Enterprise request form",
+"line": "The website's Enterprise page appears with a form for companies to ask to join."
+},
+"entRji": {
+"name": "RAJI help for companies",
+"line": "People in a company can ask RAJI about the company's own figures and the Enterprise help pages."
+},
+"entSlabs": {
+"name": "Company agreed prices",
+"line": "Staff can set agreed ad prices for a company; each change needs a second finance person to approve."
+},
+"entSso": {
+"name": "Company sign-in",
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
+},
+"enterprise": {
+"name": "LoopVib for Enterprise",
+"line": "Large companies get a company panel for brands, branches, team roles and activity in Ads Manager."
+},
+"eventPulse": {
+"name": "Events and meets",
+"line": "People can host and join events such as talks, music, workshops and community meets, with polls during a live session."
+},
+"expenseSettled": {
+"name": "Mark expense settled",
+"line": "On an expense card shared in a chat, people can mark it Settled, showing who did it and when; no money moves."
+},
+"exploreAltText": {
+"name": "Picture description in preview",
+"line": "In the long-press preview on Explore, people see the description written for the picture."
+},
+"exploreCaptions": {
+"name": "Captions on Explore",
+"line": "Each tile on Explore shows its caption underneath, with long ones cut short and a \"more\" link."
+},
+"exploreCollabAvatars": {
+"name": "Faces on joint posts",
+"line": "On Explore, a post made by two people together shows both of their profile pictures."
+},
+"exploreOwnStats": {
+"name": "Reach on own post",
+"line": "In the long-press preview on Explore, people see how many others their own post has reached."
+},
+"explorePeek": {
+"name": "Long-press preview",
+"line": "On Explore, people can press and hold a tile to get a bigger look without leaving the grid."
+},
+"exploreReactions": {
+"name": "React from preview",
+"line": "In the long-press preview on Explore, people can react to the post straight away."
+},
+"exploreSaveToCollection": {
+"name": "Save from preview",
+"line": "In the long-press preview on Explore, people can save the post to one of their saved lists."
+},
+"exploreSuggestions": {
+"name": "People to follow",
+"line": "Explore shows suggested people to follow, which a person can shuffle or dismiss with \"Not now\"."
+},
+"exploreTranslate": {
+"name": "Translate in preview",
+"line": "In the long-press preview on Explore, people can translate the post (translation must also be on)."
+},
+"exportLayers": {
+"name": "Text on saved photos",
+"line": "Text, logos and stickers added to a photo stay on it when the photo is saved or shared."
+},
+"faceLens_bindi": {
+"name": "Bindi face effect",
+"line": "The bindi effect is offered in the camera's face effects (face effects must also be on)."
+},
+"faceLens_catEars": {
+"name": "Cat ears face effect",
+"line": "The cat ears effect is offered in the camera's face effects (face effects must also be on)."
+},
+"faceLens_crown": {
+"name": "Crown face effect",
+"line": "The crown effect is offered in the camera's face effects (face effects must also be on)."
+},
+"faceLens_flowerCrown": {
+"name": "Flower crown face effect",
+"line": "The flower crown effect is offered in the camera's face effects (face effects must also be on)."
+},
+"faceLens_halo": {
+"name": "Halo face effect",
+"line": "The halo effect is offered in the camera's face effects (face effects must also be on)."
+},
+"faceLens_moustache": {
+"name": "Moustache face effect",
+"line": "The moustache effect is offered in the camera's face effects (face effects must also be on)."
+},
+"faceLens_shades": {
+"name": "Sunglasses face effect",
+"line": "The sunglasses effect is offered in the camera's face effects (face effects must also be on)."
+},
+"faceLens_stars": {
+"name": "Stars face effect",
+"line": "The stars effect is offered in the camera's face effects (face effects must also be on)."
+},
+"faceLenses": {
+"name": "Face effects",
+"line": "People can put fun effects on their face in the camera; the face is found on the phone and never sent to LoopVib."
+},
+"fanTally": {
+"name": "Reaction totals",
+"line": "After reacting to a post that is being tested, people see how the reactions to that version add up."
+},
+"featureRulesBusiness": {
+"name": "Feature rules by business",
+"line": "Staff can open or close a feature for chosen business categories or for single businesses."
+},
+"feedLanguages": {
+"name": "Languages I read",
+"line": "People choose the languages they read, and the Glow feed shows more posts in those languages."
+},
+"feedStats": {
+"name": "Feed numbers for staff",
+"line": "Staff can see figures on how the Glow feed is doing over the last 7 or 30 days."
+},
+"festivalFlow": {
+"name": "Festival posts",
+"line": "People pick a state and see posts for the festival being celebrated there right now."
+},
+"filterCatalog": {
+"name": "Filter collection",
+"line": "People get the full set of photo filters and video looks in the camera, and staff manage them in one place."
+},
+"financeClose": {
+"name": "Daily money close",
+"line": "Finance staff see each day's payments, fees, refunds and payouts with any problems, and close the day."
+},
+"findBack": {
+"name": "Lost and found",
+"line": "People can post about things they have lost or found, such as a phone, bag, keys or a pet."
+},
+"finishMyLine": {
+"name": "Finish my line game",
+"line": "In a chat, people take turns adding a few words to build one sentence together."
+},
+"flashcards": {
+"name": "Study flashcards",
+"line": "People can make private flashcards and get one reminder a day when cards are due for revision."
+},
+"flickFit": {
+"name": "Video fits its shape",
+"line": "A tall video fills the screen and a wide or square one is shown whole, instead of being cropped."
+},
+"flicksBuffering": {
+"name": "Loading ring on videos",
+"line": "A soft ring shows on a Video while it is waiting to load."
+},
+"flicksDownloads": {
+"name": "Save Videos",
+"line": "People see a Save option on Videos to keep them on the phone (media downloads must also be on)."
+},
+"flicksMoreSheet": {
+"name": "More menu on Videos",
+"line": "The \"...\" on a full-screen Video opens one menu with why am I seeing this, interested, remix, speed and report."
+},
+"flicksSeekTap": {
+"name": "Double-tap to skip",
+"line": "People can double-tap the left or right side of a Video to go back or forward 5 seconds."
+},
+"flicksSoundPage": {
+"name": "Sound page",
+"line": "Tapping the sound on a Video opens that sound with the other posts that use it."
+},
+"flicksSpeedChip": {
+"name": "Video speed button",
+"line": "People can watch a Video at 0.5x, 1x, 1.5x or 2x speed; it changes only for them."
+},
+"flicksSwipeHint": {
+"name": "Swipe-up hint",
+"line": "First-time viewers of Videos see \"Swipe up for more\" until they swipe once."
+},
+"flicksTemplate": {
+"name": "Use as template",
+"line": "People can start their own Video from another Video's look and speed, then edit as usual."
+},
+"flicksWatchAgain": {
+"name": "Watch again button",
+"line": "A Video stops at the end with a \"Watch again\" button instead of repeating by itself."
+},
+"flopLessonFlip": {
+"name": "Flip for the lesson",
+"line": "On a card for a test post that did not work, a tap turns it over to show the lesson learnt and notes."
+},
+"focusRooms": {
+"name": "Study rooms",
+"line": "People can host and join study sessions together with a shared timer."
+},
+"fontChoice": {
+"name": "Choose app font",
+"line": "People can choose the font LoopVib uses on their phone, from the fonts the phone already has."
+},
+"foodieStreets": {
+"name": "Food posts by state",
+"line": "People pick a state and see the food posts most watched by people there."
+},
+"friendCode": {
+"name": "Friend code",
+"line": "People can make a one-time code to give someone they meet in person, who enters it to become a friend."
+},
+"friendMap": {
+"name": "Friends around me",
+"line": "People see which direction and how far away friends who share their location are; their own position stays on the phone."
+},
+"gameComputer": {
+"name": "Play against computer",
+"line": "In board games, people can choose to play against the computer instead of a friend."
+},
+"gameHistory": {
+"name": "My game history",
+"line": "People can see their own past games; nobody else sees it and it does not name the other players."
+},
+"gameMatch": {
+"name": "Find a player",
+"line": "People can play a game with someone they don't know; no names are shown and no words are exchanged."
+},
+"gameRounds": {
+"name": "Quiz rounds in games",
+"line": "At higher levels a game may ask one short knowledge, maths or reasoning question for a bonus."
+},
+"gameSkill": {
+"name": "Match by skill",
+"line": "When finding a player, people are paired with someone who plays about as well as they do."
+},
+"gameSounds": {
+"name": "Game sounds",
+"line": "Games play short sounds, which each person can also turn off for themselves."
+},
+"game_footballmatch": {
+"name": "Football match game",
+"line": "People can play the football match game in chats (chat games must also be on)."
+},
+"game_mokshapatam": {
+"name": "Snakes and ladders",
+"line": "Old name of the Snakes and Ladders switch; if on, people can play that game in chats."
+},
+"ghostMood": {
+"name": "Ghost mood",
+"line": "People can post a mood that friends see only while the person who posted it is online too."
+},
+"ghostSchedule": {
+"name": "Offline hours",
+"line": "People can choose hours each day in which friends see them as offline."
+},
+"glowBusiness": {
+"name": "Glow business settings",
+"line": "A business gets its own public-side settings, such as who can see its page and whether it takes enquiries."
+},
+"glowProfileTabs": {
+"name": "Saved and Liked tabs",
+"line": "On their own Glow profile, people get Saved and Liked tabs that only they can see."
+},
+"graphExport": {
+"name": "Download follower lists",
+"line": "People can download a file listing their followers and the people they follow."
+},
+"greenScreen": {
+"name": "Green screen",
+"line": "In a video, a green or blue background behind the person can be replaced with their own picture."
+},
+"groupAutomod": {
+"name": "Automatic group moderation",
+"line": "Group admins can set automatic rules, such as blocking links or holding back people who send too many messages."
+},
+"groupBoost": {
+"name": "Group boosts",
+"line": "Members with a boost plan can boost one Group, and enough boosts unlock levels with extra perks."
+},
+"groupBots": {
+"name": "Bots in groups",
+"line": "People can make simple bots that Group admins add to post messages in their Group; a bot cannot read anything."
+},
+"groupNicknames": {
+"name": "Group nicknames",
+"line": "A member can set a nickname for themselves in one Group, shown only to that Group's members."
+},
+"groupRoles": {
+"name": "Group roles",
+"line": "Group owners and admins can create named roles and choose what members with each role are allowed to do."
+},
+"groupStage": {
+"name": "Stage in group calls",
+"line": "On a Group call the host can pick who speaks while everyone else listens and raises a hand to ask."
+},
+"groupStickers": {
+"name": "Group's own stickers",
+"line": "A Group can have its own sticker labels that only its members see."
+},
+"groupThreads": {
+"name": "Reply threads in groups",
+"line": "In a Group chat, replies to a message can be kept together under it as a thread."
+},
+"groupTopics": {
+"name": "Topics in groups",
+"line": "Group admins can name topics, and members can post and read messages under each topic."
+},
+"growthStreak": {
+"name": "Posting streak",
+"line": "People see how many days in a row they have posted."
+},
+"guestWindow": {
+"name": "Guest access to groups",
+"line": "A Group admin can let someone in as a guest for a set time, from 15 minutes to 7 days."
+},
+"helpLoop": {
+"name": "Ask and offer help",
+"line": "People can post that they need help or offer it, for things like study, errands, phones or advice."
+},
+"hideMetrics": {
+"name": "Hide post counts",
+"line": "People can hide the views, shares or comment count on their own posts from everybody else."
+},
+"highlightsViewer": {
+"name": "Watch highlights",
+"line": "Tapping a highlight cover plays its Stories full screen, one after another."
+},
+"homeDistrict": {
+"name": "Home district",
+"line": "People can choose their own district and PIN code in their profile, so what is set up for that district reaches them."
+},
+"homeLayout": {
+"name": "Home page layout",
+"line": "People can choose how their home page looks: posts as a feed or as a grid, or test posts first."
+},
+"hoodFind": {
+"name": "Find a Local group",
+"line": "People can look for Local groups by topic, language and words, save some for later, and new members get a welcome."
+},
+"hoodRooms": {
+"name": "Local group audio rooms",
+"line": "A Local group can hold live audio rooms that only its members can see and join."
+},
+"hookTemplates": {
+"name": "Opening lines for Videos",
+"line": "When making a Video, people can pick a ready-made 3-second opening line from a list that staff manage."
+},
+"hubTabs": {
+"name": "Tabs on help pages",
+"line": "The list of information pages gets All, Glow and Hush tabs so people can narrow it down."
+},
+"hushBusiness": {
+"name": "Hush business",
+"line": "A business gets a private side in Hush, with a business card and its own settings, never shown in public."
+},
+"hushCatchUp": {
+"name": "Hush catch-up",
+"line": "People get a catch-up screen in Hush showing what they missed in unread chats and what needs their action."
+},
+"hypeCircle": {
+"name": "Auto-share to my group",
+"line": "A creator's new public posts are shared automatically into one private Group that the creator owns."
+},
+"ideas": {
+"name": "Idea board",
+"line": "People can suggest features and vote on them, and staff reply with what will happen to each idea."
+},
+"inAppPlayer": {
+"name": "Built-in media player",
+"line": "Media in a person's library opens in LoopVib's own player with play, pause and skip 10 seconds."
+},
+"indicSearch": {
+"name": "Search across scripts",
+"line": "A word typed in an Indian script also finds its English-letter spelling, so both give the same results."
+},
+"indicTyping": {
+"name": "Indian script typing help",
+"line": "In Hush, people can pick a script such as Bengali, Gujarati, Telugu or Kannada and get help typing in it."
+},
+"insightsReachBars": {
+"name": "Reach bars",
+"line": "In their insights, creators see the reach of each top post as a bar."
+},
+"installTrack": {
+"name": "App install tracking",
+"line": "Staff and advertisers see how a promoted app is found, installed and used, step by step."
+},
+"inviteAttribution": {
+"name": "Invite counting",
+"line": "Each person gets an invite link and sees roughly how many people joined through it, never who."
+},
+"jobApplicationsExpire": {
+"name": "Delete old job applications",
+"line": "Applications to a job are deleted automatically some days after the job closes, unless a complaint is open."
+},
+"joinAlerts": {
+"name": "Sudden-join alerts",
+"line": "Group admins are told once when many new accounts join their Group at the same time."
+},
+"langDrafts": {
+"name": "Show draft translations",
+"line": "People see machine-made translations of the app's text even before a native speaker has checked them."
+},
+"langReview": {
+"name": "Translation review",
+"line": "Named staff can read each machine-made translation beside the English, correct it and approve it."
+},
+"languagePulse": {
+"name": "Posts by language",
+"line": "Explore gets a row of languages; picking one shows public posts in that language."
+},
+"lawfulRequestDesk": {
+"name": "Lawful request desk",
+"line": "Staff can log a court or police request, which a second security admin must approve before any details are released."
+},
+"learnLive": {
+"name": "Live classes",
+"line": "People can host and join live learning sessions, with polls and quizzes during the session."
+},
+"learnRoute": {
+"name": "Learn Route",
+"line": "Main switch for Learn Route: staff-checked places and courses to learn from, shown by category."
+},
+"learnRouteAds": {
+"name": "Learn Route ads",
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
+},
+"learnRouteAdsMobile": {
+"name": "Learn Route ads (app)",
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
+},
+"learnRouteAdsWeb": {
+"name": "Learn Route ads (website)",
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
+},
+"learnRouteFeatured": {
+"name": "Featured learning listings",
+"line": "Learn Route listings that staff marked as featured are shown as featured."
+},
+"learnRouteFree": {
+"name": "Free learning listings",
+"line": "Free places and courses are shown in Learn Route."
+},
+"learnRouteGlow": {
+"name": "Learn Route in Glow",
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
+},
+"learnRouteHush": {
+"name": "Learn Route in Hush",
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
+},
+"learnRouteLanding": {
+"name": "Learn Route on website",
+"line": "The public website shows a Learn Route section with the category names only."
+},
+"learnRouteMap": {
+"name": "Learning places on map",
+"line": "A Learn Route place shows its point on the map when staff have entered one."
+},
+"learnRouteMobile": {
+"name": "Learn Route in app",
+"line": "People can open Learn Route in the phone app (the main Learn Route switch must also be on)."
+},
+"learnRouteNavigate": {
+"name": "Learning directions and links",
+"line": "Learn Route listings show a maps link to the place and a link to the course."
+},
+"learnRouteNotify": {
+"name": "Learn Route notices",
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
+},
+"learnRouteOnline": {
+"name": "Online courses",
+"line": "Online courses are shown in Learn Route."
+},
+"learnRoutePaid": {
+"name": "Paid learning listings",
+"line": "Paid places and courses are shown in Learn Route."
+},
+"learnRoutePhysical": {
+"name": "Places to visit",
+"line": "Places people go to in person are shown in Learn Route."
+},
+"learnRoutePlanner": {
+"name": "Learning visit planner",
+"line": "People can line up to 10 Learn Route places in their own order to plan a visit."
+},
+"learnRouteSaved": {
+"name": "Saved learning listings",
+"line": "People can save Learn Route listings to their own list, up to 100."
+},
+"learnRouteSearch": {
+"name": "Search Learn Route",
+"line": "People can search Learn Route listings by typing words."
+},
+"learnRouteWeb": {
+"name": "Learn Route on web",
+"line": "People can open Learn Route in the web app (the main Learn Route switch must also be on)."
+},
+"learningArchive": {
+"name": "Lessons from failed tests",
+"line": "When a creator archives a test post that did not do well, it is saved with the reasons in their private notes."
+},
+"legalRules": {
+"name": "Legal rules",
+"line": "Staff can change the six legal protection rules and keep a record of legal approvals."
+},
+"lensGrid": {
+"name": "Camera grid lines",
+"line": "The camera shows grid lines to help line up a shot."
+},
+"lensTapFocus": {
+"name": "Tap to focus",
+"line": "In the camera, people can tap the picture to focus on that spot."
+},
+"lifeSync": {
+"name": "Shared tasks",
+"line": "In a chat, people can give each other tasks and see who does what and by when."
+},
+"liveCart": {
+"name": "Live shopping",
+"line": "Verified organisations can host live sessions that show their products for viewers to look at."
+},
+"liveNewFollowers": {
+"name": "New followers in live",
+"line": "The host of a live sees how many people followed them since the live started; a number only, no names."
+},
+"liveReactionCounts": {
+"name": "Live reaction counts",
+"line": "The person who made a post sees its reaction counts change as people react, without refreshing."
+},
+"liveSignalBars": {
+"name": "Weak signal warning",
+"line": "The host of a live sees a warning when their own connection is weak."
+},
+"localLoop": {
+"name": "Local notices",
+"line": "People can post local announcements, recommendations and problems, such as roads, water, shops and safety."
+},
+"longThoughts": {
+"name": "Longer text posts",
+"line": "People can write a text post longer than the normal caption limit."
+},
+"lookSearch": {
+"name": "Search by emoji",
+"line": "People can search Glow posts using an emoji."
+},
+"loopCompare": {
+"name": "Compare with last test",
+"line": "A creator sees a test post's score and reactions next to those of the test post before it."
+},
+"loopMagic": {
+"name": "Seamless video loop",
+"line": "Creators can make their own video repeat smoothly, with the end fading into the start."
+},
+"loopMarket": {
+"name": "Buy, swap, give board",
+"line": "People can list things for sale, to swap or to give away, and others can reply."
+},
+"loopRules": {
+"name": "Test group rules",
+"line": "A creator can set rules for each test group: a note, anonymous feedback, or written feedback required."
+},
+"loopSeasonal": {
+"name": "Festival test templates",
+"line": "While a festival theme is live, creators see an extra festival template when starting a test group."
+},
+"loopServices": {
+"name": "Services board",
+"line": "People post a service they need; verified professionals and organisations reply with a price."
+},
+"loopStagePill": {
+"name": "Test group stage",
+"line": "A test group's page shows which stage it is at: Testing, Released or Archived."
+},
+"loopWhy": {
+"name": "Low score reasons",
+"line": "After a low score in a test group, the creator sees plain reasons to act on; nobody who reacted is named."
+},
+"loveTrail": {
+"name": "Love Trail",
+"line": "People get a private page listing everything they have reacted to."
+},
+"magicLooks": {
+"name": "One-tap looks",
+"line": "People can apply ready looks (travel, outing, mood, season) to photos, Stories and chat stickers in one tap."
+},
+"makeCamera": {
+"name": "Create camera",
+"line": "The create screen has its own camera: front or back, flash, timer, zoom, frame guides, photo or short video."
+},
+"makeCuts": {
+"name": "Cut video parts",
+"line": "People can remove unwanted parts from a video they picked before posting it."
+},
+"makeOneTap": {
+"name": "Quick Camera and Gallery",
+"line": "Camera and Gallery buttons sit at the top of the create screen for one-tap access."
+},
+"makeSwipe": {
+"name": "Swipe create screen",
+"line": "On the create screen people swipe sideways between Post, Thought and Story, with a quieter header."
+},
+"mapZones": {
+"name": "Map area promotions",
+"line": "Staff can show a promotion only to people inside an area drawn on the map (circle, hexagon or free shape)."
+},
+"matchVibes": {
+"name": "Match fan rooms",
+"line": "Each match gets a fan room from 60 minutes before to 6 hours after, with sides, reactions and chat; no betting."
+},
+"mediaKit": {
+"name": "Creator media kit",
+"line": "Adult creators get a page of their own numbers (followers, posts, views, best posts) to share with brands."
+},
+"mediaLibrary": {
+"name": "Media library",
+"line": "People see one list of the photos and videos they made and the ones they received in chats."
+},
+"mediaSizes": {
+"name": "Smaller picture copies",
+"line": "Pictures load as smaller copies sized for where they are shown, so pages open faster and use less data."
+},
+"meetingPages": {
+"name": "Meetings and interviews",
+"line": "People can set up meetings and interviews in the app, and each meeting gets its own page."
+},
+"membersTable": {
+"name": "Large group member lists",
+"line": "Very large groups load their member list a page at a time; people see no other change."
+},
+"mentionJump": {
+"name": "Jump to mention",
+"line": "In a Hush chat, a button takes people straight to a message that names them."
+},
+"messaging": {
+"name": "Messaging (main switch)",
+"line": "People can start chats and send messages; when off, new chats, messages and group joins are refused."
+},
+"momentArt": {
+"name": "Moment drawings",
+"line": "A small drawing plays once when something just happened, such as an order update; purely decoration."
+},
+"moneyReminders": {
+"name": "Money reminders",
+"line": "People are reminded when a price quote is about to end or a campaign has used 80% of its budget."
+},
+"moodBubble": {
+"name": "Mood chat colour",
+"line": "A person picks a mood in one chat and their message bubbles there take that colour for a day."
+},
+"moodCity": {
+"name": "City on status",
+"line": "A person's profile city can show on their status, if they also turn it on themselves."
+},
+"moodDrop": {
+"name": "Mood Drop",
+"line": "People can share today's mood as one emoji that lasts 24 hours."
+},
+"moodGlow": {
+"name": "Status in Glow",
+"line": "A person's status can also show in Glow, if they also turn it on themselves."
+},
+"moodSong": {
+"name": "Status with a song",
+"line": "People can add one song from the sound library to their status; it plays for whoever may see it."
+},
+"mostLists": {
+"name": "Most saved, most discussed",
+"line": "Glow shows lists of the posts most saved and most discussed by different people."
+},
+"motionLibrary": {
+"name": "Ready movements",
+"line": "The video effects screen offers 220 ready movements to apply."
+},
+"motionPreview": {
+"name": "Motion sample",
+"line": "In motion settings, people can tap a tile to play a sample of the movement they picked."
+},
+"multiIdentity": {
+"name": "Personal and creator profile",
+"line": "One account can show two Glow profiles, personal and creator, and switch between them."
+},
+"musicSticker": {
+"name": "Music sticker",
+"line": "People can add a music sticker with one of LoopVib's own sounds to a Story."
+},
+"myAlgorithm": {
+"name": "Your feed topics",
+"line": "People choose topics they want more or less of in their feed, and can switch this tuning on or off."
+},
+"mysteryDrop": {
+"name": "Mystery card",
+"line": "In a chat, people can send a typed secret as a mystery card."
+},
+"nammaVoice": {
+"name": "Voice posts by language",
+"line": "People post public audio tagged with an Indian language, and browse a shelf of audio by language."
+},
+"nearCopies": {
+"name": "Catch re-uploaded media",
+"line": "A removed photo or video that returns slightly changed is held for staff to check before it shows."
+},
+"newAuthUI": {
+"name": "New sign-in screens",
+"line": "People see the redesigned sign-in screen and account page."
+},
+"noticeDayHeaders": {
+"name": "Notifications by day",
+"line": "The notifications list is grouped under Today, This week and Earlier."
+},
+"notifReset": {
+"name": "Reset notifications",
+"line": "People can put their notification settings back to how they started, in one tap."
+},
+"notifTypes": {
+"name": "Choose each notification",
+"line": "People can turn single kinds of notification on or off, one by one."
+},
+"nowThen": {
+"name": "Now and then labels",
+"line": "On a two-photo post, people can put a short word on each photo, such as '2019' and 'Today'."
+},
+"oneTapRoom": {
+"name": "One-tap private group",
+"line": "One tap creates an invite-only Hush group and gives its join link and QR code at once."
+},
+"pageFollow": {
+"name": "Follow info pages",
+"line": "People can follow an information page and are told when it gets a new version."
+},
+"paidHoods": {
+"name": "Paid Local groups",
+"line": "A Local group's owner can require a paid membership to join, priced within the limits staff set."
+},
+"partnerships": {
+"name": "Brand and creator deals",
+"line": "Businesses and creators can find each other and agree paid work together."
+},
+"passwordLogin": {
+"name": "Password sign-in",
+"line": "People can sign in with a password; when off, only staff can."
+},
+"permissionExplain": {
+"name": "Permissions explained",
+"line": "The welcome screens explain what the phone will ask for later: notifications, camera, microphone, photos."
+},
+"phoneAccounts": {
+"name": "Accounts per number",
+"line": "People can have up to 5 accounts with one mobile number and choose which one to open."
+},
+"phoneFirstSignup": {
+"name": "Mobile number first",
+"line": "Sign-in and sign-up both start with the mobile number, one question per step."
+},
+"photoExcept": {
+"name": "Hide photo from some",
+"line": "In Hush, people can hide their chat photo from chosen people."
+},
+"photoTags": {
+"name": "Tag people on photos",
+"line": "People can tag others on a photo; the tagged person must approve before anyone else sees it."
+},
+"photoUploads": {
+"name": "Photo uploads",
+"line": "People can upload photos; when off, photo uploads are refused."
+},
+"placeBlinks": {
+"name": "Stories from a place",
+"line": "People can open the live Stories tagged with one place name; never from under-18s, never exact location."
+},
+"placeDrop": {
+"name": "Place card",
+"line": "In a chat, people can send a card with the name of the place they are at."
+},
+"planBubble": {
+"name": "Message to planner",
+"line": "People can turn a chat message into a task or event in their own planner, linked back to the message."
+},
+"playerAutoplay": {
+"name": "Autoplay videos",
+"line": "Videos start playing by themselves when they come on screen."
+},
+"playerCaptions": {
+"name": "Captions button",
+"line": "The video player shows a button to turn captions on or off, for videos that have captions."
+},
+"playerSoundOn": {
+"name": "Sound on at start",
+"line": "Videos start with their sound on."
+},
+"playerSpeedChip": {
+"name": "Playback speed button",
+"line": "The video player shows a button to change the playback speed."
+},
+"postsDownloads": {
+"name": "Download posts",
+"line": "People can download posts, where media downloads are also allowed for their account."
+},
+"priceCheck": {
+"name": "Price typo check",
+"line": "A seller is asked to look again when a price looks like a slip, such as one zero too many."
+},
+"priorityCircle": {
+"name": "Priority contacts",
+"line": "Messages from a person's priority contacts still notify them, even in a muted chat."
+},
+"productExperiments": {
+"name": "Product experiments",
+"line": "Staff can set up, start and stop an experiment that shows different versions to different people."
+},
+"productVariants": {
+"name": "Product colours",
+"line": "A shop product can come in colour versions, shown as colour dots to choose from."
+},
+"productWishlist": {
+"name": "Product wishlist",
+"line": "People can tap a heart on a product to keep it in a private wishlist on their phone."
+},
+"productZoom": {
+"name": "Zoom product pictures",
+"line": "People can tap a product picture to see it full screen and pinch to zoom."
+},
+"profileBadges": {
+"name": "Verification badges",
+"line": "People can see which badges are open, apply for one (18+), and see the result."
+},
+"profileCoverParallax": {
+"name": "Moving profile cover",
+"line": "The cover picture on a profile moves gently as people scroll the page."
+},
+"profileLayout": {
+"name": "Profile layout choice",
+"line": "People choose how their posts are laid out on their profile: grid, list, or pinned posts first."
+},
+"profilePreview": {
+"name": "Preview my profile",
+"line": "People can see their profile as a stranger sees it, and where scheduled posts will land in their grid."
+},
+"profileSong": {
+"name": "Profile song",
+"line": "People can put a song on their Glow profile; visitors press play to hear it."
+},
+"profileThemes": {
+"name": "Profile look",
+"line": "People can choose colours, a name font and a post layout for their profile, seen by every visitor."
+},
+"publicSite.business": {
+"name": "Business page on website",
+"line": "A verified business's page can be opened on the website without signing in."
+},
+"publicSite.views": {
+"name": "Website views count",
+"line": "A post's author sees how often it was opened on the public website, next to its app views."
+},
+"publishRules": {
+"name": "Media rules per type",
+"line": "A Post takes photos or one video, a Story one photo or video, a Thought text only; anything else is refused."
+},
+"pulseScore": {
+"name": "Step-by-step reach",
+"line": "Each post gets a 0-100 quality score and earns wider reach in steps; staff set the weights and steps."
+},
+"pushInLanguage": {
+"name": "Notifications in own language",
+"line": "Phone notifications arrive in the person's app language, where a reviewed translation exists."
+},
+"queueLive": {
+"name": "Live queues",
+"line": "A verified business opens a queue; people take a number and follow their place in line."
+},
+"quizTimer": {
+"name": "Quiz timer",
+"line": "Each quiz question has a time limit; when it runs out the answer counts as wrong."
+},
+"raji01": {
+"name": "RAJI basic answers",
+"line": "People can ask RAJI simple questions. It uses our help pages, saved map data and our own free model."
+},
+"rankingSimulator": {
+"name": "Feed ranking test",
+"line": "Staff can try new feed settings on a sample and compare with today's, without saving anything."
+},
+"reactionSelfie": {
+"name": "Selfie reaction",
+"line": "In a chat, a photo reply can be sent as a selfie reacting to a message, shown as a round picture."
+},
+"recovery": {
+"name": "App recovery",
+"line": "The app reopens on the last tab, starts in a safe mode after 3 failed starts, and adds app details to tickets."
+},
+"reportDeepfake": {
+"name": "Report fake media",
+"line": "People can report a made-up picture, video or voice of a real person as its own reason."
+},
+"reposts": {
+"name": "Repost a post",
+"line": "People can repost a post when its author allows it; the original author is always credited."
+},
+"resumeScreen": {
+"name": "Reopen where you left",
+"line": "If the phone closed the app while someone was creating or changing settings, it reopens on that screen."
+},
+"reuseLoop": {
+"name": "Recycling board",
+"line": "People list paper, plastic, metal, clothes, electronics or furniture to be collected, and collectors reply."
+},
+"risingCreators": {
+"name": "Rising creators",
+"line": "Adults see a list of Glow creators who are gaining followers and are not big yet."
+},
+"rji": {
+"name": "RAJI (main switch)",
+"line": "The RAJI assistant appears in LoopVib; when off it is hidden everywhere and every part of it stops."
+},
+"rjiAdmin": {
+"name": "RAJI for staff",
+"line": "Staff get an RAJI desk with read-only insights and suggestions; each suggestion needs a staff click."
+},
+"rjiAds": {
+"name": "RAJI ad help",
+"line": "Advertisers get help from RAJI with their ads, within what their plan allows."
+},
+"rjiAssist": {
+"name": "RAJI writing help",
+"line": "People can ask RAJI to summarise, suggest a reply, polish, change tone or pull reminders from text."
+},
+"rjiAutomation": {
+"name": "RAJI automation rules",
+"line": "People can set up rules that let RAJI do routine tasks for them, up to their plan's limit."
+},
+"rjiBrief": {
+"name": "RAJI daily brief",
+"line": "People can ask RAJI 'what's my day?' and get drafted replies, reminders and safety alerts in one read."
+},
+"rjiBusinessFacts": {
+"name": "RAJI uses business page",
+"line": "RAJI's drafted replies for a business may use that business's own public page and product list."
+},
+"rjiCallVoice": {
+"name": "RAJI in calls",
+"line": "People can choose to let RAJI speak inside their live calls; off for each person until they turn it on."
+},
+"rjiChat": {
+"name": "RAJI chat",
+"line": "People can chat with RAJI, up to the number of messages their plan allows."
+},
+"rjiDoIt": {
+"name": "RAJI changes settings",
+"line": "People can tell RAJI to change one of their own settings. It shows the change and asks first."
+},
+"rjiDocuments": {
+"name": "RAJI document summary",
+"line": "People can paste a document's text and get a summary and its key lines from RAJI."
+},
+"rjiDuet": {
+"name": "RAJI in private chat",
+"line": "Two people in a Hush chat can bring RAJI into that chat as a third voice."
+},
+"rjiEditor": {
+"name": "RAJI video editor list",
+"line": "People see RAJI's list of editing tools and can get an edit plan from a script or idea."
+},
+"rjiEverywhere": {
+"name": "Ask RAJI on every page",
+"line": "The menu and Search show one Ask RAJI button. Only the page's name goes with the question."
+},
+"rjiExternalModels": {
+"name": "RAJI advanced model",
+"line": "RAJI may use a stronger outside AI model, for plans that include it and once staff connect one."
+},
+"rjiInsights": {
+"name": "RAJI insights for staff",
+"line": "Staff see counts of what people use in RAJI, where they stop, and content by language and state."
+},
+"rjiIntegrations": {
+"name": "RAJI connected accounts",
+"line": "People can connect outside accounts for RAJI to work with, up to their plan's limit."
+},
+"rjiLangDetect": {
+"name": "RAJI language detection",
+"line": "RAJI detects the language spoken or written (Hinglish too) and replies in that language."
+},
+"rjiLeads": {
+"name": "RAJI lead replies",
+"line": "When someone fills a lead form, RAJI drafts the owner's first message; it is sent only on a tap."
+},
+"rjiLearning": {
+"name": "RAJI lessons",
+"line": "People see short 'how to use RAJI' lessons, each with a button that takes them to the right screen."
+},
+"rjiMatchedAudience": {
+"name": "Matched audience promotions",
+"line": "Staff can show a promotion only to people matching an uploaded number list; only a count is ever shown."
+},
+"rjiMeeting": {
+"name": "RAJI meeting summary",
+"line": "People can paste meeting notes and get a summary, action lines and times from RAJI."
+},
+"rjiMemory": {
+"name": "RAJI memory",
+"line": "RAJI can remember things people tell it, up to their plan's limit; people can see and delete them."
+},
+"rjiMessaging": {
+"name": "RAJI chat replies",
+"line": "RAJI can draft replies to messages, and send them without asking only where the person and plan allow."
+},
+"rjiOutreach": {
+"name": "RAJI business offers",
+"line": "RAJI drafts a person's offer to businesses on LoopVib whose page has a gap; nothing is sent without a tap."
+},
+"rjiPhone": {
+"name": "RAJI phone actions",
+"line": "People can ask RAJI to set an alarm, open an app, call, message or prepare a UPI payment link."
+},
+"rjiScheduling": {
+"name": "RAJI scheduling",
+"line": "People can have RAJI schedule items for later, up to their plan's limit."
+},
+"rjiShield": {
+"name": "RAJI scam check",
+"line": "RAJI checks what people receive for scams, fake links and threats, and alerts them."
+},
+"rjiSocial": {
+"name": "RAJI post help",
+"line": "RAJI can draft posts and comment replies for people, and post for them where their plan allows."
+},
+"rjiStudio": {
+"name": "RAJI avatar studio",
+"line": "People can make a short talking clip from their own photo and a script, with a voice and subtitles."
+},
+"rjiSuperAgent": {
+"name": "One help desk",
+"line": "People ask for help in one place; RAJI answers what it can and passes the rest to the support team."
+},
+"rjiSupport": {
+"name": "RAJI help answers",
+"line": "RAJI answers people's help and support questions from the help pages."
+},
+"rjiTeam": {
+"name": "RAJI team seats",
+"line": "The owner of a Business or Enterprise RAJI plan can share it with people they invite."
+},
+"rjiTools": {
+"name": "RAJI tools hub",
+"line": "People get a page listing the RAJI tools, plus a research tool that answers from their memory and help pages."
+},
+"rjiTranslate": {
+"name": "RAJI translation",
+"line": "In chats, RAJI can translate messages and turn Hinglish typing into native script."
+},
+"rjiVideo": {
+"name": "RAJI video help",
+"line": "RAJI helps people plan a video, within what their plan allows."
+},
+"rjiVideoSearch": {
+"name": "RAJI video search",
+"line": "People can ask RAJI to find videos whose caption or tags match what they describe."
+},
+"rjiVision": {
+"name": "RAJI photo, video tools",
+"line": "People see RAJI's photo and video tools, each marked ready or waiting; staff switch each one."
+},
+"rjiVoice": {
+"name": "RAJI voice assistant",
+"line": "People can talk to RAJI and hear its answers spoken."
+},
+"rjiVoiceActions": {
+"name": "Voice note action list",
+"line": "Under a voice note's written text, people can tap to have RAJI make a list of actions."
+},
+"rjiWakeWord": {
+"name": "Hello RAJI",
+"line": "With the RAJI screen open, people can say 'Hello RAJI' to start; each person turns it on themselves."
+},
+"saathiClaude": {
+"name": "Smarter help answers",
+"line": "The help assistant uses an outside AI model for questions the help pages do not answer, once staff connect it."
+},
+"saathiSources": {
+"name": "Help answer sources",
+"line": "Under a help assistant answer, people can tap to show or hide the help pages it came from."
+},
+"saathiSuggest": {
+"name": "Help follow-up suggestions",
+"line": "After a help assistant answer, people see 'More about...' buttons to ask a follow-up in one tap."
+},
+"safeCircle": {
+"name": "Ask helpers for help",
+"line": "People can ask the friends they picked as helpers for help, see who is coming and say when they are fine."
+},
+"safetyNumbers": {
+"name": "Chat safety codes",
+"line": "In private chats, two people can compare a code to be sure it is really each other, and get a warning if it changes."
+},
+"safetySignals": {
+"name": "Safety alerts for staff",
+"line": "Staff get an alert when an adult messages many under-18 strangers first, or when new accounts report one post in a wave."
+},
+"saveStack": {
+"name": "Saved collections",
+"line": "People get the Saved page in Glow, where they keep saved posts in collections."
+},
+"scheduledPosts": {
+"name": "Scheduled posts page",
+"line": "People get a Scheduled page under Me that lists their posts set to go live later."
+},
+"sealedCache": {
+"name": "Locked offline chats",
+"line": "Chats kept on the phone for offline reading are locked with a key held safely on that phone."
+},
+"sealedViewOnce": {
+"name": "View once, protected chats",
+"line": "In protected one-to-one chats, people can send a message or photo that opens once and is then deleted."
+},
+"searchJump": {
+"name": "Jump to found message",
+"line": "Tapping a search result in Hush opens the chat right at the message that was found."
+},
+"searchPaging": {
+"name": "Show more results",
+"line": "In search, people see a Show more button that loads the next results of one kind, with no repeats."
+},
+"searchRecentRemove": {
+"name": "Remove one recent search",
+"line": "People can remove a single recent search instead of only clearing the whole list."
+},
+"searchTabAudio": {
+"name": "Search tab: Audio",
+"line": "Search shows an Audio tab and includes audio in the All results."
+},
+"searchTabBusinesses": {
+"name": "Search tab: Businesses",
+"line": "Search shows a Businesses tab and includes businesses in the All results."
+},
+"searchTabHashtags": {
+"name": "Search tab: Hashtags",
+"line": "Search shows a Hashtags tab and includes hashtags in the All results."
+},
+"searchTabPeople": {
+"name": "Search tab: People",
+"line": "Search shows a People tab and includes people in the All results."
+},
+"searchTabPlaces": {
+"name": "Search tab: Places",
+"line": "Search shows a Places tab and includes places in the All results."
+},
+"searchTabPosts": {
+"name": "Search tab: Posts",
+"line": "Search shows a Posts tab and includes posts in the All results."
+},
+"searchTabVideos": {
+"name": "Search tab: Videos",
+"line": "Search shows a Videos tab and includes videos in the All results."
+},
+"searchTop": {
+"name": "Top searches for staff",
+"line": "Staff can see the words many different people search for in Glow, with nothing that points at one person."
+},
+"sectionAge": {
+"name": "Age for each section",
+"line": "People younger than the age you set for Glow, Hush, Stories or Find cannot open that section."
+},
+"selfChat": {
+"name": "Message yourself",
+"line": "People get a Hush chat with only themselves in it, to keep notes and saved messages."
+},
+"settingsReset": {
+"name": "Reset settings button",
+"line": "People can put notifications, quiet hours, video quality and autosave back to the standard settings in one tap."
+},
+"shareReceive": {
+"name": "Share into LoopVib",
+"line": "People can share text and links from other apps into LoopVib; a new post opens with the words filled in."
+},
+"shiftConnect": {
+"name": "Work shifts",
+"line": "Verified organisations can post work shifts; adults ask to join, and a worker can ask for someone else to take a shift."
+},
+"signupId": {
+"name": "ID proof at sign-up",
+"line": "A new account opens fully only after staff accept one ID proof; people who already have accounts are not affected."
+},
+"skillSwap": {
+"name": "Skill swap sessions",
+"line": "Adults can host or join sessions to teach and learn skills from each other, by invitation in Hush or listed in Glow."
+},
+"slowMagic": {
+"name": "Slow motion part",
+"line": "People can make one part of their own video slower or faster, with the rest left as filmed."
+},
+"snapLooks": {
+"name": "Looks on Quick Looks",
+"line": "A Quick Look carries its lens, words and place label, and the other person sees them when it is opened."
+},
+"snapScore": {
+"name": "Quick Look count",
+"line": "Adults see how many Quick Looks they have sent and received, hidden from others unless they choose to show it."
+},
+"speakUpVoice": {
+"name": "Speak a report",
+"line": "People can say their report instead of typing it, and check the words before sending."
+},
+"splitNow": {
+"name": "Bill split reminders",
+"line": "In a Hush chat with a shared bill, the person who paid can remind whoever still owes, once a day. No money moves."
+},
+"spokenSearch": {
+"name": "Search spoken words",
+"line": "People can search public videos by the words spoken in them, using the saved captions."
+},
+"spotlight": {
+"name": "Most-watched videos",
+"line": "People get a page of the most-watched short videos of the last days. Nobody can pay to be on it."
+},
+"starUnstar": {
+"name": "Unstar button",
+"line": "In the list of starred messages, people see an Unstar button and the row fades out."
+},
+"stickerStore": {
+"name": "Sticker shop",
+"line": "People can browse and buy sticker packs that staff uploaded, at the price you set. Free stickers stay free."
+},
+"stitch": {
+"name": "Stitch a video",
+"line": "People can make a video that starts with the first seconds of someone else's video, where that creator allows it."
+},
+"storeRevoke": {
+"name": "Take back shop access",
+"line": "The server can take back a buyer's access to a shop file, but no admin page uses it yet.",
+"ready": false
+},
+"storiesDownloads": {
+"name": "Save own stories",
+"line": "People can download their own stories to their phone, while media downloads are also on."
+},
+"streamMargin": {
+"name": "Margin by income type",
+"line": "Finance staff see a card with income, cost and margin for commission, subscriptions and ads for the month."
+},
+"studioWrite": {
+"name": "Writing help",
+"line": "Creators can get a first draft of a script, caption, title or description, which they read and change before using."
+},
+"supportAgeRules": {
+"name": "Timed ticket rules",
+"line": "Staff can set rules that raise or escalate support tickets left unanswered, and close ones where the person never replied."
+},
+"supportProblems": {
+"name": "Repeated support problems",
+"line": "Staff see the same problem asked by several people grouped together, and can turn it into a help article or a task."
+},
+"supportReportFile": {
+"name": "Support report file",
+"line": "Staff can download the support report numbers as a file, without any ticket text."
+},
+"suspendDays": {
+"name": "Timed suspensions",
+"line": "Staff can suspend an account for 7 or 30 days and it ends by itself on that date."
+},
+"taggedTab": {
+"name": "Tagged tab",
+"line": "Profiles show a Tagged tab with posts by others where the person was named as a collaborator and accepted."
+},
+"talkCard": {
+"name": "Speak your words",
+"line": "People can say what they want to write on a Mood or a post and the spoken words are typed for them."
+},
+"tanglishTyping": {
+"name": "Tamil typing help",
+"line": "When people type Tamil in English letters in a chat, the app suggests the same words in Tamil script."
+},
+"teenSignup": {
+"name": "Sign-up for 16-17",
+"line": "People aged 16 and 17 can sign up, but only while guardian consent is on; a parent must approve before they post."
+},
+"thoughtChains": {
+"name": "Linked thoughts",
+"line": "A person can link their text posts one after another, and readers see them as one chain, oldest first."
+},
+"togetherTimer": {
+"name": "Shared timer card",
+"line": "People can send a shared timer card in a chat. Turning this off removes the card for everyone."
+},
+"tonePreview": {
+"name": "Hear notification tones",
+"line": "In Hush notification settings, people can tap to hear the tones the app offers."
+},
+"topicPages": {
+"name": "Hashtag pages",
+"line": "Tapping a hashtag opens its own page with the newest posts the viewer is allowed to see."
+},
+"townBoard": {
+"name": "Local group board",
+"line": "Local group owners and admins can pin and edit announcements on a board, and can let members comment."
+},
+"townFiles": {
+"name": "Local group files",
+"line": "Members of a local group can share documents in a file library that only members can open."
+},
+"townIdentity": {
+"name": "Local group logo",
+"line": "A local group's owner and admins can give it a logo and a colour of its own."
+},
+"townLibrary": {
+"name": "Local group library",
+"line": "The server keeps a local group's list of shared links, but no app screen shows it yet.",
+"ready": false
+},
+"townMedia": {
+"name": "Local group cover",
+"line": "A local group gets a cover picture set by its owner or admins, and a tab with its photos and videos."
+},
+"townPolls": {
+"name": "Local group polls",
+"line": "Local groups can run polls with one vote per member and a closing time."
+},
+"travel": {
+"name": "Places and travel",
+"line": "Adults get the Places and travel section. Every other travel switch works only while this one is on."
+},
+"travelAbout": {
+"name": "About the place",
+"line": "A place page shows a short text about the place or its area, with a link to where the text comes from."
+},
+"travelAlerts": {
+"name": "Travel alerts",
+"line": "The area guide shows travel alerts that staff have written for that area."
+},
+"travelBus": {
+"name": "Buses on map",
+"line": "People can show bus stations on the city map."
+},
+"travelFlights": {
+"name": "Airports on map",
+"line": "People can show airports on the city map."
+},
+"travelFood": {
+"name": "Food places",
+"line": "Place pages and the area guide list restaurants and cafes nearby."
+},
+"travelGoogleLink": {
+"name": "Open in Google Maps",
+"line": "On the city map, a picked place shows an Open in Google Maps button that opens the link outside the app."
+},
+"travelGoogleMap": {
+"name": "Google map in Travel",
+"line": "Not built yet: turning it on changes nothing.",
+"ready": false
+},
+"travelGuide": {
+"name": "Area guide",
+"line": "People get an area guide page that gathers the sights, stays, food and useful places of one area."
+},
+"travelHelp": {
+"name": "Hospital, fuel, more",
+"line": "Place pages and the area guide list hospitals, pharmacies, police, fuel, charging points, ATMs and toilets nearby."
+},
+"travelList": {
+"name": "Travel list",
+"line": "People can save places they want to see to their own private travel list, with a note."
+},
+"travelMap": {
+"name": "City map",
+"line": "People get a City view page that shows public places on a map."
+},
+"travelMetro": {
+"name": "Metro on map",
+"line": "People can show metro and rail stations on the city map."
+},
+"travelNearMe": {
+"name": "Near me on the map",
+"line": "The city map shows food, shops, fuel, cash, health and views around the middle of the map."
+},
+"travelOfflineMap": {
+"name": "Offline city map",
+"line": "People can save one city's map and places on their phone and use it without internet."
+},
+"travelPlan": {
+"name": "Day plans",
+"line": "In a trip, people can get a suggested plan for empty days made from the sights of the area."
+},
+"travelSendPlace": {
+"name": "Send a place",
+"line": "People can pick a public place on the map and send it into a Hush chat as a place card."
+},
+"travelSights": {
+"name": "Sights to see",
+"line": "Place pages and the area guide list attractions, museums, galleries and viewpoints nearby."
+},
+"travelStays": {
+"name": "Hotels and stays",
+"line": "Place pages and the area guide list hotels, guest houses and hostels nearby, and people can compare them."
+},
+"travelStreet": {
+"name": "Street view",
+"line": "A place page shows a Street view button that opens street pictures of the spot."
+},
+"travelTrips": {
+"name": "Trip planner",
+"line": "People get a Trips page where they plan a trip as days with stops."
+},
+"travelWays": {
+"name": "Getting there",
+"line": "Place pages and the area guide list railway, metro and bus stations and ferry points nearby."
+},
+"trayGrid": {
+"name": "Chat tools grid",
+"line": "The tools in the Hush message box show as one tidy grid, and people can hide the tools they do not use."
+},
+"tripCircles": {
+"name": "Trip sessions",
+"line": "Adults can host or join trips planned together, by invitation in Hush or listed for others to ask to join in Glow."
+},
+"trustHorizon": {
+"name": "Account risk number",
+"line": "Security staff see a 0-100 risk number for an account; very risky accounts get less reach while post scoring is on."
+},
+"trustScore": {
+"name": "Own trust score",
+"line": "Each person sees their own trust score out of 100. Nobody else sees it and it does not change their reach."
+},
+"twoStepPin": {
+"name": "Two-step PIN",
+"line": "People can set a six-digit PIN that is asked after the password when they sign in on a new phone."
+},
+"typingThemes": {
+"name": "Typing area colours",
+"line": "People can pick a colour for the box where they type in Hush."
+},
+"unifiedSearch": {
+"name": "One search for all",
+"line": "People get one search page that looks across people, posts, videos, hashtags, places and businesses together."
+},
+"vibeArchive": {
+"name": "Everything kept",
+"line": "People get one page with their collections, saved posts and archived posts together."
+},
+"vibeBridge": {
+"name": "Opportunities page",
+"line": "People get one page gathering open jobs, work shifts, skill sessions, collaboration requests and new business leads."
+},
+"vibeCapsule": {
+"name": "Time capsules",
+"line": "People can write a time capsule to themselves or on their own post that stays sealed until the date they pick."
+},
+"vibeCapsulePlace": {
+"name": "Capsule at a place",
+"line": "Adults can make a time capsule for themselves that opens when they reach a place they chose."
+},
+"vibeCircle": {
+"name": "My Circle",
+"line": "People get a My Circle page to manage their close friends in one list and start a group chat with them in one tap."
+},
+"vibeConstellation": {
+"name": "Shared interests map",
+"line": "People see a map of their Glow interests and other people who picked the same ones."
+},
+"vibeControl": {
+"name": "All settings page",
+"line": "People get one home page that shows every setting of theirs in one place."
+},
+"vibeEcho": {
+"name": "Voice reply chains",
+"line": "People can answer a voice reply on a post with their own voice reply, making a chain."
+},
+"vibeFlow": {
+"name": "Discovery journey",
+"line": "People get a guided journey with one step for each interest they chose, each showing a few posts."
+},
+"vibeForge": {
+"name": "Create together",
+"line": "A creator can invite up to 8 people to edit one post with them; either side can leave at any time."
+},
+"vibeId": {
+"name": "Glow identity card",
+"line": "People get one card showing their name, short ID, interests and verified seals, and choose who sees each part."
+},
+"vibeLink": {
+"name": "Circuit Mode",
+"line": "People can give a one-time code to someone they do not know for a private chat that ends at the time they set."
+},
+"vibeMarket": {
+"name": "Paid experiences page",
+"line": "People get one page to find creators' paid sessions, professionals' services and shop items."
+},
+"vibeMarks": {
+"name": "Own icon library",
+"line": "Icons and reactions that staff uploaded and published show in the app in place of the built-in ones."
+},
+"vibeMeter": {
+"name": "Today's activity",
+"line": "Each person sees a summary of their own activity today. Nobody else sees it."
+},
+"vibeMoji": {
+"name": "VibeMoji page",
+"line": "People get the VibeMoji page, where they browse the app's own emoji and build their reaction pack."
+},
+"vibePulse": {
+"name": "My week page",
+"line": "People get a private page comparing this week with last week: time in the app, what they made and messages sent."
+},
+"vibeQuest": {
+"name": "Place missions",
+"line": "Adults can start missions that staff set, a short list of places, and tick each one by checking in there."
+},
+"vibeRooms": {
+"name": "Group themes",
+"line": "A group's owner or admins can pick one of the themes staff made, which sets the group's look and its posting rules."
+},
+"vibeSafe": {
+"name": "Scam help page",
+"line": "People get a Vibe Safe page with scam warning signs, how to report, and the cyber-crime helpline 1930."
+},
+"vibeSphere": {
+"name": "My world page",
+"line": "People get one page with counts: friends sharing their place, activity in their local groups, and places with new stories."
+},
+"vibeSync": {
+"name": "Starting soon",
+"line": "People see a card of open Glow sessions that start soon, with the kinds they joined before shown first."
+},
+"vibeTrace": {
+"name": "My private timeline",
+"line": "People get a private timeline of their own posts, voice replies and time capsules. Nobody else can see it."
+},
+"vibemojiPictures": {
+"name": "VibeMoji pictures",
+"line": "A VibeMoji that staff gave its own picture shows that picture in the app."
+},
+"videoControls": {
+"name": "Restart and volume",
+"line": "Full-screen videos show a start-again button and a volume control."
+},
+"videoTools": {
+"name": "Video colour tools",
+"line": "When editing a video, creators get brightness, contrast and colour sliders, rotate, and a choice of export quality."
+},
+"videoUploads": {
+"name": "Video uploads",
+"line": "People can upload videos. When this is off, every video upload is refused."
+},
+"view360": {
+"name": "360° photos and videos",
+"line": "People can turn a 360° photo or video with a finger to look around."
+},
+"view360Sphere": {
+"name": "360° sphere on phones",
+"line": "On phones, 360° photos open as a real sphere to look around in. Needs 360° photos and videos on."
+},
+"viewOnceMark": {
+"name": "Name on view-once",
+"line": "The viewer's own name shows faintly across view-once photos and videos, so a leaked screenshot can be traced."
+},
+"viewerSurvey": {
+"name": "Worth your time?",
+"line": "Viewers can be asked \"Was this worth your time?\" on a post and answer yes or no."
+},
+"viewerSwipeDown": {
+"name": "Swipe down to close",
+"line": "In Hush, people can pull a full-screen photo down to close it."
+},
+"voiceCaption": {
+"name": "Voice note on photo",
+"line": "People can add a voice note of up to 60 seconds to their own photo post for viewers to hear."
+},
+"voiceEffects": {
+"name": "Voice changer",
+"line": "When making a video, creators can change its voice to deep, high, robot or echo."
+},
+"voiceIntro": {
+"name": "Voice intro on profile",
+"line": "People can add a voice introduction of up to 30 seconds to their profile for visitors to hear."
+},
+"voiceRooms": {
+"name": "Always-open voice rooms",
+"line": "A group's owner or admins can keep a voice room open so members drop in and out without anyone being rung."
+},
+"volunteerNow": {
+"name": "Volunteering sessions",
+"line": "Verified organisations can post volunteering sessions in Glow, and adults ask to join."
+},
+"wanderVisited": {
+"name": "Tick visited stops",
+"line": "In a places list, people can tick the stops they have been to. The ticks stay on their phone only."
+},
+"watchHistory": {
+"name": "Watched posts",
+"line": "In their library, people see the posts they watched beside the ones they saved."
+},
+"webKeyWrap": {
+"name": "Safer keys in browser",
+"line": "For people using Hush in a web browser, the key that protects their chats is stored with extra protection."
+},
+"whatNext": {
+"name": "Pick what's next",
+"line": "At the end of a video, viewers pick from up to 3 choices the creator set, each opening another of their videos."
+},
+"wordCards": {
+"name": "Word cards",
+"line": "People see word cards written by the team and can tap one to see the same word in another Indian language."
+},
+"worldWindow": {
+"name": "Other states' trends",
+"line": "In Discover, people can pick another state and see what people there are watching."
+},
+"zapTools": {
+"name": "Quick Look camera tools",
+"line": "The Quick Look camera gets gallery, zoom and flash buttons."
+}
+}

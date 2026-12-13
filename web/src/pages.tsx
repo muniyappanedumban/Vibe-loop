@@ -30,7 +30,7 @@ import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile,
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
-} from './api';
+  dayOf } from './api';
 import { toXlsx, printPdf } from './exporters';
 import { withDiffs, type Version } from './versionDiff';
 import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stagePill, type Stage } from './leadStage';
@@ -85,7 +85,7 @@ export function SignIn() {
     <main className="auth" id="main">
       <div className="auth__glow" aria-hidden />
       <form data-mscreen="SignIn" className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand brand--lg"><Logo size={36} /> <span>LoopVib <b>Adforge</b></span></p>
+        <p className="brand brand--lg"><Logo size={36} /> <span>LoopVib <b>Ads Manager</b></span></p>
         <h1 id="auth-h">{title}</h1>
         <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a LoopVib account, a 6-digit code is on its way.` : 'Use your LoopVib account. There is no separate advertiser password.'}</p>
         {step.kind === 'mfa' ? (
@@ -261,7 +261,7 @@ function DailyTrend({ cs }: { cs: Campaign[] }) {
   </>);
 }
 
-const SERIES = [['impressions', 'Impressions', 'var(--brand)'], ['clicks', 'Clicks', 'var(--ok)'], ['spend', 'Spend', 'var(--warn)']] as const;
+const SERIES = [['impressions', 'Impressions', 'var(--brand)'], ['clicks', 'Clicks', 'var(--accent2)'], ['spend', 'Spend', 'var(--warn)']] as const;
 /** Three lines, each scaled to its own peak (the tip and the table give the real values). Pointer or arrow keys move the tip. */
 function LineChart({ days }: { days: Day[] }) {
   const W = 600, H = 160;
@@ -273,17 +273,17 @@ function LineChart({ days }: { days: Day[] }) {
   return (
     <figure className="chart">
       <div className="chart__plot">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" tabIndex={0} role="img" aria-label={`Daily impressions, clicks and spend, ${days[0].day} to ${days[days.length - 1].day}. Arrow keys move between days.`}
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" tabIndex={0} role="img" aria-label={`Daily impressions, clicks and spend, ${dayOf(days[0].day)} to ${dayOf(days[days.length - 1].day)}. Arrow keys move between days.`}
           onPointerMove={pick} onKeyDown={e => { if (e.key === 'ArrowLeft') { e.preventDefault(); setAt(Math.max(0, i - 1)); } else if (e.key === 'ArrowRight') { e.preventDefault(); setAt(Math.min(days.length - 1, i + 1)); } else if (e.key === 'Home') setAt(0); else if (e.key === 'End') setAt(days.length - 1); }}>
           <line x1={x} x2={x} y1={0} y2={H} className="chart__cursor" />
-          {lines.map(l => <path key={l.k} d={l.d} fill="none" stroke={l.color} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+          {lines.map(l => <path key={l.k} d={l.d} fill="none" stroke={l.color} strokeWidth={2} strokeDasharray={l.k === 'clicks' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" />)}
         </svg>
-        <div className="chart-tip" role="status" aria-live="polite" style={{ left: `${x / W * 100}%`, transform: `translateX(${x / W < 0.25 ? 0 : x / W > 0.75 ? -100 : -50}%)` }}><b>{d.day}</b> {num(d.impressions)} impressions · {num(d.clicks)} clicks · {rupees(d.spend)}</div>
+        <div className="chart-tip" role="status" aria-live="polite" style={{ left: `${x / W * 100}%`, transform: `translateX(${x / W < 0.25 ? 0 : x / W > 0.75 ? -100 : -50}%)` }}><b className="nowrap">{dayOf(d.day)}</b> {num(d.impressions)} impressions · {num(d.clicks)} clicks · {rupees(d.spend)}</div>
       </div>
-      <figcaption className="chart__legend small">{lines.map(l => <span key={l.k}><i style={{ background: l.color }} aria-hidden="true" />{l.label}</span>)}<span className="muted">Each line is scaled to its own peak.</span></figcaption>
+      <figcaption className="chart__legend small">{lines.map(l => <span key={l.k}><i style={{ background: l.k === 'clicks' ? `repeating-linear-gradient(90deg,${l.color} 0 4px,transparent 4px 6px)` : l.color }} aria-hidden="true" />{l.label}</span>)}<span className="muted">Each line is scaled to its own peak.</span></figcaption>
       <details><summary className="small">Daily numbers as a table</summary>
         <div className="table-wrap"><table><thead><tr><th scope="col">Day (IST)</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
-          <tbody>{days.map(r => <tr key={r.day}><td>{r.day}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div></details>
+          <tbody>{days.map(r => <tr key={r.day}><td className="nowrap">{dayOf(r.day)}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div></details>
     </figure>
   );
 }
@@ -639,7 +639,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <h2>By day (IST)</h2>
         {c.byDay.length ? (<>
           <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
-            <tbody>{c.byDay.map(r => <tr key={r.day}><td>{r.day}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div>
+            <tbody>{c.byDay.map(r => <tr key={r.day}><td className="nowrap">{dayOf(r.day)}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div>
           <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`))}>Full report CSV</button>
           <button className="btn" onClick={() => saveBlob(new Blob([toCsv(dailyRows(c.byDay))], { type: 'text/csv' }), `campaign-${c.id}-daily.csv`)}>Export CSV</button>
           {/* R114 port (owner 28 Nov): the same daily rows as Excel, and as a printable page for "Save as PDF" */}
@@ -821,14 +821,14 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
 }
 
 // ================= leads =================
-// RJI Outreach leads (replied / waiting / stopped). GET /rji/outreach/leads answers 404 while rjiOutreach is OFF: then nothing shows.
+// RAJI Outreach leads (replied / waiting / stopped). GET /rji/outreach/leads answers 404 while rjiOutreach is OFF: then nothing shows.
 type OutreachLead = { id: string; name: string; handle: string; sentAt: number; stage: 'replied' | 'waiting' | 'stopped' };
 const OUTREACH_STAGE: Record<string, string> = { replied: 'Replied', waiting: 'Waiting', stopped: 'Stopped offers' };
 export function OutreachLeads() {
   const q = useLoad(() => api<{ items: OutreachLead[] }>('/rji/outreach/leads').catch(() => null), []);
   const items = q.data?.items; if (!items) return null;
   return <div className="card" data-outreach-leads>
-    <h2>RJI Outreach</h2>
+    <h2>RAJI Outreach</h2>
     {!items.length ? <p className="muted small">Nobody reached yet.</p> : <table className="table"><thead><tr><th>Business</th><th>Sent</th><th>Stage</th></tr></thead>
       <tbody>{items.map(l => <tr key={l.id}><td>{l.name} <span className="muted">{l.handle}</span></td><td>{new Date(l.sentAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{OUTREACH_STAGE[l.stage] ?? l.stage}</td></tr>)}</tbody></table>}
   </div>;
@@ -942,7 +942,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <h2>Wallet history</h2>
       {adv.walletHistory?.length ? (
         <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Note</th></tr></thead>
-          <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td>{when(e.at)}</td><td>{movedText(e.kind)}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
+          <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td className="nowrap">{when(e.at)}</td><td className="nowrap">{movedText(e.kind)}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
             <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>Campaign</a> : null}{movedWhy(e)}</td></tr>)}</tbody></table></div>
       ) : <Empty title="No wallet activity yet" />}
       <button className="btn btn--link" onClick={refresh}>Refresh balance</button>
@@ -1130,7 +1130,7 @@ export function Support() {
       <h1>Helpdesk</h1>
       <div className="card">
         <ul className="list">
-          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adforge%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
+          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Ads%20Manager%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
           <li><b>Campaign review:</b> the reviewer note on the campaign tells you what to change; edit and submit again.</li>
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>
@@ -1181,7 +1181,7 @@ function QuotePanel({ body }: { body: ReturnType<typeof quoteBody> }) {
 
 /** R67: how many times one person may see this ad in a day (server: /business/campaigns/{cid}/bid; the auction uses the smaller of this and LoopVib's own cap). */
 function FreqCap({ id }: { id: string }) {
-  const q = useLoad(() => api<{ bidType: 'cpm' | 'cpc' | 'cpv' | 'cpl' | 'cpi' | 'cpd'; maxBid: number; freqCapPerDay: number; pacing: 'even' | 'asap' }>(`/business/campaigns/${id}/bid`).catch(() => null), [id]);
+  const q = useLoad(() => api<{ bidType: 'cpm' | 'cpc' | 'cpv' | 'cpl' | 'cpi' | 'cpd' | 'cpa' | 'cpe' | 'day' | 'dur'; maxBid: number; freqCapPerDay: number; pacing: 'even' | 'asap' }>(`/business/campaigns/${id}/bid`).catch(() => null), [id]);
   const [v, setV] = useState(''); const a = useAction();
   if (!q.data) return null;
   const n = Number(v || q.data.freqCapPerDay);

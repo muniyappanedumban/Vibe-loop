@@ -1,3 +1,4 @@
+import { svgFace } from '../../theme/skylineFonts';
 import { OffNote } from '../../components/OffNote';
 // R77 first playable: Ludo, drawn in code (R75 style). Pass-the-phone for 2 or 4; real name on your colour. Switch: chatGames AND game_ludo (OFF).
 import { t as $t } from '../../lib/config';
@@ -75,7 +76,7 @@ export function GameLudo({ route, navigation }: any = {}) {
     <View style={{ borderRadius: 20, overflow: 'hidden', marginBottom: S.sm }}>
       <Svg width={size} height={72} viewBox={`0 0 ${size} 72`}><Defs><LinearGradient id="lb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#3E63DD" /><Stop offset="1" stopColor="#B05CE0" /></LinearGradient></Defs>
         <Rect width={size} height={72} fill="url(#lb)" />{COL.map((c, i) => <Circle key={i} cx={size - 110 + i * 26} cy={36} r={10} fill={c} stroke="#fff" strokeWidth={2} />)}
-        <SText fontFamily="sans-serif" x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">{$t("app.screens.games16.Ludo.ludo", "Ludo")}</SText><SText fontFamily="sans-serif" x={16} y={54} fontSize={12} fill="#fff">{$t("app.screens.games16.Ludo.race_all_four_home", "Race all four home")}</SText></Svg>
+        <SText fontFamily={svgFace() ?? 'sans-serif'} x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">{$t("app.screens.games16.Ludo.ludo", "Ludo")}</SText><SText fontFamily={svgFace() ?? 'sans-serif'} x={16} y={54} fontSize={12} fill="#fff">{$t("app.screens.games16.Ludo.race_all_four_home", "Race all four home")}</SText></Svg>
     </View>
     {matchId ? null : <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}><Chip label="2 players" active={!four} onPress={() => restart(false)} /><Chip label="4 players" active={four} onPress={() => restart(true)} /></View>}
     {matchId ? null : <GameOpponent computer={vs} onChange={x => { setVs(x); restart(four); }} />}

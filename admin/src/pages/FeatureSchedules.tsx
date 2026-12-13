@@ -1,5 +1,5 @@
 /* R114 port (from f97ae83db, owner 29 Nov "time based … apply instantly"): the admin page for EM-02-031 scheduled switches.
-   GET/PUT /admin/feature-schedules (config perm, audited; server refuses unknown and protected features, ≤ 100 rows, end after start).
+   GET/PUT /admin/feature-schedules (config perm, kept in the history; server refuses unknown and protected features, ≤ 100 rows, end after start).
    Times are India time. Each row turns one feature ON or OFF between two times, for everyone or only some zones. Feature names come from the
    server registry (plain features.* keys), not from /app-config. */
 import { useCallback, useEffect, useState } from 'react';
@@ -25,7 +25,7 @@ export function FeatureSchedules() {
   const up = (i: number, x: Partial<Sched>) => setRows(rows.map((y, j) => j === i ? { ...y, ...x } : y));
   const problem = scheduleProblem(rows, zones.length ? zones : undefined);
   const save = async () => { setBusy(true); setMsg(null);
-    try { setRows(await api<Sched[]>('/admin/feature-schedules', { method: 'PUT', body: rows })); setMsg('Saved and audited: live at the set times.'); }
+    try { setRows(await api<Sched[]>('/admin/feature-schedules', { method: 'PUT', body: rows })); setMsg('Saved and kept in the history: live at the set times.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const now = Date.now();
   return <Card title={`Scheduled switches (India time) · ${rows.length}`}>

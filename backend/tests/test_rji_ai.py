@@ -1,4 +1,4 @@
-"""RJI AI (features.rji + engine switches, OFF): the gate, the person's controls, entitlements, the separate plan, admin desk, chat tools."""
+"""RAJI (features.rji + engine switches, OFF): the gate, the person's controls, entitlements, the separate plan, admin desk, chat tools."""
 import pytest
 from app import models as M
 from app.config_resolver import BASE
@@ -43,7 +43,7 @@ def test_master_on_but_engine_off_keeps_chat_closed(client, riya, monkeypatch):
 def test_free_lifetime_chat_reminders_memory_and_the_labels(client, riya, on, no_model):
     on()
     r = client.post("/rji/chat", headers=riya, json={"text": "remind me to call Ravi at 3 pm"}).json()
-    assert r["tier"] == "free" and r["reply"]["intent"] == "remind" and r["reply"]["automated"] and "RJI AI" in r["reply"]["label"]
+    assert r["tier"] == "free" and r["reply"]["intent"] == "remind" and r["reply"]["automated"] and "RAJI" in r["reply"]["label"]
     cid = r["conversationId"]
     assert client.get("/rji/reminders", headers=riya).json()["items"][0]["text"] == "call Ravi"
     r = client.post("/rji/chat", headers=riya, json={"text": "remember shop closes on Sunday", "conversationId": cid}).json()["reply"]
@@ -69,7 +69,7 @@ def test_the_persons_own_switches_pause_and_stop_all(client, riya, on, no_model)
     s = client.put("/rji/settings", headers=riya, json={"switches": {"chat": False}, "approval": "auto", "lang": "ta-IN"}).json()
     assert s["switches"]["chat"] is False and s["approval"] == "auto" and s["lang"] == "ta-IN"
     r = client.post("/rji/chat", headers=riya, json={"text": "hi"})
-    assert r.status_code == 403 and "off in your RJI AI settings" in r.json()["detail"]
+    assert r.status_code == 403 and "off in your RAJI settings" in r.json()["detail"]
     assert client.put("/rji/settings", headers=riya, json={"switches": {"nothing": True}}).status_code == 422
     client.put("/rji/settings", headers=riya, json={"switches": {"chat": True}})
     client.put("/rji/settings", headers=riya, json={"switches": {"background": True}})
@@ -132,7 +132,7 @@ def test_entitlements_by_tier_and_the_locked_free_core(client, riya, admin, on):
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")
         with pytest.raises(Exception) as e: gate(db, u, "adSpend", confirm=True)
-        assert "not in your RJI AI plan" in str(e.value.detail)
+        assert "not in your RAJI plan" in str(e.value.detail)
 
 
 def test_separate_rji_plan_trial_paid_period_bundle_and_admin_grant(client, riya, admin, on):
@@ -211,7 +211,7 @@ def test_server_model_answers_and_the_quota(client, riya, admin, on, monkeypatch
     from app import rji_models
     monkeypatch.setattr(rji_models, "server_reply", lambda cfg, msgs: "Vanakkam! " + msgs[-1]["text"][:10])
     client.put("/admin/rji/models", headers=admin, json={"serverPerDay": {"free": 1}})
-    r = client.post("/rji/chat", headers=riya, json={"text": "Vanakkam RJI AI"}).json()["reply"]
+    r = client.post("/rji/chat", headers=riya, json={"text": "Vanakkam RAJI"}).json()["reply"]
     assert r["source"] == "server" and r["model"].startswith("qwen") and r["text"].startswith("Vanakkam!")
     r = client.post("/rji/chat", headers=riya, json={"text": "innoru"}).json()["reply"]
     assert r["intent"] == "nomodel"                                                                 # the Free server quota for today is used

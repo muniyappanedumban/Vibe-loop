@@ -57,6 +57,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     cfg = {**cfg, "promotions": PSx.public(db)}
     from . import catalog10k as CATx  # CAT10K: server-side on/off for the 10,000-entry catalogue
     cfg = {**cfg, "catalog": CATx.public(db)}
+    from . import simple_places as SPx  # Simple LoopVib: the item on Home and the items under Tools, for this person
+    cfg = {**cfg, "simple": SPx.public(db, cfg.get("features") or {})}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
@@ -293,8 +295,22 @@ def get_langs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 def put_langs(l: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     av = l.get("available")
     if not isinstance(av, list) or not av or any(not isinstance(x, str) or not 2 <= len(x) <= 3 for x in av) or l.get("default") not in av: raise HTTPException(400, "available must list codes and include default")
-    v = {"available": av, "default": l["default"]}
-    db.merge(M.KV(ns="appcfg", key="languages", value=v)); bump(db); audit(db, a.handle, "config.languages", ",".join(av)); db.commit(); return v
+    v = {"available": ["en", *[x for x in dict.fromkeys(av) if x != "en"]], "default": l["default"], "chosen": True}      # English can't be taken off: it is the fallback
+    db.merge(M.KV(ns="appcfg", key="languages", value=v)); bump(db); audit(db, a.handle, "config.languages", ",".join(av)); db.commit(); return R.languages(db)
+
+from pydantic import BaseModel      # noqa: E402
+class LangOn(BaseModel): on: bool
+
+@router.put("/admin/languages/{code}")
+def put_lang_on(code: str, b: LangOn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """One language ON or OFF (owner, 13 Dec). OFF: not offered in the app, and people who chose it read English. English can't be switched off."""
+    if code not in R.ALL_LANGS: raise HTTPException(404, "Unknown language")
+    if code == "en": raise HTTPException(400, "English is always on")
+    db.get(M.KV, ("appcfg", "languages"), with_for_update=True)      # two admins switching two languages at once: neither change is lost
+    was = R.languages(db); on = [c for c in R.ALL_LANGS if c != "en" and (b.on if c == code else c in was["available"])]
+    v = {"available": ["en", *on], "default": was["default"] if was["default"] in on else "en", "chosen": True}
+    db.merge(M.KV(ns="appcfg", key="languages", value=v)); bump(db); audit(db, a.handle, "config.language", f"{code} {'on' if b.on else 'off'}"); db.commit()
+    return {**R.languages(db), "live": R.language_on(db, code)}
 
 
 # ---------------- R67 part 1: effective value, drafts with a reason, the control tree ----------------
@@ -311,7 +327,7 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     ls = R.layers(db); m = R._meta(db)
     p = u.profile or {}
     country = (p.get("country") or "IN").upper()[:2]; lang = (p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
-    if R.english_only(m["layers"]): lang = "en"      # R100: the inspector shows what is served (English while languagePacks is OFF)
+    if R.english_only(m["layers"]) or lang not in m["langs"]["available"]: lang = "en"      # R100: the inspector shows what is served (English while languagePacks is OFF)
     slab = R.slab_for(R.followers(db, u.id), m["slabs"]); zone = R.zone_for(country, m["zones"], u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""

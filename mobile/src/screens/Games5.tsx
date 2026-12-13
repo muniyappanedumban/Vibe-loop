@@ -67,7 +67,7 @@ export function GameMaze() {
   useEffect(() => { setM(start); }, [start]);
   if (!on) return <Off title={$t("app.screens.Games5.maze_escape", "Maze Escape")} />;
   const size = Math.floor(300 / m.w); const out = mzOut(m);
-  return <Screen><View testID="game-maze"><Header title={$t("app.screens.Games5.maze_escape", "Maze Escape")} sub={out ? `Out in ${m.moves} moves` : `Level ${lvl} · reach the green square`} />
+  return <Screen><View testID="game-maze"><Header title={$t("app.screens.Games5.maze_escape", "Maze Escape")} sub={out ? `Out in ${m.moves} moves` : `Level ${lvl} · reach the corner square`} />
     <View testID="game-maze-board" style={{ width: size * m.w, height: size * m.h, alignSelf: 'center', marginVertical: S.md }}>
       {m.walls.map((w, i) => <View key={i} style={{ position: 'absolute', left: (i % m.w) * size, top: Math.floor(i / m.w) * size, width: size, height: size, borderTopWidth: w[0] ? 2 : 0, borderRightWidth: w[1] ? 2 : 0, borderBottomWidth: w[2] ? 2 : 0, borderLeftWidth: w[3] ? 2 : 0, borderColor: C.ink, backgroundColor: i === m.at ? '#3E63DD' : i === m.w * m.h - 1 ? noGreen('#30A46C') : 'transparent' }} />)}
     </View>

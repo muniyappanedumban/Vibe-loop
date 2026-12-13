@@ -27,4 +27,4 @@ export function siteCode(apiUrl: string, pixelId: string): string {
 </script>`;
 }
 /** Who an ad in the library was shown to, in words. */
-export const shownTo = (t: LibraryAd['targeting']) => [t.countries.length ? t.countries.join(', ') : 'All of India', t.adultsOnly ? 'adults only' : '', t.interests ? 'by interest' : ''].filter(Boolean).join(', ');
+export const shownTo = (t: LibraryAd['targeting']) => [t.countries.length ? t.countries.map(c => c === 'IN' ? 'India' : c).join(', ') : 'All of India', t.adultsOnly ? 'adults only' : '', t.interests ? 'by interest' : ''].filter(Boolean).join(', ');

@@ -12,6 +12,7 @@ def test_every_pack_is_valid_and_honest():
 
 def _packs_on(client, admin):   # R100: other languages only once an admin turns languagePacks on (CHANGED_EXPECTATIONS, 2 Dec)
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
 
 def test_app_config_serves_pack_and_meta(client, admin):
     _packs_on(client, admin)
@@ -27,7 +28,8 @@ def test_db_layer_wins_over_pack(client, admin):
     assert c["nav.Home"] == "हब"                  # seeded DB layer value kept
     assert c["ui.action.post"] == "पोस्ट करें"     # pack fills what the DB layer lacks
 
-def test_brand_names_not_in_coverage(client):
+def test_brand_names_not_in_coverage(client, admin):
+    _packs_on(client, admin)      # only a language that is on has its coverage in the app config
     m = client.get("/app-config?lang=mr").json()["languages"]["meta"]["mr"]
     assert m["coverage"] == 1.0          # all nav + actions present; name.* (brand words) don't count against it
 

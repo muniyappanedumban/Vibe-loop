@@ -1,7 +1,7 @@
-"""RJI AI Daily Brief (R192, owner 12 Dec preview #2): one read that answers "RJI, what's my day?".
-features.rjiBrief OFF by default; admin + the person's own RJI switch both gate it. Read-only: it only
-aggregates RJI-owned stores the person already has — the inbox of drafted replies (rji_auto), their
-reminders/tasks (rji_auto), and RJI Shield flags (rji_shield). No new data, nothing invented, no model call."""
+"""RAJI Daily Brief (R192, owner 12 Dec preview #2): one read that answers "RAJI, what's my day?".
+features.rjiBrief OFF by default; admin + the person's own RAJI switch both gate it. Read-only: it only
+aggregates RAJI-owned stores the person already has — the inbox of drafted replies (rji_auto), their
+reminders/tasks (rji_auto), and RAJI Shield flags (rji_shield). No new data, nothing invented, no model call."""
 import datetime as dt
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session

@@ -1,4 +1,4 @@
-"""R192 RJI lead replies: off by default; a draft only for answers that arrive after the owner's own switch; sent only on the owner's tap,
+"""R192 RAJI lead replies: off by default; a draft only for answers that arrive after the owner's own switch; sent only on the owner's tap,
 through the chat door; never to a disputed lead; the admin's daily cap holds."""
 import pytest
 from app import models as M

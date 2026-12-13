@@ -9,13 +9,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
 import { partOf } from '../theme/designs';
 import { reduceMotion, Fx, useMotion } from '../lib/motion';
-type Host = { reveal: (v: View | null) => void } | null;
+/** hold: the page stays still while a finger works on something in it (TouchLayers). */
+type Host = { reveal: (v: View | null) => void; hold?: (on: boolean) => void } | null;
 export const ScrollHostCtx = React.createContext<Host>(null);
 import { showTopButton } from './ScrollHostLogic';
 export { showTopButton };
 export function useScrollHost(onScrollExtra?: (e: any) => void) {
-  const scroll = React.useRef<any>(null); const inner = React.useRef<any>(null); const [far, setFar] = React.useState(false); const [moved, setMoved] = React.useState(false);
-  const host = React.useMemo<Host>(() => ({ reveal: (v) => {
+  const scroll = React.useRef<any>(null); const inner = React.useRef<any>(null); const [far, setFar] = React.useState(false); const [moved, setMoved] = React.useState(false); const [held, setHeld] = React.useState(false);
+  const host = React.useMemo<Host>(() => ({ hold: setHeld, reveal: (v) => {
     const s = scroll.current; const i = inner.current; if (!v || !s || !i) return;
     // after the open layout settles
     setTimeout(() => { try { (v as any).measureLayout(i, (_x: number, y: number) => s.scrollTo({ y: Math.max(0, y - 12), animated: !reduceMotion() }), () => {}); } catch {} }, 60);
@@ -25,7 +26,7 @@ export function useScrollHost(onScrollExtra?: (e: any) => void) {
   React.useEffect(() => { const y = scrollAfterLook(routeKey, Date.now()); if (y > 0) { const t = setTimeout(() => { try { scroll.current?.scrollTo({ y, animated: false }); } catch {} }, 80); return () => clearTimeout(t); } }, []);
   const onScroll = (e: any) => { const y = e.nativeEvent.contentOffset.y; noteScroll(routeKey, y); const f = showTopButton(y); setFar(p => (p === f ? p : f)); setMoved(y > 4); onScrollExtra?.(e); };
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: !reduceMotion() });
-  return { scroll, inner, host, far, moved, onScroll, toTop };
+  return { scroll, inner, host, held, far, moved, onScroll, toTop };
 }
 /** Once the page has scrolled, its text doesn't run under the phone's clock and icons. */
 export function TopEdge({ show, color }: { show: boolean; color: string }) {

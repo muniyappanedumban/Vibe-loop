@@ -213,19 +213,22 @@ export const TERMS: Record<string, string> = {
 
 export const lexName = (title: string) => LEXICON[title] ?? title;
 const TERM_RX = new RegExp(`\\b(${Object.keys(TERMS).join('|')})\\b`, 'g');
-export const lexText = (s: string) => s.replace(TERM_RX, w => TERMS[w] ?? w);
+const lexWords = (s: string) => s.replace(TERM_RX, w => TERMS[w] ?? w);
+/** Skyline ON: a sentence keeps the plain words too (Followers, not Fans), without each caller adding skyName after it. */
+function skyOnNow(): boolean { try { const { useConfig } = require('./config') as typeof import('./config'); return (useConfig.getState().cfg.features as any)?.skyline === true; } catch { return false; } }
+export const lexText = (s: string) => { const t = lexWords(s); return typeof s === 'string' && skyOnNow() ? skyName(t) : t; };
 
 /** Owner, 12 Dec (R190 names): while Skyline is ON, simple everyday English replaces the coined names. Display only: routes,
  *  keys and analytics keep the old names, and with Skyline OFF nothing changes. Translations use `name.<PlainName>`. */
 export const SKY_NAMES: Record<string, string> = {
-  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Clips', Flick: 'Clip', Blinks: 'Today', Blink: 'Today', Loops: 'Posts', Loop: 'Post',
+  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Videos', Flick: 'Video', Drops: 'Posts', Drop: 'Post', Blinks: 'Stories', Blink: 'Story', Loops: 'Posts', Loop: 'Post', Hoods: 'Local groups', Hood: 'Local group', Squads: 'Friends', Squad: 'Friends', Clips: 'Videos', Clip: 'Video',
   Vibes: 'Now', Stream: 'Latest', Glows: 'Cheers', Glints: 'Pinned', Nooks: 'Lounges', Nook: 'Lounge', Pairclips: 'Side by Side',
   Pairclip: 'Side by Side', Twists: 'Remakes', Twist: 'Remake', Flames: 'Chains', Flame: 'Chain', Mix: 'Picked for You',
-  Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ads Manager', 'My Stash': 'My Shop', 'Save your Blinks as Glints': 'Pin your Today posts',
-  Updates: "What's New", Communities: 'Groups', You: 'Me',
-  // owner 12 Dec ("go your recommend"): the last coined labels. Drop stays: it is the app's word for a post everywhere.
-  Pings: 'Notifications', Seek: 'Search', Stash: 'Saved', 'Save Stack': 'Saved', Streamdial: 'Tuner', Glowplus: 'More in Glow',
-  Hushplus: 'More in Hush', Kickoff: 'New campaign',
+  Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ads Manager', 'My Stash': 'My Shop', 'Save your Blinks as Glints': 'Pin your stories',
+  Communities: 'Groups', You: 'Me',   // Updates stays "Updates" (owner's Simple plan, 13 Dec): the bar, the page and the plan say one word
+  // owner 12 Dec ("go your recommend"): the last coined labels. Drop became Post on 13 Dec (owner: one word for one thing: Post, Story, Video).
+  Pings: 'Notifications', Seek: 'Search', Stash: 'Saved', 'Save Stack': 'Saved', Streamdial: 'Feed settings', Glowplus: 'More in Glow',
+  Hushplus: 'More in Hush', Kickoff: 'New campaign', 'New Blink': 'New story', 'Stream prefs': 'Feed settings',
   // owner 13 Dec ("easy for anyone, our own simple names"): the creator area's coined names, in both the Lexicon form and the form some screens still write.
   Makerspace: 'Creator Studio', Looplab: 'Drafts', 'Loop Lab': 'Drafts', Mindmap: 'What Works', 'Brain Map': 'What Works', Flopfiles: 'Lessons', 'Flop Files': 'Lessons',
   Bagcheck: 'Earnings', 'Bag Check': 'Earnings', Levelup: 'Learn', 'Level Up': 'Learn', Trendcheck: 'Features', "What's In": 'Features', Cashout: 'Withdraw', Payinfo: 'Payout Details',
@@ -242,7 +245,7 @@ export const SKY_NAMES: Record<string, string> = {
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
 // The list itself is backend/app/data/plain_names.json (served to the admin panel, the Ads website and the landing site at /plain-names);
 // SKY_NAMES and SKY_IN_TEXT are its copy for the app, which must open with no network. test/plainNamesShared.test.ts keeps the two equal.
-export const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom', 'Footprint', 'Knocks', 'Guardrail', 'Voiceup', 'Echoes', 'Fans', 'Glint', 'Roam', 'Whisper', 'VibeLink'];
+export const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom', 'Footprint', 'Knocks', 'Guardrail', 'Voiceup', 'Echoes', 'Fans', 'Glint', 'Roam', 'Whisper', 'VibeLink', 'Drops', 'Drop', 'Hoods', 'Hood', 'Squads', 'Squad'];
 const SKY_RX = new RegExp(`\\b(${SKY_IN_TEXT.join('|')})\\b`, 'g');
 // Every other coined name (the Lexicon has ~170) falls back to the plain title it replaced, so Skyline never shows a made-up word
 // that nobody listed here. Whole labels only: "Nudge" or "Orbit" inside a sentence stays as written.

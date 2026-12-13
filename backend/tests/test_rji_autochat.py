@@ -15,7 +15,7 @@ def test_off_by_default(client, riya):
 
 
 def _age(client, riya, cid):
-    """Move RJI's own replies in the chat back two hours, past the once-an-hour limit."""
+    """Move RAJI's own replies in the chat back two hours, past the once-an-hour limit."""
     from sqlalchemy import select
     from app import models as M
     from app.db import SessionLocal
@@ -35,7 +35,7 @@ def test_a_pick_alone_never_sends_it_only_narrows(client, riya, on, no_model):
     assert len(_msgs(client, cid, dev)) == n0 + 1 and _waiting(client, riya) == 1                                     # "approve" + a picked chat: still a draft
     client.put("/rji/settings", headers=riya, json={"approval": "chat"}); _say(client, cid, dev, "are you there?")
     msgs = _msgs(client, cid, dev)
-    assert len(msgs) == n0 + 3 and "RJI AI" in msgs[-1]["text"] and msgs[-1]["text"].endswith("back at 6 pm.")        # "only chats I pick" + picked: sent, labelled
+    assert len(msgs) == n0 + 3 and "RAJI" in msgs[-1]["text"] and msgs[-1]["text"].endswith("back at 6 pm.")        # "only chats I pick" + picked: sent, labelled
     assert client.put(f"/rji/autochat/{cid}", headers=riya, json={"on": False}).json()["convIds"] == []
     _age(client, riya, cid); _say(client, cid, dev, "still there?")
     assert len(_msgs(client, cid, dev)) == n0 + 4 and _waiting(client, riya) == 2                                     # mode "chat", chat not picked: a draft

@@ -11,8 +11,9 @@ import { MemeMaker } from '../MemeMaker';
 import { LoopBattles } from '../LoopBattles';
 import { StudioHub } from '../StudioHub';
 import { PosterMaker } from '../PosterMaker';
+import { MakerLink } from '../MakerLink';
 // GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, Consents });
+export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, MakerLink, Consents });
 export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
@@ -31,6 +32,12 @@ Object.assign(ADDON_SCREENS, { OrgInvites });
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
+// Your algorithm: topics to see more or less of (features.myAlgorithm, OFF)
+import { MyAlgorithm } from '../MyAlgorithm';
+Object.assign(ADDON_SCREENS, { MyAlgorithm });
+// LoopVib for Enterprise: the company page (features.enterprise, OFF)
+import { CompanyPanel } from '../CompanyPanel';
+Object.assign(ADDON_SCREENS, { CompanyPanel });
 
 // Joining a Loop with its creator's one-time code
 import { JoinLoop } from '../LoopInvite';
@@ -176,6 +183,8 @@ Object.assign(ADDON_SCREENS, { CollabRequests });
 // Hush call links (EM-12-043, 1:1; group-call link is in Group info)
 import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
 Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+import { CallPlanNew } from '../../chat/CallPlanCard';   // planned calls (callSchedule, OFF)
+Object.assign(ADDON_SCREENS, { CallPlanNew });
 ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
 // Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
 import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
@@ -195,16 +204,17 @@ Object.assign(ADDON_SCREENS, { GameConsole, GameGrid, GameGuess, GameMemory, Gam
 // R44 #10 chatbot = existing Saathi (features.chatbot, OFF)
 import { Saathi } from '../Saathi';
 Object.assign(ADDON_SCREENS, { Saathi });
-// RJI AI (owner GO 12 Dec): chat, settings, plans (features.rji + rjiChat, OFF)
+// RAJI (owner GO 12 Dec): chat, settings, plans (features.rji + rjiChat, OFF)
 import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
-Object.assign(ADDON_SCREENS, { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+import { RajiAsk } from '../RajiAsk';
+Object.assign(ADDON_SCREENS, { RajiAsk, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
-Object.assign(ADDON_SCREENS, { RjiOutreach })      // RJI Outreach (features.rjiOutreach, OFF)
+Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
 import { RjiPanel } from '../RjiPanel';
-Object.assign(ADDON_SCREENS, { RjiPanel })      // RJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
+Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
-Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RJI phone actions, vision tools, team seats, learning (each OFF)
+Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
 
 // R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
@@ -360,6 +370,8 @@ Object.assign(ADDON_SCREENS, { BusinessTeam });
 import { TopicPage } from '../TopicPage';      // R187: a hashtag's page (topicPages, OFF)
 Object.assign(ADDON_SCREENS, { TopicPage });
 import { RjiCreate } from '../RjiCreate';
-Object.assign(ADDON_SCREENS, { RjiCreate })      // RJI Create (rjiSocial / rjiVideo / rjiEditor, OFF)
+Object.assign(ADDON_SCREENS, { RjiCreate })      // RAJI Create (rjiSocial / rjiVideo / rjiEditor, OFF)
 import { VibeSphere, VibeCircle, VibeBridge } from '../VibeHubs';      // R167-02/05/19 (OFF)
 Object.assign(ADDON_SCREENS, { VibeSphere, VibeCircle, VibeBridge });
+import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > Tools
+Object.assign(ADDON_SCREENS, { ProfileTools });

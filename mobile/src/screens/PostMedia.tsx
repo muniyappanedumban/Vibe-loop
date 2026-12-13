@@ -42,6 +42,7 @@ import { LocationPicker, PickedPlace } from '../components/LocationPicker';
 import { useMediaTray, fromApiEdit } from '../lib/media';
 import { useFeature, useLimit, useDefaults, useConfig } from '../lib/config';
 import { useMyLockTiers } from '../lib/membersPosts'; import { offerMembers, editAudienceBody, membersLocked } from '../lib/membersPostsRules';
+import { Chosen, chosenBody, chosenOn, chosenStop, NOBODY } from '../lib/chosenRules'; import { ChosenOfPost, ChosenPicker } from '../components/ChosenPicker';
 import { Media } from '../components/Lens';
 import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
@@ -232,7 +233,7 @@ function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string })
 
 export function EditPost({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const { toast, show } = useToast(); const [savedN, setSavedN] = useState(0); const timelineOn = useConfig(x => x.cfg.features.videoTimeline === true);
-  const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members'>('public'); const [minTier, setMinTier] = useState<string | null>(null); const [audTouched, setAudTouched] = useState(false); const myTiers = useMyLockTiers(); const membersOk = useConfig(s => offerMembers(s.cfg.features as any, myTiers)); /* R105 (OFF) */
+  const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members' | 'chosen'>('public'); const [minTier, setMinTier] = useState<string | null>(null); const [audTouched, setAudTouched] = useState(false); const myTiers = useMyLockTiers(); const membersOk = useConfig(s => offerMembers(s.cfg.features as any, myTiers)); /* R105 (OFF) */
   const [locOpen, setLocOpen] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const vidMax = useLimit('postVideoMaxSec', 60); const tray = useMediaTray(maxPhotos);
   const versionsOn = useConfig(x => x.cfg.features.postVersions === true); const origUrls = useRef<string[]>([]); const [askVersion, setAskVersion] = useState(false);   // R187 §19
@@ -248,7 +249,9 @@ export function EditPost({ navigation, route }: any) {
     }).catch(e => setErr(e.message ?? 'Could not load this post'));
   }, [id]);
   const hasMedia = p && (p.kind === 'photo' || p.kind === 'carousel' || p.kind === 'motion');
+  const [chosen, setChosen] = useState<Chosen>(NOBODY); const wasChosen = (p as any)?.audience === 'chosen'; const chosenOk = useConfig(x => chosenOn(x.cfg.features as any, p?.mediaKind === 'video' || p?.kind === 'motion' ? 'video' : 'drop'));
   const save = async (sure = false) => {
+    const stop = audTouched && !wasChosen ? chosenStop(audience, chosen, chosenOk) : null; if (stop) return show(stop, 'err');
     setAskVersion(false);
     if (captionMissing(text, !!hasMedia)) return show('Write something or add a photo or video', 'err');
     if (hasMedia && !tray.items.length) return show('Keep at least one photo or video — or delete the post', 'err');
@@ -256,7 +259,7 @@ export function EditPost({ navigation, route }: any) {
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
     try {
-      const body: any = { text: text.trim(), place: place || null, ...editAudienceBody(String((p as any)?.audience ?? 'public'), audience, minTier, audTouched, membersOk, myTiers) };   // R105 (vibeloop7 read): never widens a members post
+      const body: any = { text: text.trim(), place: place || null, ...editAudienceBody(String((p as any)?.audience ?? 'public'), audience, minTier, audTouched, membersOk, myTiers), ...(audTouched && !wasChosen ? chosenBody(audience, chosen) : {}) };   // R105 (vibeloop7 read): never widens a members post
       if (hasMedia) { const urls = await tray.uploadAll(); body.media = editedMedia(urls, tray.current(), alts, altsWas.current, altOn); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
       // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
@@ -288,7 +291,8 @@ export function EditPost({ navigation, route }: any) {
           </Card>
           <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.PostMedia.who_can_see_it", "WHO CAN SEE IT")}</Text>
 {membersLocked(String((p as any)?.audience ?? ''), membersOk) ? <Text style={T.small}>{$t("app.r105.members_locked", "Members-only. This can't be changed while memberships are off.")}</Text> : <>
-          <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'circle', label: 'Circle' }, { key: 'quiet', label: 'Only me' }, ...(membersOk ? [{ key: 'members', label: $t("app.r105.members", "Members") }] : [])]} value={audience} onChange={(k: string) => { setAudience(k as typeof audience); setAudTouched(true); }} />
+          <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'circle', label: 'Circle' }, { key: 'quiet', label: 'Only me' }, ...(membersOk ? [{ key: 'members', label: $t("app.r105.members", "Members") }] : []), ...(chosenOk || wasChosen ? [{ key: 'chosen', label: $t("app.screens.Studio.chosen", "Chosen people") }] : [])]} value={audience} onChange={(k: string) => { setAudience(k as typeof audience); setAudTouched(true); }} />
+          {audience === 'chosen' ? wasChosen ? <ChosenOfPost postId={p.id} onSaid={show} /> : <ChosenPicker value={chosen} onChange={setChosen} /> : null}
           {audience === 'members' && membersOk ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>{!audTouched && (p as any)?.audience === 'members' ? <Text style={[T.small, { width: '100%' }]}>{$t("app.r105.keeps_tier", "Keeps its current tier unless you pick one.")}</Text> : null}<Chip label={$t("app.r105.any_member", "Any member")} active={audTouched && !minTier} onPress={() => { setMinTier(null); setAudTouched(true); }} />{myTiers.map(t => <Chip key={t.id} label={`${t.name}+`} active={minTier === t.id} onPress={() => { setMinTier(t.id); setAudTouched(true); }} />)}</View> : null}</>}
           <Mo motionKey="glow.r72_glow_feed_edit_saved_shimmer" trigger={savedN}><Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={() => save()} style={{ marginTop: S.xl }} /></Mo>
           {askVersion ? <Card style={{ marginTop: S.md }}>

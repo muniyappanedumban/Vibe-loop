@@ -11,7 +11,7 @@ import { say, useSiteLook } from '../lib/siteLook';
 const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
 
 const SAFETY_GROUPS = [
-  { icon: 'lock', title: 'Privacy controls', items: ['Private profile with Knocks (follow requests)', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for Blinks', 'For adults only: you must be 18 or older to create an account'] },
+  { icon: 'lock', title: 'Privacy controls', items: ['Private profile with follow requests', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for stories', 'For adults only: you must be 18 or older to create an account'] },
   { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, people and messages, with a Child safety option in Voiceup', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
   { icon: 'wellbeing', title: 'Wellbeing', items: ['See your daily time in the app', 'Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and a once-a-day digest'] },
   { icon: 'shield', title: 'Account security', items: ['Sign in with a one-time code to your phone or email — no password needed', 'Sign in on a new device with a rotating device code, or approve it from a device you trust', 'Two-step sign-in', 'Devices: see and sign out where you\'re signed in', 'Footprint: your account activity log', 'Standing: see if anything is affecting your account', 'New-device alerts'] },
@@ -51,7 +51,7 @@ export function Safety() {
           <ShotGallery items={[
             { file: 'security', title: 'Guardrail', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
             { file: 'sos-lane', title: 'SOS Lane', tag: 'One tap', icon: 'alert', caption: 'Helplines 112, 1930 and 181.', to: '/help' },
-            { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control Whispers and last seen.', to: '/features/hush' },
+            { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control messages and last seen.', to: '/features/hush' },
             { file: 'hidden-vault', title: 'Hideaway', tag: 'PIN-locked', icon: 'vault', caption: 'Private chats, out of sight.', to: '/features/vault' },
             { file: 'wellbeing', title: 'Wellbeing', tag: 'Your time', icon: 'wellbeing', caption: 'Limits, breaks and bedtime.', to: '/features/wellbeing' },
             { file: 'notifications', title: 'Notifications', tag: 'Quiet hours', icon: 'bell', caption: 'Only the pings you want.', to: '/features/wellbeing' },
@@ -91,7 +91,7 @@ export function About() {
         <div>
           <span className="eyebrow">About</span>
           <h1>{say(look, "company.aboutTitle", "LoopVib is crafted in Dharmapuri.")}</h1>
-          <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now LoopVib, a social app for both sides of your life.</p>
+          <p className="lead">We are a small team from {COMPANY.home}, building everyday apps for South India — rides, parcels — and now LoopVib, a social app for both sides of your life.</p>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
           <img src="/brands/proudly-from-dharmapuri.png" alt="Proudly from Dharmapuri" width={360} height={170} style={{ maxWidth: '100%', background: '#fff', borderRadius: 'var(--r-lg)', padding: 'var(--s-4)', border: '1px solid var(--line)' }} />
@@ -112,7 +112,7 @@ export function About() {
           <div className="stack">
             <H2 id="story">Our story</H2>
             <p className="muted">It started at home, in Dharmapuri, with apps that bring a whole town's everyday services together — first food delivery, then rides.</p>
-            <p className="muted">Next came <a className="inline-link" href="#nxa">Nxa Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
+            <p className="muted">Next came <a className="inline-link" href="#nxa">NXA Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
             <p className="muted">LoopVib is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
           </div>
         </div>
@@ -122,10 +122,10 @@ export function About() {
       <section className="section" aria-labelledby="nxa">
         <div className="container grid grid--2" style={{ alignItems: 'center' }}>
           <div className="stack">
-            <span className="eyebrow">Nxa Ride</span>
+            <span className="eyebrow">NXA Ride</span>
             <H2 id="nxa">Getting around, made simple.</H2>
-            <p className="muted">Nxa Ride is our ride and parcel app. Riders book cabs, autos, bikes or electric vehicles and see an upfront fare estimate before they book. The same app sends parcels, packages and documents with real-time tracking.</p>
-            <p className="muted">Drivers use Nxa Ride Partner: they choose their own hours, get ride requests in their city with one tap, and follow built-in navigation to every pickup and drop.</p>
+            <p className="muted">NXA Ride is our ride and parcel app. Riders book cabs, autos, bikes or electric vehicles and see an upfront fare estimate before they book. The same app sends parcels, packages and documents with real-time tracking.</p>
+            <p className="muted">Drivers use NXA Ride Partner: they choose their own hours, get ride requests in their city with one tap, and follow built-in navigation to every pickup and drop.</p>
           </div>
           <div className="grid">{OTHER_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
         </div>
@@ -143,7 +143,7 @@ export function About() {
           <div className="org">
             <dl className="org__facts">
               <div className="org__fact"><dt><span className="org__ic"><Icon name="store" size={20} /></span>Organisation</dt><dd>{COMPANY.name}</dd></div>
-              <div className="org__fact"><dt><span className="org__ic"><Icon name="spark" size={20} /></span>Founded</dt><dd>{COMPANY.founded}<small>{COMPANY.home}</small></dd></div>
+              <div className="org__fact"><dt><span className="org__ic"><Icon name="spark" size={20} /></span>Based in</dt><dd>{COMPANY.home}<small>India</small></dd></div>
               <div className="org__fact"><dt><span className="org__ic"><Icon name="mail" size={20} /></span>Email</dt><dd><a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a><small>Support, partnerships and press</small></dd></div>
             </dl>
             <div className="org__products">
@@ -177,7 +177,7 @@ export function Help() {
         <div className="container">
           <H2 id="start">New here? Start in four steps</H2>
           <ol className="steps">
-            {[['Create your account', 'Sign up with your phone number and email, then pick your @ID.', '/signup'], ['Set your privacy', 'Choose who can message you and who sees your posts.', '/safety#controls'], ['Find your people', 'Search by exact @ID, or join a Hood for your town or interest.', '/features/hoods'], ['Post or stay quiet', 'Share a Drop on Glow, or keep it to a Hush chat.', '/features']].map(([h, p, to]) => (
+            {[['Create your account', 'Sign up with your phone number and email, then pick your @ID.', '/signup'], ['Set your privacy', 'Choose who can message you and who sees your posts.', '/safety#controls'], ['Find your people', 'Search by exact @ID, or join a local group for your town or interest.', '/features/hoods'], ['Post or stay quiet', 'Share a post on Glow, or keep it to a Hush chat.', '/features']].map(([h, p, to]) => (
               <li key={h}><h3>{h}</h3><p>{p}</p><Link className="inline-link" to={to}>Show me</Link></li>
             ))}
           </ol>
@@ -189,24 +189,24 @@ export function Help() {
           <div className="grid grid--3">
             {[
               ['/features/hush', 'hush', 'Messages & calls', 'Message requests, voice notes, calls and chat privacy.'],
-              ['/features/glow', 'glow', 'Posting & discovery', 'Drops, Roam, comments and who can see your posts.'],
+              ['/features/glow', 'glow', 'Posting & discovery', 'Posts, Find, comments and who can see your posts.'],
               ['/safety', 'shield', 'Safety & privacy', 'Blocking, reporting, privacy settings and your data.'],
               ['/features/wellbeing', 'wellbeing', 'Wellbeing', 'Limits, breaks, bedtime and quiet mode.'],
-              ['/creators', 'creator', 'Creators', 'Looplab, creator profiles, collabs, vouches and insights.'],
-              ['/features/hoods', 'hoods', 'Communities', 'Creating, joining and moderating Hoods.'],
-              ['/features/blinks', 'blinks', 'Blinks & Moods', 'Disappearing moments, close-circle audiences, Glints and Squad updates.'],
-              ['/features/vibe-studio', 'studio', 'Creating posts', 'Vibeworks, Vibe Lenses, captions, #tags, @mentions and drafts.'],
-              ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and Knocks (follow requests).'],
+              ['/creators', 'creator', 'Creators', 'Drafts, creator profiles, collabs, vouches and insights.'],
+              ['/features/hoods', 'hoods', 'Communities', 'Creating, joining and moderating local groups.'],
+              ['/features/blinks', 'blinks', 'Stories & Moods', 'Disappearing moments, close-circle audiences, pinned stories and group updates.'],
+              ['/features/vibe-studio', 'studio', 'Creating posts', 'Create, Vibe Lenses, captions, #tags, @mentions and drafts.'],
+              ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and follow requests.'],
               ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush. Other members can’t see it.'],
-              ['/features/echo', 'echo', 'Echo voice reactions', 'React to a Drop with a 10-second voice clip.'],
-              ['/features/feed-dial', 'dial', 'Streamdial', 'Turn parts of your Glow Stream up or down.'],
+              ['/features/echo', 'echo', 'Voice replies', 'React to a post with a 10-second voice clip.'],
+              ['/features/feed-dial', 'dial', 'Feed settings', 'Turn parts of your Glow Stream up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
               ['/features/travel', 'pin', 'Travel guide', 'Area guides, real places, official links and day plans.'],
               ['/advertisers', 'megaphone', 'Ads Manager', 'Campaigns, audiences, ad rules and billing for advertisers.'],
               ['/business', 'store', 'Business accounts', 'Set up a business profile and manage your team.'],
               ['/help#get-the-app', 'download', 'Get the app', 'Where to download LoopVib for Android and iPhone.'],
-              ['/products', 'store', 'Our other apps', 'Help with Nxa Ride and Nxa Ride Partner.'],
+              ['/products', 'store', 'Our other apps', 'Help with NXA Ride and NXA Ride Partner.'],
             ].map(([to, icon, h, p]) => (
               <Link key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></Link>
             ))}

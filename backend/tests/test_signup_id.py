@@ -103,3 +103,17 @@ def test_teen_signup_needs_both_switches(client, admin):
             with pytest.raises(Exception): check_age(db, f"{date.today().year - 15}-12-31")
     finally:
         assert client.put("/admin/config/base", headers=admin, json={"features": {"teenSignup": False}, "safety": {"parentalConsent": False}}).status_code == 200
+
+
+def test_a_phone_photo_fits_and_a_returned_paper_says_why(client, admin, riya, clean):
+    """vibeloop9's look, 14 Dec: the app-wide 1 MB body limit refused every real phone photo, and the waiting page hid the reason."""
+    from tests.test_trust import jpeg_with_gps
+    switch(client, admin, True); waiting()
+    big = jpeg_with_gps()[:-2] + b"\x00" * 4_000_000 + b"\xff\xd9"
+    r = client.post("/me/trust/files", headers=riya, files={"file": ("id.jpg", big, "image/jpeg")}); assert r.status_code == 200, r.text
+    assert client.post("/me/trust/files", headers=riya, files={"file": ("id.jpg", big + b"\x00" * 7_000_000, "image/jpeg")}).status_code == 413
+    d = client.post("/me/trust/docs", headers=riya, json={"kind": "pan", "number": "ABCDE1234F", "fields": {"name": "Riya"}, "files": [r.json()["fileId"]]}); assert d.status_code == 200, d.text
+    assert "reason" not in client.get("/me/signup-id", headers=riya).json()
+    with SessionLocal() as db: x = db.query(TrustDoc).filter(TrustDoc.user_id == "usr_riya").one(); x.status, x.reason = "reupload", "The 4th letter is wrong"; db.commit()
+    s = client.get("/me/signup-id", headers=riya).json()
+    assert s["state"] == "refused" and "4th letter" in s["reason"]

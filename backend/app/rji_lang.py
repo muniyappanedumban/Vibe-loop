@@ -1,9 +1,9 @@
-"""RJI AI languages (R192, owner 12 Dec: Indian users first). Rule-based, no AI, no network.
+"""RAJI languages (R192, owner 12 Dec: Indian users first). Rule-based, no AI, no network.
 
 detect(text, fallback): the language a message is written in. Script first (text_script), then words: Devanagari splits into Hindi and
 Marathi by function words; Latin letters split into English and Hinglish (romanised Hindi, code-mixed) by common Hindi words. Hinglish
 is reported as "hi-Latn": the reply is in Hindi words with Latin letters, as the person wrote. Unknown → the fallback (their setting).
-inr(minor): Indian grouping and lakh/crore words. DISCLOSURE: RJI AI says it is an AI assistant, in the other side's language, at the
+inr(minor): Indian grouping and lakh/crore words. DISCLOSURE: RAJI says it is an AI assistant, in the other side's language, at the
 start of every call or chat with somebody other than its user (owner rule). All switches that use this are OFF by default."""
 import re
 from .text_script import script_lang
@@ -24,15 +24,15 @@ HINGLISH = {"hai", "hain", "nahi", "nahin", "kya", "kaise", "kaisa", "kyu", "kyu
 MARATHI = {"आहे", "आहेत", "नाही", "मी", "तुम्ही", "आणि", "काय", "कसे", "माझा", "माझी", "तू", "होते", "झाले", "पाहिजे", "करा", "मला"}
 NUM_WORDS = {"hi": ("लाख", "करोड़"), "mr": ("लाख", "कोटी"), "gu": ("લાખ", "કરોડ"), "bn": ("লাখ", "কোটি"), "ta": ("லட்சம்", "கோடி"), "te": ("లక్ష", "కోటి"), "kn": ("ಲಕ್ಷ", "ಕೋಟಿ"),
              "ml": ("ലക്ഷം", "കോടി"), "pa": ("ਲੱਖ", "ਕਰੋੜ"), "or": ("ଲକ୍ଷ", "କୋଟି"), "en": ("lakh", "crore")}
-DISCLOSURE = {"en": "Hello, I am RJI AI, an AI assistant speaking for {name}. {name} can take over at any time.", "hi": "नमस्ते, मैं RJI AI हूँ, {name} के लिए बोलने वाला एक AI सहायक। {name} कभी भी बातचीत संभाल सकते हैं।",
-              "hi-Latn": "Namaste, main RJI AI hoon, {name} ke liye bolne wala ek AI assistant. {name} kabhi bhi baat sambhal sakte hain.",
-              "ta": "வணக்கம், நான் RJI AI, {name} சார்பாகப் பேசும் ஒரு AI உதவியாளர். {name} எப்போதும் பேச்சை ஏற்றுக்கொள்ளலாம்.", "te": "నమస్కారం, నేను RJI AI, {name} తరపున మాట్లాడే AI సహాయకుడు. {name} ఎప్పుడైనా సంభాషణను చేపట్టవచ్చు.",
-              "kn": "ನಮಸ್ಕಾರ, ನಾನು RJI AI, {name} ಪರವಾಗಿ ಮಾತನಾಡುವ AI ಸಹಾಯಕ. {name} ಯಾವಾಗಲಾದರೂ ಮಾತುಕತೆ ವಹಿಸಿಕೊಳ್ಳಬಹುದು.", "ml": "നമസ്കാരം, ഞാൻ RJI AI, {name}-ന് വേണ്ടി സംസാരിക്കുന്ന AI സഹായി. {name} എപ്പോൾ വേണമെങ്കിലും സംഭാഷണം ഏറ്റെടുക്കാം.",
-              "mr": "नमस्कार, मी RJI AI, {name} साठी बोलणारा AI सहाय्यक. {name} कधीही संवाद हाती घेऊ शकतात.", "bn": "নমস্কার, আমি RJI AI, {name}-এর পক্ষে কথা বলা একটি AI সহকারী। {name} যেকোনো সময় কথা বলা শুরু করতে পারেন।",
-              "gu": "નમસ્તે, હું RJI AI છું, {name} માટે બોલતો AI સહાયક. {name} ગમે ત્યારે વાતચીત સંભાળી શકે છે.", "pa": "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ RJI AI ਹਾਂ, {name} ਲਈ ਬੋਲਣ ਵਾਲਾ AI ਸਹਾਇਕ। {name} ਕਿਸੇ ਵੀ ਸਮੇਂ ਗੱਲ ਸੰਭਾਲ ਸਕਦੇ ਹਨ।",
-              "or": "ନମସ୍କାର, ମୁଁ RJI AI, {name} ପାଇଁ କହୁଥିବା ଏକ AI ସହାୟକ। {name} ଯେକୌଣସି ସମୟରେ କଥା ନେଇପାରିବେ।"}
-LABEL = {"en": "RJI AI · automated", "hi": "RJI AI · स्वचालित", "hi-Latn": "RJI AI · automated", "ta": "RJI AI · தானியங்கி", "te": "RJI AI · స్వయంచాలక", "kn": "RJI AI · ಸ್ವಯಂಚಾಲಿತ", "ml": "RJI AI · ഓട്ടോമേറ്റഡ്",
-         "mr": "RJI AI · स्वयंचलित", "bn": "RJI AI · স্বয়ংক্রিয়", "gu": "RJI AI · સ્વચાલિત", "pa": "RJI AI · ਸਵੈਚਲਿਤ", "or": "RJI AI · ସ୍ୱୟଂଚାଳିତ"}
+DISCLOSURE = {"en": "Hello, I am RAJI, an AI assistant speaking for {name}. {name} can take over at any time.", "hi": "नमस्ते, मैं RAJI हूँ, {name} के लिए बोलने वाला एक AI सहायक। {name} कभी भी बातचीत संभाल सकते हैं।",
+              "hi-Latn": "Namaste, main RAJI hoon, {name} ke liye bolne wala ek AI assistant. {name} kabhi bhi baat sambhal sakte hain.",
+              "ta": "வணக்கம், நான் RAJI, {name} சார்பாகப் பேசும் ஒரு AI உதவியாளர். {name} எப்போதும் பேச்சை ஏற்றுக்கொள்ளலாம்.", "te": "నమస్కారం, నేను RAJI, {name} తరపున మాట్లాడే AI సహాయకుడు. {name} ఎప్పుడైనా సంభాషణను చేపట్టవచ్చు.",
+              "kn": "ನಮಸ್ಕಾರ, ನಾನು RAJI, {name} ಪರವಾಗಿ ಮಾತನಾಡುವ AI ಸಹಾಯಕ. {name} ಯಾವಾಗಲಾದರೂ ಮಾತುಕತೆ ವಹಿಸಿಕೊಳ್ಳಬಹುದು.", "ml": "നമസ്കാരം, ഞാൻ RAJI, {name}-ന് വേണ്ടി സംസാരിക്കുന്ന AI സഹായി. {name} എപ്പോൾ വേണമെങ്കിലും സംഭാഷണം ഏറ്റെടുക്കാം.",
+              "mr": "नमस्कार, मी RAJI, {name} साठी बोलणारा AI सहाय्यक. {name} कधीही संवाद हाती घेऊ शकतात.", "bn": "নমস্কার, আমি RAJI, {name}-এর পক্ষে কথা বলা একটি AI সহকারী। {name} যেকোনো সময় কথা বলা শুরু করতে পারেন।",
+              "gu": "નમસ્તે, હું RAJI છું, {name} માટે બોલતો AI સહાયક. {name} ગમે ત્યારે વાતચીત સંભાળી શકે છે.", "pa": "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ RAJI ਹਾਂ, {name} ਲਈ ਬੋਲਣ ਵਾਲਾ AI ਸਹਾਇਕ। {name} ਕਿਸੇ ਵੀ ਸਮੇਂ ਗੱਲ ਸੰਭਾਲ ਸਕਦੇ ਹਨ।",
+              "or": "ନମସ୍କାର, ମୁଁ RAJI, {name} ପାଇଁ କହୁଥିବା ଏକ AI ସହାୟକ। {name} ଯେକୌଣସି ସମୟରେ କଥା ନେଇପାରିବେ।"}
+LABEL = {"en": "RAJI · automated", "hi": "RAJI · स्वचालित", "hi-Latn": "RAJI · automated", "ta": "RAJI · தானியங்கி", "te": "RAJI · స్వయంచాలక", "kn": "RAJI · ಸ್ವಯಂಚಾಲಿತ", "ml": "RAJI · ഓട്ടോമേറ്റഡ്",
+         "mr": "RAJI · स्वयंचलित", "bn": "RAJI · স্বয়ংক্রিয়", "gu": "RAJI · સ્વચાલિત", "pa": "RAJI · ਸਵੈਚਲਿਤ", "or": "RAJI · ସ୍ୱୟଂଚାଳିତ"}
 WORD = re.compile(r"[a-z]+")
 
 

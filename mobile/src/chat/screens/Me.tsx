@@ -42,9 +42,12 @@ import { call } from '../../lib/api';
 import { savePrivate } from '../../lib/privateAccount';
 import { privateDeps } from '../../lib/privateDeps';
 import { SignInNeeded } from './Chats';
+import MeSimple from './MeSimple';
+import { useSimple } from '../../lib/simple';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export function ChatMe({ navigation }: any) {
+export function ChatMe(p: any) { return useSimple() ? <MeSimple {...p} /> : <ChatMeFull {...p} />; }   // simple version: a short page, the same settings behind it
+function ChatMeFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.Me.s');
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
@@ -69,7 +72,7 @@ export function ChatMe({ navigation }: any) {
       : <>
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel={$t("app.chat.screens.Me.edit_profile", "Edit profile")}><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>{$t("app.chat.screens.Me.no_phone_number_linked_ever", "No phone number linked · ever")}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>{$t("app.chat.screens.Me.number_hidden", "Your number is private unless you choose to show it")}</Text></View>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color="#0B1F24" /></Pressable>
       </LinearGradient>
       </>}
@@ -185,7 +188,7 @@ export function LanguageRegion() {
       {talkOn ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode", "CONVERSATION STYLE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{TALK_MODES.map(([k, label]) => <CChip key={k} label={label} active={talkMode === k} onPress={() => { useStore.getState().setSetting('talkMode' as any, k as any); show(`${label} saved`); }} />)}</View>
-        <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode_help", "How RJI AI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.")}</Text>
+        <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode_help", "How RAJI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.")}</Text>
       </CCard> : null}
       {true ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{sky ? $t("app.chat.screens.Me.state_union_territory_optional_sky", "State or union territory (optional)") : $t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>
@@ -211,7 +214,7 @@ export function BubbleMojiGallery() {
   const [cat, setCat] = useState('All'); const list = useMemo(() => BUBBLEMOJI.filter(b => cat === 'All' || b.category === cat), [cat]); const [sel, setSel] = useState<number | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: CC.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: S.sm, paddingHorizontal: 18 }} contentContainerStyle={{ gap: S.sm, paddingBottom: 140 }} initialNumToRender={50}
+      <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: S.sm, paddingHorizontal: 18 }} contentContainerStyle={{ gap: S.sm, paddingBottom: 140, width: '100%', maxWidth: 720, alignSelf: 'center' }} initialNumToRender={50}
         ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
           <CHeader title={$t("app.chat.screens.Me.bubblemoji", "BubbleMoji")} sub={`1000 original chat emoji · ${list.length} shown`} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: S.md }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
@@ -229,7 +232,7 @@ const make_s = () => StyleSheet.create({
 });
 
 /** R153: the business this account works for, next to the accounts it can switch to. */
-function BusinessRow({ navigation }: any) {
+export function BusinessRow({ navigation }: any) {
   const b = useMyBusiness(); if (!b) return null;
   return <CCard style={{ marginBottom: S.sm }}><CRow icon="user" title={b.name} sub={$t("app.screens.BusinessPage.your_business", "Your business")} onPress={() => navigation.navigate('BusinessHome')} /></CCard>;
 }

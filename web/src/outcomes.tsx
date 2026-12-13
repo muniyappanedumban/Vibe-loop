@@ -5,7 +5,7 @@ import { FULL_BID_NOTE } from './outcomeModel';
 import { useState } from 'react';
 import { api, ApiError, rupees, type Report } from './api';
 import { Empty, Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
-import { BID_LABEL, KIND_TEXT, STATUS_PILL, bidMinimum, DUP_TEXT, canDispute, disputeDays, dupReason, possibleDuplicates, shownTotals, isOutcomeBid, mergeEvents, offeredBids, outcomeBillingOn, outcomesOf, reasonProblem,
+import { BID_LABEL, KIND_TEXT, STATUS_PILL, bidMinimum, DUP_TEXT, canDispute, disputeDays, dupReason, possibleDuplicates, shownTotals, isOutcomeBid, mergeEvents, offeredBids, isMoreBid, moreBidsOn, MORE_NOTE, outcomeBillingOn, outcomesOf, reasonProblem,
   type BidType, type BillingEvent } from './outcomeModel';
 
 type Cfg = { features?: Record<string, unknown>; limits?: Record<string, unknown>; prices?: Record<string, unknown> } | null;
@@ -15,8 +15,9 @@ const num = (n: number) => n.toLocaleString('en-IN');
 
 export function OutcomeBilling({ c }: { c: Report }) {
   const cfg = useLoad<Cfg>(() => api<Cfg>('/app-config').catch(() => null), []);
-  if (!outcomeBillingOn(cfg.data?.features)) return null;
   const open = !['completed', 'cancelled', 'rejected', 'archived'].includes(c.status);
+  if (!outcomeBillingOn(cfg.data?.features) && moreBidsOn(cfg.data?.features) && open) return <OutcomeBid id={c.id} cfg={cfg.data} />;
+  if (!outcomeBillingOn(cfg.data?.features)) return null;
   return (<div data-mscreen="OutcomeBilling">
     <OutcomeCards report={c} />
     {open && <OutcomeBid id={c.id} cfg={cfg.data} />}
@@ -50,8 +51,8 @@ function OutcomeBid({ id, cfg }: { id: string; cfg: Cfg }) {
       <h2>How you pay</h2>
       <Field label="Pay for"><select value={t} onChange={e => { setType(e.target.value as BidType); setSaved(false); }}>
         {offeredBids(cfg?.features, b.bidType).map(x => <option key={x} value={x}>{BID_LABEL[x]}</option>)}</select></Field>
-      <Field label={isOutcomeBid(t) ? `You pay per ${t === 'cpl' ? 'lead' : t === 'cpi' ? 'install' : 'download'} (₹)` : 'Highest bid (₹)'}
-        hint={[min != null ? `LoopVib's minimum: ${rupees(min)}.` : '', isOutcomeBid(t) ? FULL_BID_NOTE : ''].filter(Boolean).join(' ') || undefined}>
+      <Field label={isOutcomeBid(t) ? `You pay per ${t === 'cpl' ? 'lead' : t === 'cpi' ? 'install' : 'download'} (₹)` : t === 'day' || t === 'dur' ? 'Price (₹)' : t === 'cpa' ? 'You pay per action (₹)' : 'Highest bid (₹)'}
+        hint={[min != null ? `LoopVib's minimum: ${rupees(min)}.` : '', isOutcomeBid(t) ? FULL_BID_NOTE : '', isMoreBid(t) ? MORE_NOTE[t] : ''].filter(Boolean).join(' ') || undefined}>
         <input type="number" min={0} step="0.01" inputMode="decimal" value={price || String(b.maxBid / 100)} onChange={e => { setPrice(e.target.value); setSaved(false); }} aria-invalid={!ok} /></Field>
       {isOutcomeBid(t) && <p className="muted small">You are charged only for each counted {t === 'cpl' ? 'lead' : t === 'cpi' ? 'install' : 'download'}, once. You can dispute a charge from the list below.</p>}
       <FormError err={a.err} />{saved && <p className="muted small" role="status">Saved.</p>}

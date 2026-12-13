@@ -1,4 +1,4 @@
-"""RJI Outreach: OFF by default; the person's own switch (their OFF wins); only public business pages with a gap; nothing sent
+"""RAJI Outreach: OFF by default; the person's own switch (their OFF wins); only public business pages with a gap; nothing sent
 without approval; every message says how to stop; a business's stop ends it; limits; audit; free server model only."""
 import pytest
 from app import models as M

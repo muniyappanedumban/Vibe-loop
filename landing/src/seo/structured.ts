@@ -24,7 +24,7 @@ export function structuredData(path: string, site: string): Json[] {
   const organization: Json = {
     '@context': 'https://schema.org', '@type': 'Organization', ...(orgId ? { '@id': orgId } : {}),
     name: COMPANY.name, ...(site ? { url: site + '/about', logo: site + '/loopvib-icon.png' } : {}),
-    email: COMPANY.email, foundingDate: '2024-04', slogan: MISSION, description: MISSION,
+    email: COMPANY.email, slogan: MISSION, description: MISSION,
     foundingLocation: { '@type': 'Place', name: COMPANY.home + ', India' },
     areaServed: 'India', ...(founder ? { founder } : {}),
     brand: ['LoopVib', ...OTHER_APPS.map(a => a.name)].map(name => ({ '@type': 'Brand', name })),
@@ -40,7 +40,7 @@ export function structuredData(path: string, site: string): Json[] {
     out.push({
       '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'LoopVib',
       applicationCategory: 'SocialNetworkingApplication', operatingSystem: 'Android, iOS',
-      description: 'LoopVib is a social app: Glow for posts and discovery, Hush for private chats and calls, Loops for short video and testing drafts, Blinks, Moods and Hoods communities.',
+      description: 'LoopVib is a social app: Glow for posts and discovery, Hush for private chats and calls, videos for short video and testing drafts, stories, Moods and local groups.',
       featureList: FEATURES.map(f => `${f.name}: ${f.tagline}`),
       publisher: { '@type': 'Organization', name: COMPANY.name },
     });

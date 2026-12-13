@@ -64,14 +64,14 @@ export function Privacy() {
       <ul>
         <li><strong>Account details:</strong> your email address, mobile number, date of birth, @ID and display name, and a password if your account has one (stored only in hashed form).</li>
         <li><strong>Profile:</strong> profile and cover photos, bio and any Facet details you choose to add.</li>
-        <li><strong>Your content:</strong> the Drops, Blinks, Loops, Moods, Echoes, comments, messages, files and Vault items you create.</li>
+        <li><strong>Your content:</strong> the posts, stories, videos, Moods, voice replies, comments, messages, files and Vault items you create.</li>
         <li><strong>Places:</strong> your location, only when you allow it: for example to tag a place, find things nearby, send a place in a chat, or share your live location for a time you choose in Orbit.</li>
         <li><strong>Messages to us:</strong> what you send when you contact support or report something.</li>
       </ul>
       <h3>Information created when you use LoopVib</h3>
       <ul>
-        <li>Your reactions, follows, saves, Squad and Hood memberships.</li>
-        <li>Settings such as privacy choices, Streamdial and wellbeing preferences, and time spent in the app (shown only to you).</li>
+        <li>Your reactions, follows, saves, group and local group memberships.</li>
+        <li>Settings such as privacy choices, feed settings and wellbeing preferences, and time spent in the app (shown only to you).</li>
         <li>IP address and device information in short-lived security logs, used to keep accounts safe and to limit abuse.</li>
         <li>If you make a payment, the order ID from the payment provider. We do not store card details.</li>
       </ul>
@@ -90,9 +90,9 @@ export function Privacy() {
 
       <h2>5. Who can see what</h2>
       <ul>
-        <li><strong>Glow</strong> content is visible to the audience you choose — everyone, Fans, or approved Fans if your profile is private.</li>
+        <li><strong>Glow</strong> content is visible to the audience you choose — everyone, followers, or approved followers if your profile is private.</li>
         <li><strong>Hush</strong> messages and calls are visible only to the people in the conversation.</li>
-        <li><strong>Blinks and Moods</strong> are shown to the audience you choose and disappear after their time is up.</li>
+        <li><strong>Stories and Moods</strong> are shown to the audience you choose and disappear after their time is up.</li>
         <li><strong>Vault</strong> items are visible only to you.</li>
         <li><strong>Facets</strong> show each person only the profile details meant for them.</li>
       </ul>
@@ -102,7 +102,7 @@ export function Privacy() {
       <p>LoopVib data is stored on servers located in India.</p>
 
       <h2>7. How long we keep it</h2>
-      <p>We keep your information while your account is active. Blinks and Moods expire automatically. Security logs are short-lived. When you delete your account, you are signed out and your account is hidden at once, and it enters a waiting time in which you can change your mind; after that, and after a review, your account and content are deleted within the period the law allows, except where we must keep something by law.</p>
+      <p>We keep your information while your account is active. Stories and Moods expire automatically. Security logs are short-lived. When you delete your account, you are signed out and your account is hidden at once, and it enters a waiting time in which you can change your mind; after that, and after a review, your account and content are deleted within the period the law allows, except where we must keep something by law.</p>
 
       <h2>8. Your rights and choices</h2>
       <ul>
@@ -168,8 +168,8 @@ export function Terms() {
       </ul>
       <p>You must also not spam, buy or fake engagement, access accounts or data that aren't yours, or interfere with LoopVib.</p>
 
-      <h2>4. Hoods and communities</h2>
-      <p>Hood owners and moderators set house rules for their Hood and can approve members. These terms still apply in every Hood, and we can act on any Hood that breaks them.</p>
+      <h2>4. Local groups and communities</h2>
+      <p>Local group owners and moderators set house rules for their local group and can approve members. These terms still apply in every local group, and we can act on any local group that breaks them.</p>
 
       <h2>5. Safety and enforcement</h2>
       <p>We act as an intermediary under the Information Technology Act, 2000 and follows the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021. You can report content and accounts in the app or to our Grievance Officer. We may remove content, limit features, or suspend or close accounts that break these terms or the law. You can see your account standing in the app and contact us if you think we made a mistake.</p>

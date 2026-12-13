@@ -17,6 +17,7 @@ CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),  
          ("sandbox_pay", "post", "/sandbox/pay/ord_x?t=bad", None),
          ("cert_verify", "get", "/certificates/VL-INT-0000000000000000", None),      # R78 internship certificate check (vibeloop2)
          ("public_legal", "get", "/public/legal", None),
+         ("web_promo", "get", "/public/promos/web", None),      # Campaign Mirror on the public site (vibeloop4)
          ("help_vote", "post", "/public/help/ask/vote", {"slug": "pay", "helpful": True})]      # Ask LoopVib was-this-helpful (vibeloop8 fold)      # R111a registered business name (vibeloop3; CE 2 Dec: new public bucket)
 
 @pytest.mark.parametrize("bucket,method,url,body", CALLS, ids=[c[2].split("?")[0] for c in CALLS])

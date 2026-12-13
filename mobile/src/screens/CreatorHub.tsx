@@ -1,4 +1,4 @@
-import { skyHero, noGreen } from '../theme/skylineTheme';
+import { skyHero, noGreen, onSpark, sparkOnHero } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { Lx } from '../lib/lexicon';
@@ -91,7 +91,7 @@ export default function CreatorHub({ navigation }: any) {
               <ScoreRing score={sc} size={112} dark target={hero.minScore} />
             </View>
             <View style={{ marginTop: 16 }}>
-              <Bar pct={((b?.total ?? 0) / Math.max(1, hero.members.length)) * 100} color={C.lime} bg="rgba(255,255,255,0.12)" />
+              <Bar pct={((b?.total ?? 0) / Math.max(1, hero.members.length)) * 100} color={sparkOnHero(C.lime)} bg="rgba(255,255,255,0.12)" />
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{b?.total ?? 0} {$t("app.screens.CreatorHub.of", "of")} {hero.members.length} {$t("app.screens.CreatorHub.members_reacted_target", "members reacted · target")} {hero.minScore}</Text>
             </View>
           </LinearGradient>
@@ -142,7 +142,7 @@ export default function CreatorHub({ navigation }: any) {
               <Pressable accessibilityRole="button" key={l.id + d.version} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
                 <Thumb hue={d.hue} w={132} h={196} label={d.title}>
                   <View style={s.thumbTop}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{d.version}</Text></View>
-                  <View style={s.thumbScore}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{v ?? '—'}</Text></View>
+                  <View style={s.thumbScore}><Text style={{ fontWeight: '700', fontSize: 12, color: onSpark(C.ink) }}>{v ?? '—'}</Text></View>
                 </Thumb>
               </Pressable>
             );
@@ -172,7 +172,7 @@ export default function CreatorHub({ navigation }: any) {
 const s = liveSheet(() => StyleSheet.create({
   hero: { borderRadius: 30, padding: 20, overflow: 'hidden' },
   heroGlow: { position: 'absolute', right: -60, top: -60, width: 220, height: 220, borderRadius: 110, backgroundColor: C.pink, opacity: 0.25 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.lime },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: sparkOnHero(C.lime) },
   vibeCount: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingRight: 9, paddingLeft: 3, paddingVertical: 3 },
   quick: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   pendIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

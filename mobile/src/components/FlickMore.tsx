@@ -26,7 +26,7 @@ const reasonWords = (): [string, string][] => [['spam', $t("app.components.Flick
 
 type P = { post: any; navigation: any; onHidden: (id: string) => void };
 export function FlickMore({ post: p, navigation, onHidden }: P) {
-  const on = useSwitch('flicksMoreSheet'); const templateOn = useSwitch('flicksTemplate'); const duetOk = useSwitch('duets'); const dlOn = useSwitch('mediaDownloads'); const flickDlOn = useSwitch('flicksDownloads'); const saveOn = dlOn && flickDlOn;   // R187 §20 (both hooks always run)
+  const on = useSwitch('flicksMoreSheet'); const algoOn = useSwitch('myAlgorithm'); const templateOn = useSwitch('flicksTemplate'); const duetOk = useSwitch('duets'); const dlOn = useSwitch('mediaDownloads'); const flickDlOn = useSwitch('flicksDownloads'); const saveOn = dlOn && flickDlOn;   // R187 §20 (both hooks always run)
   const [open, setOpen] = useState(false); const [view, setView] = useState<'menu' | 'why' | 'speed' | 'report' | 'save'>('menu');
   const [why, setWhy] = useState<string[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [rep, setRep] = useState<ReportState>('idle');
   const rate = useFlickRate(x => x.rate);
@@ -44,6 +44,7 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
       // Sound picker line: goes once bg vibeloop7's Studio reads `preset` (until then the composer only knows the picked sound).
       if (r?.sound?.id) { const d = await call<any>('GET', `/sounds/${encodeURIComponent(r.sound.id)}`).catch(() => null); const x = d?.sound; if (x?.id) useSoundPick.getState().set({ id: x.id, title: x.title, artist: x.artist, url: x.url, durationSec: x.durationSec }); }
       close(); navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
+    algo: () => { close(); navigation.navigate('MyAlgorithm'); },
     speed: () => setView('speed'),
     save: () => setView('save'),
     report: () => setView('report'),
@@ -52,6 +53,7 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
     why: ['bulb', $t("app.components.FlickMore.why", "Why am I seeing this")], interested: ['heart', $t("app.components.FlickMore.interested", "Interested")],
     not: ['close', $t("app.components.FlickMore.not_interested", "Not interested")], remix: ['play', $t("app.components.FlickMore.remix", "Twist")],
     template: ['film', $t("app.components.FlickMore.template", "Use as template")], save: ['download', $t("app.r187.flick_save", "Save")], speed: ['clock', $t("app.components.FlickMore.speed", "Playback speed")],
+    algo: ['spark', $t("app.screens.MyAlgorithm.title", "Your algorithm")],
     report: ['flag', $t("app.components.FlickMore.report", "Report")],
   };
   return (
@@ -61,7 +63,7 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
       {open ? <MoModal visible transparent animationType="slide" onRequestClose={close}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} onPress={close} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickMore.close", "Close")} />
         <View style={s.sheet}><ScrollView>
-          {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine, saveOn }).map(k => (
+          {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine, saveOn, algoOn }).map(k => (
             <Pressable key={k} onPress={() => { setMsg(null); if (!online()) return setMsg($t("app.components.FlickMore.offline", "You are offline.")); act[k](); }} style={s.row} accessibilityRole="button">
               <Icon name={LABEL[k][0] as any} size={18} color={C.ink} /><Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' && rate != null ? ` · ${rate}×` : ''}</Text></Pressable>)) : null}
           {view === 'why' ? <View><Text style={T.h3}>{LABEL.why[1]}</Text>{why === null ? <Text style={T.small}>{$t("app.components.FlickMore.loading", "Loading...")}</Text>

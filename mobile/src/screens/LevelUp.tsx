@@ -1,5 +1,5 @@
 // Level Up — short lessons with "Try it" buttons that open the real feature. Admin-switchable.
-import { noGreen } from '../theme/skylineTheme';
+import { noGreen, sparkOnHero } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
@@ -11,7 +11,7 @@ import { C, PRISM, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Section, Bar } from '../components/UI';
 import { useSocial } from '../store/useSocial';
 const LESSONS: { id: string; track: string; t: string; d: string; mins: number; icon: string; route?: string; params?: any }[] = [
-  { id: 's1', track: 'Start here', t: 'Your @ID, no phone number', d: 'Sign in with a one-time code; keep up to 5 accounts', mins: 2, icon: 'fingerprint', route: 'Accounts' },
+  { id: 's1', track: 'Start here', t: 'Your @ID', d: 'Sign in with a one-time code; keep up to 5 accounts', mins: 2, icon: 'fingerprint', route: 'Accounts' },
   { id: 's2', track: 'Start here', t: 'Glow \u21c4 Hush in one tap', d: 'D-Switch, swipe the switch, Chat Bubble, Dual Pulse, Hop Back', mins: 2, icon: 'chat', route: 'Main' },
   { id: 's3', track: 'Start here', t: 'Two Faces profile', d: 'Separate photo & bio for Glow and Hush', mins: 2, icon: 'user', route: 'EditProfile' },
   { id: 'c1', track: 'Create', t: 'Make your first Drop', d: `Photo or video, ${LENSES.length} tints, tags, place, sound`, mins: 3, icon: 'image', route: 'NewPost' },
@@ -32,7 +32,7 @@ export function Learn({ navigation }: any) {
       <Header title={$t("app.screens.LevelUp.level_up", "Level Up")} sub={$t("app.screens.LevelUp.short_lessons", "Short lessons · tap Try it to open the real feature")} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
         <Ev motionKey="both.r72_shared_lesson_progress_dots" kind="pop" trigger={done}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{done}/{LESSONS.length} {$t("app.screens.LevelUp.lessons_done", "lessons done")}</Text></Ev>
-        <View style={{ marginTop: 10 }}><Bar pct={(done / LESSONS.length) * 100} color={C.lime} bg="rgba(255,255,255,0.3)" /></View>
+        <View style={{ marginTop: 10 }}><Bar pct={(done / LESSONS.length) * 100} color={sparkOnHero(C.lime)} bg="rgba(255,255,255,0.3)" /></View>
       </LinearGradient>
       {tracks.map(tr => (
         <Section key={tr} title={tr}>

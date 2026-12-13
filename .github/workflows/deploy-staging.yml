@@ -68,6 +68,21 @@ jobs:
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps api python -m app.post_upgrade   # idempotent: convs.last_at left over, Game Rewards and adsOutcomeBilling OFF
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d
             docker image prune -f'
+      - name: Site password (admin and website hosts)
+        env:
+          SITE_PW: ${{ secrets.STAGING_SITE_PASSWORD }}
+        run: |
+          if [ -z "$SITE_PW" ]; then echo "::warning::STAGING_SITE_PASSWORD is not set: the staging admin and website addresses keep the lock they had (none on a new server)"; exit 0; fi
+          # over SSH on stdin, hashed on the server; only the hash is kept, and nothing is printed
+          printf '%s\n' "$SITE_PW" | ssh -i ~/.ssh/deploy ubuntu@${{ secrets.STAGING_HOST }} 'set -e
+            cd ~/vibeloop; umask 077
+            E=deploy/staging/.env; DC="docker compose -f deploy/staging/docker-compose.yml --env-file $E"
+            H=$($DC exec -T caddy caddy hash-password --algorithm bcrypt 2>/dev/null) || { echo Could not hash the site password; exit 1; }
+            case "$H" in \$2?\$*) ;; *) echo Could not hash the site password; exit 1;; esac
+            { grep -vE "^SITE_(GATE|HASH)=" "$E"; printf "SITE_GATE=gate_on\nSITE_HASH=\047%s\047\n" "$H"; } > "$E.new"
+            cat "$E.new" > "$E"; rm -f "$E.new"
+            $DC up -d --no-deps caddy
+            echo Site password is on'
       - name: Switch preset (all_on)
         if: ${{ inputs.preset == 'all_on' }}
         run: |

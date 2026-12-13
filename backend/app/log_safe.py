@@ -2,4 +2,4 @@
 
 
 def one_line(v, n: int = 200) -> str:
-    return "".join(c if c.isprintable() else " " for c in str(v))[:n]
+    return "".join(c if c.isprintable() else " " for c in str(v).replace("\r\n", " ").replace("\n", " "))[:n]
