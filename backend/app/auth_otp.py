@@ -158,7 +158,7 @@ def sms_failing() -> bool:
 def sms_total(db: Session) -> None:
     """R162: the whole service's SMS for a day (limits.smsPerDayTotal, 0 = none). Reaching it is an error in the log, so somebody looks."""
     import logging
-    from .ratelimit import _deny, limiter
+    from .ratelimit import limiter
     from .user_app import setting
     most = int(setting(db, "limits.smsPerDayTotal") or 0)
     if not most: return

@@ -154,11 +154,13 @@ def test_recipes_are_hidden_until_checked_by_somebody_else(client, cfg, dated, a
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); u.profile = {**u.profile, "birthDate": "2011-01-01"}; db.commit()
     assert client.get("/myday/recipes/ven-pongal", headers=riya).json()["energy"] is None                                   # under 18: the recipe, no calories
-    assert client.delete("/admin/myday/recipes/ven-pongal", headers=admin).status_code == 409                               # take it off first
+    gone = client.delete("/admin/myday/recipes/ven-pongal", headers=admin)
+    assert gone.status_code == 409                               # take it off first
     assert client.put("/admin/myday/recipes/ven-pongal", headers=admin, json={**RECIPE, "minutes": 30}).status_code == 200  # an edit removes the check
     assert client.get("/myday/recipes/ven-pongal", headers=riya).status_code == 404
     assert client.post("/admin/myday/recipes/ven-pongal/publish", headers=admin, json={"on": False}).status_code == 200
-    assert client.delete("/admin/myday/recipes/ven-pongal", headers=admin).status_code == 200
+    gone = client.delete("/admin/myday/recipes/ven-pongal", headers=admin)
+    assert gone.status_code == 200
     assert client.get("/admin/myday", headers=admin).json()["recipes"] == {"all": 0, "shown": 0, "waiting": 0}
 
 

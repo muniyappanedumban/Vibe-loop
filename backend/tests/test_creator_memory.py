@@ -31,8 +31,10 @@ def test_worked_failed_and_never_repeat(client, riya, admin, on):
 def test_deleting_works_with_the_switch_off(client, riya, on, monkeypatch):
     m = client.post("/me/creator-memory", headers=riya, json={"kind": "worked", "text": "morning posts did well"}).json()
     monkeypatch.setitem(BASE["features"], "creatorMemory", False); cache.clear()
-    assert client.delete(f"/me/creator-memory/{m['id']}", headers=riya).status_code == 200
-    assert client.delete(f"/me/creator-memory/{m['id']}", headers=riya).status_code == 404
+    gone = client.delete(f"/me/creator-memory/{m['id']}", headers=riya)
+    assert gone.status_code == 200
+    gone = client.delete(f"/me/creator-memory/{m['id']}", headers=riya)
+    assert gone.status_code == 404
 
 
 def test_a_try_out_is_neither_boosted_nor_sold_early(client, riya, monkeypatch):
