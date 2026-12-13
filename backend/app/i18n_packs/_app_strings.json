@@ -7796,5 +7796,7 @@
   "app.screens.Social.daily_spark_plain": "Daily Spark ·",
   "app.components.UI.ai_generated_plain": "AI-generated",
   "app.chat.screens.Chats.star_more": "Look in more chats",
-  "app.chat.screens.Chats.star_more_busy": "Looking…"
+  "app.chat.screens.Chats.star_more_busy": "Looking…",
+  "app.chat.screens.Chats.poll_word": "Poll",
+  "app.chat.screens.Chats.a_message": "A message"
 }

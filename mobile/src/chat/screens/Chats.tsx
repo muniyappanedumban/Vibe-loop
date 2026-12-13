@@ -1048,7 +1048,7 @@ export function Starred({ navigation, topSlot }: any) {
       {labels.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>
         <CChip label={$t("app.chat.screens.Chats.all", "All")} active={!label} onPress={() => setLabel(null)} />{labels.map(l => <CChip key={l} label={l} active={label === l} onPress={() => setLabel(l)} />)}</View> : null}
       {shown.map(m => <Leaving key={m.id} going={going.has(m.id)}>
-        <CRow icon="star" title={shortWords(m.plain ?? m.text)} sub={`${m.starLabel ? `${m.starLabel} · ` : ''}${st.convs.find(c => c.id === m.convId)?.title ?? ''} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })}
+        <CRow icon="star" title={shortWords(m.plain ?? m.text) || (m.poll ? `${$t('app.chat.screens.Chats.poll_word', 'Poll')}: ${m.poll.q}` : m.attachment?.name ?? $t('app.chat.screens.Chats.a_message', 'A message'))} sub={`${m.starLabel ? `${m.starLabel} · ` : ''}${st.convs.find(c => c.id === m.convId)?.title ?? ''} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })}
           right={<Text onPress={() => { setEditing(m.id); setDraft(m.starLabel ?? ''); }} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.label_this_message", "Label this message")} style={{ color: CC.teal, fontWeight: '700', padding: 6 }}>{$t("app.chat.screens.Chats.label", "Label")}</Text>} />
         {unstarOn ? <View style={{ flexDirection: 'row', marginTop: -4, marginBottom: 6 }}><CChip label={$t("app.chat.screens.Chats.unstar", "Unstar")} onPress={() => unstar(m)} /></View> : null}
         {editing === m.id ? <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 }}>
