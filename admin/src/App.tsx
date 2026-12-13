@@ -160,6 +160,7 @@ import { PriceComparePage } from './pages/PriceCompare';
 import { MarketingPlansPage } from './pages/MarketingPlans';
 import { MainSwitches } from './pages/MainSwitches';
 import { SettingsTools } from './pages/SettingsTools';
+import { Enterprise } from './pages/Enterprise';
 import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
@@ -256,6 +257,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['filtermanager', 'Filter Manager'],
   ['switchdesk', 'Switch desk'],
   ['settingstools', 'Settings tools'],
+  ['enterprise', 'Enterprise'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
   ['internships', 'Internships'],
@@ -376,6 +378,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   filtermanager: 'config.read',
   switchdesk: 'config.read',
   settingstools: 'config.read',
+  enterprise: 'marketing.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
   competitions: 'config.read',
@@ -3079,6 +3082,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   filtermanager: FilterManager,
   switchdesk: SwitchDesk,
   settingstools: SettingsTools,
+  enterprise: Enterprise,
   gamerewards: GameRewards,
   competitions: Competitions,
   internships: Internships,

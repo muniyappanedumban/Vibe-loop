@@ -85,8 +85,8 @@ def put_one(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessi
 def public_list(db: Session = Depends(get_db)):
     """What the public may see: only websites that are switched on and have an address."""
     from .site_look import shown      # look: banner, links, search details; absent while staff set nothing
-    off = landing_off(db); sky = landing_skyline(db)
-    return [{"key": p["key"], "label": p["label"], "url": p["url"], **({"look": v} if (v := shown(db, p["key"])) else {}), **({"off": off} if p["key"] == "landing" and off else {}), **({"skyline": True} if p["key"] == "landing" and sky else {})}
+    off = landing_off(db); sky = landing_skyline(db); ent = landing_enterprise(db)
+    return [{"key": p["key"], "label": p["label"], "url": p["url"], **({"look": v} if (v := shown(db, p["key"])) else {}), **({"off": off} if p["key"] == "landing" and off else {}), **({"skyline": True} if p["key"] == "landing" and sky else {}), **({"enterprise": True} if p["key"] == "landing" and ent else {})}
             for p in state(db).values() if live(p)]
 
 
@@ -97,6 +97,11 @@ def landing_off(db: Session) -> list[str]:
     """The landing website's parts the admin switched off (Switch Desk); the site hides them and its server refuses their forms."""
     from .realtime import feature
     return [part for part, k in LANDING_PARTS.items() if feature(db, None, k) is False]
+
+def landing_enterprise(db: Session) -> bool:
+    """The website's Enterprise page (it links to the request form on the Ads Manager website): only while enterprise AND entRequestForm are ON. Default OFF."""
+    from .realtime import feature
+    return feature(db, None, "enterprise") is True and feature(db, None, "entRequestForm") is True
 
 def landing_skyline(db: Session) -> bool:
     """R190: the website wears the Skyline design only while the admin has both skyline and landingSkyline ON."""
