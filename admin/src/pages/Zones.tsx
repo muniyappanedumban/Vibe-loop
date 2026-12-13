@@ -1,5 +1,6 @@
 /* Zones: which states, districts and PIN codes each one covers, on a simple map, with what overlaps. Earlier lists can be put back.
    GET/PUT /admin/zones, GET /admin/zones/history. Settings per zone stay in their own layer. */
+import { ReviewSave } from './ReviewSave';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -11,6 +12,8 @@ const LEVELS = ['region', 'zone', 'city', 'town', 'local_area'];
 const list = (s: string) => [...new Set(s.split(/[,\n]/).map(x => x.trim()).filter(Boolean))];
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** The review list leaves out the country list: every zone is inside India. */
+const forReview = (zs: [string, Record<string, unknown>][]) => Object.fromEntries(zs.map(([k, { countries: _c, ...z }]) => [k, z]));
 export function Zones() {
   const { Card, Pill } = KIT;
   const [saved, setSaved] = useState(''); const [tag, setTag] = useState(''); const [zs, setZs] = useState<List | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [past, setPast] = useState<Past[]>([]);
@@ -45,8 +48,7 @@ export function Zones() {
       </div>)}
       <form className="row mt" onSubmit={e => { e.preventDefault(); const k = nk.trim().toUpperCase(); if (/^[A-Z0-9_-]{1,30}$/.test(k) && !zs.some(x => x[0] === k)) { setZs([[k, { name: k, countries: [] }], ...zs]); setNk(''); } else setMsg('A new zone needs its own short name: letters, digits, - or _'); }}>
         <input aria-label="New zone" placeholder="NEW-ZONE" value={nk} onChange={e => setNk(e.target.value)} maxLength={30} /><button className="btn sm ghost" disabled={!nk.trim()}>Add zone</button></form>
-      <div className={'savebar' + (dirty ? ' dirty' : '')}><span>{dirty ? 'Unsaved zone changes.' : 'Every save is kept in the history.'}</span>
-        <div className="row"><button className="btn sm ghost" disabled={!dirty || busy} onClick={() => setZs(JSON.parse(saved))}>Discard</button><button className="btn sm prism" disabled={!dirty || busy} onClick={save}>Save zones</button></div></div>
+      <ReviewSave was={forReview(JSON.parse(saved))} now={forReview(zs)} dirty={dirty} busy={busy} msg="Every save is kept in the history." onDiscard={() => setZs(JSON.parse(saved))} onSave={save} label="Save zones" />
     </Card>
     <div>
       <Card title="States by zone"><p className="muted small">The zone each state gets. Pick a state to move it. A dashed border means no zone lists it.</p>
