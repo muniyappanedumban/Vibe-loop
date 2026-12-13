@@ -17,7 +17,7 @@ function AuthAside({ mode }: { mode: 'login' | 'signup' }) {
       <h1 style={{ fontSize: 'clamp(2rem,1.4rem + 2.8vw,3.25rem)', letterSpacing: '-0.04em', lineHeight: 1.08 }}>
         {mode === 'login' ? 'Welcome back.' : 'Join the loop.'}
       </h1>
-      <p className="lead">{mode === 'login' ? 'Log in with your LoopVib email or @ID.' : 'One account for Glow, Hush, Loops and Hoods.'}</p>
+      <p className="lead">{mode === 'login' ? 'Log in with your LoopVib email or @ID.' : 'One account for Glow, Hush, videos and local groups.'}</p>
       <p className="muted small">Your LoopVib account lives in the LoopVib app. This website has no signed-in area, so it never keeps you signed in here.</p>
     </div>
   );
@@ -57,7 +57,7 @@ export function SpaceLogin({ space }: { space: 'hush' | 'glow' }) {
     <section className="container auth-wrap">
       <div className="form-card stack">
         <h1>Log in to {name}</h1>
-        <p className="lead">{space === 'hush' ? 'Your private chats, calls and Hoods.' : 'Your public posts, Flicks and Blinks.'} One LoopVib account works for both.</p>
+        <p className="lead">{space === 'hush' ? 'Your private chats, calls and local groups.' : 'Your public posts, videos and stories.'} One LoopVib account works for both.</p>
         {webAppLink(space) ? <WebSpaces only={space} /> : <NotConnected mode="login" />}
         <p className="caption">Using the other side? <Link to={space === 'hush' ? '/login/glow' : '/login/hush'}>Log in to {space === 'hush' ? 'Glow' : 'Hush'}</Link>.</p>
       </div>
