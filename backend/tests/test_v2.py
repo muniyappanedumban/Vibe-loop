@@ -133,12 +133,12 @@ def test_request_gate_and_nobody(client, riya):
     c = client.post("/conv", headers=riya, json={"members": ["u5"]}).json()
     assert not c["request"] and c["awaitingAccept"]
     assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "hi Rohan"}).status_code == 200
-    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 409
+    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 200   # owner 13 Dec: no limit by default
     u5 = u(client, "u5")
     theirs = next(x for x in client.get("/conv", headers=u5).json() if x["id"] == c["id"])
-    assert theirs["request"] and client.post(f"/conv/{c['id']}/messages", headers=u5, json={"text": "yo"}).status_code == 409
-    client.patch(f"/conv/{c['id']}", headers=u5, json={"accept": True})
-    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 200
+    assert theirs["request"] and client.post(f"/conv/{c['id']}/messages", headers=u5, json={"text": "yo"}).status_code == 200   # a reply accepts
+    theirs = next(x for x in client.get("/conv", headers=u5).json() if x["id"] == c["id"])
+    assert not theirs["request"]
     assert client.post("/conv", headers=riya, json={"members": ["u5"]}).json()["id"] == c["id"]  # reuse
     client.patch("/me/profile", headers=u(client, "u2"), json={"who_can_message": "nobody"})
     assert client.post("/conv", headers=riya, json={"members": ["u2"]}).status_code == 403
