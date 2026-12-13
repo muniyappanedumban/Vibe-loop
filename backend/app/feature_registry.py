@@ -49,7 +49,7 @@ META = {
     "viewOnce": ("hush", "vibeloop2", "normal", []), "sendLater": ("hush", "vibeloop2", "normal", []),
     "fadeChat": ("hush", "vibeloop2", "normal", []), "readReceipts": ("hush", "vibeloop2", "normal", []),
     "typing": ("hush", "vibeloop2", "normal", []), "voiceNotes": ("hush", "vibeloop2", "normal", []),
-    "hushSettings": ("hush", "vibeloop2", "normal", []), "chatBackup": ("hush", "vibeloop2", "normal", ["e2ee"]), "chatAutoBackup": ("hush", "vibeloop3", "normal", ["chatBackup"]),
+    "hushSettings": ("hush", "vibeloop2", "normal", []), "chatBackup": ("hush", "vibeloop2", "normal", ["e2ee"]), "chatAutoBackup": ("hush", "vibeloop3", "normal", ["chatBackup"]), "webSealOpenApp": ("hush", "vibeloop3", "normal", ["e2ee"]),
     "live": ("glow", "vibeloop1", "normal", []), "liveCamera": ("glow", "vibeloop1", "normal", ["live"]),
     "watchParty": ("glow", "vibeloop1", "normal", ["live"]), "searchV2": ("glow", "vibeloop2", "normal", []),
     "highlights": ("glow", "vibeloop2", "normal", []), "blinkStickers": ("glow", "vibeloop2", "normal", []),
@@ -159,6 +159,7 @@ META["vibeCapsulePlace"] = ("glow", "vibeloop7", "normal", ["vibeCapsule"])   # 
 META["vibeEcho"] = ("glow", "vibeloop7", "normal", ["echoes"])   # R167-09
 META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
 META["vibeFlow"] = ("glow", "vibeloop7", "normal", [])   # R167-15
+META["vibeStage"] = ("glow", "vibeloop3", "normal", [])   # R167-16
 META["avatarMaker"] = ("core", "vibeloop6", "normal", [])
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])

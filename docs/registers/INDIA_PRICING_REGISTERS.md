@@ -185,6 +185,10 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `trust.trustcheck.national` | trust | Trustcheck, national | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
 | `trust.trustcheck.seva` | trust | Trustcheck, seva | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
 | `stickers.sticker_pack` | stickers | Sticker pack | 0 | proposed | sticker_pack | buyer | sticker_pack | refund_if_not_delivered | no |
+| `magic.extra_edit_a` | magic | Extra edit A | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
+| `magic.extra_edit_b` | magic | Extra edit B | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
+| `magic.extra_edit_c` | magic | Extra edit C | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
+| `magic.extra_edit_ads` | magic | Extra edit ads | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
 
 Owner approval 28 Nov: the §7 Glow ad rate card is live at exactly its proposed amounts (setup ₹5, creative review ₹0,
 minimum budget ₹50, CPM ₹20/1,000, CPC ₹2, CPV ₹1, CPI ₹5, CPA ₹10, fixed placement ₹99/day; CPL = leads.valid_lead_response ₹1);

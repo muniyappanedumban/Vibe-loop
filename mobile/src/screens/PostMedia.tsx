@@ -277,7 +277,7 @@ export function EditPost({ navigation, route }: any) {
         {err ? <Card><Text style={T.body}>{err}</Text></Card> : !p ? <SkeletonCard /> : (<>
           {hasMedia ? <Card style={{ marginBottom: 12 }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.PostMedia.photos_videos", "Photos & videos")}</Text>
-            <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            <MediaTray magic="post" tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
             <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} />
             {busy ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.PostMedia.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text> : null}
           </Card> : null}

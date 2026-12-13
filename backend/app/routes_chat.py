@@ -205,7 +205,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
     from .trust import add_seals      # R123: a list's seals come with prefetch_convs, in one lookup
     seals_on = (lambda ms: add_seals(db, ms, "hush")) if pre is None else (lambda ms: [{**m, "seals": pre["seals"][m["id"]]} if m["id"] in pre["seals"] else m for m in ms])
-    e2ee = (not c.group and pair_ready(c.members, pre["keys"])) if pre is not None else conv_e2ee(db, c)
+    e2ee = (not c.group and c.id not in pre["shared"] and pair_ready(c.members, pre["keys"])) if pre is not None else conv_e2ee(db, c)
     return {"id": c.id, "title": title, "group": c.group, "members": seals_on([user_json(x) for x in others]), "folder": st.get("folder"), **({"moodBubbles": mb} if (mb := __import__("app.mood_bubble", fromlist=["moods_of"]).moods_of(db, c, me)) else {}), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
@@ -244,10 +244,15 @@ def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
     from .trust import seals_for
     pids = {p for c in convs if (p := parent_id(c))}
     parents = set(db.scalars(select(M.Conv.id).where(M.Conv.id.in_(pids), mine(db, me)))) if pids else set()
-    return {"users": users, "last": last, "unread": unread, "keys": keys, "parents": parents, "seals": seals_for(db, member_ids - {me.id}, "hush")}
+    return {"users": users, "last": last, "unread": unread, "keys": keys, "shared": __import__("app.biz_inbox", fromlist=["shared_ids"]).shared_ids(db, convs), "parents": parents, "seals": seals_for(db, member_ids - {me.id}, "hush")}
+
+def team_shared(db: Session, c: M.Conv) -> bool:
+    """A chat the customer agreed to share with the business's team (biz_inbox) is read by the server: never encrypted meanwhile."""
+    from .biz_inbox import is_shared
+    return is_shared(db, c)
 
 def conv_e2ee(db: Session, c: M.Conv) -> bool:
-    return not c.group and pair_ready(c.members, e2ee_ready(db, set(c.members)))
+    return not c.group and not team_shared(db, c) and pair_ready(c.members, e2ee_ready(db, set(c.members)))
 
 def pair_key(a: str, b: str) -> str: return "|".join(sorted((a, b)))
 
@@ -648,6 +653,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls", "viewonce": "viewOnce"}.get(kind)
     if flag and not feature(db, u, flag): raise HTTPException(403, "Not enabled")
     if b.sendAt is not None and not feature(db, u, "sendLater"): raise HTTPException(403, "Send later is turned off")
+    if (b.enc or b.sealed) and team_shared(db, c): raise HTTPException(409, "This chat is shared with the business's team, so it isn't encrypted right now. Nothing was sent.")
     enc = None; extra_kw = {}
     ek = kind      # what the encryption checks see: a sealed view-once is an encrypted text that opens once
     if kind == "viewonce" and (b.enc or b.sealed):

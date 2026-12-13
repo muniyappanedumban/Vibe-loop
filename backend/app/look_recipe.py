@@ -65,7 +65,13 @@ def check_layers(db: Session, u: M.User, items: list | None, public: bool) -> li
     from .routes_trust import is_teen
     if any(s.kind == "moji" for s in items): raise HTTPException(400, "VibeMoji stickers aren't available on Blinks")
     from .realtime import feature
-    return [{**s, "photo": 0} for s in check_items(items, True, is_teen(u) and public, db is not None and feature(db, u, "exportLayers") is True, db is not None and feature(db, u, "drawLayers") is True)]
+    return [{**s, "photo": 0} for s in check_items(items, True, is_teen(u) and public, db is not None and feature(db, u, "exportLayers") is True, db is not None and feature(db, u, "drawLayers") is True, _styled(db, u, items, "blink"))]
+
+def _styled(db: Session, u: M.User, items: list, use: str) -> dict | None:
+    """Asked only when a layer has a font, a style or an icon: a plain one costs no extra reads."""
+    if not any(s.kind == "icon" or s.font or s.style or s.color2 for s in items): return None
+    from .text_styles import allowed
+    return allowed(db, u, use)
 
 def forget(db: Session, spark_ids: list):
     """The Blinks are gone: so is what was written on them, and their view limits."""

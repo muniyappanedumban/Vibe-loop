@@ -967,6 +967,7 @@ def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(cur
 def end_ties(db: Session, a: str, b: str):
     """A block ends the friendship, the follows and what was asked between the two, both ways. Taking the block off brings nothing back. Blocks from before this
     keep their rows: every reader asks for the block (v2common)."""
+    from .biz_inbox import end_for; end_for(db, a, b)      # a chat shared with a business's team stays stopped after an unblock
     for x, y in ((a, b), (b, a)):
         db.execute(delete(M.Friend).where(M.Friend.user_id == x, M.Friend.friend_id == y)); db.execute(delete(M.Edge).where(M.Edge.user_id == x, M.Edge.kind == "follow", M.Edge.target == y))
         for R in (M.FriendRequest, M.FollowRequest): db.execute(delete(R).where(R.from_id == x, R.to_id == y, R.status == "pending"))
@@ -1440,6 +1441,8 @@ from . import routes_places; app.include_router(routes_places.router)  # Places:
 from . import moments; app.include_router(moments.router)  # Moments/Sparks: names, show time, replays, shorter Moods (vlq #335)
 from . import filter_catalog; app.include_router(filter_catalog.router)  # one filter catalog: preview filters + lenses + magic filters (features.filterCatalog, OFF)
 from . import magic_filters; app.include_router(magic_filters.router)  # magic filters baked by FFmpeg (vlq #329, features.magicFilters)
+from . import text_styles; app.include_router(text_styles.router)  # fonts, text styles, icons, own fonts (features.magicFonts, OFF)
+from . import magic_edit; app.include_router(magic_edit.router)  # Magic Edit: eraser, remove and fix text, sizes (features.magicEdit, OFF)
 from . import hls; app.include_router(hls.router)  # HLS renditions (EM-18-020, features.hlsRenditions)
 from . import follow_lists; app.include_router(follow_lists.router)  # followers / following lists (EM-17-086/087)
 from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
@@ -1456,6 +1459,7 @@ from . import vibe_capsule; app.include_router(vibe_capsule.router)  # R167-08 (
 from . import vibe_echo; app.include_router(vibe_echo.router)  # R167-09 (features.vibeEcho, OFF)
 from . import vibe_archive; app.include_router(vibe_archive.router)  # R167-10 (features.vibeArchive, OFF)
 from . import vibe_flow; app.include_router(vibe_flow.router)  # R167-15 (features.vibeFlow, OFF)
+from . import vibe_stage; app.include_router(vibe_stage.router)  # R167-16 (features.vibeStage, OFF)
 from . import snap_score; app.include_router(snap_score.router)  # R164 snap score (features.snapScore, OFF, adults only)
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import ads_delivery; app.include_router(ads_delivery.router)   # R114 port: why an ad did or did not show
@@ -1506,6 +1510,7 @@ from . import badges; app.include_router(badges.router)  # #348 verification bad
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
 from . import creator_team; app.include_router(creator_team.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
+from . import biz_inbox; app.include_router(biz_inbox.router)  # 41 decisions #31: shared business inbox (features.bizInbox, OFF)
 from . import drop_series; app.include_router(drop_series.router)  # gap L850 creator series (features.dropSeries, OFF)
 from . import sticker_store; app.include_router(sticker_store.router)  # gap L199 sticker store (features.stickerStore, OFF; no packs until the admin uploads art)
 from . import vibe_forge; app.include_router(vibe_forge.router)  # R167-06 VibeForge roles: may_edit() for co-editing (features.vibeForge, OFF)

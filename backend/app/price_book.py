@@ -76,6 +76,9 @@ SEED: list[tuple[str, str, str, int, bool]] = [
     # §5 media downloads — PROPOSED, amount not approved: price 0 placeholder, OFF. Per media item, needs a ref.
     # L199 sticker packs (11 Dec) — PROPOSED, no price: ₹0 placeholder, OFF until the admin sets a price (two-person publish). One pack per line, needs a pack id.
     ("stickers", _A, "Sticker pack", 0, False),
+    # Magic Edit (owner 13 Dec): edits above the day's count, paid with service credits. No price yet: ₹0, OFF until two people publish one (₹1–₹9).
+    # a/b/c: the admin chooses which plan pays which; ads: businesses in Ads Manager.
+    *[("magic", _A, f"Extra edit {k}", 0, False) for k in ("A", "B", "C", "ads")],
     *[("downloads", _A, n, 0, False) for n in ("Watermark-free download", "UHD download", "Watermark-free repost")],
     # §7 ad rate card — PROPOSED, not market-validated, OFF. Glow + approved public web only; never Hush.
     *[("ads", _A, n, r, False) for n, r in [("Campaign setup", 5), ("Optional creative review", 0), ("Minimum campaign budget", 50),
@@ -126,6 +129,7 @@ META: dict[str, dict] = {
     "trust": {**_SVC, "module": "trust", "unit": "seal_or_check", "feeType": "trust", "entitlement": "one_seal_or_check", "refundPolicy": "check_refunded_if_not_approved"},
     "credit_packs": {**_SVC, "module": "wallet", "unit": "pack", "feeType": "pack", "entitlement": "service_credits",
                      "refundPolicy": "unused_credits_refundable_no_cash_out"},
+    "magic": {**_SVC, "module": "glow", "unit": "edit", "entitlement": "one_edit", "refundPolicy": "not_charged_if_failed"},
     "stickers": {**_SVC, "module": "glow", "unit": "sticker_pack", "feeType": "sticker_pack", "entitlement": "one_pack", "refundPolicy": "refund_if_not_delivered"},
     "downloads": {**_SVC, "module": "glow", "unit": "media_item", "payer": "viewer", "beneficiary": "creator_and_platform",
                   "feeType": "media_unlock", "entitlement": "per_media_item", "refundPolicy": "refund_if_not_delivered"},
