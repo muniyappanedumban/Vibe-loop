@@ -254,7 +254,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['studioadmin', 'Studio Tools'],
   ['controltower', 'Reach control'],
   ['postdesk', 'Post desk'],
-  ['settingsregistry', 'Settings registry'],
+  ['settingsregistry', 'All user settings'],
   ['onetap', 'OneTap Orders'],
   ['themesmod', 'Shared Themes'],
   ['gamesdesk', 'Games'],
@@ -703,7 +703,7 @@ function Dashboard() {
           </ul>
         </Card>
       </div>
-      {audit.data ? <Card title="Recent admin activity" extra={<a className="link" href="#/audit">Open audit log →</a>}><AuditTable rows={audit.data} /></Card> : null}
+      {audit.data ? <Card title="Recent admin activity" extra={<a className="link" href="#/audit">Open the history →</a>}><AuditTable rows={audit.data} /></Card> : null}
     </>;
   }}</Gate>;
 }
@@ -880,7 +880,7 @@ function Audit() {
   const [q, setQ] = useState('');
   const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
   return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => tell(e.message))}>Export CSV</button></div>}>
-    <p className="note">Server-side search over the persistent audit log (latest 200). Entries cannot be edited or deleted from this console.</p>
+    <p className="note">Search of the saved history of admin actions (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <AuditTable rows={r.data} />}</Card>;
 }
 
@@ -1804,7 +1804,7 @@ function LanguagesPage() {
           return <a key={l} href={'#/languages?lang=' + l} className={'qrow langrow' + (l === code ? ' on' : '')}><span><b>{LANG_NAMES[l] ?? l}</b> <code>{l}</code></span><Bar v={n} max={Math.max(keys.length, 1)} /><span className="num">{n}/{keys.length}</span></a>; })}</Card>
       </div>
       <Card title={`Strings · lang:${code} (${LANG_NAMES[code] ?? code})`} extra={<div className="row"><Pill tone="violet">{done}/{keys.length} translated</Pill>{sDirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}<Search v={q} set={setQ} ph="Filter keys…" /></div>}>
-        <p className="note">Empty means the app falls back to English. <code>nav.&lt;Key&gt;</code> strings also rename bottom tabs. Saved to layer <code>lang:{code}</code>.</p>
+        <p className="note">Empty means the app falls back to English. <code>nav.&lt;Key&gt;</code> strings also rename bottom tabs. Saved for the group <code>lang:{code}</code>.</p>
         <table className="strings"><thead><tr><th>Key</th><th>English fallback</th><th>{LANG_NAMES[code] ?? code}</th></tr></thead><tbody>
           {shown.map(k => <tr key={k} className={sd[k] ? '' : 'missing'}><td className="mono small">{k}</td><td className="muted">{enNav[k] ?? enFor(k)}</td>
             <td><input className="wide" aria-label={k} value={sd[k] ?? ''} placeholder="(English)" onChange={ev => setSd(s => { const n = { ...s }; if (ev.target.value) n[k] = ev.target.value; else delete n[k]; return n; })} /></td></tr>)}
@@ -2222,7 +2222,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
   const dirty = Object.keys(d).length > 0;
   return <Card title={p.name} extra={<div className="row">{v.configured ? <Pill tone="mint">connected</Pill> : <Pill tone="gray">not set</Pill>}{!!val('mode') && <Pill tone={val('mode') === 'live' ? 'red' : 'amber'}>{String(val('mode'))}</Pill>}</div>}>
     <p className="note">{p.desc}</p>
-    {!!v0?.mode && <Field label="Mode" hint="Test uses sandbox / test keys — no real money moves."><Tabs v={String(val('mode'))} set={m => setD({ ...d, mode: m })} opts={[['test', 'Test'], ['live', 'Live']]} /></Field>}
+    {!!v0?.mode && <Field label="Mode" hint="Test uses test mode / test keys — no real money moves."><Tabs v={String(val('mode'))} set={m => setD({ ...d, mode: m })} opts={[['test', 'Test'], ['live', 'Live']]} /></Field>}
     {!v0 && <p className="note">This Plug isn’t on the server yet — update the backend to save it.</p>}
     {p.k === 'maps' && <Field label="Provider"><select value={String(val('provider'))} onChange={e => setD({ ...d, provider: e.target.value })}><option value="google">Google</option><option value="mapbox">Mapbox</option></select></Field>}
     {p.k === 'ai' && <Field label="Provider"><select value={String(val('provider') || 'anthropic')} onChange={e => setD({ ...d, provider: e.target.value })}><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></Field>}
@@ -2841,7 +2841,7 @@ function E2eePage() {
             <li>Push previews for encrypted messages always say “New message”.</li>
             <li>We can still see metadata: who is in a chat, when messages were sent, and sizes.</li>
           </ul></Card>
-        <Card title="Honest scope">
+        <Card title="What this does and does not do">
           <ul className="steps">
             <li>Each message is sealed with <b>NaCl box</b> (X25519 + XSalsa20-Poly1305) to the recipient’s device public key.</li>
             <li><b>No forward secrecy yet</b> — a leaked device private key could decrypt that device’s past messages. A ratchet (Signal-style) is not built.</li>

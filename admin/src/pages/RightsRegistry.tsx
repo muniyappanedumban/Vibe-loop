@@ -24,7 +24,7 @@ export function RightsRegistry() {
   return (
     <div className="grid">
       {msg ? <p className="small">{msg}</p> : null}
-      <Card title="Rights registry" extra={<div className="row">{['PENDING_REVIEW', 'APPROVED', 'SUSPENDED', 'REJECTED'].map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s.replace('_', ' ').toLowerCase()} {list.data?.counts[s] ?? 0}</button>)}</div>}>
+      <Card title="Rights records" extra={<div className="row">{['PENDING_REVIEW', 'APPROVED', 'SUSPENDED', 'REJECTED'].map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s.replace('_', ' ').toLowerCase()} {list.data?.counts[s] ?? 0}</button>)}</div>}>
         {!list.data ? <p className="muted">{list.error ?? 'Loading…'}</p> : !list.data.assets.length ? <p className="muted">Nothing here.</p> : (
           <table><thead><tr><th>Asset</th><th>Holder</th><th>Licence</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.assets.map(a => (
@@ -45,7 +45,7 @@ export function RightsRegistry() {
           <ol className="small">{one.data.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} · {h.action} · {h.by}</li>)}</ol>
         </Card>) : null}
       {list.data ? <RightsRules rules={list.data.settings} reload={list.reload} /> : null}
-      <Card title="File a rights record (JSON)">
+      <Card title="File a rights record (code form)">
         <textarea rows={14} style={{ width: '100%', fontFamily: 'monospace' }} value={form} onChange={e => setForm(e.target.value)} />
         <div className="row mt"><button className="btn sm prism" onClick={() => go(async () => {
           let v: Record<string, unknown>; try { v = JSON.parse(form); } catch { return 'Not valid JSON'; }

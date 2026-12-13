@@ -12,7 +12,7 @@ type Row = { id: string; section: string; name: string; kind: string; default: u
 type Doc = { version: number; sections: { id: string; name: string }[]; rows: Row[]; versions: { version: number; at: number; by: string; reason: string }[] };
 const PATH = '/admin/settings-registry';
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-const shown = (v: unknown) => (v === undefined ? 'normal' : v === true ? 'on' : v === false ? 'off' : String(v));
+const shown = (v: unknown) => (v === undefined ? 'normal' : v === null || v === '' ? 'not set' : v === true ? 'on' : v === false ? 'off' : String(v));
 
 export function SettingsRegistry() {
   const { Card } = KIT;
@@ -25,7 +25,7 @@ export function SettingsRegistry() {
     catch (e) { setMsg((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
-  if (!d) return <Card title="Settings registry">{msg || 'Loading…'}</Card>;
+  if (!d) return <Card title="All user settings">{msg || 'Loading…'}</Card>;
 
   const set = (id: string, k: keyof Rule, v: unknown) => setRules(r => { const x = { ...(r[id] ?? {}), [k]: v }; if (v === undefined) delete x[k]; const out = { ...r, [id]: x }; if (!Object.keys(x).length) delete out[id]; return out; });
   const changed = JSON.stringify(rules) !== JSON.stringify(Object.fromEntries(d.rows.filter(r => Object.keys(r.rule).length).map(r => [r.id, r.rule])));
@@ -54,7 +54,7 @@ export function SettingsRegistry() {
   };
 
   return <>
-    <Card title="Settings registry">
+    <Card title="All user settings">
       <p className="note">Every setting people see in the app: whether it is shown, what it starts as, and whether people may change it. You can only take away here, never add. A privacy, safety or money setting waits for a second person. Saved {d.version} times.</p>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <input type="search" aria-label="Search every setting" placeholder="Search every setting" value={q} onChange={e => setQ(e.target.value)} />
