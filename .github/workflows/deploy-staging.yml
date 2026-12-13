@@ -11,6 +11,12 @@ on:
       confirm:
         description: 'Type DEPLOY to deploy develop to staging'
         required: true
+      preset:
+        description: 'Switch preset after the deploy (staging only): none, or all_on = every built feature ON; money, cash, payouts and legal holds stay OFF'
+        required: false
+        default: none
+        type: choice
+        options: [none, all_on]
 
 # Least privilege: the token can only read the repo. Checkout, cache and upload-artifact need nothing more;
 # deploys use the SSH key secret, not the GitHub token.
@@ -56,6 +62,14 @@ jobs:
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps api python -m app.post_upgrade   # idempotent: convs.last_at left over, Game Rewards and adsOutcomeBilling OFF
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d
             docker image prune -f'
+      - name: Switch preset (all_on)
+        if: ${{ inputs.preset == 'all_on' }}
+        run: |
+          ssh -i ~/.ssh/deploy ubuntu@${{ secrets.STAGING_HOST }} 'set -e
+            cd ~/vibeloop
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps \
+              -v "$PWD/backend/scripts:/app/scripts:ro" -v "$PWD/admin/src/deadSwitches.ts:/admin/src/deadSwitches.ts:ro" \
+              api python scripts/staging_preset.py --apply'   # refuses unless ENV is dev/staging; prints switch names only, never a secret
       - name: Health check
         run: |
           for _ in $(seq 1 30); do
