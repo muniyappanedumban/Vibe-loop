@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { sure } from '../Ask';
 
 type Theme = { id: string; name: string; mark: string | null; colours: { bg?: string; fg?: string }; rules: { slowModeSec: number; onlyAdminsPost: boolean; voiceRoom: boolean; stage: boolean } };
 const SLOW: [number, string][] = [[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']];
@@ -37,7 +38,7 @@ export function RoomThemes() {
           <td><span style={{ background: t.colours.bg, color: t.colours.fg, padding: '2px 8px', borderRadius: 8 }}>{t.name}</span></td><td>{SLOW.find(([v]) => v === t.rules.slowModeSec)?.[1] ?? `${t.rules.slowModeSec} s`}</td>
           <td>{RULES.filter(([k]) => t.rules[k]).map(([, l]) => l).join(', ') || 'Everyone posts'}</td>
           <td className="r"><button className="btn sm ghost" aria-label={`Change ${t.name}`} onClick={() => { setMsg(''); setEdit(t); }}>Change</button>{' '}
-            <button className="btn sm ghost" disabled={busy} aria-label={`Remove ${t.name}`} onClick={() => { if (window.confirm(`Remove the theme "${t.name}"? Groups that use it keep their rules.`)) void put(now => now.filter(x => x.id !== t.id), 'Removed'); }}>Remove</button></td></tr>)}</tbody></table>}
+            <button className="btn sm ghost" disabled={busy} aria-label={`Remove ${t.name}`} onClick={async () => { if (await sure(`Remove the theme "${t.name}"? Groups that use it keep their rules.`)) void put(now => now.filter(x => x.id !== t.id), 'Removed'); }}>Remove</button></td></tr>)}</tbody></table>}
     </>}</Gate>
   </Card>;
 }
