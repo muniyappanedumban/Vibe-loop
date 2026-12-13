@@ -109,3 +109,40 @@ def test_a_number_says_nothing_about_who_has_an_account(client, riya, sw, number
     assert client.put("/me/contacts/findable", headers=riya, json={"on": True}).status_code == 200; ask = lambda n: client.post("/me/chosen/number", headers=riya, json={"phone": n})      # noqa: E731
     assert [x["id"] for x in ask(A).json()["items"]] == ["u1"]; hidden, none = ask(B), ask("+919811112222"); assert hidden.status_code == none.status_code == 200 and hidden.json() == none.json() == {"items": []}
     sw("chosenPickNumber", False); assert ask(A).status_code == 404
+
+
+def test_the_chosen_never_learn_of_each_other(client, riya, sw):
+    """vibeloop9's hole: comments, replies, likes, votes, Echoes, tags and numbers told one chosen person about another."""
+    (ha, a), (hb, b) = who(client, 1), who(client, 2)
+    pid = post(client, riya, [a, b], poll={"q": "Tea?", "options": ["Yes", "No"]}).json()["id"]; say = lambda h, t, **k: client.post(f"/posts/{pid}/comments", headers=h, json={"text": t, **k})
+    first = say(ha, "from a @u2"); assert first.status_code == 200, first.text; ca = first.json()["comment"]["id"]
+    say(riya, "answer to a", replyTo=ca); own = say(riya, "for all").json()["comment"]["id"]; say(hb, "from b")
+    assert say(hb, "x", replyTo=ca).status_code == 404 and client.post(f"/comments/{ca}/like", headers=hb).status_code == 404
+    client.post(f"/comments/{own}/like", headers=ha); client.post(f"/posts/{pid}/react", headers=ha, json={"key": "heart"}); client.post(f"/posts/{pid}/share", headers=ha)
+    voted = client.post(f"/posts/{pid}/vote", headers=ha, json={"option": 0})
+    with SessionLocal() as db: db.add(M.Echo(post_id=pid, by=a, url="/media/zz.m4a", duration_sec=3)); db.commit()
+    r = client.get(f"/posts/{pid}/comments", headers=hb).json(); assert [x["text"] for x in r["items"]] == ["for all", "from b"] and r["total"] == 2 and r["items"][0]["likes"] == 0
+    p = client.get(f"/posts/{pid}", headers=hb); d = p.json(); assert "from a" not in p.text and "answer to a" not in p.text and a not in d["authors"]
+    assert d["commentCount"] == 2 and not any(d["reactions"].values()) and d["views"] is None and d["shares"] is None
+    assert voted.status_code == 200, voted.text; assert [o["votes"] for o in d["poll"]["options"]] == [0, 0]
+    for q in ("echoes", "tags", "why"): assert a not in client.get(f"/posts/{pid}/{q}", headers=hb).text
+    with SessionLocal() as db: assert not [x for x in db.scalars(select(M.Notice).where(M.Notice.user_id == b)) if "from a" in (x.body or "") or "mentioned" in (x.title or "")]
+    o = client.get(f"/posts/{pid}", headers=riya).json(); assert o["reactions"]["heart"] == 1 and o["shares"] == 1 and o["commentCount"] == 4      # the author sees everything
+    assert voted.status_code == 200, voted.text; assert o["poll"]["options"][0]["votes"] == 1
+    assert [x["text"] for x in client.get(f"/posts/{pid}/comments", headers=ha).json()["items"]] == ["from a @u2", "answer to a", "for all"]
+
+
+def test_a_hidden_post_never_makes_its_author_a_suggestion(client, riya, sw):
+    (_, a), (hb, b) = who(client, 1), who(client, 2)
+    with SessionLocal() as db:
+        u = db.get(M.User, b); u.social = {**(u.social or {}), "interests": ["zqxhobby"]}; db.commit()
+    assert post(client, riya, [a], interest="zqxhobby").status_code == 200
+    r = client.get("/onboarding/suggestions", headers=hb); assert r.status_code == 200 and "zqxhobby" not in r.text.lower()
+
+
+def test_what_the_chosen_wrote_never_opens_to_others(client, riya, sw):
+    ha, a = who(client, 1); go = lambda p, x: client.patch(f"/posts/{p}", headers=riya, json={"audience": x}).status_code
+    quiet = post(client, riya, [a]).json()["id"]; assert go(quiet, "public") == 200      # nobody answered: the author may open it
+    pid = post(client, riya, [a]).json()["id"]; client.post(f"/posts/{pid}/comments", headers=riya, json={"text": "mine"}); assert client.post(f"/posts/{pid}/comments", headers=ha, json={"text": "hi"}).status_code == 200
+    assert go(pid, "public") == go(pid, "circle") == 409 and go(pid, "quiet") == 200 and go(pid, "public") == 409      # nor by way of "Only me"
+    assert client.get(f"/posts/{pid}", headers=ha).status_code == 404 and client.get(f"/posts/{pid}", headers=riya).json()["audience"] == "quiet"

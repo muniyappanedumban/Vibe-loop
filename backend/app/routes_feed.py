@@ -167,10 +167,15 @@ def _held_shown(db: Session, c: M.Comment, me: M.User) -> bool:
     from .private_account import writer_told
     p = db.get(M.Post, c.post_id); return bool(p) and writer_told(db, p.author_id, me.id, True, c.text)
 
+def _likes(db: Session, c: M.Comment, me: M.User) -> int:
+    """On a post for chosen people only its author sees how many: others get their own like and the author's."""
+    by = c.liked_by or []; p = db.get(M.Post, c.post_id)
+    return len(by) if not p or p.audience != "chosen" or p.author_id == me.id else len({me.id, p.author_id} & set(by))
+
 def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
     by = db.get(M.User, c.by)
     return {"id": c.id, "postId": c.post_id, "by": me_id(c.by, me), "user": user_json(by) if by else None, "text": c.text, "at": c.at,
-            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": _held_shown(db, c, me),
+            "replyTo": c.reply_to, "likes": _likes(db, c, me), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": _held_shown(db, c, me),
             "editedAt": c.edited_at, "pinned": bool(c.pinned), "mediaUrl": c.media_url, "moji": c.moji, "folded": _fold(db, me, c),
             "creatorHeart": _creator_heart(db, c, me)}
 

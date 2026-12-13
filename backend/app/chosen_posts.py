@@ -65,7 +65,13 @@ def remember(db: Session, p: M.Post, v: dict | None):
     if p.audience == AUD and v:
         if r: r.value = v
         else: db.add(M.KV(ns=NS, key=p.id, value=v))
-    elif p.audience != AUD and r: db.delete(r)
+    elif p.audience not in (AUD, "quiet") and r: db.delete(r)      # "Only me" keeps the list, so stays_closed() still knows where its comments come from
+
+def stays_closed(db: Session, p: M.Post, to: str | None):
+    """The chosen wrote for the author alone: once somebody has, the post never opens to others (it would show their words and that they were chosen). Also not by way of "Only me"."""
+    if to in (None, AUD, "quiet") or not (p.audience == AUD or (p.audience == "quiet" and db.get(M.KV, (NS, p.id)))): return
+    if any(db.scalar(select(X.id).where(X.post_id == p.id, X.by != p.author_id).limit(1)) for X in (M.Comment, M.Echo)):
+        raise HTTPException(409, "People you chose have answered here. Post it again to share it with others")
 
 def may_see(db: Session, p: M.Post, me: M.User) -> bool:
     """No list: nobody (a post whose list was lost never opens)."""
