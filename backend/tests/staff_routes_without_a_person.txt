@@ -273,3 +273,7 @@
 /admin/i18n/{lang}/reviewer
 /admin/pulse/posts/{pid}
 /admin/pulse/posts/{pid}/freeze
+/admin/myday/recipes/{slug}
+/admin/myday/recipes/{slug}/check
+/admin/myday/recipes/{slug}/publish
+/admin/text-styles/fonts/{fid}

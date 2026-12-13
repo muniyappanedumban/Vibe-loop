@@ -116,7 +116,8 @@ KNOWN = {("auth_otp.py", "register_verify"): "holds", ("routes_identity.py", "_o
          ("routes_recovery.py", "change_confirm"): "holds", ("routes_recovery.py", "staff_recover"): "holds", ("own_email.py", "confirm"): "holds (by _held)",
          ("signup_proof.py", "proved"): "called by the doors", ("signup_proof.py", "confirmed"): "called by the second step", ("routes_trust.py", "purge_user"): "an erasure: the address becomes nobody's, 2 and 3 only",
          ("auth_otp.py", "finish_phone_only"): "a number-only account (access.emailRequiredAtSignup off): it writes a placeholder nobody can receive at (<random>@phone.vibeloop.invalid), never a person's address, and never calls it proved",
-         ("enterprise.py", "ask"): "a company request's own contact address (ent_requests.email), never an account's"}
+         ("enterprise.py", "ask"): "a company request's own contact address (ent_requests.email), never an account's",
+         **{("magic_edit.py", f): "its own done() (an edit that was paid for is finished), not an address" for f in ("bake", "clean", "fix_text", "settle_job", "sizes")}}
 def test_a_new_door_is_written_down():
     """Assigned to .email or .email_verified of anything, setattr with one of them, or one of the proving calls. Not seen: an UPDATE written in SQL or with update()."""
     app = pathlib.Path(SP.__file__).parent; out = set()
