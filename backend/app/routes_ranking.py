@@ -117,6 +117,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         if mode == "trending": f["relationship"] = f["interaction"] = f["category"] = 0.0
         feats[p.id] = f
         scored.append((RK.score(f, cfg, ctx), p))
+    if mode in ("foryou", "trending"):
+        from . import pulse_score; scored = pulse_score.apply(db, u, scored, eng, comp, t0)      # 41 decisions #36: staged reach by Pulse Score (features.pulseScore, OFF: unchanged)
     boosts = {}
     if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))

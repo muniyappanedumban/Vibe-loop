@@ -32,7 +32,7 @@ def test_user_model_screen_free_and_fee(client, riya, admin, on):
     client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"plus": "advanced"}})
     m = client.get("/rji/model", headers=riya); assert m.status_code == 200, m.text
     m = m.json()
-    assert m["free"]["cost"].startswith("Free forever") and m["free"]["active"] is True and m["free"]["offline"] is True
+    assert m["free"]["cost"].startswith("Runs on your device") and m["free"]["active"] is True and m["free"]["offline"] is True
     assert m["advanced"]["adminEnabled"] is False                 # externalOn OFF by default = no outside spend
     assert m["advanced"]["unlockTier"] == "plus" and m["advanced"]["feeMonthPaise"] == 14900
     assert m["advanced"]["yourTier"] == "free" and m["advanced"]["availableToYou"] is False

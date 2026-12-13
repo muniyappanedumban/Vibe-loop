@@ -38,7 +38,7 @@ from .realtime import feature
 from .security import audit, current_user
 
 BASE["features"].setdefault("rjiOutreach", False)
-META["rjiOutreach"] = ("rji", "vibeloop10", "high", [])
+META["rjiOutreach"] = ("rji", "vibeloop10", "high", ["rji"])
 router = APIRouter()
 log = logging.getLogger(__name__)
 IST = timezone(timedelta(hours=5, minutes=30))

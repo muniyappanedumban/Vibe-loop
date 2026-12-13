@@ -6,6 +6,7 @@ nothing. One part needs no model: "reminders" also returns the times found by th
 The server never reads a chat for this: Hush chats are end-to-end encrypted, so the app sends only the text the person picked, and nothing
 here is stored. Translation is rji_translate; voice to text is speech; documents are RJI chat's. Not repeated here.
   POST /rji/assist {kind: summary|reply|polish|tone|reminders|actions, text, tone?, lang?}   ·   GET /rji/assist/capabilities"""
+import re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -38,10 +39,26 @@ def _gate(db: Session, u: M.User):
 class AssistIn(BaseModel):
     kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions"]; text: str = Field(min_length=2, max_length=4000)
     tone: Literal[TONES] | None = None; lang: str | None = Field(default=None, max_length=10)  # type: ignore[valid-type]
+    source: Literal["voiceNote"] | None = None      # where the text came from: a voice note's transcript needs features.rjiVoiceActions
+
+BASE["features"].setdefault("rjiVoiceActions", False); META["rjiVoiceActions"] = ("core", "vibeloop-rji", "low", ["rji", "rjiAssist"])   # Curated 084: "Make action list" under a voice note's transcript
+ACTION_WORDS = re.compile(r"\b(please|pls|plz|need to|needs to|have to|has to|must|should|don'?t forget|remember to|make sure|send|call|pay|buy|bring|book|order|deliver|pick up|"
+                          r"check|confirm|reply|share|remind|schedule|fix|update|karna|karo|kar do|kar dena|bhejo|bhej do|bhejna|lana|le aana|dena|de do|yaad|bula|batao|bata do)\b", re.I)
+
+def keyword_actions(text: str) -> list[str]:
+    """Lines of the text that read like something to do. Plain keywords in English and Hinglish; no model, nothing invented or reworded."""
+    out = []
+    for line in [x.strip(" -•*") for x in re.split(r"[\n.!?।]+", text) if x.strip()]:
+        if 3 <= len(line) <= 200 and ACTION_WORDS.search(line) and line not in out: out.append(line)
+    return out[:20]
+
 
 @router.post("/rji/assist")
 def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _gate(db, u)
+    if b.source == "voiceNote":
+        from .realtime import feature
+        if b.kind != "actions" or feature(db, u, "rjiVoiceActions") is not True: raise HTTPException(404, "Not available")
     if b.kind == "tone" and not b.tone: raise HTTPException(422, "Pick a tone")
     if b.lang and b.lang.split("-")[0].lower() not in WRITE: raise HTTPException(422, "Unknown language")
     from . import rji_models
@@ -56,6 +73,10 @@ def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Sessi
     if out:
         t = out["text"].strip()[:3000]; r["text"] = t
         if b.kind in ("reminders", "actions"): r["items"] = [] if t.upper().startswith("NONE") else [x.lstrip("-•* ").strip() for x in t.splitlines() if x.strip()][:20]
+    if b.kind == "actions" and not out:                              # Curated 084: no model answered, so plain keywords pick the lines; said as such
+        r["items"] = keyword_actions(text); r["foundBy"] = "keywords in the text (no model)"
+        r["note"] = "No language model is switched on, so these lines were picked by keywords. Read the note yourself to be sure."
+    elif b.kind == "actions": r["foundBy"] = "model"
     if b.kind == "reminders":                                        # times read by rule, with or without a model
         from .rji_auto import parse_when
         now = M.now_ms(); found = []

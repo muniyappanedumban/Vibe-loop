@@ -66,3 +66,29 @@ def test_lexicon_seed_status_meta_and_rename(client, admin):
     en = {x["key"]: x for x in client.get("/admin/i18n/en", headers=admin).json()["rows"]}
     assert en["name.Cockpit"]["renamed"] and en["name.Cockpit"]["english"] == "Mission"
     assert client.put("/admin/i18n/en/meta", json={"reviewed": True}, headers=admin).status_code == 400
+
+
+def test_native_review_of_machine_drafts(client, admin, riya, monkeypatch):
+    """Owner yes, 13 Dec: reviewer per language, the draft beside the English, approve → reviewed and served even with langDrafts off."""
+    from app import config, i18n_admin
+    from app.config_resolver import BASE
+    assert BASE["features"]["langReview"] is False and client.get("/admin/i18n/hi/review", headers=admin).status_code == 404
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "langReview", True)
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200
+    assert client.get("/admin/i18n/hi/review", headers=riya).status_code in (401, 403)
+    q = client.get("/admin/i18n/hi/review?limit=3", headers=admin).json()
+    assert q["total"] > 100 and q["left"] == q["total"] and len(q["items"]) == 3 and q["reviewer"] is None
+    it = q["items"][0]; assert it["english"] and it["draft"]
+    assert client.get("/app-config?lang=hi").json()["languages"]["strings"].get(it["key"]) is None          # an unapproved draft is not served (langDrafts off)
+    assert client.put("/admin/i18n/hi/reviewer", json={"userId": "usr_riya"}, headers=admin).status_code == 422      # staff only
+    assert client.put("/admin/i18n/hi/reviewer", json={"userId": "usr_admin"}, headers=admin).status_code == 200
+    assert client.get("/admin/i18n/hi/review", headers=admin).json()["reviewer"]["id"] == "usr_admin"
+    assert client.post("/admin/i18n/hi/review", json={"key": "no.such.key", "text": "x"}, headers=admin).status_code == 404
+    r = client.post("/admin/i18n/hi/review", json={"key": it["key"], "text": it["draft"]}, headers=admin).json()
+    assert r["status"] == "reviewed" and r["left"] == q["total"] - 1
+    assert client.get("/app-config?lang=hi").json()["languages"]["strings"][it["key"]] == it["draft"]       # served now, with langDrafts still off
+    with SessionLocal() as db: assert i18n_admin.key_status(db, "hi")[it["key"]] == "reviewed"
+    assert it["key"] not in [x["key"] for x in client.get("/admin/i18n/hi/review?limit=200", headers=admin).json()["items"]]
+    monkeypatch.setattr(i18n_admin, "reviewer_of", lambda db, lang: "someone_else")
+    with SessionLocal() as db: role = db.get(M.User, "usr_admin").role
+    if role != "owner": assert client.post("/admin/i18n/hi/review", json={"key": q["items"][1]["key"], "text": "x"}, headers=admin).status_code == 403

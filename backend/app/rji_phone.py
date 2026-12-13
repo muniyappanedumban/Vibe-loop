@@ -19,11 +19,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
+from .config_resolver import BASE
 from .db import get_db
+from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
 from .security import audit, current_user
 
+BASE["features"].setdefault("rjiWakeWord", False); META["rjiWakeWord"] = ("core", "vibeloop-rji", "medium", ["rji", "rjiPhone", "rjiVoice"])   # audit row 13: on-phone "Hello RJI" listener, OFF
 router = APIRouter(tags=["rji"])
 NS = "rji"
 DEFAULTS = {"wakeWords": ["hello rji", "hey rji", "ok rji", "rji", "rj", "rjj", "rrjj", "r j", "आर जे आई", "आरजेआई"],
@@ -115,7 +118,11 @@ class IntentIn(BaseModel): text: str = Field(min_length=1, max_length=500)
 def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate, settings_of
     g = gate(db, u, "phone", count=False, switches=False); cfg = config(db); s = settings_of(db, u)
-    return {"tier": g["tier"], "on": bool(s["switches"].get("phone")), "wakeWords": cfg["wakeWords"], "actions": cfg["actions"], "upiMaxRupees": cfg["upiMaxRupees"], "apps": sorted(cfg["apps"]),
+    from .realtime import feature
+    wake = feature(db, u, "rjiWakeWord") is True
+    return {"tier": g["tier"], "on": bool(s["switches"].get("phone")), "wakeWords": cfg["wakeWords"],
+            "wake": {"adminOn": wake, "yours": bool(s.get("wakeWord")), "listening": wake and bool(s.get("wakeWord")) and bool(s["switches"].get("microphone")),
+                     "note": "Listens on this phone only, with the phone's own speech engine, while VibeLoop is open and the listening sign shows. It stops on low battery and when you leave the app. Nothing is recorded or sent until you say the wake word."}, "actions": cfg["actions"], "upiMaxRupees": cfg["upiMaxRupees"], "apps": sorted(cfg["apps"]),
             "limits": ["Wake word works only while the RJI AI screen is open and the mic is on; no always-on listening.",
                        "Every action opens on your screen for your tap; nothing runs by itself.", "UPI: your UPI app asks your PIN; RJI never pays, never sees the PIN, has no wallet.",
                        "iPhone has no alarm API: RJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages need a model to be on."]}

@@ -264,3 +264,7 @@
 /admin/sticker-packs/{pid}/off
 /admin/sticker-packs/{pid}/publish
 /admin/affiliate/links/{code}/pause
+/admin/i18n/{lang}/review
+/admin/i18n/{lang}/reviewer
+/admin/pulse/posts/{pid}
+/admin/pulse/posts/{pid}/freeze

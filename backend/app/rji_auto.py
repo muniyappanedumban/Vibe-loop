@@ -138,7 +138,7 @@ def _matching(rules: list, kind: str, text: str, now: int) -> dict | None:
     return None
 
 BASE["features"].setdefault("rjiBusinessFacts", False)      # owner 12 Dec: replies may use the owner's own public business page and product list
-META["rjiBusinessFacts"] = ("rji", "vibeloop10", "medium", [])
+META["rjiBusinessFacts"] = ("rji", "vibeloop10", "medium", ["rji"])
 
 def business_facts(db: Session, owner: M.User) -> str:
     """The owner's OWN public facts, for their own replies: live business page (about, opening hours, website) and active products with prices.
