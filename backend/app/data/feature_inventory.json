@@ -3580,6 +3580,13 @@
     "place": "Hush",
     "screen": "Chats"
   },
+  "simpleMode": {
+    "name": "Simple LoopVib",
+    "purpose": "An easy app for everyone: Glow has Home, Search, +, Videos, Profile; Hush has Chats, Updates, Calls, Me; one Glow/Hush switch, no floating button. Nothing is removed: a person can turn More tools on",
+    "category": "core",
+    "place": "Glow and Hush",
+    "screen": "Home"
+  },
   "postVersions": {
     "name": "Media versions after posting",
     "purpose": "Replacing a posted Drop's photos or videos keeps the post, its likes and comments, and keeps the old media as a version",

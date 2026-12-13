@@ -40,3 +40,8 @@ test('vibeloop7 sweep: Hush pages keep Hush colours, the title comes first, note
   assert.ok(c.indexOf('app.chat.screens.Chats.start_a_hush') < c.indexOf('app.chat.screens.Chats.message_yourself'));
   assert.match(src('chat/ui.tsx'), /numberOfLines=\{2\}>\{lexText\(sub\)\}/);
 });
+
+test('APK 215: quick-tap labels go through the plain-names list', () => {
+  assert.match(src('components/QuickTaps.tsx'), /<Lx s=\{t\.label\} \/>/);
+  assert.equal(skyName('Seek'), 'Search'); assert.equal(skyName('Save Stack'), 'Saved'); assert.equal(skyName('New Blink'), 'Add to Today'); assert.equal(skyName('Stream prefs'), 'Feed settings');
+});
