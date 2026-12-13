@@ -53,7 +53,7 @@ def test_landing_enterprise_page_is_off_by_default_and_needs_both_switches(clien
     monkeypatch.setattr(W, "state", lambda db: {"landing": {"key": "landing", "label": "Website", "url": "https://vibeloop.example", "enabled": True},
                                                "web": {"key": "web", "label": "Web app", "url": "https://app.vibeloop.example", "enabled": True}})
     assert all("enterprise" not in p for p in client.get("/web-properties").json())
-    monkeypatch.setitem(BASE["features"], "entRequestForm", True); cache.clear()
+    monkeypatch.setitem(BASE["features"], "adsManager", True); monkeypatch.setitem(BASE["features"], "entRequestForm", True); cache.clear()
     assert all("enterprise" not in p for p in client.get("/web-properties").json())      # the form's switch alone is not enough
     monkeypatch.setitem(BASE["features"], "enterprise", True); cache.clear()
     got = {p["key"]: p for p in client.get("/web-properties").json()}

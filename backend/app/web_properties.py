@@ -100,8 +100,8 @@ def landing_off(db: Session) -> list[str]:
 
 def landing_enterprise(db: Session) -> bool:
     """The website's Enterprise page (it links to the request form on the Ads Manager website): only while enterprise AND entRequestForm are ON. Default OFF."""
-    from .realtime import feature
-    return feature(db, None, "enterprise") is True and feature(db, None, "entRequestForm") is True
+    from .enterprise import on      # the same rule as the form's own routes: Ads Manager not off, enterprise on, entRequestForm on
+    return on(db, None, "entRequestForm")
 
 def landing_skyline(db: Session) -> bool:
     """R190: the website wears the Skyline design only while the admin has both skyline and landingSkyline ON."""
