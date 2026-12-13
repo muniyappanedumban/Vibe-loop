@@ -254,7 +254,8 @@ def _file(db: Session, name: str):
     if not mt: raise HTTPException(404, "Not found")
     mid, ext = mt.groups()
     m = db.get(M.MediaFile, mid)
-    path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
+    path = storage.inside(MEDIA_DIR, f"{mid}.{ext}")
+    if path is None: raise HTTPException(404, "Not found")
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
     return m, mid, ext, path, on_disk

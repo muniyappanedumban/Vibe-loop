@@ -103,6 +103,14 @@ async function handleContact(req, res, cfg) {
   return json(res, 201, { ok: true, id: record.id });
 }
 
+// CodeQL js/request-forgery: the outbound host is only ever the configured API origin (allow-list of one); http(s) only.
+export function proxyTarget(path, apiOrigin) {
+  let base, t;
+  try { base = new URL(apiOrigin); t = new URL(path, base); } catch { return null; }
+  if (!['http:', 'https:'].includes(base.protocol) || t.origin !== base.origin || !String(path).startsWith('/') || String(path).startsWith('//')) return null;
+  return new URL(t.pathname + t.search, base.origin);
+}
+
 async function proxyApi(req, res, cfg) {
   if (!cfg.apiOrigin) return json(res, 503, { detail: 'VibeLoop accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
@@ -110,7 +118,8 @@ async function proxyApi(req, res, cfg) {
   if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && /^\/(public\/(legal|help\/ask(\/status)?)|web-properties)$/.test(bare))) return json(res, 404, { detail: 'Not found' });   // R111a: the registered business name; the help box (landingHelpAsk); /web-properties: staff's banner, links and search settings for this site (GET only)
   const part = { '/auth/login': 'login', '/auth/mfa/verify': 'login', '/auth/signup': 'signup' }[bare];
   if (part && await sectionOff(cfg, part)) { req.resume(); return json(res, 404, { detail: 'Not found' }); }
-  const target = new URL(path, cfg.apiOrigin);
+  const target = proxyTarget(path, cfg.apiOrigin);
+  if (!target) return json(res, 404, { detail: 'Not found' });
   const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
   if (req.headers.authorization) headers.authorization = req.headers.authorization;
   const fwd = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { method: req.method, headers, timeout: 15_000 }, r => {

@@ -41,7 +41,8 @@ LANGS = "^(" + "|".join(CODES) + ")$"
 
 def piper_bin() -> str | None: return os.environ.get("PIPER_BIN") or shutil.which("piper")
 def voice(lang: str) -> str | None:
-    d = os.environ.get("PIPER_VOICES"); p = os.path.join(d, f"{lang}.onnx") if d else None
+    from .storage import inside
+    d = os.environ.get("PIPER_VOICES"); p = inside(d, f"{lang}.onnx") if d and lang in CODES else None
     return p if p and os.path.isfile(p) else None
 def lt_url() -> str | None:
     """Only a machine of ours (as studio_write.url): this computer, a private address, or a name inside our own network."""
