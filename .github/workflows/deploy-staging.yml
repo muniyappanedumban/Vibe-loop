@@ -82,7 +82,7 @@ jobs:
           OWNER_HANDLE: ${{ secrets.STAGING_OWNER_HANDLE }}
           OWNER_PASSWORD: ${{ secrets.STAGING_OWNER_PASSWORD }}
         run: |
-          test -n "$OWNER_HANDLE" && test -n "$OWNER_PASSWORD" || { echo "Set the STAGING_OWNER_HANDLE and STAGING_OWNER_PASSWORD secrets first"; exit 1; }
+          if [ -z "$OWNER_HANDLE" ] || [ -z "$OWNER_PASSWORD" ]; then echo "Set the STAGING_OWNER_HANDLE and STAGING_OWNER_PASSWORD secrets first"; exit 1; fi
           # the password goes over SSH on stdin, never as an argument (not in any process list or log)
           printf '%s\n%s\n' "$OWNER_HANDLE" "$OWNER_PASSWORD" | ssh -i ~/.ssh/deploy ubuntu@${{ secrets.STAGING_HOST }} 'set -e
             cd ~/vibeloop; IFS= read -r H; IFS= read -r P
