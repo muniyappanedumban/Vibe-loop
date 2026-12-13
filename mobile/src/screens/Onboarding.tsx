@@ -60,7 +60,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
     <View style={s.collage}>
       <View style={[s.tile, { transform: [{ rotate: '-8deg' }], left: 8, top: 30 }]}><Thumb hue={265} w={112} h={170} label={$t("app.screens.Onboarding.golden_hour", "Golden hour")} /></View>
       <View style={[s.tile, { zIndex: 2, left: 104, top: 0 }]}><Thumb hue={330} w={128} h={196} label={$t("app.screens.Onboarding.new_drop", "New Drop")} /></View>
-      <View style={[s.tile, { transform: [{ rotate: '8deg' }], left: 214, top: 34 }]}><Thumb hue={40} w={112} h={170} label={$t("app.screens.Onboarding.chai_run", "Chai run")} /></View>
+      <View style={[s.tile, { transform: [{ rotate: '8deg' }], left: 214, top: 34 }]}><Thumb hue={sky ? 215 : 40} w={112} h={170} label={$t("app.screens.Onboarding.chai_run", "Chai run")} /></View>
       {sky ? null : <><View style={[s.vibe, { left: 0, top: 196 }]}><Vibe kind="share" size={46} /></View><View style={[s.vibe, { right: 6, top: 4 }]}><Vibe kind="work" size={38} /></View></>}{/* Skyline: icons, not face stickers */}
     </View>);
   if (k === 'hush') return (

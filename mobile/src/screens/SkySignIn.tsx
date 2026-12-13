@@ -75,7 +75,7 @@ export default function SkySignIn(p: P) {
           <Pressable onPress={p.step === 'id' ? p.send : p.verify} disabled={p.busy || (p.step === 'code' && p.code.length !== 6)} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} {...hv('cta')}
             accessibilityRole="button" style={{ transform: [{ scale: press && down ? 0.97 : hover === 'cta' ? 1.02 : 1 }, { translateY: hover === 'cta' && !down ? -2 : 0 }], opacity: p.busy ? 0.7 : 1 }}>
             <Fx on={shine} kind="shimmer" loop><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[st.cta, { borderRadius: radius.pill }, glass ? null : shadow.cta]}>
-              <Text style={[type.h3, { color: '#fff' }]}>{p.busy ? '…' : p.step === 'id' ? $t('app.screens.SkySignIn.send', 'Send code') : $t('app.screens.SkySignIn.verify', 'Verify')}</Text>
+              <Text style={[type.h3, { color: (c as any).onAccent ?? '#fff' }]}>{p.busy ? '…' : p.step === 'id' ? $t('app.screens.SkySignIn.send', 'Send code') : $t('app.screens.SkySignIn.verify', 'Verify')}</Text>
             </LinearGradient></Fx>
           </Pressable>
           {p.step === 'code' ? <Pressable onPress={p.back} accessibilityRole="button" style={st.link} {...hv('back')}><Text style={[type.label, { color: c.accent, textDecorationLine: hover === 'back' ? 'underline' : 'none' }]}>{$t('app.screens.SkySignIn.other', 'Use a different number or email')}</Text></Pressable> : null}
