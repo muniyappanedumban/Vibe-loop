@@ -14,7 +14,10 @@ test('one side off closes its own pages only', () => {
   assert.equal(routeSideOpen(noHush, 'ChatRoom'), false); assert.equal(routeSideOpen(noHush, 'NewPost'), true);
 });
 test('account, safety and money owed never close with a side', () => {
-  for (const r of [...NEVER_SWITCHED, 'SettingsHub', 'MyData', 'DeleteAccount', 'Devices', 'SignIn', 'Payouts', 'HushPrivacy', 'ChatBackup']) assert.equal(sideOfRoute(r), null, r);
+  for (const r of [...NEVER_SWITCHED, 'SettingsHub', 'MyData', 'DeleteAccount', 'Devices', 'SignIn', 'Payouts', 'HushPrivacy', 'ChatBackup', 'ChangeHandle', 'EmergencyInfo', 'SafeCircle', 'SafetyCentre', 'Wallet', 'MyReceipts', 'RefundRequests', 'ContactSupport']) assert.equal(sideOfRoute(r), null, r);
+});
+test('pages whose server part closes with Glow are gone from the app too', () => {
+  for (const r of ['Asks', 'Trails', 'TrailView', 'Fame', 'ColorDay', 'SeriesView', 'Competitions', 'VibeSphere']) assert.equal(sideOfRoute(r), 'social', r);
 });
 test('every listed page exists in the app', () => {
   const all = ['App.tsx', 'src/screens/extras/index.ts'].map(src).join('\n'); for (const r of SIDE_ROUTES) assert.match(all, new RegExp(`\\b${r}\\b`), r);

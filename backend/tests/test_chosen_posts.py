@@ -37,6 +37,7 @@ def test_bad_lists_are_refused(client, riya, sw):
     _, b = who(client, 2); assert post(client, riya, [b], collab="@u1").status_code in (400, 404)
 
 
+@pytest.mark.timeout(900)   # asks every GET route twice, as a friend who was not chosen and signed out
 def test_somebody_not_chosen_finds_it_nowhere(client, admin, riya, sw, monkeypatch):
     from app.main import app
     (ha, a), (hb, b) = who(client, 1), who(client, 2); url = upload(client, riya)

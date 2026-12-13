@@ -3989,7 +3989,7 @@
     "name": "RAJI changes sound",
     "purpose": "RAJI can change the sound after the person agrees",
     "category": "core",
-    "place": "RJI AI"
+    "place": "RAJI"
   },
   "soundCompare": {
     "name": "Hear before and after",

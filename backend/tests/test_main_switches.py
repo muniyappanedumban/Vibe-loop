@@ -103,23 +103,6 @@ def test_each_change_is_in_the_audit_log(client, admin):
     assert sum(1 for a in log if a.get("action") == "main.switch" and "glow" in (a.get("detail") or "")) == 2
 
 
-def test_the_public_website_is_told_which_products_are_off(client, admin, monkeypatch):
-    """Owner 14 Dec: what is off is not shown. GET /web-properties names the products that are off; the website leaves out their pages, cards and links."""
-    from app.config_resolver import BASE
-    monkeypatch.setitem(BASE["features"], "adsManager", True)
-    assert client.put("/admin/web-properties/landing", headers=admin, json={"url": "https://www.loopvib.example/", "enabled": True, **WHY}).status_code == 200
-    off = lambda: next(p for p in client.get("/web-properties").json() if p["key"] == "landing").get("modulesOff", [])
-    for k in ("adsApp", "rji"): put(client, admin, k, False)
-    assert set(off()) == {"raji", "myDay", "ads", "adsApp", "adsWeb"}              # Glow and Hush are on
-    assert put(client, admin, "rji", True).json()["on"] and "raji" not in off()
-    assert put(client, admin, "adsApp", True).json()["on"]; assert "adsApp" not in off() and "ads" not in off() and "adsWeb" in off()
-    for key, name in (("hush", "hush"), ("glow", "glow")):
-        put(client, admin, key, False); assert name in off()
-        put(client, admin, key, True); assert name not in off()
-    assert client.put("/admin/web-properties/landing", headers=admin, json={"enabled": False, **WHY}).status_code == 200
-    assert all(p["key"] != "landing" for p in client.get("/web-properties").json())
-
-
 HUSH_PATHS = ["/calls", "/call-plans/x", "/rtc/ice", "/channels", "/groups/discover", "/sealed-sender/key", "/biz-inbox", "/conv", "/status", "/towns", "/friends"]
 GLOW_PATHS = ["/live", "/loops/x", "/loops-open", "/discover/by-language", "/blinks/suggested", "/glow/most", "/premieres", "/topics/x", "/spotlight", "/asks", "/trails",
               "/feed", "/posts/x", "/trends", "/_site/@riya", "/_site/p/x", "/_site/watch"]
@@ -156,7 +139,7 @@ def test_a_side_that_is_off_sends_nothing_to_a_phone(client, admin, riya):
     uid = client.get("/me", headers=riya).json()["id"]
     def why(kind, module):
         with SessionLocal() as db: return push._gate(db, db.get(M.User, uid), uid, kind, "t", "b", {}, module, None, [])[0]
-    put(client, admin, "hush", False); assert why("message", "chat") == why("call", None) == "module_off" and why("comment", "social") != "module_off"
+    put(client, admin, "hush", False); assert why("message", "chat") == why("call", None) == "module_off" and why("safety", "chat") != "module_off" and why("payment", "chat") != "module_off" and why("comment", "social") != "module_off"
     put(client, admin, "hush", True); put(client, admin, "glow", False); assert why("comment", "social") == "module_off" and why("message", "chat") != "module_off" and why("payment", "social") != "module_off"
 
 
@@ -179,3 +162,32 @@ def test_add_ons_go_off_with_their_side_and_the_safety_ones_stay(client, admin, 
     assert {k for k, v in off["hush"].items() if v is True} <= {"emergencyCard", "safeArrival", "silentCheck"} and off["hush"].get("emergencyCard") == before["hush"].get("emergencyCard")
     assert off["glow"] == before["glow"]
     put(client, admin, "hush", True); assert ad() == before
+
+
+def test_notices_of_a_side_that_is_off_wait_and_account_notices_stay(client, admin, riya):
+    from app import models as M
+    from app.db import SessionLocal
+    uid = client.get("/me", headers=riya).json()["id"]; db = SessionLocal()
+    db.add_all([M.Notice(user_id=uid, kind=k, module=m, title=f"sides {k}") for k, m in (("message", "chat"), ("like", "social"), ("mention", "social"), ("security", "social"))]); db.commit(); db.close()
+    seen = lambda: {n["title"] for n in client.get("/notices?limit=100", headers=riya).json()["items"] if n["title"].startswith("sides ")}
+    assert seen() == {"sides message", "sides like", "sides mention", "sides security"}
+    put(client, admin, "hush", False); assert seen() == {"sides like", "sides mention", "sides security"}
+    put(client, admin, "hush", True); put(client, admin, "glow", False); assert seen() == {"sides message", "sides security"}
+    put(client, admin, "glow", True); assert len(seen()) == 4
+
+
+def test_the_public_website_is_told_which_products_are_off(client, admin, monkeypatch):
+    """Owner 14 Dec: what is off is not shown. GET /web-properties names the products that are off; the website leaves out their pages, cards and links."""
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsManager", True)
+    assert client.put("/admin/web-properties/landing", headers=admin, json={"url": "https://www.loopvib.example/", "enabled": True, **WHY}).status_code == 200
+    off = lambda: next(p for p in client.get("/web-properties").json() if p["key"] == "landing").get("modulesOff", [])
+    for k in ("adsApp", "rji"): put(client, admin, k, False)
+    assert set(off()) == {"raji", "myDay", "ads", "adsApp", "adsWeb"}              # Glow and Hush are on
+    assert put(client, admin, "rji", True).json()["on"] and "raji" not in off()
+    assert put(client, admin, "adsApp", True).json()["on"]; assert "adsApp" not in off() and "ads" not in off() and "adsWeb" in off()
+    for key, name in (("hush", "hush"), ("glow", "glow")):
+        put(client, admin, key, False); assert name in off()
+        put(client, admin, key, True); assert name not in off()
+    assert client.put("/admin/web-properties/landing", headers=admin, json={"enabled": False, **WHY}).status_code == 200
+    assert all(p["key"] != "landing" for p in client.get("/web-properties").json())
