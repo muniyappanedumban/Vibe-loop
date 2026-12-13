@@ -215,6 +215,11 @@ async function loadFile(path) {
 }
 
 /** "/x" without slashes (or %2f) at the end and with exactly one at the start. A loop, not a pattern: a pattern takes seconds on an address with thousands of slashes. */
+/** The page address for a request that names the page's file (/features/index.html → /features, /index.html → /); null for anything else. */
+export function pageAddress(pathname) {
+  const m = /^(.*)\/index\.html$/i.exec(pathname);
+  return m ? oneSlash(m[1] + '/') : null;
+}
 export function oneSlash(p) {
   let a = 0, b = p.length;
   while (a < b && (p[a] === '/' || p[a] === '\\')) a++;
@@ -233,6 +238,9 @@ async function serveStatic(req, res, cfg) {
   if (rel.length > 1 && rel.endsWith('/')) {      // the address as it was sent, behind exactly one slash: "/%5Cevil.example/" must never become "/\\evil.example", which a browser reads as another site
     res.writeHead(301, { Location: oneSlash(url.pathname) + url.search }); return res.end();
   }
+  // A page has one address: /features/index.html goes to /features (the file's own address made the page draw twice, with a script error).
+  const plain = pageAddress(url.pathname);
+  if (plain) { res.writeHead(301, { Location: plain + url.search }); return res.end(); }
   const hide = await hiddenPages(cfg);
   let file = hide.includes(pageOf(rel)) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
   let status = 200;
