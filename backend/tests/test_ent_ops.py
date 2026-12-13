@@ -24,12 +24,13 @@ def test_stale_job_alert_and_webhook(client, admin, monkeypatch):
     assert client.put("/admin/ops/alert-sink", json={"webhookUrl": "http://insecure"}, headers=admin).status_code == 400
     r = client.put("/admin/ops/alert-sink", json={"enabled": True, "webhookUrl": "https://hooks.example/x", "minSeverity": "high"}, headers=admin).json()
     assert r["enabled"] and r["webhookUrl"].endswith("…")
+    jobs._beats.clear()      # a beat left by the test above turns stale by itself on a slow machine
     jobs._beats["t_dead"] = {"at": 0, "interval": 60, "pid": 1}
     sent = []
     db = SessionLocal()
     out = AS.evaluate_and_send(db, post=lambda url, json, timeout: sent.append((url, json)))
     assert any(b["key"] == "jobs_stale" and b["status"] == "firing" and "t_dead" in b["detail"] for b in out)
-    assert AS.evaluate_and_send(db, post=lambda *a, **k: sent.append(1)) == []  # no change → nothing re-sent
+    again = AS.evaluate_and_send(db, post=lambda *a, **k: sent.append(1)); assert again == []  # no change → nothing re-sent
     jobs._beats.pop("t_dead")
     res = AS.evaluate_and_send(db, post=lambda url, json, timeout: sent.append(json))
     assert any(b["key"] == "jobs_stale" and b["status"] == "resolved" for b in res)

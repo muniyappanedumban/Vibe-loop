@@ -100,7 +100,7 @@ def test_the_order_stands_in_the_code():
 def test_google_looks_again_after_it_waited(client, monkeypatch, what):
     go = google(client, monkeypatch)
     with SessionLocal() as db: first = db.query(M.User).filter_by(email=V).one().id
-    if what == "late": second = made(client)["user"]["id"]
+    second = made(client)["user"]["id"] if what == "late" else None
     def meanwhile(db):
         u = db.get(M.User, first)
         if what == "suspended": u.suspended = True

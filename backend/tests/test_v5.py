@@ -44,7 +44,7 @@ def test_page_crud_versions_restore_publish(client, admin, riya):
     assert client.get("/pages/test-page/versions", headers=riya).status_code == 403
     r = client.post("/admin/pages/test-page/restore", headers=admin, json={"version": 1}).json()
     assert r["version"] == 4 and r["title"] == "T1" and r["published"]  # restore keeps publish state
-    assert client.delete("/admin/pages/test-page", headers=admin).status_code == 200
+    did = client.delete("/admin/pages/test-page", headers=admin); assert did.status_code == 200
     assert client.get("/admin/pages/test-page", headers=admin).status_code == 404
 
 def test_page_features_off(client, admin):
@@ -108,8 +108,8 @@ def test_admin_review_moderation(client, admin, riya):
     assert client.patch(f"/admin/reviews/{rid}", headers=admin, json={"status": "hidden"}).json()["status"] == "hidden"
     assert client.get("/users/u1/vouches", headers=riya).json()["count"] == 1
     assert len(client.get("/admin/reviews?status=hidden", headers=admin).json()) == 1
-    assert client.delete(f"/admin/reviews/{rid}", headers=admin).status_code == 200
-    assert client.delete(f"/admin/reviews/{rid}", headers=admin).status_code == 404
+    did = client.delete(f"/admin/reviews/{rid}", headers=admin); assert did.status_code == 200
+    did = client.delete(f"/admin/reviews/{rid}", headers=admin); assert did.status_code == 404
     db = SessionLocal(); n = db.query(M.Audit).filter(M.Audit.action.in_(["review.moderate", "review.delete"])).count(); db.close(); assert n == 2
     with SessionLocal() as db: assert [x.user_id for x in db.query(M.Notice).filter(M.Notice.title == "Your review was taken down")] == [vs[0]["author"]["id"]]      # told once, not again when the hidden one is deleted
 

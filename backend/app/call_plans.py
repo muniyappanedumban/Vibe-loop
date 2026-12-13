@@ -100,7 +100,8 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): _on(
 
 @router.put("/me/call-plans")
 def set_mine(b: OnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); s = dict(u.settings or {}); s["hush"] = {**(s.get("hush") or {}), "callPlans": b.on}; u.settings = s; flag_modified(u, "settings"); db.commit(); return {"on": b.on}
+    from .private_account import fresh_settings; _on(db, u); fresh_settings(db, u)
+    s = dict(u.settings or {}); s["hush"] = {**(s.get("hush") or {}), "callPlans": b.on}; u.settings = s; flag_modified(u, "settings"); db.commit(); return {"on": b.on}
 
 
 def run(db: Session, now: int | None = None, limit: int = 200) -> int:

@@ -119,7 +119,7 @@ def test_a_scoped_person_sees_their_part_only(client, admin, riya, on):
     client.put(f"/org/members/{uid}", json={"role": "campaign_manager"}, headers=riya); client.put(sc, json={"brandIds": [b1], "zones": ["North"]}, headers=riya)
     other = next(x for x in client.get("/ent/branches", headers=riya).json()["items"] if x["code"] == "C")
     assert client.put(f"/ent/branches/{other['id']}", json={"code": "C", "name": "Hm hm", "brandId": b1}, headers=h).status_code == 404
-    assert client.delete(f"/org/members/{uid}", headers=riya).status_code == 200 and client.get("/ent/me", headers=h).status_code == 404      # removed: the next request already fails
+    did = client.delete(f"/org/members/{uid}", headers=riya); assert did.status_code == 200 and client.get("/ent/me", headers=h).status_code == 404      # removed: the next request already fails
 
 
 def test_freeze_stops_spending_and_closing_takes_two_steps(client, admin, riya, on):

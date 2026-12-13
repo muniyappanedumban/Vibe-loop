@@ -26,7 +26,7 @@ def test_one_person_never_ends_in_two_companies(client, admin, riya, on):      #
         assert sorted(got) == [200, 409], got
         orgs, _ = in_orgs(me["id"]); assert len(orgs) == 1
         other = c2 if orgs == [c1] else c1; assert client.post(f"/org/invites/{other}/decline", headers=t).status_code == 200
-        assert client.delete(f"/org/members/{me['id']}", headers=t).status_code == 200 and in_orgs(me["id"])[0] == []
+        did = client.delete(f"/org/members/{me['id']}", headers=t); assert did.status_code == 200 and in_orgs(me["id"])[0] == []
 
 
 def test_joining_while_staff_open_their_own_company(client, admin, riya, on):      # noqa: F811
@@ -42,7 +42,7 @@ def test_an_old_part_never_comes_back(client, admin, riya, on):      # noqa: F81
     for leave_as in ("self", "owner"):
         h, uid = member(client, riya, "u2@demo.vibeloop.app", "campaign_manager"); assert client.get("/ent/branches", headers=h).json()["items"] == []
         assert client.put(f"/ent/people/{uid}/scope", json={"all": True}, headers=riya).status_code == 200 and len(client.get("/ent/branches", headers=h).json()["items"]) == 1
-        assert client.delete(f"/org/members/{uid}", headers=h if leave_as == "self" else riya).status_code == 200
+        did = client.delete(f"/org/members/{uid}", headers=h if leave_as == "self" else riya); assert did.status_code == 200
         assert client.put(f"/ent/people/{uid}/scope", json={"all": True}, headers=riya).status_code == 404
     h, uid = member(client, riya, "u2@demo.vibeloop.app", "campaign_manager")
     for _ in range(6):      # leaving at the same moment as the owner saves a part
