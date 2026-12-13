@@ -1,6 +1,7 @@
 import { DialogHost } from './src/components/Dialog';
 import { LeaveDialog } from './src/components/LeaveDialog';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
+import { useSkyline } from './src/theme/skylineHooks';
 import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
 import { GroupInvites } from './src/chat/screens/GroupInvites';
 import { rootKey, useThemeVersion } from './src/theme/themeVersion';
@@ -169,6 +170,12 @@ setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOC
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
 // V2 §0.2 tab keys (Today/Spaces/Me, Inbox/Rooms/Work/VaultTab/HushMe) appear only when the server sends them (features.navV2).
+/** vl9 13 Dec: under Skyline the bar follows the Skyline mode (dark and glass draw a dark ground), else the appearance. */
+function AppStatusBar({ mod }: { mod: 'social' | 'chat' }) {
+  const sky = useSkyline(mod === 'chat' ? 'hush' : 'glow');
+  const light = sky ? sky.mode !== 'light' : isDark(mod);
+  return <StatusBar style={light ? 'light' : 'dark'} />;
+}
 const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: NewPost, Motion, Profile, Today: Home, Spaces: SpacesHub, Me: Profile };
 const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe, Inbox: ChatList, Rooms: Towns, Work: WorkHub, VaultTab: gate('HushVault', HushVault), HushMe: ChatMe };  // VaultTab: the stack already has 'Vault' (Glow saved) and 'HushVault'
 /** Old tab deep links (?s=Home, vibeloop://open/Chats) land on the V2 tab that replaced them. */
@@ -300,7 +307,8 @@ export default function App() {
   const initial = startScreen(target, mode, root);
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
-    const go = (route: string, params?: any) => { try { (navRef as any).navigate(route, params); } catch {} };
+    // vl9 13 Dec: vibeloop://open/Chats from the Glow side opened Home; a tab name goes through its tab stack (Main / ChatMain).
+    const go = (route: string, params?: any) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} };
     Linking.getInitialURL().catch(() => null).then(u => { void reopenLast(() => !u && !target && initial === root && navRef.getRootState()?.routes.length === 1, go); openIncoming(u, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
@@ -316,7 +324,7 @@ export default function App() {
   if (lookSeen.current !== lookV) { lookSeen.current = lookV; try { lookState.current = navRef.isReady() ? navRef.getRootState() : undefined; } catch { lookState.current = undefined; } }
   return (
     <SafeAreaProvider>
-      <StatusBar style={isDark(chatRoot ? "chat" : "social") ? "light" : "dark"} />
+      <AppStatusBar mod={chatRoot ? "chat" : "social"} />
       <AppErrorBoundary>
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
