@@ -20,4 +20,3 @@ gunicorn>=22.0  # production process manager (deploy/Dockerfile): N uvicorn work
 pytest-timeout>=2
 pytest-xdist>=3
 boto3>=1.35  # MEDIA_BACKEND=s3 (Apache-2.0)
-fonttools>=4.60  # checks fonts people upload (Magic Edit); MIT; owner yes 14 Dec
