@@ -102,7 +102,7 @@ export default function Home() {
         lead={say(look, "home.glowLead", "Glow is the public side of VibeLoop. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on.")}
         points={['Drops: photos, short videos, thoughts and polls', 'Roam: a discovery grid with search and #tags', 'Private profiles with Knocks (follow requests)', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
 
-      <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in VibeLoop, Glass look'], ['star-box', 'light', 'The Star Box in Hush, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
+      <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in VibeLoop, Glass look'], ['hush-notifications', 'light', 'Hush notification settings, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
         lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your Fans in the room.")}
         points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
 
