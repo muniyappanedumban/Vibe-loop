@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .enterprise import on
-from .security import audit, current_user, perm
+from .perms import perm
+from .security import audit, current_user
 
 router = APIRouter()
 CAT = {"id": "enterprise", "name": "LoopVib for Enterprise", "feature": "entHelp"}
