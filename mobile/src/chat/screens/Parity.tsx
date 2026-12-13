@@ -241,6 +241,17 @@ function CallRoom({ navigation, route }: any) {
       screen.current = s; t.onended = stopShare; await sendVideo(t); setSharing(true); setErr(null); tell({ sharing: true, camOff: false });
     } catch (e: any) { if (s) { s.getTracks().forEach((x: any) => x.stop()); screen.current = null; } if (e?.name !== 'NotAllowedError') setErr("Couldn't share your screen"); }
   };
+  // 1:1 call effects (features.callBackground1to1 / callBeauty, OFF; vibeloop7): background blur or a beauty look, changed in this browser before sending.
+  const fxBlur = useConfig(x => (x.cfg.features as any).callBackground1to1 === true), fxBeauty = useConfig(x => (x.cfg.features as any).callBeauty === true); const fxCfg = { blur: fxBlur, beauty: fxBeauty };
+  const [fxList, setFxList] = useState<{ key: any; name: string }[]>([]); const [fx, setFxNow] = useState<any>('none'); const fxRun = useRef<any>(null);
+  useEffect(() => { if (!fxCfg.blur && !fxCfg.beauty) { setFxList([]); return; } let live = true; require('../callFx').fxEnv().then((env: any) => live && setFxList(require('../callFxCore').fxChoices(fxCfg, env))).catch(() => {}); return () => { live = false; }; }, [fxCfg.blur, fxCfg.beauty]);
+  useEffect(() => () => fxRun.current?.stop(), []);
+  const cycleFx = async () => {
+    const cam = stream.current?.getVideoTracks()[0]; if (!pc.current || !cam || screen.current) return;
+    const next = require('../callFxCore').nextFx(fx, fxList);
+    try { fxRun.current ??= require('../callFx').callFx(pc.current, cam, stream.current); const shown = await fxRun.current.set(next); setLocal(shown); setLocalN(n => n + 1); setFxNow(next); setErr(null); }
+    catch { setErr("Couldn't change your camera look"); }
+  };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${media} call · not in your Squad` : `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
@@ -278,6 +289,7 @@ function CallRoom({ navigation, route }: any) {
         {live && v2 && Platform.OS !== 'web' ? <Mo motionKey="hush.r72_hush_calls_speaker_toggle_wave" trigger={speaker}><Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /></Mo> : null}
         {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
         {live && media === 'audio' && upOn ? <Btn icon="video" label={$t("app.chat.screens.Parity.switch_to_video", "Switch to video")} onPress={upgrade} /> : null}
+        {live && media === 'video' && fxList.length && !sharing ? <Btn on={fx !== 'none'} icon="spark" label={fxList.find(c => c.key === fx)?.name ?? 'Camera look'} onPress={cycleFx} /> : null}
         {live && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
         {live && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
         {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
