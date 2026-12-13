@@ -97,20 +97,20 @@
   },
   {
     "path": "/products",
-    "title": "Our other apps — Nxa Ride rides and parcels | LoopVib",
-    "description": "Other apps from the team behind LoopVib: Nxa Ride for cabs, autos, bikes, EVs and parcels, and Nxa Ride Partner for drivers.",
+    "title": "Our other apps — NXA Ride rides and parcels | LoopVib",
+    "description": "Other apps from the team behind LoopVib: NXA Ride for cabs, autos, bikes, EVs and parcels, and NXA Ride Partner for drivers.",
     "index": true
   },
   {
     "path": "/products/nxa-ride",
-    "title": "Nxa Ride — cabs, autos, bikes, EVs and parcels | LoopVib",
-    "description": "Nxa Ride: book cabs, autos, bikes and EV rides or send parcels, with upfront fares, OTP-verified starts, live tracking and in-app SOS.",
+    "title": "NXA Ride — cabs, autos, bikes, EVs and parcels | LoopVib",
+    "description": "NXA Ride: book cabs, autos, bikes and EV rides or send parcels, with upfront fares, OTP-verified starts, live tracking and in-app SOS.",
     "index": true
   },
   {
     "path": "/products/nxa-ride-partner",
-    "title": "Nxa Ride Partner — the app for drivers | LoopVib",
-    "description": "Drive with Nxa: flexible hours, instant ride requests, built-in navigation, in-app chat, transparent earnings and fast bank payouts.",
+    "title": "NXA Ride Partner — the app for drivers | LoopVib",
+    "description": "Drive with NXA: flexible hours, instant ride requests, built-in navigation, in-app chat, transparent earnings and fast bank payouts.",
     "index": true
   },
   {

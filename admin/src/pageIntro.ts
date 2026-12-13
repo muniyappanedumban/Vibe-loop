@@ -16,8 +16,8 @@ export const NEXT: Record<string, string> = {
   campaigns: 'Marketing and notification campaigns are drafted here and run only after approval (sandbox until then).',
   paymethods: 'Choose which payment methods checkout offers. Payments are off in the first release; keys are entered in Integrations by staff.',
   approvals: 'Money changes that need a second person wait here. Empty means nothing is waiting for you.',
-  refunds: 'Refund requests appear here once payments are on. Each one is settled once, by hand or by the provider’s webhook.',
-  recon: 'Reconciliation compares our ledger with the payment provider. It has nothing to compare until payments are on.',
+  refunds: 'Refund requests appear here once payments are on. Each one is settled once, by hand or when the payment provider itself confirms it.',
+  recon: 'This page compares our own records with the payment provider\'s. It has nothing to compare until payments are on.',
   announcements: 'Write an in-app banner here. Nothing is shown in the apps until you publish one.',
   supportdesk: 'Support tickets from people appear here. Empty means none are open.',
   appeals: 'Appeals against moderation decisions appear here for a second look. Empty means none are waiting.',
@@ -28,6 +28,6 @@ export const NEXT: Record<string, string> = {
   uploadrights: 'Upload rights checks that need a person appear here. Empty means none are waiting.',
   gifs: 'GIFs people offer to the shared pack wait here. Nothing appears for others until approved.',
   statusnotices: 'Post a notice to the public status page during an incident. Live checks are automatic.',
-  workpricing: 'Waiting on the price book (owner decision): this page reads /admin/prices, which is not on this build yet.',
+  workpricing: 'Every price in one book. Change a price here as a draft; people pay the new price only after the book is published.',
 };
 export const showsIntro = (slug: string) => slug in NEXT;

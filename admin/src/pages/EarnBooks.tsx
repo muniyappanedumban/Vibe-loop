@@ -21,7 +21,7 @@ type Settle = { orders: number; totals: { gross: number; refunded: number; creat
 
 export function EarnBooksPage() {
   const [tab, setTab] = useState<'queue' | 'liability' | 'statement' | 'settlement'>('queue');
-  const tabs: [typeof tab, string][] = [['queue', 'Monetization queue'], ['liability', 'Creator liability'], ['statement', 'Creator statement'], ['settlement', 'Settlement report']];
+  const tabs: [typeof tab, string][] = [['queue', 'Requests to earn'], ['liability', 'Owed to creators'], ['statement', 'Creator statement'], ['settlement', 'Settlement report']];
   return <>
     <div className="row" role="tablist" style={{ gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
       {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} onClick={() => setTab(k)}>{l}</button>)}
@@ -53,7 +53,7 @@ function Queue() {
     setBusy(c.creatorId); setMsg(null);
     try { await api(`/admin/earn/creators/${c.creatorId}/members`, { method: 'POST', body: { paused: !c.pausedNew, reason } }); setMsg('Saved'); r.reload(); sum.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(''); }
   };
-  return <Card title="Monetization applications" extra={<select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}>
+  return <Card title="Requests to start earning" extra={<select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}>
     {['pending', 'approved', 'rejected', 'suspended', ''].map(x => <option key={x || 'all'} value={x}>{x || 'all'}</option>)}</select>}>
     <p className="note">Creators apply from the app (Earn → Monetization). Nothing is switched on from follower counts alone. Teens can't be approved, and the server refuses it.</p>
     {sum.data ? <p className="note">{sum.data.members.toLocaleString('en-IN')} running memberships at {sum.data.creators.toLocaleString('en-IN')} creators. {sum.data.paused.toLocaleString('en-IN')} can’t take new members now (paused).</p> : null}
@@ -84,7 +84,7 @@ function Liability() {
       <Kpi label="Available now" value={paise(r.data!.creators.reduce((a, c) => a + c.available, 0))} />
       <Kpi label="Pending (refund window)" value={paise(r.data!.creators.reduce((a, c) => a + c.pending, 0))} />
       <Kpi label="Payouts requested" value={paise(r.data!.creators.reduce((a, c) => a + c.payoutRequested, 0))} /></div>
-    <Card title="Creator liability" extra={<button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=csv&limit=1000', 'creator-liability.csv').catch(e => setErr(e.message))}>Download CSV</button>}>
+    <Card title="Owed to creators" extra={<button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=csv&limit=1000', 'creator-liability.csv').catch(e => setErr(e.message))}>Download CSV</button>}>
       {err && <p className="note">{err}</p>}
       <table><thead><tr><th>Creator</th><th className="r">Available</th><th className="r">Pending</th><th className="r">Held</th><th className="r">Requested</th><th className="r">Owed</th><th className="r">Paid to date</th><th /></tr></thead><tbody>
         {r.data!.creators.map(c => <tr key={c.creatorId}><td className="mono">{c.handle || c.creatorId}</td><td className="r num">{paise(c.available)}</td><td className="r num">{paise(c.pending)}</td>
@@ -101,7 +101,7 @@ function Statement() {
   const [s, setS] = useState<Stmt | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const path = `/admin/books/statements/${encodeURIComponent(cid.trim())}?month=${month}`;
   const load = async () => {
-    if (!cid.trim()) return setErr('Enter a creator id (from Creator liability or Members)');
+    if (!cid.trim()) return setErr('Enter a creator id (from Owed to creators or People)');
     setBusy(true); setErr(null);
     try { setS(await api<Stmt>(path)); } catch (e: any) { setS(null); setErr(e?.message ?? 'Could not load'); } finally { setBusy(false); }
   };

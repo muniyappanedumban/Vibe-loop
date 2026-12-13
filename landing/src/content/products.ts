@@ -18,11 +18,11 @@ export type ProductPage = {
 export const PRODUCT_PAGES: ProductPage[] = [
   {
     id: 'nxa-ride',
-    title: 'Nxa Ride — cabs, autos, bikes, EVs and parcels',
-    description: 'Nxa Ride: book cabs, autos, bikes and EV rides or send parcels, with upfront fares, OTP-verified starts, live tracking and in-app SOS.',
+    title: 'NXA Ride — cabs, autos, bikes, EVs and parcels',
+    description: 'NXA Ride: book cabs, autos, bikes and EV rides or send parcels, with upfront fares, OTP-verified starts, live tracking and in-app SOS.',
     tagline: 'Every way to get around, in one app.',
     story: [
-      'Nxa Ride brings systems thinking to travel. One app covers the whole city: a cab for a long trip, an auto for a quick hop, a bike to beat traffic, an electric vehicle for a cleaner ride — or a parcel that needs to get across town.',
+      'NXA Ride brings systems thinking to travel. One app covers the whole city: a cab for a long trip, an auto for a quick hop, a bike to beat traffic, an electric vehicle for a cleaner ride — or a parcel that needs to get across town.',
       'Safety and honesty are built in. You see an estimated fare before you book, share a START OTP to verify your driver before you step in, track the ride live and have an SOS button one tap away.',
     ],
     graphic: 'route',
@@ -45,11 +45,11 @@ export const PRODUCT_PAGES: ProductPage[] = [
   },
   {
     id: 'nxa-ride-partner',
-    title: 'Nxa Ride Partner — the app for drivers',
-    description: 'Drive with Nxa: flexible hours, instant ride requests, built-in navigation, in-app chat, transparent earnings and fast bank payouts.',
+    title: 'NXA Ride Partner — the app for drivers',
+    description: 'Drive with NXA: flexible hours, instant ride requests, built-in navigation, in-app chat, transparent earnings and fast bank payouts.',
     tagline: 'Drive on your terms.',
     story: [
-      'Nxa Ride Partner was built in collaboration with drivers, for drivers. You decide when to go online; ride requests arrive in real time and you accept with a single tap.',
+      'NXA Ride Partner was built in collaboration with drivers, for drivers. You decide when to go online; ride requests arrive in real time and you accept with a single tap.',
       'Everything a driver needs is in one place: step-by-step navigation to pickups and drops, chat with passengers, and a clear view of trips, daily income and wallet balance — with settlements straight to your bank.',
     ],
     graphic: 'driver',
@@ -62,7 +62,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
       { icon: 'download', title: 'Fast payouts', body: 'Request settlements straight to your bank account.' },
     ],
     steps: [
-      { title: 'Download', body: 'Install Nxa Ride Partner.' },
+      { title: 'Download', body: 'Install NXA Ride Partner.' },
       { title: 'Complete KYC', body: 'Upload your driving licence, vehicle RC and other documents.' },
       { title: 'Get verified', body: 'Our team checks your documents.' },
       { title: 'Go online', body: 'Start accepting rides.' },

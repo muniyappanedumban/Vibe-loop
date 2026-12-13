@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 // Turns the first mention of each product/feature name in a sentence into a link to its page. Plain names (word list, section K): the pages keep their old addresses.
 const TERMS: [string, string][] = [
   ['Feed settings', '/features/feed-dial'], ['Drafts', '/features/loops'],
-  ['Nxa Ride Partner', '/products/nxa-ride-partner'], ['Nxa Ride', '/products/nxa-ride'], ['Wellbeing', '/features/wellbeing'],
+  ['NXA Ride Partner', '/products/nxa-ride-partner'], ['NXA Ride', '/products/nxa-ride'], ['Wellbeing', '/features/wellbeing'],
   ['Festcraft', '/features/festcraft'], ['Cinema Looks', '/features/vibe-studio'], ['Glassview', '/safety'], ['Glow', '/features/glow'], ['Hush', '/features/hush'],
   ['Stories', '/features/blinks'], ['stories', '/features/blinks'], ['Videos', '/features/loops'],
   ['Local groups', '/features/hoods'], ['local groups', '/features/hoods'], ['Moods', '/features/moods'], ['Vault', '/features/vault'], ['Voice replies', '/features/echo'], ['voice replies', '/features/echo'],
