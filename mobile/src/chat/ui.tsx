@@ -1,3 +1,4 @@
+import { useSimple } from '../lib/simple';
 import { picture } from '../lib/picture';
 import { useStyles } from '../theme/useStyles';
 import { useSkyline } from '../theme/skylineHooks';
@@ -60,6 +61,7 @@ export function CScreen({ children, scroll = true, bottom = 120, onRefresh, onNe
 export function CTop({ title, sub, right, onTitleLongPress }: { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
+  const simple = useSimple();
   const skyT = useSkyline('hush');   // vl9 iOS: the big title was dark-on-dark in dark and glass; Skyline ink follows the live mode
   return (
     <View style={{ marginBottom: 14 }}>
@@ -67,6 +69,7 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
         <Pressable onPress={() => nav.navigate(tabAlias('ChatMe'))} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.your_hush_profile", "Your Hush profile")}><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
+        {simple ? <CIconBtn name="bell" label={$t("app.chat.ui.alerts", "Notifications")} onPress={() => nav.navigate('Notifications')} /> : null}{/* Simple LoopVib: alerts sit under the bell, in Glow and in Hush */}
       </View>
       <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 50 }, skyT && { color: skyT.c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
       {sub ? <Text style={[ct.small, { marginTop: 2 }, eleven() && { textAlign: headerLook(design(), false)!.align ?? undefined }, skyT && { color: skyT.c.inkSoft }]}>{sub}</Text> : null}
