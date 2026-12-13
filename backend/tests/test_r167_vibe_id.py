@@ -63,7 +63,7 @@ def test_trust_off_looks_like_no_seal(client, admin, dated):
 def test_verify_link_is_a_signed_expiring_code(client, admin, dated, monkeypatch):
     on(client, admin); _fake_seals(monkeypatch); two = u(client, "u2")
     r = client.post("/me/vibe-id/link", headers=two).json(); code = r["code"]
-    assert "u2" not in code
+    assert code != "u2" and not code.startswith("u2:") and len(code) >= 20      # random letters: "u2" may be among them by chance
     with SessionLocal() as db:
         row = db.query(M.KV).filter(M.KV.ns == "vibeid_link").one(); assert row.key != code and code not in str(row.value)
     v = client.get(f"/vibe-id/verify/{code}", headers=u(client, "u1")).json()
