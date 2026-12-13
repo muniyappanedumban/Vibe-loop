@@ -173,9 +173,10 @@ def staff_unlock(b: UnlockIn, a: M.User = Depends(SEC), db: Session = Depends(ge
     _unlock_on(db, a); ident = ident_of(b.identifier)
     if not unlock(ident): raise HTTPException(404, "That account is not paused")
     from sqlalchemy import or_, select
+    from . import pii
     from .security import audit
     audit(db, a.id, "ato.unlock", f"{ident[:60]} · {b.reason[:200]}")
-    for u in db.scalars(select(M.User).where(or_(M.User.email == ident, M.User.handle == ident)).limit(2)):
+    for u in db.scalars(select(M.User).where(or_(pii.email_is(db, ident), M.User.handle == ident)).limit(2)):
         db.add(M.Notice(user_id=u.id, kind="system", title="Password sign-in is open again",
                         body="Our security team ended the pause on password sign-in for your account. If you did not ask for this, change your password and turn on 2-step sign-in."))
     db.commit()
