@@ -37,15 +37,18 @@ def test_free_ones_a_day_then_tomorrow(client, riya, admin, on):
 
 
 def test_paid_shows_the_slab_price_and_charges_nothing(client, riya, admin, on, monkeypatch):
+    from app import routes_money
+    monkeypatch.setattr(routes_money, "settings", lambda db, _f=routes_money.settings: {**_f(db), "money": False})
     slab = {"type": "graduated", "tiers": [{"from": 1, "to": 2, "unit": 500}, {"from": 3, "unit": 300}]}
     bad = client.put("/admin/maker", headers=admin, json={"design": {**RULE, "paid": True}, "story": RULE})
     assert bad.status_code == 422                                                                      # paid needs a price
     assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "slab": {"type": "nope"}}, "story": RULE}).status_code == 422
     assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "freePerDay": 1, "paid": True, "slab": slab}, "story": RULE}).status_code == 200
     one = client.post("/maker/use", headers=riya, json={"tool": "design"}).json()
-    assert K.BUY_READY is False and one["buyReady"] is False and one["nextPaise"] == 0                 # nothing sells extras yet: no price is shown
+    assert one["buyReady"] is False and one["nextPaise"] == 0                                          # money is off: nothing is sold, no price is shown
     assert client.post("/maker/use", headers=riya, json={"tool": "design"}).status_code == 429
-    monkeypatch.setattr(K, "BUY_READY", True)
+    from app import maker_pay
+    monkeypatch.setattr(maker_pay, "ready", lambda db, u: True)
     r = client.post("/maker/use", headers=riya, json={"tool": "design"})
     assert r.status_code == 402 and r.json()["detail"]["paise"] == 500 and client.get("/maker", headers=riya).json()["design"]["nextPaise"] == 500
     assert client.get("/maker", headers=riya).json()["design"]["usedToday"] == 1                       # a refused use is not counted

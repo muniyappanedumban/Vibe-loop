@@ -1,8 +1,8 @@
 """Design maker + Story maker (owner 13 Dec 2026): who may use each tool, how many are free in a day, what the next one costs,
 and reading a pasted link. All three switches are OFF by default.
 
-Money: every number here is an admin setting (settings / maker). The price uses the one slab engine (slabs.py). Nothing is charged
-in this file: past the free ones a paid tool answers 402 with the price, and only a paid, server-verified order may add credit.
+Money: every number here is an admin setting (settings / maker). The price uses the one slab engine (slabs.py). Past the free
+ones a paid tool answers 402 with the price; one more is paid with service credits, only at the price the person agreed to (maker_pay.py).
 A person on a plan the admin lists uses the tool without a daily count; staff always may.
 
 Paste a link: the server reads what the page shows the public (title, description, site name) through link_preview's checked
@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
+from . import service_credits as SC
 from . import slabs
 from .config_resolver import BASE
 from .db import get_db
@@ -58,8 +59,13 @@ def _key(uid: str, tool: str, now_ms: int) -> str: return f"{uid}:{tool}:{day_of
 def used(db: Session, uid: str, tool: str, now_ms: int) -> int:
     r = db.get(M.KV, ("maker_use", _key(uid, tool, now_ms))); return int((r.value or {}).get("n", 0)) if r is not None else 0
 
-BUY_READY = False     # True only when the payment side sells extras (vibeloop4: price-book code paid with service credits). Until then the app says "coming later": no price, no 402.
+BUY_READY = True      # the payment side exists (maker_pay.py: service credits). Whether anything is sold NOW is can_buy(); until then the app says "coming later": no price, no 402.
 EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
+
+def can_buy(db: Session, u: M.User, rule: dict) -> bool:
+    if not (BUY_READY and rule["paid"]): return False
+    from . import maker_pay
+    return maker_pay.ready(db, u)
 
 def unlimited(db: Session, u: M.User, rule: dict) -> bool:
     if is_staff(u): return True
@@ -78,10 +84,10 @@ def price_of_next(rule: dict, paid_so_far: int) -> int:
 def status(db: Session, u: M.User, tool: str, now_ms: int) -> dict:
     from .realtime import feature
     rule = rules(db)[tool]; on = tool_on(db, u, tool); n = used(db, u.id, tool, now_ms) if on else 0; free = unlimited(db, u, rule)
-    left = max(0, rule["freePerDay"] - n)
+    left = max(0, rule["freePerDay"] - n); buy = on and can_buy(db, u, rule)
     return {"on": on, "usedToday": n, "freePerDay": rule["freePerDay"], "freeLeft": None if free else left, "unlimited": free,
-            "paid": rule["paid"], "buyReady": BUY_READY,
-            "nextPaise": price_of_next(rule, n - rule["freePerDay"]) if BUY_READY and not free and not left else 0, "ads": rule["ads"] and not free}
+            "paid": rule["paid"], "buyReady": buy,
+            "nextPaise": price_of_next(rule, n - rule["freePerDay"]) if buy and not free and not left else 0, "balancePaise": SC.balance(db, u.id)["available"] if buy else 0, "ads": rule["ads"] and not free}
 
 def _need(db: Session, u: M.User, tool: str):
     from .realtime import feature
@@ -94,17 +100,23 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     now = M.now_ms(); return {**{t: status(db, u, t, now) for t in TOOLS}, "fromLink": feature(db, u, "makerFromLink")}
 
-class UseIn(BaseModel): tool: Literal["design", "story"]
+class UseIn(BaseModel):
+    """payPaise: the price the person was shown and said yes to; nothing is ever spent without it. idem: one per finished item, so a repeat of the same request pays once."""
+    tool: Literal["design", "story"]; payPaise: int | None = Field(None, ge=1, le=200_000); idem: str = Field("", max_length=60)
 
 @router.post("/maker/use")
 def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Counts one finished design or story. Free ones first; past them a paid tool answers 402 with the price, a free-only tool 429 until tomorrow."""
+    """Counts one finished design or story. Free ones first; past them a paid tool answers 402 with the price until the person agrees to it, a free-only tool 429 until tomorrow."""
     _need(db, u, b.tool); now = M.now_ms(); rule = rules(db)[b.tool]; key = _key(u.id, b.tool, now)
+    from . import maker_pay
     from .kvutil import kv_lock
     row = kv_lock(db, "maker_use", key, {"n": 0}); n = int((row.value or {}).get("n", 0))      # two first uses at once: neither fails, both count
+    if b.idem and maker_pay.paid(db, u, b.tool, b.idem): return status(db, u, b.tool, now)      # this very one is paid and counted already: the answer was lost on the way
     if not unlimited(db, u, rule) and n >= rule["freePerDay"]:
-        if rule["paid"] and BUY_READY: raise HTTPException(402, {"message": "Today's free ones are used", "paise": price_of_next(rule, n - rule["freePerDay"])})
-        raise HTTPException(429, "Today's free ones are used. More tomorrow.")
+        price = price_of_next(rule, n - rule["freePerDay"]) if can_buy(db, u, rule) else 0
+        if price <= 0: raise HTTPException(429, "Today's free ones are used. More tomorrow.")
+        if b.payPaise != price: raise HTTPException(402, {"message": "Today's free ones are used", "paise": price, "balancePaise": SC.balance(db, u.id)["available"]})
+        maker_pay.charge(db, u, b.tool, EXTRA_CODE[b.tool], price, b.idem)
     row.value = {"n": n + 1}
     db.commit(); return status(db, u, b.tool, now)
 
