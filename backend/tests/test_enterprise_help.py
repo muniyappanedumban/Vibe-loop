@@ -36,13 +36,13 @@ def test_starter_adds_once_and_readers_need_the_switch(client, cfg):
     r = client.post("/admin/ent/help/starter", headers=admin); assert r.status_code == 200, r.text
     assert r.json() == {"category": True, "pages": [s[0] for s in STARTER], "shown": False}
     assert client.get("/ent/help", headers=riya).status_code == 404                           # entHelp still off
-    assert all(a["slug"] not in {s[0] for s in STARTER} for a in client.get("/support/help").json())
+    assert all(a["slug"] not in {s[0] for s in STARTER} for a in client.get("/support/help").json()["items"])
     with SessionLocal() as db: p = db.get(M.Page, "ent-request"); p.title = "Edited by staff"; db.commit()
     again = client.post("/admin/ent/help/starter", headers=admin).json(); assert again["category"] is False and again["pages"] == []
     cfg(entHelp=True)
     got = client.get("/ent/help", headers=riya).json()["items"]
     assert {a["slug"] for a in got} == {s[0] for s in STARTER} and next(a for a in got if a["slug"] == "ent-request")["title"] == "Edited by staff"
-    assert "ent-request" in {a["slug"] for a in client.get("/support/help").json()}
+    assert "ent-request" in {a["slug"] for a in client.get("/support/help").json()["items"]}
     with SessionLocal() as db: db.get(M.Page, "ent-frozen").published = False; db.commit()    # staff turn one page off
     assert "ent-frozen" not in {a["slug"] for a in client.get("/ent/help", headers=riya).json()["items"]}
     cfg(enterprise=False); assert client.get("/ent/help", headers=riya).status_code == 404
