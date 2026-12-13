@@ -26,6 +26,7 @@ ALWAYS = {"rji", "rjiChat", "rjiOutreach", "rjiLeads", "rjiCreate", "rjiStudio",
 
 # Earlier presets turned these ON. The first --apply with this rule turns them back OFF, once; after that an admin's own choice stays.
 ENGLISH_ONLY = {"languagePacks", "langDrafts", "pushInLanguage"}
+NEEDS_KEYS = {"sealed", "sealedGroups"}      # while on, a chat where somebody's phone has no key yet refuses every message (seen 14 Dec); turned back OFF once too
 MAP_TERMS = {"travelOfflineMap"}      # saves many map pictures at once: an admin turns it on only when the map provider's terms allow that (VibeMap)
 
 
@@ -51,7 +52,7 @@ def plan(db) -> tuple[list, dict]:
         if v is True: continue
         kind = (META.get(k) or ("", "", "normal"))[2]
         if k in ALWAYS and not SKIP_NAME.search(k) and k not in held: on.append(k); continue
-        why = ("kind " + kind) if kind in SKIP_KINDS else "name" if SKIP_NAME.search(k) else "legal hold" if k in held else "not built" if k in dead else "English only" if k in ENGLISH_ONLY else "map provider terms" if k in MAP_TERMS else None
+        why = ("kind " + kind) if kind in SKIP_KINDS else "name" if SKIP_NAME.search(k) else "legal hold" if k in held else "not built" if k in dead else "English only" if k in ENGLISH_ONLY else "needs keys on every phone" if k in NEEDS_KEYS else "map provider terms" if k in MAP_TERMS else None
         if why: kept[k] = why
         else: on.append(k)
     return on, kept
@@ -78,9 +79,10 @@ def main(argv) -> int:
         cur = db.get(M.KV, ("config", "base"), populate_existing=True); before = dict(cur.value) if cur and isinstance(cur.value, dict) else {}
         if not db.get(M.KV, (NS, "before")): db.merge(M.KV(ns=NS, key="before", value=before))      # the first apply keeps the original for --undo
         after = dict(before); after["features"] = {**(before.get("features") or {}), **{k: True for k in on}}
-        if not db.get(M.KV, (NS, "englishOnly")):
-            after["features"].update({k: False for k in ENGLISH_ONLY}); db.merge(M.KV(ns=NS, key="englishOnly", value={"done": True}))
-            print("turned OFF: " + ", ".join(sorted(ENGLISH_ONLY)))
+        for mark, names in (("englishOnly", ENGLISH_ONLY), ("needsKeys", NEEDS_KEYS)):
+            if db.get(M.KV, (NS, mark)): continue
+            after["features"].update({k: False for k in names}); db.merge(M.KV(ns=NS, key=mark, value={"done": True}))
+            print("turned OFF: " + ", ".join(sorted(names)))
         db.merge(M.KV(ns="config", key="base", value=after)); v = bump(db)
         audit(db, "system:staging_preset", "config.layer_put", f"staging preset: {len(on)} switches ON, config v{v}")
         db.commit(); print(f"applied, config v{v}"); return 0
