@@ -26,6 +26,7 @@ import { EarlyAccess } from './pages/EarlyAccess';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
+import { MyDayPage } from './pages/MyDay';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { GameRewards } from './pages/GameRewards';
 import { Competitions } from './pages/Competitions';
@@ -264,6 +265,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['settingstools', 'Settings tools'],
   ['enterprise', 'Enterprise'],
   ['simpleplaces', 'Simple app: Home and Tools'],
+  ['myday', 'My Day'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
   ['internships', 'Internships'],
@@ -386,6 +388,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   settingstools: 'config.read',
   enterprise: 'marketing.read',
   simpleplaces: 'config.read',
+  myday: 'config.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
   competitions: 'config.read',
@@ -3107,6 +3110,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   settingstools: SettingsTools,
   enterprise: Enterprise,
   simpleplaces: SimplePlaces,
+  myday: MyDayPage,
   gamerewards: GameRewards,
   competitions: Competitions,
   internships: Internships,

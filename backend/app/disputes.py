@@ -126,6 +126,8 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
         d["takenBack"] = max(0, min(d["amount"], o.amount - (topup_gone(db, o) if o.kind == "ad_topup" else back))); ledger.record_refund(db, o, f"cb_{d['id']}"[:60], d["amount"])  # reverse creator + platform shares like a refund
         o.status = "chargeback"
         from .routes_earn import on_membership_back; on_membership_back(db, o)
+        if o.kind == "myday" and back + d["amount"] >= o.amount:
+            from .my_day import on_money_back as _myday_back; _myday_back(db, o)
         if o.kind == "rji" and back + d["amount"] >= o.amount:
             from .rji_plans import on_money_back; on_money_back(db, o)
         if o.kind == "subscription" and back + d["amount"] >= o.amount:   # all of it went back: the plan ends, as after a refund
