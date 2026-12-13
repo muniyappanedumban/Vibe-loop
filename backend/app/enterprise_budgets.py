@@ -16,8 +16,8 @@ from sqlalchemy.orm import Session
 from . import models as M, models_ads as A
 from .brands import Brand
 from .db import get_db
-from .enterprise import Ctx, branch_where, company, empty, my_brands, rs
-from .enterprise_models import EntApproval, EntBranch, EntBudget, EntCampaignItem, EntCharge, EntCompany
+from .enterprise import PARTS, Ctx, branch_where, company, empty, my_brands, on, rs
+from .enterprise_models import EntApproval, EntBranch, EntBudget, EntCampaign, EntCampaignItem, EntCharge, EntCompany
 
 router = APIRouter(); B = EntBudget
 ORDER = {"company": 0, "brand": 1, "zone": 2, "branch": 3}; WINDOWS = ("total", "daily", "monthly"); H24 = 86_400_000; MAX = 100_000_000_000; FULL = "A budget limit is reached"
@@ -104,6 +104,40 @@ def ask(x: Ctx, kind: str, amount: int, data: dict, ref: str = "", force: bool =
     if wait: x.act(f"{kind}.asked", r.id, rs(amount) if amount else ""); return r
     EXEC[kind][0](x, data); return None
 
+SWITCH = {"budget": "entBudgets", "campaign": "entCampaigns", "payment": "entPayments", "deal": "entDeals"}
+
+def lock_company(db: Session, adv_id: str) -> EntCompany | None:
+    """Taken before the campaign and the wallet, the same order as the company panel. Nothing for an ordinary business."""
+    return db.scalar(select(EntCompany).where(EntCompany.id == adv_id).with_for_update().execution_options(populate_existing=True))
+
+def agreed(db: Session, ref: str, campaign_id: str | None = None) -> int:
+    """What somebody else approved for this campaign (its part of a company campaign), and what one person was already counted for."""
+    n = int(db.scalar(select(func.coalesce(func.sum(EntApproval.amount), 0)).where(EntApproval.ref == ref, EntApproval.kind == "direct", EntApproval.status == "auto")) or 0)
+    i = db.get(EntCampaignItem, campaign_id) if campaign_id else None; c = db.get(EntCampaign, i.ent_id) if i else None
+    if not c: return n
+    given = (c.plan or {}).get("_shares"); k = i.branch_id or i.brand_id; parts = db.scalar(select(func.count()).where(EntCampaignItem.ent_id == c.id)) or 1
+    return n + (int(given.get(k) or 0) if given is not None else -(-c.budget // parts))
+
+def alone(db: Session, u: M.User, adv_id: str, amount: int, ref: str, campaign_id: str | None = None, had: int = 0) -> None:
+    """Outside the company panel (the ordinary campaign pages, boosts, lead deposits): money one person commits counts in the same 24 hours as the panel's requests.
+    Over the company's limit it is refused, because only the panel can ask a second person. had: what is already in force."""
+    co = lock_company(db, adv_id)
+    if not co: return
+    extra = amount - max(had, agreed(db, ref, campaign_id))
+    if extra <= 0: return
+    now = M.now_ms(); most = int((co.limits or {}).get("approvalAbove") or 0)
+    recent = db.scalar(select(func.coalesce(func.sum(EntApproval.amount), 0)).where(EntApproval.company_id == adv_id, EntApproval.user_id == u.id, EntApproval.status.in_(("waiting", "approved", "auto")), EntApproval.at > now - H24)) or 0
+    if recent + extra > most: raise HTTPException(403, f"Your company needs a second person for more than {rs(most)} a day. Send it from the Company page, where somebody else can approve it")
+    db.add(EntApproval(company_id=adv_id, kind="direct", ref=ref, amount=extra, data={}, status="auto", user_id=u.id, at=now)); db.flush()
+
+def branded(db: Session, adv_id: str, creative: dict | None, campaign_id: str | None = None) -> None:
+    """A company's campaign names one of its brands, so that the brand's budget counts it; a part of a company campaign keeps the brand it was approved for."""
+    if not db.scalar(select(EntCompany.id).where(EntCompany.id == adv_id)): return
+    b = str((creative or {}).get("brandId") or "")
+    if not b: raise HTTPException(400, "Choose the brand this campaign is for. Your company's budgets are kept per brand")
+    i = db.get(EntCampaignItem, campaign_id) if campaign_id else None
+    if i and i.brand_id != b: raise HTTPException(409, "This campaign was approved for another brand. Make a new campaign for this one")
+
 def aj(x: Ctx, r: EntApproval, who: dict) -> dict:
     return {"id": r.id, "kind": r.kind, "ref": r.ref, "amount": r.amount, "data": r.data, "status": r.status, "by": who.get(r.user_id, ""), "mine": r.user_id == x.u.id, "decidedBy": who.get(r.decided_by, "") or None, "note": r.note, "at": r.at, "decidedAt": r.decided_at,
             "canDecide": r.status == "waiting" and r.user_id != x.u.id and "billing.write" in x.can and EXEC[r.kind][1](x, r.data)}
@@ -133,6 +167,7 @@ def decide(aid: str, b: DecideIn, x: Ctx = Depends(company(need="billing.write")
     if not b.approve and len(b.note.strip()) < 3: raise HTTPException(400, "Say why not")
     r.decided_by, r.decided_at, r.note = x.u.id, M.now_ms(), b.note.strip(); r.status = "approved" if b.approve else "refused"
     if b.approve:
+        if not on(x.db, x.u, SWITCH[r.kind]) or not (x.co.features or {}).get(PARTS[SWITCH[r.kind]]): raise HTTPException(409, "This part is switched off now. You can refuse the request, or wait until it is on again")
         if (why := EXEC[r.kind][0](x, r.data)): r.status, r.note = "void", why
     x.act(f"{r.kind}.{r.status}", r.id, f"{rs(r.amount) if r.amount else ''} {r.note}".strip()); x.db.add(M.Notice(user_id=r.user_id, kind="business", title={"approved": "Your request was approved", "refused": "Your request was refused", "void": "Your request no longer fits"}[r.status], body=r.note, route="Business"))
     x.db.commit(); return {"id": r.id, "status": r.status, "note": r.note}

@@ -319,6 +319,7 @@ def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if wallet(db, a.id) < b.budget: raise HTTPException(402, f"Add at least ₹{b.budget / 100:g} to your ad wallet first")
     if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
     from .money_settled import may_begin; may_begin(db, u.id)
+    from .enterprise_budgets import alone; alone(db, u, a.id, b.budget, f"boost:{b.targetId}:{M.now_ms()}"[:40])
     now = M.now_ms()
     x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=u.id, kind="paid", advertiser_id=a.id, budget=b.budget,
                    multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), by=u.handle, starts_at=now, ends_at=now + b.days * DAY)

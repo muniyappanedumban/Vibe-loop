@@ -96,3 +96,28 @@ def test_off_and_hush_not_allowed(client, riya, camp, monkeypatch):
     from app.config_resolver import BASE
     brand(camp, "Aa Foods"); p = plan(all=True); p["plan"]["placements"] = ["hush_inbox"]; assert client.post("/ent/campaigns", json=p, headers=riya).status_code == 403
     monkeypatch.setitem(BASE["features"], "entCampaigns", False); assert client.get("/ent/campaigns", headers=riya).status_code == 404 and client.post("/ent/campaigns", json=plan(all=True), headers=riya).status_code == 404
+
+
+def direct(b, budget):
+    n = M.now_ms(); return {"name": "By the ordinary page", "type": "profile_promotion", "objective": "reach", "creative": {"headline": "Hi", "brandId": b}, "budget": budget, "startAt": n, "endAt": n + 7 * 86_400_000, "targeting": {}, "placements": ["feed"]}
+
+
+def test_the_ordinary_pages_keep_the_companys_limit(client, admin, riya, camp):
+    """Small ones add up over a day, the same money is never counted twice, and more than the limit needs the panel."""
+    b = brand(camp, "Aa Foods"); limits(client, admin, camp, approvalAbove=50_000); P = "/business/campaigns"
+    assert client.post(P, json={**direct(b, 1000), "creative": {"headline": "Hi"}}, headers=riya).status_code == 400      # a brand, always
+    i, j = [client.post(P, json=direct(b, 30_000), headers=riya).json()["id"] for _ in range(2)]
+    assert client.post(f"{P}/{i}/submit", headers=riya).status_code == 200; r = client.post(f"{P}/{j}/submit", headers=riya); assert r.status_code == 403 and "second person" in r.json()["detail"]
+    with SessionLocal() as db: assert db.get(A.Campaign, j).status == "draft"; db.get(A.Campaign, i).status = "changes"; db.commit()
+    assert client.post(f"{P}/{i}/submit", headers=riya).status_code == 200      # sent back and sent again: counted once
+
+
+def test_an_approved_part_goes_again_for_the_same_money_and_brand_only(client, admin, riya, camp):
+    limits(client, admin, camp, approvalAbove=0); a, b = brand(camp, "Aa Foods"), brand(camp, "Bb Foods"); h, _ = member(client, riya, "u3@demo.vibeloop.app", "admin"); P = "/business/campaigns"
+    i = client.post("/ent/campaigns", json=plan(100_001, brandIds=[a, b]), headers=riya).json()["id"]; s = client.post(f"/ent/campaigns/{i}/send", headers=riya).json(); client.post(f"/ent/approvals/{s['approvalId']}", json={"approve": True}, headers=h)
+    with SessionLocal() as db:
+        k = db.scalar(select(EntCampaignItem.campaign_id).where(EntCampaignItem.ent_id == i, EntCampaignItem.brand_id == a)); c = db.get(A.Campaign, k); c.status = "changes"; n = c.budget; db.commit()
+    assert client.put(f"{P}/{k}", json=direct(b, n), headers=riya).status_code == 409 and client.put(f"{P}/{k}", json=direct(a, n), headers=riya).status_code == 200
+    assert client.post(f"{P}/{k}/submit", headers=riya).status_code == 200
+    with SessionLocal() as db: db.get(A.Campaign, k).status = "changes"; db.commit()
+    assert client.put(f"{P}/{k}", json=direct(a, n + 100), headers=riya).status_code == 200 and client.post(f"{P}/{k}/submit", headers=riya).status_code == 403

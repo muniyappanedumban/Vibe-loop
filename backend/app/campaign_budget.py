@@ -71,6 +71,8 @@ def apply_change(db: Session, c: A.Campaign, adv: A.Advertiser, budget: int, act
     if budget == old: raise HTTPException(409, "That is already the budget")
     if budget > old: check_raise(db, c, adv, actor, budget)
     c.budget = budget
+    from .enterprise_money import cpm as _agreed
+    if (r := _agreed(db, c)): c.cpm_rate = r      # a company's price by volume follows the budget, up and down
     WZ.record(db, c, "budget", actor.handle, note=f"{old} -> {budget}: {reason}"[:300])
     audit(db, actor.handle, "campaign.budget", f"{c.id} {old} -> {budget}: {reason}"[:500])
     db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Budget changed: {c.name}"[:200], body=f"₹{old / 100:g} → ₹{budget / 100:g}. {reason}"[:1000], route="Business"))
@@ -89,11 +91,13 @@ def change_budget(cid: str, b: BudgetIn, u: M.User = Depends(current_user), db: 
     from . import ad_hold as HOLD
     from . import makerchecker as MC
     adv, c = owned_campaign(db, u, cid)
+    from .enterprise_budgets import alone, lock_company; lock_company(db, adv.id)
     adv = db.get(A.Advertiser, adv.id, with_for_update=True, populate_existing=True)      # the business's wallet: one raise at a time (bg vibeloop8)
     c = HOLD.locked(db, cid)      # the campaign row is locked for the whole check and write
     if c is None: raise HTTPException(404, "Campaign not found")
     if b.budget > c.budget:
         check_raise(db, c, adv, u, b.budget)      # refused here if it can't be paid for, before any second person is asked
+        alone(db, u, adv.id, b.budget, c.id, c.id, had=c.budget)      # a company's own limit for one person; the admin's limit below still applies
         extra = b.budget - c.budget
         if extra > _policy_threshold(db):
             payload = {"cid": cid, "budget": b.budget, "reason": b.reason, "by": u.id}

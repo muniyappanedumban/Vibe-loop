@@ -439,6 +439,7 @@ def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Sessio
 
 def make_campaign(db: Session, u: M.User, a: A.Advertiser, b: CampaignIn) -> A.Campaign:
     """One draft, checked; the caller commits (the company panel makes several at once)."""
+    from .enterprise_budgets import branded; branded(db, a.id, b.creative)
     validate_campaign(db, a, b)
     t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
@@ -450,6 +451,7 @@ def make_campaign(db: Session, u: M.User, a: A.Advertiser, b: CampaignIn) -> A.C
 def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if not c or c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
+    from .enterprise_budgets import branded; branded(db, a.id, b.creative, cid)
     validate_campaign(db, a, b)
     t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
@@ -475,7 +477,12 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid); act_campaign(db, u, a, c, action); db.commit(); return cmp_json(c)
+    from .enterprise_budgets import alone, branded, lock_company
+    a, c = owned_campaign(db, u, cid); lock_company(db, a.id); c = HOLD.locked(db, cid)
+    if action in ("submit", "resume"): branded(db, a.id, c.creative, cid)
+    act_campaign(db, u, a, c, action)
+    if action == "submit": alone(db, u, a.id, c.budget, c.id, c.id)      # a company's second person; an ordinary business is never asked
+    db.commit(); return cmp_json(c)
 
 def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action: str) -> None:
     """submit, pause, resume or cancel, on a campaign whose row is locked; the caller commits."""

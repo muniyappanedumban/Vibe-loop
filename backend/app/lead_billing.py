@@ -148,8 +148,11 @@ def go_live(db: Session, f) -> int:
     from .enterprise_budgets import room
     from . import journal, models_ads as A
     amt = f.target_count * price(db)
+    from .enterprise_budgets import alone, lock_company
+    if (aid := db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == f.owner_id))): lock_company(db, aid)      # before the wallet, as everywhere
     a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == f.owner_id).with_for_update())
     if not a or a.status != "verified" or wallet(db, a.id) < amt or room(db, a.id, amt, M.now_ms()) < amt: raise HTTPException(409, f"Your ad wallet needs ₹{amt / 100:g} for this form's deposit before it can go live")
+    alone(db, db.get(M.User, f.owner_id), a.id, amt, f.id)
     if wallet_add(db, a.id, "spend", -amt, idem=f"leaddep:{f.id}", note=f"lead deposit {f.id}"[:200]) is None: return 0
     journal.post(db, "lead_deposit", [("advertiser_wallet", a.id, amt), ("deferred_revenue", None, -amt)], idem=f"leaddep:{f.id}", ref=f.id, memo="lead deposit")
     db.add(M.KV(ns=DEP, key=f.id, value={"adv": a.id, "amount": amt, "used": 0, "draws": {}, "closed": False})); db.flush()
