@@ -121,7 +121,8 @@ export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: 
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
   const h = sky ? (small ? 44 : 50) : small ? 42 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
-  const fg = sky ? (kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : '#fff') : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
+  const off = !!sky && !!disabled && kind === 'prism';   // conform check 13 Dec: a main button that can't be pressed is a quiet flat pill, so its words stay readable in dark and glass
+  const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : '#fff') : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
@@ -131,10 +132,10 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
   // R190 full rebuild: pills. Main = the brand gradient with its glow; ghost = outline; ink = quiet accent fill; lime = accent 2; danger = red.
   if (sky) {
-    const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'lime' ? sky.c.accent2 : kind === 'danger' ? sky.c.danger : undefined;
+    const fill = off ? sky.c.surface2 : kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'lime' ? sky.c.accent2 : kind === 'danger' ? sky.c.danger : undefined;
     return (
-      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: sky.radius.pill, opacity: disabled ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
-        {kind === 'prism' ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.pill }}>{content}</LinearGradient> : content}
+      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
+        {kind === 'prism' && !off ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.pill }}>{content}</LinearGradient> : content}
       </PressScale>
     );
   }

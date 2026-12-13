@@ -63,3 +63,8 @@ test('Btn still works out its control style: no code sits behind a comment on th
   const s = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); const btn = s.slice(s.indexOf('export function Btn('), s.indexOf('export function Chip('));
   assert.match(btn, /^[^/\n]*const k = ctl\(\);/m); assert.doesNotMatch(btn, /\/\/[^\n]*const \w+ = \w+\(/);
 });
+
+test('conform check 13 Dec: a main button that is off is a flat quiet pill with soft ink, not a dimmed gradient', () => {
+  const s = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
+  assert.ok(s.includes("const off = !!sky && !!disabled && kind === 'prism';") && s.includes('off ? sky.c.inkSoft') && s.includes("kind === 'prism' && !off ? <LinearGradient"));
+});

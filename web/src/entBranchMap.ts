@@ -8,9 +8,7 @@ export type Pin = { x: number; y: number; items: Branch[] };
 
 /** How a status is drawn. A status this list doesn't know is drawn as "other", never hidden. */
 export const STATUS: Record<string, { label: string; color: string; shape: 'dot' | 'ring' | 'square' | 'cross' }> = {
-  on: { label: 'Open', color: '#2F6BFF', shape: 'dot' },
-  paused: { label: 'Paused', color: '#7C5CFF', shape: 'ring' },
-  draft: { label: 'Not started', color: '#46557F', shape: 'square' },
+  open: { label: 'Open', color: '#2F6BFF', shape: 'dot' },
   closed: { label: 'Closed', color: '#C80013', shape: 'cross' },
   other: { label: 'Other', color: '#46557F', shape: 'ring' },
 };

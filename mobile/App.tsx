@@ -210,6 +210,7 @@ function LaunchLogo() {
   </View>;
 }
 function GateOverlay() {
+  const gs = useSkyline('glow');   // conform check 13 Dec: this page kept the old lime look under Skyline
   const net = useGate(); const acc = useCfgGate(s => s.cfg.access);
   const moMaint = useMotion('both.maintenance_screen'); const moUpd = useMotion('both.update_required');
   // Suspended: send them to Account standing (appeal + sign out) instead of a dead end
@@ -220,12 +221,12 @@ function GateOverlay() {
     : acc?.forceUpdate && acc.minAppVersion && versionLt(APP_VERSION, acc.minAppVersion) ? { kind: 'update' as const, message: `Update required — version ${acc.minAppVersion} or newer.` } : net;
   if (!g.kind) return null;
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#120F24', alignItems: 'center', justifyContent: 'center', padding: 30 }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: gs ? gs.c.bg : '#120F24', alignItems: 'center', justifyContent: 'center', padding: 30 }}>
       {g.kind === 'maintenance' || g.kind === 'update' ? <Fx on={g.kind === 'update' ? moUpd : moMaint} kind={g.kind === 'update' ? 'nudge' : 'sway'} style={{ marginBottom: 16 }}><Text style={{ fontSize: 44 }} accessibilityElementsHidden importantForAccessibility="no">{g.kind === 'update' ? '⬆️' : '🛠️'}</Text></Fx> : null}
-      <Text style={{ color: '#fff', fontSize: 28, fontWeight: '900', textAlign: 'center' }}>{g.kind === 'update' ? 'Update required' : g.kind === 'session' ? 'Signed out' : g.kind === 'region' ? 'Not available here' : 'Back soon'}</Text>
-      <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 15, textAlign: 'center', marginTop: 12, lineHeight: 22 }}>{g.message}</Text>
-      {g.kind === 'update' && Platform.OS !== 'web' ? <Pressable onPress={() => { openStore(); }} style={{ marginTop: 24, backgroundColor: '#C8F45A', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }} accessibilityRole="button"><Text style={{ fontWeight: '900', color: '#0B0B12' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable> : null}
-      <Pressable onPress={() => { const k = g.kind; useGate.setState({ kind: null, message: '' }); if (k === 'session') { try { navRef.navigate('SignIn' as never); } catch {} } else loadConfig().catch(() => {}); }} style={{ marginTop: 24, backgroundColor: '#C8F45A', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }} accessibilityRole="button"><Text style={{ fontWeight: '900', color: '#0B0B12' }}>{g.kind === 'session' ? 'Sign in' : 'Try again'}</Text></Pressable>
+      <Text style={{ color: gs ? gs.c.ink : '#fff', fontSize: 28, fontWeight: gs ? '800' : '900', textAlign: 'center' }}>{g.kind === 'update' ? 'Update required' : g.kind === 'session' ? 'Signed out' : g.kind === 'region' ? 'Not available here' : 'Back soon'}</Text>
+      <Text style={{ color: gs ? gs.c.inkSoft : 'rgba(255,255,255,.75)', fontSize: 15, textAlign: 'center', marginTop: 12, lineHeight: 22 }}>{g.message}</Text>
+      {g.kind === 'update' && Platform.OS !== 'web' ? <Pressable onPress={() => { openStore(); }} style={{ marginTop: 24, backgroundColor: gs ? gs.c.accent : '#C8F45A', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }} accessibilityRole="button"><Text style={{ fontWeight: gs ? '700' : '900', color: gs ? gs.c.onAccent : '#0B0B12' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable> : null}
+      <Pressable onPress={() => { const k = g.kind; useGate.setState({ kind: null, message: '' }); if (k === 'session') { try { navRef.navigate('SignIn' as never); } catch {} } else loadConfig().catch(() => {}); }} style={{ marginTop: 24, backgroundColor: gs ? gs.c.accent : '#C8F45A', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }} accessibilityRole="button"><Text style={{ fontWeight: gs ? '700' : '900', color: gs ? gs.c.onAccent : '#0B0B12' }}>{g.kind === 'session' ? 'Sign in' : 'Try again'}</Text></Pressable>
     </View>
   );
 }
