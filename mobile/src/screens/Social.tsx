@@ -137,6 +137,7 @@ import { SearchEntry } from '../components/SearchEntry';
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
+  const simple = useSimple();   // Simple LoopVib: "Your story"
   const sky = useSwitch('skyline');   // R190: under Skyline the top bar's search is the only one
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 20, paddingTop: S.sm, paddingBottom: 2 }} style={{ marginHorizontal: -20, marginTop: -S.sm }}>{/* room above the rings: the unseen ring grows a little and was cut at the top */}
