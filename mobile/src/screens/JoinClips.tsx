@@ -11,6 +11,10 @@ import { postOnce } from '../lib/postOnce';
 import { useConfig, useFeature } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { AudioPlayer, mediaUri } from '../components/AudioPlayer';
+import { TrimBar } from '../components/TrimBar';
+import { DragList } from '../components/DragList';
+import { simpleOn } from '../lib/simpleMake';
+import { reordered } from '../lib/touchLayers';
 import { LevelBar } from '../components/LevelBar';
 import { VideoClip } from '../components/VideoClip';
 import { LEVELS, mixBody, type Levels } from '../lib/mixLevels';
@@ -46,6 +50,7 @@ export function JoinClips({ navigation }: any) {
     const xs = await pickMany('gallery', { allow: 'videos', max: 10 - clips.length });
     setClips(c => [...c, ...xs.map(x => ({ uri: x.uri, mime: x.mime, name: x.name, dur: Math.round(x.durationSec ?? 0), start: '0', end: String(Math.round(x.durationSec ?? 0) || '') }))].slice(0, 10));
   };
+  const touch = useConfig(c => simpleOn(c.cfg.features as any));   // simple LoopVib (OFF): drag the ends to trim, hold the grip and drag to reorder; the fields and Up / Down stay
   const move = (i: number, d: number) => setClips(c => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return n; [n[i], n[j]] = [n[j], n[i]]; return n; });
   // The job that was started: a queue that takes long, or a paused server, is not a failure, and it is never sent twice.
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []); const [jobId, setJobId] = useState<string | null>(null); const [waits, setWaits] = useState('');
@@ -97,12 +102,13 @@ export function JoinClips({ navigation }: any) {
         <Btn kind="ghost" title={$t("app.screens.JoinClips.change_it", "Change it")} onPress={() => { setOut(null); setPhase('pick'); }} />
       </Card> : <>
         {projects ? <StudioProjects edit={edit} upload={uploadAll} onOpen={openProject} busy={saving || phase === 'working'} setBusy={setSaving} /> : null}
-        {clips.map((c, i) => <Card key={i} style={{ marginBottom: 8 }}>
+        <DragList on={touch && phase !== 'working'} keys={clips.map((c, i) => `${c.uri || c.url}:${i}`)} onMove={(a, b) => setClips(x => reordered(x, a, b))}>{clips.map((c, i) => <Card key={i} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.clip", "Clip")} {i + 1}{c.dur ? ` · ${c.dur} s` : ''}</Text>
+          {touch && c.dur ? <TrimBar duration={c.dur} start={Number(c.start) || 0} end={Number(c.end) > 0 ? Math.min(Number(c.end), c.dur) : c.dur} maxLen={c.dur} onChange={(a, b) => setClips(x => x.map((y, k) => (k === i ? { ...y, start: String(a), end: String(b) } : y)))} /> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.from_s", "From (sec)")} value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
             <View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.to_s", "To (sec)")} value={c.end} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, end: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View></View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small kind="ghost" title={$t("app.screens.JoinClips.up", "Up")} onPress={() => move(i, -1)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.down", "Down")} onPress={() => move(i, 1)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.remove", "Remove")} onPress={() => setClips(x => x.filter((_, k) => k !== i))} /></View>
-        </Card>)}
+        </Card>)}</DragList>
         {clips.length < 10 ? <Btn kind="ghost" icon="plus" title={clips.length ? 'Add more clips' : 'Pick video clips'} onPress={add} disabled={phase === 'working'} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.md }}>{[0.5, 1, 1.5, 2].map(v => <Chip key={v} label={`${v}×`} active={speed === v} onPress={() => setSpeed(v)} />)}</View>
         {looksOn ? <Card style={{ marginBottom: S.md }}>
