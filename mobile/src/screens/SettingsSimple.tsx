@@ -11,6 +11,7 @@ import { openEntry } from '../lib/settingsSearch';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { tabAlias } from '../lib/tabs';
 import { useConfig } from '../lib/config';
+import { MoreTools } from '../components/MoreTools';
 
 export function SettingsSimple({ navigation }: any) {
   const features = useConfig(x => x.cfg.features) as any; const sections = useConfig(x => (x.cfg as any).sections);
@@ -19,6 +20,7 @@ export function SettingsSimple({ navigation }: any) {
     <Screen>
       <Header title={$t('app.screens.SettingsSimple.title', 'Settings')} />
       <SettingsFinder navigation={navigation} side="glow" />
+      <MoreTools />
       {groups.map(g => <Card key={g.key}>
         <Text style={[T.small, { marginBottom: 4 }]} accessibilityRole="header">{$t('app.screens.SettingsSimple.group.' + g.key, g.label)}</Text>
         {g.rows.map(r => <Row key={r.e.id} icon={g.icon as any} title={$t('app.screens.SettingsSimple.row.' + r.e.id, r.title)}

@@ -17,7 +17,8 @@ test('a row whose page is switched off is left out, and so is a group left with 
   assert.ok(!off.some(g => g.key === 'chats')); assert.ok(!off.flatMap(g => g.rows).some(r => r.e.route.startsWith('Hush')));
   assert.ok(off.find(g => g.key === 'privacy')!.rows.length >= 2);
 });
-test('the simple page shows only while the switch is on, and never when the full page is asked for', () => {
-  assert.equal(simpleSettingsOn({ simpleMode: true }), true); assert.equal(simpleSettingsOn({ simpleMode: true }, true), false);
-  assert.equal(simpleSettingsOn({}), false); assert.equal(simpleSettingsOn(undefined), false);
+test('the simple page shows only while Simple is on for the person, and never when the full page is asked for', () => {
+  assert.equal(simpleSettingsOn({ simpleMode: true }, {}), true); assert.equal(simpleSettingsOn({ simpleMode: true }, {}, true), false);
+  assert.equal(simpleSettingsOn({ simpleMode: true }, { moreTools: true }), false);
+  assert.equal(simpleSettingsOn({}, {}), false); assert.equal(simpleSettingsOn(undefined, undefined), false);
 });

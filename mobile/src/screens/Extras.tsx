@@ -1,7 +1,7 @@
 import { MoreTools } from '../components/MoreTools';
 import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
 import { SettingsSimple } from './SettingsSimple';
-import { simpleSettingsOn } from '../lib/settingsSimple';
+import { useSimple } from '../lib/simple';
 import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
@@ -338,7 +338,7 @@ function AccessibilityCard() {
   );
 }
 export function SettingsHub({ navigation, route }: any) {
-  const simple = useConfig(x => simpleSettingsOn(x.cfg.features as any, route?.params?.full));   // Simple LoopVib: 8 groups; "All settings" opens this page in full
+  const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: 8 groups; "All settings" opens this page in full
   if (simple) return <SettingsSimple navigation={navigation} />;
   return <SettingsHubFull navigation={navigation} />;
 }

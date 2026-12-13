@@ -2,6 +2,7 @@
 // name; nothing is removed: every other setting is found by the search, and "All settings" opens the full page. Pure, tested.
 import { entryShown, type SettingEntry } from './settingsSearch';
 import type { SectionCfg } from './sectionsOpen';
+import { simpleOn } from './simpleMode';
 
 export type SimpleGroup = { key: string; label: string; icon: string; ids: string[] };
 /** The 8 groups, in order. `ids` are entries of the settings index (screens/SettingsFinder SETTINGS_INDEX). */
@@ -35,5 +36,5 @@ export function simpleGroups(index: SettingEntry[], features?: Record<string, bo
     rows: g.ids.map(id => by.get(id)).filter((e): e is SettingEntry => !!e && entryShown(e, features, sections)).map(e => ({ e, title: PLAIN[e.id] ?? e.t })) }))
     .filter(g => g.rows.length);
 }
-/** The simple page is used while the switch is on and the person did not ask for the full page. */
-export const simpleSettingsOn = (features: Record<string, boolean> | undefined, full?: boolean) => features?.simpleMode === true && full !== true;
+/** The simple page is used while Simple is on for this person (switch on, "More tools" not chosen) and they did not ask for the full page. */
+export const simpleSettingsOn = (features: Record<string, boolean> | undefined, settings: { moreTools?: boolean } | undefined, full?: boolean) => simpleOn(features, settings) && full !== true;
