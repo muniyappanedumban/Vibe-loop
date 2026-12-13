@@ -1,0 +1,78 @@
+// Planned calls (features.callSchedule, OFF; server: call_plans.py). The card is a chat message whose ref says {type: 'callPlan', media, startsAt, title,
+// remindMin, status}. Join starts the ordinary 1:1 or group call: there is one call engine. CallPlanNew plans one (date and time by MyPlans' When).
+import React, { useEffect, useState } from 'react';
+import { View, Text } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { CC } from './theme';
+import { CBtn, CCard, CChip, CHeader, CInput, CRow, CScreen, CToggleRow, useCToast } from './ui';
+import { ChatIcon } from './ChatIcon';
+import { useChat, Conv, Msg } from './useChat';
+import { call } from '../lib/api';
+import { useConfig, t as $t } from '../lib/config';
+import { Ev } from '../lib/motionEvent';
+import { When, soon } from '../screens/MyPlans';
+
+type Plan = { type: 'callPlan'; media: 'audio' | 'video'; startsAt: number; title: string; remindMin: number; status: 'planned' | 'cancelled' };
+const MIN = 60_000; export const JOIN_BEFORE = 5 * MIN; export const JOIN_FOR = 60 * MIN;
+/** When Join works: from five minutes before to an hour after, and only for a plan that was not cancelled. */
+export function joinOpen(p: { status: string; startsAt: number }, now: number): boolean { return p.status === 'planned' && p.startsAt - JOIN_BEFORE <= now && now < p.startsAt + JOIN_FOR; }
+export function whenWords(at: number): string { return new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+const useOn = () => useConfig(s => (s.cfg.features as any)?.callSchedule === true && (s.cfg.features as any)?.calls !== false);
+
+export function CallPlanCard({ msg, me }: { msg: Msg; me: boolean }) {
+  const p = msg.ref as unknown as Plan; const navigation = useNavigation<any>(); const on = useOn(); const [now, setNow] = useState(Date.now()); const [busy, setBusy] = useState(false);
+  const c = useChat(s => s.convs.find(x => x.id === msg.convId));
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  const open = on && joinOpen(p, now) && !!c && !c.request; const over = p.status === 'planned' && now >= p.startsAt + JOIN_FOR; const ink = me ? '#fff' : CC.ink;
+  const join = () => c && (c.group ? navigation.navigate('GroupCall', { convId: c.id, media: p.media, title: c.title }) : navigation.navigate('Call', { peer: c.members[0], media: p.media }));
+  const cancel = async () => { setBusy(true); try { await call('DELETE', `/call-plans/${msg.id}`); } catch { /* the card stays as it is; the next sync shows the truth */ } setBusy(false); };
+  return (
+    <Ev motionKey="hush.call_plan_card" kind="rise"><View style={{ width: 230, gap: 6 }} accessible accessibilityLabel={`${p.media === 'video' ? 'Video call' : 'Voice call'} planned for ${whenWords(p.startsAt)}`}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><ChatIcon name={p.media === 'video' ? 'video' : 'phone'} size={18} color={ink} />
+        <Text style={{ fontWeight: '700', color: ink, flex: 1 }}>{p.media === 'video' ? $t('app.chat.CallPlan.video', 'Video call') : $t('app.chat.CallPlan.voice', 'Voice call')}</Text></View>
+      {p.title ? <Text style={{ color: ink }}>{p.title}</Text> : null}
+      <Text style={{ color: ink, opacity: p.status === 'cancelled' ? 0.6 : 1, textDecorationLine: p.status === 'cancelled' ? 'line-through' : 'none' }}>{whenWords(p.startsAt)}</Text>
+      {p.status === 'cancelled' ? <Text style={{ color: ink, fontWeight: '700' }}>{$t('app.chat.CallPlan.cancelled', 'Cancelled')}</Text>
+        : over ? <Text style={{ color: ink, opacity: 0.8 }}>{$t('app.chat.CallPlan.over', 'This call time has passed')}</Text>
+        : open ? <Ev motionKey="hush.call_plan_join" kind="pop"><CBtn small icon={p.media === 'video' ? 'video' : 'phone'} title={$t('app.chat.CallPlan.join', 'Join')} onPress={join} /></Ev>
+        : <Text style={{ color: ink, opacity: 0.8 }}>{$t('app.chat.CallPlan.opens', 'Join opens 5 minutes before')}</Text>}
+      {me && on && p.status === 'planned' && !over ? <CBtn small kind="ghost" disabled={busy} title={$t('app.chat.CallPlan.cancel', 'Cancel this call')} onPress={cancel} /> : null}
+    </View></Ev>);
+}
+
+const REMIND = [0, 5, 10, 15, 30, 60] as const;
+/** Plan a call: choose the chat (unless one was given), voice or video, the time, a title and the reminder. Also the person's own on/off. */
+export function CallPlanNew({ navigation, route }: any) {
+  const on = useOn(); const convs = useChat(s => s.convs).filter((c: Conv) => !c.request); const { toast, show } = useCToast();
+  const [cid, setCid] = useState<string | null>(route?.params?.convId ?? null); const [media, setMedia] = useState<'audio' | 'video'>('audio'); const [at, setAt] = useState<number | undefined>(soon());
+  const [title, setTitle] = useState(''); const [remind, setRemind] = useState<number>(10); const [busy, setBusy] = useState(false); const [mine, setMine] = useState(true);
+  useEffect(() => { if (on) call<{ on: boolean }>('GET', '/me/call-plans').then(r => setMine(r.on)).catch(() => {}); }, [on]);
+  if (!on) return <CScreen><CHeader title={$t('app.chat.CallPlan.title', 'Plan a call')} /><Text style={{ color: CC.inkSoft }}>{$t('app.chat.CallPlan.off', 'Planned calls are not available right now.')}</Text></CScreen>;
+  const c = convs.find(x => x.id === cid);
+  const setOwn = async (v: boolean) => { setMine(v); try { await call('PUT', '/me/call-plans', { on: v }); } catch { setMine(!v); show($t('app.chat.CallPlan.notsaved', 'Could not save. Try again.')); } };
+  const save = async () => {
+    if (!c || !at) return; setBusy(true);
+    try { await call('POST', `/conv/${c.id}/call-plans`, { media, startsAt: at, title: title.trim(), remindMin: remind }); navigation.navigate('ChatRoom', { id: c.id }); }
+    catch (e: any) { show(e?.message || $t('app.chat.CallPlan.failed', 'Could not plan the call. Try again.')); }
+    setBusy(false);
+  };
+  return (<View style={{ flex: 1 }}><CScreen>
+    <CHeader title={$t('app.chat.CallPlan.title', 'Plan a call')} sub={$t('app.chat.CallPlan.sub', 'Everyone in the chat gets a card and a reminder')} />
+    <CCard style={{ gap: 10, marginBottom: 12 }}><CToggleRow value={mine} onChange={setOwn} label={$t('app.chat.CallPlan.mine', 'Planned calls and their reminders')} /></CCard>
+    {mine ? <>
+      <CCard style={{ gap: 10, marginBottom: 12 }}>
+        <Text style={{ fontWeight: '700', color: CC.ink }}>{c ? (c.group ? c.title : c.members[0]?.name) : $t('app.chat.CallPlan.pick', 'Choose a chat')}</Text>
+        {c ? (route?.params?.convId ? null : <CBtn small kind="ghost" title={$t('app.chat.CallPlan.change', 'Choose another chat')} onPress={() => setCid(null)} />)
+          : convs.slice(0, 40).map(x => <CRow key={x.id} icon={x.group ? 'friends' : 'chats'} title={x.group ? x.title : (x.members[0]?.name ?? '')} onPress={() => setCid(x.id)} />)}
+      </CCard>
+      {c ? <CCard style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><CChip icon="phone" label={$t('app.chat.CallPlan.voice', 'Voice call')} active={media === 'audio'} onPress={() => setMedia('audio')} /><CChip icon="video" label={$t('app.chat.CallPlan.video', 'Video call')} active={media === 'video'} onPress={() => setMedia('video')} /></View>
+        <When future from={at ?? soon()} onChange={setAt} />
+        <CInput label={$t('app.chat.CallPlan.name', 'What it is about (optional)')} value={title} onChangeText={setTitle} maxLength={80} />
+        <Text style={{ color: CC.inkSoft }}>{$t('app.chat.CallPlan.remind', 'Remind everyone')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REMIND.map(m => <CChip key={m} label={m ? `${m} ${$t('app.chat.CallPlan.min', 'min before')}` : $t('app.chat.CallPlan.none', 'No reminder')} active={remind === m} onPress={() => setRemind(m)} />)}</View>
+        <CBtn title={$t('app.chat.CallPlan.save', 'Plan the call')} disabled={busy || !at} onPress={save} />
+      </CCard> : null}
+    </> : null}
+  </CScreen>{toast}</View>);
+}

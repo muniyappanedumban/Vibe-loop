@@ -183,6 +183,8 @@ Object.assign(ADDON_SCREENS, { CollabRequests });
 // Hush call links (EM-12-043, 1:1; group-call link is in Group info)
 import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
 Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+import { CallPlanNew } from '../../chat/CallPlanCard';   // planned calls (callSchedule, OFF)
+Object.assign(ADDON_SCREENS, { CallPlanNew });
 ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
 // Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
 import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
