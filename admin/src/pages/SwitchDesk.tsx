@@ -12,6 +12,7 @@ import { RolloutCard, type Rollout } from './RolloutCard';
 import { LocationRulesCard } from './LocationRulesCard';
 import { EmergencyStopCard } from './EmergencyStopCard';
 import { KIT } from '../App';
+import { switchWords, switchMatches, type About } from '../easyAdmin';
 
 type Reg = { key: string; module?: string; default?: boolean; sensitivity?: string; dependsOn?: string[]; sides?: string[] };
 type Mode = { mode: string; platforms?: string[]; minAppVersion?: string; reason?: string; by?: string; at?: number };
@@ -49,7 +50,10 @@ export function SwitchDesk() {
     catch (e) { setErr((e as Error).message); }
   }, []);
   useEffect(() => { if (key) load(key); }, [key, load]);
-  const shown = useMemo(() => (reg ?? []).filter(r => !q || r.key.toLowerCase().includes(q.toLowerCase()) || (r.module ?? '').includes(q.toLowerCase())).slice(0, 300), [reg, q]);
+  const [about, setAbout] = useState<Record<string, About>>({});      // plain names and what people notice, from the server's feature list
+  useEffect(() => { api<{ items: About[] }>('/admin/features/center').then(r => setAbout(Object.fromEntries((r.items ?? []).map(i => [i.id, i])))).catch(() => {}); }, []);
+  const words = useCallback((k: string) => switchWords(k, about[k], KIT.FEATURE_DESC[k]), [about]);
+  const shown = useMemo(() => (reg ?? []).filter(r => !q || switchMatches(q, r.key, words(r.key), r.module ?? '')).slice(0, 300), [reg, q, words]);
   const ok = reason.trim().length >= 5;
   const run = async (f: () => Promise<unknown>, done: string) => {
     if (!key) return; setBusy(true); setMsg(null);
@@ -68,11 +72,11 @@ export function SwitchDesk() {
     <div className="grid">
       <EmergencyStopCard keys={(reg ?? []).map(x => x.key)} reason={reason.trim()} run={run} off={busy} />
       <Card title={`Switches · ${reg ? reg.length : '…'} known to the server`}>
-        <input aria-label="Search switches" placeholder="Search by key or module (glow, hush, core…)" value={q} onChange={e => setQ(e.target.value)} />
+        <input aria-label="Search switches" placeholder="Search by name, for example story, call, payment" value={q} onChange={e => setQ(e.target.value)} />
         {err && !v ? <p className="muted">{err}</p> : null}
         <div className="chips" style={{ maxHeight: 220, overflow: 'auto', marginTop: 8 }}>
           {shown.map(r => <button key={r.key} className={'btn sm ' + ((many ? many.includes(r.key) : r.key === key) ? 'prism' : 'ghost')} aria-pressed={many ? many.includes(r.key) : undefined}
-            onClick={() => many ? setMany(many.includes(r.key) ? many.filter(k => k !== r.key) : [...many, r.key]) : setKey(r.key)}>{r.key}</button>)}
+            onClick={() => many ? setMany(many.includes(r.key) ? many.filter(k => k !== r.key) : [...many, r.key]) : setKey(r.key)} title={r.key}>{words(r.key).name}</button>)}
         </div>
         <div className="row mt"><button className="btn sm ghost" onClick={() => { setMany(many ? null : []); setBulkMsg(null); }}>{many ? 'Stop choosing' : 'Choose several'}</button>
           {many ? <><span className="small">{many.length} chosen</span>
@@ -83,10 +87,11 @@ export function SwitchDesk() {
         {bulkMsg ? <p className="small" role="status">{bulkMsg}</p> : null}
       </Card>
       {v ? <>
-        <Card title={v.key} extra={<span className="row">
+        <Card title={words(v.key).name} extra={<span className="row">
           <Pill tone={v.mode.mode === 'on' ? 'mint' : 'amber'}>{v.mode.mode.replace('_', ' ')}</Pill>
           {v.hold ? <Pill tone="coral">held: {v.hold.kind}</Pill> : null}
           {v.protected ? <Pill tone="gray">protected</Pill> : null}</span>}>
+          <p className="easyline"><b>What people notice:</b> {words(v.key).notice || 'No description is written for this switch yet.'}{words(v.key).place ? ` Found in: ${words(v.key).place}.` : ''} <code>{v.key}</code></p>
           <p className="muted">Default (base layer): <b>{v.default ? 'ON' : 'OFF'}</b>. Change the default per layer on All switches; this page narrows it.
             {v.registry.dependsOn?.length ? ` Needs: ${v.registry.dependsOn.join(', ')}.` : ''}{v.rollout?.state ? ` Rollout: ${v.rollout.state} ${v.rollout.pct ?? ''}%.` : ''}</p>
           {ON_NOTE[v.key] ? <p className="small" role="alert"><b>Before you turn it on:</b> {ON_NOTE[v.key]}</p> : null}
