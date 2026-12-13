@@ -24,6 +24,9 @@ test('no section is empty, every page has a sub-section, and nothing in the tree
   assert.ok(subsOf('11 Subscription and money').includes('Pricing'));
 });
 
-test('the numbered sidebar is behind a strict switch', () => {
-  assert.match(app, /features\?\.adminNav20 === true/);
+test('the numbered sidebar is on unless an admin switched it off (a server that never saved the switch still shows it)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /const n20 = layers\.data\?\.layers\.base\?\.features\?\.adminNav20 !== false;/);
+  assert.doesNotMatch(app, /adminNav20 === true/);
 });
