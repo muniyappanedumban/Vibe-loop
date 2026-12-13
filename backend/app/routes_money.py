@@ -253,6 +253,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         from .biz_tools import on_shop_paid; on_shop_paid(db, o)
     if o.kind == "ticket":
         from .live_tickets import on_ticket_paid; on_ticket_paid(db, o)
+    if o.kind == "myday":
+        from .my_day import on_paid as _myday_paid; _myday_paid(db, o)  # My Day plan period or one part for a day
     if o.kind == "rji":
         from .rji_plans import on_paid as _rji_paid; _rji_paid(db, o)  # RAJI plan period starts or extends (separate from the LoopVib plan)
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")

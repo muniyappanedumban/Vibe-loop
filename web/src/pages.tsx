@@ -917,7 +917,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   });
   return (
     <section data-mscreen="BillingPage" className="page">
-      <h1>Billbook</h1>
+      <h1>Billing</h1>
       <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}{b.data?.creditLimit ? <Stat label="Credit line" value={rupees(b.data.creditLimit)} note={b.data.creditTermsDays ? `Invoices are due in ${b.data.creditTermsDays} days` : undefined} /> : null}</div>
       <div className="card">
         <h2>Add funds</h2>
