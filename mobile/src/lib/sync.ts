@@ -97,10 +97,10 @@ export async function phoneFirstVerify(phone: string, code: string): Promise<Pho
   return r.chooseAccount ? { phoneTicket: r.phoneTicket } : loginStep(r);
 }
 /** The details after the proved number, the @ID last. Signed in at once when the admin switched the e-mail step off; else the e-mail code is still to come (verifySignup). */
-export async function registerPhoneFirst(d: { handle: string; name: string; birthDate: string; phone: string; phoneProof: string; email?: string }): Promise<{ user: any; addEmail: boolean } | { user?: undefined; ticket: OtpTicket }> {
+export async function registerPhoneFirst(d: { handle: string; name: string; birthDate: string; phone: string; phoneProof: string; email?: string }): Promise<{ user: any; addEmail: boolean; olderAccount?: boolean } | { user?: undefined; ticket: OtpTicket }> {
   forgetTicket();
   const r = await call<any>('POST', '/auth/register', { handle: d.handle.trim(), name: d.name.trim(), birthDate: d.birthDate, phone: d.phone, phoneProof: d.phoneProof, ...(d.email ? { email: d.email.trim() } : {}), ...(await botFields()) });
-  if (r.done) return { user: await finishLogin(r), addEmail: !!r.addEmail };
+  if (r.done) return { user: await finishLogin(r), addEmail: !!r.addEmail, olderAccount: r.olderAccount === true };
   rememberTicket(r); return { ticket: r };
 }
 /** R153: the number has several accounts (phone_accounts.py). The ticket from the SMS code opens one of them. */
