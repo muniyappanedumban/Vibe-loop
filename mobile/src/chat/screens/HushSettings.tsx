@@ -1,3 +1,5 @@
+import { useSimple } from '../../lib/simple';
+import { SettingsSimple } from '../../screens/SettingsSimple';
 import { MoreTools } from '../../components/MoreTools';
 import { shortWords } from '../shortWords';
 import { maySignOut } from '../../lib/maySignOut';
@@ -84,10 +86,12 @@ const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6)
 
 // ---------------- hub ----------------
 import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
-export function HushSettings({ navigation }: any) {
+export function HushSettings({ navigation, route }: any) {
+  const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: the same 8 groups as Glow; "All settings" opens this page in full
   const on = useFeature('hushSettings'); const sess = useSession(); const p = useChat(s => s.profile); const { st } = useHush();
   if (!on) return <Off title={$t("app.chat.screens.HushSettings.hush_control_room", "Hush Control Room")} />;
   if (!online()) return <SignInNeeded navigation={navigation} />;
+  if (simple) return <SettingsSimple navigation={navigation} side="hush" />;
   const me = sess.accounts.find(a => a.id === sess.activeId); const go = (r: string, params?: any) => () => navigation.navigate(r, params);
   return (
     <CScreen>
