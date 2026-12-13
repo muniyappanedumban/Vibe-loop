@@ -59,16 +59,20 @@ def _gate(db: Session, u: M.User):
     if not _on(db, u): raise HTTPException(404, "Not available")
 
 def _who(db: Session, uid: str) -> dict:
-    x = db.get(M.User, uid); return {"id": uid, "handle": x.handle if x else None, "name": (x.name if x else None)}
+    """Nobody who left, is leaving or is suspended is named here; the seat stays in the list, so it can be taken back."""
+    from .leaving import gone_for
+    x = db.get(M.User, uid); gone = gone_for(None, x)
+    return {"id": uid, "handle": None if gone else x.handle, "name": "Account not available" if gone else x.name}
 
 
 @router.get("/rji/team")
 def my_team(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
+    from .leaving import gone_for
     from .rji_plans import own_tier
     n = seats_of(db, u); ms = _members(db, u.id); seat = _doc(db, f"seat:{u.id}"); st = seat_tier(db, u)
     return {"ownTier": own_tier(db, u)[0], "seats": n, "used": len(ms), "members": [{**_who(db, m["id"]), "status": m["status"], "at": m["at"]} for m in ms],
-            "invites": [_who(db, o) for o in _doc(db, f"teaminv:{u.id}").get("owners") or [] if db.get(M.User, o)],
+            "invites": [_who(db, o) for o in _doc(db, f"teaminv:{u.id}").get("owners") or [] if not gone_for(u, db.get(M.User, o))],
             "memberOf": ({**_who(db, seat["owner"]), "tier": st, "active": st is not None} if seat.get("owner") else None),
             "note": "Team seats come with RJI AI Business and Enterprise. A person joins only when they accept, and can leave at any time."}
 
