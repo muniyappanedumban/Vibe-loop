@@ -6,6 +6,7 @@ import asyncio, gzip, json, time
 import httpx
 from .db import SessionLocal
 from . import config_resolver as R
+from .route_path import route_path
 
 ALLOWED = ("/me/hush-settings", "/me/consents", "/me/wellbeing", "/status", "/pulse", "/moods/rings", "/addons/spark",
            "/announcements/pending", "/promos/slot", "/motion/assets", "/apps/family", "/follow/requests", "/me/creator/analytics")
@@ -49,7 +50,7 @@ async def _one(client, path, headers):
 def install(app):
     @app.middleware("http")
     async def _bundle(request, call_next):
-        if request.method != "GET" or request.url.path != "/bootstrap" or "with" not in request.query_params or not is_on():
+        if request.method != "GET" or route_path(request.scope) != "/bootstrap" or "with" not in request.query_params or not is_on():
             return await call_next(request)
         paths = wanted(request.query_params.get("with"))
         res = await call_next(request)
