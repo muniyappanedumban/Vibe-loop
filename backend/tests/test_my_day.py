@@ -53,6 +53,8 @@ def test_parts_follow_their_switch_age_and_access(client, cfg, dated, admin):
     j = client.get("/me/myday", headers=riya).json()
     assert j["adult"] is False and j["parts"]["calories"]["why"] == "age" and j["parts"]["move"]["why"] == "age"
     assert client.post("/myday/use/calories", headers=riya).status_code == 403
+    assert client.get("/admin/myday", headers=admin).json()["parts"]["move"]["minAge"] == 18          # 18 to start, as sign-up is today
+    assert client.put("/admin/myday/parts", headers=admin, json={"parts": {"move": {"minAge": 13}}, "reason": "younger people too"}).status_code == 200
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); u.profile = {**u.profile, "birthDate": "2011-01-01"}; db.commit()      # 15: move yes, calories never
     j = client.get("/me/myday", headers=riya).json()

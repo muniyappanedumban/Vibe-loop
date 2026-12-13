@@ -52,8 +52,8 @@ for _id, (_sw, _needs) in PARTS.items():
     BASE["features"].setdefault(_sw, False); META[_sw] = ("core", "vibeloop-myday", "medium", ["myDay", *_needs])
 
 NOT_DOCTOR = "My Day gives general tips only. It is not a doctor. For pain, pregnancy, illness or any medicine, see a doctor."
-DEFAULT_PART = {"access": "free", "freeUses": 0, "price": 0, "minAge": 13}
-DEFAULT = {"parts": {p: {**DEFAULT_PART, "minAge": 18 if p in ADULT_PARTS else 13} for p in PARTS},
+DEFAULT_PART = {"access": "free", "freeUses": 0, "price": 0, "minAge": 18}      # owner 14 Dec: 18 to start, as sign-up is today; the admin may lower a part (never calories)
+DEFAULT = {"parts": {p: dict(DEFAULT_PART) for p in PARTS},
            "plan": {"on": False, "month": 0, "year": 0, "trialDays": 0, "discountPct": 0},
            "pinHome": False, "tradition": "thirukanitha", "notDoctor": NOT_DOCTOR}
 

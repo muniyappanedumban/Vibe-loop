@@ -44,7 +44,7 @@ function Parts({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: s
             {[13, 16, 18].map(a => <option key={a} value={a}>{a}+</option>)}</select>}</td>
           <td><Toggle on={on} disabled={busy || !center.data} label={PART_NAMES[id]?.[0] ?? id} onClick={() => void turn(sw, PART_NAMES[id]?.[0] ?? id, !on)} /></td></tr>; })}
     </tbody></table>
-    <p className="note">Age needs a date of birth on the account: without one, a person is not counted as old enough. Calories are for adults only and that cannot be changed here.</p>
+    <p className="note">Every part starts at 18+. Age needs a date of birth on the account: without one, a person is not counted as old enough, and the app asks them to add it. Calories are for adults only and that cannot be changed here.</p>
   </Card>;
 }
 
