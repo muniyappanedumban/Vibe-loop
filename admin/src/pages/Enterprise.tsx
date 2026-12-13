@@ -116,6 +116,22 @@ function TemplateEdit({ type, name, t, all, say, done }: { type: string; name: s
   </div>;
 }
 
+/** Enterprise help pages are ordinary Help Centre articles in the "LoopVib for Enterprise" category: staff edit them and turn each one on or off in Help Centre. */
+function HelpPages({ say }: { say: Say }) {
+  const { Card } = KIT; const [busy, setBusy] = useState(false);
+  const add = async () => {
+    if (!await sure('Add the starter Enterprise help pages? Pages that already exist are left as they are.')) return;
+    setBusy(true);
+    try { const r = await api<{ pages: string[]; shown: boolean }>('/admin/ent/help/starter', { method: 'POST' }); say(`${r.pages.length ? `${r.pages.length} help pages added.` : 'No pages were added: they are all there already.'} ${r.shown ? 'People can read them now.' : 'People cannot read them yet: the "entHelp" switch is off.'}`); }
+    catch (e) { say(`The help pages were not added: ${failed(e)}`); } finally { setBusy(false); }
+  };
+  return <Card title="Help pages">
+    <p className="muted small">Step-by-step pages for companies: asking for a panel, branches, adding many branches from a file, people, limits, and a frozen company. They are shown to people only while the "entHelp" switch is on.</p>
+    <p className="muted small">To change a page or turn one page off, open Help Centre and choose the category "LoopVib for Enterprise". This needs the content permission.</p>
+    <div className="row" style={{ gap: 8, marginTop: 10 }}><button className="btn sm" disabled={busy} onClick={add}>Add starter help pages</button></div>
+  </Card>;
+}
+
 function Templates({ say }: { say: Say }) {
   const { Card } = KIT; const q = useApi<{ items: Record<string, EntTemplate>; features: string[] }>('/admin/ent/templates'); const [edit, setEdit] = useState<string | null>(null);
   return <Card title="Starting templates">
@@ -129,12 +145,12 @@ function Templates({ say }: { say: Say }) {
 }
 
 export function Enterprise() {
-  const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates'>('requests'); const [msg, setMsg] = useState<string | null>(null);
+  const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates' | 'help'>('requests'); const [msg, setMsg] = useState<string | null>(null);
   const probe = useApi<unknown>('/admin/ent/templates');
   if (probe.error) return <Card title="LoopVib for Enterprise"><p className="muted">Enterprise is switched off on the server, or your account may not open it. Turn on the "enterprise" switch in Switch desk to use this page. ({probe.error})</p></Card>;
   return <>
-    <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates'], ['help', 'Help pages']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
     {msg ? <p className="muted" role="status">{msg}</p> : null}
-    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : <Templates say={setMsg} />}
+    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : tab === 'templates' ? <Templates say={setMsg} /> : <HelpPages say={setMsg} />}
   </>;
 }
