@@ -1,0 +1,137 @@
+"""Planned calls in a chat or group (owner 13 Dec; features.callSchedule, OFF, needs calls). One call engine: this plans, reminds and shows a card;
+joining is the ordinary 1:1 or group call started from the card.
+
+  POST   /conv/{cid}/call-plans {media: audio|video, startsAt, title?, remindMin: 0|5|10|15|30|60}  -> the chat message that carries the card
+  GET    /conv/{cid}/call-plans                 the calls still to come in this chat
+  DELETE /call-plans/{mid}                       the person who planned it takes it back (the card says "cancelled")
+  GET/PUT /me/call-plans {on}                    a person's own switch: off = they get no reminders and can't plan
+
+The plan lives in the chat message itself (ref {type: "callPlan", ...}), so it is read, exported, faded and erased with the chat and needs no table.
+Only the timers (reminder, start, end of the join hour) are rows of their own: KV "callplan_due", key "<time>:<message id>", removed when they fire. A plan made in a
+chat follows that chat's rules at the time of the call: nothing here lets anybody ring a person who could not be rung otherwise."""
+import logging
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .ratelimit import write_limit
+from .security import current_user
+
+BASE["features"].setdefault("callSchedule", False); META["callSchedule"] = ("hush", "vibeloop10", "normal", ["calls"])
+router = APIRouter(tags=["calls"]); log = logging.getLogger("vibeloop")
+NS, MIN, DAY = "callplan_due", 60_000, 86_400_000
+MOST_AHEAD, MOST_PER_CHAT, OPEN_FOR = 90 * DAY, 5, 60 * MIN      # a card's Join works from 5 min before until an hour after
+
+
+def _on(db: Session, u: M.User):
+    from .realtime import feature
+    if feature(db, u, "calls") is False or feature(db, u, "callSchedule") is not True: raise HTTPException(404, "Not found")
+
+def wants(u: M.User) -> bool: return ((u.settings or {}).get("hush") or {}).get("callPlans") is not False
+
+def _key(at: int, mid: str) -> str: return f"{at:013d}:{mid}"
+
+def _waiting(db: Session, cid: str, now: int) -> list[M.ChatMsg]:
+    ids = {r.key.split(":", 1)[1] for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["conv"].as_string() == cid))}
+    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.id.in_(ids), M.ChatMsg.deleted == False)).all() if ids else []      # noqa: E712
+    return sorted((m for m in rows if (m.ref or {}).get("type") == "callPlan" and m.ref.get("status") == "planned" and m.ref["startsAt"] + OPEN_FOR > now), key=lambda m: m.ref["startsAt"])
+
+def plan_json(m: M.ChatMsg, now: int) -> dict:
+    r = m.ref; return {"id": m.id, "convId": m.conv_id, "by": m.sender, "media": r["media"], "title": r.get("title", ""), "startsAt": r["startsAt"], "remindMin": r.get("remindMin", 0),
+                       "status": r["status"], "joinOpen": r["status"] == "planned" and r["startsAt"] - 5 * MIN <= now < r["startsAt"] + OPEN_FOR}
+
+
+class PlanIn(BaseModel):
+    media: Literal["audio", "video"] = "audio"; startsAt: int = Field(gt=0); title: str = Field(default="", max_length=80); remindMin: Literal[0, 5, 10, 15, 30, 60] = 10
+
+@router.post("/conv/{cid}/call-plans")
+def make(cid: str, b: PlanIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    from . import group_tools
+    from .routes_chat import announce, check_can_send, fade_at, get_conv, msg_json, publish_msg
+    from .routes_trust import check_message
+    _on(db, u); c = get_conv(db, cid, u); now = M.now_ms()
+    if not wants(u): raise HTTPException(403, "Planned calls are off in your settings")
+    title = " ".join(b.title.split()); said = "Planned a video call" if b.media == "video" else "Planned a voice call"
+    # the card is a chat message, so it passes every gate a chat message passes (routes_chat.send_into): the chat's own rules (closed, admins-only,
+    # slow mode, blocks, requests, links), the account's standing and the keyword filters on its words, and a group's mute, restriction and filter
+    check_can_send(db, c, u); check_message(db, u, c, f"{said} {title}".strip()); group_tools.check_send(db, c, u, title or said, False)
+    if not now + MIN <= b.startsAt <= now + MOST_AHEAD: raise HTTPException(400, "Choose a time from one minute to 90 days from now")
+    if len(_waiting(db, c.id, now)) >= MOST_PER_CHAT: raise HTTPException(409, f"This chat already has {MOST_PER_CHAT} planned calls")
+    m = M.ChatMsg(conv_id=c.id, sender=u.id, kind="text", text=said, at=now, expires_at=fade_at(c, now, None, db, u),
+                  ref={"type": "callPlan", "media": b.media, "startsAt": b.startsAt, "title": title, "remindMin": b.remindMin, "status": "planned"})
+    db.add(m); db.flush()
+    for at, what in ((b.startsAt - b.remindMin * MIN, "remind"), (b.startsAt, "start")):
+        if what == "start" or (b.remindMin and at > now): db.add(M.KV(ns=NS, key=_key(at, m.id), value={"conv": c.id, "what": what}))
+    announce(db, c, u, m); db.commit(); publish_msg(db, c, m)
+    return msg_json(db, m, u)
+
+@router.get("/conv/{cid}/call-plans")
+def listed(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_chat import get_conv
+    _on(db, u); c = get_conv(db, cid, u); now = M.now_ms()
+    return {"items": [plan_json(m, now) for m in _waiting(db, c.id, now)], "most": MOST_PER_CHAT, "mine": wants(u)}
+
+@router.delete("/call-plans/{mid}")
+def cancel(mid: str, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    from .routes_chat import get_conv, publish_msg
+    _on(db, u); m = db.get(M.ChatMsg, mid)
+    if not m or m.deleted or (m.ref or {}).get("type") != "callPlan": raise HTTPException(404, "Not found")
+    c = get_conv(db, m.conv_id, u)
+    if m.sender != u.id: raise HTTPException(403, "Only the person who planned the call can cancel it")
+    if m.ref["status"] == "planned":
+        m.ref = {**m.ref, "status": "cancelled"}; flag_modified(m, "ref")
+        for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"%:{m.id}"))): db.delete(r)
+        db.commit(); publish_msg(db, c, m, "message.updated")
+    return {"ok": True, "status": m.ref["status"]}
+
+
+class OnIn(BaseModel): on: bool
+
+@router.get("/me/call-plans")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): _on(db, u); return {"on": wants(u)}
+
+@router.put("/me/call-plans")
+def set_mine(b: OnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); s = dict(u.settings or {}); s["hush"] = {**(s.get("hush") or {}), "callPlans": b.on}; u.settings = s; flag_modified(u, "settings"); db.commit(); return {"on": b.on}
+
+
+def run(db: Session, now: int | None = None, limit: int = 200) -> int:
+    """The timers whose time has come: a notice for each member who is still in the chat, wants reminders and has not muted it. Nothing is sent while the
+    switch is off, after the plan was cancelled or its message deleted or faded; a timer more than an hour late is dropped unsent (the server was down)."""
+    from .conv_members import is_member
+    from .realtime import feature
+    from .routes_chat import is_muted, my_state
+    from .v2common import blocked_between, chat_notice
+    now = now or M.now_ms(); sent = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key <= _key(now, "~")).order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all():
+        at, mid = r.key.split(":", 1); m = db.get(M.ChatMsg, mid); what = (r.value or {}).get("what"); db.delete(r)
+        if not m or m.deleted or (m.ref or {}).get("status") != "planned" or (m.expires_at and m.expires_at <= now) or now - int(at) > OPEN_FOR: continue
+        c = db.get(M.Conv, m.conv_id); by = db.get(M.User, m.sender)
+        if not c or not by or by.suspended or not is_member(db, c, by): continue      # the planner left, was removed or suspended since: nobody is told
+        if feature(db, by, "callSchedule") is not True or feature(db, by, "calls") is False: continue
+        if not c.group and any(blocked_between(db, by.id, t) for t in c.members if t != by.id): continue      # a block made after the plan: the call can't happen, nobody is reminded
+        if what == "end": continue                                   # only kept the plan on the chat's list while its Join was open
+        if what == "start": db.add(M.KV(ns=NS, key=_key(m.ref["startsAt"] + OPEN_FOR, m.id), value={"conv": c.id, "what": "end"}))
+        kind = "Video call" if m.ref["media"] == "video" else "Voice call"; name = m.ref.get("title") or (c.title if c.group else "")
+        title = f"{kind} starts now" if what == "start" else f"{kind} in {m.ref.get('remindMin', 0)} minutes"
+        for uid in c.members:
+            t = db.get(M.User, uid)
+            if not t or t.suspended or not wants(t) or not is_member(db, c, t) or is_muted(my_state(c, uid)): continue
+            if feature(db, t, "callSchedule") is not True or feature(db, t, "calls") is False: continue      # switched off for this person (admin's per-person OFF holds)
+            if uid != by.id and blocked_between(db, by.id, uid): continue                                 # a block made after the plan stops the reminders
+            chat_notice(db, uid, "call", title, name, "ChatRoom", {"id": c.id, "callPlan": m.id}); sent += 1
+    db.commit(); return sent
+
+def loop(stop, every_sec: int = 20):
+    from .db import SessionLocal
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try: run(db)
+        except Exception: log.exception("planned calls failed"); db.rollback()
+        finally: db.close()
