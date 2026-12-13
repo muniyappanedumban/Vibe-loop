@@ -111,7 +111,7 @@ def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     from . import maker_pay
     from .kvutil import kv_lock
     row = kv_lock(db, "maker_use", key, {"n": 0}); n = int((row.value or {}).get("n", 0))      # two first uses at once: neither fails, both count
-    if b.idem and maker_pay.paid(db, u, b.idem): return status(db, u, b.tool, now)      # this very one is paid and counted already: the answer was lost on the way
+    if b.idem and maker_pay.paid(db, u, b.tool, b.idem): return status(db, u, b.tool, now)      # this very one is paid and counted already: the answer was lost on the way
     if not unlimited(db, u, rule) and n >= rule["freePerDay"]:
         price = price_of_next(rule, n - rule["freePerDay"]) if can_buy(db, u, rule) else 0
         if price <= 0: raise HTTPException(429, "Today's free ones are used. More tomorrow.")

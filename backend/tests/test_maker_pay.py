@@ -58,9 +58,22 @@ def test_it_is_an_ordinary_order_and_a_refund_gives_the_credits_back(client, riy
     buy_pack(client, riya); start = have(); assert use(client, riya, 500, "extra-0001").status_code == 200
     o = client.get("/me/service-orders", headers=riya).json()[0]; oid = o["id"]; assert o["lines"][0]["name"] == "One more design" and client.get(f"/me/service-orders/{oid}/receipt", headers=riya).json()["total"] == 500
     with SessionLocal() as db:
-        o = db.scalar(select(M.Order).where(M.Order.ref_id == P._ref(db.get(M.User, "usr_riya"), "extra-0001"))); assert (o.provider, o.amount, o.status, o.test_mode, o.kind) == ("credits", 500, "paid", True, "service")
+        o = db.scalar(select(M.Order).where(M.Order.ref_id == P._ref(db.get(M.User, "usr_riya"), "design", "extra-0001"))); assert (o.provider, o.amount, o.status, o.test_mode, o.kind) == ("credits", 500, "paid", True, "service")
         r = R.Refund(order_id=o.id, amount=500, reason="it did not work", requested_by="t"); db.add(r); db.flush(); assert SC.paid_back(db, o, r) and SC.paid_back(db, o, r); db.commit()
     assert have() == start
     with SessionLocal() as db: assert db.get(M.Order, oid).status == "refunded"
+    n = client.get("/maker", headers=riya).json()["design"]["usedToday"]; r = use(client, riya, client.get("/maker", headers=riya).json()["design"]["nextPaise"], "extra-0001")
+    assert r.status_code == 409 and have() == start and client.get("/maker", headers=riya).json()["design"]["usedToday"] == n      # a refunded one can't be played again
+
+def test_one_payment_is_for_one_item_of_one_tool(client, admin, riya, selling):
+    buy_pack(client, riya); start = have(); both = {**RULE, "freePerDay": 0, "paid": True, "slab": SLAB}
+    assert client.put("/admin/maker", headers=admin, json={"design": {**both, "freePerDay": 1}, "story": both}).status_code == 200
+    assert use(client, riya, 500, "extra-0001").status_code == 200 and have() == start - 500
+    r = use(client, riya, None, "extra-0001", "story"); assert r.status_code == 402 and client.get("/maker", headers=riya).json()["story"]["usedToday"] == 0      # paid for a design, not a story
+    assert use(client, riya, 500, "extra-0001", "story").status_code == 200 and have() == start - 1000 and extras() == 2
+    with SessionLocal() as db:
+        for o in db.scalars(select(M.Order).where(M.Order.ref_id.like("maker:%"))): o.paid_at -= P.AGAIN_MS + 1000
+        db.commit()
+    assert use(client, riya, None, "extra-0001").status_code == 402 and use(client, riya, 500, "extra-0001").status_code == 409 and have() == start - 1000      # a day later the same id gives nothing
 
 def test_the_codes_stay_as_agreed(): assert K.EXTRA_CODE == {"design": "maker.design_extra", "story": "maker.story_extra"}
