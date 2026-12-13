@@ -282,7 +282,7 @@ def test_people_are_changed_on_a_published_drop_and_tags_from_is_kept(client, ri
         with SessionLocal() as db: db.add(M.Edge(user_id="u4", kind="follow", target="usr_riya")); db.commit()
         assert ask().json()["status"] == "pending"
         rule("nobody"); assert ask().status_code == 200                       # already asked: moving the spot isn't a new tag
-        assert client.delete(f"/posts/{pid}/tags/u4", headers=riya).status_code == 200      # the author takes a person off again
+        gone = client.delete(f"/posts/{pid}/tags/u4", headers=riya); assert gone.status_code == 200      # the author takes a person off again
         assert client.get(f"/posts/{pid}/tags", headers=riya).json()["items"] == []
         now = client.get(f"/posts/{pid}", headers=riya).json()
         assert {k: now[k] for k in now if k != "views"} == {k: was[k] for k in was if k != "views"}

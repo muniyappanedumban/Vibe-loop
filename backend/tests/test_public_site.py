@@ -85,7 +85,7 @@ def test_public_account_deletion_page(client, monkeypatch):
     r = client.get("/_site/delete-account")
     assert r.status_code == 200
     h = r.text
-    assert "Delete your LoopVib account" in h and "Delete account" in h and "https://app.example.test/" in h
+    assert "Delete your LoopVib account" in h and "Delete account" in h and h.count("https://app.example.test/") >= 1
     assert re.search(r"<b>\d+ days</b>", h) and "What is kept" in h and "GST" in h
     assert "/delete-account" in client.get("/_site/sitemap.xml").text
 

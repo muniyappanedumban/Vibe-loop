@@ -22,7 +22,7 @@ def test_dry_run_lists_only_system_text_and_changes_nothing():
 
 
 def test_apply_then_undo():
-    c = _db(); ch = D.plan(c, text); assert D.write(c, text, ch, "old", "new") == 4
+    c = _db(); ch = D.plan(c, text); done = D.write(c, text, ch, "old", "new"); assert done == 4
     assert c.execute(text("SELECT body FROM pages")).scalar() == "LoopVib started. Mail help@vibeloop.app"                 # the address stays
     assert '"LoopVib on the web"' in c.execute(text("SELECT items FROM pages")).scalar() and "app.vibeloop.dendoadd.in" in c.execute(text("SELECT items FROM pages")).scalar()
     assert c.execute(text("SELECT value FROM kv WHERE ns = 'settings'")).scalar() == '{"brandName": "LoopVib", "VibeLoopKey": 1}'   # a key is a code name
@@ -30,5 +30,5 @@ def test_apply_then_undo():
     assert c.execute(text("SELECT text FROM posts")).scalar() == "I love VibeLoop"                                            # what a person wrote
     assert D.plan(c, text) == []                                                                                              # a second run finds nothing
     c.execute(text("UPDATE pages SET summary = 'Edited by an admin' WHERE slug = 'story'"))
-    assert D.write(c, text, ch, "new", "old") == 3                                                                            # the edited one is left alone
+    back = D.write(c, text, ch, "new", "old"); assert back == 3                                                                            # the edited one is left alone
     assert c.execute(text("SELECT body FROM pages")).scalar().startswith("VibeLoop started") and c.execute(text("SELECT summary FROM pages")).scalar() == "Edited by an admin"

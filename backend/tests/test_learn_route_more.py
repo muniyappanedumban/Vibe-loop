@@ -27,7 +27,7 @@ def test_saved_needs_its_switch_and_keeps_only_what_is_still_shown(client, admin
     assert [x["id"] for x in client.get("/learn-route/saved", headers=h).json()["items"]] == [lid]
     assert client.post(f"/admin/learn-route/listings/{lid}/archive", headers=admin, json=WHY).status_code == 200
     assert client.get("/learn-route/saved", headers=h).json()["items"] == []                         # archived: drops out, no dead card
-    assert client.delete(f"/learn-route/saved/{lid}", headers=h).json() == {"saved": False}
+    gone = client.delete(f"/learn-route/saved/{lid}", headers=h); assert gone.json() == {"saved": False}
 
 
 def test_plan_takes_places_only_and_gives_one_link_while_navigation_is_on(client, admin, riya):

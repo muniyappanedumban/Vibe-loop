@@ -1,7 +1,7 @@
 // Live light / dark / glass: no restart, the open screen stays. Pure parts are run; the wiring is read from the source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { noteScroll, markLookChange, scrollAfterLook, liveSheet, rebuildSheets, keep, restore, relookTokens, setDresser, canRelook } from '../src/theme/liveSheet.ts';
 import { rootKey } from '../src/theme/themeVersion.ts';
@@ -38,7 +38,7 @@ test('wiring: a mode change dresses the tokens again and redraws; the app opens 
   assert.match(ap, /function applyNow\(\) \{\n  began = null;/);      // isDark must answer from the new choice, not from the start of the app
   const ex = readFileSync('src/screens/Extras.tsx', 'utf8'); assert.match(ex, /\['light', 'dark', 'glass', 'system', 'schedule'\]\.filter\(k => allowed\('social'\)\.includes\(k\) && allowed\('chat'\)\.includes\(k\)\)/);
   const left: string[] = [];
-  const walk = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(n) && /^(export )?const \w+ = StyleSheet\.create\(/m.test(readFileSync(p, 'utf8'))) left.push(p); } };
+  const walk = (d: string) => { for (const e of readdirSync(d, { withFileTypes: true })) { const n = e.name, p = join(d, n); if (e.isDirectory()) walk(p); else if (/\.tsx?$/.test(n) && /^(export )?const \w+ = StyleSheet\.create\(/m.test(readFileSync(p, 'utf8'))) left.push(p); } };
   walk('src'); assert.deepEqual(left, []);
   assert.doesNotMatch(readFileSync('src/screens/Extras.tsx', 'utf8'), /restarts once to apply it\.\"\)\}<\/Text>\s*\n\s*<Choices options=\{opts\(\)\}/);
 });

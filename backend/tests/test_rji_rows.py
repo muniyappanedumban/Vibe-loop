@@ -54,8 +54,8 @@ def test_team_seat_limit_and_remove(client, riya, on):
     with SessionLocal() as db: db.merge(M.KV(ns="rji", key="entitlements", value={"team": {"business": 1}})); db.commit()
     assert client.post("/rji/team/invite", json={"handle": "kabir.frames"}, headers=riya).status_code == 200
     assert client.post("/rji/team/invite", json={"handle": "meera.learns"}, headers=riya).status_code == 409
-    assert client.delete("/rji/team/members/u2", headers=riya).status_code == 200
-    assert client.delete("/rji/team/members/u2", headers=riya).status_code == 404
+    gone = client.delete("/rji/team/members/u2", headers=riya); assert gone.status_code == 200
+    gone = client.delete("/rji/team/members/u2", headers=riya); assert gone.status_code == 404
     kabir = _login(client, "u2@demo.vibeloop.app")
     assert client.get("/rji/team", headers=kabir).json()["invites"] == []
     assert client.post("/rji/team/accept", json={"ownerId": "usr_riya"}, headers=kabir).status_code == 404
@@ -75,7 +75,7 @@ def test_learning_lessons_follow_switches_and_own_counts(client, riya, admin, on
     s = client.get("/rji/settings", headers=riya).json(); sw = dict((s.get("settings") or s)["switches"]); sw["memory"] = False
     assert client.put("/rji/settings", json={"switches": sw}, headers=riya).status_code == 200
     assert client.get("/rji/learning", headers=riya).json()["aboutYou"] is None                                   # memory off: nothing about you
-    assert client.delete("/rji/learning", headers=riya).status_code == 200
+    gone = client.delete("/rji/learning", headers=riya); assert gone.status_code == 200
     assert client.get("/rji/learning", headers=riya).json()["doneCount"] == 0
     assert client.put("/admin/rji/learning", json={"items": [{"id": "a", "title": "T", "body": "B", "route": "Nowhere"}]}, headers=admin).status_code == 422
     assert client.put("/admin/rji/learning", json={"items": [{"id": "a", "title": "T", "body": "B", "route": "RjiAi", "needs": "noSuchSwitch"}]}, headers=admin).status_code == 422
