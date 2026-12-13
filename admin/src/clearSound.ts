@@ -3,7 +3,7 @@ export type Range = { volumeMax: number; headphonesMax: number; volumeStep: numb
 export const SWITCHES: [string, string, string][] = [
   ['clearSound', 'Clear sound and picture', 'The main switch. While it is off, every row below is off too.'],
   ['clearCalls', 'Clean voice in calls', 'People choose Off, Normal or Strong.'],
-  ['soundModes', 'Sound modes', 'Normal, Headphones and Travel.'],
+  ['soundModes', 'Sound modes', 'Normal, Headset and Travel.'],
   ['soundBoost', 'Louder calls', 'Volume above normal, inside the range below.'],
   ['clearEdit', 'Clean sound while editing', 'Background noise and equaliser when a video is made.'],
   ['clearPicture', 'Clear picture', 'Editing, calls and videos.'],

@@ -7,7 +7,7 @@ import { reasonOk } from '../simplePlaces';
 import { FIELDS, SWITCHES, loud, rangeChanges, rangeError, type Range } from '../clearSound';
 
 export function ClearSound() {
-  const { Card } = KIT; const q = useApi<{ range: Range }>('/admin/sound/range'); const sw = useApi<{ items: { key: string; switchOn: boolean }[] }>('/admin/features/center');
+  const { Card } = KIT; const q = useApi<{ range: Range }>('/admin/sound/range'); const sw = useApi<{ items: { id: string; switchOn: boolean }[] }>('/admin/features/center');
   const [now, setNow] = useState<Range | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (q.data) setNow(q.data.range); }, [q.data]);
   const save = async (what: string, run: (reason: string) => Promise<unknown>, after: () => void) => {
@@ -16,7 +16,7 @@ export function ClearSound() {
     if (!reasonOk(reason)) { setMsg('Not saved: write a reason of 5 characters or more.'); return; }
     setBusy(true); try { await run(reason.trim()); setMsg('Saved. People see it within a minute.'); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { after(); setBusy(false); }
   };
-  const on = (k: string) => sw.data?.items.find(i => i.key === k)?.switchOn === true; const main = on('clearSound');
+  const on = (k: string) => sw.data?.items.find(i => i.id === k)?.switchOn === true; const main = on('clearSound');
   const was = q.data?.range; const diff = was && now ? rangeChanges(was, now) : []; const bad = now ? rangeError(now) : null;
   return <Card title="Clear sound and picture">
     <p className="muted">What people can use in calls, while editing and while watching. To limit a row to plans, places or people, open it on the Features page.</p>

@@ -22,7 +22,7 @@ export function SoundControls({ c, p, speaker = false, live = false, video = tru
   const now = volumeNow(c, p, speaker), top = volumeLimit(c.range, speaker); const web = Platform.OS === 'web';
   return <View style={{ gap: S.lg }}>
     {c.modes ? <Choice title={$t(K + 'mode', 'Sound mode')} note={p.mode === 'travel' ? $t(K + 'travel_note', 'For trains, buses and bikes: strongest clean-up, louder speech.') : undefined} value={p.mode} onChange={m => setSound(withMode(p, m))}
-      options={[{ key: 'normal', label: $t(K + 'normal', 'Normal') }, { key: 'headphones', label: $t(K + 'headphones', 'Headphones') }, { key: 'travel', label: $t(K + 'travel', 'Travel') }]} /> : null}
+      options={[{ key: 'normal', label: $t(K + 'normal', 'Normal') }, { key: 'headphones', label: $t(K + 'headphones', 'Headset') }, { key: 'travel', label: $t(K + 'travel', 'Travel') }]} /> : null}
     {c.calls ? <Choice title={$t(K + 'clean', 'Clean my voice')} note={live && !web ? $t(K + 'next_call', 'A change here starts with your next call.') : $t(K + 'clean_note', 'Less background noise for the other person.')} value={p.clean} onChange={v => setSound({ ...p, clean: v })}
       options={[{ key: 'off', label: $t(K + 'off', 'Off') }, { key: 'normal', label: $t(K + 'normal', 'Normal') }, { key: 'strong', label: $t(K + 'strong', 'Strong') }]} /> : null}
     {c.boost && !web ? <View style={{ gap: S.xs }}><Text style={T.h3}>{$t(K + 'volume', 'Call volume')}</Text>

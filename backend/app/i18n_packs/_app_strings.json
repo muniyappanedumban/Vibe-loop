@@ -8435,7 +8435,7 @@
   "app.components.SoundControls.mode": "Sound mode",
   "app.components.SoundControls.travel_note": "For trains, buses and bikes: strongest clean-up, louder speech.",
   "app.components.SoundControls.normal": "Normal",
-  "app.components.SoundControls.headphones": "Headphones",
+  "app.components.SoundControls.headphones": "Headset",
   "app.components.SoundControls.travel": "Travel",
   "app.components.SoundControls.clean": "Clean my voice",
   "app.components.SoundControls.next_call": "A change here starts with your next call.",

@@ -69,7 +69,7 @@ def on(db: Session, u: M.User | None, part: str) -> bool:
 
 # ---- RJI: it offers, the person taps (RjiAi.tsx); the phone then checks the person's own "RJI may change my sound" ----
 _ASK = [("modes", re.compile(r"\b(?:travel|train|bus|metro) (?:mode|sound)\b", re.I), {"mode": "travel"}, "Turn on Travel mode", "Turn on Travel mode: strongest noise clean-up and louder speech?"),
-        ("modes", re.compile(r"\bheadphones? mode\b", re.I), {"mode": "headphones"}, "Turn on Headphones mode", "Turn on Headphones mode?"),
+        ("modes", re.compile(r"\b(?:headphones?|headset) mode\b", re.I), {"mode": "headphones"}, "Turn on Headset mode", "Turn on Headset mode?"),
         ("modes", re.compile(r"\bnormal (?:mode|sound)\b", re.I), {"mode": "normal"}, "Back to Normal", "Put the sound back to Normal?"),
         ("calls", re.compile(r"\b(?:background noise|noise cancel\w{0,8}|clean my voice|clear my voice|shor kam)\b", re.I), {"clean": "strong"}, "Clean my voice", "Clean your voice more strongly in calls?"),
         ("boost", re.compile(r"\b(?:volume up|louder|awaaz badhao)\b", re.I), {"louder": True}, "Make calls louder", "Make the other person's voice one step louder in calls?"),
