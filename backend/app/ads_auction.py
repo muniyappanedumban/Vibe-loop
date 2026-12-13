@@ -124,7 +124,7 @@ def cant_pay(db: Session, c, b: AdBid, now: int) -> bool:
 
 def paced_out(db: Session, c, b: AdBid, now: int) -> bool:
     """Even pacing: don't spend ahead of the day's clock by more than 10% (+ one impression of slack)."""
-    if b.pacing != "even" or not c.daily_cap: return False
+    if b.pacing != "even" or not c.daily_cap or b.bid_type in FLAT_BIDS: return False      # a flat day is charged once: there is nothing to spread
     from .routes_advertisers import day, spent_on
     return spent_on(db, c.id, day(now)) > c.daily_cap * day_fraction(now) * 1.1 + 50
 

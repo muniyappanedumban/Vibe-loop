@@ -592,11 +592,25 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         from .interests import for_ads
         mine = for_ads(u)
         if not mine & {str(x).lower() for x in t["interests"]}: return False
-    if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
-    if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
-    if c.pricing != "cpm" and __import__("app.enterprise", fromlist=["x"]).stopped(db, c.advertiser_id): return False      # cpm asks the same in can_spend
-    if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1 and not AP.is_house(db, c): return False  # no wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
+    if c.pricing != "cpm" and _ent_stopped(db, c.advertiser_id): return False      # cpm asks the same in can_spend
+    # a fixed price is taken whole at the start: it runs until its end date. No wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
+    if (c.pricing == "cpm" and c.spent >= c.budget) or (c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap) or (c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1 and not AP.is_house(db, c)):
+        return day_is_paid(db, c, now) and not _ent_stopped(db, c.advertiser_id)      # a flat day is bought whole: shown until midnight, also when it was the last of the money
     return True
+
+def _ent_stopped(db: Session, adv_id: str) -> bool:
+    from .enterprise import stopped as s; return s(db, adv_id)
+
+def day_is_paid(db: Session, c: A.Campaign, now: int) -> bool:
+    """A flat bid (per day, whole run; features.adsMoreBids) whose India day is charged already."""
+    if c.pricing != "cpm": return False
+    from . import ads_auction as AU
+    from .ad_outcomes import more_on, paid_today
+    return AU.bid_of(db, c).bid_type in AU.FLAT_BIDS and more_on(db) and paid_today(db, c, now)
+
+def spent_out(db: Session, c: A.Campaign, now: int) -> bool:
+    """The budget is used up, and no day that was paid for is still running."""
+    return c.pricing == "cpm" and c.spent >= c.budget and not day_is_paid(db, c, now)
 
 def prepaid_enough(db: Session, c: A.Campaign, now: int) -> bool:
     """R191 addendum (features.adsPrepayFull, OFF: as today): a per-impression campaign starts only when the wallet can pay its whole
@@ -625,9 +639,9 @@ def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
         if not prepaid_enough(db, c, now): return False      # R191: pay before the ad starts (adsPrepayFull): it stays approved until funded
         db.flush()      # a pause committed since it was read is never overwritten
         went = db.execute(A.Campaign.__table__.update().where(A.Campaign.id == c.id, A.Campaign.status == "approved").values(status="active")).rowcount; db.refresh(c)
-        if went and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+        if went and (now >= c.end_at or spent_out(db, c, now)): c.status = "completed"
         return True
-    if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+    if c.status == "active" and (now >= c.end_at or spent_out(db, c, now)): c.status = "completed"
     return False
 
 def _hold_start(db: Session, c: A.Campaign) -> bool:
@@ -669,7 +683,7 @@ def running(db: Session) -> list[A.Campaign]:
 def would_run(db: Session, c: A.Campaign, now: int) -> bool:
     """What start_if_due would make of it, without doing it: looking starts and charges nothing."""
     from .reach_stop import stopped
-    if stopped(db) or prohibited((c.targeting or {}).get("category")) or now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget): return False
+    if stopped(db) or prohibited((c.targeting or {}).get("category")) or now >= c.end_at or spent_out(db, c, now): return False
     return c.status == "active" or (now >= c.start_at and prepaid_enough(db, c, now) and (c.pricing != "fixed" or c.spent >= c.budget or BILL.can_spend(db, c.advertiser_id, c.budget, now) >= c.budget))
 
 
@@ -785,7 +799,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
         book_revenue(db, c, cost, f"ev:{ev.id}")
         BILL.after_spend(db, c.advertiser_id)
-        if c.spent >= c.budget: c.status = "completed"
+        if spent_out(db, c, now): c.status = "completed"
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
 

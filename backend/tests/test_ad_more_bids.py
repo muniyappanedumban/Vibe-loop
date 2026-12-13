@@ -90,3 +90,15 @@ def test_a_day_that_is_paid_is_shown_all_day_even_with_no_money_left(client, adm
     from app.routes_advertisers import wallet, wallet_add
     with SessionLocal() as db: aid = db.get(A.Campaign, cid).advertiser_id; wallet_add(db, aid, "spend", -wallet(db, aid), idem="rest-of-the-money"); db.commit()
     assert show(client, "u6@demo.vibeloop.app", cid)[0] == {"counted": True, "cost": 0, "billing": "day"}
+
+
+def test_the_last_paid_day_runs_to_its_end_and_not_one_day_more(client, admin, riya, on):
+    """The whole budget is one day: that day is shown to everybody, a frozen company never is, and the next day it is over."""
+    from app import routes_advertisers as RA
+    from app.enterprise_models import EntCompany
+    setup(client, admin); advertiser(client, admin, riya); cid = camp(client, admin, riya, "day", 300000); now = M.now_ms()
+    assert show(client, "u5@demo.vibeloop.app", cid)[0]["cost"] == 300000 and show(client, "u6@demo.vibeloop.app", cid)[0] == {"counted": True, "cost": 0, "billing": "day"}
+    with SessionLocal() as db:
+        c = db.get(A.Campaign, cid); assert c.status == "active" and RA.day_is_paid(db, c, now) and not RA.day_is_paid(db, c, now + DAY) and RA.spent_out(db, c, now + DAY)
+        db.add(EntCompany(id=c.advertiser_id, status="frozen")); db.commit()
+        s = client.get("/ads/slot?place=feed", headers=login(client, "u4@demo.vibeloop.app")).json()["ad"]; assert not s or s["campaignId"] != cid
