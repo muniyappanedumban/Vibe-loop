@@ -217,11 +217,17 @@ def my_adv(db: Session, u: M.User) -> A.Advertiser:
     from .biz_access import resolve
     return resolve(db, u)
 
+NOT_OPEN = "Payments are not open yet on LoopVib. Nothing was charged. You can prepare campaigns now; they are kept as drafts."
+
 def drafts_open(db: Session, u: M.User):
     """vibeloop1 4 Dec, after the real-user check: a business, campaigns, creatives and lead forms can be made as drafts while ads is ON, also with
     payments OFF; only sending for review, resuming and spending need money (submit and the money routes ask gate(.., "money") as before)."""
     from . import config_resolver as CR
-    if CR.resolve(db, u)["features"].get("ads") is not True: raise HTTPException(403, "Ads are switched off by LoopVib at the moment. Nothing was saved.")
+    from .first_release import no_payments
+    f = CR.resolve(db, u)["features"]
+    # NO_PAYMENTS forces "ads" off with the money switches (first_release.overlay). Preparing costs nothing, so the admin's own Ads Manager switches decide then;
+    # with payments open, "ads" off is the admin's stop for every advertiser write (A13), as before.
+    if f.get("ads") is not True and not (no_payments() and f.get("adsManager") is True and f.get("adsManagerApp") is True): raise HTTPException(403, "Ads are switched off by LoopVib at the moment. Nothing was saved.")
 
 def spending_open(db: Session, u: M.User):
     from .routes_money import feature_on
@@ -254,8 +260,8 @@ class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider:
 @router.post("/business/wallet/topup")
 def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
-    from .routes_money import create_order, gate
-    gate(db, u, "money"); gate(db, u, "ads")      # off means off: no order and no payment page, also for a business that already has an account
+    from .routes_money import create_order, feature_on
+    if not feature_on(db, u, "ads"): raise HTTPException(403, NOT_OPEN)      # off means off: no order and no payment page, also for a business that already has an account
     a = my_adv(db, u); pol = policy(db)
     if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
