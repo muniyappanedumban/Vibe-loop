@@ -129,6 +129,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   shopdelivery: 'App',
   earlyaccess: 'App',
   reach: 'Growth',
+  enterprise: 'Growth',
   monetization: 'People',
   promocentre: 'Growth',
   approvals: 'People',
