@@ -1,0 +1,25 @@
+// RAJI 1.0 (owner approved the preview, 13 Dec 2026): what POST /raji/ask answers and the small rules for showing it.
+// The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
+export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
+export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit'; say: string; why?: string; fact?: string;
+  cards?: RajiCard[]; sources?: { slug: string; title: string }[]; open?: string; left?: number | null };
+export type RajiStatus = { on: boolean; label?: string; mine?: boolean; perDay?: number; left?: number | null };
+export type RajiTurn = { q: string; a?: RajiAnswer; err?: string };
+export const RAJI_MAX = 600;
+
+export const askable = (t: string) => { const n = t.trim().length; return n >= 2 && n <= RAJI_MAX; };
+/** The small line under an answer. Only a model's own answer can be wrong; fixed lines and help-page answers are ours. */
+export function noteUnder(a: RajiAnswer): string {
+  if (a.kind === 'answer') return `${a.label} · can be wrong, check important things`;
+  if (a.kind === 'app') return `${a.label} · from LoopVib Help`;
+  return a.label;
+}
+/** Questions left today, or nothing to say (staff have no limit; fixed answers and refusals do not use it). */
+export function leftToday(left: number | null | undefined): string {
+  if (left == null) return '';
+  return left === 0 ? "Today's questions are used. More tomorrow." : left === 1 ? '1 question left today' : `${left} questions left today`;
+}
+/** A store button is shown only for a card that has that link and has not been released. */
+export const storeLinks = (c: RajiCard): { label: string; url: string }[] => c.comingSoon ? [] :
+  [c.googlePlay ? { label: 'Google Play', url: c.googlePlay } : null, c.appStore ? { label: 'App Store', url: c.appStore } : null].filter(Boolean) as { label: string; url: string }[];
+export const STARTERS = ['What is 18% GST on ₹500?', 'How does my post reach more people?', 'How do I run an ad for my shop?', 'Who made LoopVib?'];

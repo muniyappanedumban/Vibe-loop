@@ -1,0 +1,64 @@
+// RAJI 1.0: ask anything basic (owner approved the preview, 13 Dec 2026). Behind features.rji + features.raji01 (OFF) and the person's own switch.
+// Everything shown comes from POST /raji/ask: the app adds no answer of its own.
+import { t as $t } from '../lib/config';
+import React, { useEffect, useState } from 'react';
+import { View, Text } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
+import { call, online } from '../lib/api';
+import { openLinkSafely } from '../lib/linkSafety';
+import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks } from '../lib/raji';
+
+const K = 'app.screens.RajiAsk.';
+export function RajiAsk({ navigation, route }: any) {
+  const [st, setSt] = useState<RajiStatus | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
+  const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(load, []);
+  const send = async (q0?: string) => {
+    const q = (q0 ?? txt).trim(); if (busy || !askable(q)) return;
+    setBusy(true); setTxt(''); setTurns(t => [...t, { q }]);
+    try {
+      const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q }, 60000);
+      setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
+      if (a.left !== undefined) setSt(s => (s ? { ...s, left: a.left } : s));
+    } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? 'That did not work. Try again.' } : x))); }
+    finally { setBusy(false); }
+  };
+  const mine = (on: boolean) => call<{ mine: boolean }>('PUT', '/raji/me', { on }).then(r => setSt(s => (s ? { ...s, mine: r.mine } : s))).catch(() => {});
+  if (st && !st.on) return <Screen><Header title="RAJI" /><Text style={T.small}>{$t(K + 'off', "RAJI isn't available right now.")}</Text></Screen>;
+  return (
+    <Screen>
+      <Header title="RAJI" sub={$t(K + 'sub', 'Your personal agent, 24/7')} />
+      <LoadState loading={!st && !err} err={err} onRetry={load} />
+      {st ? <>
+        <Card style={{ marginBottom: S.md }}>
+          <Row icon="spark" title={st.label ?? 'RAJI'} sub={st.mine === false ? $t(K + 'mine_off', 'You switched RAJI off. Switch it on to ask.') : leftToday(st.left) || $t(K + 'ready', 'Ask a question in simple words.')}
+            right={<Toggle value={st.mine !== false} onChange={mine} label={$t(K + 'mine', 'RAJI on for me')} />} />
+        </Card>
+        {st.mine === false ? null : <>
+          {turns.length ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
+            {STARTERS.map(q => <Chip key={q} label={q} onPress={() => send(q)} />)}</View>}
+          <View style={{ gap: S.sm, marginBottom: S.md }}>
+            {turns.map((t, i) => <View key={i} style={{ gap: S.xs }}>
+              <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: '#fff' }]}>{t.q}</Text></View>
+              {t.a ? <Card style={{ alignSelf: 'flex-start', maxWidth: '92%' }}>
+                <Text style={T.body} selectable>{t.a.say}</Text>
+                {t.a.kind === 'products' ? (t.a.cards ?? []).map(c => <View key={c.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
+                  <Text style={T.h3}>{c.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{c.comingSoon ? `${c.line} · ${$t(K + 'soon', 'Not out yet')}` : c.line}</Text>
+                  {storeLinks(c).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>{storeLinks(c).map(l => <Btn key={l.label} small kind="ghost" title={l.label} onPress={() => openLinkSafely(l.url)} />)}</View> : null}
+                </View>) : null}
+                {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
+                {t.a.kind === 'unknown' && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'help', 'Open Help')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}
+                <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{noteUnder(t.a)}</Text>
+              </Card> : t.err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{t.err}</Text>
+                : <Text style={[T.small, { color: C.inkSoft }]} accessibilityLiveRegion="polite">{$t(K + 'thinking', 'Thinking…')}</Text>}
+            </View>)}
+          </View>
+          <Field label={`${$t(K + 'ask', 'Ask RAJI')} (${txt.length}/${RAJI_MAX})`} value={txt} onChangeText={v => setTxt(v.slice(0, RAJI_MAX))} onSubmitEditing={() => send()} returnKeyType="send" />
+          <Btn title={busy ? $t(K + 'thinking', 'Thinking…') : $t(K + 'send', 'Ask')} icon="send" disabled={busy || !online() || !askable(txt) || st.left === 0} onPress={() => send()} />
+        </>}
+      </> : null}
+    </Screen>
+  );
+}

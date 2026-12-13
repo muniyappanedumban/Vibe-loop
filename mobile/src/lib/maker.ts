@@ -40,4 +40,16 @@ export function leftLine(s: MakerStatus): string {
   return "Today's free ones are used. More tomorrow.";
 }
 
-export const canMake = (s: MakerStatus) => s.on && (s.unlimited || (s.freeLeft ?? 0) > 0 || (s.credits ?? 0) > 0);
+/** A paid extra: the person may tap Make, sees the price, and only then pays (the server never spends without payPaise). */
+export const canMake = (s: MakerStatus) => s.on && (s.unlimited || (s.freeLeft ?? 0) > 0 || (s.credits ?? 0) > 0 || (s.buyReady === true && s.paid && s.nextPaise > 0));
+
+export type PriceAsk = { paise: number; balancePaise: number };
+/** One id per finished item, the same on a retry of that item (8 to 60 characters), so a lost answer never pays twice. */
+export const newIdem = (now = Date.now(), rnd = Math.random()) => `mk-${now.toString(36)}-${Math.floor(rnd * 0xffffffff).toString(36).padStart(7, '0')}`;
+/** The server's "this one costs" answer (402 with a price). Anything else is not a price question. */
+export function askFrom(status: number | undefined, body: any): PriceAsk | null {
+  const d = body?.detail; return status === 402 && d && typeof d.paise === 'number' && d.paise > 0 ? { paise: d.paise, balancePaise: Math.max(0, Number(d.balancePaise) || 0) } : null;
+}
+export const canPay = (a: PriceAsk) => a.balancePaise >= a.paise;
+export const askLine = (a: PriceAsk) => canPay(a) ? `This one costs ${rupeeText(a.paise)}. Your credits: ${rupeeText(a.balancePaise)}.`
+  : `This one costs ${rupeeText(a.paise)}. Your credits: ${rupeeText(a.balancePaise)}, which is not enough.`;
