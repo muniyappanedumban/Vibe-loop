@@ -1,7 +1,7 @@
 import { firstPicture } from './firstPicture';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
-import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
 import { pageOn } from './roleMenu';
 import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
@@ -37,6 +37,7 @@ import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
 import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
+import { GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
@@ -459,7 +460,15 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   useEffect(() => { if (!auto || !ready || found) return; const t = setTimeout(() => keepDraft(localStorage, key, loaded, d, Date.now()), 600); return () => clearTimeout(t); }, [auto, ready, found, key, loaded, d]);
   const [step, setStep] = useState(0); const a = useAction();
   // Vibe Reach §06: Quick = objective → budget → review (audience defaults: India, 18+ off, feed); Advanced = every step
-  const [mode, setMode] = useState<'quick' | 'advanced'>(existing || copyOf ? 'advanced' : 'quick');
+  const [mode, setMode] = useState<'quick' | 'advanced' | 'everything'>(existing || copyOf ? 'advanced' : 'quick');
+  // R191 part 5: "Everything" walks the Advanced form in 21 short steps (features['adworks.guide21'], OFF)
+  const g21 = guideOn(cfg.data?.features); const [stop, setStop] = useState(0); const [noField, setNoField] = useState(false); const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (mode !== 'everything') return; setStep(GUIDE[stop].step);
+    const t = setTimeout(() => { const root = formRef.current; if (!root) return; root.querySelectorAll('.guide-on').forEach(e => e.classList.remove('guide-on'));
+      const el = findStop(root, GUIDE[stop].find); setNoField(!el); if (!el) return;
+      for (let p: HTMLElement | null = el; p; p = p.parentElement) if (p instanceof HTMLDetailsElement) p.open = true;
+      el.classList.add('guide-on'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+    return () => clearTimeout(t); }, [mode, stop]);
   const order = mode === 'quick' ? [0, 2, 3] : [0, 1, 2, 3];
   const nextStep = () => setStep(order[Math.min(order.indexOf(step) + 1, order.length - 1)]);
   // HGV2-25 (#313) helpers — optional: older servers answer 404 and the wizard works without them
@@ -494,9 +503,11 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
     <section data-mscreen="CampaignWizard" className="page narrow">
       <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}{dirty && <> <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" /></>}</h1>
       {found && <p className="notice" role="status">You have an unfinished {existing ? 'change to this campaign' : 'campaign'} from {when(found.at)}. <button type="button" className="btn btn--link" onClick={() => { setD(found.d); setFound(null); }}>Continue it</button> <button type="button" className="btn btn--link" onClick={() => { try { localStorage.removeItem(key); } catch { /* blocked */ } setFound(null); }}>Start fresh</button></p>}
-      {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); }}>{m === 'quick' ? 'Quick setup' : 'Advanced'}</button>)}</div>}
+      {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(g21 ? ['quick', 'advanced', 'everything'] as const : ['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); if (m === 'everything') setStop(0); }}>{m === 'quick' ? 'Quick setup' : m === 'advanced' ? 'Advanced' : 'Everything (21 steps)'}</button>)}</div>}
+      {mode === 'everything' && <div className="guidebar" role="status"><div><b>{guideLabel(stop)}</b><span className="muted small"> {noField ? 'This campaign does not need it. Go on to the next step.' : GUIDE[stop].hint}</span></div>
+        <div className="row"><button type="button" className="btn" disabled={stop === 0} onClick={() => setStop(clampStop(stop - 1))}>Back</button><button type="button" className="btn btn--primary" disabled={stop === GUIDE.length - 1} onClick={() => setStop(clampStop(stop + 1))}>Next</button></div></div>}
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{order.indexOf(i) + 1}. {s}</button></li>)}</ol>
-      <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
+      <form ref={formRef} className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.filter(t => !adv.policy?.goalsOff?.includes(t.objective)).map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
           {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}

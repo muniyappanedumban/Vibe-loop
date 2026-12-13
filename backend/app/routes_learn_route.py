@@ -86,6 +86,7 @@ def _public(db: Session, u: M.User, l: dict, full: bool) -> dict:
     if full:
         out["description"] = l.get("description", "")
         if l.get("priceText"): out["priceText"] = l["priceText"]
+        if l.get("lat") is not None and _on(db, u, "learnRouteMap"): out["point"] = {"lat": l["lat"], "lng": l["lng"]}
         if _on(db, u, "learnRouteNavigate"):      # only verified listings get here, so every link is one staff checked
             if l["kind"] == "physical" and l.get("address"): out["navigate"] = _maps_url(l["address"])
             if l.get("url"): out["open"] = l["url"]
@@ -206,6 +207,7 @@ class ListingIn(BaseModel):
     price: Literal["free", "paid", "external"]; priceText: str = Field(default="", max_length=80)
     languages: list[str] = Field(default_factory=list, max_length=12); area: AreaIn = Field(default_factory=AreaIn)
     published: bool = False; featured: bool = False; reason: str = Field(min_length=3, max_length=300)
+    lat: float | None = None; lng: float | None = None      # the place on the map, optional (learnRouteMap); inside India only
 
 
 def _clean(b: ListingIn, cats: dict) -> dict:
@@ -217,13 +219,16 @@ def _clean(b: ListingIn, cats: dict) -> dict:
     if b.appLink and not APP_LINK.match(b.appLink.strip()): raise HTTPException(400, "The app link is not a link")
     if b.appLink and b.appLink.strip().split(":", 1)[0].lower() in NO_SCHEMES: raise HTTPException(400, "That kind of link can't be used")
     if b.appLink and not b.url: raise HTTPException(400, "An app link needs a website link to fall back to")
+    if (b.lat is None) != (b.lng is None): raise HTTPException(400, "A map point needs both numbers")
+    if b.lat is not None and (b.kind != "physical" or not (6.0 <= b.lat <= 37.6 and 68.0 <= b.lng <= 97.5)): raise HTTPException(400, "The map point must be a place inside India")
     pins = [p.strip() for p in b.area.pins if p.strip()]
     if any(not PIN.match(p) for p in pins): raise HTTPException(400, "PIN codes have six digits")
     trim = lambda xs: [" ".join(x.split())[:60] for x in xs if x.strip()]
     return {"category": b.category, "kind": b.kind, "name": " ".join(b.name.split()), "summary": b.summary.strip(), "description": b.description.strip(),
             "address": " ".join(b.address.split()) if b.kind == "physical" else "", "url": b.url.strip(), "appLink": b.appLink.strip(),
             "price": b.price, "priceText": b.priceText.strip(), "languages": trim(b.languages)[:12],
-            "area": {"states": trim(b.area.states), "cities": trim(b.area.cities), "pins": pins}, "published": b.published, "featured": b.featured}
+            "area": {"states": trim(b.area.states), "cities": trim(b.area.cities), "pins": pins}, "published": b.published, "featured": b.featured,
+            **({"lat": round(b.lat, 5), "lng": round(b.lng, 5)} if b.lat is not None else {})}
 
 
 @router.get("/admin/learn-route/listings")
