@@ -126,7 +126,7 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
-import { STARTER, countOpen, mostUsed, switchWords, switchMatches, type About } from './easyAdmin';
+import { STARTER, countOpen, mostUsed, switchWords, switchFind, type About } from './easyAdmin';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
 import { diff as settingsDiff, plainPath } from './settingsDiff';
@@ -2979,7 +2979,7 @@ function useCfgSearch(t: string) {
     ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow / Hush per layer — moduleNames, module.social, module.chat', href: '#/navigation' }] : []],
     ['Screens', 'screens', SCREEN_KEYS.filter(k => has(k, SCREEN_DESC[k] ?? '')).slice(0, 10).map(k => ({ k, title: k, sub: `screens.${k}${SCREEN_DESC[k] ? ' · ' + SCREEN_DESC[k] : ''}`, href: '#/screens' }))],
     ['Live & reach', 'realtime', LIVE_PAGES.filter(x => has(...x)).map(([slug, title, sub]) => ({ k: slug, title, sub, href: '#/' + slug }))],
-    ['Settings', 'switchdesk', (rg.data ?? []).map(x => ({ x, w: switchWords(x.key, about[x.key], FEATURE_DESC[x.key]) })).filter(({ x, w }) => switchMatches(t, x.key, w)).slice(0, 20).map(({ x, w }) => { const on = featureOn(lr.data?.layers.base?.features?.[x.key], x.key, rg.data); return { k: x.key, title: w.name, sub: <>{w.notice ? <>{w.notice} · </> : null}{sectionOf('switchdesk')} · <code>{x.key}</code></>, tag: <Pill tone={on ? 'violet' : 'gray'}>{on ? 'ON' : 'OFF'}</Pill>, href: '#/switchdesk?q=' + encodeURIComponent(x.key) }; })],
+    ['Settings', 'switchdesk', switchFind(rg.data ?? [], t, k => switchWords(k, about[k], FEATURE_DESC[k])).slice(0, 20).map(x => ({ x, w: switchWords(x.key, about[x.key], FEATURE_DESC[x.key]) })).map(({ x, w }) => { const on = featureOn(lr.data?.layers.base?.features?.[x.key], x.key, rg.data); return { k: x.key, title: w.name, sub: <>{w.notice ? <>{w.notice} · </> : null}{sectionOf('switchdesk')} · <code>{x.key}</code></>, tag: <Pill tone={on ? 'violet' : 'gray'}>{on ? 'ON' : 'OFF'}</Pill>, href: '#/switchdesk?q=' + encodeURIComponent(x.key) }; })],
     ['People\'s settings', 'settingsregistry', (sreg.data?.rows ?? []).filter(x => has(x.name, x.id)).slice(0, 12).map(x => { const off = x.rule?.enabled === false; return { k: 'sr' + x.id, title: x.name, sub: `${sectionOf('settingsregistry')} · ${sreg.data!.sections.find(s => s.id === x.section)?.name ?? x.section}`, tag: <Pill tone={off ? 'gray' : 'violet'}>{off ? 'Hidden from people' : 'Shown to people'}</Pill>, href: '#/settingsregistry?q=' + encodeURIComponent(x.id) }; })],
     ['Ads', 'adsdesk', (ads.data ?? []).filter(c => has(c.name, c.advertiser, c.id)).slice(0, 10).map(c => ({ k: 'ad' + c.id, title: c.name, sub: `${c.advertiser} · ${sectionOf('adsdesk')}`, tag: <Pill tone={c.status === 'active' ? 'violet' : 'gray'}>{c.status}</Pill>, href: '#/adsdesk' }))],
     ['Zones', 'zones', Object.entries(zs.data ?? {}).filter(([k, z]) => has(k, z.name, z.countries.join(' '))).map(([k, z]) => ({ k, title: `${k} · ${z.name}`, sub: z.countries.join(', ') || 'no countries', href: '#/zones' }))],

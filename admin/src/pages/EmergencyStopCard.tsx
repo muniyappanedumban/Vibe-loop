@@ -32,7 +32,7 @@ export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; 
   return <Card title="Emergency location stop">
     <p className="small">{cur === null ? 'Loading…' : cur.emergencyOff ? <b>Stopped: everything is off for everyone right now</b> : 'Not stopped: features run as their switches and place rules say'}
       {cur?.by ? ` (set by ${cur.by}${when ? `, ${when}` : ''})` : ''}</p>
-    <p className="muted small">Takes effect on every server at the next request (shared cache). A single local dev server without Redis can lag up to CONFIG_CACHE_TTL_SEC.</p>
+    <p className="muted small">It can take up to a minute to reach everyone.</p>
     <div className="row">
       <label className="small">Scope <select value={scope} onChange={e => setScope(e.target.value)} disabled={off}>
         <option value={ALL}>Everything, everywhere</option>
