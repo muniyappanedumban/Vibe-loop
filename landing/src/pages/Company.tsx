@@ -112,7 +112,7 @@ export function About() {
           <div className="stack">
             <H2 id="story">Our story</H2>
             <p className="muted">It started at home, in Dharmapuri, with apps that bring a whole town's everyday services together — first food delivery, then rides.</p>
-            <p className="muted">Next came <a className="inline-link" href="#nxa">Nxa Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
+            <p className="muted">Next came <a className="inline-link" href="#nxa">NXA Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
             <p className="muted">LoopVib is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
           </div>
         </div>
@@ -122,10 +122,10 @@ export function About() {
       <section className="section" aria-labelledby="nxa">
         <div className="container grid grid--2" style={{ alignItems: 'center' }}>
           <div className="stack">
-            <span className="eyebrow">Nxa Ride</span>
+            <span className="eyebrow">NXA Ride</span>
             <H2 id="nxa">Getting around, made simple.</H2>
-            <p className="muted">Nxa Ride is our ride and parcel app. Riders book cabs, autos, bikes or electric vehicles and see an upfront fare estimate before they book. The same app sends parcels, packages and documents with real-time tracking.</p>
-            <p className="muted">Drivers use Nxa Ride Partner: they choose their own hours, get ride requests in their city with one tap, and follow built-in navigation to every pickup and drop.</p>
+            <p className="muted">NXA Ride is our ride and parcel app. Riders book cabs, autos, bikes or electric vehicles and see an upfront fare estimate before they book. The same app sends parcels, packages and documents with real-time tracking.</p>
+            <p className="muted">Drivers use NXA Ride Partner: they choose their own hours, get ride requests in their city with one tap, and follow built-in navigation to every pickup and drop.</p>
           </div>
           <div className="grid">{OTHER_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
         </div>
@@ -206,7 +206,7 @@ export function Help() {
               ['/advertisers', 'megaphone', 'Ads Manager', 'Campaigns, audiences, ad rules and billing for advertisers.'],
               ['/business', 'store', 'Business accounts', 'Set up a business profile and manage your team.'],
               ['/help#get-the-app', 'download', 'Get the app', 'Where to download LoopVib for Android and iPhone.'],
-              ['/products', 'store', 'Our other apps', 'Help with Nxa Ride and Nxa Ride Partner.'],
+              ['/products', 'store', 'Our other apps', 'Help with NXA Ride and NXA Ride Partner.'],
             ].map(([to, icon, h, p]) => (
               <Link key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></Link>
             ))}

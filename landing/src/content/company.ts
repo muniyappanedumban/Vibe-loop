@@ -11,7 +11,7 @@ export const COMPANY = {
   legalName: 'LoopVib',
   email: 'support@dendo.store',
   home: 'Dharmapuri, Tamil Nadu',
-  founded: 'April 2024',
+  founded: 'March 2025',
 };
 
 /** Grievance Officer (IT Rules 2021 / DPDP Act 2023). Owner asked Claude to fill required details (2026-11-26);
@@ -27,14 +27,14 @@ const ios = (href: string): StoreLink => ({ store: 'App Store', href });
 /** The other apps the LoopVib team publishes (R111: the food-delivery apps are no longer listed). */
 export const OTHER_APPS: Product[] = [
   {
-    id: 'nxa-ride', name: 'Nxa Ride', logo: '/brands/nexa-ride.png', logoBg: '#111318', kind: 'Rides & parcels',
+    id: 'nxa-ride', name: 'NXA Ride', logo: '/brands/nexa-ride.png', logoBg: '#111318', kind: 'Rides & parcels',
     summary: 'Book cabs, autos, bikes and EV rides, or send parcels — matched with nearby drivers, with upfront fares before you book.',
     points: ['Cabs, autos, bikes and EVs', 'Upfront fare estimates', 'Parcel delivery with real-time tracking'],
     links: [play('com.nexaride.userapp'), ios('https://apps.apple.com/in/app/nexa-ride/id6791447323')],
   },
   {
-    id: 'nxa-ride-partner', name: 'Nxa Ride Partner', logo: '/brands/nexa-ride.png', logoBg: '#2b2f3a', kind: 'For drivers',
-    summary: 'The driver app for Nxa Ride. Drive when you want, get ride requests in your city, navigate pickups and drops, and track your earnings.',
+    id: 'nxa-ride-partner', name: 'NXA Ride Partner', logo: '/brands/nexa-ride.png', logoBg: '#2b2f3a', kind: 'For drivers',
+    summary: 'The driver app for NXA Ride. Drive when you want, get ride requests in your city, navigate pickups and drops, and track your earnings.',
     points: ['Flexible hours', 'Instant ride requests', 'Built-in navigation and chat'],
     links: [play('com.nexadriver'), ios('https://apps.apple.com/app/id6797983546')],
   },

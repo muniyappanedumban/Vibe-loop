@@ -10,7 +10,7 @@ const u = (site: string, p: string) => (site ? site + p : p);
 
 export function llmsTxt(site: string): string {
   const L: string[] = [];
-  L.push('# LoopVib', '', `> LoopVib is a social app made in ${COMPANY.home}, India, by a team founded in ${COMPANY.founded}${FOUNDER ? ` by ${FOUNDER.name}` : ''}. Glow is LoopVib's public side (posts and discovery); Hush is its private side (chats and calls). The same team makes Nxa Ride (cabs, autos, bikes, EVs and parcels).`, '');
+  L.push('# LoopVib', '', `> LoopVib is a social app made in ${COMPANY.home}, India, by a team founded in ${COMPANY.founded}${FOUNDER ? ` by ${FOUNDER.name}` : ''}. Glow is LoopVib's public side (posts and discovery); Hush is its private side (chats and calls). The same team makes NXA Ride (cabs, autos, bikes, EVs and parcels).`, '');
   L.push(`Contact: ${COMPANY.email}`, '');
   L.push('## LoopVib features');
   for (const f of FEATURES) L.push(`- [${f.name}](${u(site, '/features/' + f.slug)}): ${f.tagline} ${f.summary}`);
