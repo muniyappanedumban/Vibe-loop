@@ -33,6 +33,7 @@ export const noGreen = (hex: string) => skyGreen?.solid ?? hex;
 export const skyHue = (h: number) => { const x = ((h % 360) + 360) % 360; return skyGreen && x >= 70 && x <= 170 ? x + 140 : h; };
 export const noGreenSoft = (hex: string) => skyGreen?.soft ?? hex;
 
+export const skylineOn = () => skyGrad !== null;
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
   const g = skyColors('glow', dark.social ? 'dark' : 'light'), h = skyColors('hush', dark.chat ? 'dark' : 'light');
   C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft;
