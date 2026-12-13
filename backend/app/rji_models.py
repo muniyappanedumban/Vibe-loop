@@ -30,6 +30,7 @@ DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"),
 MODELS = {
     "qwen2.5:1.5b-instruct": {"size": "1.0 GB", "ram": "~2.5 GB", "offline": True, "note": "Default free model — fast, multilingual, runs on most phones and small servers."},
     "qwen2.5:3b-instruct":   {"size": "1.9 GB", "ram": "~4 GB",   "offline": True, "note": "Sharper replies; a bit more RAM."},
+    "gemma3:4b": {"size": "3.4 GB", "ram": "~6 GB", "offline": True, "note": "Server model under Google's Gemma Terms of Use (not open source): better Indian-language replies in our 13 Dec test; for the server, not for phones."},
     "qwen2.5:7b":            {"size": "4.7 GB", "ram": "~8 GB",   "offline": True, "note": "Server model (Apache-2.0): best replies of this list; for the server, not for phones."},
     "llama3.2:1b":           {"size": "1.3 GB", "ram": "~2.5 GB", "offline": True, "note": "Very light; good for low-end phones."},
     "llama3.2:3b":           {"size": "2.0 GB", "ram": "~4 GB",   "offline": True, "note": "Balanced quality and size."},
