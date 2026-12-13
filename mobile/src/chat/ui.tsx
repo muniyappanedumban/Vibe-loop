@@ -137,7 +137,7 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
     const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'coral' ? sky.c.danger : undefined;
     const content = <View style={{ height: sh, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sky.space.s, paddingHorizontal: small ? sky.space.l : sky.space.xl }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={sfg} /> : null}<Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={{ color: sfg, fontWeight: '700', fontSize: small ? 13 : 15, fontFamily: sky.font.body, flexShrink: 1 }}>{title}</Text></View>;
     return (
-      <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', opacity: disabled ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
+      <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', maxHeight: sh + (kind === 'ghost' ? 2 : 0)/* beside a taller field the button stretched and its gradient stopped short, which looked cut off */, opacity: disabled ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
         {kind === 'aqua' ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
       </PressScale>
     );
@@ -178,7 +178,7 @@ export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { ico
       {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{rowTitle}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 4 : 2}>{lexText(sub)}</Text> : null}
       </View>
       {right ?? (onPress ? <View style={{ transform: [{ scaleX: isRtl() ? 1 : -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={sky.c.inkSoft} /></View> : null)}
     </>);
@@ -187,7 +187,7 @@ export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { ico
   }
   const inner = (<>
     {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{rowTitle}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}</View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{rowTitle}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 4 : 2}>{lexText(sub)}</Text> : null}</View>
     {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={CC.inkSoft} /></View> : null)}
   </>);
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;

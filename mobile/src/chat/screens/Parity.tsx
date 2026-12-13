@@ -474,6 +474,7 @@ export function FollowRequests() {
       {d && !d.incoming.length ? <Text style={[ct.small, { marginVertical: 8 }]}>{$t("app.chat.screens.Parity.no_pending_requests_turn_on_a_private_pr", "No pending requests. Turn on a private profile in Glow settings to approve followers.")}</Text> : null}
       <Text style={[ct.tiny, { marginTop: 14 }]}>{sky ? $t("app.chat.screens.Parity.sent_sky", "Sent") : $t("app.chat.screens.Parity.sent", "SENT")}</Text>
       {d?.outgoing.map(r => <CRow key={r.id} icon="clock" title={r.user?.name} sub={$t("app.chat.screens.Parity.waiting_for_approval", "Waiting for approval")} />)}
+      {d && !d.outgoing.length ? <Text style={[ct.small, { marginVertical: 8 }]}>{$t("app.chat.screens.Parity.none_sent", "You have no requests waiting.")}</Text> : null}
       {toast}
     </CScreen>
   );

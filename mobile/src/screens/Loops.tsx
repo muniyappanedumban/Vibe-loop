@@ -13,7 +13,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T, INK_ON_LIGHT } from '../theme/tokens';
-import { skyHero, noGreen } from '../theme/skylineTheme';   // R190: no green, Skyline hero while on
+import { skyHero, noGreen, onSpark, sparkOnHero } from '../theme/skylineTheme';   // R190: no green, Skyline hero while on
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
@@ -143,7 +143,7 @@ export function LoopDetail({ navigation, route }: any) {
         {inviting ? <InviteCard id={l.id} invite={l.invite} onClose={() => setInviting(false)} /> : null}
         <LoopWhyCard lid={l.id} />
         <LoopVsPrevious lid={l.id} />{/* L1617: the creator only (server) */}{/* the server answers only the Loop's creator */}
-        {stagesOn ? <Mo motionKey="glow.r72_loops_lifereel_loop_stage_advance" trigger={l.status} style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{LOOP_STAGES.map(([k, label]) => <Tag key={k} label={label} color={l.status === k ? C.ink : C.inkSoft} bg={l.status === k ? C.lime : C.track} />)}</Mo> : null}
+        {stagesOn ? <Mo motionKey="glow.r72_loops_lifereel_loop_stage_advance" trigger={l.status} style={{ flexDirection: 'row', gap: 6, marginTop: 12, marginBottom: 12 }}>{LOOP_STAGES.map(([k, label]) => <Tag key={k} label={label} color={l.status === k ? C.ink : C.inkSoft} bg={l.status === k ? C.lime : C.track} />)}</Mo> : null}
         <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
@@ -158,8 +158,8 @@ export function LoopDetail({ navigation, route }: any) {
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-            <View style={s.pill}><Icon name="clock" size={14} color={C.lime} /><Text style={s.pillT}>{left ? `${Math.ceil(left / HOUR)}h left in window` : 'Window closed'}</Text></View>
-            <View style={s.pill}><Icon name="star" size={14} color={C.lime} /><Text style={s.pillT}>{$t("app.screens.Loops.health", "Health")} {h ?? '—'}</Text></View>
+            <View style={s.pill}><Icon name="clock" size={14} color={sparkOnHero(C.lime)} /><Text style={s.pillT}>{left ? `${Math.ceil(left / HOUR)}h left in window` : 'Window closed'}</Text></View>
+            <View style={s.pill}><Icon name="star" size={14} color={sparkOnHero(C.lime)} /><Text style={s.pillT}>{$t("app.screens.Loops.health", "Health")} {h ?? '—'}</Text></View>
           </View>
         </LinearGradient>
         <Ev motionKey="glow.release_notes" kind="rise"><ReleaseNotes loopId={l.id} /></Ev>
@@ -173,7 +173,7 @@ export function LoopDetail({ navigation, route }: any) {
               return (
                 <Pressable accessibilityRole="button" key={d.version} onPress={() => setVer(on ? undefined : d.version)} style={{ flex: 1 }}>
                   <Thumb hue={d.hue} w="100%" h={150} label={`${d.version} · ${d.title}`}>
-                    <View style={[s.vScore, on && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: on ? INK_ON_LIGHT : C.ink }}>{v ?? '—'}</Text></View>
+                    <View style={[s.vScore, on && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: on ? onSpark(INK_ON_LIGHT) : C.ink }}>{v ?? '—'}</Text></View>
                     {on ? <View style={s.sel} /> : null}
                   </Thumb>
                 </Pressable>
@@ -273,7 +273,7 @@ export function FanReact({ navigation, route }: any) {
           </View>
           <View style={s.playBtn}><Icon name="play" color="#fff" size={26} /></View>
           {l.drafts.length > 1 ? (
-            <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable accessibilityRole="button" key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
+            <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable accessibilityRole="button" key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? onSpark(C.ink) : '#fff' }}>{x.version}</Text></Pressable>)}</View>
           ) : null}
         </Thumb>
         {live && mine ? <View style={{ marginTop: 14 }}><LoopSupport loopId={l.id} creatorId={l.ownerId} show={show} /></View> : null}
@@ -286,7 +286,7 @@ export function FanReact({ navigation, route }: any) {
           ))}
         </View>
         {tallyOn && mine && (l.reactions ?? []).some((r: any) => r.version === d.version && (r.mine === true || r.memberId === mine)) ? <Mo motionKey="glow.r72_loops_lifereel_fan_vote_tally" trigger={(l.reactions ?? []).length} style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => <Text key={k} style={{ flex: 1, color: '#fff', fontSize: 12, textAlign: 'center' }}>{(l.reactions ?? []).filter((r: any) => r.version === d.version && r.kind === k).length}</Text>)}</Mo> : null}
-        <Field placeholder={$t("app.screens.Loops.tell_the_creator_why_helps_quality_score", "Tell the creator why (helps quality score)")} value={text} onChangeText={setText} multiline style={{ marginTop: 14, backgroundColor: '#1E1938', borderColor: '#2E2752', color: '#fff' } as any} />
+        <Field placeholder={$t("app.screens.Loops.tell_the_creator_why_helps_quality_score", "Tell the creator why (helps quality score)")} value={text} onChangeText={setText} multiline placeholderTextColor="rgba(255,255,255,0.7)" style={{ marginTop: 14, backgroundColor: '#1E1938', borderColor: '#2E2752', color: '#fff' } as any} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <Toggle value={anon} onChange={setAnon} label={$t("app.screens.Loops.anonymous", "Anonymous")} /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.send_anonymously", "Send anonymously")}</Text>
         </View>

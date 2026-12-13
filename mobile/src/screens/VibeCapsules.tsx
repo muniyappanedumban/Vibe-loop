@@ -1,11 +1,11 @@
 // R167-08 VibeCapsule, Glow part (tab vibeloop7): capsules to myself and on my own Drop (GET/POST /vibe-capsules). A capsule into a chat is a planned
 // message (tab vibeloop2's chat). features.vibeCapsule (strict OFF), Time Capsules' own switch and my own off, asked by the server.
 import React, { useEffect, useState } from 'react';
-import { Text, TextInput } from 'react-native';
+import { Text } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Mo } from '../lib/motionKit';
-import { Btn, Header, LoadState, Row, Screen } from '../components/UI';
+import { Btn, Field, Header, LoadState, Row, Screen } from '../components/UI';
 import { S, T } from '../theme/tokens';
 import { capsulePlaceOn, vibeCapsuleOn, within } from '../lib/vibeModules';
 import * as Location from 'expo-location';
@@ -40,12 +40,12 @@ export function VibeCapsules({ route }: any) {
     <Header title={$t("app.screens.VibeCapsules.title", "Capsules")} sub={postId ? $t("app.screens.VibeCapsules.sub_drop", "Opens on your Drop in a week") : $t("app.screens.VibeCapsules.sub", "Words for your future self")} />
     {!on ? <Text style={T.small}>{$t("app.screens.VibeCapsules.off", "Capsules aren't available right now.")}</Text> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
     {on ? <>
-      <TextInput value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.VibeCapsules.title_ph", "Title")} style={[T.body, { marginTop: S.md }]} />
-      <TextInput value={text} onChangeText={setText} maxLength={5000} multiline placeholder={$t("app.screens.VibeCapsules.text_ph", "What should it say?")} style={[T.body, { marginTop: S.sm }]} />
-      <Btn title={$t("app.screens.VibeCapsules.seal", "Seal for a week")} disabled={!title.trim() || !text.trim()} onPress={make} style={{ marginTop: S.sm }} />
+      <Field value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.VibeCapsules.title_ph", "Title")} />
+      <Field value={text} onChangeText={setText} maxLength={5000} multiline placeholder={$t("app.screens.VibeCapsules.text_ph", "What should it say?")} />
+      <Btn title={$t("app.screens.VibeCapsules.seal", "Seal for a week")} disabled={!title.trim() || !text.trim()} onPress={make} style={{ marginTop: S.sm, marginBottom: S.md }} />
     </> : null}
     {on && placeOn && !postId ? <>
-      <TextInput value={q} onChangeText={setQ} maxLength={80} placeholder={$t("app.screens.VibeCapsules.place_ph", "Or open it at a place")} style={[T.body, { marginTop: S.md }]} onSubmitEditing={find} />
+      <Field value={q} onChangeText={setQ} maxLength={80} placeholder={$t("app.screens.VibeCapsules.place_ph", "Or open it at a place")} onSubmitEditing={find} />
       {found.map(p => <Row key={p.placeId} icon="search" title={p.name} onPress={() => { setSpot(p); setFound([]); }} />)}
       {spot ? <Btn title={`${$t("app.screens.VibeCapsules.seal_at", "Seal for a week, open at")} ${spot.name}`} disabled={!title.trim() || !text.trim()} onPress={makeAt} style={{ marginTop: S.sm }} /> : null}
     </> : null}

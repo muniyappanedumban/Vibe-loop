@@ -26,6 +26,7 @@ export function VibeArchive({ navigation }: any) {
       {d.collections.map(c => <Row key={c.id} icon="library" title={c.name} sub={String(c.count)} onPress={stackOn ? () => navigation.navigate('SaveStack') : undefined} />)}
       <Row icon="library" title={$t("app.screens.VibeArchive.saved", "Saved Drops")} sub={String(d.saved.length)} onPress={stackOn ? () => navigation.navigate('SaveStack') : undefined} />
       <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.VibeArchive.archived", "Archived Drops")}</Text>
+      {!(d.archivedItems ?? d.archived).length ? <Text style={T.small}>{$t("app.screens.VibeArchive.none_archived", "No archived Drops yet. Archive one from its menu and it waits here.")}</Text> : null}
       {(d.archivedItems ?? d.archived.map(id => ({ id, text: '', at: 0 }))).map(x => <Row key={x.id} icon="library" title={x.text || $t("app.screens.VibeArchive.untitled", "Drop without words")} sub={x.at ? ago(x.at) : undefined} onPress={() => navigation.navigate('PostDetail', { id: x.id })} />)}
     </Mo> : null}
   </Screen>;

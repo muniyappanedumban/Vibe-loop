@@ -35,11 +35,11 @@ export function CollapsibleSection({ screen, id, index, title: given, own, summa
   return (
     <View ref={box} collapsable={false} style={{ marginBottom: 12 }}>
       {forced ? <View accessibilityRole="header" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 10, gap: 8 }}>
-        <Text style={[T.h3, { flex: 1, color: ink }]} numberOfLines={1}>{title}</Text>
+        <Text style={[T.h3, { flex: 1, color: ink }]} numberOfLines={2}>{title}</Text>
         {summary != null ? <Text style={[T.small, { color: soft }]} numberOfLines={1}>{summary}</Text> : null}
       </View> : <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}${summary != null ? `, ${summary}` : ''}`}
         hitSlop={4} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 10, gap: 8 }}>
-        <Text style={[T.h3, { flex: 1, color: ink }]} numberOfLines={1}>{title}</Text>
+        <Text style={[T.h3, { flex: 1, color: ink }]} numberOfLines={2}>{title}</Text>
         {summary != null ? <Text style={[T.small, { color: soft }]} numberOfLines={1}>{summary}</Text> : null}
         <View style={{ transform: [{ rotate: chevronTurn(open) }] }}><Icon name="chevron" size={18} color={soft} /></View>
       </Pressable>}

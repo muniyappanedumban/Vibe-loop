@@ -1,4 +1,5 @@
 // R167-07 VibeTrace (tab vibeloop7): my own moments in one private timeline (GET /me/vibe-trace). features.vibeTrace (strict OFF) and my own off, asked by the server.
+import { niceDay } from '../lib/niceDay';
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { call, online } from '../lib/api';
@@ -21,7 +22,7 @@ export function VibeTrace({ navigation }: any) {
     {!on ? <Text style={T.small}>{$t("app.screens.VibeTrace.off", "Trace isn't available right now.")}</Text>
       : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} empty={d && !d.length ? $t("app.screens.VibeTrace.empty", "Nothing here yet.") : null} />}
     {on && d ? byDay(d).map(g => <Mo key={g.day} motionKey="glow.interest_chips" trigger={g.items.length}>
-      <Text style={[T.tiny, { marginTop: S.md }]}>{g.day}</Text>
+      <Text style={[T.tiny, { marginTop: S.md }]}>{niceDay(g.day)}</Text>
       {g.items.map(x => <Row key={x.kind + x.id} icon={x.kind === 'echo' ? 'bell' : 'library'} title={label(x)} sub={x.text ?? ''} onPress={x.kind === 'drop' ? () => navigation.navigate('PostDetail', { id: x.id }) : x.postId ? () => navigation.navigate('PostDetail', { id: x.postId }) : undefined} />)}
     </Mo>) : null}
   </Screen>;

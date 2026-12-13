@@ -69,7 +69,7 @@ export function StreakGarden() {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Mo motionKey="glow.r72_glow_extras_garden_sprout_grow" trigger={d.stage}><Icon name="spark" size={64} color={C.violet} /></Mo><Text style={T.h2}>{PLANT[d.stage] ?? 'Sprout'}</Text>
-        <Text style={T.h2}>{d.stageName}</Text>
+        {d.stageName !== (PLANT[d.stage] ?? 'Sprout') ? <Text style={T.h2}>{d.stageName}</Text> : null}
         <Text style={T.small}>{d.streak}-day flame{d.nextStageAt ? ` · next stage at ${d.nextStageAt} days` : ' · fully grown'}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? C.money : C.pink} /></View>
       </Card>

@@ -1,7 +1,7 @@
 import { picture } from '../lib/picture';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
-import { skyHue } from '../theme/skylineTheme';
+import { skyHue, onSpark, skylineOn, sparkOnHero } from '../theme/skylineTheme';
 import { skyWords } from '../theme/skyline';
 import { SkyGlassGround } from './SkyGlassGround';
 import { inkOn } from '../lib/contrast';
@@ -165,7 +165,8 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
   );
 }
 
-export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
+export function Tag({ label, color: given = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
+  const color = bg === C.lime && given === C.ink ? onSpark(given) : given;   // the spark is accent blue in Skyline: dark ink on it was hard to read
   const sky = useSkyline('glow'); const w = sky ? skyWords(label) : null;   // R190: a tick/cross/star in the label is drawn as an icon
   return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View>;
 }
@@ -203,14 +204,14 @@ export function NotReady({ feature, why, fallback, always, featureKey }: { featu
 
 export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop Score', target }: { score: number | null; size?: number; stroke?: number; dark?: boolean; label?: string; target?: number }) {
   const gid = 'ring' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r, pct = score === null ? 0 : score / 100;
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, pct = score === null ? 0 : score / 100; const ringC = (x: string) => dark ? sparkOnHero(x) : x;   // on a Skyline hero the ring was blue on blue
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Defs><SG id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={PRISM[0]} /><Stop offset="0.6" stopColor={PRISM[1]} /><Stop offset="1" stopColor={PRISM[2]} /></SG></Defs>
+        <Defs><SG id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={ringC(PRISM[0])} /><Stop offset="0.6" stopColor={ringC(PRISM[1])} /><Stop offset="1" stopColor={ringC(PRISM[2])} /></SG></Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={dark ? 'rgba(255,255,255,0.12)' : C.line} strokeWidth={stroke} fill="none" />
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={`url(#${gid})`} strokeWidth={stroke} fill="none" strokeDasharray={`${c * pct} ${c}`} strokeLinecap="round" />
-        {target ? <Circle cx={size / 2 + r * Math.cos(2 * Math.PI * target / 100)} cy={size / 2 + r * Math.sin(2 * Math.PI * target / 100)} r={stroke / 2.6} fill={C.lime} /> : null}
+        {target ? <Circle cx={size / 2 + r * Math.cos(2 * Math.PI * target / 100)} cy={size / 2 + r * Math.sin(2 * Math.PI * target / 100)} r={stroke / 2.6} fill={dark && skylineOn() ? C.violet : C.lime} /> : null}
       </Svg>
       <Text style={{ fontSize: size * 0.27, fontWeight: '700', color: dark ? '#fff' : C.ink, letterSpacing: -1 }}>{score === null ? '—' : score}</Text>
       <Text style={{ fontSize: Math.max(9, size * 0.08), fontWeight: '700', color: dark ? 'rgba(255,255,255,0.6)' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
@@ -325,7 +326,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><Icon name={icon} size={19} color={tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyTitle).text}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{skyWords(skyText(sub)).text}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 4}>{skyWords(skyText(sub)).text}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);

@@ -1,5 +1,6 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
+import { skylineOn } from '../theme/skylineTheme';
 import { noGreen, noGreenSoft } from '../theme/skylineTheme';
 import { useSkyline } from '../theme/skylineHooks';
 import { Mo } from '../lib/motionKit';
@@ -162,7 +163,7 @@ export function Devices({ navigation }: any) {
         {!d ? <Loading err={err} retry={reload} /> : (<>
           <Card>
             {d.items.map(s => <Leaving key={s.id} going={going.has(s.id)}><Row icon={s.current ? 'check' : 'layers'} tint={s.current ? noGreen('#0D795C') : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
-              right={<View style={{ flexDirection: 'row', gap: 6 }}>{namesOn ? <Btn small kind="ghost" title={$t("app.screens.Security.rename_device", "Name")} disabled={busy} onPress={() => setNaming({ id: s.id, name: s.device })} /> : null}<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => { if (going.has(s.id)) return; if (s.current) out(s); else leave(s.id, () => out(s)); }} /></View>} /></Leaving>)}
+              right={<View style={{ flexDirection: skylineOn() && namesOn ? 'column' : 'row', gap: 6 }}>{namesOn ? <Btn small kind="ghost" title={$t("app.screens.Security.rename_device", "Name")} disabled={busy} onPress={() => setNaming({ id: s.id, name: s.device })} /> : null}<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => { if (going.has(s.id)) return; if (s.current) out(s); else leave(s.id, () => out(s)); }} /></View>} /></Leaving>)}
             {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.no_active_devices", "No active devices.")}</Text> : null}
           </Card>
           {naming ? <Card style={{ marginTop: S.md }}>
