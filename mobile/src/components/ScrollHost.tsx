@@ -1,6 +1,8 @@
 // Shared scroll behaviour for Screen (Glow) and CScreen (Hush): a section that opens scrolls itself into view, and a
 // floating "back to top" button appears after the user has scrolled down. One implementation for both looks.
 import { t as $t } from '../lib/config';
+import { NavigationRouteContext } from '@react-navigation/native';
+import { noteScroll, scrollAfterLook } from '../theme/liveSheet';
 import React from 'react';
 import { ScrollView, View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,7 +20,10 @@ export function useScrollHost(onScrollExtra?: (e: any) => void) {
     // after the open layout settles
     setTimeout(() => { try { (v as any).measureLayout(i, (_x: number, y: number) => s.scrollTo({ y: Math.max(0, y - 12), animated: !reduceMotion() }), () => {}); } catch {} }, 60);
   } }), []);
-  const onScroll = (e: any) => { const y = e.nativeEvent.contentOffset.y; const f = showTopButton(y); setFar(p => (p === f ? p : f)); setMoved(y > 4); onScrollExtra?.(e); };
+  // Live look change: the page is drawn again, and opens where it was scrolled to.
+  const routeKey = (React.useContext(NavigationRouteContext) as any)?.key as string | undefined;
+  React.useEffect(() => { const y = scrollAfterLook(routeKey, Date.now()); if (y > 0) { const t = setTimeout(() => { try { scroll.current?.scrollTo({ y, animated: false }); } catch {} }, 80); return () => clearTimeout(t); } }, []);
+  const onScroll = (e: any) => { const y = e.nativeEvent.contentOffset.y; noteScroll(routeKey, y); const f = showTopButton(y); setFar(p => (p === f ? p : f)); setMoved(y > 4); onScrollExtra?.(e); };
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: !reduceMotion() });
   return { scroll, inner, host, far, moved, onScroll, toTop };
 }
