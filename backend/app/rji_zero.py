@@ -1,4 +1,4 @@
-"""RAJI 0.1 (owner approved the preview, 13 Dec; switch raji01, OFF): basic questions and answers at no cost to the owner.
+"""RAJI 1.0 (owner approved the "RAJI 0.1" preview on 13 Dec; label since then "RAJI 1.0"; switch raji01, OFF): basic questions and answers at no cost to the owner.
 
   POST /raji/ask {text}      one answer, labelled "RAJI 1.0", in this order:
      1. the never-answer list (18+, illegal, terrorism, the app's secrets): a fixed refusal, nothing is sent to any model
