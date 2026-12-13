@@ -6,7 +6,7 @@ import re
 
 DEFAULT = {"screens": {}, "features": {}}
 MAX_LEN, MAX_ITEMS = 280, 300
-NOT_PLAIN = re.compile(r"(https?:|www\.|\.(com|in|net|org|io|app|co)\b|@\w|<|>|\[[^\]]*\]\(|javascript:|data:|\d{7,})", re.I)
+NOT_PLAIN = re.compile(r"(https?:|www\.|\.(com|in|net|org|io|app|co)\b|@\w|<|>|\[[^\]]{0,200}\]\(|javascript:|data:|\d{7})", re.I)
 # English only (R100): Latin letters, digits, common punctuation and the rupee sign; no other scripts while languagePacks is OFF.
 ENGLISH = re.compile(r"[A-Za-z0-9 .,;:!?'\"()\-–—’‘“”/&%+₹*#]+")
 

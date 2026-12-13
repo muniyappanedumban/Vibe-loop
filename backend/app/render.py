@@ -237,7 +237,8 @@ def safe_cmd(cmd) -> list[str]:
     """CodeQL command-line injection: only an argument list (never a shell string), starting with our own ffmpeg/ffprobe, every part a plain string with no NUL."""
     if not isinstance(cmd, (list, tuple)) or not cmd or cmd[0] not in {b for b in (FFMPEG, FFPROBE) if b}: raise FFmpegError("not an ffmpeg command")
     if any(not isinstance(a, str) or "\x00" in a for a in cmd): raise FFmpegError("bad ffmpeg argument")
-    return list(cmd)
+    exe = FFMPEG if cmd[0] == FFMPEG else FFPROBE        # a fixed program from our own lookup, never the caller's string
+    return [exe, *[str(a) for a in cmd[1:]]]
 
 
 def run(cmd: list[str]):
@@ -249,13 +250,13 @@ def run(cmd: list[str]):
     from .db_held import slow; slow("FFmpeg")
     tell = getattr(_job, "progress", None)
     if not (tell and cmd and cmd[0] == FFMPEG):
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=left)
+        r = subprocess.run([FFMPEG if cmd[0] == FFMPEG else FFPROBE, *cmd[1:]], capture_output=True, text=True, timeout=left)
         if r.returncode != 0: raise FFmpegError((r.stderr or "ffmpeg failed").strip()[-400:])
         return
     # R187 G7: the same call, reporting how far it is (seconds of output) while it works; errors go to a file, so no pipe can fill up
     import tempfile, threading
     with tempfile.TemporaryFile("w+") as err:
-        pr = subprocess.Popen([cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]], stdout=subprocess.PIPE, stderr=err, text=True,  # nosemgrep: dangerous-subprocess-use-tainted-env-args -- list args, no shell, no user text (titles via textfile)
+        pr = subprocess.Popen([FFMPEG, "-progress", "pipe:1", "-nostats", *cmd[1:]], stdout=subprocess.PIPE, stderr=err, text=True,  # nosemgrep: dangerous-subprocess-use-tainted-env-args -- list args, no shell, no user text (titles via textfile)
                               start_new_session=True)      # its own process group: a kill reaches every child that holds the pipe
         late = threading.Event()
         def kill_all():

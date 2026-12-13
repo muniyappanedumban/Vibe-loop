@@ -9,7 +9,7 @@
 // Env: PORT, HOST, DIST_DIR, DATA_DIR, VIBELOOP_API_ORIGIN, CONTACT_WEBHOOK_URL, ALLOWED_ORIGINS (comma list), TRUST_PROXY=1
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { readFile, stat, appendFile, mkdir } from 'node:fs/promises';
+import { readFile, appendFile, mkdir, open } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, join, normalize, resolve } from 'node:path';
 import { brotliCompressSync, gzipSync, constants as zc } from 'node:zlib';
@@ -104,11 +104,17 @@ async function handleContact(req, res, cfg) {
 }
 
 // CodeQL js/request-forgery: the outbound host is only ever the configured API origin (allow-list of one); http(s) only.
+const PROXY_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/legal', '/public/help/ask', '/public/help/ask/status', '/web-properties'];
 export function proxyTarget(path, apiOrigin) {
-  let base, t;
-  try { base = new URL(apiOrigin); t = new URL(path, base); } catch { return null; }
-  if (!['http:', 'https:'].includes(base.protocol) || t.origin !== base.origin || !String(path).startsWith('/') || String(path).startsWith('//')) return null;
-  return new URL(t.pathname + t.search, base.origin);
+  let base;
+  try { base = new URL(apiOrigin); } catch { return null; }
+  if (!['http:', 'https:'].includes(base.protocol)) return null;
+  const s = String(path); const q = s.indexOf('?');
+  const fixed = PROXY_PATHS.find(p => p === (q < 0 ? s : s.slice(0, q)));   // the path is one of our own constants, never the caller's text
+  if (!fixed) return null;
+  const out = new URL(fixed, base.origin);
+  if (q >= 0) out.search = s.slice(q);
+  return out;
 }
 
 async function proxyApi(req, res, cfg) {
@@ -138,7 +144,7 @@ export async function csp(cfg) {
   let hashes = [];
   try {
     const html = await readFile(join(cfg.dist, 'index.html'), 'utf8');
-    hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+    hashes = [...html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script[^>]*>/gi)].filter(m => !/\bsrc\s*=/i.test(m[1] || '')).map(m => [m[0], m[2]]).map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
   } catch { /* no build yet */ }
   const api = (() => { try { return cfg.apiOrigin ? new URL(cfg.apiOrigin).origin : ''; } catch { return ''; } })();
   return (cspCache = [
@@ -188,11 +194,16 @@ export const llmsWithout = (txt, pages) => !pages.length ? txt
 
 const fileCache = new Map();
 async function loadFile(path) {
-  const s = await stat(path).catch(() => null);
-  if (!s?.isFile()) return null;
-  const hit = fileCache.get(path);
-  if (hit && hit.mtime === s.mtimeMs) return hit;
-  const body = await readFile(path);
+  const fh = await open(path, 'r').catch(() => null);     // open first, then ask the open file: no gap between the check and the read
+  if (!fh) return null;
+  let s, body;
+  try {
+    s = await fh.stat();
+    if (!s.isFile()) return null;
+    const hit = fileCache.get(path);
+    if (hit && hit.mtime === s.mtimeMs) return hit;
+    body = await fh.readFile();
+  } finally { await fh.close(); }
   const type = TYPES[extname(path)] || 'application/octet-stream';
   const entry = { body, type, mtime: s.mtimeMs, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   if (COMPRESSIBLE.test(type) && body.length > 1024) {

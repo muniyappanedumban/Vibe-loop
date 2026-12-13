@@ -17,6 +17,8 @@ const useOn = () => useConfig(x => gamesOn(x.cfg.features));
 const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><OffNote text={$t("app.screens.Games.games_are_turned_off", "Games are turned off.")} /></Screen>;
 const cell = { width: 84, height: 84, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const };
 
+const roll100 = () => 1 + (globalThis.crypto.getRandomValues(new Uint32Array(1))[0] % 100);   // CodeQL insecure randomness
+
 export function GameConsole({ navigation }: any) {
   const on = useOn(); if (!on) return <Off />;
   return <Screen><View testID="game-console"><Header title={$t("app.screens.Games.games", "Games")} sub={$t("app.screens.Games.played_on_this_phone_nothing_is_sent_to_", "Played on this phone; nothing is sent to the chat.")} />
@@ -38,14 +40,14 @@ export function GameGrid() {
 }
 
 export function GameGuess() {
-  const on = useOn(); const [secret, setSecret] = useState(() => 1 + Math.floor(Math.random() * 100)); const [lo, setLo] = useState(1); const [hi, setHi] = useState(100); const [tries, setTries] = useState(0); const [done, setDone] = useState(false);
+  const on = useOn(); const [secret, setSecret] = useState(() => roll100()); const [lo, setLo] = useState(1); const [hi, setHi] = useState(100); const [tries, setTries] = useState(0); const [done, setDone] = useState(false);
   const picks = useMemo(() => { const n = 5, step = Math.max(1, Math.floor((hi - lo) / (n - 1))); return Array.from({ length: n }, (_, k) => Math.min(hi, lo + k * step)).filter((x, i, a) => a.indexOf(x) === i); }, [lo, hi]);
   if (!on) return <Off />;
   const guess = (g: number) => { const r = hunch(secret, g); setTries(t => t + 1); if (r === 'right') setDone(true); else if (r === 'higher') setLo(g + 1); else setHi(g - 1); };
   return <Screen><View testID="game-guess"><Header title={$t("app.screens.Games.number_hunch", "Number Hunch")} sub={done ? `Got it in ${tries}!` : `It's between ${lo} and ${hi}`} />
     <Mo motionKey="glow.r72_glow_extras_guess_letter_slot" trigger={tries}><View testID="game-guess-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 16 }}>
       {done ? null : picks.map(x => <Pressable key={x} testID={`game-guess-pick-${x}`} accessibilityRole="button" onPress={() => guess(x)} style={[cell, { width: 64, height: 64 }]}><Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{x}</Text></Pressable>)}
-    </View></Mo><Btn title={$t("app.screens.Games.new_number", "New number")} kind="ghost" onPress={() => { setSecret(1 + Math.floor(Math.random() * 100)); setLo(1); setHi(100); setTries(0); setDone(false); }} /></View></Screen>;
+    </View></Mo><Btn title={$t("app.screens.Games.new_number", "New number")} kind="ghost" onPress={() => { setSecret(roll100()); setLo(1); setHi(100); setTries(0); setDone(false); }} /></View></Screen>;
 }
 
 const CARD: Record<string, string> = { music: '#5B6CFF', camera: '#0E7490', star: '#E0A100', heart: '#E5484D', bolt: '#C2410C', gift: noGreen('#30A46C'), book: '#8E4EC6', globe: '#2B8CFF' };   // a shape and a colour each

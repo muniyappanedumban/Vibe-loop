@@ -9,7 +9,10 @@ import { useSession, APP_VERSION } from './api';
 let sessionId = '';
 let lastActive = 0;
 const SESSION_GAP_MS = 30 * 60_000;
-function newId() { return 's' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+function newId() {   // CodeQL insecure randomness: the platform's crypto source
+  const b = globalThis.crypto.getRandomValues(new Uint8Array(8));
+  return 's' + Array.from(b, x => x.toString(36).padStart(2, '0')).join('').slice(0, 10) + Date.now().toString(36);
+}
 export function startSession() {
   const { apiUrl } = useSession.getState(); if (!apiUrl) return;
   sessionId = newId(); lastActive = Date.now();
