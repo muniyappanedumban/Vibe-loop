@@ -1,4 +1,5 @@
 import { MoreTools } from '../components/MoreTools';
+import { hushShown } from '../lib/sides';
 import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
 import { SettingsSimple } from './SettingsSimple';
 import { useSimple } from '../lib/simple';
@@ -381,7 +382,7 @@ function SettingsHubFull({ navigation }: any) {
       </CollapsibleSection>
       {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From LoopVib")}><Card>
         {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
-        {menuCfg.filter((it: any) => it.enabled !== false).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
+        {menuCfg.filter((it: any) => it.enabled !== false && !(it.action === 'openHush' && !hushShown())).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
           <Row key={it.key} icon={(it.icon as any) || 'spark'} tint={C.violet} title={strings?.[`menu.settings.${it.key}`] ?? it.label}
             onPress={() => it.action === 'openHush' ? switchModule(navigation, 'chat') : it.url ? openLink(it.url) : it.route && navigation.navigate(it.route)} />)}
       </Card></CollapsibleSection> : null}

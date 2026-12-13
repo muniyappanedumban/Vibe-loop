@@ -106,7 +106,9 @@ def theirs(uid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if uid == u.id: return c
     ok = c["settings"]["identity"] == "on" and c["settings"]["privateProfile"] == "customers" and _has_chat(db, u.id, uid) and not blocked_between(db, u.id, uid)
     if not ok: raise HTTPException(404, "Not found")
-    return {k: c[k] for k in ("name", "category", "about", "hours")}
+    # for this customer: does the business send offers at all, and did I say yes
+    return {**{k: c[k] for k in ("name", "category", "about", "hours")}, "sendsOffers": c["settings"]["privateOffers"] == "consented",
+            "offers": db.get(M.KV, (CONSENT, f"{uid[:40]}:{u.id}")) is not None}
 
 
 class ConsentIn(BaseModel): offers: bool

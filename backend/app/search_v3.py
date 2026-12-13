@@ -209,7 +209,8 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt:
     if any(r and r in nq for r in restricted(db, module)):
         return {"q": q, "normalized": nq, "expandedWith": [], "results": [], "related": [], "restricted": True}
     syn = _expansions(db, u, nq, module)
-    types = [t for t in module_types(db, u, module) if type in ("all", t)]
+    from .v2common import sides_shut
+    shut = sides_shut(db, u); types = [t for t in module_types(db, u, module) if type in ("all", t) and t not in shut]
     best = _collect(db, u, q, nq, types, syn, limit)
     if module == "hush": _hide_in_hush(db, u, best)
     if flt:

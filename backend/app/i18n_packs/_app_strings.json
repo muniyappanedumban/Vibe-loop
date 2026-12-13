@@ -1,4 +1,8 @@
 {
+  "app.components.SideGate.settings": "Open settings",
+  "app.components.SideGate.why": "Nothing of yours is lost. Please come back a little later.",
+  "app.components.SideGate.off": "LoopVib is taking a short break",
+  "app.chat.BizCard.offers": "Send me offers in this chat",
   "app.chat.TrayGrid.date": "Date",
   "app.chat.TrayGrid.done": "Done",
   "app.chat.TrayGrid.edit": "Edit my tray",
@@ -7954,6 +7958,7 @@
   "app.components.OwnEmail.add_label": "Email",
   "app.chat.screens.Me.talk_mode": "CONVERSATION STYLE",
   "app.chat.screens.Me.talk_mode_help": "How RAJI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.",
+  "app.chat.screens.Me.talk_mode_help_plain": "How the help assistant writes to you. Auto follows the language you write in. The app's own words stay in your app language.",
   "app.components.AddEmailCard.title": "Add your email",
   "app.components.AddEmailCard.why": "Your account has only a mobile number. An email gives you a second way back in if you change your number.",
   "app.components.AddEmailCard.add": "Add email",

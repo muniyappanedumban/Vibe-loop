@@ -70,7 +70,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
     { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' },
-    { route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // shown while adsManagerApp is on, or ads and money are (sectionSwitches: OPT_IN_ROUTES)
+    { route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // shown while adsManagerApp is on (sectionSwitches: OPT_IN_ROUTES)
 ];
 
 /** Sections for a module: admin config (menus.meSections) or the defaults; rows filtered by screen switches + features. */

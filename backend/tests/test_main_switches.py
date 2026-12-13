@@ -118,3 +118,64 @@ def test_the_public_website_is_told_which_products_are_off(client, admin, monkey
         put(client, admin, key, True); assert name not in off()
     assert client.put("/admin/web-properties/landing", headers=admin, json={"enabled": False, **WHY}).status_code == 200
     assert all(p["key"] != "landing" for p in client.get("/web-properties").json())
+
+
+HUSH_PATHS = ["/calls", "/call-plans/x", "/rtc/ice", "/channels", "/groups/discover", "/sealed-sender/key", "/biz-inbox", "/conv", "/status", "/towns", "/friends"]
+GLOW_PATHS = ["/live", "/loops/x", "/loops-open", "/discover/by-language", "/blinks/suggested", "/glow/most", "/premieres", "/topics/x", "/spotlight", "/asks", "/trails",
+              "/feed", "/posts/x", "/trends", "/_site/@riya", "/_site/p/x", "/_site/watch"]
+SHARED = ["/me", "/notices", "/app-config"]
+
+
+def test_each_side_closes_all_of_itself_and_nothing_of_the_other(client, admin, riya):
+    code = lambda p: client.get(p, headers=riya).status_code
+    for key, mine, other in (("hush", HUSH_PATHS, GLOW_PATHS), ("glow", GLOW_PATHS, HUSH_PATHS)):
+        before = {p: code(p) for p in other + SHARED}
+        assert put(client, admin, key, False).json()["on"] is False
+        assert [p for p in mine if code(p) != 503] == []
+        assert [(p, before[p], c) for p in other + SHARED if (c := code(p)) != before[p]] == []
+        assert put(client, admin, key, True).json()["on"] is True
+        assert [p for p in mine if code(p) == 503] == []
+
+
+def test_calls_start_over_the_socket_so_their_switch_goes_off_with_hush(client, admin, riya):
+    f = lambda: client.get("/app-config", headers=riya).json()["features"]
+    assert f()["calls"] is True
+    put(client, admin, "hush", False); g = f(); assert not any(g.get(k) for k in ("calls", "groupCalls", "towns", "statuses", "snaps")) and g["push"] is True and g["liveCamera"] is True
+    put(client, admin, "hush", True); assert f()["calls"] is True
+
+
+def test_a_module_with_both_sides_keeps_the_side_that_is_on():
+    from app.middleware import module_more
+    assert module_more("/loop-posts", "GET") is None and module_more("/loop-sessions", "POST") is None      # feature_registry closes one side of these
+    assert module_more("/loop-chat/x/tasks", "GET") == "chat" and module_more("/_site/@riya", "GET") == "social" and module_more("/loops/x/leave", "POST") is None
+
+
+def test_a_side_that_is_off_sends_nothing_to_a_phone(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M, push
+    uid = client.get("/me", headers=riya).json()["id"]
+    def why(kind, module):
+        with SessionLocal() as db: return push._gate(db, db.get(M.User, uid), uid, kind, "t", "b", {}, module, None, [])[0]
+    put(client, admin, "hush", False); assert why("message", "chat") == why("call", None) == "module_off" and why("comment", "social") != "module_off"
+    put(client, admin, "hush", True); put(client, admin, "glow", False); assert why("comment", "social") == "module_off" and why("message", "chat") != "module_off" and why("payment", "social") != "module_off"
+
+
+def test_search_finds_people_but_nothing_of_a_side_that_is_off(client, admin, riya):
+    me = client.get("/me", headers=riya).json()
+    r = client.post("/posts", headers=riya, json={"text": "zebracrossing #zebracrossing", "kind": "thought"}); assert r.status_code in (200, 201), r.text
+    posts = lambda: (client.get("/search?q=zebracrossing", headers=riya).json()["posts"], client.get("/search/v2?q=zebracrossing", headers=riya).json().get("posts") or [],
+                     [x for x in client.get("/search/v3?q=zebracrossing", headers=riya).json()["results"] if x.get("type", x.get("kind")) in ("posts", "post", "tags", "tag")],
+                     client.get("/search/suggest?q=zebra", headers=riya).json())
+    assert any(posts()), "the post is found while Glow is on"
+    put(client, admin, "glow", False)
+    assert [len(x) for x in posts()] == [0, 0, 0, 0]
+    assert client.get("/search/v2?q=a&type=people", headers=riya).status_code == 200 and me["id"]
+    put(client, admin, "glow", True); assert any(posts())
+
+
+def test_add_ons_go_off_with_their_side_and_the_safety_ones_stay(client, admin, riya):
+    ad = lambda: client.get("/app-config", headers=riya).json()["addons"]
+    before = ad(); put(client, admin, "hush", False); off = ad()
+    assert {k for k, v in off["hush"].items() if v is True} <= {"emergencyCard", "safeArrival", "silentCheck"} and off["hush"].get("emergencyCard") == before["hush"].get("emergencyCard")
+    assert off["glow"] == before["glow"]
+    put(client, admin, "hush", True); assert ad() == before

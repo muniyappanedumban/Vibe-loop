@@ -1,6 +1,7 @@
 import { confirm } from '../lib/dialog';
 import { CleanVideo } from '../components/CleanVideo';
 import { useSound } from '../lib/soundPrefs';
+import { hushShown } from '../lib/sides';
 import { toBox, fromBox } from '../lib/mojiText';
 import { liveSheet } from '../theme/liveSheet';
 import { autoSaveOwn } from '../lib/gallery';
@@ -623,7 +624,7 @@ export function NewPost({ navigation, route }: any) {
           <Chip label={$t("app.r105.any_member", "Any member")} active={!minTier} onPress={() => setMinTier(null)} />
           {myTiers.map(t => <Chip key={t.id} label={`${t.name}+`} active={minTier === t.id} onPress={() => setMinTier(t.id)} />)}</View> : null}
         {simple && mode !== 'story' && isOnline && (schedOn || audience !== 'chosen') ? <Card style={{ marginTop: S.md }}><Row icon="clock" title={$t("app.screens.Studio.tool_later", "Schedule, or send to a chat")} sub={schedAt ? fmt(schedAt) : toChat && audience !== 'chosen' ? $t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat") : undefined} onPress={() => { setOpen(null); setTool(x => (x === 'later' ? null : 'later')); }} /></Card> : null}
-        {adv('later') && mode !== 'story' && isOnline && audience !== 'chosen' ? <Card style={{ marginTop: S.md }}><Row icon="chat" title={$t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat")} sub={$t("app.screens.Studio.post2chat_after_publishing", "Post2Chat after publishing")} right={<Toggle value={toChat} onChange={setToChat} label={$t("app.screens.Studio.also_send_to_chat", "Also send to chat")} />} /></Card> : null}
+        {adv('later') && mode !== 'story' && isOnline && hushShown() && audience !== 'chosen' ? <Card style={{ marginTop: S.md }}><Row icon="chat" title={$t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat")} sub={$t("app.screens.Studio.post2chat_after_publishing", "Post2Chat after publishing")} right={<Toggle value={toChat} onChange={setToChat} label={$t("app.screens.Studio.also_send_to_chat", "Also send to chat")} />} /></Card> : null}
         {adv('later') && mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: S.md }}>
           <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>

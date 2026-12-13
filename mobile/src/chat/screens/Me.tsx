@@ -51,7 +51,7 @@ function ChatMeFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.Me.s');
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
-  const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
+  const glowOn = useConfig(s => s.cfg.modules.social !== false); const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
   const sky = useSkyline('hush');      // R190 Skyline choice 1; null (switch OFF) = today's ID card
   const shown = useShown();
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');
@@ -102,7 +102,7 @@ function ChatMeFull({ navigation }: any) {
         <CRow icon="ghost" title={$t("app.chat.screens.Me.hidden_identity", "Hidden Identity")} sub={$t("app.chat.screens.Me.only_exact_id_search_by_friends_finds_yo", "Only exact-@ID search by friends finds you")} right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label={$t("app.chat.screens.Me.hidden_identity_2", "Hidden identity")} />} />
         <CRow icon="moon" title={$t("app.chat.screens.Me.ghost_hours", "Ghost Hours")} sub={$t("app.chat.screens.Me.hide_online_typing_indicators", "Hide online & typing indicators")} right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label={$t("app.chat.screens.Me.ghost_hours_2", "Ghost hours")} />} />
         <CRow icon="clock" title={$t("app.chat.screens.Me.last_seen", "Last seen")} sub={$t("app.chat.screens.Me.off_you_also_won_t_see_others_last_seen", "Off = you also won't see others' last seen")} right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label={$t("app.chat.screens.Me.last_seen", "Last seen")} />} />
-        {feats.lifeReel !== false ? <CRow icon="spark" title={$t("app.chat.screens.Me.lifereel", "Yearbook")} sub={$t("app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_", "Your LoopVib story — Hush counts only if you choose")} onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
+        {feats.lifeReel !== false && glowOn ? <CRow icon="spark" title={$t("app.chat.screens.Me.lifereel", "Yearbook")} sub={$t("app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_", "Your LoopVib story — Hush counts only if you choose")} onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
         <E2eeRow />
         {feats.push !== false ? <CRow icon="bell" title={$t("app.chat.screens.Me.push_notifications", "Push notifications")} sub={$t("app.chat.screens.Me.tap_to_re_register_this_device", "Tap to (re)register this device")} onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => show(r.message, !r.ok))} /> : null}
         <CRow icon="check" title={$t("app.chat.screens.Me.read_receipts", "Read receipts")} right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.Me.read_receipts", "Read receipts")} />} />
@@ -188,7 +188,7 @@ export function LanguageRegion() {
       {talkOn ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode", "CONVERSATION STYLE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{TALK_MODES.map(([k, label]) => <CChip key={k} label={label} active={talkMode === k} onPress={() => { useStore.getState().setSetting('talkMode' as any, k as any); show(`${label} saved`); }} />)}</View>
-        <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode_help", "How RAJI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.")}</Text>
+        <Text style={ct.tiny}>{(cfg.features as any)?.rji === true ? $t("app.chat.screens.Me.talk_mode_help", "How RAJI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.") : $t("app.chat.screens.Me.talk_mode_help_plain", "How the help assistant writes to you. Auto follows the language you write in. The app's own words stay in your app language.")}</Text>
       </CCard> : null}
       {true ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{sky ? $t("app.chat.screens.Me.state_union_territory_optional_sky", "State or union territory (optional)") : $t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>

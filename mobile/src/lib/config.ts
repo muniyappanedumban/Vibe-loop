@@ -10,6 +10,7 @@ import { call, useSession, onForgetAccount } from './api';
 import { syncTheme } from '../theme/applyTheme';
 import { navShown } from './sectionSwitches';
 import { skyCopy, skyPacked } from './skyCopy';
+import { setSides } from './sides';
 
 export type NavItem = { key: string; label: string; icon: string; enabled: boolean; order: number };
 export type AppConfig = {
@@ -62,6 +63,7 @@ export const langNeedsReview = (l: string) => { const m = (useConfig.getState().
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
+useConfig.subscribe(s => setSides(s.cfg.modules));   // Glow or Hush switched off by the admin: rows and tiles of that side go too
 export function loadConfig(): Promise<void> { return require('./sharedGet').sharedGet('app-config', loadConfigNow, 0); }   // 0: share only while in flight, so a foreground or admin-change reload always fetches   // launch + sign-in hydration asked twice at once: one fetch
 async function loadConfigNow() {
   try { const lang = useConfig.getState().cfg.resolvedFor.lang;
