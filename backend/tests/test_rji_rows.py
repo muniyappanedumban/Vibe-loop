@@ -152,3 +152,19 @@ def test_admin_picks_enables_and_disables_local_models(client, admin, on):
     with SessionLocal() as db: cfg = rji_models.config(db)
     assert rji_models.server_reply(cfg, [{"from": "user", "text": "hi"}]) is None                                 # disabled: no call, no answer
     assert client.get("/admin/rji/models/health", headers=admin).json()["currentDisabled"] is True
+
+
+def test_wake_word_needs_the_admin_switch_and_the_persons_own_opt_in(client, riya, on, monkeypatch):
+    """Audit row 13: OFF by default twice over (features.rjiWakeWord and the person's own setting); the microphone switch still rules."""
+    on()
+    assert BASE["features"]["rjiWakeWord"] is False
+    w = client.get("/rji/phone/capabilities", headers=riya).json()["wake"]; assert w == {**w, "adminOn": False, "yours": False, "listening": False}
+    assert client.put("/rji/settings", json={"wakeWord": True}, headers=riya).status_code == 200
+    assert client.get("/rji/phone/capabilities", headers=riya).json()["wake"]["listening"] is False               # the admin's switch is still off
+    monkeypatch.setitem(BASE["features"], "rjiWakeWord", True)
+    assert client.get("/rji/phone/capabilities", headers=riya).json()["wake"]["listening"] is False               # the microphone switch is off until the person turns it on
+    s = client.get("/rji/settings", headers=riya).json(); sw = dict((s.get("settings") or s)["switches"]); sw["microphone"] = True
+    assert client.put("/rji/settings", json={"switches": sw}, headers=riya).status_code == 200
+    assert client.get("/rji/phone/capabilities", headers=riya).json()["wake"]["listening"] is True
+    assert client.put("/rji/settings", json={"wakeWord": False}, headers=riya).status_code == 200
+    assert client.get("/rji/phone/capabilities", headers=riya).json()["wake"]["listening"] is False               # the person's own no
