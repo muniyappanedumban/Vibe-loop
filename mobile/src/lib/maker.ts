@@ -3,7 +3,7 @@
 import { rupeeText } from './applyFee';
 
 export type MakerTool = 'design' | 'story';
-export type MakerStatus = { on: boolean; usedToday: number; freePerDay: number; freeLeft: number | null; unlimited: boolean; paid: boolean; nextPaise: number; ads: boolean };
+export type MakerStatus = { on: boolean; usedToday: number; freePerDay: number; freeLeft: number | null; unlimited: boolean; paid: boolean; nextPaise: number; ads: boolean; credits?: number; buyReady?: boolean };
 export type MakerState = { design: MakerStatus; story: MakerStatus; fromLink: boolean };
 export type LinkRead = { title: string | null; about: string | null; points: string[]; site: string; source: string; credit: string | null };
 
@@ -34,8 +34,10 @@ export function storyText(r: LinkRead, max = 200): string {
 export function leftLine(s: MakerStatus): string {
   if (s.unlimited) return 'No daily limit on your plan';
   if ((s.freeLeft ?? 0) > 0) return s.freeLeft === 1 ? '1 free left today' : `${s.freeLeft} free left today`;
+  if ((s.credits ?? 0) > 0) return s.credits === 1 ? '1 bought one left' : `${s.credits} bought ones left`;
+  if (s.paid && !s.buyReady) return "Today's free ones are used. Buying more is coming later.";
   if (s.paid && s.nextPaise > 0) return `Today's free ones are used. The next one costs ${rupeeText(s.nextPaise)}.`;
   return "Today's free ones are used. More tomorrow.";
 }
 
-export const canMake = (s: MakerStatus) => s.on && (s.unlimited || (s.freeLeft ?? 0) > 0);
+export const canMake = (s: MakerStatus) => s.on && (s.unlimited || (s.freeLeft ?? 0) > 0 || (s.credits ?? 0) > 0);
