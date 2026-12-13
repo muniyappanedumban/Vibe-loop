@@ -1,7 +1,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { makeKinds, opensGallery, simpleOn, startOf } from '../src/lib/simpleMake';
+import { makeKinds, opensGallery, startOf } from '../src/lib/simpleMake';
+import { SIMPLE_CREATE } from '../src/lib/simpleMode.ts';
 const none = { media: 0, text: '', offer: false };
-test('off unless the admin switched it on', () => { for (const f of [undefined, {}, { simpleMode: false }, { simpleMode: 1 }]) assert.equal(simpleOn(f as any), false); assert.equal(simpleOn({ simpleMode: true }), true); });
+test('the shell names the same four', () => assert.deepEqual(makeKinds({}), SIMPLE_CREATE.map(x => x.toLowerCase())));
 test('four choices, and Live only where its screen is on', () => { assert.deepEqual(makeKinds({}), ['post', 'story', 'video', 'live']); assert.deepEqual(makeKinds({ Live: false }), ['post', 'story', 'video']); });
 test('the gallery opens by itself only on an empty page that came from +', () => {
   assert.equal(opensGallery(startOf('post').params, none), 'all'); assert.equal(opensGallery(startOf('video').params, none), 'videos');

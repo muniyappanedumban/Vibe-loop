@@ -6,7 +6,6 @@ const START: Record<MakeKind, MakeStart> = {
   video: { screen: 'NewPost', params: { mode: 'post', pick: 'videos' } }, live: { screen: 'Live' },
 };
 export const startOf = (k: MakeKind): MakeStart => START[k];
-export const simpleOn = (features: Record<string, unknown> | undefined): boolean => features?.simpleMode === true;
 /** Live only where its screen is on: a choice that opens nothing is never offered. */
 export const makeKinds = (screens: Record<string, boolean> | undefined): MakeKind[] => (screens?.Live === false ? ['post', 'story', 'video'] : ['post', 'story', 'video', 'live']);
 /** The gallery opens by itself once, only on a page that came from + and has nothing in it yet (also no unfinished draft to offer). */

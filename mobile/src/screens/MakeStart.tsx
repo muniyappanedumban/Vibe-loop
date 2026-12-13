@@ -1,7 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
-import { makeKinds, simpleOn, startOf, MakeKind } from '../lib/simpleMake';
+import { makeKinds, startOf, MakeKind } from '../lib/simpleMake';
+import { useSimple } from '../lib/simple';
 import { S } from '../theme/tokens';
 import { Header, Row, Screen } from '../components/UI';
 import type { IconName } from '../components/Icon';
@@ -10,7 +11,7 @@ import { NewPost } from './Studio';
 const K = 'app.screens.MakeStart.';
 /** The + button. Simple LoopVib (features.simpleMode): Post, Story, Video, Live. OFF: the Make page as it was. */
 export function MakeTab(p: any) {
-  const simple = useConfig(c => simpleOn(c.cfg.features as any));
+  const simple = useSimple();
   return simple ? <MakeStart {...p} /> : <NewPost {...p} />;
 }
 export function MakeStart({ navigation }: any) {

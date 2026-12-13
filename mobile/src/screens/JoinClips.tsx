@@ -13,7 +13,7 @@ import { pickMany } from '../lib/media';
 import { AudioPlayer, mediaUri } from '../components/AudioPlayer';
 import { TrimBar } from '../components/TrimBar';
 import { DragList } from '../components/DragList';
-import { simpleOn } from '../lib/simpleMake';
+import { useSimple } from '../lib/simple';
 import { reordered } from '../lib/touchLayers';
 import { LevelBar } from '../components/LevelBar';
 import { VideoClip } from '../components/VideoClip';
@@ -50,7 +50,7 @@ export function JoinClips({ navigation }: any) {
     const xs = await pickMany('gallery', { allow: 'videos', max: 10 - clips.length });
     setClips(c => [...c, ...xs.map(x => ({ uri: x.uri, mime: x.mime, name: x.name, dur: Math.round(x.durationSec ?? 0), start: '0', end: String(Math.round(x.durationSec ?? 0) || '') }))].slice(0, 10));
   };
-  const touch = useConfig(c => simpleOn(c.cfg.features as any));   // simple LoopVib (OFF): drag the ends to trim, hold the grip and drag to reorder; the fields and Up / Down stay
+  const touch = useSimple();   // simple LoopVib (OFF): drag the ends to trim, hold the grip and drag to reorder; the fields and Up / Down stay
   const move = (i: number, d: number) => setClips(c => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return n; [n[i], n[j]] = [n[j], n[i]]; return n; });
   // The job that was started: a queue that takes long, or a paused server, is not a failure, and it is never sent twice.
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []); const [jobId, setJobId] = useState<string | null>(null); const [waits, setWaits] = useState('');

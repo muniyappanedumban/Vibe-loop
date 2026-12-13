@@ -15,7 +15,8 @@ import { tabAlias } from '../lib/tabs';
 import { takeHandOver } from '../lib/liveShot';
 import { DualLayout, Pair, stillPair, takePair } from '../lib/dual';
 import { MagicFilters } from '../components/MagicFilters';
-import { opensGallery, simpleOn } from '../lib/simpleMake';
+import { opensGallery } from '../lib/simpleMake';
+import { useSimple } from '../lib/simple';
 import { frame as frameOf } from '../lib/touchLayers';
 import { available } from '../lib/layerDoc';
 import { problem } from '../lib/layers';
@@ -133,7 +134,7 @@ export function NewPost({ navigation, route }: any) {
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
   const extra = tray.items.slice(1).map(x => ({ uri: x.file.uri, mime: x.file.mime, kind: x.file.kind }));
   useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit(v => ({ trimStart: 0, trimEnd: d, speed: startSpeed(presetRef.current, first?.file.kind), captions: [], coverAt: undefined, ...(v.voice ? { voice: v.voice } : {}) })); }, [first?.id]);
-  const simple = useConfig(c => simpleOn(c.cfg.features as any)); const [more, setMore] = useState(false); const adv = !simple || more;   // simple LoopVib (OFF): one share page, every other tool behind More; what is set there still counts when it is closed
+  const simple = useSimple(); const [more, setMore] = useState(false); const adv = !simple || more;   // simple LoopVib (OFF): one share page, every other tool behind More; what is set there still counts when it is closed
   const { toast, show } = useToast();
   const chosenOk = useConfig(s => chosenOn(s.cfg.features as any, mode === 'story' ? 'blink' : first?.file.kind === 'video' || tray.items.some(i => i.file.kind === 'video') ? 'video' : 'drop'));      // all OFF
   // #103: a one-off celebration for someone's very first Drop
@@ -230,7 +231,7 @@ export function NewPost({ navigation, route }: any) {
   const textOk = looks && (mode === 'story' ? true : mode === 'post' && darkroomOn && tray.items.length === 1 && local?.kind === 'image');
   const [drawing, setDrawing] = useState<DrawStroke[]>([]); const drawFeat = useConfig(c => drawingOn(c.cfg.features as any)); const drawOk = mode === 'post' && drawFeat && tray.items.length === 1 && local?.kind === 'image';   // R90 drawing = server Darkroom canvas.drawing
   // Touch first: the fingers work on the photo in its own shape. Needs the one placement rule on the server (exportLayers), so the saved photo is the same.
-  const touch = useConfig(c => simpleOn(c.cfg.features as any) && available(c.cfg.features as any)) && textOk && !!local; const [tAt, setTAt] = useState(-1); const [tEdit, setTEdit] = useState(false); const held = useState<string[]>([]); const win = useWindowDimensions();
+  const touch = useConfig(c => available(c.cfg.features as any)) && simple && textOk && !!local; const [tAt, setTAt] = useState(-1); const [tEdit, setTEdit] = useState(false); const held = useState<string[]>([]); const win = useWindowDimensions();
   const apiEdit = first && !isNoEdit(first.edit) ? toApiEdit(first.edit, first.file.width, first.file.height) : null;
   const tf = frameOf(mode === 'story' ? win.width / win.height : apiEdit ? ((apiEdit.crop?.w ?? 1) * (apiEdit.srcAr ?? 1)) / (apiEdit.crop?.h ?? 1) : first?.file.width && first.file.height ? first.file.width / first.file.height : null, win.width - 2 * (S.lg + 4));
   const addWords = () => { const no = problem(layers, { kind: 'text', value: 'Aa', x: 0.5, y: 0.5 }, { max: mode === 'story' ? MAX_BLINK : MAX_DROP, teenPublic: false }); if (no) return show(no, 'err'); setLayers(v => [...v, { kind: 'text', value: $t("app.screens.Studio.your_text", "Your text"), x: 0.5, y: 0.5 }]); setTAt(layers.length); setTEdit(true); };

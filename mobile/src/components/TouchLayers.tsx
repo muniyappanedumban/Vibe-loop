@@ -1,6 +1,7 @@
 // Touch first (simple LoopVib): the photo with its text and stickers, worked with the fingers. Drag moves, two fingers resize and turn, a tap picks
 // (a second tap on a text edits it), dropping on the bin deletes, two fingers tapped undo. Every one of these also has a button (TouchBar, Undo).
 // One gesture is one undo step: while the finger is down only this component draws, and the list changes when it lifts.
+import { useFirstTime } from '../lib/firstTime';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
@@ -76,6 +77,7 @@ export function TouchLayers({ list, onChange, w, h, at, setAt, onUndo, locked, o
 
 /** The same actions as buttons. */
 export function TouchBar({ list, onChange, at, setAt, onAddText, editing, setEditing, locked }: { list: Layer[]; onChange: (l: Layer[]) => void; at: number; setAt: (i: number) => void; onAddText: () => void; editing: boolean; setEditing: (v: boolean) => void; locked: string[] }) {
+  const tip = useFirstTime('touchLayers', list.some(x => movable(x as unknown as EdLayer)));
   const l = list[at]; const held = !!l && locked.includes(String((l as any).id)); const set = (p: Partial<Layer>) => onChange(list.map((x, i) => (i === at ? { ...x, ...p } : x)));
   const ok = movable(l as unknown as EdLayer) && !held; const size = (by: number) => set({ scale: Math.round(Math.min(MAX_SCALE, Math.max(MIN_SCALE, (l.scale ?? 1) * by)) * 100) / 100 });
   const [words, setWords] = useState(''); const was = useRef(''); const id = editing && l ? String((l as any).id) : ''; if (id !== was.current) { was.current = id; if (id) setWords(l.value); }
@@ -91,6 +93,6 @@ export function TouchBar({ list, onChange, at, setAt, onAddText, editing, setEdi
         <Btn small kind="ghost" icon="trash" title={$t(K + 'delete', 'Delete')} onPress={() => { setEditing(false); setAt(-1); onChange(list.filter((_, i) => i !== at)); }} />
       </> : null}
     </View>
-    {list.some(x => movable(x as unknown as EdLayer)) ? <Text style={{ fontSize: 12, color: C.inkSoft }}>{$t(K + 'tip', 'Drag to move. Two fingers make it bigger or turn it.')}</Text> : null}
+    {tip ? <Text style={{ fontSize: 12, color: C.inkSoft }}>{$t(K + 'tip', 'Drag to move. Two fingers make it bigger or turn it.')}</Text> : null}
   </View>;
 }
