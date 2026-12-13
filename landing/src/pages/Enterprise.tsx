@@ -13,10 +13,9 @@ export const requestFormUrl = (adsManagerUrl: string) => (adsManagerUrl ? `${ads
 
 export const ENTERPRISE_POINTS: [string, string][] = [
   ['Many brands, many branches', 'One company panel holds every brand and branch, so each outlet does not need its own account.'],
-  ['People with set roles', 'Invite your team and give each person a role. A person who asks for a spend is never the one who approves it.'],
-  ['Campaigns by brand, branch or area', 'Plan one campaign across branches and read the report by brand, branch or zone. Every campaign is reviewed like any other ad.'],
+  ['People with set roles', 'Invite your team and give each person a role. A person can be limited to chosen brands, branches or zones.'],
+  ['Many branches from one file', 'Check a CSV file first, then save every row together or none. An import can be undone for 24 hours.'],
   ['Spending limits', 'A new company starts with a spending limit of ₹0. Our finance team sets the limit with you before anything can be spent.'],
-  ['One bill, split by brand', 'Payments are made as one order and shown brand by brand, with a monthly invoice.'],
   ['The same ad rules', 'No ads in private spaces, no targeting of people under 18, and every ad clearly marked as an ad.'],
 ];
 
