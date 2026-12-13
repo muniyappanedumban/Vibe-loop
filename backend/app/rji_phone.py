@@ -26,6 +26,7 @@ from .kvutil import kv_lock
 from .perms import perm
 from .security import audit, current_user
 
+BASE["features"].setdefault("rjiCallVoice", False); META["rjiCallVoice"] = ("core", "vibeloop-rji", "high", ["rji", "rjiPhone", "rjiVoice", "calls"])   # owner 13 Dec: RJI speaking inside a live call, built OFF; needs a media server the owner approves
 BASE["features"].setdefault("rjiWakeWord", False); META["rjiWakeWord"] = ("core", "vibeloop-rji", "medium", ["rji", "rjiPhone", "rjiVoice"])   # audit row 13: on-phone "Hello RJI" listener, OFF
 router = APIRouter(tags=["rji"])
 NS = "rji"
@@ -114,6 +115,15 @@ def _q(s: str) -> str:
 
 class IntentIn(BaseModel): text: str = Field(min_length=1, max_length=500)
 
+def _call_voice(db: Session, u: M.User, s: dict) -> dict:
+    """RJI speaking inside a live call: three yeses are needed (admin switch, the person's own opt-in, a media bridge that is really configured). Until all three, it says waiting."""
+    import os
+    from .realtime import feature
+    admin_on = feature(db, u, "rjiCallVoice") is True; bridge = bool(os.environ.get("RJI_CALL_BRIDGE_URL", "").strip())
+    return {"adminOn": admin_on, "yours": bool(s.get("callVoice")), "bridge": bridge, "ready": admin_on and bridge and bool(s.get("callVoice")),
+            "note": "RJI speaks in a call only when you turn this on, and it first tells the other person that an AI assistant is speaking. Calls are never recorded by RJI."
+                    + ("" if bridge else " Waiting: the call voice server is not set up yet.")}
+
 @router.get("/rji/phone/capabilities")
 def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate, settings_of
@@ -123,6 +133,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     return {"tier": g["tier"], "on": bool(s["switches"].get("phone")), "wakeWords": cfg["wakeWords"],
             "wake": {"adminOn": wake, "yours": bool(s.get("wakeWord")), "listening": wake and bool(s.get("wakeWord")) and bool(s["switches"].get("microphone")),
                      "note": "Listens on this phone only, with the phone's own speech engine, while VibeLoop is open and the listening sign shows. It stops on low battery and when you leave the app. Nothing is recorded or sent until you say the wake word."}, "actions": cfg["actions"], "upiMaxRupees": cfg["upiMaxRupees"], "apps": sorted(cfg["apps"]),
+            "callVoice": _call_voice(db, u, s),
             "limits": ["Wake word works only while the RJI AI screen is open and the mic is on; no always-on listening.",
                        "Every action opens on your screen for your tap; nothing runs by itself.", "UPI: your UPI app asks your PIN; RJI never pays, never sees the PIN, has no wallet.",
                        "iPhone has no alarm API: RJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages need a model to be on."]}

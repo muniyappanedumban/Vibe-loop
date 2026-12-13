@@ -111,7 +111,7 @@ const GROUPS: [string, [string, string][]][] = [
 ];
 
 export function RjiSettings({ navigation }: any) {
-  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast(); const wakeAdmin = useConfig(x => (x.cfg.features as any).rjiWakeWord === true);
+  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast(); const wakeAdmin = useConfig(x => (x.cfg.features as any).rjiWakeWord === true); const callVoiceAdmin = useConfig(x => (x.cfg.features as any).rjiCallVoice === true);
   const [s, setS] = useState<Settings | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (on) call<Settings>('GET', '/rji/settings').then(setS).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_settings", "RJI AI Settings")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
@@ -136,6 +136,8 @@ export function RjiSettings({ navigation }: any) {
         <ToggleRow label={$t('app.screens.RjiSettings.transcripts', 'Keep transcripts of my voice chats')} value={s.saveVoiceTranscripts === true} onChange={v => save({ saveVoiceTranscripts: v })} />
         {wakeAdmin ? <><ToggleRow label={$t('app.screens.RjiSettings.wake', 'Listen for “Hello RJI” while RJI AI is open')} value={s.wakeWord === true} onChange={v => save({ wakeWord: v })} />
           <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.wakesub', 'On this phone only. A listening sign shows. It stops on low battery and when you leave the app.')}</Text></> : null}
+        {callVoiceAdmin ? <><ToggleRow label={$t('app.screens.RjiSettings.callvoice', 'Let RJI speak in my calls when I ask')} value={(s as any).callVoice === true} onChange={v => save({ callVoice: v } as any)} />
+          <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.callvoicesub', 'RJI first tells the other person that an AI assistant is speaking. RJI never records calls.')}</Text></> : null}
         <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.voicenote', 'Voice is self-hosted or your phone\'s own voice. Nothing you say goes to a paid service. Off: voice chats are answered and forgotten.')}</Text></Card>
       {GROUPS.map(([g, items]) => <Card key={g}><Text style={[T.tiny, { color: k.soft, marginBottom: 4 }]}>{g.toUpperCase()}</Text>
         {items.map(([key, label]) => <ToggleRow key={key} label={label} value={s.switches[key] !== false} onChange={v => save({ switches: { [key]: v } })} />)}</Card>)}

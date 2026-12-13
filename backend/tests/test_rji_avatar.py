@@ -86,3 +86,41 @@ def test_work_renders_lipsynced_clip_with_cloned_voice(client, admin, tmp_path, 
         r = db.get(M.KV, {"ns": "rji", "key": "studio:usr_riya:rs_av1"}); v = r.value
     assert v["status"] == "done", v
     assert v["lipSync"] is True and v["voice"] == "cloned" and v["out"].endswith(".mp4")
+
+
+def test_text_to_video_waits_until_an_engine_is_installed_then_renders(client, riya, admin, tmp_path, on, monkeypatch):
+    """Owner 13 Dec: text-to-video is built OFF. No engine -> admin cannot switch it on and the person is told it is waiting; with a (stub) engine the job renders, is labelled and goes to the media check."""
+    from app import render, rji_studio
+    monkeypatch.setattr(render, "media_dir", lambda: str(tmp_path))
+    body = {"prompt": "A paper boat sailing on a rain puddle", "sec": 4, "noRealPerson": True}
+    client.put("/rji/settings", headers=riya, json={"switches": {"avatarVideo": True}})      # the person's own switch
+    assert client.put("/admin/rji/studio", headers=admin, json={"textToVideo": True}).status_code == 409
+    assert client.post("/rji/studio/text-video", headers=riya, json=body).status_code == 409
+    assert client.get("/rji/studio/capabilities", headers=riya).json()["textToVideo"] is False
+    r = client.put("/admin/rji/studio", headers=admin, json={"textToVideoEngine": _stub(tmp_path, "t2v"), "textToVideo": True, "device": "gpu", "textVideoMaxSec": 3})
+    assert r.status_code == 200 and r.json()["textToVideo"] is True and r.json()["device"] == "gpu"
+    assert client.put("/admin/rji/studio", headers=admin, json={"device": "tpu"}).status_code == 422
+    assert client.post("/rji/studio/text-video", headers=riya, json={**body, "noRealPerson": False}).status_code == 400
+    j = client.post("/rji/studio/text-video", headers=riya, json=body); assert j.status_code == 200, j.text
+    assert j.json()["kind"] == "textVideo" and j.json()["sec"] == 3 and "AI-generated from text" in j.json()["label"]
+    with SessionLocal() as db:
+        row = db.scalars(select(M.KV).where(M.KV.ns == "rji", M.KV.key.like("studio:%:" + j.json()["id"]))).one()
+        rji_studio._work(db, row); v = dict(row.value)
+        assert v["status"] == "done" and v["out"].endswith(".mp4") and v["ai"] is True
+        assert db.get(M.MediaFile, v["out"].split("/")[-1].split(".")[0]).scan_status == "pending"
+    # switched off again: a queued job waits, it is never faked
+    client.put("/admin/rji/studio", headers=admin, json={"textToVideo": False})
+    assert client.post("/rji/studio/text-video", headers=riya, json=body).status_code == 409
+
+
+def test_call_voice_needs_admin_person_and_bridge(client, riya, on, monkeypatch):
+    """RJI speaking in a live call: off by default; the person's opt-in alone is not enough; ready only with admin switch + opt-in + a configured bridge."""
+    cv = client.get("/rji/phone/capabilities", headers=riya).json()["callVoice"]
+    assert cv == {**cv, "adminOn": False, "yours": False, "ready": False} and "Waiting" in cv["note"]
+    assert client.put("/rji/settings", headers=riya, json={"callVoice": True}).status_code == 200
+    assert client.get("/rji/phone/capabilities", headers=riya).json()["callVoice"]["ready"] is False
+    monkeypatch.setitem(BASE["features"], "rjiCallVoice", True)
+    cv = client.get("/rji/phone/capabilities", headers=riya).json()["callVoice"]
+    assert cv["adminOn"] is True and cv["yours"] is True and cv["bridge"] is False and cv["ready"] is False
+    monkeypatch.setenv("RJI_CALL_BRIDGE_URL", "wss://bridge.invalid")
+    assert client.get("/rji/phone/capabilities", headers=riya).json()["callVoice"]["ready"] is True
