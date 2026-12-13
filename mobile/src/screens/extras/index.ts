@@ -210,7 +210,8 @@ Object.assign(ADDON_SCREENS, { Saathi });
 // RAJI (owner GO 12 Dec): chat, settings, plans (features.rji + rjiChat, OFF)
 import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
 import { RajiAsk } from '../RajiAsk';
-Object.assign(ADDON_SCREENS, { RajiAsk, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+import { DriveAlerts } from '../DriveAlerts';
+Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)

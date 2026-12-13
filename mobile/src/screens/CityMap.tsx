@@ -73,6 +73,7 @@ export function CityMap({ route, navigation }: any) {
           <Btn small kind="ghost" icon="pin" disabled={locating} title={locating ? $t("app.screens.CityMap.finding", "Finding…") : $t("app.screens.CityMap.my_place", "Go to my place")} onPress={toMe} /></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {info.near.map(g => <Chip key={g.key} label={g.name} icon={(NEAR_ICON[g.key] ?? 'pin') as any} active={layer === nearLayer(g.key)} onPress={() => { setLayer(nearLayer(g.key)); setSel(null); if (z < 11) setZ(NEAR_ZOOM); }} />)}</View>
+        {info.drive && layer === nearLayer('road') ? <Btn small kind="ghost" icon="bolt" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={$t("app.screens.CityMap.drive", "Drive alerts")} onPress={() => navigation.navigate('DriveAlerts', { side })} /> : null}
         {layer === nearLayer('road') ? <Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t("app.screens.CityMap.road_note", "Road alerts come from open map data. They show only where the data has them, so a road with none marked may still have one.")}</Text> : null}
         <Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t("app.screens.CityMap.near_note", "Places within 5 km of the middle of the map. Your place is used only to move the map; it is not saved or shown to anyone.")}</Text>
       </View> : null}

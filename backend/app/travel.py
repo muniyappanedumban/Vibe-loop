@@ -19,7 +19,7 @@ router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
-           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -27,8 +27,9 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelNearMe": "Near me: food, shops, fuel, cash, health and views around the person or the middle of the map (owner 13 Dec; open map data only)",
          "travelReviews": "Stars and a short review on a place, by LoopVib customers only (owner 13 Dec; none are copied from anywhere, so every place starts empty)",
          "travelRoadAlerts": "Road alerts on the map: speed cameras, speed breakers, toll gates, check posts and animal crossings from open map data (owner 13 Dec; only where the data has them, no live traffic)",
+         "travelDriveAlerts": "Drive alerts: while the person keeps the Drive alerts page open, the phone says when a marked camera, breaker, toll or crossing is ahead and when they pass the speed they chose (owner 13 Dec; nothing is saved, no live traffic)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -206,7 +207,8 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
     return {"tiles": map_tiles(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
             "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
-            "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []), "reviews": may(db, u, "travelReviews", side)}
+            "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []), "reviews": may(db, u, "travelReviews", side),
+            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side)}
 
 # ---------- customer reviews of a place (owner 13 Dec 2026): the reviews table, type "place". One per person per place; staff hide them in Admin > Reviews. ----------
 class PlaceReviewIn(BaseModel): rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=500); side: Side = "glow"

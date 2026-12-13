@@ -146,3 +146,10 @@ def test_road_alerts_are_their_own_switch_and_only_points_from_the_files(client,
     got = client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:road", headers=riya).json()["places"]
     assert {p["kind"] for p in got} == {"speed_camera", "toll"} and all(p["km"] <= T.NEAR_KM for p in got)              # the far crossing is not listed
     assert not {"speed_limit", "oneway"} & set(T.ROAD)
+
+
+def test_drive_alerts_need_their_switch_and_road_alerts(client, riya, admin, on):
+    sw = lambda k, v: client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": v}).status_code == 200 and (cache.clear() or True)
+    assert sw("travelDriveAlerts", False) and client.get("/travel/map", headers=riya).json()["drive"] is False
+    assert sw("travelDriveAlerts", True) and sw("travelRoadAlerts", False) and client.get("/travel/map", headers=riya).json()["drive"] is False
+    assert sw("travelRoadAlerts", True) and client.get("/travel/map", headers=riya).json()["drive"] is True

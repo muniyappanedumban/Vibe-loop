@@ -9,7 +9,7 @@ export const SECTION_SWITCH: Record<string, string> = {
   HoodEvents: 'hoodPlus', PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
   GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiries', BrandEnquiries: 'brandEnquiries', Features: 'catalog',
   Earnings: 'earn', Stash: 'earn', BackstagePass: 'earn', Props: 'earn', CashFlow: 'earn', CreatorInsights: 'insights', Vault: 'keepers',
-  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', MakerLink: 'makerFromLink', RajiAsk: 'raji01', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
+  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', MakerLink: 'makerFromLink', RajiAsk: 'raji01', DriveAlerts: 'travelDriveAlerts', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
   FestivalFlow: 'festivalFlow', FoodieStreets: 'foodieStreets', MostLists: 'mostLists', LookSearch: 'lookSearch', DesiVibes: 'desiVibes',
   ProfilePreview: 'profilePreview', ThoughtChain: 'thoughtChains',
   // admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow screens that had only the screens.<route> switch
