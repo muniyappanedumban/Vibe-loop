@@ -292,6 +292,14 @@ class KV(Base):
     ns: Mapped[str] = mapped_column(String(20), primary_key=True); key: Mapped[str] = mapped_column(String(80), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON)
 
+class FeatureUse(Base):
+    """#54 adoption: one row per person, switch-gated feature and India day on which a server check of that switch let them through.
+    Only the fact of use: no content, no counts per person. Old days are dropped after 35 days (pulse.adoption_sweep)."""
+    __tablename__ = "feature_use"
+    __table_args__ = (Index("ix_feature_use_flag_day", "flag", "day"),)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True); flag: Mapped[str] = mapped_column(String(60), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+
 class Announcement(Base):
     __tablename__ = "announcements"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("an"))

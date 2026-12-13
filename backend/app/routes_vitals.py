@@ -82,7 +82,22 @@ def _disk() -> dict:
     return out
 
 
+def _drill(db: Session | None) -> dict | None:
+    """The last restore drill, as scripts/ops/restore-test.sh noted it in kv ops/drill (NOTE_DB set). None: no drill has reported."""
+    row = db.get(M.KV, ("ops", "drill")) if db else None; v = (row.value if row else None) or {}
+    if not v.get("at"): return None
+    age = round((time.time() - v["at"]) / 86400, 1)
+    return {"ok": bool(v.get("ok")), "at": v["at"], "ageDays": age, "stale": age > 35, "dump": v.get("dump"), "users": v.get("users"), "schema": v.get("schema"), "error": v.get("error")}
+
+
 def _backups(db: Session | None = None) -> dict:
+    out = _backups_only(db); d = _drill(db)
+    out["drill"] = d
+    if d is not None and (not d["ok"] or d["stale"]) and out.get("ok"): out["ok"] = False; out["status"] = "the last restore drill failed" if not d["ok"] else "no restore drill for over 35 days"
+    return out
+
+
+def _backups_only(db: Session | None = None) -> dict:
     if not os.path.isdir(BACKUP_DIR):      # production: the backup container writes to S3 and then notes it in kv ops/backup (deploy/production/backup-s3.sh)
         from .config import ENV
         row = db.get(M.KV, ("ops", "backup")) if db else None; v = (row.value if row else None) or {}
@@ -125,6 +140,12 @@ def _rtc(db: Session) -> dict:
         cfg = get_config(db, "turn")
     except Exception: cfg = None
     return {"turnConfigured": bool(cfg), "note": "configured ≠ reachable: the TURN UDP/TCP ports must also be open in the cloud firewall"}
+
+
+@router.get("/admin/vitals/backups")
+def backup_status(staff: M.User = Depends(perm("ops.read")), db: Session = Depends(get_db)):
+    """#53: last backup (time, size) and last restore drill, for the admin Backups card."""
+    return _backups(db)
 
 
 @router.get("/admin/vitals")
