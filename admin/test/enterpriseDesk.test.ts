@@ -21,5 +21,5 @@ test('a company is frozen before it is closed, and a closed one has no actions',
 test('the page calls only the contract routes and sends a reason with every change', () => {
   const src = readFileSync(new URL('../src/pages/Enterprise.tsx', import.meta.url), 'utf8');
   for (const m of src.matchAll(/['`](\/admin\/[a-z/-]+)/g)) assert.ok(m[1].startsWith('/admin/ent/'), m[1]);
-  assert.match(src, /body: \{ \.\.\.body, reason \}/); assert.doesNotMatch(src, /VibeLoop/);
+  assert.match(src, /body: \{ \.\.\.body, reason \}/); assert.match(src, /limits: \{ \.\.\.t\.limits, \.\.\.\(p \?\? \{\}\) \}, reason \}/); assert.doesNotMatch(src, /VibeLoop/);
 });

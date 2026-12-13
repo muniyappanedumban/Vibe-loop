@@ -89,13 +89,36 @@ function Companies({ say }: { say: Say }) {
   </>;
 }
 
-function Templates() {
-  const { Card } = KIT; const q = useApi<{ items: Record<string, EntTemplate>; features: string[] }>('/admin/ent/templates');
+function TemplateEdit({ type, name, t, all, say, done }: { type: string; name: string; t: EntTemplate; all: string[]; say: Say; done: () => void }) {
+  const [feats, setFeats] = useState<string[]>(t.features); const [km, setKm] = useState(String(t.radiusM / 1000)); const [typed, setTyped] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const p = limitsPatch(t.limits, typed); if (typeof p === 'string') { say(p); return; }
+    const radiusM = Math.round(Number(km) * 1000); if (!/^\d{1,3}(\.\d{1,3})?$/.test(km.trim()) || radiusM > 100000) { say('Radius: write kilometres from 0 to 100.'); return; }
+    const reason = (await ask(`Reason for changing the ${name} template (kept in the audit log)`) ?? '').trim();
+    if (!reasonOk(reason)) { say('Not changed: a reason of at least 3 characters is needed.'); return; }
+    setBusy(true);
+    try { await api(`/admin/ent/templates/${type}`, { method: 'PUT', body: { features: feats, radiusM, limits: { ...t.limits, ...(p ?? {}) }, reason } }); say(`${name} template saved. It applies to companies opened from now on.`); done(); }
+    catch (e) { say(`The ${name} template was not changed: ${failed(e)}`); } finally { setBusy(false); }
+  };
+  return <div className="reviewbox">
+    <b>{name} template</b>
+    <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 8 }}>{all.map(k => <label key={k} className="small"><input type="checkbox" checked={feats.includes(k)} onChange={e => setFeats(e.target.checked ? [...feats, k] : feats.filter(x => x !== k))} /> {featureName(k)}</label>)}</div>
+    <div className="row" style={{ flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+      <label className="small">Radius (km)<input inputMode="decimal" value={km} style={{ width: 110 }} onChange={e => setKm(e.target.value)} /></label>
+      {LIMIT_NAMES.map(([k, label, money]) => <label key={k} className="small">{label}<small>Now {money ? rupees(t.limits[k]) : t.limits[k]}</small><input inputMode={money ? 'decimal' : 'numeric'} placeholder="New value" value={typed[k] ?? ''} style={{ width: 150 }} onChange={e => setTyped({ ...typed, [k]: e.target.value })} /></label>)}</div>
+    <div className="row" style={{ gap: 8, marginTop: 10 }}><button className="btn sm" disabled={busy} onClick={save}>Save template</button><button className="btn sm ghost" onClick={done}>Cancel</button></div>
+  </div>;
+}
+
+function Templates({ say }: { say: Say }) {
+  const { Card } = KIT; const q = useApi<{ items: Record<string, EntTemplate>; features: string[] }>('/admin/ent/templates'); const [edit, setEdit] = useState<string | null>(null);
   return <Card title="Starting templates">
-    <p className="muted">What a new company gets when its request is approved, by business type. Staff can change each company afterwards.</p>
-    {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> :
-      <table><thead><tr><th>Type</th><th>Turned on</th><th>Radius</th><th>Brands</th><th>Branches</th><th>People</th><th>Spend each month</th></tr></thead><tbody>
-        {TYPES.filter(([k]) => q.data!.items[k]).map(([k, l]) => { const t = q.data!.items[k]; return <tr key={k}><td><b>{l}</b></td><td style={{ maxWidth: 320 }}>{t.features.map(featureName).join(', ')}</td><td>{(t.radiusM / 1000).toLocaleString('en-IN')} km</td><td>{t.limits.brands}</td><td>{t.limits.branches}</td><td>{t.limits.people}</td><td>{rupees(t.limits.monthlySpend)}</td></tr>; })}</tbody></table>}
+    <p className="muted">What a new company gets when its request is approved, by business type. Staff can change each company afterwards. Changing a template does not change companies that are already open.</p>
+    {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> : <>
+      <table><thead><tr><th>Type</th><th>Turned on</th><th>Radius</th><th>Brands</th><th>Branches</th><th>People</th><th>Spend each month</th><th /></tr></thead><tbody>
+        {TYPES.filter(([k]) => q.data!.items[k]).map(([k, l]) => { const t = q.data!.items[k]; return <tr key={k}><td><b>{l}</b></td><td style={{ maxWidth: 320 }}>{t.features.map(featureName).join(', ')}</td><td>{(t.radiusM / 1000).toLocaleString('en-IN')} km</td><td>{t.limits.brands}</td><td>{t.limits.branches}</td><td>{t.limits.people}</td><td>{rupees(t.limits.monthlySpend)}</td>
+          <td><button className="btn sm ghost" onClick={() => setEdit(edit === k ? null : k)}>{edit === k ? 'Close' : 'Change'}</button></td></tr>; })}</tbody></table>
+      {edit && q.data.items[edit] ? <TemplateEdit key={edit} type={edit} name={TYPES.find(x => x[0] === edit)![1]} t={q.data.items[edit]} all={q.data.features} say={say} done={() => { setEdit(null); q.reload(); }} /> : null}</>}
   </Card>;
 }
 
@@ -106,6 +129,6 @@ export function Enterprise() {
   return <>
     <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
     {msg ? <p className="muted" role="status">{msg}</p> : null}
-    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : <Templates />}
+    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : <Templates say={setMsg} />}
   </>;
 }
