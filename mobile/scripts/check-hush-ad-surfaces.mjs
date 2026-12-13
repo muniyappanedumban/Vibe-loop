@@ -4,7 +4,9 @@
 // Run: node scripts/check-hush-ad-surfaces.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
-const ALLOWED = { 'chat/screens/Chats.tsx': 'ChatListClassic', 'chat/screens/People.tsx': 'Vibes', 'chat/screens/Channels.tsx': 'Channels' };   // the one list screen per file (Chats.tsx: ChatListClassic, renamed by the appLayoutV2 split)
+const ALLOWED = { 'chat/screens/Chats.tsx': 'ChatListClassic', 'chat/screens/People.tsx': 'Vibes', 'chat/screens/Channels.tsx': 'Channels',
+  'chat/screens/ChatListSimple.tsx': 'ChatListSimple', 'chat/screens/UpdatesSimple.tsx': 'UpdatesSimple' };   // the simple version's two lists: the same two places (hush_inbox, hush_moods), never inside a chat
+// the one list screen per file (Chats.tsx: ChatListClassic, renamed by the appLayoutV2 split)
 const FORBIDDEN_FN = /^(ChatRoom|Conversation|.*Call.*|Vault.*|.*Lock.*|.*Pay.*|Checkout|Wallet|.*Security.*|TwoFactor|Devices|Support|Help.*|SignIn|Recovery|Sealed.*)$/;
 const bad = [];
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
@@ -16,7 +18,7 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
   if (!/HushSponsoredRow|useAd\(\s*['"]hush_/.test(src)) return;
   if (!(rel in ALLOWED)) { bad.push(`${rel}: Hush ads aren't allowed in this file`); return; }
   // which exported function contains each use?
-  const fns = [...src.matchAll(/export function (\w+)/g)].map(m => ({ name: m[1], at: m.index }));
+  const fns = [...src.matchAll(/export (?:default )?function (\w+)/g)].map(m => ({ name: m[1], at: m.index }));
   for (const m of src.matchAll(/<HushSponsoredRow|useAd\(\s*['"]hush_/g)) {
     const fn = fns.filter(f => f.at < m.index).pop()?.name ?? '?';
     if (FORBIDDEN_FN.test(fn) || (ALLOWED[rel] && fn !== ALLOWED[rel])) bad.push(`${rel}: Hush ad inside ${fn}`);
