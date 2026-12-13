@@ -15,7 +15,6 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M, models_ads as A
 from .brands import Brand
-from .db import get_db
 from .enterprise import PARTS, Ctx, branch_where, company, empty, my_brands, on, rs, prefs
 from .enterprise_models import EntApproval, EntBranch, EntBudget, EntCampaign, EntCampaignItem, EntCharge, EntCompany
 

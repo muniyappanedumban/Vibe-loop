@@ -76,7 +76,6 @@ def price_of_next(rule: dict, paid_so_far: int) -> int:
     except slabs.SlabError: return 0
 
 def status(db: Session, u: M.User, tool: str, now_ms: int) -> dict:
-    from .realtime import feature
     rule = rules(db)[tool]; on = tool_on(db, u, tool); n = used(db, u.id, tool, now_ms) if on else 0; free = unlimited(db, u, rule)
     left = max(0, rule["freePerDay"] - n)
     return {"on": on, "usedToday": n, "freePerDay": rule["freePerDay"], "freeLeft": None if free else left, "unlimited": free,
@@ -84,7 +83,6 @@ def status(db: Session, u: M.User, tool: str, now_ms: int) -> dict:
             "nextPaise": price_of_next(rule, n - rule["freePerDay"]) if BUY_READY and not free and not left else 0, "ads": rule["ads"] and not free}
 
 def _need(db: Session, u: M.User, tool: str):
-    from .realtime import feature
     if not tool_on(db, u, tool): raise HTTPException(403, "This isn't available right now")
 
 
