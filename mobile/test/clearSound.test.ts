@@ -1,7 +1,7 @@
 // Clear sound and picture (owner approved 13 Dec): the admin's limits hold, and with the switch off nothing differs from today.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PREFS, cleanPrefs, micAsk, cameraAsk, volumeNow, stepVolume, withMode, qualityFor, fromRji, nudge, flat, pictureSteps, type SoundCfg } from '../src/lib/clearSound.ts';
+import { PREFS, cleanPrefs, micAsk, cameraAsk, volumeNow, stepVolume, withMode, qualityFor, fromRji, nudge, flat, pictureSteps, watchTune, modeNow, type SoundCfg } from '../src/lib/clearSound.ts';
 
 const range = { volumeMax: 200, headphonesMax: 150, volumeStep: 10, volumeStart: 100, pictureMax: 100, pictureStep: 25 };
 const on: SoundCfg = { calls: true, modes: true, boost: true, edit: true, picture: true, rji: true, range };
@@ -34,4 +34,19 @@ test('RJI changes nothing the admin or the person did not allow', () => {
 });
 test('equaliser stays within 8 dB and picture steps stop at the admin limit', () => {
   let e = flat(); for (let i = 0; i < 9; i++) e = nudge(e, 0, 1); assert.deepEqual(e, [8, 0, 0, 0, 0]); assert.deepEqual(pictureSteps(range), [0, 25, 50, 75, 100]);
+});
+
+const all: SoundCfg = { ...on, watch: true, headset: true, notes: true, compare: true, strong: true };
+test('while watching: nothing changes with the switch off; the admin limit and the headset limit hold', () => {
+  const p = { ...PREFS, tone: 'bass' as const, watchVolume: 200 };
+  assert.deepEqual(watchTune(on, p, 'none'), { eq: [0, 0, 0, 0, 0], volume: 100 }); assert.deepEqual(watchTune(null, p, 'none'), { eq: [0, 0, 0, 0, 0], volume: 100 });
+  assert.equal(watchTune(all, p, 'none').volume, 200); assert.equal(watchTune(all, p, 'bluetooth').volume, 150); assert.deepEqual(watchTune(all, PREFS, 'none'), { eq: [0, 0, 0, 0, 0], volume: 100 });
+  assert.equal(watchTune(all, { ...PREFS, mode: 'travel' }, 'none').volume, 130);
+});
+test('a connected headset picks its mode, unless the person chose another or said no', () => {
+  assert.equal(modeNow(all, PREFS, 'wired'), 'headphones'); assert.equal(modeNow(all, PREFS, 'none'), 'normal'); assert.equal(modeNow(all, { ...PREFS, auto: false }, 'wired'), 'normal');
+  assert.equal(modeNow(all, { ...PREFS, mode: 'travel' }, 'wired'), 'travel'); assert.equal(modeNow(on, PREFS, 'wired'), 'normal');
+});
+test('own equaliser values are kept only when they are five whole numbers', () => {
+  assert.deepEqual(cleanPrefs({ own: [99, 0, 0, 0, -99] }).own, [8, 0, 0, 0, -8]); assert.deepEqual(cleanPrefs({ own: [1, 2] }).own, [0, 0, 0, 0, 0]);
 });

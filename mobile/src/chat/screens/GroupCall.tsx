@@ -9,6 +9,7 @@ import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { rtcConfig } from '../../lib/callIce';
 import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
 import { useSound } from '../../lib/soundPrefs';
+import { useHeadset } from '../../lib/soundNative';
 import { hasControls, SoundSheet } from '../../components/SoundControls';
 import { canShareScreen } from '../../lib/canShareScreen';
 import { t as $t } from '../../lib/config';
@@ -210,8 +211,8 @@ function GroupRoom({ navigation, route }: any) {
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }}
       style={[gs.btn, { backgroundColor: bg ?? (on ? '#fff' : 'rgba(255,255,255,.18)') }]}><ChatIcon name={icon} size={26} color={on && !bg ? '#0B1F24' : '#fff'} /></Pressable>);
   void tick;
-  const [sndCfg, snd] = useSound(); const [sndOpen, setSndOpen] = useState(false);   // clear sound (clearSound, OFF); a big call (onSfu) keeps its own picture rules
-  useEffect(() => { tuneMine(local.current, sndCfg, snd); peers.current.forEach(p => { tuneHeard(p.stream, sndCfg, snd, media === 'video'); if (!sharing && p.conn === 'connected') tuneCamera(p.pc, sndCfg, snd); }); }, [tick, sndCfg, snd, sharing]);
+  const [sndCfg, snd] = useSound(); const [sndOpen, setSndOpen] = useState(false); const loudOut = useHeadset() === 'none' && media === 'video';   // clear sound (clearSound, OFF); a big call (onSfu) keeps its own picture rules
+  useEffect(() => { tuneMine(local.current, sndCfg, snd); peers.current.forEach(p => { tuneHeard(p.stream, sndCfg, snd, loudOut); if (!sharing && p.conn === 'connected') tuneCamera(p.pc, sndCfg, snd); }); }, [tick, sndCfg, snd, sharing, loudOut]);
   // R72 (vibeloop4, both OFF): tiles move smoothly when someone joins or leaves; a thin outline follows who is speaking (direct calls: each peer's own audio level from WebRTC stats, nothing sent anywhere)
   const reflowOn = useMotion('hush.r72_hush_calls_tile_reflow'); const outlineOn = useMotion('hush.r72_hush_calls_active_speaker_outline'); const [speaking, setSpeaking] = useState<string | null>(null);
   useEffect(() => { if (reflowOn) LayoutAnimation.configureNext(LayoutAnimation.create(DUR.base, 'easeInEaseOut', 'opacity')); }, [others.length]);

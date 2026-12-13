@@ -11,4 +11,4 @@ test('the changes are named for the confirmation, and a loud limit is flagged', 
   assert.deepEqual(rangeChanges(r, r), []); assert.deepEqual(rangeChanges(r, { ...r, volumeMax: 180 }), ['Highest volume (%): 200 to 180']);
   assert.equal(loud(r), false); assert.equal(loud({ ...r, headphonesMax: 160 }), true);
 });
-test('seven switches, the main one first, and every range field', () => { assert.equal(SWITCHES.length, 7); assert.equal(SWITCHES[0][0], 'clearSound'); assert.equal(FIELDS.length, 6); });
+test('twelve switches, the main one first, and every range field', () => { assert.equal(SWITCHES.length, 12); assert.equal(SWITCHES[0][0], 'clearSound'); assert.equal(FIELDS.length, 6); });

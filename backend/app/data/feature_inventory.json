@@ -3906,5 +3906,35 @@
     "purpose": "RJI can change the sound after the person agrees",
     "category": "core",
     "place": "RJI AI"
+  },
+  "soundCompare": {
+    "name": "Hear before and after",
+    "purpose": "Plays 8 seconds of a video as filmed and with the choices",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "clearNotes": {
+    "name": "Cleaner voice notes",
+    "purpose": "Less background noise in a voice note before it is sent",
+    "category": "core",
+    "place": "Hush"
+  },
+  "soundWatch": {
+    "name": "Equaliser and volume while watching",
+    "purpose": "Equaliser, bass and volume above normal in videos and stories",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "headsetDetect": {
+    "name": "Headset found automatically",
+    "purpose": "Uses the Headset mode and its volume limit while one is connected",
+    "category": "core",
+    "place": "Calls"
+  },
+  "strongClean": {
+    "name": "Strongest voice clean-up",
+    "purpose": "RNNoise on Android, Voice Isolation on iPhone",
+    "category": "core",
+    "place": "Calls"
   }
 }

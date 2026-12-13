@@ -1,16 +1,18 @@
 // Clear sound in a call that is on: the other voice's volume, the own camera's limits, and on the web the own microphone. Every step is optional:
 // an older phone or browser that cannot do one keeps the call as it is.
 import { Platform } from 'react-native';
+import { setStrong } from './soundNative';
 import { cameraAsk, micAsk, volumeNow, type SoundCfg, type SoundPrefs } from './clearSound';
 import { soundCfg, useSoundPrefs } from './soundPrefs';
 
-export const micNow = () => micAsk(soundCfg(), useSoundPrefs.getState().p, Platform.OS === 'web');
+export const micNow = () => { setStrong(soundCfg(), useSoundPrefs.getState().p); return micAsk(soundCfg(), useSoundPrefs.getState().p, Platform.OS === 'web'); };
 /** Phones only: 1 = as received, 2 = twice (200%). A browser cannot go above normal. */
 export function tuneHeard(stream: any, c: SoundCfg | null, p: SoundPrefs, speaker: boolean) {
   if (Platform.OS === 'web' || !c?.boost) return;
   for (const t of stream?.getAudioTracks?.() ?? []) try { t._setVolume?.(volumeNow(c, p, speaker) / 100); } catch { /* not on this phone */ }
 }
 export function tuneMine(stream: any, c: SoundCfg | null, p: SoundPrefs) {
+  setStrong(c, p);   // Android: acts on the call that is on
   const ask = micAsk(c, p, true); if (Platform.OS !== 'web' || ask === true) return;
   for (const t of stream?.getAudioTracks?.() ?? []) try { t.applyConstraints?.(ask)?.catch?.(() => {}); } catch { /* not in this browser */ }
 }

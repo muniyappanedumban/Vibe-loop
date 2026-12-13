@@ -514,7 +514,7 @@ export function NewPost({ navigation, route }: any) {
                   {clearEditOn && !vEdit.denoise ? null : <Chip label={$t("app.screens.Studio.reduce_background_noise", "Reduce background noise")} active={!!vEdit.denoise} onPress={() => setVEdit(v => ({ ...v, denoise: !v.denoise }))} />}
                   <Chip label={$t("app.screens.Studio.even_out_the_volume", "Even out the volume")} active={vEdit.loudness === 'auto'} onPress={() => setVEdit(v => ({ ...v, loudness: v.loudness === 'auto' ? 'off' : 'auto' }))} />
                 </View><Text style={T.small}>{$t("app.screens.Studio.done_on_our_servers", "Done on our servers when the video is made. Nothing is sent to anyone else.")}</Text></> : null}
-              <CleanVideo edit={vEdit} onChange={e => setVEdit(v => ({ ...v, ...e }))} />
+              <CleanVideo edit={vEdit} file={local?.kind === 'video' ? { uri: local.uri, mime: local.mime } : null} onChange={e => setVEdit(v => ({ ...v, ...e }))} />
               <VoicePick edit={vEdit} drop={mode === 'post' && isOnline} onPick={voice => setVEdit(v => ({ ...v, voice }))} />
               <Text style={[T.tiny, { marginTop: S.md, marginBottom: S.xs }]}>{$t("app.screens.Studio.captions", "CAPTIONS")}</Text>
               <Field placeholder={$t("app.screens.Studio.caption_text_shows_on_the_video", "Caption text (shows on the video)")} value={capText} onChangeText={setCapText} maxLength={80} />

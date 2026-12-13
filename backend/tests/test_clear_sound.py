@@ -46,8 +46,10 @@ def test_the_worker_lets_through_only_what_is_on_and_caps_the_picture(client, ad
     from app.db import SessionLocal
     e = {"noise": "least", "eq": [6, 0, 0, 0, 0], "picture": 200, "other": 1}
     with SessionLocal() as db:
-        u = db.get(M.User, "usr_riya"); assert CS.allowed(db, u, e) == {}
-        switch(monkeypatch, "clearSound", "clearEdit"); assert CS.allowed(db, u, e) == {"noise": "least", "eq": [6, 0, 0, 0, 0]}
+        assert CS.allowed(db, db.get(M.User, "usr_riya"), e) == {}
+    switch(monkeypatch, "clearSound", "clearEdit")
+    with SessionLocal() as db:      # a session remembers the switches it read
+        assert CS.allowed(db, db.get(M.User, "usr_riya"), e) == {"noise": "least", "eq": [6, 0, 0, 0, 0]}
     switch(monkeypatch, "clearPicture"); low = {**STD, "pictureMax": 100}; assert put(client, admin, low).status_code == 200
     with SessionLocal() as db: assert CS.allowed(db, db.get(M.User, "usr_riya"), e)["picture"] == 100
     assert put(client, admin, STD, was=low).status_code == 200
@@ -72,9 +74,37 @@ def test_the_clean_up_really_lowers_the_noise_and_the_command_runs(tmp_path):
 def test_rji_offers_only_what_is_on(client, riya, monkeypatch):
     from app import models as M
     from app.db import SessionLocal
-    with SessionLocal() as db:
-        u = db.get(M.User, "usr_riya"); assert CS.rji_ask(db, u, "travel mode please") is None
-        switch(monkeypatch, "clearSound", "rjiSound"); assert CS.rji_ask(db, u, "travel mode please") is None      # modes are still off
-        switch(monkeypatch, "soundModes", "soundBoost"); assert CS.rji_ask(db, u, "travel mode please")["sound"] == {"mode": "travel"}
-        assert CS.rji_ask(db, u, "make it louder")["sound"] == {"louder": True} and CS.rji_ask(db, u, "cut the background noise") is None
-        assert CS.rji_ask(db, u, "what is the weather") is None
+    def ask(text):
+        with SessionLocal() as db: return CS.rji_ask(db, db.get(M.User, "usr_riya"), text)
+    assert ask("travel mode please") is None
+    switch(monkeypatch, "clearSound", "rjiSound"); assert ask("travel mode please") is None      # modes are still off
+    switch(monkeypatch, "soundModes", "soundBoost"); assert ask("travel mode please")["sound"] == {"mode": "travel"}
+    assert ask("make it louder")["sound"] == {"louder": True} and ask("cut the background noise") is None and ask("what is the weather") is None
+
+def _upload(client, h, path, name, mime):
+    import os
+    size = os.path.getsize(path); s = client.post("/uploads", headers=h, json={"filename": name, "mime": mime, "size": size}); assert s.status_code < 300, s.text
+    s = s.json()
+    with open(path, "rb") as f: client.put(f"/uploads/{s['uploadId']}/chunk?offset=0", headers=h, content=f.read())
+    return client.post(f"/uploads/{s['uploadId']}/complete", headers=h).json()["url"]
+
+@pytest.mark.skipif(not R.FFMPEG, reason="needs FFmpeg")
+def test_before_and_after_and_the_voice_note(client, riya, admin, monkeypatch, tmp_path):
+    import base64, glob
+    clip, note = str(tmp_path / "c.mp4"), str(tmp_path / "n.m4a")
+    subprocess.run([R.FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=160x284:d=3:r=10", "-f", "lavfi", "-i", "anoisesrc=c=pink:a=0.1:d=3", "-shortest", "-pix_fmt", "yuv420p", clip], check=True)
+    subprocess.run([R.FFMPEG, "-y", "-v", "error", "-i", clip, "-vn", "-c:a", "aac", note], check=True)
+    send = lambda h, p=note: client.post("/sound/note", headers=h, files={"file": ("n.m4a", open(p, "rb"), "audio/mp4")})
+    ask = lambda h, url, **k: client.post("/sound/try", headers=h, json={"url": url, "noise": "least", "eq": [6, 4, 0, 0, 0], "picture": 100, **k})
+    url = _upload(client, riya, clip, "c.mp4", "video/mp4")
+    assert ask(riya, url).status_code == 404 and send(riya).status_code == 404      # off
+    switch(monkeypatch, "clearSound", "soundCompare", "clearNotes", "clearEdit", "clearPicture")
+    r = ask(riya, url); assert r.status_code == 200, r.text
+    a, b = (base64.b64decode(r.json()[k]) for k in ("before", "after")); assert a[4:8] == b[4:8] == b"ftyp" and a != b
+    assert ask(admin, url).status_code == 404 and ask(riya, "/media/nothing.mp4").status_code == 404      # only one's own video
+    assert ask(riya, url, eq=[99, 0, 0, 0, 0]).status_code == 422 and ask(riya, url, at=999).status_code == 422
+    n = send(riya); assert n.status_code == 200, n.text
+    assert base64.b64decode(n.json()["audio"])[4:8] == b"ftyp"
+    bad = tmp_path / "x.m4a"; bad.write_bytes(b"#EXTM3U\nfile:///etc/passwd\n"); assert send(riya, str(bad)).status_code == 415      # never a playlist
+    with CS._Slot(), CS._Slot(): assert send(riya).status_code == 429
+    assert send(riya).status_code == 200      # a refused one gave its place back

@@ -1,4 +1,4 @@
-// Clear sound and picture (owner, 13 Dec): seven switches and the range people choose from. Every change needs a reason and is recorded.
+// Clear sound and picture (owner, 13 Dec): twelve switches and the range people choose from. Every change needs a reason and is recorded.
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
