@@ -16,11 +16,11 @@ import { useFeature } from '../lib/config';
 /** Same keys as backend routes_v6.TEMPLATES (the server owns the final text). */
 const TEMPLATES: [string, string][] = [['love_this', 'Love this! 😍'], ['where', 'Where is this? 📍'], ['same', 'Same here 🙌'], ['congrats', 'Congrats! 🎉'], ['lol', 'Haha 😂'], ['need_this', 'I need this 🔥']];
 
-export function BlinkReplyBar({ id, to, text, onSent, onBusy }: { id: string; to: string; text: string; onSent: (m: string) => void; onBusy?: (b: boolean) => void }) {
+export function BlinkReplyBar({ id, to, text, glow, onSent, onBusy }: { glow?: boolean; id: string; to: string; text: string; onSent: (m: string) => void; onBusy?: (b: boolean) => void }) {
   const gifsOn = useFeature('gifLibrary'); const [busy, setBusy] = useState(false); const [gif, setGif] = useState(false); const [tpl, setTpl] = useState(false);
   const send = async (make: any, label: string, told = false) => {   // a function is run after the question, so nothing is uploaded before the answer
     setBusy(true); onBusy?.(true);
-    try { if (!told) await may(); const body = typeof make === 'function' ? await make() : make; await call('POST', `/sparks/${id}/reply`, { text: text.trim(), ...body }); onSent(`${label} sent to Hush`); }
+    try { if (!told) await may(); const body = typeof make === 'function' ? await make() : make; const r = await call<any>('POST', `/sparks/${id}/reply`, { text: text.trim(), ...(glow ? { module: 'glow' } : {}), ...body }); onSent(glow && r?.conv?.module === 'glow' ? `${label} sent` : `${label} sent to Hush`); }
     catch (e: any) { onSent(e?.message ?? 'Could not send'); } finally { setBusy(false); onBusy?.(false); }
   };
   const may = () => mayGoPlain(dmWith(useChat.getState().convs, to), 'share');
