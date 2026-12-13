@@ -19,7 +19,12 @@ test('drive alerts: the speed is the person\u2019s own limit, and points are ask
 });
 test('drive alerts: started by a tap, foreground only, stopped on leaving, nothing kept', () => {
   const s = readFileSync(new URL('../src/screens/DriveAlerts.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(s, /Background|AsyncStorage|startLocationUpdates|TaskManager/); assert.match(s, /useEffect\(\(\) => \(\) => \{ sub\.current\?\.remove\(\); \}, \[\]\)/);
+  assert.doesNotMatch(s, /Background|AsyncStorage|startLocationUpdates|TaskManager/); assert.match(s, /return \(\) => \{ here\.current = false; sub\.current\?\.remove\(\); sub\.current = null; \}; \}, \[open\]\)/);
   assert.ok(s.indexOf('watchPositionAsync') > s.indexOf('const start = async')); assert.doesNotMatch(s, /useEffect\([^)]*start\(/); assert.match(s, /toFixed\(3\)/);
   assert.match(readFileSync(new URL('../src/lib/sectionSwitches.ts', import.meta.url), 'utf8'), /DriveAlerts: 'travelDriveAlerts'/);
+});
+
+test('leaving the page always lets go of the place, also while the phone is still asking', () => {
+  const page = readFileSync(new URL('../src/screens/DriveAlerts.tsx', import.meta.url), 'utf8');
+  assert.match(page, /if \(!here\.current\) \{ w\.remove\(\); return; \}/); assert.match(page, /if \(!open\) stop\(\)/);
 });

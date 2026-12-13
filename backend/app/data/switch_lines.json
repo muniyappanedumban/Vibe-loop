@@ -2228,5 +2228,9 @@
 "travelRoadAlerts": {
 "name": "Road alerts on the map",
 "line": "The map can show speed cameras, speed breakers, toll gates and check posts, where open map data has them."
+},
+"travelDriveAlerts": {
+"name": "Drive alerts",
+"line": "While its page is open, the phone tells the driver of a marked camera, breaker or toll ahead. Needs road alerts on the map."
 }
 }
