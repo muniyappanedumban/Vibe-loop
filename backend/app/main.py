@@ -1654,3 +1654,4 @@ from . import ads_guide21  # noqa: F401  R191 part 5: the 21-step campaign guide
 from . import main_switches; app.include_router(main_switches.router); app.add_middleware(main_switches.RjiOff)  # owner 13 Dec: the six main switches on one card, each writing the switch that already exists (vibeloop5)
 from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
 from . import support_age; app.include_router(support_age.router)  # R67 row 62: support ticket rules by age (features.supportAgeRules OFF; vibeloop5)
+from . import enterprise, enterprise_admin; app.include_router(enterprise.router); app.include_router(enterprise_admin.router)  # LoopVib for Enterprise: companies, branches, requests (features.enterprise OFF; vibeloop4)

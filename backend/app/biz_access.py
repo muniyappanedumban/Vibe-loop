@@ -67,6 +67,7 @@ RULES = [
     ({"POST", "DELETE"}, R(r"^/business/audiences(/[^/]+)?$"), "campaigns.write"),
     ({"POST", "PUT", "PATCH", "DELETE"}, R(r"^/business/campaigns(/.*)?$"), "campaigns.write"),
 ]
+PART = "You work on part of this company. Open the company panel instead"
 STEP_UP = {"billing.write": "payment", "leads.export": "export", "reports.export": "export"}
 
 _need: contextvars.ContextVar[tuple | None] = contextvars.ContextVar("biz_need", default=None)
@@ -90,7 +91,16 @@ class BusinessAccessMiddleware(BaseHTTPMiddleware):
 
 
 def role_in(db: Session, u: M.User):
-    """(advertiser, role) for the owner or a workspace member; (None, None) if neither."""
+    """(advertiser, role) for the owner or a workspace member; (None, None) if neither. Somebody who may see only part of a company (enterprise.py) is neither here:
+    every page that shows the whole business is closed to them unless it asks for membership() and applies their part itself."""
+    a, role = membership(db, u)
+    if a and role != "owner":
+        from .enterprise import limited
+        if limited(db, a.id, u.id, role): return None, None
+    return a, role
+
+def membership(db: Session, u: M.User):
+    """(advertiser, role) as stored, also for somebody with only part of a company. Only /ent uses it, and the messages below."""
     from . import models_ads as A
     a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id))
     if a: return a, "owner"
@@ -102,8 +112,11 @@ def role_in(db: Session, u: M.User):
 def resolve(db: Session, u: M.User):
     """Used by routes_advertisers.my_adv: the business this person may act for, checked against the request's permission."""
     a, role = role_in(db, u)
+    if not a and membership(db, u)[0]: raise HTTPException(403, PART)
     if not a: raise HTTPException(404, "No business account — create one first")
+    from .enterprise import stopped
     ctx = _need.get()
+    if ctx is not None and not ctx[0].endswith(".read") and stopped(db, a.id): raise HTTPException(403, "This company is frozen. Ask LoopVib support.")
     if ctx is None: return a                                   # called outside a /business request (internal use)
     perm, auth, x_step = ctx
     if perm == "owner":

@@ -79,6 +79,8 @@ def run(db: Session) -> dict:
     for row in db.scalars(select(M.KV).where(M.KV.ns == "autotopup")).all():      # materialised: no savepoint runs against a live cursor
         adv_id, c = row.key, cfg(db, row.key)
         if not c["enabled"] or c["thresholdPaise"] <= 0: continue
+        from .enterprise import stopped
+        if stopped(db, adv_id): out["skipped"].append({"advertiser": adv_id, "reason": "company frozen"}); continue
         if not c["mandate"]: out["skipped"].append({"advertiser": adv_id, "reason": "no payment mandate"}); continue
         try:
             with db.begin_nested():      # a SAVEPOINT per advertiser: one failure rolls back only that advertiser (bg vibeloop8)
