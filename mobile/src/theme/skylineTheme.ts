@@ -45,7 +45,7 @@ export const sparkOnHero = (hex: string) => skyGrad ? skyColors('glow', 'light')
 
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
   const g = skyColors('glow', dark.social ? 'dark' : 'light'), h = skyColors('hush', dark.chat ? 'dark' : 'light');
-  C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft;
+  C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft; C.danger = g.danger;      // dark: the light mode's deep red was hard to see
   // "No green anywhere" (owner, via vibeloop1, 11 Dec): while Skyline is on, money and positive values use the module's blue,
   // and their soft fills the quiet fill; the meaning is carried by a + sign or arrow, never by colour alone. Old designs keep green.
   Object.assign(C, { money: g.accent, moneySoft: g.surface2, mint: g.accent, mintSoft: g.surface2 });

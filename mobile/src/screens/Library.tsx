@@ -1,5 +1,5 @@
 import { svgFace } from '../theme/skylineFonts';
-import { noGreen, skyHero, onSpark } from '../theme/skylineTheme';
+import { noGreen, skyHero, onSpark, skyTint } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
 import { useSectionOn } from '../lib/useSection';
@@ -120,7 +120,7 @@ export function Memory({ navigation }: any) {
             <Card key={l.id} style={{ marginBottom: 10 }}>
               <Text style={T.h3} numberOfLines={1}>{l.title}</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color={noGreen('#0D795C')} bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg="#FFEEDF" />
+                <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color={noGreen('#0D795C')} bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg={skyTint('#FFEEDF')} />
               </View>
             </Card>
           ))}
