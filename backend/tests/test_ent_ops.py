@@ -24,6 +24,7 @@ def test_stale_job_alert_and_webhook(client, admin, monkeypatch):
     assert client.put("/admin/ops/alert-sink", json={"webhookUrl": "http://insecure"}, headers=admin).status_code == 400
     r = client.put("/admin/ops/alert-sink", json={"enabled": True, "webhookUrl": "https://hooks.example/x", "minSeverity": "high"}, headers=admin).json()
     assert r["enabled"] and r["webhookUrl"].endswith("…")
+    jobs._beats.clear()      # a beat left by the test above turns stale by itself on a slow machine
     jobs._beats["t_dead"] = {"at": 0, "interval": 60, "pid": 1}
     sent = []
     db = SessionLocal()
