@@ -243,6 +243,14 @@
 "name": "Screen share in calls",
 "line": "People can share their screen in a one-to-one video call, in a browser only."
 },
+"callSimpleBar": {
+"name": "Simple call buttons",
+"line": "A call shows only Mute, Camera, Speaker, More and End; the other buttons open under More."
+},
+"callStats": {
+"name": "Call quality numbers",
+"line": "Phones send how fast calls connect and how smooth they are. Staff see daily totals, never a person."
+},
 "callSwipeAnswer": {
 "name": "Slide to answer",
 "line": "People slide to answer an incoming call instead of pressing the Answer button."
@@ -306,6 +314,18 @@
 "chatVideos": {
 "name": "Videos in chats",
 "line": "People can send videos in chats."
+},
+"chosenFlicks": {
+"name": "Videos for chosen people",
+"line": "People can share a video with only the people they pick, or with everyone except some."
+},
+"chosenPickNumber": {
+"name": "Pick people by number",
+"line": "When choosing who sees a post, people can find someone by phone number, if that person allows it."
+},
+"chosenPosts": {
+"name": "Posts for chosen people",
+"line": "People can share a post with only the people they pick, or with everyone except some."
 },
 "circleBridge": {
 "name": "Invite friends together",
@@ -1378,6 +1398,10 @@
 "name": "Quiz timer",
 "line": "Each quiz question has a time limit; when it runs out the answer counts as wrong."
 },
+"raji01": {
+"name": "RAJI basic answers",
+"line": "People can ask RAJI simple questions. It uses our help pages, saved map data and our own free model."
+},
 "rankingSimulator": {
 "name": "Feed ranking test",
 "line": "Staff can try new feed settings on a sample and compare with today's, without saving anything."
@@ -1446,6 +1470,10 @@
 "name": "RAJI chat",
 "line": "People can chat with RAJI, up to the number of messages their plan allows."
 },
+"rjiDoIt": {
+"name": "RAJI changes settings",
+"line": "People can tell RAJI to change one of their own settings. It shows the change and asks first."
+},
 "rjiDocuments": {
 "name": "RAJI document summary",
 "line": "People can paste a document's text and get a summary and its key lines from RAJI."
@@ -1457,6 +1485,10 @@
 "rjiEditor": {
 "name": "RAJI video editor list",
 "line": "People see RAJI's list of editing tools and can get an edit plan from a script or idea."
+},
+"rjiEverywhere": {
+"name": "Ask RAJI on every page",
+"line": "The menu and Search show one Ask RAJI button. Only the page's name goes with the question."
 },
 "rjiExternalModels": {
 "name": "RAJI advanced model",
@@ -1860,6 +1892,10 @@
 "travelMetro": {
 "name": "Metro on map",
 "line": "People can show metro and rail stations on the city map."
+},
+"travelNearMe": {
+"name": "Near me on the map",
+"line": "The city map shows food, shops, fuel, cash, health and views around the middle of the map."
 },
 "travelOfflineMap": {
 "name": "Offline city map",
