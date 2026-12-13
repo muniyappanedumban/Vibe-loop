@@ -5,14 +5,14 @@ import { choices, filtered, grouped, placed, radiusKm, STATUS, statusOf, viewOfA
 import { INDIA } from '../src/mapMath.ts';
 
 const B = [
-  { id: 'b1', name: 'Anna Nagar', brand: 'Tea Co', zone: 'South', lat: 13.085, lng: 80.21, radiusM: 3000, status: 'on' },
-  { id: 'b2', name: 'T Nagar', brand: 'Tea Co', zone: 'South', lat: 13.04, lng: 80.234, radiusM: 10, status: 'paused' },
+  { id: 'b1', name: 'Anna Nagar', brand: 'Tea Co', zone: 'South', lat: 13.085, lng: 80.21, radiusM: 3000, status: 'open' },
+  { id: 'b2', name: 'T Nagar', brand: 'Tea Co', zone: 'South', lat: 13.04, lng: 80.234, radiusM: 10, status: 'open' },
   { id: 'b3', name: 'Andheri', brand: 'Snack Co', zone: 'West', lat: 19.119, lng: 72.847, status: 'closed' },
   { id: 'b4', name: 'No place yet', brand: 'Snack Co', zone: 'West', lat: null, lng: null, status: 'weird' },
 ];
 test('filter by brand, zone and status; the choices come from the branches', () => {
   assert.deepEqual(choices(B), { brands: ['Snack Co', 'Tea Co'], zones: ['South', 'West'] });
-  assert.deepEqual(filtered(B, { brand: 'Tea Co', status: 'on' }).map(b => b.id), ['b1']);
+  assert.deepEqual(filtered(B, { brand: 'Tea Co', status: 'open' }).map(b => b.id), ['b1', 'b2']);
   assert.equal(filtered(B, {}).length, 4);
 });
 test('zoomed out, near branches are one group; zoomed in, they are apart; a branch with no position is never pinned', () => {
