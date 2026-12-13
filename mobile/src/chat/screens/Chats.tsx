@@ -113,6 +113,7 @@ import type { SealedFile } from '../sealMediaCore';
 import { keepPlace } from '../../lib/chatSync';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import { useCovered, withVault } from '../../components/VaultGate';
+import { DuetToggle, DuetAsk } from '../Duet';
 import { VoiceTranscript, MsgTranslate, openChatFile, useChatTranslate, TR_LANGS } from '../MsgExtras';
 import { okToUploadNow } from '../../lib/netWarn';
 import { useShown, useVault, useVaultForCounts, useVaultIds, vaultNow } from '../vault';
@@ -659,6 +660,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, true).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.Chats.approve", "Approve")}</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, false).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.coral, fontWeight: '700' }}>{$t("app.chat.screens.Chats.block", "Block")}</Text></Pressable>
           </View>)}</View> : null}
+        <DuetAsk c={c} post={sendCard} />
         <View style={[s.composer, typing && { backgroundColor: typing.bar, borderColor: typing.bar }]}>
           <Pressable accessibilityRole="button" onPress={() => setAttach(!attach)} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.attach", "Attach")}><ChatIcon name="plus" size={20} color={CC.ink} /></Pressable>
           {txt.length > 3500 ? <Text style={{ position: 'absolute', right: 70, top: -18, fontSize: 11, fontWeight: '700', color: txt.length > 4000 ? CC.coral : CC.inkSoft }} accessibilityLiveRegion="polite">{4000 - txt.length} left</Text> : null}
@@ -866,6 +868,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
         <CChip key={m} icon="mute" label={`Mute ${l}`} onPress={() => patch({ muteForMin: m })} />)}</View> : null}
       {lockOn || c.locked ? <CRow icon="lock" title={$t("app.chat.screens.Chats.vibe_lock", "Vibe Lock")} sub={$t("app.chat.screens.Chats.needs_device_authentication_to_open", "Needs device authentication to open")} right={<CToggle value={c.locked} onChange={v => patch({ locked: v })} label={$t("app.chat.screens.Chats.lock_chat", "Lock chat")} />} /> : null}
       <TranslateChat convId={c.id} locked={!!c.locked} />
+      <DuetToggle c={c} />
       {!c.group && safetyNumOn ? <CRow icon="lock" title={$t('app.chat.screens.Chats.safety_number', 'Safety number')} sub={$t('app.chat.screens.Chats.safety_number_sub', 'Check that nobody reads along')} onPress={() => nav.navigate('SafetyNumber', { userId: (c.members as any)[0]?.id, name: c.title })} /> : null}
       <ChatExceptions convId={c.id} group={!!c.group} peerId={(c.members as any)[0]?.id} show={show} />
       <Text style={[ct.tiny, { marginTop: S.sm }]}>{$t("app.chat.screens.Chats.fade_chat_disappearing", "FADE CHAT (DISAPPEARING)")}</Text>

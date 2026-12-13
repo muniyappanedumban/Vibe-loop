@@ -1,0 +1,53 @@
+// RJI Duet controls for a 1:1 Hush chat (owner 13 Dec, behind features.rji + rjiTools + rjiDuet, all OFF by default).
+// DuetToggle sits in the chat's settings; DuetAsk sits above the message box and shows only once both people turned Duet on.
+// RJI AI never reads the chat: only the question typed here is sent, and the answer goes into the chat only when I tap Post.
+import React, { useEffect, useState } from 'react';
+import { create } from 'zustand';
+import { Text, View } from 'react-native';
+import { CC } from './theme';
+import { CBtn, CInput, CRow, CToggle, ct } from './ui';
+import { call } from '../lib/api';
+import { useConfig } from '../lib/config';
+import { DUET_PRIVACY, DUET_Q_MAX, duetCanAsk, duetPost, duetShown, duetSub, type DuetState } from './duetRules';
+
+const useDuet = create<{ by: Record<string, DuetState>; set: (id: string, st: DuetState) => void }>(set => ({ by: {}, set: (id, st) => set(s => ({ by: { ...s.by, [id]: st } })) }));
+const path = (id: string) => `/rji/duet/${encodeURIComponent(id)}`;
+
+function useDuetState(convId: string, on: boolean) {
+  const st = useDuet(s => s.by[convId]) ?? null; const put = useDuet(s => s.set); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (on) call<DuetState>('GET', path(convId)).then(r => { put(convId, r); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load Duet')); }, [on, convId, put]);
+  return { st, err, setErr, put };
+}
+
+export function DuetToggle({ c }: { c: { id: string; group?: boolean; title?: string } }) {
+  const on = useConfig(x => duetShown(x.cfg.features as any, c)); const { st, err, setErr, put } = useDuetState(c.id, on); const [busy, setBusy] = useState(false);
+  if (!on) return null;
+  const flip = (v: boolean) => { if (busy) return; setBusy(true); call<DuetState>('PUT', path(c.id), { on: v }).then(r => { put(c.id, r); setErr(null); }).catch(e => setErr(e?.message ?? 'Not saved')).finally(() => setBusy(false)); };
+  return <View>
+    <CRow icon="spark" title="RJI Duet" sub={duetSub(st, c.title || 'your friend')} right={<CToggle value={!!st?.you} onChange={flip} label="RJI Duet in this chat" />} />
+    <Text style={[ct.small, { marginBottom: 6 }]}>{DUET_PRIVACY}</Text>
+    {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}</View>;
+}
+
+export function DuetAsk({ c, post }: { c: { id: string; group?: boolean }; post: (text: string) => Promise<any> }) {
+  const on = useConfig(x => duetShown(x.cfg.features as any, c)); const { st } = useDuetState(c.id, on);
+  const [open, setOpen] = useState(false); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false);
+  const [ans, setAns] = useState<{ q: string; text: string } | null>(null); const [note, setNote] = useState<string | null>(null);
+  if (!on || !st?.active) return null;
+  if (!open) return <View style={{ flexDirection: 'row', marginBottom: 6 }}><CBtn small kind="ghost" icon="spark" title="Ask RJI" onPress={() => setOpen(true)} /></View>;
+  const ask = () => { const asked = q.trim(); setBusy(true); setNote(null); setAns(null);
+    call<{ available: boolean; text: string | null; note: string | null }>('POST', `${path(c.id)}/ask`, { q: asked })
+      .then(r => (r.available && r.text ? setAns({ q: asked, text: r.text }) : setNote(r.note ?? 'RJI AI could not answer right now.'))).catch(e => setNote(e?.message ?? 'RJI AI could not answer right now.')).finally(() => setBusy(false)); };
+  const send = () => { if (!ans) return; setBusy(true); post(duetPost(ans.q, ans.text)).then(() => { setAns(null); setQ(''); setOpen(false); }).catch(e => setNote(e?.message ?? 'Not sent')).finally(() => setBusy(false)); };
+  return <View style={{ borderWidth: 1, borderColor: CC.line, borderRadius: 16, padding: 10, marginBottom: 6, gap: 6 }}>
+    <Text style={ct.tiny}>RJI DUET</Text>
+    <CInput label="Ask RJI AI" value={q} onChangeText={setQ} maxLength={DUET_Q_MAX} multiline placeholder="Type a question for both of you" />
+    <Text style={ct.small}>{DUET_PRIVACY}</Text>
+    {ans ? <View style={{ gap: 4 }}><Text style={ct.tiny}>RJI AI (AI-WRITTEN)</Text><Text style={{ color: CC.ink }}>{ans.text}</Text></View> : null}
+    {note ? <Text style={ct.small} accessibilityRole="alert">{note}</Text> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {ans ? <CBtn small title="Post to chat" disabled={busy} onPress={send} /> : null}
+      <CBtn small kind={ans ? 'ghost' : 'aqua'} title={busy && !ans ? 'Thinking…' : ans ? 'Ask again' : 'Ask'} disabled={!duetCanAsk(st, q, busy)} onPress={ask} />
+      <CBtn small kind="ghost" title="Close" onPress={() => { setOpen(false); setAns(null); setNote(null); }} /></View>
+  </View>;
+}
