@@ -13,7 +13,7 @@ import { sendReport, ReportState, reportWords } from '../lib/report';
 import { barcode, bestPick, cleanLink, Want } from '../lib/worthitRules';
 import { chosenOf, NO_BEST, Product, ratingLine, Reviews, shared, toItem, useCompare } from '../lib/worthitApp';
 
-const SENT = 'Your review is posted', GONE = 'Deleted', BAD_LINK = 'Enter a full https link to the product page', BAD_CODE = 'That barcode doesn’t add up. Please check the digits';
+const SENT = 'Your review is posted', REDONE = 'Your review is changed', GONE = 'Deleted', BAD_LINK = 'Enter a full https link to the product page', BAD_CODE = 'That barcode doesn’t add up. Please check the digits';
 const words = (e: any) => e?.message || 'That did not work. Please try again.';
 /** Loads again when the screen is shown; an older answer never replaces a newer one, and leaving drops it. */
 function useFresh<X>(get: () => Promise<X>, key: string) {
@@ -82,6 +82,7 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
             <Text style={T.body}>{`${x.rating} of 5 · ${x.author?.handle ?? ''}`}</Text>
             {x.gifted ? <Ev motionKey="both.moment_worthit_65" kind="stamp"><Text style={T.small}>Says they got it for free</Text></Ev> : null}
             {x.text ? <Text style={[T.body, { marginTop: 4 }]}>{x.text}</Text> : null}
+            {rep[x.id] === 'sent' ? <MomentArt motionKey="both.moment_worthit_67" /> : null}
             {x.author?.id === me ? <Btn small kind="ghost" title="Delete my review" disabled={busy} onPress={() => run(async () => { await call('DELETE', `/me/reviews/${x.id}`); return GONE; })} />
               : <Btn small kind="ghost" title={reportWords(rep[x.id] ?? 'idle', 'Report', 'Reported')} disabled={(rep[x.id] ?? 'idle') !== 'idle'} onPress={() => sendReport(call, `review:${x.id}`, 'Reported from WorthIt', s => setRep(o => ({ ...o, [x.id]: s })), t => setSaid({ t, bad: true }))} />}
           </Card></Ev>
@@ -90,8 +91,8 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Ev key={n} motionKey="both.moment_worthit_57" kind="pop" when={stars === n} trigger={stars}><Chip label={`${n}`} active={stars === n} onPress={() => setStars(n)} /></Ev>)}</View>
         <Field label="What you found (optional)" value={text} onChangeText={setText} maxLength={1000} multiline />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Toggle value={gifted} onChange={setGifted} label="I got it for free" /><Text style={[T.body, { flex: 1 }]}>I got it for free</Text></View>
-        {said?.t === SENT ? <MomentArt motionKey="both.moment_worthit_60" trigger={said} /> : null}<Ev motionKey="both.moment_worthit_60" kind="rise" when={said?.t === SENT} trigger={said}><Ev motionKey="both.moment_worthit_64" kind="slide" when={said?.t === GONE} trigger={said}><Saying text={said?.t ?? null} bad={said?.bad} /></Ev></Ev>
-        <Btn title={busy ? 'Working…' : 'Post review'} disabled={busy || !stars} onPress={() => run(async () => { await call('POST', `/posts/${id}/worthit/reviews`, { rating: stars, text: text.trim(), gifted }); setStars(0); setText(''); setGifted(false); return SENT; })} />
+        {said?.t === SENT ? <MomentArt motionKey="both.moment_worthit_60" trigger={said} /> : said?.t === REDONE ? <MomentArt motionKey="both.moment_worthit_63" trigger={said} /> : null}<Ev motionKey="both.moment_worthit_60" kind="rise" when={said?.t === SENT} trigger={said}><Ev motionKey="both.moment_worthit_64" kind="slide" when={said?.t === GONE} trigger={said}><Saying text={said?.t ?? null} bad={said?.bad} /></Ev></Ev>
+        <Btn title={busy ? 'Working…' : 'Post review'} disabled={busy || !stars} onPress={() => run(async () => { await call('POST', `/posts/${id}/worthit/reviews`, { rating: stars, text: text.trim(), gifted }); setStars(0); setText(''); setGifted(false); return mine ? REDONE : SENT; })} />
       </>}
     </Ev>
   );
