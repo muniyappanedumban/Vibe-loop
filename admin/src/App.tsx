@@ -158,6 +158,7 @@ import { WebPropertiesPage } from './pages/WebProperties';
 import { limitRows } from './limitRows';
 import { PriceComparePage } from './pages/PriceCompare';
 import { MarketingPlansPage } from './pages/MarketingPlans';
+import { MainSwitches } from './pages/MainSwitches';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 
@@ -657,6 +658,7 @@ function Dashboard() {
         <div><h2>Today on VibeLoop</h2><p>Counts and queues below come from the server ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
+      {may('config.read') ? <MainSwitches /> : null}
       <div className="kpis">
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
         <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} />

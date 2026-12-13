@@ -1643,3 +1643,4 @@ from . import creator_bridge; app.include_router(creator_bridge.router)  # item 
 from . import creator_cards; app.include_router(creator_cards.router)  # L1538 Collab Map + Creator Trust Card, read-only (features.collabMap / creatorTrustCard OFF; vibeloop6)
 from . import routes_learn_route_more; app.include_router(routes_learn_route_more.router)  # R186 Learn Route: saved, planner, map point, landing names (each switch OFF; vibeloop5)
 from . import ads_guide21  # noqa: F401  R191 part 5: the 21-step campaign guide on the Ads website (features["adworks.guide21"] OFF; vibeloop5)
+from . import main_switches; app.include_router(main_switches.router); app.add_middleware(main_switches.RjiOff)  # owner 13 Dec: the six main switches on one card, each writing the switch that already exists (vibeloop5)
