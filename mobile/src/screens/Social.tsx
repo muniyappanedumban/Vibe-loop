@@ -493,7 +493,7 @@ export function Home({ navigation }: any) {
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => glowUnread(x.notices as any));
-  const glowMsgs = useConfig(x => (x.cfg.features as any)?.glowMessages === true); const glowUnread = useInboxUnread('glow');
+  const glowMsgs = useConfig(x => (x.cfg.features as any)?.glowMessages === true); const msgUnread = useInboxUnread('glow');
   const simpleShell = useSimple(); const both = usePulse();   /* the one count for the whole app (lib/counts) */ const msgsOn = useConfig(x => x.cfg.modules.chat !== false);
   const skyHome = useSkyline('glow');   // R190: Skyline draws the Daily Spark mark as an icon tile (no green art)
   const plain = usePlain();   // curated #048: no stat strip or Daily Spark card on the home page (both stay in Control Room and Extras)
@@ -534,7 +534,7 @@ export function Home({ navigation }: any) {
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
         {simpleShell ? null : <OurAppsTopButton />}{/* Simple LoopVib: one header: me, the Glow/Hush switch, the bell */}
         {skyHome ? null : <SearchEntry navigation={navigation} from="home" />}
-        {simpleShell && msgsOn ? <IconBtn name="chat" label={$t("app.screens.Social.messages", "Messages")} badge={glowMsgs ? glowUnread : both['chat']} onPress={() => glowMsgs ? navigation.navigate('GlowMessages') : switchModule(navigation, 'chat')} /> : null}{/* Simple LoopVib, owner 13 Dec: Glow's own door to messages, with the unread count, beside the bell */}
+        {simpleShell && msgsOn ? <IconBtn name="chat" label={$t("app.screens.Social.messages", "Messages")} badge={glowMsgs ? msgUnread : both['chat']} onPress={() => glowMsgs ? navigation.navigate('GlowMessages') : switchModule(navigation, 'chat')} /> : null}{/* Simple LoopVib, owner 13 Dec: Glow's own door to messages, with the unread count, beside the bell */}
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} />
       </View>
       {simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} /><HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />

@@ -68,3 +68,13 @@ def test_the_clean_up_really_lowers_the_noise_and_the_command_runs(tmp_path):
         out = str(tmp_path / f"{n}.mp4"); cmd = R.build_cmd(src, out, {"noise": n, "eq": [4, 0, 0, 2, 0], "picture": 100}, True)
         subprocess.run(cmd, check=True, timeout=120); got[n] = gap(out)
     assert got["less"] > got["off"] + 4 and got["least"] > got["less"] + 2, got
+
+def test_rji_offers_only_what_is_on(client, riya, monkeypatch):
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); assert CS.rji_ask(db, u, "travel mode please") is None
+        switch(monkeypatch, "clearSound", "rjiSound"); assert CS.rji_ask(db, u, "travel mode please") is None      # modes are still off
+        switch(monkeypatch, "soundModes", "soundBoost"); assert CS.rji_ask(db, u, "travel mode please")["sound"] == {"mode": "travel"}
+        assert CS.rji_ask(db, u, "make it louder")["sound"] == {"louder": True} and CS.rji_ask(db, u, "cut the background noise") is None
+        assert CS.rji_ask(db, u, "what is the weather") is None
