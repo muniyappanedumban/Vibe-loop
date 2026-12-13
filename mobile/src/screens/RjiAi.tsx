@@ -269,7 +269,7 @@ export function RjiInbox({ navigation }: any) {
       <Field label={$t('app.screens.RjiInbox.draft', 'Reply (edit before sending)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         <Btn small title={$t('app.screens.RjiInbox.send', 'Send')} style={{ flex: 1 }} onPress={() => act((edit[it.id] && edit[it.id] !== it.draft ? call('PUT', `/rji/inbox/${it.id}`, { draft: edit[it.id] }) : Promise.resolve()).then(() => call('POST', `/rji/inbox/${it.id}/send`)), 'Sent')} />
-        <Btn small kind="ghost" title={$t('app.screens.RjiInbox.drop', 'Drop')} onPress={() => act(call('DELETE', `/rji/inbox/${it.id}`), 'Dropped')} />
+        <Btn small kind="ghost" title={$t('app.screens.RjiInbox.drop', 'Discard')} onPress={() => act(call('DELETE', `/rji/inbox/${it.id}`), 'Discarded')} />
       </View>
       {it.kind === 'dm' && it.convId ? <ToggleRow label={$t('app.screens.RjiInbox.autochat', 'Pick this chat for “Only chats I pick” (sends by itself only in that approval mode, with an Auto rule; labelled RAJI)')} value={autoIds.includes(it.convId)} onChange={v => act(call('PUT', `/rji/autochat/${it.convId}`, { on: v }), v ? 'Chat picked' : 'Chat no longer picked')} /> : null}</Card>)}
     {autoIds.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.autolist', 'CHATS I PICKED FOR SENDING BY ITSELF')} · {autoIds.length}</Text>

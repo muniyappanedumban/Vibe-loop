@@ -70,7 +70,7 @@ export function AutomodCard({ cid, admin, show }: { cid: string; admin: boolean;
       <CRow title={$t('app.chat.community.flood', 'Messages a minute per member')} right={<>{[0, 5, 10, 30].map(n => <CChip key={n} label={n ? String(n) : $t('app.chat.community.any', 'any')} active={am.floodPerMin === n} onPress={() => put({ ...am, floodPerMin: n })} />)}</>} />
       {(held.d?.items || []).map(h => <CRow key={h.id} title={h.text} sub={$t('app.chat.community.held', 'Waiting for review')} right={<>
         <CChip label={$t('app.chat.community.post', 'Post')} onPress={() => run(call('POST', `/conv/${cid}/group/held/${h.id}`, { post: true }), $t('app.chat.community.posted', 'Posted'), show, held.load)} />
-        <CChip label={$t('app.chat.community.drop', 'Drop')} onPress={() => run(call('POST', `/conv/${cid}/group/held/${h.id}`, { post: false }), $t('app.chat.community.dropped', 'Dropped'), show, held.load)} /></>} />)}
+        <CChip label={$t('app.chat.community.drop', 'Discard')} onPress={() => run(call('POST', `/conv/${cid}/group/held/${h.id}`, { post: false }), $t('app.chat.community.dropped', 'Discarded'), show, held.load)} /></>} />)}
     </CCard>
   );
 }
