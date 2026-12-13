@@ -22,3 +22,10 @@ test('its two motions are in both catalogues, off by default', () => {
     for (const k of ['hush.call_plan_card', 'hush.call_plan_join']) { const r = cat.find((x: any) => x.key === k); assert.ok(r, k); assert.equal(r.default, false); assert.match(src, new RegExp(`motionKey="${k.replace('.', '\\.')}"`)); }
   }
 });
+test('callSimpleBar (OFF): four main buttons and More; a held or shared call never hides its way back', () => {
+  const s = readFileSync('src/chat/screens/Parity.tsx', 'utf8');
+  assert.match(s, /callSimpleBar === true/); assert.match(s, /const xtra = !simpleBar \|\| more \|\| held \|\| sharing;/);
+  for (const k of ['app.chat.screens.Parity.hold', 'app.chat.screens.Parity.switch_to_video', "'Camera look'", "'Share screen'", 'app.chat.screens.Parity.switch_camera']) { const line = s.split('\n').find(l => l.includes(k) && l.includes('<Btn'))!; assert.ok(line.includes('{live && xtra && '), k); }
+  for (const k of ["label={muted ? 'Unmute' : 'Mute'}", "label={camOff ? 'Turn camera on' : 'Turn camera off'}", "label={speaker ? 'Use earpiece' : 'Use speaker'}"]) { const line = s.split('\n').find(l => l.includes(k))!; assert.ok(!line.includes('xtra'), k); }
+  assert.match(s, /\{live && simpleBar \? <Btn on=\{more\} icon="more"/);
+});
