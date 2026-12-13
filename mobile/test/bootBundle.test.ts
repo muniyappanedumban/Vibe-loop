@@ -25,7 +25,17 @@ test('paths match the exact strings the screens ask for', () => {
 });
 test('api and sync are wired, and only when the switch is on', () => {
   const api = readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8'), sync = readFileSync(new URL('../src/lib/sync.ts', import.meta.url), 'utf8');
-  assert.match(api, /bootBundle'\)\.take\(path/);
+  assert.ok(api.includes('BB.wants(path, acct)'));
   assert.match(sync, /features\?\.bootstrapBundle === true/);
   assert.match(sync, /bundledFor = ''; require\('\.\/bootBundle'\)\.clear\(\)/);
+});
+test('a read asked while /bootstrap is on its way waits for it, then falls back if the bundle lacks it', async () => {
+  const { expect: ex, wants, takeAsync } = await import('../src/lib/bootBundle');
+  clear(); let done!: () => void; const p = new Promise<void>(r => (done = r));
+  ex(['/status', '/pulse'], 'a', p);
+  assert.equal(wants('/status', 'a'), true); assert.equal(wants('/status', 'b'), false); assert.equal(wants('/other', 'a'), false);
+  const got = takeAsync('/status', 'a'), miss = takeAsync('/pulse', 'a');
+  fill({ '/status': { up: 1 } }, 'a'); done();
+  assert.deepEqual(await got, { hit: true, v: { up: 1 } }); assert.equal((await miss).hit, false);
+  assert.equal(wants('/pulse', 'a'), false);                    // the wait ends with the answer
 });

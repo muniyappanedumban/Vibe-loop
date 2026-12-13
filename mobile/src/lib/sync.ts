@@ -21,8 +21,10 @@ export async function bootstrap() {
   const BB = require('./bootBundle'); let bundled = false;
   try { bundled = require('./config').useConfig.getState().cfg?.features?.bootstrapBundle === true; } catch {}
   const acct = String(useSession.getState().activeId ?? ''); if (bundledFor === acct) bundled = false;
-  const path = bundled ? BB.withQuery(BB.bootPaths(await require('./device').deviceId(), require('react-native').Platform.OS === 'ios' ? 'ios' : require('react-native').Platform.OS === 'android' ? 'android' : 'web')) : '/bootstrap';
-  const d = await call<any>('GET', path); if (!same(mine) || t !== turn) return;
+  const paths: string[] = bundled ? BB.bootPaths(await require('./device').deviceId(), require('react-native').Platform.OS === 'ios' ? 'ios' : require('react-native').Platform.OS === 'android' ? 'android' : 'web') : [];
+  const path = bundled ? BB.withQuery(paths) : '/bootstrap';
+  const req = call<any>('GET', path); if (bundled) BB.expect(paths, acct, req);
+  const d = await req; if (!same(mine) || t !== turn) return;
   if (bundled) { bundledFor = acct; BB.fill(d?.bundle, acct); }   // another account's, or an older answer than one that started later
   // An older server may leave out lists this app reads; missing or wrong-typed lists become empty so no screen crashes.
   const L = (v: any) => (Array.isArray(v) ? v : []);
