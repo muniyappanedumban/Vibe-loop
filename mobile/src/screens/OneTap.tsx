@@ -9,6 +9,7 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadState, Remark } from '../components/UI';
 import { call } from '../lib/api';
 import { Ev } from '../lib/motionEvent';
+import { MomentArt } from '../components/MomentArt';
 import { addPage, mayAsk, mayForget, nameOf as nameOfRule, namesFrom, OneTapOrder, orderLine, stateWord, total } from '../lib/onetapRules';
 
 /** The order's word moves once when its state changes while you look; each state has its own switch. */
@@ -64,7 +65,7 @@ export function OneTap() {
         {d.items.map(o => (
           <Ev key={o.id} motionKey="both.moment_onetap_64" kind="rise"><Card style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={T.h3}>{nameOf(o.app)}</Text><Ev motionKey={stateMotion(o.app, o.state)} kind="rise" trigger={o.state}><Text style={T.body}>{stateWord(o.state)}</Text></Ev>
+              <Text style={T.h3}>{nameOf(o.app)}</Text><MomentArt motionKey={stateMotion(o.app, o.state)} trigger={o.state} /><Ev motionKey={stateMotion(o.app, o.state)} kind="rise" trigger={o.state}><Text style={T.body}>{stateWord(o.state)}</Text></Ev>
             </View>
             <Text style={T.small}>{[dateTime(o.at), total(o), o.ref ?? ''].filter(Boolean).join(' · ')}</Text>
             {o.text ? <Text style={[T.body, { marginTop: 6 }]}>{o.text}</Text> : null}
