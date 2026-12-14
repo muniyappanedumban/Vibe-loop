@@ -96,4 +96,5 @@ def apply(b: MagicIn, u: M.User = Depends(current_user), db: Session = Depends(g
     db.commit()
     from . import storage
     storage.commit(os.path.join(render.media_dir(), url.split("/")[-1]), url.split("/")[-1], "image/jpeg")
-    return {"url": url, "filter": b.filter, "strength": b.strength}
+    from .media_links import view      # private until it is posted: the owner's own short link to look at it
+    return {"url": url, "filter": b.filter, "strength": b.strength, "view": view(db, url, u.id)}

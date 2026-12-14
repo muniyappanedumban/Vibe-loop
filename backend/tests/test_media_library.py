@@ -36,9 +36,10 @@ def test_created_is_own_media_only_and_never_sealed_view_once_or_held(client, ri
         M.MediaFile(id="ml_sealed", owner_id=ME, mime="application/octet-stream", size=10, kind="sealed"),
         M.MediaFile(id="ml_once", owner_id=ME, mime="image/jpeg", size=10, kind="image", view_once=True),
         M.MediaFile(id="ml_held", owner_id=ME, mime="image/jpeg", size=10, kind="image", scan_status="pending"),
+        M.MediaFile(id="ml_copy", owner_id=ME, mime="image/jpeg", size=10, kind="image", scan_note="watermark copy"),      # made for saving, not by the person
         M.MediaFile(id="ml_theirs", owner_id=OTHER, mime="image/jpeg", size=10, kind="image"))
     got = ids(client, riya)
-    assert "ml_mine" in got and "ml_vid" in got and not {"ml_sealed", "ml_once", "ml_held", "ml_theirs"} & set(got)
+    assert "ml_mine" in got and "ml_vid" in got and not {"ml_sealed", "ml_once", "ml_held", "ml_theirs", "ml_copy"} & set(got)
     assert "ml_vid" not in ids(client, riya, kind="image")
     one = next(i for i in client.get("/me/media-library", headers=riya).json()["items"] if i["id"] == "ml_mine")
     assert one["url"] == "/media/ml_mine.jpg" and one["kind"] == "image"

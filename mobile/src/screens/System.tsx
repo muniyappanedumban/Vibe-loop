@@ -1,3 +1,4 @@
+import { useSimple } from '../lib/simple';
 import { pageSideOpen } from '../lib/sides';
 import { NotifTools } from '../components/NotifTools';
 import { auditWords } from '../lib/auditWords';
@@ -158,6 +159,8 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
   return deep ? <Section title={title}>{children}</Section> : <CollapsibleSection screen="Settings" id={id} index={i} title={title}>{children}</CollapsibleSection>;
 }
 export function Settings({ route, navigation }: any) {
+  const simple = useSimple();      // Simple LoopVib: the plain words are the title
+  const plainSec: Record<string, string> = { account: $t("app.screens.System.account_security", "Account & security"), privacy: $t("app.screens.System.privacy_data", "Privacy & data"), notifications: $t("app.chat.screens.HushSettings.notifications", "Notifications"), creation: $t("app.screens.System.creation_costs", "Creation & costs"), monetisation: $t("app.screens.System.monetisation", "Monetisation"), audit: $t("app.screens.System.audit_trail_this_device", "Audit trail (this device)") };
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
   const newAuth = useSwitch('newAuthUI');
   const duetsOn = useConfig(c => (c.cfg.features as any).duets === true);
@@ -180,7 +183,7 @@ export function Settings({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-        <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><Header title={sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
+        <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><Header title={simple ? (sec ? plainSec[sec] : $t("app.screens.Extras.settings", "Settings")) : sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec && !simple ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
         {!sec ? <SectionsToolbar screen="Settings" /> : null}
         {!sec ? <FeedbackPrompt app="glow" /> : null}
         {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>

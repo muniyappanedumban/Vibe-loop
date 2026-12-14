@@ -43,6 +43,7 @@ def test_erase_own_only_and_original_kept(client, riya, admin, on):
 def test_sizes(client, riya, on):
     r = client.post("/media/magic-edit/sizes", headers=riya, json={"url": upload(client, riya), "sizes": ["1:1", "9:16"]}); assert r.status_code == 200, r.text
     assert [pixels(client, riya, x["url"]).size for x in r.json()["items"]] == [(1080, 1080), (1080, 1920)]
+    assert all(client.get(r.json()["view"][x["url"]]).status_code == 200 for x in r.json()["items"])      # the owner's short link shows it without a sign-in
 
 def test_days_count_failed_edit_not_counted_and_free_person(client, riya, admin, on):
     assert client.put("/admin/magic-edit", headers=admin, json={"tools": {"sizes": {"perDay": 2}}}).status_code == 200

@@ -8,7 +8,7 @@ import { useConfig } from './config';
 const on = (k: string) => (useConfig.getState().cfg.features as any)?.[k] === true;
 async function lib() {
   // @ts-ignore: owner-approved package (12 Dec); types come with npm ci
-  const M: any = await import('expo-media-library');
+  const M: any = await import('expo-media-library/legacy');      // in version 58 the plain import throws on every save
   const p = await M.requestPermissionsAsync(true);      // write only: we add to the gallery, we never read it
   if (p.status !== 'granted') throw new Error('Photo access was not given');
   return M;
@@ -16,10 +16,11 @@ async function lib() {
 export async function saveUrlToGallery(url: string, name: string): Promise<'gallery' | 'browser'> {
   if (Platform.OS === 'web' || !on('mediaDownloads')) { await Linking.openURL(url); return 'browser'; }
   const F: any = await import('expo-file-system/legacy');
-  const to = F.cacheDirectory + `save-${Date.now()}-${name.replace(/[^\w.-]/g, '_')}`;
+  const end = /\.\w{2,5}$/.test(name) ? '' : url.split('?')[0].match(/\.\w{2,5}$/)?.[0] ?? '';      // the phone tells a photo from a video by the ending; without one it refuses the file
+  const to = F.cacheDirectory + `save-${Date.now()}-${name.replace(/[^\w.-]/g, '_')}${end}`;
   const out = await F.downloadAsync(url, to);
   if (!out || (out.status && out.status >= 400)) throw new Error('The download didn\'t finish');
-  try { await (await lib()).saveToLibraryAsync(out.uri); } finally { F.deleteAsync(out.uri, { idempotent: true }).catch(() => {}); }
+  try { const M = await lib(); await M.saveToLibraryAsync(out.uri).catch(() => { throw new Error('The photo or video could not be saved. Try again.'); }); } finally { F.deleteAsync(out.uri, { idempotent: true }).catch(() => {}); }
   return 'gallery';
 }
 export const autoSaveWanted = () => Platform.OS !== 'web' && on('autoSaveOwnPosts') && ((require('../store/useStore').useStore.getState().settings ?? {}) as any).autoSaveOwn === true;

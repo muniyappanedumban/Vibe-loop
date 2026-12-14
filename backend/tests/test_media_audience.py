@@ -79,3 +79,10 @@ def test_a_profile_video_and_a_channel_post_keep_todays_rule(client, riya, place
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "profile_video": up["url"]}; db.commit()
         assert _used_elsewhere(db, up["id"])
+def test_the_author_can_save_the_file_of_a_narrow_post_and_a_made_up_link_stays_shut(client, riya, admin, place):
+    """The phone's download sends no sign-in: the save link alone opens the file (it was 404 for a Circle post or a private account)."""
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"mediaDownloads": True, "postsDownloads": True}}).status_code == 200
+    up = place.upload(client, riya); p = post(client, riya, up["url"], "circle")
+    r = client.get(f"/posts/{p['id']}/download", headers=riya); assert r.status_code == 200, r.text
+    assert opens(client, r.json()["url"]) and not opens(client, r.json()["url"][:-1] + "~") and not opens(client, up["url"])
+    assert client.get(f"/posts/{p['id']}/download", headers=person(STRANGER_ID)).status_code == 404

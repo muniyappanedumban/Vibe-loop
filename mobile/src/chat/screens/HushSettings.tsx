@@ -554,7 +554,7 @@ function TonePreview() {
 function PhotoExcept({ hidden, onChange }: { hidden: string[]; onChange: (ids: string[]) => void }) {
   const on = useConfig(x => (x.cfg.features as any).photoExcept === true); const all = useChat(x => x.friends); const [q, setQ] = useState('');
   const friends = q.trim() ? all.filter(f => `${f.name} ${f.handle}`.toLowerCase().includes(q.trim().toLowerCase())) : all;
-  if (!on && !hidden.length) return null;
+  if (!hidden.length && (!on || !all.length)) return null;
   const flip = (id: string) => onChange(hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id]);
   return (<>
     <Text style={[ct.small, { fontWeight: '700', color: CC.ink, marginTop: 8 }]}>{$t("app.chat.screens.HushSettings.hide_photo_from", "Hide my photo from")}</Text>

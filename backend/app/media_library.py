@@ -44,7 +44,8 @@ def media_library(section: Literal["created", "received"] = "created", kind: Lit
     F = M.MediaFile
     shown = (F.kind != "sealed", F.view_once == False, F.scan_status == "clean")  # noqa: E712
     if section == "created":
-        q = select(F).where(F.owner_id == u.id, *shown)
+        from .wm_copy import own_files      # a copy made for saving is not something the person made
+        q = select(F).where(F.owner_id == u.id, own_files(), *shown)
         if kind: q = q.where(F.kind == kind)
         rows = db.scalars(q.order_by(F.at.desc(), F.id).offset(cursor).limit(PAGE + 1)).all()
         items = [_item(m) for m in rows[:PAGE]]

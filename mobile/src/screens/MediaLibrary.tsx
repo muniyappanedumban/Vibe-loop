@@ -12,6 +12,7 @@ import { MediaPlayer } from '../components/MediaPlayer';
 import { call, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { clipSource } from '../lib/showUrl';
+import { picture } from '../lib/picture';
 import { useDownloads, queueOf } from '../lib/downloads';
 import { C, S, T } from '../theme/tokens';
 
@@ -36,6 +37,7 @@ export function MediaLibrary() {
   const shown = section === 'downloads' ? dl.map(d => ({ id: d.id, url: d.localUri ?? '', kind: d.kind === 'document' ? 'file' : d.kind, name: d.name })) : items;
   const list = kind === 'all' ? shown : shown.filter(m => m.kind === kind);
   const abs = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+  const pic = (u: string, side: number): any => { const x: any = clipSource(abs(u)), o = typeof x === 'string' ? { uri: x } : x; return { ...o, uri: picture(o.uri, side) }; };      // a picture needs {uri}; a bare address shows nothing
   const label: Record<Section, string> = { created: $t("app.screens.MediaLibrary.created", "Made by you"), received: $t("app.screens.MediaLibrary.received", "Received"), saved: $t("app.screens.MediaLibrary.saved", "Saved"), downloads: $t("app.screens.MediaLibrary.downloads", "Downloads") };
   const kinds: Record<Kind, string> = { all: $t("app.screens.MediaLibrary.all", "All"), image: $t("app.screens.MediaLibrary.photos", "Photos"), video: $t("app.screens.MediaLibrary.videos", "Videos"), file: $t("app.screens.MediaLibrary.documents", "Documents") };
   return <Screen><Header title={$t("app.screens.MediaLibrary.title", "Media library")} />
@@ -46,12 +48,12 @@ export function MediaLibrary() {
       ListEmptyComponent={<Text style={T.small}>{$t("app.screens.MediaLibrary.empty", "Nothing here yet.")}</Text>}
       renderItem={({ item: m }) => <Pressable onPress={() => setOpen(m)} style={{ flex: 1 / 3, aspectRatio: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
         accessibilityRole="button" accessibilityLabel={m.name ?? kinds[m.kind as Kind] ?? m.kind}>
-        {m.kind === 'image' ? <Image source={clipSource(abs(m.url)) as any} style={{ width: '100%', height: '100%' }} /> : m.kind === 'video' ? <Icon name="play" size={28} color={C.ink} /> : <View style={{ alignItems: 'center', gap: 4, padding: 4 }}><Icon name="book" size={22} color={C.ink} /><Text style={T.small} numberOfLines={2}>{m.name ?? ''}</Text></View>}
+        {m.kind === 'image' ? <Image source={pic(m.url, 130)} style={{ width: '100%', height: '100%' }} /> : m.kind === 'video' ? <Icon name="play" size={28} color={C.ink} /> : <View style={{ alignItems: 'center', gap: 4, padding: 4 }}><Icon name="book" size={22} color={C.ink} /><Text style={T.small} numberOfLines={2}>{m.name ?? (m.kind === 'audio' ? $t("app.screens.MediaLibrary.sound", "Sound") : '')}</Text></View>}
       </Pressable>} />
     <MoModal visible={!!open} animationType="slide" onRequestClose={() => setOpen(null)}>
       <Screen><Header title={open?.name ?? label[section]} />
         {open?.kind === 'video' && playerOn ? <MediaPlayer source={{ uri: abs(open.url) }} onClose={() => setOpen(null)} />
-          : open?.kind === 'image' ? <Image source={clipSource(abs(open.url)) as any} style={{ width: '100%', aspectRatio: 1 }} resizeMode="contain" />
+          : open?.kind === 'image' ? <Image source={pic(open.url, 430)} style={{ width: '100%', aspectRatio: 1 }} resizeMode="contain" />
           : <Text style={T.small}>{$t("app.screens.MediaLibrary.no_preview", "No preview for this file here.")}</Text>}
         {open?.from ? <Text style={T.small}>{$t("app.screens.MediaLibrary.from", "From")} @{open.from}</Text> : null}
         <Btn kind="ghost" title={$t("app.screens.MediaLibrary.close", "Close")} onPress={() => setOpen(null)} />
