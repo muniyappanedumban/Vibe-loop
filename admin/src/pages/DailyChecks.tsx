@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { ask } from '../Ask';
+import { StaffGoogleCard } from './StaffGoogle';
 import { rupeesOf } from '../myDay';
 
 type Day = { day: string; closed: boolean; closedBy?: string | null; exceptions: number };
@@ -66,5 +67,5 @@ function AccountLocks({ say }: { say: (m: string) => void }) {
 
 export function DailyChecksPage() {
   const [msg, setMsg] = useState<string | null>(null);
-  return <>{msg ? <p role="status" className="note"><b>{msg}</b></p> : null}<DayClose say={setMsg} /><LogCheck say={setMsg} /><AccountLocks say={setMsg} /></>;
+  return <>{msg ? <p role="status" className="note"><b>{msg}</b></p> : null}<DayClose say={setMsg} /><LogCheck say={setMsg} /><AccountLocks say={setMsg} /><StaffGoogleCard say={setMsg} /></>;
 }

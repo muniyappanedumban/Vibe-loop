@@ -151,6 +151,7 @@ import { MomentsSettingsPage } from './pages/MomentsSettings';
 import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
 import { ConnectPage } from './pages/ConnectPage';
+import { StaffGoogleButton } from './pages/StaffGoogle';
 import { StatusNoticesPage } from './pages/StatusNotices';
 import { AppFeedbackPage } from './pages/AppFeedback';
 import { EarnBooksPage } from './pages/EarnBooks';
@@ -661,8 +662,8 @@ function Login() {
           try { await requestCode(email.trim()); setViaCode(true); setOtp(''); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
         }}>Email me a sign-in code</button></div>}
       {viaCode && !ticket && <><label className="lbl" htmlFor="otp">Code from your email</label><input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="123456" /></>}
-      <button className="btn prism" disabled={busy || !email || (viaCode ? otp.trim().length < 6 : !pw) || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
-    </form><p className="madeby">{MADE_BY.crafted}</p></div>
+      <button className="btn prism" disabled={busy || (ticket ? code.trim().length < 6 : !email || (viaCode ? otp.trim().length < 6 : !pw))}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
+    </form>{!ticket ? <StaffGoogleButton onTicket={t => { setErr(null); setTicket(t); setCode(''); }} onError={setErr} /> : null}<p className="madeby">{MADE_BY.crafted}</p></div>
   </div>;
 }
 

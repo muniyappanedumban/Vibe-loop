@@ -300,7 +300,7 @@ export const HELP: Record<string, string> = {  // one page per line
   kyc: 'KYC reviews for payouts.',
   otp: 'Sign-in code monitor (masked).',
   reach: 'Vibe Reach ads: campaigns, review, safety rules. Hush stays ad-free.',
-  dailychecks: 'Close a day\'s money books, check that the history of admin actions was not changed, and end a pause on password sign-in.',
+  dailychecks: 'Close a day\'s money books, check that the history of admin actions was not changed, end a pause on password sign-in, and keep the list of staff who may sign in with Google.',
   myday: 'My Day: turn the page and each part on or off, choose who gets each part, set prices and the plan, and add recipes. Health data stays on people\'s phones.',
   simpleplaces: 'Simple app: put each tool on Home, under Profile > Tools, or off the simple pages. One item on Home.',
   enterprise: 'LoopVib for Enterprise: requests from businesses, each company\'s switches and limits, and the starting templates.',
