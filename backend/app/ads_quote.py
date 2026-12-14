@@ -47,6 +47,8 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     t = dict(b.targeting)
     try: SHOP.clean_slots(db, u, t); SHOP.check_days(t, b.startAt, b.endAt)
     except HTTPException as e: problems.append(str(e.detail)); t.pop("slots", None)
+    from . import ad_people as PPL
+    if PPL.has_place(t) and not PPL.pins_of(db, t): problems.append("LoopVib doesn't know the PIN codes near this place yet, so this ad may reach nobody. Choose PIN codes instead")
     pr = price(pol, clean(t), db, b.placements, account_types(db, u)); problems += pr["closed"]
     out = {"surface": pr["surface"], "adjust": pr["adjust"], "pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
            "notes": [], "lines": []}

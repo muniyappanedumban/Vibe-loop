@@ -77,6 +77,8 @@ POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
                    "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000},      # shop_ads.DEFAULTS
+                   "slots": [{"id": i, "name": n, "from": f, "to": t, "on": True, "bps": 10000} for i, n, f, t in      # shop_ads: four times at the normal price (owner 14 Dec); nothing shows while adsSlots is OFF
+                             (("morning", "Morning", "06:00", "11:00"), ("noon", "Noon", "11:00", "16:00"), ("evening", "Evening", "16:00", "22:00"), ("night", "Night", "22:00", "06:00"))],
                    "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
 
 

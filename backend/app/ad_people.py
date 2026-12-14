@@ -108,6 +108,38 @@ def _near(t: dict, at: tuple[float, float] | None) -> bool:
     if (z := t.get("areas")) and (not at or not any(in_polygon(at, x["points"]) for x in z if x.get("points"))): return False
     return True
 
+SHAPES = ("radius", "polygon", "areas")
+def has_place(t: dict) -> bool: return any(t.get(k) for k in SHAPES)
+
+_PINS: dict = {}      # shape -> (when, pins); asked for every viewer, so kept for ten minutes
+def pins_of(db: Session, t: dict) -> frozenset:
+    """The PIN codes of the places an ad chose: every post office inside, or the nearest one (within 15 km) when a place holds none."""
+    import json, time
+    from .geo_india import GeoPin
+    from .routes_advertisers import km_between
+    parts = [[{k: t[k]}] for k in ("radius", "polygon") if t.get(k)] + ([[{"areas": [z]} for z in t["areas"] if z.get("points")]] if t.get("areas") else [])
+    if not parts: return frozenset()
+    key = (str(db.get_bind().engine.url), json.dumps(parts, sort_keys=True, default=str))
+    if (k := _PINS.get(key)) and time.time() - k[0] < 600: return k[1]
+    la0, la1, lo0, lo1 = _box(t)
+    rows = [(p, (la, lo)) for p, la, lo in db.execute(select(GeoPin.pin, GeoPin.lat, GeoPin.lng).where(GeoPin.lat.between(la0 - .15, la1 + .15), GeoPin.lng.between(lo0 - .17, lo1 + .17)))]
+    def one(x: dict) -> set:
+        inside = {p for p, at in rows if _near(x, at)}
+        if inside or not rows or (x.get("radius") or {}).get("minKm"): return inside
+        if (c := x.get("radius")): mid = (c["lat"], c["lng"])
+        else: pts = (x.get("polygon") or x["areas"][0])["points"]; mid = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+        p, at = min(rows, key=lambda y: km_between(y[1], mid)); return {p} if km_between(at, mid) <= 15 else set()
+    v = frozenset(set.intersection(*(set().union(*(one(x) for x in part)) for part in parts)))      # a circle and a map area together: both must hold
+    if len(_PINS) > 2000: _PINS.clear()
+    if rows: _PINS[key] = (time.time(), v)      # an empty list of places may be filled by staff any minute
+    return v
+
+def _pin_near(db: Session, u: M.User, t: dict) -> bool:
+    """The PIN code a known adult wrote in their own profile, as ads by PIN code use it. Not for someone who said no to their place for ads."""
+    from . import ad_location as AL
+    pin = str((u.profile or {}).get("pin") or "")
+    return bool(pin) and has_place(t) and is_known_adult(u) and pin in pins_of(db, t) and AL.consent(db, u.id).get("choice") != "none"
+
 def _age_gender(db: Session, u: M.User, t: dict, told: dict | None = None) -> bool:
     if not (t.get("age") or t.get("gender")): return True
     from .ads_auction import personalized
@@ -135,7 +167,7 @@ def reads(db: Session, u: M.User) -> list[str]:
     return (about(db, u).get("readLangs") or []) if SHOP.feature(db, u, "adsReadLang") is True else []
 
 def allowed(db: Session, u: M.User, t: dict, at: tuple[float, float] | None) -> bool:
-    return _device_ok(db, t) and _near(t, at) and _age_gender(db, u, t)
+    return _device_ok(db, t) and (_near(t, at) or _pin_near(db, u, t)) and _age_gender(db, u, t)
 
 
 # ---------------- is the audience large enough ----------------
@@ -149,18 +181,26 @@ def _box(t: dict) -> tuple[float, float, float, float]:
 FULL, GIVE_UP = 1000, 300      # GIVE_UP: none of the first 300 near the place may be reached: the place part is off, so nobody counts
 
 def count(db: Session, t: dict, stop_at: int) -> int:
+    """With a place: the people whose PIN code is there, then those whose kept point is there and who were not counted yet."""
+    if not (pins := pins_of(db, t)): return _count(db, t, stop_at)
+    n = _count(db, {k: v for k, v in t.items() if k not in SHAPES}, stop_at, pins=pins)
+    return n if n >= stop_at else n + _count(db, t, stop_at - n, but=pins)
+
+def _count(db: Session, t: dict, stop_at: int, pins: frozenset = frozenset(), but: frozenset = frozenset()) -> int:
     """How many people match today, counted as strictly as an ad is shown; stops at stop_at. One person's own switches take
     milliseconds to work out, so near a place the first FULL people are asked everything and the rest only what the query asks. Device, time and app version are not counted (nothing is kept about them)."""
     from . import ad_location as AL, ad_zones as ZN
     from .ads_auction import admin_personalization_on
     from .interests import for_ads
     from .perms import STAFF_ROLES
-    place = any(t.get(k) for k in ("radius", "polygon", "areas")); strict = bool(t.get("age") or t.get("gender") or place)
+    place = has_place(t); strict = bool(t.get("age") or t.get("gender") or place)
     if strict and not admin_personalization_on(db): return 0
     held = db.get(M.KV, ("ads", "policy"))      # kept in memory for the count, or it is read again for every person
     ints = {str(x).lower() for x in t.get("interests") or []}; n = 0
     q = select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES))
     if strict: q = q.where(M.User.social["adPrefs"]["personalized"].as_string() == "true")
+    if pins:
+        no = aliased(M.KV); q = q.where(M.User.profile["pin"].as_string().in_(pins), ~select(no.key).where(no.ns == AL.NS_CONSENT, no.key == M.User.id, no.value["choice"].as_string() == "none").exists())
     if (a := t.get("age")):      # by the year first, so that fewer rows are read; the exact age is asked below
         year = dt.datetime.now(dt.timezone.utc).year; born = M.User.profile["birthDate"].as_string()
         q = q.where(born < str(year - a.get("min", 18) + 1), *([born >= str(year - a["max"] - 2)] if a.get("max", OLDEST) < OLDEST else []))
@@ -180,6 +220,7 @@ def count(db: Session, t: dict, stop_at: int) -> int:
         if place and not _near(t, (round(kept[0]["lat"], 2), round(kept[0]["lng"], 2))): continue      # the cheap question first; consent and age of the point below
         if not is_known_adult(x): continue
         p = x.profile or {}
+        if but and str(p.get("pin") or "") in but: continue      # counted by the PIN code
         if t.get("countries") and (p.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
         if not ZN.allowed(x, t): continue
         if t.get("cities") and (x.city or "").strip().title() not in t["cities"]: continue
@@ -234,7 +275,7 @@ LANG_NAMES = {"en": "English", "hi": "Hindi", "ta": "Tamil", "te": "Telugu", "kn
 def why(db: Session, u: M.User, t: dict) -> list[str]:
     """Plain sentences for the one person who sees this ad. The business never learns that this person matched."""
     out = []; z = t.get("zone") or {}
-    if any(t.get(k) for k in ("radius", "polygon", "areas")): out.append("You are near a place this business chose")
+    if has_place(t): out.append("The PIN code in your profile is near a place this business chose" if _pin_near(db, u, t) else "You are near a place this business chose")
     if any(z.get(k) for k in ("pins", "districts", "states")) or t.get("cities"): out.append("The place in your profile is one this business chose")
     if t.get("age"): out.append("Your age is in the range this business chose")
     if t.get("gender"): out.append(f"This business chose {t['gender']}, and you told us for ads that you are a {GENDERS[t['gender']]}")

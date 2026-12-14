@@ -100,7 +100,7 @@ function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
           {circles ? <div className="row" role="radiogroup" aria-label="Where to show it"><label className="check"><input type="radio" name="how" checked={d.how === 'circle'} onChange={() => set('how', 'circle')} /> Around a place</label>
             <label className="check"><input type="radio" name="how" checked={d.how === 'pins'} onChange={() => set('how', 'pins')} /> By PIN code</label></div> : null}
           {d.how === 'circle' ? <><RadiusPicker simple r={d.circle} set={r => set('circle', r)} minKm={o.radius.minKm} maxKm={o.radius.maxKm} start={clampKm(3, o.radius.minKm, o.radius.maxKm)} bg={adv.policy?.radius?.map} />
-            <p className="muted small">Seen by adults near this place who allow ads to use their area. PIN codes reach more people.</p></>
+            <p className="muted small">Seen by adults whose PIN code is in this circle, and by adults nearby who allow ads to use their area.</p></>
             : <Field label="PIN codes" hint={`Up to ${o.maxPins}, with a space or comma between them`}><textarea rows={2} inputMode="numeric" value={d.pins} onChange={e => set('pins', e.target.value)} placeholder="600001 600002" /></Field>}</div>
         {shows(o, 'slots') && o.slots.length ? <div className="card"><h2>3. When</h2><SlotPick o={o} ids={d.slots ?? []} set={ids => set('slots', ids)} />{shows(o, 'slotPrices') ? <p className="muted small">The price is for 1,000 times shown.</p> : null}</div> : null}
         <div className="card"><h2>{shows(o, 'slots') && o.slots.length ? 4 : 3}. How much and how long</h2>
