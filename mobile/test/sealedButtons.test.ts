@@ -18,6 +18,7 @@ async function press(anchor: string, prop: string, mode: 'box' | 'v3' | 'normal'
     customToken: () => '[[s:0.0.Hi]]',
     tok: { place: () => '[[place]]', id: () => '[[id]]', mystery: (t: string) => `[[mystery:${t}]]`, timer: () => '[[timer]]' }, useSession: { getState: () => ({ activeId: 'u1', accounts: [{ id: 'u1', handle: '@a', name: 'A' }] }) },
     askPlace: async (L: any) => L.requestForegroundPermissionsAsync(),
+    placeNow: async () => ({ lat: 13, lng: 80, name: '' }), $t: (_k: string, en: string) => en,
     Location: { requestForegroundPermissionsAsync: async () => ({ granted: true }), getCurrentPositionAsync: async () => ({ coords: {} }), reverseGeocodeAsync: async () => [] } };
   const ev = (code: string) => new Function('env', `with (env) { return (${code}); }`)(env);
   for (const n of ['sendText', 'sendCard']) { const f = fn(n); if (f) env[n] = ev(f); }

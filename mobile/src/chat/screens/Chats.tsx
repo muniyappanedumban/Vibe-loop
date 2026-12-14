@@ -1,4 +1,6 @@
 import { asFileName, saveText } from '../../lib/savePng';
+import { placeNow } from '../../lib/placeNow';
+import { useSectionsOpen } from '../../lib/sectionsOpenStore';
 import { askPlace } from '../../lib/placePerm';
 import { collect } from '../backup';
 import { pageSideOpen } from '../../lib/sides';
@@ -655,7 +657,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {once === 'hidden' ? <Text style={ct.small}>{$t('app.chat.screens.Chats.once_hidden', 'View-once isn’t available in this encrypted chat yet, so its button is hidden.')}</Text> : null}
             {sealedOn ? <Text style={ct.small}>Sealed is on: only text is sealed for now, so files, photos, voice notes, polls and cards won't send, and messages can't be planned for later.</Text> : null}
             {gridOn ? <TrayGrid tiles={trayTiles({ avail: (k: string) => (k !== 'stickers' || stickersOn) && (k !== 'moji-favs' || mojiFavsOn) && (k !== 'date' || notesOn), admin: (k: string) => sectionShownByAdmin(secCfg, 'AttachSheet', k), hidden: trayHidden, editing: trayEdit })}
-              picked={trayPick} hidden={trayHidden} editing={trayEdit} onPick={k => setTrayPick(p => (p === k ? null : k))}
+              picked={trayPick} hidden={trayHidden} editing={trayEdit} onPick={k => { useSectionsOpen.getState().set('AttachSheet', k, true); setTrayPick(p => (p === k ? null : k)); }}
               onToggle={k => setTrayHidden(h => { const n = toggled(h, k); saveHidden(trayAcct, n); return n; })} onEdit={() => setTrayEdit(e => !e)} /> : null}
             {secOn('send-as') ? <CollapsibleSection hush screen="AttachSheet" id="send-as" index={4} title={$t("app.chat.screens.Chats.send_as", "Send as")}><View style={s.attach}>
             {composeChips({ sealedOn, once, laterOn, onceOn: viewOnceOn && !c.noViewOnce }).map(([k, l, i]) => <CChip key={k} icon={i as any} label={l} active={mode === k} onPress={() => { setMode(k as any); setAttach(false); }} />)}
@@ -667,7 +669,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {secOn('date') && notesOn ? <CollapsibleSection hush screen="AttachSheet" id="date" index={7} title={$t("app.chat.screens.Chats.share_a_date", "Share a date")}>
               <EventPick onSend={(at, title) => { setAttach(false); run(() => sendCard(tok.timer(at, title.slice(0, 60)))); }} /></CollapsibleSection> : null}
             {secOn('share') ? <CollapsibleSection hush screen="AttachSheet" id="share" index={1} title={$t("app.chat.screens.Chats.share", "Share")}><View style={s.attach}>
-            {cards.placeDrop ? <CChip icon="globe" label={$t("app.chat.screens.Chats.place_drop", "Place Drop")} onPress={async () => { setAttach(false); try { const p = await askPlace(Location); if (!p.granted) return show('Location is off', true); const pos = await Location.getCurrentPositionAsync({}); let name = ''; try { const g = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); name = [g[0]?.district || g[0]?.name, g[0]?.city].filter(Boolean).join(', '); } catch {} await sendCard(tok.place(pos.coords.latitude, pos.coords.longitude, name)); } catch (e: any) { show(e.message, true); } }} /> : null}
+            {cards.placeDrop ? <CChip icon="globe" label={$t("app.chat.screens.Chats.place_drop", "Place Drop")} onPress={async () => { setAttach(false); try { const p = await askPlace(Location); if (!p.granted) return show('Location is off', true); show($t('app.chat.screens.Chats.finding_place', 'Finding your place…')); const at = await placeNow(Location as any); if (!at) return show($t('app.chat.screens.Chats.no_place', 'Your place could not be found. Try again near a window or outside.'), true); await sendCard(tok.place(at.lat, at.lng, at.name)); } catch (e: any) { show(e.message, true); } }} /> : null}
             <Text style={[ct.small, { width: '100%' }]}>{$t("app.chat.screens.Chats.place_drop_who", "Place Drop sends your exact place to this chat. Your position goes to your phone maker’s map service to find the place’s name.")}</Text>
             {snapsOn ? <CChip icon="eye" label={$t("app.chat.screens.Chats.zap", "Zap")} onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
             <CChip icon="user" label={$t("app.chat.screens.Chats.share_a_friend", "Share a friend")} onPress={() => { setAttach(false); setPickContact(true); }} />
@@ -852,7 +854,7 @@ function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, 
     : msg.kind === 'file' ? (
       <DocFile att={msg.attachment} me={me} pending={msg.pending}>
         <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="clip" size={20} color={me ? '#fff' : CC.teal} /></View>
-        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.attachment?.name ?? msg.text}</Text><Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.attachment ? `${((msg.attachment.size ?? 0) / 1048576).toFixed(1)} MB` : ''}{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · uploading' : ' · tap to open'}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.attachment?.name ?? msg.text}</Text><Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.attachment ? sizeLabel(msg.attachment.size ?? 0) : ''}{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · uploading' : ' · tap to open'}</Text></View>
       </DocFile>)
     : msg.kind === 'voice' && msg.attachment?.url && !msg.pending ? <View><VoicePlayer uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} me={me} durationSec={msg.durationSec ?? undefined} /><VoiceTranscript msgId={msg.id} me={me} uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} /></View>
     : msg.kind === 'voice' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>Voice note{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · sending…' : ''}</Text>
