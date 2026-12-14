@@ -174,4 +174,6 @@ def test_no_route_takes_health_data():
     fields = set(MD.SubscribeIn.model_fields)                                    # the only body a person's app sends
     assert not fields & {"steps", "distance", "route", "meals", "water", "weight", "sleep", "mood", "vibe", "medicine", "heartRate", "calories"}, fields
     person = [r.path for r in MD.router.routes if "POST" in r.methods and not r.path.startswith("/admin")]
-    assert sorted(person) == ["/myday/subscribe", "/myday/trial", "/myday/use/{part}"]
+    # the recipe card: one picture of a published recipe, sent only when the person taps Save PDF (the screen says so); nothing is kept
+    assert set(MD.CardIn.model_fields) == {"png"}
+    assert sorted(person) == ["/myday/recipes/{slug}/pdf", "/myday/subscribe", "/myday/trial", "/myday/use/{part}"]

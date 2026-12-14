@@ -1,4 +1,5 @@
-// "Save or share" under an open recipe: the recipe as a picture or a PDF, with the person's own photo if they add one. The photo stays on this phone.
+// "Save or share" under an open recipe: the recipe as a picture or a PDF, with the person's own photo if they add one.
+// The picture is made on this phone. For a PDF the finished picture, photo included, goes to our server, which puts it on a page and keeps nothing.
 import { t as $t } from '../lib/config';
 import React, { useMemo, useRef, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
@@ -31,6 +32,7 @@ export function RecipeSave({ r, meta, checked, serves }: { r: Recipe; meta: stri
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
       <Btn small icon="image" title={$t(K + 'png', 'Save picture')} disabled={busy} onPress={() => save('png')} /><Btn small kind="ink" icon="download" title={$t(K + 'pdf', 'Save PDF')} disabled={busy} onPress={() => save('pdf')} />
       <Btn small kind="ghost" title={photo ? $t(K + 'no_photo', 'Remove photo') : $t(K + 'photo', 'Add your photo')} disabled={busy} onPress={() => (photo ? setPhoto(null) : pick())} /></View>
+    <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'where', 'The picture is made on this phone. For a PDF, our server puts that picture, with your photo if you added one, on a page and keeps nothing.')}</Text>
     {msg ? <Text style={[T.small, { marginTop: S.sm }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
   </View>;
 }
