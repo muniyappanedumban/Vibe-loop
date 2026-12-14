@@ -152,9 +152,10 @@ export function SparkRow({ navigation }: any) {
         <Text style={s.sparkName}>{simple ? $t("app.screens.Social.your_story", "Your story") : <Lx s={$t("app.screens.Social.your_blink", "Your Blink")} />}</Text>
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by, (x as any).authors); const on = !seen.includes(x.id); return (
-        <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name}, story`}>
+        <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={(x as any).suggested ? `${c.name}, ${$t('app.screens.Social.suggested_story', 'suggested story')}` : `${c.name}, story`}>
           <Pulse active={on}><Ev motionKey="glow.unseen_ring" kind="pop" when={on}><Ev motionKey="glow.seen_ring" kind="pop" when={!on} trigger={on}><LinearGradient colors={on ? (x.close ? [noGreenSoft('#2BD9A8'), noGreen('#2FB67C')] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, sq, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={[s.sparkInner, sq && { borderRadius: sq.borderRadius - 3 }]}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Ev></Ev></Pulse>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
+          {(x as any).suggested ? <Text style={{ textAlign: 'center', fontSize: 11, color: C.inkSoft }}>{$t('app.screens.Social.suggested', 'Suggested')}</Text> : null}
         </Pressable>); })}
     </ScrollView>
   );

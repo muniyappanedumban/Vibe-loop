@@ -177,7 +177,7 @@
 },
 "blinkOrder": {
 "name": "Story row order",
-"line": "The Story row shows you first, then people you know (unseen first), then people you don't know."
+"line": "Story row: you, people you know (unseen first), then suggested Stories from others. Each person can switch those off."
 },
 "blogReadProgress": {
 "name": "Reading progress line",

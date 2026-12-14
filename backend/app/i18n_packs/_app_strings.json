@@ -426,6 +426,8 @@
   "app.screens.PostMedia.cal_thu": "T",
   "app.screens.PostMedia.cal_tue": "T",
   "app.screens.PostMedia.cal_wed": "W",
+  "app.screens.Social.suggested": "Suggested",
+  "app.screens.Social.suggested_story": "suggested story",
   "app.screens.Spotlight.days": "days",
   "app.screens.Spotlight.empty": "No short videos to show yet.",
   "app.screens.Spotlight.off": "Stage isn't available right now.",
