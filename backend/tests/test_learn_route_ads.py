@@ -9,7 +9,7 @@ from tests.test_shop_people import shown
 from tests.test_trust_safety import cfg
 
 pytestmark = pytest.mark.usefixtures("dated")
-ADS = {**ALL, "learnRouteAds": True, "learnRouteAdsWeb": True, "learnRouteAdsMobile": True, "adsManager": True}
+ADS = {**ALL, "learnRouteAds": True, "learnRouteAdsWeb": True, "learnRouteAdsMobile": True, "adsManager": True, "ads": True, "money": True}
 
 
 def _ready(client, admin, riya, **kw):
@@ -29,7 +29,7 @@ def test_the_choice_follows_each_switch_and_the_named_business(client, admin, ri
     me = client.get("/business/account", headers=riya).json(); handle = client.get("/me", headers=riya).json()["handle"]
     mine, other, cats = _ready(client, admin, riya, business=handle); foreign = _place(client, admin, cats["Coaching Centres"], name="Another Hall")
     client.post(f"/admin/learn-route/listings/{foreign}/verify", headers=other, json=WHY); path = "/business/learn-route/listings"
-    cfg(client, admin, {"features": {**ALL, "adsManager": True}})
+    cfg(client, admin, {"features": {**ALL, "adsManager": True, "ads": True, "money": True}})
     assert client.get(path, headers={**riya, **WEB}).status_code == 404 and _try(client, riya, mine).status_code == 400                 # off by default
     cfg(client, admin, {"features": {**ADS, "learnRouteAdsMobile": False}})
     assert client.get(path, headers={**riya, **APP}).status_code == 404 and client.get(path, headers=riya).status_code == 404            # each surface has its own switch

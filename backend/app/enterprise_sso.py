@@ -9,10 +9,12 @@ Rules, all on the server:
 - A setup works only after LoopVib staff approved it (they check that the company owns the email domain), and every change waits for approval again.
 - A LoopVib account belongs to a person. So the company can't sign in as somebody by naming their email: each person connects their own account once, while signed in
   the usual way, and can disconnect it. No account is made here, staff accounts are never connected, and a person's own 2-step code is still asked.
+- Such a sign-in opens the company's pages of the Ads website only (OPEN below), never the person's chats, posts, settings or another business: the company runs its own
+  sign-in page, so whatever it opens, the company could open. It ends with the connection, "sign out everywhere", a new password, and when the person leaves.
 - Only a present member of that company signs in; who leaves, or a frozen company, can't.
 - Code flow with PKCE, a state used once within ten minutes, and the ID token checked: signature, issuer, client, nonce, time, and an email at the company's domain.
 - The company's servers are asked through the checked connection (link_preview.CheckedBackend): https, public addresses only, no redirects."""
-import base64, hashlib, json, secrets, time
+import base64, hashlib, json, re, secrets
 from typing import Literal
 from urllib.parse import urlencode, urlsplit
 import jwt
@@ -29,8 +31,12 @@ from .enterprise_models import EntCompany
 from .kvutil import kv_lock, kv_ms
 from .perms import is_staff
 from .security import audit, current_user
+from .stepup import require_step_up
 
 router = APIRouter()
+OPEN = [({"GET"}, re.compile(r"^/(me|app-config|holidays|geo/.*|places/search|legal/.*|ads/library.*|ads/policy|support/help.*|text-styles.*|config.*|org(/.*)?)$")),
+        ({"GET", "POST", "PUT", "PATCH", "DELETE"}, re.compile(r"^/(business/.*|ent/(?!sso/link$).*|org/.*|web-properties.*|lead-forms(?!.*/(chat|auto-group|join)$).*|media/magic-edit/.*)$")),
+        ({"POST"}, re.compile(r"^/(auth/logout(-all)?|me/step-up(/code)?)$")), ({"DELETE"}, re.compile(r"^/ent/sso/link$"))]
 NS, LINK, STATE, SITE, TTL = "entSso", "entSsoLink", "entSsoState", "_site", 600
 ALGS = ["RS256", "ES256", "PS256"]
 FREE = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "yahoo.in", "yahoo.co.in", "ymail.com", "icloud.com", "me.com", "rediffmail.com",
@@ -94,7 +100,7 @@ def claims_of(token: str, jwks: dict, issuer: str, client_id: str, nonce: str) -
         if not key or head.get("alg") not in ALGS: raise HTTPException(401, FAILED)
         c = jwt.decode(token, jwt.PyJWK(key, algorithm=head["alg"]).key, algorithms=[head["alg"]], audience=client_id, issuer=issuer, leeway=60, options={"require": ["exp", "iat", "iss", "aud", "sub"]})
     except (jwt.PyJWTError, ValueError, TypeError): raise HTTPException(401, FAILED)
-    if not isinstance(c.get("sub"), str) or not c["sub"] or not secrets.compare_digest(str(c.get("nonce") or ""), nonce): raise HTTPException(401, FAILED)
+    if not isinstance(c.get("sub"), str) or not c["sub"] or not secrets.compare_digest(str(c.get("nonce") or "").encode(), nonce.encode()): raise HTTPException(401, FAILED)
     if isinstance(c.get("aud"), list) and len(c["aud"]) > 1 and c.get("azp") != client_id: raise HTTPException(401, FAILED)
     return c
 
@@ -168,15 +174,34 @@ def _link(db: Session, req: Request, uid: str, cid: str, tag: str, viewer) -> di
     if not on(db, u, "entSso") or not _member(db, u, cid) or is_staff(u): raise HTTPException(403, "Only a person of this company can connect")
     kv_lock(db, LINK, "_lock", {}); old = _by_tag(db, tag)
     if old and old.key != uid: raise HTTPException(409, "That company sign-in is already connected to another LoopVib account")
-    db.merge(M.KV(ns=LINK, key=uid, value={"cid": cid, "tag": tag, "at": M.now_ms()})); note_act(db, cid, u, "sso.connect"); db.commit()
+    db.merge(M.KV(ns=LINK, key=uid, value={"cid": cid, "tag": tag, "tv": u.token_version or 0, "at": M.now_ms()})); note_act(db, cid, u, "sso.connect")
+    db.add(M.Notice(user_id=uid, kind="system", title="Company sign-in connected", body="Your company's own sign-in now opens the company's part of the Ads website for you. It can't open your chats, posts or settings. Not you? Disconnect it on the Company page.", route="Devices")); db.commit()
     return {"linked": True}
+
+def _linked(db: Session, u: M.User) -> dict:
+    """The person's connection while it counts: made before a "sign out everywhere", a new password or a recovery, it counts no more."""
+    r = db.get(M.KV, (LINK, u.id)); v = (r.value or {}) if r else {}
+    return v if v and v.get("tv") == (u.token_version or 0) else {}
+
+def _mark(v: dict) -> str: return f"sesco_{hashlib.sha256((v['cid'] + v['tag'] + str(v['at'])).encode()).hexdigest()[:12]}_"
+
+def new_sid(db: Session, u: M.User) -> str:
+    v = _linked(db, u)
+    if not v: raise HTTPException(403, NOT_CONNECTED)
+    return _mark(v) + secrets.token_hex(8)
+
+def may(db: Session, u: M.User, sid: str, method: str, path: str) -> bool:
+    """security.py, every request of a sign-in made here: an open page, the same connection, the company still open with its sign-in, and the person still in it."""
+    if not any(method in ms and rx.match(path.rstrip("/")) for ms, rx in OPEN): return False
+    v = _linked(db, u); c = _row(db, v["cid"]) if v else {}
+    return bool(v) and sid.startswith(_mark(v)) and c.get("status") == "on" and on(db, u, "entSso") and not is_staff(u) and _member(db, u, v["cid"])
 
 def _sign_in(db: Session, req: Request, cid: str, tag: str) -> dict:
     from .routes_deactivate import refused
     from .routes_security import sign_in_or_challenge
     from .serial import user_admin_json
     r = _by_tag(db, tag); u = db.get(M.User, r.key) if r else None
-    if not u: raise HTTPException(403, NOT_CONNECTED)
+    if not u or not _linked(db, u): raise HTTPException(403, NOT_CONNECTED)
     if refused(u) or is_staff(u) or not on(db, u, "entSso") or not _member(db, u, cid): raise HTTPException(403, "This account can't use company sign-in. Sign in with a code")
     audit(db, u.handle, "auth.login.company", cid)
     return sign_in_or_challenge(db, u, req, "company", {"user": user_admin_json(u)})
@@ -191,8 +216,8 @@ def drop_links(db: Session, cid: str) -> None:
     db.execute(delete(M.KV).where(M.KV.ns == LINK, M.KV.value["cid"].as_string() == cid).execution_options(synchronize_session=False))
 
 def _view(x: Ctx) -> dict:
-    c = _row(x.db, x.id); r = x.db.get(M.KV, (LINK, x.u.id)); boss = x.role in ("owner", "admin")
-    return {"status": c.get("status") or "none", "connected": bool(r and r.value.get("cid") == x.id), "canManage": boss, "returnUrl": _site(x.db),
+    c = _row(x.db, x.id); v = _linked(x.db, x.u); boss = x.role in ("owner", "admin")
+    return {"status": c.get("status") or "none", "connected": v.get("cid") == x.id, "canManage": boss, "returnUrl": _site(x.db),
             **({"issuer": c.get("issuer", ""), "clientId": c.get("clientId", ""), "hasSecret": bool(c.get("secret")), "domains": c.get("domains") or [], "note": c.get("note", "")} if boss else {})}
 
 @router.get("/ent/sso")
@@ -200,14 +225,13 @@ def get_sso(x: Ctx = Depends(company("entSso"))): return _view(x)
 
 @router.put("/ent/sso")
 def put_sso(b: SsoIn, x: Ctx = Depends(company("entSso", "manage"))):
-    import re
     iss = _https(b.issuer, "Address of your sign-in"); ds = list(dict.fromkeys(d.strip().lower().lstrip("@") for d in b.domains if d.strip()))
     if not ds or any(len(d) > 120 or not re.match(DOMAIN, d) for d in ds): raise HTTPException(400, "Write each email domain like nilafoods.in")
     if (f := next((d for d in ds if d in FREE), None)): raise HTTPException(400, f"{f} is open to everybody. Use your company's own email domain")
     x.db.commit(); discover(iss); x.lock(); r = kv_lock(x.db, NS, x.id, {}); old = dict(r.value or {})
     same = old.get("issuer") == iss and old.get("clientId") == b.clientId.strip()
     sec = encrypt(b.clientSecret.strip()) if b.clientSecret.strip() else old.get("secret") if same else None      # a kept secret is never sent to another address
-    if old.get("issuer") and old["issuer"] != iss: drop_links(x.db, x.id)
+    if old.get("issuer") and not same: drop_links(x.db, x.id)
     r.value = {"issuer": iss, "clientId": b.clientId.strip(), "secret": sec, "domains": ds, "status": "waiting", "note": "", "by": x.u.id, "at": M.now_ms()}
     x.act("sso.save", note=", ".join(ds)[:200]); x.db.commit(); return _view(x)
 
@@ -216,7 +240,7 @@ def remove_sso(x: Ctx = Depends(company("entSso", "manage"))):
     x.db.execute(delete(M.KV).where(M.KV.ns == NS, M.KV.key == x.id)); drop_links(x.db, x.id); x.act("sso.remove"); x.db.commit(); return _view(x)
 
 @router.post("/ent/sso/link")
-def connect(x: Ctx = Depends(company("entSso"))):
+def connect(x: Ctx = Depends(company("entSso")), _=Depends(require_step_up("passkey", always=True))):
     if is_staff(x.u): raise HTTPException(403, "Staff accounts sign in the usual way")
     return _begin(x.db, x.id, x.u.id)
 
@@ -228,7 +252,7 @@ def disconnect(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 
 # ---------------- staff ----------------
 class SiteIn(BaseModel): returnUrl: str = Field(max_length=300); reason: str = Field(min_length=10, max_length=300)
-class WhyIn(BaseModel): reason: str = Field(min_length=10, max_length=300)
+class WhyIn(BaseModel): reason: str = Field(min_length=10, max_length=300); at: int = 0      # at: the setup the person on staff has read
 
 def _staff_on(db: Session) -> None:
     if not feature_on(db): raise HTTPException(404, "Company sign-in is switched off")
@@ -256,6 +280,7 @@ def staff_decide(cid: str, what: Literal["approve", "refuse", "stop"], b: WhyIn,
     if not r or cid == SITE: raise HTTPException(404, "No such setup")
     v = dict(r.value); want = {"approve": ("waiting", "refused", "stopped"), "refuse": ("waiting",), "stop": ("on",)}[what]
     if v.get("status") not in want: raise HTTPException(409, f"This setup is {v.get('status')}")
+    if what == "approve" and b.at != v.get("at"): raise HTTPException(409, "The company changed this setup after you opened it. Read it again")
     if v.get("by") == a.id: raise HTTPException(403, "Somebody else decides: you made this setup")
     if what == "approve":
         if not _site(db): raise HTTPException(409, "First save the address of the Ads website")

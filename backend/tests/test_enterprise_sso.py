@@ -40,7 +40,9 @@ def ready(c, admin, riya):
     r = c.put("/ent/sso", headers=riya, json=SET); assert r.status_code == 200 and r.json()["status"] == "waiting" and r.json()["hasSecret"] is True and "s3cret" not in r.text, r.text
     return cid
 
-def approve(c, admin, cid): assert c.post(f"/admin/ent/sso/{cid}/approve", headers=admin, json=WHY).status_code == 200
+def approve(c, admin, cid):
+    at = next(x["at"] for x in c.get("/admin/ent/sso", headers=admin).json()["items"] if x["companyId"] == cid)
+    assert c.post(f"/admin/ent/sso/{cid}/approve", headers=admin, json={**WHY, "at": at}).status_code == 200
 def start(c, email="anybody@nila.example"): return c.post("/auth/company/start", json={"email": email})
 def finish(c, b, h=None): return c.post("/auth/company/finish", json=b, headers=h or {})
 
@@ -77,7 +79,7 @@ def test_the_whole_way(idp, client, admin, riya):
 def test_a_wrong_answer_never_signs_in(idp, client, admin, riya):
     cid = ready(client, admin, riya); approve(client, admin, cid); assert finish(client, idp.visit(client.post("/ent/sso/link", headers=riya)), riya).json() == {"linked": True}
     now = int(time.time())
-    for over, code in (({"nonce": "x"}, 401), ({"aud": "other"}, 401), ({"iss": "https://evil.example"}, 401), ({"exp": now - 3600, "iat": now - 7200}, 401), ({"aud": ["lv", "x"]}, 401), ({"sub": ""}, 401),
+    for over, code in (({"nonce": "x"}, 401), ({"nonce": "é"}, 401), ({"aud": "other"}, 401), ({"iss": "https://evil.example"}, 401), ({"exp": now - 3600, "iat": now - 7200}, 401), ({"aud": ["lv", "x"]}, 401), ({"sub": ""}, 401),
                        ({"email": "kabir@gmail.com"}, 403), ({"email": None}, 403), ({"email_verified": False}, 403)):
         idp.over = over; r = finish(client, idp.visit(start(client))); assert r.status_code == code and "token" not in r.json(), (over, r.text)
     idp.over = {}; idp.sign = idp.other; assert finish(client, idp.visit(start(client))).status_code == 401; idp.sign = idp.key
@@ -96,10 +98,37 @@ def test_the_setup_is_checked_and_a_change_waits_again(idp, client, admin, riya)
     approve(client, admin, cid); finish(client, idp.visit(client.post("/ent/sso/link", headers=riya)), riya)
     r = client.put("/ent/sso", headers=riya, json={**SET, "clientSecret": "", "domains": ["nila.example", "nila2.example"]}).json(); assert r["status"] == "waiting" and r["hasSecret"] is True and r["connected"] is True
     assert start(client).status_code == 404                                                                           # waits for staff again
-    r = client.put("/ent/sso", headers=riya, json={**SET, "clientId": "lv2", "clientSecret": ""}).json(); assert r["hasSecret"] is False      # a kept secret is not reused for another client
+    seen = client.get("/admin/ent/sso", headers=admin).json()["items"][0]["at"]; client.put("/ent/sso", headers=riya, json={**SET, "domains": ["other.example"]})
+    assert client.post(f"/admin/ent/sso/{cid}/approve", headers=admin, json={**WHY, "at": seen}).status_code == 409      # staff approve what they read, nothing newer
+    r = client.put("/ent/sso", headers=riya, json={**SET, "clientId": "lv2", "clientSecret": ""}).json(); assert r["hasSecret"] is False and r["connected"] is False      # a kept secret is not reused for another client
     rows = client.get("/admin/ent/sso", headers=admin); assert rows.json()["items"][0]["name"] and "secret" not in rows.text.lower()
-    assert client.post(f"/admin/ent/sso/{cid}/approve", headers=riya, json=WHY).status_code == 403
+    assert client.post(f"/admin/ent/sso/{cid}/approve", headers=riya, json={**WHY, "at": rows.json()["items"][0]["at"]}).status_code == 403
     assert client.delete("/ent/sso", headers=riya).json()["status"] == "none" and client.get("/ent/sso", headers=riya).json()["connected"] is False
+
+
+def test_it_opens_the_companys_pages_and_nothing_of_the_persons_own(idp, client, admin, riya):
+    cid = ready(client, admin, riya); approve(client, admin, cid); kabir, uid = member(client, riya, "u2@demo.vibeloop.app", "read_only")
+    link = lambda: finish(client, idp.visit(client.post("/ent/sso/link", headers=kabir)), kabir)      # noqa: E731
+    enter = lambda: finish(client, idp.visit(start(client)))      # noqa: E731
+    assert link().json() == {"linked": True} and any("Company sign-in connected" in n["title"] for n in client.get("/notices", headers=kabir).json())
+    s = enter().json(); co = {"Authorization": f"Bearer {s['token']}"}; new = client.post("/auth/refresh", json={"refreshToken": s["refreshToken"]}).json(); later = {"Authorization": f"Bearer {new['token']}"}
+    for h in (co, later):                                                                                             # a renewed sign-in is no wider
+        assert client.get("/me", headers=h).status_code == 200 and client.get("/ent/me", headers=h).status_code == 200
+        for m, p in (("get", "/conv"), ("get", "/notices"), ("get", "/feed"), ("get", "/me/sessions"), ("post", "/me/export"), ("put", "/me"), ("post", "/posts"), ("get", "/me/settings"), ("post", "/ent/sso/link"), ("post", "/auth/password"), ("post", "/lead-forms/x/responses/y/chat")):
+            r = client.request(m, p, headers=h, json={} if m != "get" else None); assert r.status_code in (403, 404, 405) and (r.status_code == 403 or client.request(m, p, headers=kabir, json={} if m != "get" else None).status_code == r.status_code), (p, r.status_code)
+        assert client.get("/conv", headers=h).status_code == 403
+    from app.realtime import _auth
+    assert _auth(s["token"])[0] is None and _auth(kabir["Authorization"][7:])[0] == uid                               # no live messages either
+    assert client.delete("/ent/sso/link", headers=kabir).status_code == 200 and client.get("/me", headers=co).status_code == 403 and link().status_code == 200
+    assert client.get("/me", headers=co).status_code == 403                                                           # an older sign-in does not come back with a new connection
+    s = {"Authorization": f"Bearer {enter().json()['token']}"}; assert client.post("/auth/logout-all", headers=kabir).status_code == 200
+    assert client.get("/me", headers=s).status_code == 401 and enter().status_code == 403                             # signed out everywhere: connect again
+
+
+def test_connecting_asks_who_you_are(idp, client, admin, riya, monkeypatch):
+    from app import stepup
+    cid = ready(client, admin, riya); approve(client, admin, cid); monkeypatch.setattr(stepup, "fresh", lambda a, *k: False)
+    assert client.post("/ent/sso/link", headers=riya).json()["detail"]["code"] == "step_up_required"                  # an open or stolen sign-in is not enough
 
 
 def test_staff_and_private_addresses_stay_out(idp, client, admin, riya, monkeypatch):

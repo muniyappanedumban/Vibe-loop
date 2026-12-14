@@ -158,6 +158,7 @@ def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool =
     seen = db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.device_id == did))
     first_ever = not db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id))
     s = M.AuthSession(user_id=u.id, device_id=did, device_name=name, ip=mask_ip(ip))
+    if how.startswith("company"): from .enterprise_sso import new_sid; s.id = new_sid(db, u)      # opens the company's part of the Ads website only
     db.add(s); db.flush()
     event(db, u, "sign_in", f"{name} · {how}", ip)
     if not seen and not first_ever and ua(db, "security.newDeviceAlerts"):
