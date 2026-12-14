@@ -8,7 +8,7 @@ from tests.test_v6 import u
 
 ALL = {"ways": ["chat", "pdf", "docx", "png", "link"], "keepDays": 90, "linkDays": 7}
 
-def _keep(at=None, people=("me", "u1")):
+def _keep(at=None, people=("usr_riya", "u1")):
     with SessionLocal() as db:
         names = {i: db.get(M.User, i).name for i in people}
         sid = CS.keep(db, "cv_x", "Trip <plan>", False, "video", at or M.now_ms() - 60_000, 750, list(people), [f"{names['u1']} books the train & the room", "சனிக்கிழமை காலை 6 மணி"], [{"who": "u1", "text": "Send the tickets"}, {"who": "zz", "text": "Bring \x07water"}])
@@ -64,7 +64,7 @@ def test_admin_rules(client, riya, admin):
 def test_going_away(client, riya, admin):
     set_features(client, admin, callSummaryShare=True); sid, names = _keep(); old, _ = _keep(at=M.now_ms() - 91 * CS.DAY)
     assert client.get(f"/me/call-summaries/{old}", headers=riya).status_code == 404      # past its days even before the clean-up
-    with SessionLocal() as db: CS.purge(db); assert db.get(M.KV, (CS.NS, old)) is None and db.get(M.KV, (CS.OF, f"me:{old}")) is None and db.get(M.KV, (CS.NS, sid))
+    with SessionLocal() as db: CS.purge(db); assert db.get(M.KV, (CS.NS, old)) is None and db.get(M.KV, (CS.OF, f"usr_riya:{old}")) is None and db.get(M.KV, (CS.NS, sid))
     with SessionLocal() as db: CS.erase(db, "u1"); db.commit()
     r = client.get(f"/me/call-summaries/{sid}", headers=riya).json(); assert names["u1"] not in str(r) and r["points"][0].startswith("Deleted account") and r["todos"][0]["who"] is None
-    with SessionLocal() as db: CS.erase(db, "me"); db.commit(); assert db.get(M.KV, (CS.NS, sid)) is None
+    with SessionLocal() as db: CS.erase(db, "usr_riya"); db.commit(); assert db.get(M.KV, (CS.NS, sid)) is None
