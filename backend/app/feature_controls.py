@@ -48,6 +48,8 @@ NOBODY = {"entSso", "staffGoogleSignIn", "siteVisits", "callStats", "entSlabs", 
     "adsBudgetChange",
     # the hold is also read by the job that ends it and on every campaign answer (shop_ads): one answer for every business
     "adsHold",
+    # the ad worker also keeps each part's counts with no person in hand (ad_parts.on)
+    "adsDayReports",
     # also platform- or group-wide, never one person's: the tamper-evident audit chain, the watermark burned into everyone's copy, staff finance close,
     # Glow business, a group's boost level, group bots, a group call being a standing voice room
     "auditChain", "burnedWatermark", "financeClose", "glowBusiness", "groupBoost", "groupBots", "voiceRooms",

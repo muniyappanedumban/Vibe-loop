@@ -393,4 +393,7 @@ KEPT = {
         "POST /companies/{oid}/reviews",      # next17: one's own review of a business comes back to its writer
         "GET /travel/map/picks", "POST /towns/{tid}/invite", "POST /towns/{tid}/invite-friends", "GET /travel/browse", "GET /travel/emergency", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
         "POST /business/campaigns/estimate", "POST /businesses/{biz}/booking", "POST /businesses/{biz}/enquiry"],
+    "Tue 20:00 cut (15 Dec), read by vibeloop8. Place search, street names and places for you answer with public places from the map file only, never a person or where one is. The ad look options and an ad's own words and pictures answer the business with its own campaign": [
+        "GET /travel/ask", "GET /travel/at", "GET /travel/foryou", "POST /travel/foryou/looked", "GET /travel/search", "GET /travel/words", "GET /travel/written",
+        "GET /business/ads/options", "POST /business/campaigns/{cid}/creatives", "POST /business/creatives/{crid}/copy", "PUT /business/creatives/{crid}"],
 }
