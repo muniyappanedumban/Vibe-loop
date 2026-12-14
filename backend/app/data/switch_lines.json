@@ -2257,6 +2257,34 @@
 "name": "Picked by our team",
 "line": "Places your staff pin show as a card when the map is near them. These are not advertisements."
 },
+"travelEmergency": {
+"name": "Emergency page",
+"line": "Help numbers such as 112 and 108, your own numbers per state, and the nearest hospital and police. For every age."
+},
+"travelRental": {
+"name": "Vehicle rental places",
+"line": "Two, three and four wheeler rental places on the map. Rent shows only when the shop gave it. People pay at the shop."
+},
+"travelChargers": {
+"name": "EV charging places",
+"line": "Charging places on the map with vehicle and plug type where known. It never says a charger is free right now."
+},
+"travelNight": {
+"name": "Night places",
+"line": "Bars, pubs and clubs on the map. Adults only."
+},
+"travelPublic": {
+"name": "Public spots",
+"line": "Parks, gardens, beaches, toilets, drinking water and libraries on the map."
+},
+"travelFilter": {
+"name": "Map filter",
+"line": "One filter for distance, open now, 24 hours, vehicle, fuel, plug and rent. Places with no details are left out and counted."
+},
+"travelHome": {
+"name": "Travel home",
+"line": "Big buttons and All India, state, district and town lists. It works without the person's location."
+},
  "accountTypes": {
  "name": "Change account type",
  "line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."
