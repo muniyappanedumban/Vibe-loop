@@ -23,7 +23,7 @@ XML = """<?xml version='1.0'?><osm>
 def test_only_known_kinds_and_only_what_the_data_says(tmp_path):
     src = tmp_path / "x.osm"; src.write_text(XML); m = O.make(str(src), str(tmp_path / "out"), "2026-12-14")
     assert m["credit"].startswith("© OpenStreetMap contributors") and m["dataDate"] == "2026-12-14" and m["noTownNear"] == 1      # the Delhi hospital has no town in this extract
-    f = json.loads((tmp_path / "out" / "kerala" / "kochi.json").read_text()); by = {p["id"]: p for p in f["places"]}
+    f = json.loads((tmp_path / "out" / "kerala" / "district-not-in-the-data" / "kochi.json").read_text()); by = {p["id"]: p for p in f["places"]}
     assert f["area"] == "Kochi" and set(by) == {"n2", "n3", "n5", "w20", "n10"}      # no name: the restaurant is left out; a hairdresser is not a kind we show
     assert by["n2"]["name"] == "Charging station" and by["n2"]["more"] == {"wheels": [4], "plugs": ["ccs2"]} and by["n2"]["hours"] == "24/7"
     assert by["n3"]["kind"] == "scooter_rental" and by["n3"]["more"] == {"wheels": [2], "rent": "500 INR/day"}
@@ -37,7 +37,7 @@ def test_every_kind_the_script_writes_is_one_the_loader_takes(tmp_path, client, 
     kinds = O.AMENITY | O.TOURISM | O.SHOP | {"park", "garden", "beach", "peak", "station", "metro", "aerodrome", "speed_camera", "speed_breaker", "toll", "scooter_rental"}
     assert not kinds - T.ALL_KINDS, sorted(kinds - T.ALL_KINDS)
     src = tmp_path / "x.osm"; src.write_text(XML); O.make(str(src), str(tmp_path / "out"), "2026-12-14")
-    body = json.loads((tmp_path / "out" / "kerala" / "kochi.json").read_text())
+    body = json.loads((tmp_path / "out" / "kerala" / "district-not-in-the-data" / "kochi.json").read_text())
     assert client.post("/admin/travel/places", headers=admin, json=body).status_code == 200      # the file is exactly what the admin loader reads
     assert client.delete("/admin/travel/places?area=Kochi", headers=admin).status_code == 200
 

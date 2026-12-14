@@ -114,34 +114,72 @@ def read_xml(path: str):
                 if t and c: yield "w" + e.get("id"), t, sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)
                 e.clear()
 
-def read_pbf(path: str):
+class Bounds:
+    """State (admin_level 4) and district (5) outlines from the same extract. A point belongs to the smallest outline of each level that holds it."""
+    MAX = 1500      # corners kept per ring: enough for filing a town, small enough to be quick
+    def __init__(self): self.rows: dict = {4: [], 5: []}
+    def add(self, level: int, name: str, rings: list):
+        for r in rings:
+            if len(r) < 4: continue
+            step = max(1, len(r) // self.MAX); r = r[::step]
+            la = [q[0] for q in r]; lo = [q[1] for q in r]
+            self.rows[level].append(((max(la) - min(la)) * (max(lo) - min(lo)), min(la), max(la), min(lo), max(lo), name, r))
+    def done(self):
+        for v in self.rows.values(): v.sort(key=lambda x: x[0])
+    @staticmethod
+    def _in(lat: float, lng: float, r: list) -> bool:
+        hit = False; n = len(r); b = r[-1]
+        for a in r:
+            if (a[0] > lat) != (b[0] > lat) and lng < (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0]) + a[1]: hit = not hit
+            b = a
+        return hit
+    def find(self, lat: float, lng: float, level: int) -> str:
+        for _, a, b, c, d, name, r in self.rows[level]:
+            if a <= lat <= b and c <= lng <= d and self._in(lat, lng, r): return name
+        return ""
+
+KEYS = ("place", "amenity", "tourism", "shop", "leisure", "natural", "railway", "aeroway", "highway", "traffic_calming", "barrier")
+def read_pbf(path: str, bounds: Bounds | None = None):
+    """Only towns and the kinds the app shows are kept, so the whole of India fits in memory. Node points go to a file beside the extract, not to memory."""
     try: import osmium
     except ImportError: raise SystemExit("Reading .pbf needs the pyosmium package. It is not installed; ask before installing it.")
-    out: list = []
-    class H(osmium.SimpleHandler):
-        def node(self, n):
-            if len(n.tags): out.append(("n%d" % n.id, {t.k: t.v for t in n.tags}, n.location.lat, n.location.lon))
-        def way(self, w):
-            if not len(w.tags): return
-            c = [(x.lat, x.lon) for x in w.nodes if x.location.valid()]
-            if c: out.append(("w%d" % w.id, {t.k: t.v for t in w.tags}, sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)))
-    H().apply_file(path, locations=True, idx="sparse_file_array"); yield from out
+    idx = path + ".nodes.idx"
+    if os.path.exists(idx): os.remove(idx)
+    fp = osmium.FileProcessor(path).with_locations("sparse_file_array," + idx).with_areas(osmium.filter.TagFilter(("boundary", "administrative"))).with_filter(osmium.filter.KeyFilter(*KEYS, "admin_level"))
+    try:
+        for o in fp:
+            if o.is_node():
+                t = {x.k: x.v for x in o.tags}
+                if t.get("place") in TOWN_KM or kind_of(t): yield "n%d" % o.id, t, o.lat, o.lon
+            elif o.is_way():
+                t = {x.k: x.v for x in o.tags}
+                if not kind_of(t): continue
+                c = [(x.lat, x.lon) for x in o.nodes if x.location.valid()]
+                if c: yield "w%d" % o.id, t, sum(q[0] for q in c) / len(c), sum(q[1] for q in c) / len(c)
+            elif o.is_area() and bounds is not None and o.tags.get("boundary") == "administrative" and o.tags.get("admin_level") in ("4", "5"):
+                name = _clean(o.tags.get("name:en") or o.tags.get("name"), 60)
+                if name: bounds.add(int(o.tags["admin_level"]), name, [[(x.lat, x.lon) for x in ring if x.location.valid()] for ring in o.outer_rings()])
+    finally:
+        if os.path.exists(idx): os.remove(idx)
 
 def slug(s: str) -> str: return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:60] or "x"
 
 def make(src: str, out: str, date: str) -> dict:
     """Two passes over what the reader gives: towns first, then every place under its nearest town."""
-    rows = list((read_pbf if src.endswith(".pbf") else read_xml)(src))
+    bounds = Bounds()
+    rows = list(read_pbf(src, bounds) if src.endswith(".pbf") else read_xml(src)); bounds.done()
     towns = Towns()
     for _, t, la, lo in rows: towns.add(t, la, lo)
-    areas: dict = defaultdict(dict); state_of: dict = {}; far = 0
+    areas: dict = defaultdict(dict); state_of: dict = {}; dist_of: dict = {}; far = 0
     for oid, t, la, lo in rows:
         p = place_of(oid, t, la, lo)
         if p is None: continue
         at = towns.nearest(la, lo)
         if at is None: far += 1; continue
         areas[at[0]][p["id"]] = p
-        if at[1]: state_of.setdefault(at[0], at[1])
+        if at[0] not in state_of:
+            # the outline the town's own point is in; the town's tag only when the extract has no outline for it
+            state_of[at[0]] = bounds.find(at[0][1], at[0][2], 4) or at[1]; dist_of[at[0]] = bounds.find(at[0][1], at[0][2], 5)
     # Two towns can share a name (Aurangabad, Bilaspur). Each keeps its own file: the state is added to the name, and the town's place too if that is still not enough.
     seen: dict = defaultdict(list)
     for key in sorted(areas): seen[key[0].lower()].append(key)
@@ -151,19 +189,20 @@ def make(src: str, out: str, date: str) -> dict:
             st = state_of.get(key); name = key[0] if len(keys) == 1 else (key[0][:36] + ", " + st[:20] if st else key[0][:42])
             if sum(1 for k in keys if (state_of.get(k) or "") == (st or "")) > 1 and len(keys) > 1: name = "%s (%.2f, %.2f)" % (name[:42], key[1], key[2])
             label[key] = name
-    os.makedirs(out, exist_ok=True); report: dict = defaultdict(lambda: {"towns": 0, "places": 0, "bytes": 0, "kinds": defaultdict(int)}); cut = 0
+    os.makedirs(out, exist_ok=True); report: dict = defaultdict(lambda: {"districts": set(), "towns": 0, "places": 0, "bytes": 0, "kinds": defaultdict(int)}); cut = 0
     rank = {k: i for i, k in enumerate(RANK)}
     for key, ps in sorted(areas.items()):
         area = label[key]
         items = sorted(ps.values(), key=lambda p: (rank.get(p["kind"], len(RANK)), p["name"]))
         cut += max(0, len(items) - PER_FILE); items = items[:PER_FILE]
-        st = state_of.get(key) or "State not in the data"; d = os.path.join(out, slug(st)); os.makedirs(d, exist_ok=True)
+        st = state_of.get(key) or "State not in the data"; dn = dist_of.get(key) or "District not in the data"; d = os.path.join(out, slug(st), slug(dn)); os.makedirs(d, exist_ok=True)
         body = json.dumps({"area": area[:60], "places": items}, ensure_ascii=False, separators=(",", ":"))
         with open(os.path.join(d, slug(area) + ".json"), "w", encoding="utf-8") as f: f.write(body)
+        if key in dist_of and dist_of[key]: report[st]["districts"].add(dn)
         r = report[st]; r["towns"] += 1; r["places"] += len(items); r["bytes"] += len(body.encode())
         for p in items: r["kinds"][p["kind"]] += 1
     man = {"credit": CREDIT, "dataDate": date, "source": os.path.basename(src), "towns": towns.n, "noTownNear": far, "overTheLimit": cut,
-           "states": {s: {**r, "kinds": dict(sorted(r["kinds"].items()))} for s, r in sorted(report.items())}}
+           "states": {s: {**r, "districts": len(r["districts"]), "kinds": dict(sorted(r["kinds"].items()))} for s, r in sorted(report.items())}}
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f: json.dump(man, f, ensure_ascii=False, indent=1)
     return man
 
