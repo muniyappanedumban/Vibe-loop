@@ -18,7 +18,7 @@ export function AdZoneRules() {
   const [form, setForm] = useState<ZoneForm | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setD(await api('/admin/adzones')); } catch (e) { if (hidden(e)) setGone(true); else setMsg(msgOf(e)); } }, []);
   useEffect(() => { load(); api<Named[]>('/geo/states').then(setStates).catch(() => setStates([])); }, [load]);
-  if (gone) return null;
+  if (gone) return <Card title="Ad zones"><p className="note" role="status">Ad zones are switched off. Turn on "adZones" in the Switch desk to use this card.</p></Card>;
   const names = new Map(states.map(s => [s.code, s.name]));
   const send = async (f: ZoneForm, id: string, question: string) => {
     const b = bodyOf(f); if (typeof b === 'string') { setMsg(b); return; }
@@ -84,7 +84,7 @@ export function AdInstalls() {
   useEffect(() => { let on = true; setRows(null); setErr(null); const now = Date.now(), since = dayStart(dayText(now)) - (days - 1) * 86_400_000;
     api<{ measured: Row[] }>(`/admin/installtrack/report?since=${since}&until=${now}&by=${by}`).then(r => { if (on) setRows(r.measured); }).catch(e => { if (!on) return; if (hidden(e)) setGone(true); else setErr(msgOf(e)); });
     return () => { on = false; }; }, [by, days]);
-  if (gone) return null;
+  if (gone) return <Card title="App installs"><p className="note" role="status">App installs from ads are switched off. Turn on "installTrack" in the Switch desk to use this card.</p></Card>;
   const n = (v: number | undefined) => (v ?? 0).toLocaleString('en-IN');
   return <Card title="App installs">
     <p className="muted">Counts reported by each app’s own server. Nothing here is estimated. New events arrive only while “installTrack” is on and the app’s product allows it.</p>
