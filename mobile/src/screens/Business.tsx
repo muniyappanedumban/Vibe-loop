@@ -156,7 +156,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const more = anyWho(o), [who, setWho] = useState(NO_WHO), narrow = more ? whoBody(at && placed ? { ...who, areas: [] } : who, o!) : {};      // small-shop ads: age, device, languages, hours; each part OFF until the admin opens it
   const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : OBJECTIVES;
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
-  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), !townsNo && !(more && whoProblem(who, o!)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))), true][step];
+  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))), true][step];
   const create = async (submit: boolean) => {
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
@@ -171,7 +171,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
           const gone = await call('DELETE', `/business/campaigns/${c.id}`).then(() => true).catch(() => false); if (gone) throw e;
           show(e.message, 'err'); setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700); return;      // the answer was lost and it is there after all: go on from that one, never a second
         } }
-      if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { show(`Saved as draft — ${e.message}`, 'err'); } }
+      if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { navigation.replace('BusinessCampaign', { id: c.id, note: e.message }); return; } }
       else show('Saved as a draft');
       setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700);
     } catch (e: any) { show(e.message, 'err'); } finally { release(); setBusy(false); }
@@ -212,7 +212,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
             {at ? <RadiusMap at={at} km={km} bg={rp.map} /> : null}
             <LocationPicker visible={pickAt} onClose={() => setPickAt(false)} onPick={p => { if (p && p.lat != null && p.lng != null) setAt({ lat: p.lat, lng: p.lng, label: p.place }); else if (p) show('Choose a place from the list, so we know where it is', 'err'); else setAt(null); }} /></> : null}
         </View> : null}
-        {more ? <AdWho o={o!} circle={!!at && placed} bg={rp?.map} w={who} onChange={setWho} targeting={{ countries: ['IN'], interests, adultsOnly, ...where, ...narrow }} /> : null}
+        {more ? <AdWho o={o!} asks={!!leads} circle={!!at && placed} bg={rp?.map} w={who} onChange={setWho} targeting={{ countries: ['IN'], interests, adultsOnly, ...where, ...narrow }} /> : null}
         <Card style={{ marginTop: S.md }}><Row icon="shield" title={$t("app.screens.Business.adults_only_18", "Adults only (18+)")} sub={$t("app.screens.Business.required_for_restricted_categories", "Required for restricted categories")} right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label={$t("app.screens.Business.adults_only", "Adults only")} />} /></Card>
       </>) : step === 2 ? (<>
         {PLACES.map(([k, t]) => allowed.includes(k)
@@ -301,6 +301,7 @@ export function BusinessCampaign({ route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c && !(hold && c.state) ? <Pill s={c.status} /> : undefined} />
       {r.err ? <LoadError msg={r.err.msg} onRetry={r.reload} /> : !c ? <SkeletonCard media={false} /> : (<>
+        {route?.params?.note && c.status === 'draft' ? <Card style={{ marginBottom: S.md }}><Text accessibilityRole="alert" style={[T.body, { color: C.danger }]}>{$t("app.screens.Business.saved_not_sent", "Saved as a draft, not sent.")} {String(route.params.note)}</Text></Card> : null}
         {run ? <View style={{ marginTop: -S.md, marginBottom: S.md }}><AdRun c={c} can onChanged={x => r.setD((v: any) => ({ ...v, status: x?.status ?? v.status, endAt: x?.endAt ?? v.endAt, state: x?.state ?? v.state }))} /></View> : null}
         {c.reviewNote && !(run && c.state.key === 'stopped') ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title={$t("app.screens.Business.review_note", "Review note")} sub={c.reviewNote} /></Card> : null}
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />

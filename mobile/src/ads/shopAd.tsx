@@ -12,7 +12,7 @@ import { moduleCall, online, useSession } from '../lib/api';
 import { LANG_NAMES, t as $t, useConfig } from '../lib/config';
 import { useMediaTray } from '../lib/media';
 import { rupees } from '../lib/billPreview';
-import { AD_LANGS, AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
+import { AD_LANGS, AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, fromRaji, type RajiFill, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
 
 const call = moduleCall('ads'); const K = 'app.ads.shopAd.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 const idOf = encodeURIComponent;
@@ -60,6 +60,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
     <Header title={$t(K + 'easy', 'Easy ad')} sub={$t(K + 'step', 'Step {n} of 4: {name}').replace('{n}', String(step + 1)).replace('{name}', names[step])} onBack={step ? () => { setStep(step - 1); setTried(false); } : undefined} />
     <View accessible={false} style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{names.map((_, i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= step ? C.violet : C.line }} />)}</View>
     {step === 0 ? <>
+      {o.on.raji ? <AskRaji onFill={f => setE(v => fromRaji(v, f))} /> : null}
       <Card><Text style={T.h3}>{$t(K + 'photo', 'Your photo')}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'photo_sub', 'A clear photo of what you sell. You can leave it out.')}</Text><MediaTray tray={tray} allow="images" magic="ads" onError={m => show(m, 'err')} editable={false} /></Card>
       <Card style={{ marginTop: S.md }}><Field label={$t(K + 'line', 'One line')} value={e.line} onChangeText={line => set({ line })} maxLength={80} placeholder={$t(K + 'line_eg', 'Hot tea and bajji, ₹25')} /><Text style={T.small}>{$t(K + 'line_sub', 'Write it as you would say it.')}</Text>
         <View style={{ height: S.md }} /><Field label={$t(K + 'url', 'Website (optional)')} value={e.url} onChangeText={x => set({ url: x.trim() })} autoCapitalize="none" keyboardType="url" maxLength={300} placeholder="https://" /><Text style={T.small}>{$t(K + 'url_sub', 'No website? With a photo, people get a button to message you.')}</Text></Card>
@@ -94,6 +95,17 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
   </Screen>{toast}</View>;
 }
 
+/** RAJI fills the form from the shop's own words and says why. Nothing is saved or sent: the shop checks each step and goes on itself. */
+function AskRaji({ onFill }: { onFill: (f: RajiFill['form']) => void }) {
+  const [idea, setIdea] = useState(''), [why, setWhy] = useState<RajiFill['why'] | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const go = async () => { if (busy) return; setBusy(true); setErr(null); setWhy(null); try { const r = await call<RajiFill>('POST', '/rji/ads/draft', { goal: 'sales', idea: idea.trim(), fill: true }); onFill(r.form); setWhy(r.why); } catch (x: any) { setErr(x.message); } finally { setBusy(false); } };
+  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'raji', 'Let RAJI fill this in')}</Text>
+    <Field label={$t(K + 'raji_say', 'Say what you sell and how much you want to spend')} value={idea} onChangeText={setIdea} maxLength={600} multiline placeholder={$t(K + 'raji_eg', 'I have a tea shop, 500 rupees for 5 days, only in the evening')} />
+    <Btn small style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={busy ? '…' : $t(K + 'raji_go', 'Fill the form')} disabled={busy || idea.trim().length < 3} onPress={go} />
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{err}</Text> : null}
+    {why ? <View accessibilityLiveRegion="polite" style={{ marginTop: S.sm, gap: 4 }}>{why.map(x => <Text key={x.field} style={T.small}>{x.text}</Text>)}<Text style={T.small}>{$t(K + 'raji_note', 'Nothing is saved or sent. Check each step and change what you like.')}</Text></View> : null}</Card>;
+}
+
 /** The state in the server's words, with the time it changes by itself. */
 export function stateLine(s: AdState): string {
   if (s.key === 'waiting' && s.nextAt) return $t(K + 'l_waiting', 'It shows again {t}. Until then nobody sees it and nothing is spent.').replace('{t}', whenText(s.nextAt));
@@ -102,16 +114,18 @@ export function stateLine(s: AdState): string {
   if (s.key === 'stopped') return s.reason ? $t(K + 'l_reason', 'Reason: {r}').replace('{r}', s.reason) : $t(K + 'l_stopped', 'Write to us if you have a question.');
   return s.key === 'running' ? $t(K + 'l_running', 'People can see it now.') : '';
 }
+const ABOUT = (): [string, string][] => [['retail', $t(K + 'a_retail', 'Shop or products')], ['food', $t(K + 'a_food', 'Food')], ['education', $t(K + 'a_education', 'Education')], ['entertainment', $t(K + 'a_entertainment', 'Entertainment')], ['tech', $t(K + 'a_tech', 'Phones and computers')], ['services', $t(K + 'a_services', 'Services')], ['travel', $t(K + 'a_travel', 'Travel')], ['beauty', $t(K + 'a_beauty', 'Beauty or clothes')], ['fitness', $t(K + 'a_fitness', 'Fitness')], ['local', $t(K + 'a_local', 'Local event or news')],
+  ['jobs', $t(K + 'jobs', 'A job')], ['property', $t(K + 'property', 'A house, land or rent')], ['loans', $t(K + 'loans', 'A loan or credit')], ['other', $t(K + 'a_other', 'Something else')]];
 const DEVICE_WORDS = (): Record<string, string> => ({ mobile: $t(K + 'd_mobile', 'Phone'), tablet: $t(K + 'd_tablet', 'Tablet'), computer: $t(K + 'd_computer', 'Computer'), android: 'Android', iphone: 'iPhone', web: $t(K + 'd_web', 'Website') });
 /** Who sees a full-form ad, and when: every part draws only while its own switch is on. */
-export function AdWho({ o, w, onChange, targeting, circle, bg }: { /** a circle is chosen already: it can't go together with drawn areas */ circle: boolean; bg?: { url: string; credit?: string } | null; o: AdOptions; w: Who; onChange: (w: Who) => void; /** the whole choice so far, for the count */ targeting: Record<string, unknown> }) {
+export function AdWho({ o, w, onChange, targeting, circle, bg, asks }: { /** the ad's button opens a chat or a form */ asks: boolean; /** a circle is chosen already: it can't go together with drawn areas */ circle: boolean; bg?: { url: string; credit?: string } | null; o: AdOptions; w: Who; onChange: (w: Who) => void; /** the whole choice so far, for the count */ targeting: Record<string, unknown> }) {
   const set = (x: Partial<Who>) => onChange({ ...w, ...x }), flip = (l: string[], v: string) => l.includes(v) ? l.filter(x => x !== v) : [...l, v];
-  const [n, setN] = useState<{ key: string; text: string } | null>(null), [busy, setBusy] = useState(false); const no = whoProblem(w, o), key = JSON.stringify(targeting), people = o.on.age || o.on.gender, open = mayNarrow(w, o);
+  const [n, setN] = useState<{ key: string; text: string } | null>(null), [busy, setBusy] = useState(false); const no = whoProblem(w, o, asks), key = JSON.stringify(targeting), people = o.on.age || o.on.gender, open = mayNarrow(w, o);
   const count = async () => { if (busy || no) return; setBusy(true); try { const b = (await call<any>('POST', '/business/campaigns/estimate', { targeting }))?.audience?.bucket; if (b) setN({ key, text: $t(K + 'match', '{n} people match today. It is a guess, not a promise.').replace('{n}', b[0].toUpperCase() + b.slice(1)) }); } catch (x: any) { setN({ key, text: x.message }); } finally { setBusy(false); } };
   const pick = (title: string, sub: string | null, all: [string, string][], on: (k: string) => boolean, press: (k: string) => void) => <View style={{ marginTop: S.md }}><Text style={T.h3}>{title}</Text>{sub ? <Text style={T.small}>{sub}</Text> : null}<View style={wrap}>{all.map(([k, l]) => <Chip key={k} label={l} active={on(k)} onPress={() => press(k)} />)}</View></View>;
   const D = DEVICE_WORDS();
   return <Card style={{ marginTop: S.md }}><Text style={T.h2}>{$t(K + 'more', 'More choices')}</Text><Text style={T.small}>{$t(K + 'more_sub', 'You can leave all of these. Then everyone sees it.')}</Text>
-    {people ? pick($t(K + 'kind', 'Is the ad about one of these?'), open ? null : $t(K + 'kind_no', 'These ads must go to everyone, so age and women or men can’t be chosen.'), [['', $t(K + 'kind_none', 'No')], ['jobs', $t(K + 'jobs', 'A job')], ['property', $t(K + 'property', 'A house or land')], ['loans', $t(K + 'loans', 'A loan')]], k => w.kind === k, k => set({ kind: k as Who['kind'] })) : null}
+    {people ? pick($t(K + 'about', 'What is this ad about?'), open ? $t(K + 'about_sub', 'Needed when you choose an age, or women or men.') : $t(K + 'kind_no', 'These ads must go to everyone, so age and women or men can’t be chosen.'), ABOUT(), k => w.kind === k, k => set({ kind: w.kind === k ? '' : k })) : null}
     {o.on.age && open ? <>{pick($t(K + 'age', 'Age'), null, [['', $t(K + 'any_age', 'Any age')], ...Object.keys(AGES).map(k => [k, k] as [string, string]), ['own', $t(K + 'own', 'Choose ages')]], k => w.ages === k, k => set({ ages: k }))}
       {w.ages === 'own' ? <View style={{ flexDirection: 'row', gap: S.md, marginTop: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'from', 'From')} value={w.from} onChangeText={x => set({ from: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} placeholder="18" /></View><View style={{ flex: 1 }}><Field label={$t(K + 'till', 'To')} value={w.to} onChangeText={x => set({ to: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} placeholder="65" /></View></View> : null}</> : null}
     {o.on.gender && open ? pick($t(K + 'gender', 'Women or men'), w.gender ? $t(K + 'gender_sub', 'Only people who chose to tell us are reached.') : null, [['', $t(K + 'everyone', 'Everyone')], ['women', $t(K + 'women', 'Women')], ['men', $t(K + 'men', 'Men')]], k => w.gender === k, k => set({ gender: k as Who['gender'] })) : null}

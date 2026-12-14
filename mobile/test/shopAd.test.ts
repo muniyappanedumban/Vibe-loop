@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { areaProblem, anyWho, clock, NO_WHO, whoBody, whoProblem, clockText, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type Easy } from '../src/lib/shopAd.ts';
+import { fromRaji, areaProblem, anyWho, clock, NO_WHO, whoBody, whoProblem, clockText, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type Easy } from '../src/lib/shopAd.ts';
 
 const ist = (s: string) => Date.parse(s + '+05:30');
 const o: AdOptions = { on: { easy: true, slots: true }, slots: [{ id: 'morning', name: 'Morning', from: '06:00', to: '11:00', cpm: null }, { id: 'evening', name: 'Evening', from: '16:00', to: '22:00', cpm: null }], minBudget: 50000, cpm: 15000, radius: { enabled: true, minKm: 1, maxKm: 10 }, minSlotMinutes: 30, maxZones: 5, maxPins: 3, holdsPerDay: 5, minPeople: 1000, noAgeGender: [] };
@@ -49,12 +49,14 @@ test('the question about woman or man: once, never in Hush, closing it is an ans
 });
 test('more choices: only what is on is sent, jobs, property and loans never go by age or gender, and wrong ages or hours are said', () => {
   const all = { ...o, minSlotMinutes: 30, noAgeGender: ['jobs', 'property', 'loans'], on: { age: true, gender: true, device: true, readLang: true, slots: true } };
-  const w = { ...NO_WHO, ages: '25 to 34', gender: 'women' as const, devices: ['mobile'], langs: ['ta'], slots: ['evening'], days: ['sun', 'mon'], ownFrom: '17', ownTo: '20.30' };
-  assert.deepEqual(whoBody(w, all), { age: { min: 25, max: 34 }, gender: 'women', devices: ['mobile'], langs: ['ta'], slots: { ids: ['evening'], own: [{ from: '17:00', to: '20:30' }], days: ['mon', 'sun'] } });
+  const w = { ...NO_WHO, kind: 'food', ages: '25 to 34', gender: 'women' as const, devices: ['mobile'], langs: ['ta'], slots: ['evening'], days: ['sun', 'mon'], ownFrom: '17', ownTo: '20.30' };
+  assert.deepEqual(whoBody(w, all), { category: 'food', age: { min: 25, max: 34 }, gender: 'women', devices: ['mobile'], langs: ['ta'], slots: { ids: ['evening'], own: [{ from: '17:00', to: '20:30' }], days: ['mon', 'sun'] } });
   assert.deepEqual(whoBody(w, { ...all, on: {} }), {}); assert.deepEqual(whoBody(NO_WHO, all), {}); assert.equal(anyWho({ ...all, on: { easy: true, hold: true } }), false); assert.equal(anyWho(null), false);
   const job = whoBody({ ...w, kind: 'jobs' }, all); assert.equal(job.category, 'jobs'); assert.ok(!('age' in job) && !('gender' in job)); assert.equal(whoProblem({ ...w, kind: 'jobs', ages: 'own', from: '9', to: '4' }, all), null);
   assert.equal(whoProblem(w, all), null); for (const [from, to] of [['17', '30'], ['40', '30'], ['20', '70'], ['', '']]) assert.ok(whoProblem({ ...w, ages: 'own', from, to }, all));
   assert.ok(whoProblem({ ...w, ownTo: '' }, all)); assert.ok(whoProblem({ ...w, ownFrom: '17:00', ownTo: '17:10' }, all)); assert.equal(whoProblem({ ...w, ownFrom: '22:00', ownTo: '02:00' }, all), null);
+  assert.match(whoProblem({ ...w, kind: '' }, all)!, /about/); assert.equal(whoProblem({ ...w, kind: '' }, { ...all, on: {} }), null); assert.match(whoProblem(w, all, true)!, /chat or a form/); assert.equal(whoProblem({ ...w, gender: '' }, all, true), null);
+  assert.deepEqual(fromRaji(e, { line: 'Tea shop', budget: 80000, days: 10 }), { ...e, line: 'Tea shop', budget: '800', days: '10' }); assert.deepEqual(fromRaji(e, {}), e);
   assert.equal(clock('24:00'), null); assert.equal(clock('9:05'), '09:05');
 });
 test('a drawn area keeps the server\u2019s limits, and goes only while that part is on', () => {

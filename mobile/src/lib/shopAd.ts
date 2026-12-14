@@ -34,6 +34,9 @@ export const kmChoices = (r: { minKm: number; maxKm: number }) => { const l = [1
 export const firstKm = (r: { minKm: number; maxKm: number }) => Math.min(Math.max(3, r.minKm), r.maxKm);
 
 export type Easy = { line: string; url: string; /** chosen where the company keeps its budgets per brand */ brandId: string | null; needsBrand: boolean; hasPhoto: boolean; at: { lat: number; lng: number; label: string } | null; km: number; byPins: boolean; pins: string; budget: string; days: string; slots: string[] };
+/** What RAJI understood goes in the form; what it didn't stays as it was. It never chooses the place and never saves or sends. */
+export type RajiFill = { form: { line?: string; budget?: number; days?: number; slots?: string[] }; why: { field: string; text: string }[] };
+export const fromRaji = (e: Easy, f: RajiFill['form']): Easy => ({ ...e, ...(f.line ? { line: f.line } : {}), ...(f.budget ? { budget: String(Math.round(f.budget / 100)) } : {}), ...(f.days ? { days: String(f.days) } : {}), ...(f.slots ? { slots: f.slots } : {}) });
 /** Why a step can't go on yet, or null. Steps: 0 what, 1 where, 2 how much. */
 export function easyProblem(step: number, e: Easy, o: AdOptions): string | null {
   if (step === 0) {
@@ -66,7 +69,7 @@ export function areaProblem(pts: [number, number][], minKm: number): string | nu
 }
 
 /** Who sees a full-form ad, and when. Empty everywhere means everybody, all day. */
-export type Who = { kind: '' | 'jobs' | 'property' | 'loans'; ages: string; from: string; to: string; gender: '' | 'women' | 'men'; devices: string[]; langs: string[]; slots: string[]; days: string[]; ownFrom: string; ownTo: string; areas: Area[] };
+export type Who = { kind: string; ages: string; from: string; to: string; gender: '' | 'women' | 'men'; devices: string[]; langs: string[]; slots: string[]; days: string[]; ownFrom: string; ownTo: string; areas: Area[] };
 export const NO_WHO: Who = { kind: '', ages: '', from: '', to: '', gender: '', devices: [], langs: [], slots: [], days: [], ownFrom: '', ownTo: '', areas: [] };
 /** Ready age groups; 65 stands for 65 and over. "own" opens the two fields. */
 export const AGES: Record<string, [number, number]> = { '18 to 24': [18, 24], '25 to 34': [25, 34], '35 to 44': [35, 44], '45 to 54': [45, 54], '55 and over': [55, 65] };
@@ -77,7 +80,10 @@ export const clock = (s: string): string | null => { const m = /^(\d{1,2})(?:[:.
 const minutes = (c: string) => Number(c.slice(0, 2)) * 60 + Number(c.slice(3));
 /** Jobs, property and loans go to everybody: age and gender can't be chosen for them. */
 export const mayNarrow = (w: Who, o: AdOptions) => !w.kind || !o.noAgeGender.includes(w.kind);
-export function whoProblem(w: Who, o: AdOptions): string | null {
+export function whoProblem(w: Who, o: AdOptions, /** the ad's button opens a chat or a form */ asks = false): string | null {
+  const g = !!o.on.gender && !!w.gender && mayNarrow(w, o);
+  if (!w.kind && (g || (o.on.age && w.ages))) return 'Say what this ad is about. An ad that chooses an age, or women or men, needs it.';
+  if (g && asks) return 'An ad for women or men can’t open a chat or a form: you would learn what that person told us. Choose Everyone, or another goal.';
   const a = o.on.age && mayNarrow(w, o) ? ageOf(w) : null; if (a && !(Number.isInteger(a[0]) && Number.isInteger(a[1]) && a[0] >= 18 && a[1] <= 65 && a[0] <= a[1])) return 'Ages go from 18 to 65. 65 means 65 and over.';
   if (o.on.slots && (w.ownFrom || w.ownTo)) { const f = clock(w.ownFrom), t = clock(w.ownTo); if (!f || !t) return 'Write both hours, like 17:00 and 20:30.'; const n = (minutes(t) - minutes(f) + 1440) % 1440; if (n < o.minSlotMinutes) return `Choose at least ${o.minSlotMinutes} minutes.`; }
   return null;
