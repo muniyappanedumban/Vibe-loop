@@ -254,7 +254,8 @@ function GroupReports({ id, count }: { id: string; count: number }) {
 /** Curated P14 newcomer guide: once per group on this device — what it's for, house rules, and how many pinned messages. */
 export function GroupWelcome({ id, pinned, onOpenInfo }: { id: string; pinned: number; onOpenInfo: () => void }) {
   const [g, setG] = useState<{ purpose: string; rules?: string; title: string } | null>(null); const key = `vl.groupWelcome.${id}`;
-  useEffect(() => { AsyncStorage.getItem(key).then(seen => { if (!seen && online()) call<any>('GET', `/conv/${id}/group`).then(x => { if (x.purpose || x.rules) setG(x); }).catch(() => {}); }).catch(() => {}); }, [id]);
+  useEffect(() => { let live = true; setG(null);   // another chat opened in the same screen: never the last group's card
+    AsyncStorage.getItem(key).then(seen => { if (live && !seen && online()) call<any>('GET', `/conv/${id}/group`).then(x => { if (live && (x.purpose || x.rules)) setG(x); }).catch(() => {}); }).catch(() => {}); return () => { live = false; }; }, [id]);
   if (!g) return null;
   const done = () => { setG(null); AsyncStorage.setItem(key, '1').catch(() => {}); };
   return (
