@@ -1,4 +1,16 @@
 {
+"groupAddChoice": {
+"name": "Who can add me to groups",
+"line": "People choose who may add them to groups: everyone, only friends, ask me first, or nobody."
+},
+"hoodPermissions": {
+"name": "Local group permissions",
+"line": "A local group's admins decide who may post and who may invite: everyone, only admins, or people they pick."
+},
+"groupPermissions": {
+"name": "Group permissions",
+"line": "Group admins can pick who may post and who may add people, and turn view-once messages off in their group."
+},
 "adArea": {
 "name": "Ad area choice",
 "line": "Advertisers can pick the towns or distance where their ad runs, and people nearby see it in Glow."

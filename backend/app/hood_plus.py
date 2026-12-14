@@ -202,3 +202,4 @@ def forget_town(db: Session, tid: str) -> None:
     """Whatever removes a Hood must call this: its events, their RSVPs and the members' rule accepts. (No route deletes a Hood today: they are suspended.)"""
     _drop(db, db.scalars(select(M.KV).where(M.KV.ns == "hoodevent", M.KV.key.startswith(f"{tid}:", autoescape=True))).all())
     for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrules", M.KV.key.startswith(f"{tid}:", autoescape=True))): db.delete(k)
+    from . import group_perms; group_perms.forget_town(db, tid)

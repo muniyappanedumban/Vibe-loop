@@ -21,7 +21,7 @@ Who = Literal["everyone", "friends", "nobody"]
 FADES = (None, 3600, 86400, 604800)
 BUBBLES = ("aqua", "ink", "sunset", "night", "lime", "grape")
 HUSH_DEFAULTS = {
-    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "photoHideFrom": [], "whoCanCall": "friends", "silenceUnknown": False, "callDataSaver": False, "hideCallAddress": False,
+    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "photoHideFrom": [], "whoCanCall": "friends", "whoCanAdd": "everyone", "silenceUnknown": False, "callDataSaver": False, "hideCallAddress": False,
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
@@ -81,7 +81,7 @@ class MoodIn(BaseModel):
     glow: bool | None = None; city: bool | None = None; seen: bool | None = None; react: Who | None = None; reply: Who | None = None
 class HushPatch(BaseModel):
     mood: MoodIn | None = None
-    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; photoHideFrom: list[str] | None = Field(default=None, max_length=500); whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; hideCallAddress: bool | None = None
+    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; photoHideFrom: list[str] | None = Field(default=None, max_length=500); whoCanCall: Who | None = None; whoCanAdd: Literal["everyone", "friends", "ask", "nobody"] | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; hideCallAddress: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
@@ -101,6 +101,9 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
         ids = list(dict.fromkeys(i for i in d["photoHideFrom"] if isinstance(i, str) and 0 < len(i) <= 40 and i != u.id and i != "*"))
         known = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids)))) if ids else set()
         d["photoHideFrom"] = [i for i in ids if i in known]
+    if d.get("whoCanAdd") not in (None, "everyone"):      # going back to everyone always works
+        from .realtime import feature
+        if not feature(db, u, "groupAddChoice"): raise HTTPException(403, "Not enabled")
     if d.get("blockScreenshots"):
         from .screen_protect import offered
         if not offered(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't offered right now")

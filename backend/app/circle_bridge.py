@@ -37,7 +37,8 @@ def invite_friends(tid: str, b: BridgeIn, u: M.User = Depends(current_user), db:
     if not may(db, u, "circleBridge", "hush"): raise HTTPException(404, "Not available")
     from .routes_chat import InviteIn, invite, get_town, need_role
     from .v2common import are_friends
-    t, mem = get_town(db, tid, u); need_role(mem, "owner", "admin")
+    t, mem = get_town(db, tid, u); from .group_perms import hood_may
+    if not hood_may(db, t, mem, u, "invite"): need_role(mem, "owner", "admin")      # the rest is invite()'s to check
     from .ratelimit import enforce_write
     invited, refused = [], []
     for uid in dict.fromkeys(x[:40] for x in b.to if x != u.id):

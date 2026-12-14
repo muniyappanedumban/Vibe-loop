@@ -323,9 +323,12 @@ groupOwnerAccept|New group owner|A new owner has to accept
 groupMessagePush|Group notifications|A notice for new group messages
 roomTemplates|Room templates|Several rooms from one template
 teamSpaces|Team groups|A group where only captains share files
+groupPermissions|Group permissions|Who may post, add people and send view once
+groupAddChoice|Who can add me to groups|People choose who adds them to groups
 publicGroups|Public groups|Groups anybody can find and join
 [A|Communities]
 towns|Hoods|Communities around a subject
+hoodPermissions|Local group permissions|Who may post and invite in a local group
 hoodWatch|Hood moderation|Rules, join approval and bans
 hoodPlus|Hood extras|Events, rules to accept again, reputation
 regionalCommunities|Regional Hoods|A Hood can belong to a state or district

@@ -57,6 +57,7 @@ ROWS = [
     row("connect.vibeLink", "connect", "route:/vibe-link", "route", None, "/vibe-link", gate="vibeLink", name="Circuit Mode"),
     row("talk.whoCanMessage", "talk", "profile.who_can_message", "enum", "everyone", "/me/profile", allowed=WHO, name="Who can message me", platform="defaults.hush.whoCanMessage", high=True),
     row("talk.whoCanCall", "talk", "settings.hush.whoCanCall", "enum", "friends", "/me/hush-settings", allowed=WHO, name="Who can call me", high=True),
+    row("talk.whoCanAdd", "talk", "settings.hush.whoCanAdd", "enum", "everyone", "/me/hush-settings", allowed=["everyone", "friends", "ask", "nobody"], gate="groupAddChoice", name="Who can add me to groups"),
     row("talk.silenceUnknown", "talk", "settings.hush.silenceUnknown", "bool", False, "/me/hush-settings", name="Silence unknown callers"),
     row("talk.typing", "talk", "settings.hush.typingVisible", "bool", True, "/me/hush-settings", name="Show when I'm typing", platform="defaults.hush.typing"),
     row("talk.readReceipts", "talk", "profile.chat_read_receipts", "bool", True, "/me/profile", name="Read receipts", platform="defaults.hush.readReceipts"),
@@ -183,6 +184,7 @@ def check_write(db: Session, u: M.User, changes: dict) -> None:
         if not r or _read(u, st) == new: continue      # only what really changes
         if st == "profile.social_private" and new is True: continue      # more privacy is always allowed, whatever the rule
         if st == "settings.hush.photoHideFrom" and new == []: continue      # emptying the list always works, whatever the rule
+        if st == "settings.hush.whoCanAdd" and new == "everyone": continue      # taking one's own limit back always works
         s = state(db, u, r, rules, server_version())
         if not s["may"]: raise HTTPException(403, f"{r['name']}: {s['why']}")
         allowed = s.get("allowed")

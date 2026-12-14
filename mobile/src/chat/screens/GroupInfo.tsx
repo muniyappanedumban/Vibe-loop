@@ -21,11 +21,13 @@ import { chat } from '../useChat';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 import { GroupQrPanel } from './QrJoin';
 import { RoomThemePicker } from '../RoomThemePicker';
+import { GroupPermsCard } from '../GroupPerms';
 import { outsiderRows } from '../../lib/roomOutsiders';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
-  onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean; historyDays?: number; visibility?: 'private' | 'public'; category?: string | null; ownerOffer?: OwnerOffer };
+  onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean; historyDays?: number; visibility?: 'private' | 'public'; category?: string | null; ownerOffer?: OwnerOffer;
+  canPost?: boolean; canAdd?: boolean; viewOnce?: boolean; posters?: string[]; adders?: string[] };
 
 function GroupInfoScreen({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
@@ -62,6 +64,7 @@ function GroupInfoScreen({ navigation, route }: any) {
         <CToggleRow label={$t("app.chat.screens.GroupInfo.only_admins_can_post", "Only admins can post")} value={g.onlyAdminsPost} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsPost: v }))} />
         {teamOn && g.onlyAdminsMedia !== undefined ? <CToggleRow label={$t("app.chat.screens.GroupInfo.only_captains_share_media", "Only admins (captains) can share photos and videos")} value={g.onlyAdminsMedia} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsMedia: v }))} /> : null}
         <CToggleRow label={$t("app.chat.screens.GroupInfo.only_admins_can_add_people", "Only admins can add people")} value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
+        <GroupPermsCard g={g} busy={busy} patch={b => { act(() => call('PATCH', `/conv/${id}/group`, b)); }} />
         {g.slowModeSec !== undefined ? <><Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.GroupInfo.slow_mode_members_wait_between_messages_", "Slow mode — members wait between messages (admins never wait)")}</Text>
           <Ev motionKey="hush.group_slow_mode" kind="pop" trigger={g.slowModeSec}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{([[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']] as const).map(([sec, l]) =>
             <CChip key={sec} label={l} active={g.slowModeSec === sec} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { slowModeSec: sec }), sec ? `Slow mode ${l}` : 'Slow mode off')} />)}</View></Ev></> : null}
@@ -83,7 +86,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       <CollapsibleSection hush screen="GroupInfo" id="members" index={0} title={$t("app.chat.screens.GroupInfo.members", "Members")} summary={g.members.length + 1}>
       <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.members", "Members")}</Text>
-        {(admin || !g.approval) ? <CBtn small kind="ghost" icon="plus" title={$t("app.chat.screens.GroupInfo.add_people", "Add people")} onPress={() => navigation.navigate('NewChat', { addTo: id })} /> : null}
+        {(g.canAdd ?? (admin || !g.approval)) ? <CBtn small kind="ghost" icon="plus" title={$t("app.chat.screens.GroupInfo.add_people", "Add people")} onPress={() => navigation.navigate('NewChat', { addTo: id })} /> : null}
         {g.members.map(m => { const r = g.roles[m.id]; return (
           <CRow key={m.id} title={m.name} sub={[`@${m.handle.replace(/^@/, '')}`, label(m.id)].filter(Boolean).join(' · ')} right={
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%', gap: 6 }}>

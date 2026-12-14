@@ -61,10 +61,12 @@ export function SparkCard({ tid, role, show, navigation }: { tid: string; role: 
 }
 
 /** Owner and admins: ask several friends in at once. Each gets the ordinary invitation. */
-export function InviteFriends({ tid, show }: { tid: string; show: Show }) {
+export function InviteFriends({ tid, show, member }: { tid: string; show: Show; /** a member the Hood lets invite: shown without circleBridge too, one invitation per friend */ member?: boolean }) {
   const on = useOn('circleBridge'); const friends = useChat(s => s.friends); const [open, setOpen] = useState(false); const [ids, setIds] = useState<string[]>([]); const [busy, setBusy] = useState(false);
-  if (!on) return null;
-  const send = () => { if (busy) return; setBusy(true); call<{ invited: string[]; refused: { id: string; why: string }[] }>('POST', `/towns/${tid}/invite-friends`, { to: ids }).then(r => { setIds(r.refused.map(x => x.id));
+  if (!on && !member) return null;
+  type Sent = { invited: string[]; refused: { id: string; why: string }[] };
+  const each = async () => { const r: Sent = { invited: [], refused: [] }; for (const to of ids) await call('POST', `/towns/${tid}/invite`, { to }).then(() => r.invited.push(to), e => r.refused.push({ id: to, why: e.message })); return r; };
+  const send = () => { if (busy) return; setBusy(true); (on ? call<Sent>('POST', `/towns/${tid}/invite-friends`, { to: ids }) : each()).then(r => { setIds(r.refused.map(x => x.id));
     show(r.refused.length ? $t('app.chat.InviteFriends.some', '{n} invited. Not invited: {who}').replace('{n}', String(r.invited.length)).replace('{who}', r.refused.map(x => `${friends.find(f => f.id === x.id)?.name ?? ''} (${x.why})`).join(', ')) : $t('app.chat.InviteFriends.done', '{n} invited').replace('{n}', String(r.invited.length)), !r.invited.length); if (!r.refused.length) setOpen(false); })
     .catch(e => show(e.message, true)).finally(() => setBusy(false)); };
   return <><CRow icon="friends" title={$t('app.chat.InviteFriends.title', 'Invite friends')} sub={$t('app.chat.InviteFriends.sub', 'Pick up to 20 friends at once')} onPress={() => setOpen(!open)} />

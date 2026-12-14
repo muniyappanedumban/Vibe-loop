@@ -3528,6 +3528,18 @@
     "category": "core",
     "place": "Groups"
   },
+  "groupAddChoice": {
+    "name": "Who can add me to groups",
+    "purpose": "People choose who adds them to groups",
+    "category": "core",
+    "place": "Groups"
+  },
+  "groupPermissions": {
+    "name": "Group permissions",
+    "purpose": "Who may post, add people and send view once",
+    "category": "core",
+    "place": "Groups"
+  },
   "ticketAutoCategory": {
     "name": "Ticket subject",
     "purpose": "Suggests a subject for a ticket",
@@ -3556,6 +3568,12 @@
   "towns": {
     "name": "Hoods",
     "purpose": "Communities around a subject",
+    "category": "core",
+    "place": "Communities"
+  },
+  "hoodPermissions": {
+    "name": "Local group permissions",
+    "purpose": "Who may post and invite in a local group",
     "category": "core",
     "place": "Communities"
   },
