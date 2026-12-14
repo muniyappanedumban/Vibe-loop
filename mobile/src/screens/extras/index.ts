@@ -217,6 +217,8 @@ import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
+import { RajiBusiness } from '../RajiBusiness';
+Object.assign(ADDON_SCREENS, { RajiBusiness })      // RAJI for business 1.0: tools hub, description, reply draft, brief (features.rajiBusiness, OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
