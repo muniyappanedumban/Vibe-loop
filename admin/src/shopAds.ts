@@ -65,7 +65,8 @@ export const WHO: [key: string, label: string][] = [['professional', 'profession
 export const LOOKS: [key: string, name: string][] = [['image', 'Picture'], ['video', 'Video'], ['carousel', 'Carousel'], ['blink', 'Story'], ['flick', 'Short video'], ['click_to_chat', 'Message me'], ['lead_form', 'Form'], ['collection_ad', 'Collection'], ['product_ad', 'One product'],
   ['service_ad', 'Service'], ['event', 'Event'], ['job_ad', 'Job'], ['group_invite', 'Group invite'], ['banner_ad', 'Banner'], ['audio', 'Sound'], ['text', 'Words only']];
 export const PLACE_PARTS: [key: string, name: string, line: string][] = [['travelStreets', 'Exact streets and places', 'Search finds streets and shops, and shows the address in words, never numbers.'],
-  ['travelForYou', 'Places for you', 'Suggestions from likes, saves and searches. Each person is asked once and can stop it. Never under 18, never from messages.'], ['travelAsk', 'Ask in your own words', 'RAJI and VibeMap understand “quiet cafe near Gandhipuram”.']];
+  ['travelForYou', 'Places for you', 'Suggestions from likes, saves and searches. Each person is asked once and can stop it. Never under 18, never from messages.'], ['travelAsk', 'Ask in your own words', 'RAJI and VibeMap understand “quiet cafe near Gandhipuram”.'],
+  ['travelEverywhere', 'VibeMap where a place is written', 'A place on a post, shop, event, plan, job or Learn Route opens on VibeMap.']];
 /** What is wrong with the two sizes as typed, with the server's own limits; null when they can be saved. */
 export function circleProblem(min: string, max: string): string | null {
   const a = Number(min), b = Number(max); if (!min.trim() || !max.trim() || !isFinite(a) || !isFinite(b)) return 'Write both sizes as numbers.';

@@ -1,5 +1,6 @@
 // R153 business profile (server business_page.py, switch businessPage): the business's own home, its page editor, and the card customers see.
 // GST, Udyam and FSSAI are never asked for here.
+import { OnMap } from '../components/OnMap';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -126,7 +127,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
     {has('call') && p.phone ? <Btn small title={$t('app.screens.BusinessPage.b_call', 'Call')} onPress={() => { tap('call'); Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
     {has('directions') && p.address ? <Btn small kind="ghost" title={$t('app.screens.BusinessPage.b_directions', 'Directions')} onPress={() => { tap('directions'); Linking.openURL(`https://www.openstreetmap.org/search?query=${encodeURIComponent(p.address)}`).catch(() => {}); }} /> : null}</View> : null;
   const contact = <>{p.closedToday ? <Text style={[T.small, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.closed_today', 'Closed today')}</Text> : null}{buttons}{p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
-    {p.address ? <Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text> : null}
+    {p.address ? <><Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text><OnMap place={p.address} /></> : null}
     <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /><StampCardBlock id={id} /><BusinessReviewBlock id={id} /></>;
   if (sky) return <View style={{ marginBottom: 8 }}>
     {p.cover ? <Image source={{ uri: mediaUri(p.cover) ?? p.cover }} style={{ width: '100%', height: 120, borderRadius: 20, marginBottom: 8 }} accessible={false} /> : null}

@@ -91,6 +91,28 @@ def words_of(id: str = Query(min_length=2, max_length=24), side: Side = "glow", 
     if p.kind in not_: raise HTTPException(404, "Place not found")
     return in_words(db, p, not_)
 
+HOUSE = re.compile(r"^(no\.?|door|shop|flat|plot|#)?\s*[-#:]?\s*\d[\w/-]*\s+", re.I)
+def of_text(db: Session, u: M.User, text: str, side: str) -> tuple[dict | None, bool]:
+    """A place as somebody wrote it ("12 Cross Cut Road, Gandhipuram, Coimbatore"): the one public place it names, or only its area (second answer True).
+    A name that is in more than one town, with no town written, is nobody's guess: the area or nothing."""
+    parts = [HOUSE.sub("", _tidy(x)).strip().lower() for x in re.split(r"[,\n;]", text)]; parts = [x for x in parts if len(x) >= 3 and not x.isdigit()][:6]; not_ = _shut(db, u, side)
+    for i, x in enumerate(parts):
+        rest = [y for j, y in enumerate(parts) if j != i]; hits = [item(p, None) for p in _rows(db, x, not_, None, 40)]
+        if rest: hits = [h for h in hits if any(y in h["where"].lower() for y in rest)]
+        same = [h for h in hits if h["name"].lower() == x]
+        if same and (rest or len({h["where"] for h in same}) == 1): return same[0], False
+    for x in (*parts[1:], *parts[:1]):      # only the area is known
+        a = [p for p in _rows(db, x, set(), None, 5, only={"area"}) if p.name.lower() == x]
+        if a: return item(a[0], None), True
+        v = [v for v in villages(db, u, x, None, side) if v["name"].lower() == x]
+        if len(v) == 1: return v[0], True
+    return None, False
+
+@router.get("/travel/written")
+def written(text: str = Query(min_length=3, max_length=300), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    T._need(db, u, "travelMap", side); T._need(db, u, "travelStreets", side); T._need(db, u, "travelEverywhere", side)
+    p, near = of_text(db, u, text, side); return {"place": p, "areaOnly": near}
+
 @router.get("/travel/at")
 def at_point(lat: float = Query(ge=6, le=38), lng: float = Query(ge=68, le=98), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The name of a point the person chose on a map (an ad's centre): the nearest street or known place within 500 m, else the PIN area. "" = not known; never numbers."""

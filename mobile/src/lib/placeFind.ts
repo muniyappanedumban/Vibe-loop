@@ -15,3 +15,5 @@ export const searchUrl = (side: string, q: string, at?: { lat: number; lng: numb
 export const askUrl = (side: string, q: string, at?: { lat: number; lng: number } | null) => `/travel/ask?side=${side}&q=${encodeURIComponent(q.trim().slice(0, 200))}${at ? `&lat=${at.lat.toFixed(3)}&lng=${at.lng.toFixed(3)}` : ''}`;
 /** A village or area only moves the map; a place or street also opens its card. */
 export const hasCard = (f: Found) => !f.id.startsWith('pin:');
+/** Where a place somebody wrote is asked; null for words that can't be a place (too short, a link, a meeting address). */
+export const writtenUrl = (side: string, text?: string | null) => { const t = (text ?? '').trim(); return t.length < 3 || /https?:|www\.|@/i.test(t) || /^(online|remote|anywhere|phone|video)$/i.test(t) ? null : `/travel/written?side=${side}&text=${encodeURIComponent(t.slice(0, 300))}`; };

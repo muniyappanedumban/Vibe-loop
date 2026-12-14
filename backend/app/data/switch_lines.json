@@ -2342,6 +2342,10 @@
 "name": "Ask for a place in plain words",
 "line": "RAJI and the map answer questions like medical shop near Cross Cut Road. Nothing is guessed."
 },
+"travelEverywhere": {
+"name": "VibeMap where a place is written",
+"line": "A place on a post, shop, event, plan, job or Learn Route opens on VibeMap. Only public places."
+},
 "travelMap3d": {
 "name": "3D look of the map",
 "line": "A button on the map that tilts it, so near places look big and far ones small."

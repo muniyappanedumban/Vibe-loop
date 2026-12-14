@@ -6,7 +6,7 @@ from app.cache import cache
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_travel import KOCHI, on  # noqa: F401
-KEYS = ("travelStreets", "travelForYou", "travelAsk"); AT = "lat=11.017&lng=76.967"
+KEYS = ("travelStreets", "travelForYou", "travelAsk", "travelEverywhere"); AT = "lat=11.017&lng=76.967"
 P = lambda i, n, k, la, lo, part="", hours="": {"id": i, "name": n, "kind": k, "lat": la, "lng": lo, "hours": hours, "more": {"part": part}}
 CBE = {"area": "Testbatore", "places": [P("s1", "Cross Cut Road", "street", 11.0170, 76.9670, "Gandhipuram"), P("s2", "DB Road", "street", 11.0100, 76.9500, "RS Puram"), P("s3", "Cross Cut Textiles", "mall", 11.0175, 76.9675, "Gandhipuram"),
        P("l1", "Test Library", "library", 11.0105, 76.9505, "RS Puram", "24/7"), P("l2", "Old Library", "library", 11.0110, 76.9510, "RS Puram"), P("b9", "Dark Bar", "bar", 11.0171, 76.9671), P("f1", "Dosa Corner", "restaurant", 11.0172, 76.9672, "Gandhipuram")]}
@@ -92,3 +92,10 @@ def test_every_place_picker_gets_streets_and_a_point_gets_a_name(client, riya, a
     assert client.get("/travel/at?lat=11.0171&lng=76.9671", headers=riya).json() == {"name": "Cross Cut Road, Gandhipuram, Testbatore"} and client.get("/travel/at?lat=11.0171&lng=76.9671").status_code == 401
     _sw(client, admin, "travelStreets", False); assert client.get("/travel/at?lat=11.0171&lng=76.9671", headers=riya).status_code == 403
     assert "Cross Cut Road" not in {x["name"] for x in client.get("/places/search?q=cross cut", headers=riya).json()["items"]}
+
+def test_a_written_place_is_found_or_only_its_area_and_never_guessed(client, riya, admin, map_):
+    get = lambda t: client.get("/travel/written", params={"text": t}, headers=riya).json(); who = lambda t: (get(t)["place"] or {}).get("id")
+    assert who("12/4 Cross Cut Road, Gandhipuram, Testbatore 641012") == "s1" and get("12 Cross Cut Road, Gandhipuram")["areaOnly"] is False
+    assert who("Cross Cut Road, Testrode") == "s4" and who("Cross Cut Road") is None      # two towns have one: not guessed
+    assert who("Dosa Corner") == "f1" and who("My house") is None and who("%%%") is None
+    _sw(client, admin, "travelEverywhere", False); assert client.get("/travel/written?text=Dosa Corner", headers=riya).status_code == 403

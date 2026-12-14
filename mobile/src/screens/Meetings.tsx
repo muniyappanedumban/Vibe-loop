@@ -1,4 +1,5 @@
 // Official meetings (features.meetingPages, OFF): a new meeting or interview, and one meeting with its answers, attendance, minutes and feedback.
+import { OnMap } from '../components/OnMap';
 import { WorkFee } from '../components/WorkFee';
 import { t as $t, useConfig } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -82,6 +83,7 @@ export function MeetingView({ route }: any) {
     <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{STATUS(m.status)}</Text>
       <Text style={[T.small, { marginTop: 4 }]} selectable>{`${MODES().find(x => x[0] === m.mode)?.[1] ?? m.mode}${m.place ? ` · ${m.place}` : ''}`}</Text>
+      {m.mode !== 'video' && m.mode !== 'phone' ? <OnMap place={m.place} side="hush" /> : null}
       <Text style={[T.small, { marginTop: 4 }]} selectable>{$t("app.screens.Meetings.id", "Meeting ID")} {m.code}</Text>
       {m.agenda ? <Text style={[T.body, { marginTop: 8 }]}>{m.agenda}</Text> : null}
       {m.recording ? <Text style={[T.small, { marginTop: 8 }]}>{m.recordingAllowed ? $t("app.screens.Meetings.rec_yes", "Everybody agreed to a recording.") : $t("app.screens.Meetings.rec_no", "The host asked to record. Not everybody has agreed, so recording isn’t allowed.")}</Text> : null}

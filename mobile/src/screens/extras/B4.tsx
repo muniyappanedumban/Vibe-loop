@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { OnMap } from '../../components/OnMap';
 import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -279,7 +280,7 @@ export function MeetupBoard({ navigation }: any) {
     sub={`${when(m.startsAt)} · ${m.place} · ${m.going}/${m.capacity} going${m.waitlist ? ` · ${m.waitlist} waiting` : ''}${m.isHost ? ' · you host' : ` · by ${m.host?.name}`}${m.my === 'waitlist' ? ` · you’re #${m.myWaitPos} on waitlist` : ''}`}
     right={m.status === 'cancelled' ? undefined : m.isHost ? <Btn small kind="danger" title={$t("app.screens.extras.B4.cancel", "Cancel")} disabled={busy} onPress={() => cancel(m)} />
       : m.my ? <Btn small kind="ghost" title={$t("app.screens.extras.B4.leave", "Leave")} disabled={busy} onPress={() => leave(m)} />
-      : <Btn small title={m.going >= m.capacity ? 'Waitlist' : 'RSVP'} disabled={busy} onPress={() => rsvp(m)} />} /></Mo>;
+      : <Btn small title={m.going >= m.capacity ? 'Waitlist' : 'RSVP'} disabled={busy} onPress={() => rsvp(m)} />} />{m.status === 'cancelled' ? null : <OnMap place={m.place} />}</Mo>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B4.meetup_board", "Meetup Board")} sub={$t("app.screens.extras.B4.small_local_in_person", "Small, local, in person")} />
     <SessionsLink module="companionMatch" navigation={navigation} /><SessionsLink module="eventPulse" navigation={navigation} />
