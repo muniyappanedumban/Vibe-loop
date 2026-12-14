@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "a One Tap answer (onetap_requests.py, vibeloop3): only the two sides of that request; the buyer's name comes from _names, the notice goes to the buyer alone, only if they said yes, and says nothing of the request": [
+        "POST /onetap/requests/{rid}/answer"],
     "a shop order's delivery (shop_shipping.py, vibeloop4): only the buyer or the seller of that order; the address is the buyer's own, and the chat note goes into their existing order chat through publish_msg, whose rules hold": [
         "PUT /biz-orders/{oid}/address", "POST /biz-orders/{oid}/shipped", "POST /biz-orders/{oid}/received"],
     "creator early access (L1415, early_access.py, vibeloop4): the buyer pays for one Drop; create_order answers with the caller's own order only, and a leaving or blocked author's Drop is never offered": [
