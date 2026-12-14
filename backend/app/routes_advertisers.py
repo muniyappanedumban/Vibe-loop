@@ -82,6 +82,11 @@ POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3
                    "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
 
 
+def open_places(pol: dict) -> list[str]:
+    """Where an ad may run now: the policy's places and the Hush places whose own two switches are on. The forms show exactly what validate_campaign accepts."""
+    from .ads_auction import HUSH_PLACEMENTS as HP
+    return list(dict.fromkeys([*pol["placements"], *(x for x in HP if hush_on(pol, x))]))
+
 def hush_on(pol: dict, place: str) -> bool:
     """Is this Hush placement open? Both admin controls stay OFF by default: the place is in the policy's placements (owner R26,
     1 Dec), or the Hush master switch AND that placement's own switch are on (owner 28 Nov, OWNER_DECISION_HUSH_ADS)."""
@@ -269,7 +274,7 @@ def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     can = GRANTS.get(role_in(db, u)[1], set()); money = "billing.read" in can      # payments and the tax ID only for roles that may see billing
     hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50)) if money else []
     return {**adv_json(a, db), **({} if money else {"taxId": ""}), "can": sorted(can), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": "" if e.kind == "topup_back" else e.note, "at": e.at} for e in hist],
-            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "goalsOff": _goals_off(db), "radius": {**radius_policy(db), **({"map": _mt} if (_mt := __import__("app.map_shapes", fromlist=["map_tiles"]).map_tiles(db)) else {})}}}   # the web shows radius only when enabled; "map" = the admin's map background, when set
+            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate")}, "placements": open_places(policy(db)), "goalsOff": _goals_off(db), "radius": {**radius_policy(db), **({"map": _mt} if (_mt := __import__("app.map_shapes", fromlist=["map_tiles"]).map_tiles(db)) else {})}}}   # the web shows radius only when enabled; "map" = the admin's map background, when set
 
 class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] | None = None
 
@@ -405,8 +410,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
     goal_on(db, b.objective)
-    from .ads_auction import HUSH_PLACEMENTS as _HP
-    allowed = list(dict.fromkeys([*pol["placements"], *(x for x in _HP if hush_on(pol, x))]))
+    allowed = open_places(pol)
     if any(p not in allowed for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(allowed)}")
     from .ad_pricing import account_types, adjustments      # owner 12 Dec: a choice the admin closed (Hush/Glow/both, a spot, a targeting, an account type)
     if (closed := adjustments(pol, b.targeting if isinstance(getattr(b, "targeting", None), dict) else {}, b.placements, account_types(db, db.get(M.User, a.owner_id)))[1]): raise HTTPException(400, closed[0])

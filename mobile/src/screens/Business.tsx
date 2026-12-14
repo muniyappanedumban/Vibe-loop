@@ -1,5 +1,6 @@
 import { t as $t, useConfig } from '../lib/config';
 import { OutreachLeads } from '../ads/outreachLeads';
+import { FormGroups, LeadChatBtn } from '../ads/leadChat';
 import { useStyles } from '../theme/useStyles';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -143,7 +144,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const book = useLoad<any>('/pricing');
   // Hush placements: open only when the admin switch is on AND its price SKU is live in /pricing (ads.hush_<n>_placement_rate)
   const hushSku = (k: string) => (book.d?.items ?? []).find((i: any) => i.code === `ads.${k}_placement_rate` && i.price > 0);
-  const allowed: string[] = (acct.d?.policy?.placements ?? ['feed', 'explore']).filter((k: string) => !k.startsWith('hush_') || !!hushSku(k)); const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
+  const allowed: string[] = (acct.d?.policy?.placements ?? ['feed', 'explore']); const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
   const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
   // admin price per placement when the server sends one (policy.placementPrices: { place: { cpm|perDay paise } })
   const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
@@ -201,8 +202,8 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
           <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.pick_the_drop_to_boost", "PICK THE POST TO BOOST")}</Text>
           {(mine.d?.items ?? []).filter((p: any) => !p.hidden).slice(0, 12).map((p: any) => <Card key={p.id} style={{ marginBottom: 6, borderColor: postId === p.id ? C.violet : C.line }} onPress={() => setPostId(p.id)}><Row icon={postId === p.id ? 'check' : 'image'} title={(p.text || 'Photo post').slice(0, 60)} sub={countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))} /></Card>)}
           {mine.d && !(mine.d.items ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.post_a_drop_first_you_can_only_boost_you", "Post something first. You can only boost your own posts.")}</Text> : null}
-          <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.goal", "GOAL")}</Text>
         </>) : null}
+        <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.goal", "GOAL")}</Text>
         {goals.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}
       </>) : step === 1 ? (<>
         <Text style={T.small}>{more ? $t("app.screens.Business.choose_who_sees", "Choose who sees the ad. We use only what people told us or allowed. Never messages, Moods, health or location history.") : $t("app.screens.Business.targeting_is_privacy_safe_only_the_inter", "Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history.")}</Text>
@@ -393,7 +394,8 @@ export function BusinessLeads({ navigation }: any) {
       <Fx on={moLead && !!l.d?.leads?.length} kind="pop" trigger={l.d?.leads?.length}><Header title={$t("app.screens.Business.leads", "Leads")} sub={l.d ? `Kept for ${l.d.retentionDays} days, then deleted` : ''} /></Fx>
       {!noAccount(l.err) ? <OutreachLeads /> : null}
       {noAccount(l.err) ? <SetUpBusiness what="leads" navigation={navigation} /> : l.err ? <LoadError msg={l.err.msg} onRetry={l.reload} /> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>{$t("app.screens.Business.no_leads_yet_add_a_lead_form_to_a_creati", "No leads yet. Add a lead form to a creative to collect them.")}</Text></Card> :
-        l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700', color: C.ink }}>{k}: </Text>{String(v)}</Text>)}</Card>)}
+        l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700', color: C.ink }}>{k}: </Text>{String(v)}</Text>)}<LeadChatBtn lid={x.id} /></Card>)}
+      {l.d ? <FormGroups /> : null}
       <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Business.lead_details_are_stored_encrypted_every_", "Lead details are stored encrypted. Every time you open this list it’s recorded.")}</Text>
     </Screen>
   );

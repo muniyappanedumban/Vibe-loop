@@ -178,7 +178,11 @@ export function PostCard(props: Parameters<typeof PostCardShown>[0]) { const gon
 function EarlyLocked({ p }: { p: Post }) {
   const e = (p as any).earlyAccess as { until: number; pricePaise: number | null }; const { toast, show } = useToast();
   const hrs = Math.max(1, Math.ceil((e.until - Date.now()) / 3_600_000));
-  return <Card><Text style={T.h3}>{$t('app.screens.Social.early_title', 'Early access')}</Text>
+  const c = creator(p.by, p.authors);
+  return <Card style={{ marginBottom: S.lg }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}>
+      <MoodAvatar userId={p.by} name={c.name} hue={c.hue} size={40} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{c.name}</Text><Text style={T.small}>{ago(p.at)}</Text></View></View>
+    <Text style={T.h3}>{$t('app.screens.Social.early_title', 'Early access')}</Text>
     <Text style={[T.small, { marginTop: S.xs }]}>{$t('app.screens.Social.early_body', 'Fans who pay see this Drop now. Everyone sees it in about {h} h.').replace('{h}', String(hrs))}</Text>
     {e.pricePaise ? <Btn small title={$t('app.screens.Social.early_buy', 'See it now · ₹{p}').replace('{p}', String(e.pricePaise / 100))} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
       onPress={() => require('./Money2').checkout(`/posts/${encodeURIComponent(p.id)}/early-access/buy`, {}, show)} /> : null}{toast}</Card>;

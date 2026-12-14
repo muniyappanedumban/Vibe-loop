@@ -1,10 +1,10 @@
 // Owner 12 Dec, leads part B: open a Hush chat with a lead who agreed to be contacted (features.leadChat, OFF).
 // The server checks consent and ownership; a stranger gets it as a message request, and blocks win.
 import React, { useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { T } from '../theme/tokens';
-import { Btn } from '../components/UI';
+import { Btn, Card } from '../components/UI';
 import { moduleCall, ApiError } from '../lib/api';
 const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (adsManagerApp)
 import { useConfig } from '../lib/config';
@@ -23,7 +23,7 @@ export function LeadChatBtn({ lid }: { lid: string }) {
     finally { setBusy(false); }
   };
   return <>
-    <Btn small kind="ghost" title="Chat in Hush" disabled={busy} onPress={open} />
+    <Btn small kind="ghost" title="Chat in Hush" style={{ marginTop: 10 }} disabled={busy} onPress={open} />
     {err ? <Text style={T.small} accessibilityLiveRegion="polite">{err}</Text> : null}
   </>;
 }
@@ -49,12 +49,12 @@ export function FormGroups() {
     finally { setBusy(null); }
   };
   return <>
-    <Text style={[T.h3, { marginTop: 16 }]}>Groups for your forms</Text>
-    {forms.map(f => <React.Fragment key={f.id}>
+    <Text style={[T.h3, { marginTop: 16, marginBottom: 8 }]}>Groups for your forms</Text>
+    {forms.map(f => <Card key={f.id} style={{ marginBottom: 10 }}><View style={{ gap: 8 }}>
       <Text style={T.body}>{f.name}</Text>
       {hasAutoGroup(f) ? <Text style={T.small}>Has a Hush group. People who answer can choose to join.</Text>
         : <Btn small kind="ghost" title="Make a Hush group for this form" disabled={busy === f.id} onPress={() => make(f)} />}
       {msg?.id === f.id ? <Text style={T.small} accessibilityLiveRegion="polite">{msg.text}</Text> : null}
-    </React.Fragment>)}
+    </View></Card>)}
   </>;
 }

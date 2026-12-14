@@ -60,7 +60,7 @@ export function PrivacyExceptionsCard() {
   const rows: [string, string][] = [['hideOnlineFrom', 'Online hidden from'], ['hideLastSeenFrom', 'Last seen hidden from'], ['typingOffChats', 'Typing hidden in'], ['receiptsOffChats', 'Read receipts off in']];
   const any = rows.some(([k]) => r[k]?.length);
   return (
-    <CCard style={{ marginTop: 12 }}>
+    <CCard style={{ marginTop: 12, marginBottom: 12 }}>
       <Text style={ct.h3}>Exceptions</Text>
       <Text style={[ct.small, { marginTop: 4 }]}>{any ? 'Change them from a chat\'s settings (⋯).' : 'None yet — set them from a chat\'s settings (⋯).'}</Text>
       {rows.filter(([k]) => r[k]?.length).map(([k, l]) => <CRow key={k} icon="eye" title={l} sub={`${r[k].length} ${k.endsWith('Chats') ? 'chats' : 'people'}`} right={<CChip label="Clear" onPress={() => call('PUT', '/me/privacy/exceptions', { [k]: [] }).then(reload).catch(() => {})} />} />)}

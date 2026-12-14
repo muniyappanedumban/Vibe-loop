@@ -43,7 +43,8 @@ def lock(db: Session, d: dict, p: M.Post, me: M.User, w: dict | None = None) -> 
     if p.author_id == me.id:                     # the author sees it, and whether and until when it is early
         d["earlyAccess"] = {"mine": True, "until": e["until"] if e else None, "maxHours": settings(db)["maxHours"], "priced": bool(settings(db)["pricePaise"])}; return d
     if not e: return d
-    price = settings(db)["pricePaise"]
+    from .realtime import feature
+    price = settings(db)["pricePaise"] if feature(db, me, "tips") is True else None      # paying is off: no buy button that only answers "Not enabled"
     if has_paid(db, me.id, p.id): d["earlyAccess"] = {"until": e["until"], "unlocked": True}; return d
     for k in ("text", "mediaUrl", "slides", "poll", "sound", "lens", "edit"): d[k] = None
     d["comments"], d["view"] = [], {}

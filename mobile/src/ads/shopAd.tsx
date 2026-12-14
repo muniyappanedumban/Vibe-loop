@@ -158,7 +158,7 @@ export function AdRun({ c, can, onChanged }: { c: Camp; can: boolean; onChanged:
       <View style={wrap}><Chip label={$t(K + 'until_i', 'Until I start it again')} active={until === null} onPress={() => setUntil(null)} />{holdDays(c.endAt).map(d => <Chip key={d.at} label={d.label} active={until === d.at} onPress={() => setUntil(d.at)} />)}</View>
       {until === null ? <View style={wrap}><Btn small title={$t(K + 'hold_now', 'Hold now')} disabled={busy} onPress={() => go('hold', {})} /></View> : dates(endDate => go('hold', { until, endDate }), 0)}
       <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'leave', 'Leave it as it is')} disabled={busy} onPress={() => setAsk(null)} /></>
-    : ask === 'run' ? <>{dates(endDate => go('run-again', { endDate }), days)}<Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'leave', 'Leave it as it is')} disabled={busy} onPress={() => setAsk(null)} /></>
+    : ask === 'run' ? <>{dates(endDate => go('run-again', { endDate }), days)}<Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'stay', 'Stay on hold')} disabled={busy} onPress={() => setAsk(null)} /></>
     : mayHold(s) ? <Btn small kind="ghost" icon="pause" style={{ marginTop: S.md, alignSelf: 'flex-start' }} title={$t(K + 'hold', 'Hold')} onPress={() => setAsk('hold')} />
     : mayRunAgain(s) ? <Btn small icon="play" style={{ marginTop: S.md, alignSelf: 'flex-start' }} title={$t(K + 'run', 'Run again')} onPress={() => setAsk('run')} /> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{err}</Text> : null}

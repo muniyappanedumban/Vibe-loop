@@ -355,10 +355,10 @@ export function MoreScreen({ open, only }: { open?: (page: string) => void; only
   if (may('learn')) return <LearnView onBack={back} />;
   if (may('notifications')) return <NoticesView onBack={back} />;
   return <Screen>
-    <Header title="More" back={false} />
+    <Header title={open ? 'Ads Manager' : 'More'} back={!!open} />
     {f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
     {f.data && a.data && !pages.length ? <Note text="Nothing more here for your role." /> : null}
-    {pages.map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title}>
+    {[...(open ? [{ page: 'business', title: 'Your ads and wallet' }] : []), ...pages].map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title} style={{ marginBottom: 10 }}>
       <Card><Text style={T.h3}>{p.title}</Text></Card>
     </Pressable>)}
   </Screen>;

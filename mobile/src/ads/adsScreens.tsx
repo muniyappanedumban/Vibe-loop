@@ -32,7 +32,7 @@ const wrap = (page: keyof typeof ADS_PAGES, View: (p: { onBack: () => void }) =>
   ({ navigation }: NavProps) => <Gated page={page}><View onBack={() => navigation.goBack()} /></Gated>;
 
 export const adsScreens = {
-  AdsMore: ({ navigation }: NavProps) => <MoreScreen only={Object.keys(ADS_PAGES)} open={page => navigation.navigate(ADS_PAGES[page as keyof typeof ADS_PAGES])} />,
+  AdsMore: ({ navigation }: NavProps) => <MoreScreen only={Object.keys(ADS_PAGES)} open={page => navigation.navigate(page === 'business' ? 'Business' : ADS_PAGES[page as keyof typeof ADS_PAGES])} />,
   AdsCreatives: wrap('library', CreativesView),
   AdsReports: wrap('analytics', ReportsView),
   AdsLibrary: wrap('ad-library', AdLibraryView),
