@@ -85,6 +85,7 @@ export async function syncTheme(t: Theme | undefined, skyline = false) {
   // APK 215 faults 4 and 5: with Skyline on, Boot has already dressed the tokens in Skyline (index.ts). The server's older colours
   // (grey page, pink and teal) must not be laid on top of it for the first session; they are only saved for a Skyline-off start.
   if (!cur) { if (!skyline) { applyTheme(dressed(t)); require('./appearance').applyAppearance(); } return false; }
+  if (!(await require('./reloadGuard').mayReload())) return false;      // saved above: it shows at the next start
   reloading = true;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
   try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }
