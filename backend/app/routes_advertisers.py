@@ -36,6 +36,8 @@ router = APIRouter()
 router.include_router(ZN.router)
 from . import shop_ads as SHOP  # noqa: E402  small-shop ads (owner 14 Dec): easy ad, hold, run again
 router.include_router(SHOP.router)      # before /business/campaigns/{cid}/{action}
+from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, device, language, small areas
+router.include_router(PPL.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -419,18 +421,19 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
 def validate_targeting(t: dict, db: Session | None = None, who: M.User | None = None) -> dict:
     """The one targeting check (campaigns and saved audiences, R114 port of campaign_wizard): allowed keys, language/city/version/hours,
     ZoneLock zone, India only, radius or map area (checked against the admin's limits when db is given)."""
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "zones", "radius", "polygon", "slots", "slotPrices", *AT.KEYS}
-    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly, langs, cities, appVersion, hours)")
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "zones", "radius", "polygon", "slots", "slotPrices", *PPL.KEYS, *AT.KEYS}
+    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly, langs, cities, appVersion, hours, slots, age, gender, devices, areas)")
     ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     AT.clean(t)  # language / city / app version / dayparting
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if any(str(c).upper() != "IN" for c in t.get("countries", [])): raise HTTPException(400, "Ads can target India only")   # R44 item 11
     if prohibited(t.get("category")): raise HTTPException(400, NO_GAMBLING)
-    if t.get("category") and norm_cat(t["category"]) not in (*CATEGORIES, "jobs", *RESTRICTED): raise HTTPException(400, "Pick one of the listed ad categories")   # a known one only: a misspelt name can't slip past the rules
+    if t.get("category") and norm_cat(t["category"]) not in (*CATEGORIES, *SHOP.NO_AGE_GENDER, *RESTRICTED): raise HTTPException(400, "Pick one of the listed ad categories")   # a known one only: a misspelt name can't slip past the rules
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
     from .routes_onboarding import INTERESTS   # audit A3: the topics people pick from, so never health, religion, caste, politics or anything else that is sensitive
     if any(str(x).lower() not in {i.lower() for i in INTERESTS} for x in t.get("interests", [])): raise HTTPException(400, f"Pick interests from this list: {', '.join(INTERESTS)}")
     if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
+    PPL.clean(db, who, t)      # age, gender, devices, small areas (adsAge, adsGender, adsDevice, adsSmallZones)
     if db is not None:
         if "radius" in t: t["radius"] = check_radius(db, t["radius"])
         if "polygon" in t: t["polygon"] = check_polygon(db, t["polygon"])
@@ -509,7 +512,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
-        goal_on(db, c.objective); never_gambling(c); c.status = "pending"
+        goal_on(db, c.objective); never_gambling(c); PPL.check_submit(db, c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
         HOLD.pause(db, c, "business")
@@ -614,17 +617,13 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if prof.get("teen") and norm_cat(t.get("category")) in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
-    if any(t.get(k) for k in ("cities", "radius", "polygon", "zone", "zones")) and not is_known_adult(u): return False   # owner 4 Dec: location targeting never reaches under-18s (or anyone not known to be an adult)
+    if any(t.get(k) for k in ("cities", "radius", "polygon", "areas", "zone", "zones")) and not is_known_adult(u): return False   # owner 4 Dec: location targeting never reaches under-18s (or anyone not known to be an adult)
     aid = getattr(c, "advertiser_id", None)
     if aid is not None and aid in (blocked if blocked is not None else blocked_advertisers(db, u, [c])): return False   # blocked either way: none of that business's ads (vibeloop4)
     if not ZR.allowed(db, u, c, place, now): return False  # R170 (c): named zones and their own rules (adZones, OFF)
     if not SHOP.in_slot(t, now): return False  # its times of day, by the server's clock
-    if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # language / city / version / hours
-    if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
-        if not at: return False
-        d = km_between(at, (r["lat"], r["lng"]))
-        if d > r["km"] or d < float(r.get("minKm") or 0): return False   # ring (annulus) when minKm > 0
-    if (g := t.get("polygon")) and (not at or not in_polygon(at, g["points"])): return False
+    if not AT.allowed(u, t, now, db.info.get("app_version"), PPL.reads(db, u) if t.get("langs") else []): return False  # language / city / version / hours
+    if not PPL.allowed(db, u, t, at): return False  # circle, map area, small areas (the viewer's coarse point; no point: not shown), device, age, gender
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
@@ -772,6 +771,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
                    "title": words.get("title"), "body": words.get("body"), "cta": cta or "Learn more",
                    "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
+                   "why": PPL.why(db, u, c.targeting or {}),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
@@ -1107,6 +1107,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     if b.action in ("pause", "cancel") and not b.note.strip() and SHOP.feature(db, None, "adsHold") is True: raise HTTPException(400, "Write the reason. The business reads it")
     if b.action in ("approve", "resume"): never_gambling(c)
+    if b.action == "approve": PPL.check_submit(db, c)
     if b.action == "approve" and _RV.approve(db, c, a, b.seen, b.note):
         audit(db, a.handle, "campaign.approve_first", f"{cid} {b.note}"); db.commit(); return {**cmp_json(c, True), "awaitingSecondApproval": True}
     if b.action != "approve": _RV.forget(db, c, "first", "hold")      # an approval from before this decision is over
@@ -1183,9 +1184,9 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     w = AU.run(db, u, cands, cfg, now)
     rows = []
     for c in cands:
-        bd = AU.bid_of(db, c); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)
+        bd, floor, least = AU.at_time(db, c, now, cfg); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)
         rows.append({"campaignId": c.id, "name": c.name, "bidType": bd.bid_type, "maxBid": bd.max_bid, "ecpm": round(e), "quality": round(q, 2), "rank": round(e * q),
-                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "cantPay": AU.cant_pay(db, c, bd, now), "belowFloor": e < cfg["floorCpm"], "belowMinimum": bd.max_bid < cfg["bidMin"].get(bd.bid_type, 0)})
+                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "cantPay": AU.cant_pay(db, c, bd, now), "belowFloor": e < floor, "belowMinimum": bd.max_bid < least})
     rows.sort(key=lambda r: -r["rank"])
     return {"placement": place, "floorCpm": cfg["floorCpm"], "candidates": rows,
             "winner": {"campaignId": w["campaign"].id, "price": w["price"], "billing": w["bid"].bid_type, "clearEcpm": w["clearEcpm"], "runnerUpRank": w["runnerUp"]} if w else None}

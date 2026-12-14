@@ -49,7 +49,7 @@ import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInSte
 import { ask, askText } from './ask';
 import { BudgetChange } from './budgetChange';
 import { HoldCard, loadOptions, Open } from './shop';
-import { noTimes, shows, timesOut, timesText } from './shopModel';
+import { noTimes, peopleText, shows, timesOut, timesText } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 
 const SUPPORT = 'support@dendo.store';
@@ -549,7 +549,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <TargetingExtra x={d.extra} set={x => set('extra', x)} radius={adv.policy?.radius} />
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
-            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'No estimate right now.' }))}>Estimate audience</button>
+            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'No estimate right now.' }))}>Estimate audience</button>
             {audOn && <button type="button" className="btn btn--link" onClick={async () => { const name = await askText('Name this audience', 'Save audience'); if (name && name.length >= 2) api('/business/audiences', { method: 'POST', body: { name, targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>}
           </div>
           {est ? <div role="status">
@@ -670,6 +670,7 @@ export function CampaignDetail({ id }: { id: string }) {
           <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{c.placements.join(', ')}</dd></div>
           <div><dt>Pricing</dt><dd>{c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
           <div><dt>Audience</dt><dd>{countriesLabel(c.targeting.countries)}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
+          {peopleText(c.targeting) ? <div><dt>For</dt><dd>{peopleText(c.targeting)}</dd></div> : null}
           {timesText(c.targeting.slots) ? <div><dt>Times (India)</dt><dd>{timesText(c.targeting.slots)}</dd></div> : null}
         </dl>
       </section>

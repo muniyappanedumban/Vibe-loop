@@ -31,6 +31,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 GIVEN = {
     "ownfont": (["{u}"], lambda v: {"fonts": [some("name", "at")(x) for x in v]}), "magicedit_day": (["{u}"], some("day", "n", "month", "extra")),   # Magic Edit (13 Dec): fonts they added, edits they made
     "myday_ent": (["{u}"], some("plan", "parts", "trial")), "myday_use": (["{u}:*"], lambda v: {"uses": dict(v)}),      # My Day: what they paid for and counts of use; never health data
+    "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
     "vibestage": (["{u}"], lambda v: {"shows": v.get("shows") or []}),   # R167-16 their running orders
     "vibestage_on": (["{u}:*"], some("title", "scenes", "since", "ended")),
     "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)

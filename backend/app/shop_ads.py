@@ -133,6 +133,11 @@ def next_start(t: dict, now: int, end: int) -> int | None:
     at = sorted(day + i * DAY + _m(x["from"]) * 60_000 for i in range(9) for x in [*(s.get("list") or []), *(s.get("own") or [])])
     return next((a for a in at if now < a < end and in_slot(t, a)), None)
 
+def check_days(t: dict, start: int, end: int) -> None:
+    """An ad whose times never come between its start and its end would be paid for and never shown."""
+    at = max(start, M.now_ms())
+    if t.get("slots") and end > at and not in_slot(t, at) and next_start(t, at, end) is None: raise HTTPException(400, "The days and times you chose never come between the start and the end of this ad")
+
 def bps_at(t: dict, prices: list | None, now: int) -> int:
     """The price of this minute, 10000 = normal. Two slots at once: the dearer one of those the ad chose."""
     ids = ((t or {}).get("slots") or {}).get("ids") or []; got = []

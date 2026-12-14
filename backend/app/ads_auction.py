@@ -45,10 +45,14 @@ def bid_of(db: Session, c) -> AdBid:
     b = db.get(AdBid, c.id)
     return b or AdBid(campaign_id=c.id, bid_type="cpm", max_bid=c.cpm_rate or 15000, pacing="even")  # legacy campaigns: CPM at the approved rate
 
-def slot_bps(db: Session, c, now: int) -> int:
-    if not (c.targeting or {}).get("slotPrices") or db.get(AdBid, c.id) is not None: return 10000
+def at_time(db: Session, c, now: int, cfg: dict) -> tuple[AdBid, float, float]:
+    """(bid, floor, least bid) at this time of day; the slot auction, staff's preview and "why" all ask here. The price of a time was fixed at the approval.
+    The approved rate follows it. An advertiser's own bid stays what it says, but must reach the floor and the least bid of that time."""
     from .shop_ads import of_campaign
-    return of_campaign(c, now)
+    b = bid_of(db, c); floor, least = cfg["floorCpm"], cfg.get("bidMin", {}).get(b.bid_type, 0)
+    if b.bid_type not in ("cpm", "cpc", "cpv") or (bps := of_campaign(c, now)) == 10000: return b, floor, least
+    if db.get(AdBid, c.id) is None: b = AdBid(campaign_id=c.id, bid_type="cpm", max_bid=max(1, b.max_bid * bps // 10000), pacing=b.pacing)
+    return b, floor * bps / 10000, least * bps // 10000
 
 def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     from . import models_ads as A
@@ -151,13 +155,11 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: 
     outcome: filled with what happened to each campaign (ads_delivery.py); only a real slot passes it, never a preview."""
     entries = []; out = {} if outcome is None else outcome
     for c in candidates:
-        b = bid_of(db, c); floor = cfg["floorCpm"]
-        if (bps := slot_bps(db, c, now)) != 10000:      # the price of this time of day, fixed at the approval; never on an advertiser's own bid
-            b = AdBid(campaign_id=c.id, bid_type="cpm", max_bid=max(1, b.max_bid * bps // 10000), pacing=b.pacing); floor = floor * bps / 10000
+        b, floor, least = at_time(db, c, now, cfg)
         if freq_capped(db, c, b, u, cfg, now): out[c.id] = "freqCapped"; continue
         if cant_pay(db, c, b, now): out[c.id] = "cantPay"; continue
         if paced_out(db, c, b, now): out[c.id] = "pacedOut"; continue
-        if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): out[c.id] = "belowFloor"; continue   # R26: a bid saved under a newer price-book minimum sits out until raised
+        if b.max_bid < least: out[c.id] = "belowFloor"; continue   # R26: a bid saved under a newer price-book minimum sits out until raised
         p_ctr, p_view = rates(db, c.id, cfg)
         e = ecpm(b, p_ctr, p_view, cfg.get("outcomeRate", AUCTION_DEFAULTS["outcomeRate"]), c, int(cfg.get("flatDailyImpressions") or AUCTION_DEFAULTS["flatDailyImpressions"])); qs = quality(db, c, u, p_ctr, cfg)
         if e < floor: out[c.id] = "belowFloor"; continue

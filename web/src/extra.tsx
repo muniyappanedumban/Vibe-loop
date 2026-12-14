@@ -11,8 +11,8 @@ import { delivered, hiddenNote } from './dashboard';
 import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { AreaMap } from './areaMap';
-import { loadOptions, TimesPick } from './shop';
-import { noTimes, shows, timesOf, timesOut, type Times } from './shopModel';
+import { loadOptions, PeoplePick, TimesPick } from './shop';
+import { anyone, noTimes, peopleOf, peopleOut, type People, shows, timesOf, timesOut, type Times } from './shopModel';
 import type { MapBg } from './mapMath';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
@@ -108,14 +108,14 @@ export function Compose() {
 export type ExtraTargeting = { states: string; pins: string; excludeStates: string; excludePins: string; strict: boolean;
   langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string;
   radius: { lat: number; lng: number; km: number; minKm?: number; label: string } | null;
-  polygon: { points: [number, number][]; label: string } | null; times: Times };
+  polygon: { points: [number, number][]; label: string } | null; times: Times; people: People };
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const emptyExtra = (t?: Record<string, unknown>): ExtraTargeting => {
   const z = (t?.zone ?? {}) as Record<string, unknown>; const h = (t?.hours ?? {}) as Record<string, unknown>; const v = (t?.appVersion ?? {}) as Record<string, string>;
   const j = (x: unknown) => Array.isArray(x) ? x.join(', ') : '';
   return { states: j(z.states), pins: j(z.pins), excludeStates: j(z.excludeStates), excludePins: j(z.excludePins), strict: z.strict !== false,
     langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? ''),
-    radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null, times: timesOf(t?.slots) };
+    radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null, times: timesOf(t?.slots), people: peopleOf(t) };
 };
 /** Only the keys the advertiser actually filled in, so an empty editor never narrows a campaign. */
 export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
@@ -127,6 +127,7 @@ export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
   if (x.appMin || x.appMax) out.appVersion = { ...(x.appMin ? { min: x.appMin } : {}), ...(x.appMax ? { max: x.appMax } : {}) };
   if (x.radius) out.radius = x.radius;
   if (x.polygon) out.polygon = x.polygon;
+  Object.assign(out, peopleOut(x.people ?? anyone));
   const times = timesOut(x.times ?? noTimes); if (times) out.slots = times;      // ?? : a form kept in this browser before times existed
   if (x.from && x.to && !times) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
   return out;
@@ -138,16 +139,17 @@ export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x:
     <details data-mscreen="TargetingExtra" className="card card--flat">
       <summary><b>Location, language, app version and hours</b> <span className="muted small">(optional — leave empty to skip)</span></summary>
       <LocationPanel x={x} set={set} radiusOn={on} km={[radius?.minKm ?? 1, radius?.maxKm ?? 100]} />
-      {on && !x.polygon && <RadiusPicker r={x.radius} set={r => f('radius', r)} minKm={radius?.minKm ?? 1} maxKm={radius?.maxKm ?? 100} bg={radius?.map} />}
-      {on && !x.radius && <PolygonPicker g={x.polygon} set={g => f('polygon', g)} bg={radius?.map} />}
+      {on && !x.polygon && !x.people?.areas.length && <RadiusPicker r={x.radius} set={r => f('radius', r)} minKm={radius?.minKm ?? 1} maxKm={radius?.maxKm ?? 100} bg={radius?.map} />}
+      {on && !x.radius && !x.people?.areas.length && <PolygonPicker g={x.polygon} set={g => f('polygon', g)} bg={radius?.map} />}
       {!on && (x.radius || x.polygon) ? <p className="notice" role="status">This campaign uses an area around a place, which LoopVib has turned off. Saving needs it removed. <button type="button" className="btn btn--link" onClick={() => set({ ...x, radius: null, polygon: null })}>Remove the area</button></p> : null}
       <label className="check"><input type="checkbox" checked={x.strict} onChange={e => f('strict', e.target.checked)} /> Strict: never show the ad to people whose location isn't known</label>
       <div className="grid2">
-        <Field label="App languages" hint="Codes like ta, hi, en"><input value={x.langs} onChange={e => f('langs', e.target.value)} /></Field>
+        <Field label="Languages" hint={shows(shop.data, 'readLang') ? 'Codes like ta, hi, en: the app language, or one they said they read' : 'App language. Codes like ta, hi, en'}><input value={x.langs} onChange={e => f('langs', e.target.value)} /></Field>
         <Field label="Cities" hint="The city people chose themselves"><input value={x.cities} onChange={e => f('cities', e.target.value)} /></Field>
         <Field label="App version from"><input value={x.appMin} onChange={e => f('appMin', e.target.value)} placeholder="e.g. 2.4" /></Field>
         <Field label="App version up to"><input value={x.appMax} onChange={e => f('appMax', e.target.value)} /></Field>
       </div>
+      {shop.data ? <PeoplePick o={shop.data} p={x.people ?? anyone} set={p => f('people', p)} bg={radius?.map} place={!!(x.radius || x.polygon)} /> : null}
       {times ? <TimesPick o={shop.data!} t={x.times ?? noTimes} set={t => set({ ...x, times: t, ...(timesOut(t) ? { from: '', to: '', days: [] } : {}) })} /> : timesOut(x.times ?? noTimes) ? <p className="notice" role="status">This campaign has chosen times, which LoopVib has turned off. <button type="button" className="btn btn--link" onClick={() => f('times', noTimes)}>Remove the times</button></p> : null}
       {times && !(x.from && x.to) ? null : <fieldset className="field"><legend className="field__label">Delivery hours (India time)</legend>
         <div className="row">{DAYS.map(d => <label key={d} className="check"><input type="checkbox" checked={x.days.includes(d)} onChange={e => f('days', e.target.checked ? [...x.days, d] : x.days.filter(y => y !== d))} /> {d}</label>)}</div>

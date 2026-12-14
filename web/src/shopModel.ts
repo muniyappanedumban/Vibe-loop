@@ -45,6 +45,27 @@ export function timesText(v: unknown): string | null {
   return parts.join(', ') + (s.days?.length ? ` · ${s.days.map(d => DAY_NAMES[d] ?? d).join(', ')}` : '');
 }
 
+/** Who an ad is for (targeting age, gender, devices, areas, category): each part shows only while its switch is on. */
+export type Area = { name: string; points: [number, number][] };
+export type People = { min: number; max: number; gender: '' | 'women' | 'men'; devices: string[]; areas: Area[]; category: string };
+export const anyone: People = { min: 18, max: 65, gender: '', devices: [], areas: [], category: '' };
+export const peopleOf = (t?: Record<string, unknown>): People => { const a = (t?.age ?? {}) as { min?: number; max?: number };
+  return { min: a.min ?? 18, max: a.max ?? 65, gender: (t?.gender as People['gender']) ?? '', devices: (t?.devices as string[]) ?? [], areas: (t?.areas as Area[]) ?? [], category: String(t?.category ?? '') }; };
+/** Ads for jobs, property and loans can't choose age or gender: those are left out, and the form says so. */
+export const peopleOut = (p: People, noAgeGender: string[] = ['jobs', 'property', 'loans']) => { const open = !noAgeGender.includes(p.category);
+  return { ...(p.category ? { category: p.category } : {}), ...(open && (p.min > 18 || p.max < 65) ? { age: { min: p.min, max: p.max } } : {}), ...(open && p.gender ? { gender: p.gender } : {}),
+    ...(p.devices.length ? { devices: p.devices } : {}), ...(p.areas.length ? { areas: p.areas } : {}) }; };
+export const DEVICES: [string, string][] = [['mobile', 'Phone'], ['tablet', 'Tablet'], ['computer', 'Computer'], ['android', 'Android'], ['iphone', 'iPhone'], ['web', 'Website']];
+/** "Age 25 to 40 · Women · Phone · 2 areas", or null for everybody. */
+export function peopleText(t?: Record<string, unknown>): string | null {
+  const p = peopleOf(t), out: string[] = [];
+  if (t?.age) out.push(p.max >= 65 ? `Age ${p.min} and over` : `Age ${p.min} to ${p.max}`);
+  if (p.gender) out.push(p.gender === 'women' ? 'Women' : 'Men');
+  if (p.devices.length) out.push(p.devices.map(d => DEVICES.find(x => x[0] === d)?.[1] ?? d).join(', '));
+  if (p.areas.length) out.push(p.areas.map(a => a.name).join(', '));
+  return out.length ? out.join(' · ') : null;
+}
+
 /** "2 days 3 hours": how long an ad has been on hold. */
 export function heldFor(ms: number | undefined): string {
   const h = Math.floor((ms ?? 0) / 3600_000), d = Math.floor(h / 24), n = (x: number, w: string) => `${x} ${w}${x === 1 ? '' : 's'}`;

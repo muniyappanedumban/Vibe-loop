@@ -2,12 +2,14 @@
 import { useState } from 'react';
 import { api, fromIstInput, rupees, toIstInput, uploadMedia, when, type Advertiser, type Campaign } from './api';
 import { readAsDataUrl } from './creativeTools';
+import { AreaMap } from './areaMap';
 import { RadiusPicker } from './extra';
+import type { MapBg } from './mapMath';
 import { clampKm } from './placeTargets';
 import type { Quote } from './quote';
 import { shownRange } from './quote';
 import { go } from './router';
-import { easyBody, heldFor, holdMode, shows, span, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
+import { easyBody, heldFor, holdMode, shows, span, DEVICES, type Area, type People, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
 import { Field, FormError, Loading, useAction, useLoad } from './ui';
 
 export const loadOptions = () => api<Options>('/business/ads/options').catch(() => null);
@@ -34,6 +36,34 @@ export function TimesPick({ o, t, set }: { o: Options; t: Times; set: (t: Times)
     {t.own.length < 5 ? <button type="button" className="btn btn--link" onClick={() => set({ ...t, own: [...t.own, { from: '', to: '' }] })}>Add my own time</button> : null}
     <div className="row">{WEEK.map(([d, n]) => <label key={d} className="check"><input type="checkbox" checked={t.days.includes(d)} onChange={e => set({ ...t, days: e.target.checked ? [...t.days, d] : t.days.filter(y => y !== d) })} /> {n}</label>)}</div>
     <p className="muted small">No times or days chosen: shown all day, every day. A time past midnight belongs to the day it starts. At least {o.minSlotMinutes} minutes each.</p></fieldset>;
+}
+
+/** Who it is for: age, women or men, devices and small areas, each only while LoopVib has it on. */
+export function PeoplePick({ o, p, set, bg, place }: { o: Options; p: People; set: (p: People) => void; bg?: MapBg | null; /** a circle or map area is chosen already */ place: boolean }) {
+  const s = (k: Part) => shows(o, k), limited = o.noAgeGender.includes(p.category);
+  if (!s('age') && !s('gender') && !s('device') && !s('smallZones')) return null;
+  const ages = Array.from({ length: 48 }, (_, i) => i + 18);
+  return <div data-mscreen="PeoplePick">
+    {s('age') || s('gender') ? <>
+      <Field label="Is this ad about one of these?" hint="The law and our rules don't let these ads choose an age or a gender."><select value={o.noAgeGender.includes(p.category) ? p.category : ''} onChange={e => set({ ...p, category: e.target.value })}>
+        <option value="">No</option><option value="jobs">A job</option><option value="property">A house, land or rent</option><option value="loans">A loan or credit</option></select></Field>
+      {limited ? null : <div className="grid2">
+        {s('age') ? <><Field label="Age from"><select value={p.min} onChange={e => set({ ...p, min: +e.target.value, max: Math.max(p.max, +e.target.value) })}>{ages.map(a => <option key={a}>{a}</option>)}</select></Field>
+          <Field label="Age up to"><select value={p.max} onChange={e => set({ ...p, max: +e.target.value, min: Math.min(p.min, +e.target.value) })}>{ages.map(a => <option key={a} value={a}>{a === 65 ? '65 and over' : a}</option>)}</select></Field></> : null}
+        {s('gender') ? <Field label="Women or men"><select value={p.gender} onChange={e => set({ ...p, gender: e.target.value as People['gender'] })}><option value="">Everybody</option><option value="women">Women</option><option value="men">Men</option></select></Field> : null}</div>}
+      {!limited && (p.min > 18 || p.max < 65 || p.gender) ? <p className="muted small">At least {o.minPeople.toLocaleString('en-IN')} people must match, or the ad can't be sent. Only adults who allow personalised ads are counted{p.gender ? ', and only those who told us their gender for ads' : ''}.</p> : null}</> : null}
+    {s('device') ? <fieldset className="field"><legend className="field__label">Devices (none chosen = all)</legend><div className="row">{DEVICES.map(([k, n]) => <label key={k} className="check"><input type="checkbox" checked={p.devices.includes(k)} onChange={e => set({ ...p, devices: e.target.checked ? [...p.devices, k] : p.devices.filter(x => x !== k) })} /> {n}</label>)}</div></fieldset> : null}
+    {s('smallZones') && o.radius.enabled ? place ? <p className="muted small">To draw small areas, remove the circle or map area first.</p> : <AreasPick areas={p.areas} max={o.maxZones} set={areas => set({ ...p, areas })} bg={bg} /> : null}
+  </div>;
+}
+function AreasPick({ areas, max, set, bg }: { areas: Area[]; max: number; set: (a: Area[]) => void; bg?: MapBg | null }) {
+  const [pts, setPts] = useState<[number, number][]>([]); const [name, setName] = useState('');
+  return <fieldset className="field"><legend className="field__label">Small areas you draw (up to {max})</legend>
+    {areas.map((a, i) => <p key={i} className="small"><b>{a.name}</b> · {a.points.length} corners <button type="button" className="btn btn--link" onClick={() => set(areas.filter((_, n) => n !== i))}>Remove</button></p>)}
+    {areas.length < max ? <><AreaMap bg={bg} mode="polygon" radius={null} corners={pts} onPick={(la, lo) => setPts(x => [...x, [la, lo]])} />
+      <Field label="Name of this area"><input value={name} maxLength={40} onChange={e => setName(e.target.value)} placeholder="Near the bus stand" /></Field>
+      <div className="row"><button type="button" className="btn" disabled={pts.length < 3} onClick={() => { set([...areas, { name: name.trim() || `Area ${areas.length + 1}`, points: pts }]); setPts([]); setName(''); }}>Add this area</button>
+        <button type="button" className="btn btn--link" disabled={!pts.length} onClick={() => setPts([])}>Start over</button><span className="muted small">{pts.length < 3 ? 'Click at least 3 corners.' : `${pts.length} corners`}</span></div></> : null}</fieldset>;
 }
 
 const BLANK: Easy = { line: '', photo: null, how: 'circle', circle: null, pins: '', budget: '', days: '7' };

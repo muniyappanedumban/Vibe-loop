@@ -73,30 +73,21 @@ def audience(n: int) -> dict:
 
 @router.post("/business/campaigns/estimate")
 def estimate(b: EstimateIn, u: M.User = Depends(write_limit("ad_estimate")), db: Session = Depends(get_db)):
-    from .ads_auction import known_adult
-    from .perms import STAFF_ROLES
     t = clean(dict(b.targeting or {}))
     from .ad_targeting import clean as more
-    from .interests import for_ads
     t = {**t, **{k: v for k, v in more(dict(b.targeting or {})).items() if k in ("cities", "langs")}}
     ints = {str(x).lower() for x in (b.targeting or {}).get("interests") or [] if isinstance(x, str)}
     if ints: t["interests"] = sorted(ints)      # part of the cache key
+    from . import ad_people as PPL, routes_advertisers as RA
+    raw = b.targeting or {}; t |= {k: raw[k] for k in ("category", *PPL.KEYS) if raw.get(k)}; PPL.clean(db, u, t)
+    if not t.get("areas"):      # a circle or a map area counts too
+        if raw.get("radius"): t["radius"] = RA.check_radius(db, raw["radius"])
+        elif raw.get("polygon"): t["polygon"] = RA.check_polygon(db, raw["polygon"])
     if not isinstance(t.get("countries", []), list) or any(str(c).upper() != "IN" for c in t.get("countries") or []): raise HTTPException(400, "Ads can target India only")   # R44 item 11, as validate_campaign
     from .cache import cache
     import json as _json, hashlib as _h
     ck = "adest:" + _h.sha256(_json.dumps(t, sort_keys=True, default=str).encode()).hexdigest()[:24]
-    def count() -> dict:
-        n = 0
-        for x in db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES)).execution_options(yield_per=2000)):
-            prof = x.profile or {}
-            if not known_adult(x): continue  # estimates count known adults only
-            if t.get("countries") and (prof.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
-            if not allowed(x, t): continue
-            if t.get("cities") and (x.city or "").strip().title() not in t["cities"]: continue          # R169 §2.17: the campaign form's own choices too
-            if t.get("langs") and str(prof.get("lang") or "").lower() not in t["langs"]: continue
-            if ints and not (for_ads(x) & ints): continue
-            n += 1
-        return {"n": n}
+    def count() -> dict: return {"n": PPL.count(db, t, 1 << 40)}      # known adults only, by the same checks as an ad slot
     with _flight(ck):                               # single-flight: the same targeting asked at once is counted once per server process
         n = cache.get_or_set(ck, 600, count)["n"]       # the same targeting is counted at most once in 10 minutes, whoever asks
     a = audience(n)

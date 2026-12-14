@@ -380,6 +380,7 @@ def _own_creative(db: Session, u: M.User, crid: str) -> tuple[A.Advertiser, A.Ca
 def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: CreativeIn):
     media = [{k: v for k, v in (m or {}).items() if k in ("mediaId", "headline", "url")} for m in b.media]
     validate(db, a.owner_id, b.format, media, b)
+    if b.format == "job_ad" and any((c.targeting or {}).get(k) for k in ("age", "gender")): raise HTTPException(400, "A job ad can't choose an age or a gender. Take that out of the campaign first")
     if not cta_fits(db, c.objective, b.cta): raise HTTPException(400, f"'{b.cta}' doesn't fit this campaign's goal; choose one of: {', '.join(CTA_GOALS.get(c.objective, CTAS))}")
     bad = [p for p in (c.placements or []) if p not in FORMAT_PLACEMENTS[b.format]]
     if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")

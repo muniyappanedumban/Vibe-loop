@@ -36,13 +36,13 @@ def explain(db: Session, c: A.Campaign, u: M.User, place: str, now: int) -> list
     out = [{"step": s, "ok": ok, "why": None if ok else why} for s, ok, why in steps]
     if not all(x["ok"] for x in out):
         return out
-    cfg = R.auction_cfg(db); b = AU.bid_of(db, c); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(b, p_ctr, p_view)
+    cfg = R.auction_cfg(db); b, floor, least = AU.at_time(db, c, now, cfg); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(b, p_ctr, p_view)
     auction = [
-        ("bidMinimum", b.max_bid >= cfg.get("bidMin", {}).get(b.bid_type, 0), "The bid is under today's minimum for its kind."),
+        ("bidMinimum", b.max_bid >= least, "The bid is under today's minimum for its kind."),
         ("frequency", not AU.freq_capped(db, c, b, u, cfg, now), "This person has seen it as often as the frequency limit allows today."),
         ("canPay", not AU.cant_pay(db, c, b, now), "There isn't enough money left for one more result."),
         ("pacing", not AU.paced_out(db, c, b, now), "Today's budget is spread across the day; it is ahead of the clock."),
-        ("floor", e >= cfg["floorCpm"], "Its expected value per thousand views is under the floor price."),
+        ("floor", e >= floor, "Its expected value per thousand views is under the floor price."),
     ]
     return out + [{"step": s, "ok": ok, "why": None if ok else why} for s, ok, why in auction]
 

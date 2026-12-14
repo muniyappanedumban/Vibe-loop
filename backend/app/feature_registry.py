@@ -206,7 +206,7 @@ META.update({"adworks.adLibraryPublic": ("glow", "vibeloop3", "normal", ["adwork
 META.update({"adworks.linkRecheck": ("glow", "vibeloop3", "normal", ["adsManager"])})   # gap L1525: approved ad links checked again hourly, OFF
 META.update({"uploadHealthGate": ("core", "vibeloop3", "normal", [])})   # gap L1544, OFF
 META.update({"searchMoreTypes": ("glow", "vibeloop3", "normal", [])})   # gap L362, OFF
-META.update({k: ("glow", "vibeloop4", "normal", ["adsManager"]) for k in ("adsEasy", "adsHold", "adsSlots")}); META["adsSlotPrices"] = ("glow", "vibeloop4", "normal", ["adsSlots"])      # small-shop ads, OFF
+META.update({k: ("glow", "vibeloop4", "normal", ["adsManager"]) for k in ("adsEasy", "adsHold", "adsSlots", "adsAge", "adsGender", "adsDevice", "adsReadLang", "adsSmallZones")}); META["adsRajiFill"] = ("glow", "vibeloop4", "normal", ["adsEasy"]); META["adsSlotPrices"] = ("glow", "vibeloop4", "normal", ["adsSlots"])      # small-shop ads, OFF
 META["adsBudgetChange"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # R177, OFF
 META["adsManagerApp"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # the separate Ads Manager app (plan step 2), OFF
 META["learnRoute"] = ("glow", "vibeloop4", "normal", [])      # R186 Learn Route, OFF

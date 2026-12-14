@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { easyBody, heldFor, holdMode, noTimes, pinsOf, shows, span, timesOf, timesOut, timesText, type Easy, type Options } from '../src/shopModel.ts';
+import { anyone, easyBody, peopleOf, peopleOut, peopleText, heldFor, holdMode, noTimes, pinsOf, shows, span, timesOf, timesOut, timesText, type Easy, type Options } from '../src/shopModel.ts';
 import { mayOpen } from '../src/roleMenu.ts';
 const o = { on: { easy: true }, minBudget: 50000, maxPins: 100 } as unknown as Options;
 const d: Easy = { line: 'Fresh dosa daily', photo: null, how: 'circle', circle: { lat: 13, lng: 80, km: 3, label: '' }, pins: '', budget: '₹1,000', days: '7' };
@@ -29,4 +29,9 @@ test('times: what is sent, what is read back, and how it reads', () => {
   assert.deepEqual(timesOf(kept), { ids: ['evening'], own: kept.own, days: ['mon', 'tue'] }); assert.equal(timesText(kept), 'Evening (5 pm – 9 pm), 10:30 pm – 2 am (next day) · Mon, Tue');
   assert.equal(timesText(undefined), null); assert.equal(timesText({ list: [], own: [{ from: '00:00', to: '23:59' }], days: ['sun'] }), 'all day · Sun'); assert.equal(span({ from: '12:00', to: '13:30' }), '12 pm – 1:30 pm');
   assert.deepEqual((easyBody({ ...d, slots: ['evening'] }, o) as { body: { slots: string[] } }).body.slots, ['evening']);
+});
+test('who it is for: sent only when chosen; jobs, property and loans never carry age or gender', () => {
+  assert.deepEqual(peopleOut(anyone), {}); const p = { ...anyone, min: 25, max: 40, gender: 'women' as const, devices: ['mobile'] };
+  assert.deepEqual(peopleOut(p), { age: { min: 25, max: 40 }, gender: 'women', devices: ['mobile'] }); assert.deepEqual(peopleOut({ ...p, category: 'loans' }), { category: 'loans', devices: ['mobile'] });
+  assert.deepEqual(peopleOf(peopleOut(p)), p); assert.equal(peopleText(peopleOut(p)), 'Age 25 to 40 · Women · Phone'); assert.equal(peopleText({ age: { min: 50, max: 65 } }), 'Age 50 and over'); assert.equal(peopleText({}), null);
 });
