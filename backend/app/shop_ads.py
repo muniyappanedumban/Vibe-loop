@@ -25,7 +25,8 @@ MOST_ADDED = 90      # days a campaign's end can move in all
 NS = "ad_shop"       # KV ad_shop/<campaign>, written by the server only: {easy, days: what its owner chose on the easy form, end: the end date before any hold moved it}
 SWITCHES = {"easy": "adsEasy", "hold": "adsHold", "slots": "adsSlots", "slotPrices": "adsSlotPrices", "age": "adsAge", "gender": "adsGender",
             "device": "adsDevice", "readLang": "adsReadLang", "smallZones": "adsSmallZones", "raji": "adsRajiFill", "circle": "adsCircle", "parts": "adsDayReports", "formatPage": "adsFormatPage", "groups": "adGroups"}
-DEFAULTS = {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000}
+DEFAULTS = {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}}
+WHO_LOOKS = ("professional", "organisation", "verified")      # who may use a way an ad looks; none named for it = every business
 RANGES = {"minSlotMinutes": (15, 720), "holdsPerDay": (1, 50), "minPeople": (1000, 100_000)}
 NO_AGE_GENDER = ("jobs", "property", "loans", "finance_risky")
 
@@ -38,6 +39,11 @@ def check_settings(old: dict, v) -> dict:
     for k, x in v.items():
         if k in ("app", "web"):
             if not isinstance(x, bool): raise HTTPException(400, f"shop.{k} must be true/false")
+        elif k == "looksFor":
+            from .routes_ad_creatives import FORMATS
+            if not isinstance(x, dict) or set(x) - set(FORMATS) or not all(isinstance(w, list) and set(map(str, w)) <= set(WHO_LOOKS) for w in x.values()):
+                raise HTTPException(400, f"shop.looksFor: an ad format and any of {', '.join(WHO_LOOKS)}")
+            v = {**v, k: {f: [w for w in WHO_LOOKS if w in l] for f, l in x.items() if l}}
         elif isinstance(x, bool) or not isinstance(x, int) or not RANGES[k][0] <= x <= RANGES[k][1]: raise HTTPException(400, f"shop.{k} must be {RANGES[k][0]}-{RANGES[k][1]}")
     return {**DEFAULTS, **old, **v}
 
@@ -50,6 +56,13 @@ def surface_open(pol: dict) -> bool:
 def on(db: Session, u: M.User | None, part: str) -> bool:
     from .routes_advertisers import policy
     return feature(db, u, SWITCHES[part]) is True and surface_open(policy(db))
+
+def look_for(db: Session, u: M.User | None, fmt: str) -> bool:
+    """Whether the admin lets this kind of business use this look (15 Dec). Which looks are on at all is promo_settings.format_on."""
+    from .ad_pricing import account_types
+    from .routes_advertisers import policy
+    who = settings(policy(db))["looksFor"].get(fmt)
+    return not who or bool(set(who) & set(account_types(db, u)))
 
 def need(db: Session, u: M.User, part: str) -> None:
     if not on(db, u, part): raise HTTPException(404, "Not found")
@@ -68,7 +81,9 @@ def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     is_on = {k: on(db, u, k) for k in SWITCHES}; is_on["slotPrices"] = is_on["slots"] and is_on["slotPrices"]
     is_on["raji"] = is_on["raji"] and is_on["easy"] and raji_answers(db, u)
     slots = [{k: x[k] for k in ("id", "name", "from", "to")} | {"cpm": cpm * x["bps"] // 10000 if is_on["slotPrices"] else None} for x in table(pol)] if is_on["slots"] else []
-    return {"on": is_on, "slots": slots, "minBudget": pol["minBudget"], "cpm": cpm,
+    from .promo_settings import format_on
+    from .routes_ad_creatives import FORMATS
+    return {"on": is_on, "looks": [f for f in FORMATS if format_on(db, f) and look_for(db, u, f)] if is_on["formatPage"] else [], "slots": slots, "minBudget": pol["minBudget"], "cpm": cpm,
             "radius": {k: rp[k] for k in ("enabled", "minKm", "maxKm")}, "minSlotMinutes": s["minSlotMinutes"], "maxZones": 5, "maxPins": 100,
             "holdsPerDay": s["holdsPerDay"], "minPeople": s["minPeople"], "noAgeGender": list(NO_AGE_GENDER)}
 

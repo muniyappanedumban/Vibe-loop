@@ -2,7 +2,7 @@
 export type Part = 'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'circle' | 'raji' | 'parts' | 'formatPage' | 'groups';
 export type Slot = { id: string; name: string; from: string; to: string; cpm: number | null };
 export type Options = { on: Record<Part, boolean>; slots: Slot[]; minBudget: number; cpm: number; radius: { enabled: boolean; minKm: number; maxKm: number };
-  minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[] };
+  minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[]; /** the looks open to this business, by the admin's switches */ looks?: string[] };
 export type AdState = { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
 export type Circle = { lat: number; lng: number; km: number; label: string } | null;
 export type Easy = { line: string; photo: string | null; how: 'circle' | 'pins'; circle: Circle; pins: string; budget: string; days: string; url?: string; brandId?: string; slots?: string[] };

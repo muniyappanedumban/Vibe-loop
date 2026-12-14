@@ -69,3 +69,13 @@ def test_a_group_has_its_own_circle_and_budget_for_a_day(client, admin, riya, li
         P.count(db, cid, crid, "x", "impression", left, d); db.commit(); assert AG.left_today(db, c, crid, d) == 0
     assert client.get("/ads/slot?place=feed", headers=login(client, "u5@demo.vibeloop.app")).json()["ad"] is None      # used for today
     with SessionLocal() as db: assert AG.left_today(db, db.get(A.Campaign, cid), crid, "2030-01-01") == 100      # tomorrow it runs again
+
+def test_the_admin_says_which_businesses_may_use_a_look(client, admin, riya, live, monkeypatch):
+    _on(monkeypatch, "adsFormatPage"); cid, crid = live; look = lambda: client.get("/business/ads/options", headers=riya).json()["looks"]; put = lambda v: client.put("/admin/ads/policy", json={"shop": {"looksFor": v}}, headers=admin)
+    assert "carousel" in look() and "banner_ad" not in look()      # a new look stays shut until marketing turns it on
+    for bad in ({"poster": ["verified"]}, {"carousel": ["friends"]}, {"carousel": "verified"}, ["carousel"]): assert put(bad).status_code == 400, bad
+    assert put({"text": ["organisation"], "image": []}).status_code == 200 and "text" not in look() and "image" in look()
+    words = {"format": "text", "title": "Dosa today", "body": "Fresh dosa from six in the morning."}
+    r = client.post(f"/business/campaigns/{cid}/creatives", json=words, headers=riya); assert r.status_code == 403 and "kind of business" in r.json()["detail"]
+    assert client.put(f"/business/creatives/{crid}", json=words, headers=riya).status_code == 403
+    assert put({}).status_code == 200 and client.post(f"/business/campaigns/{cid}/creatives", json=words, headers=riya).status_code == 200
