@@ -4,10 +4,10 @@
 import { permitted } from './pushTry';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { onForgetAccount, useSession } from './api';
+import { onAccountDeleting, onForgetAccount, useSession } from './api';
 import { onEnter, onLeave, same, scope } from './accountScope';
 import { t as $t, useConfig } from './config';
-import { onMyDay, readMyDayList, sweepMyDay } from './myDayStore';
+import { myDayLeaves, onMyDay, readMyDayList, sweepMyDay } from './myDayStore';
 import { planned, type Reminder, type RemKind } from './myDayRules';
 import { ownToken } from './push';
 import { mark } from './pushOpen';
@@ -47,6 +47,6 @@ export function startMyDayReminders(): () => void {
     onMyDay((uid, name) => { if (uid === useSession.getState().activeId && (name === null || name === 'l:reminders')) go(); })];
   return () => offs.forEach(f => f());
 }
-onLeave(gone); onForgetAccount(gone);
+onLeave(gone); onForgetAccount(gone); onAccountDeleting((id, at) => myDayLeaves(id, at));      // deleted on another phone or by the team: the notes here go after that day too
 /** May this phone show reminders? Asked when the first one is added. */
 export const mayRing = async (): Promise<boolean> => Platform.OS !== 'web' && (await permitted(Notifications).catch(() => false));

@@ -82,7 +82,7 @@ export async function loadDeviceId() {
 }
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
-import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, keepRenewed, renewsSession, type RefreshOutcome } from './tokenRefresh';
+import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, deletingAt, keepRenewed, renewsSession, type RefreshOutcome } from './tokenRefresh';
 export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region' | 'id_pending'; message: string }>(() => ({ kind: null, message: '' }));
 /** CAT10K M028: short-lived private-chat unlock token (memory only, never stored). Sent as X-Private-Unlock. */
 export const usePrivateUnlock = create<{ token: string | null; until: number }>(() => ({ token: null, until: 0 }));
@@ -90,6 +90,9 @@ onLeave(() => usePrivateUnlock.setState({ token: null, until: 0 }));   // one ac
 /** EM-20-006 token rotation (server lane): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A refused refresh signs the account out; a busy or broken server doesn't. Servers without /auth/refresh → no-op. */
+const deletingHooks = new Set<(id: string, deleteAt: number) => unknown>();
+/** The account is set to be deleted (asked on another phone, or done by the team): until when it may come back. What lives only on this phone goes after that day. */
+export const onAccountDeleting = (f: (id: string, deleteAt: number) => unknown): (() => void) => { deletingHooks.add(f); return () => { deletingHooks.delete(f); }; };
 const notBefore = new Map<string, number>();   // account → no renewal before this time
 const renewals = new Map<string, Promise<RefreshOutcome>>();   // one at a time per account, whoever asks
 const renew = (id: string) => { let p = renewals.get(id); if (!p) { p = renewNow(id).finally(() => { renewals.delete(id); }); renewals.set(id, p); } return p; };
@@ -103,7 +106,7 @@ async function renewNow(activeId: string): Promise<RefreshOutcome> {
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return { why: 'none' };
       const d = await r.json().catch(() => ({}));
-      if (refreshRefused(r.status, d)) { await forgetAccount(activeId); return { why: 'refused' }; }
+      if (refreshRefused(r.status, d)) { const until = deletingAt(d); if (until !== null) for (const f of deletingHooks) { try { await f(activeId, until); } catch { /* the sign-out goes on */ } } await forgetAccount(activeId); return { why: 'refused' }; }
       if (!r.ok || !d.token) { notBefore.set(activeId, Date.now() + refreshPause(r.status, r.headers.get('retry-after'))); return { why: 'offline' }; }
       notBefore.delete(activeId);
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
