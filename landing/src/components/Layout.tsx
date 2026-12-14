@@ -6,6 +6,7 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { useAssistantWords } from '../lib/assistant';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
 const shows = (look: SiteLook | null) => (to: string) => !pathHidden(look, to);
 
@@ -206,6 +207,7 @@ export function Layout() {
   const { pathname, hash } = useLocation();
   const look = useSiteLook();
   useSeo();
+  useAssistantWords();      // the assistant's name and line from the admin, wherever a page prints them
   useEffect(() => {   // after useSeo: staff's words for the home page, and "hide from search" for every page
     if (!look) return; const set = (sel: string, v: string) => document.head.querySelector(sel)?.setAttribute('content', v);
     if (pathname === '/' && look.title) { document.title = look.title; set('meta[property="og:title"]', look.title); }
