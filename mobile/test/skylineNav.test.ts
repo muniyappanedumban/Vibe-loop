@@ -27,3 +27,9 @@ test('glass on phones: the tab bar veils and blurs what scrolls under it, and th
   assert.match(b, /backgroundColor: c\.bg, opacity: 0\.78/); assert.match(b, /<GlassBlur blur=\{glass\.blur\} \/>/);
   assert.match(g, /<Stop offset="0" stopColor=\{c\} stopOpacity=\{glass\.alpha\} \/><Stop offset="1" stopColor=\{c\} stopOpacity=\{0\} \/>/);
 });
+
+test('three system buttons: the band under the floating bar is covered, swipe navigation is left alone', () => {
+  const s = readFileSync(new URL('../src/navigation/SkylineTabBar.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const band = ins\.bottom > 20 \? ins\.bottom : 0;/);
+  assert.match(s, /\{band \? <View pointerEvents="none" style=\{\{ position: 'absolute', left: 0, right: 0, bottom: 0, height: band, backgroundColor: c\.bg \}\} \/> : null\}/);
+});

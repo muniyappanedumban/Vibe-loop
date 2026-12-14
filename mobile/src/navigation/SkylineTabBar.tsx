@@ -21,7 +21,11 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
   const str = useStrings(); const say = (l: string) => { const n = skyName(l); return str[`name.${n}`] ?? n; };   // plain name, translated when the pack has it
   const ins = useSafeAreaInsets(); const { c, glass, radius, shadow, font } = sky;
   const panel = glass ? { backgroundColor: glass.fill, borderWidth: 1, borderColor: glass.line } : { backgroundColor: c.surface, ...(sky.mode === 'light' ? shadow.card : { borderWidth: 1, borderColor: c.line }) };
-  return (
+  // Android with the three system buttons (seen on a Galaxy S23, 14 Dec): the page scrolled on under the floating bar and its chips showed
+  // behind the phone's own buttons. A strip of the page colour covers that band; with swipe navigation the band is thin and stays as it was.
+  const band = ins.bottom > 20 ? ins.bottom : 0;
+  return (<>
+    {band ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: band, backgroundColor: c.bg }} /> : null}
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 14) }]}>
       <View style={[st.bar, { borderRadius: radius.hero }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
         {/* Glass on phones: a blur of the page behind the bar, over a veil of the base colour, so a row scrolling under it never reads through the labels (a build without expo-blur keeps the veil). The layer clips itself; the bar does not, so the centre button can rise above it. */}
@@ -43,7 +47,7 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
         ); })}
       </View>
     </View>
-  );
+  </>);
 }
 
 const st = liveSheet(() => StyleSheet.create({
