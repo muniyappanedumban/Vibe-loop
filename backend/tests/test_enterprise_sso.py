@@ -110,13 +110,16 @@ def test_it_opens_the_companys_pages_and_nothing_of_the_persons_own(idp, client,
     cid = ready(client, admin, riya); approve(client, admin, cid); kabir, uid = member(client, riya, "u2@demo.vibeloop.app", "read_only")
     link = lambda: finish(client, idp.visit(client.post("/ent/sso/link", headers=kabir)), kabir)      # noqa: E731
     enter = lambda: finish(client, idp.visit(start(client)))      # noqa: E731
-    assert link().json() == {"linked": True} and any("Company sign-in connected" in n["title"] for n in client.get("/notices", headers=kabir).json())
+    assert link().json() == {"linked": True} and "Company sign-in connected" in client.get("/notices", headers=kabir).text
     s = enter().json(); co = {"Authorization": f"Bearer {s['token']}"}; new = client.post("/auth/refresh", json={"refreshToken": s["refreshToken"]}).json(); later = {"Authorization": f"Bearer {new['token']}"}
     for h in (co, later):                                                                                             # a renewed sign-in is no wider
         assert client.get("/me", headers=h).status_code == 200 and client.get("/ent/me", headers=h).status_code == 200
-        for m, p in (("get", "/conv"), ("get", "/notices"), ("get", "/feed"), ("get", "/me/sessions"), ("post", "/me/export"), ("put", "/me"), ("post", "/posts"), ("get", "/me/settings"), ("post", "/ent/sso/link"), ("post", "/auth/password"), ("post", "/lead-forms/x/responses/y/chat")):
-            r = client.request(m, p, headers=h, json={} if m != "get" else None); assert r.status_code in (403, 404, 405) and (r.status_code == 403 or client.request(m, p, headers=kabir, json={} if m != "get" else None).status_code == r.status_code), (p, r.status_code)
+        for m, p in (("get", "/conv"), ("get", "/notices"), ("get", "/feed"), ("get", "/me/sessions"), ("post", "/me/export"), ("put", "/me"), ("post", "/posts"), ("get", "/me/settings"), ("post", "/ent/sso/link"), ("post", "/auth/password"), ("post", "/lead-forms/x/responses/y/chat"), ("get", "/lead-forms"), ("get", "/lead-forms/join-targets"), ("post", "/business/leads/x/chat"), ("get", "/org/invites"), ("post", "/org/invites/x/accept"), ("post", "/auth/logout-all"), ("put", "/ent/sso"), ("post", "/business/account"), ("get", "/business/glow-settings")):
+            r = client.request(m, p, headers=h, json={} if m != "get" else None); assert r.status_code in (403, 404, 405) and "detail" in r.json(), (p, r.status_code)
+            assert not E.opens(m.upper(), p)
         assert client.get("/conv", headers=h).status_code == 403
+    assert "email" not in client.get("/me", headers=co).json() and "@" not in json.dumps({k: v for k, v in s["user"].items() if k != "handle"}) and client.get("/me", headers=kabir).json()["email"]
+    assert client.get("/me", headers=kabir).status_code == 200                                                        # their own sign-in was not touched
     from app.realtime import _auth
     assert _auth(s["token"])[0] is None and _auth(kabir["Authorization"][7:])[0] == uid                               # no live messages either
     assert client.delete("/ent/sso/link", headers=kabir).status_code == 200 and client.get("/me", headers=co).status_code == 403 and link().status_code == 200
@@ -135,3 +138,11 @@ def test_staff_and_private_addresses_stay_out(idp, client, admin, riya, monkeypa
     from app import biz_webhooks
     monkeypatch.undo(); assert biz_webhooks._url_problem("https://127.0.0.1/x") and biz_webhooks._url_problem("https://10.0.0.1/x")
     with pytest.raises(Exception): E._ask("GET", "https://127.0.0.1/.well-known/openid-configuration")
+
+
+def test_every_open_address_is_a_real_one_and_no_new_one_opens_itself(client):
+    import re
+    from app.main import app
+    real = {(m.upper(), re.sub(r"\{[^}]+\}", "*", q)) for q, ms in app.openapi()["paths"].items() for m in ms}
+    assert {o for o in E.OPEN if o not in real} == set()
+    assert not E.opens("GET", "/business/something-new") and not E.opens("GET", "/org/something-new") and not E.opens("GET", "")

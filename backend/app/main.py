@@ -409,7 +409,9 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     from .routes_security import sign_in_or_challenge
     return sign_in_or_challenge(db, u, req, "password", {"user": user_admin_json(u)}, proved=True)
 @app.get("/me")
-def me(u: M.User = Depends(current_user)): return user_admin_json(u)
+def me(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .enterprise_sso import only_name
+    return only_name(user_admin_json(u)) if str(db.info.get("vl_sid") or "").startswith("sesco_") else user_admin_json(u)
 
 # ---------- bootstrap: everything the app needs, in client shapes ----------
 def edges(db, u, kind, limit: int = 1000): return [t for t in db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == kind).order_by(M.Edge.at.desc()).limit(limit))]

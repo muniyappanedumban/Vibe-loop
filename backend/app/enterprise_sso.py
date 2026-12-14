@@ -34,9 +34,27 @@ from .security import audit, current_user
 from .stepup import require_step_up
 
 router = APIRouter()
-OPEN = [({"GET"}, re.compile(r"^/(me|app-config|holidays|geo/.*|places/search|legal/.*|ads/library.*|ads/policy|support/help.*|text-styles.*|config.*|org(/.*)?)$")),
-        ({"GET", "POST", "PUT", "PATCH", "DELETE"}, re.compile(r"^/(business/.*|ent/(?!sso/link$).*|org/.*|web-properties.*|lead-forms(?!.*/(chat|auto-group|join)$).*|media/magic-edit/.*)$")),
-        ({"POST"}, re.compile(r"^/(auth/logout(-all)?|me/step-up(/code)?)$")), ({"DELETE"}, re.compile(r"^/ent/sso/link$"))]
+# Every address is named: a page added later stays closed until somebody decides. Left out on purpose, because they are the person's own or act in their name: lead forms, chats with
+# leads, invitations, Glow settings, studio drafts, opening another business, changing this sign-in, "sign out everywhere".
+OPEN = {tuple(x.split(" ")) for x in """
+GET /me|GET /app-config|GET /holidays|GET /geo/states|GET /geo/pin/*|GET /places/search|GET /legal/company|GET /ads/library|GET /support/help|GET /support/help/*|GET /text-styles|GET /text-styles/fonts/*
+POST /auth/logout|POST /me/step-up|POST /me/step-up/code|DELETE /ent/sso/link|GET /ent/sso
+GET /ent/me|GET /ent/dashboard|GET /ent/brands|GET /ent/branches|GET /ent/branches.csv|POST /ent/branches|PUT /ent/branches/*|POST /ent/branches/check|POST /ent/branches/import|GET /ent/batches|POST /ent/batches/*/undo
+GET /ent/people|PUT /ent/people/*/scope|PUT /ent/settings|GET /ent/activity|GET /ent/approvals|POST /ent/approvals/*|POST /ent/approvals/*/withdraw|GET /ent/budgets|PUT /ent/budgets|POST /ent/budgets/move
+GET /ent/campaigns|POST /ent/campaigns|POST /ent/campaigns/check|GET /ent/campaigns/*|PUT /ent/campaigns/*|POST /ent/campaigns/*/*|GET /ent/campaigns/*/report|GET /ent/help|GET /ent/rji|POST /ent/rji/ask
+GET /ent/prices|GET /ent/payments|POST /ent/payments|POST /ent/payments/*/pay|GET /ent/invoices/*|GET /ent/deals|POST /ent/deals|POST /ent/deals/*/*
+GET /org|GET /org/public-page|PUT /org/public-page|GET /org/enquiries|POST /org/enquiries/*
+GET /business/account|GET /business/brands|POST /business/brands|PUT /business/brands/*|POST /business/brands/*/archive|GET /business/audiences|POST /business/audiences|DELETE /business/audiences/*
+GET /business/campaigns|POST /business/campaigns|GET /business/campaigns/archived|GET /business/campaigns/templates|POST /business/campaigns/estimate|POST /business/campaigns/quote|POST /business/campaigns/from-package
+PUT /business/campaigns/*|DELETE /business/campaigns/*|POST /business/campaigns/*/*|GET /business/campaigns/*/groups|PUT /business/campaigns/*/groups|GET /business/campaigns/*/billing-events|POST /business/campaigns/*/billing-events/*/dispute
+GET /business/campaigns/*/delivery|GET /business/campaigns/*/results|GET /business/campaigns/*/bill-preview|GET /business/campaigns/*/suggestions|PUT /business/campaigns/*/budget|GET /business/campaigns/*/versions
+GET /business/campaigns/*/creatives|GET /business/campaigns/*/measurement|GET /business/campaigns/*/audience|POST /business/campaigns/*/qr/*|GET /business/campaigns/*/qr-codes
+GET /business/campaigns/*/report|GET /business/campaigns/*/report.csv|GET /business/campaigns/*/placements|GET /business/campaigns/*/bid|PUT /business/campaigns/*/bid
+GET /business/creatives|POST /business/creatives/*/copy|PUT /business/creatives/*|POST /business/creatives/*/submit|DELETE /business/creatives/*|GET /business/packages|POST /business/promo
+GET /business/leads|PATCH /business/leads/*|GET /business/learn-route/listings|GET /business/ads/options|POST /business/ads/easy
+GET /business/billing|PUT /business/billing|POST /business/billing/recharge|GET /business/invoices|GET /business/invoices/*|GET /business/invoices/*/pdf|POST /business/wallet/topup|GET /business/wallet/auto-topup
+GET /business/measure|GET /business/experiments|POST /business/experiments|POST /business/experiments/*/end|GET /business/webhook
+""".replace("\n", "|").split("|") if x}
 NS, LINK, STATE, SITE, TTL = "entSso", "entSsoLink", "entSsoState", "_site", 600
 ALGS = ["RS256", "ES256", "PS256"]
 FREE = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "yahoo.in", "yahoo.co.in", "ymail.com", "icloud.com", "me.com", "rediffmail.com",
@@ -190,9 +208,17 @@ def new_sid(db: Session, u: M.User) -> str:
     if not v: raise HTTPException(403, NOT_CONNECTED)
     return _mark(v) + secrets.token_hex(8)
 
+def only_name(j: dict) -> dict:
+    """What the company's sign-in learns of the person: who they are on the page, not their address, phone or settings."""
+    return {k: j.get(k) for k in ("id", "shortId", "handle", "name", "role", "avatar")}
+
+def opens(method: str, path: str) -> bool:
+    p = path.rstrip("/").split("/")
+    return any(m == method and len(q := o.split("/")) == len(p) and all(y == "*" or x == y for x, y in zip(p, q)) for m, o in OPEN)
+
 def may(db: Session, u: M.User, sid: str, method: str, path: str) -> bool:
     """security.py, every request of a sign-in made here: an open page, the same connection, the company still open with its sign-in, and the person still in it."""
-    if not any(method in ms and rx.match(path.rstrip("/")) for ms, rx in OPEN): return False
+    if not opens(method, path): return False
     v = _linked(db, u); c = _row(db, v["cid"]) if v else {}
     return bool(v) and sid.startswith(_mark(v)) and c.get("status") == "on" and on(db, u, "entSso") and not is_staff(u) and _member(db, u, v["cid"])
 
@@ -204,7 +230,7 @@ def _sign_in(db: Session, req: Request, cid: str, tag: str) -> dict:
     if not u or not _linked(db, u): raise HTTPException(403, NOT_CONNECTED)
     if refused(u) or is_staff(u) or not on(db, u, "entSso") or not _member(db, u, cid): raise HTTPException(403, "This account can't use company sign-in. Sign in with a code")
     audit(db, u.handle, "auth.login.company", cid)
-    return sign_in_or_challenge(db, u, req, "company", {"user": user_admin_json(u)})
+    return sign_in_or_challenge(db, u, req, "company", {"user": only_name(user_admin_json(u))})
 
 
 # ---------------- the company's page ----------------
