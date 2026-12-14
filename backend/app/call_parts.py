@@ -4,6 +4,8 @@ part off for themselves (Hush settings, hush.callParts; on unless they say no). 
   ws  call.waiting {callId}                 from the phone that is being rung while it is in another call: the caller hears "speaking to someone else", never who
   POST /calls/{id}/tell-free                the caller asks to be told when the person is free (one notice, within a day)
   DELETE /calls/{id}/tell-free              and takes it back
+  POST /calls/{id}/add {id}                 a third person: the two go on in a group call with them (a Hush group of the three, by the rules of any new group)
+  POST /calls/group/{id}/ring {id}          ring a member of the group who is not in the call
   POST /calls/{id}/remind {min: 10|30|60}   the person who was rung is reminded to call back
 
 The phone itself says it is in another call: the server does not guess it from the call log, where a call whose phone died looks like one that goes on.
@@ -98,6 +100,50 @@ def remind(cid: str, b: RemindIn, u: M.User = Depends(write_limit("trust_write")
     if now - c.started_at > HOUR: raise HTTPException(409, "This call was too long ago")
     for k in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"due:%:call:{u.id}:{c.id}"))): db.delete(k)      # asked again: the new time counts
     at = now + b.min * MIN; db.flush(); kv_put(db, NS, f"due:{at:013d}:call:{u.id}:{c.id}", {}); db.commit(); return {"ok": True, "at": at}
+
+class WhoIn(BaseModel): id: str
+
+def _adds(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    if not on(db, u, "callAddPeople") or feature(db, u, "groupCalls") is not True: raise HTTPException(404, "Not found")
+
+@router.post("/calls/{cid}/add")
+def add_person(cid: str, b: WhoIn, u: M.User = Depends(write_limit("conv_create")), db: Session = Depends(get_db)):
+    """The group call is made here with both of them in it, so neither can end up outside; the 1:1 call ends without a missed call."""
+    from .calls import move
+    from .group_calls import _seen_by, ring
+    from .models_group_calls import GroupCall
+    from .realtime import feature, publish
+    from .routes_chat import ConvIn, create_conv, my_state
+    from .v2common import are_friends
+    _adds(db, u); c = db.get(M.Call, cid[:40])
+    if not c or u.id not in (c.caller_id, c.callee_id) or c.status != "answered": raise HTTPException(404, "Not found")
+    peer = db.get(M.User, c.callee_id if u.id == c.caller_id else c.caller_id); new = db.get(M.User, b.id[:40])
+    if not new or new.suspended or new.id in (u.id, peer.id) or not are_friends(db, u.id, new.id): raise HTTPException(400, "You can add your friends")
+    if any(feature(db, x, "groupCalls") is not True or feature(db, x, "calls") is False for x in (peer, new)): raise HTTPException(409, "One of you can't use group calls yet")
+    conv = create_conv(ConvIn(members=[peer.id, new.id], title=f"Call: {', '.join(x.name.split()[0] for x in (u, peer, new))}"[:80]), u, db); g = db.get(M.Conv, conv["id"])
+    if not move(db, c, "answered", "ended"): db.delete(g); db.commit(); raise HTTPException(409, "This call has ended")
+    now = M.now_ms(); gc = GroupCall(conv_id=g.id, started_by=u.id, media=c.media, participants=[{"id": x, "joinedAt": now, "leftAt": None} for x in (u.id, peer.id)]); db.add(gc); db.commit()
+    asked = bool(my_state(g, new.id).get("request")); out = {"callId": gc.id, "convId": g.id, "title": g.title, "media": gc.media}
+    publish([u.id, peer.id], {"type": "call.grow", "from": c.id, **out, "by": u.id, "added": new.name})
+    publish([u.id, peer.id], {"type": "call.end", "callId": c.id, "by": u.id, "status": "ended"})      # an older app closes the 1:1 call and can join from the chat
+    if not asked: ring(db, gc, g, u, _seen_by(db, u.id, [new.id]))
+    db.commit(); return {**out, "asked": asked}
+
+@router.post("/calls/group/{cid}/ring")
+def ring_person(cid: str, b: WhoIn, u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
+    from .group_calls import _live, _seen_by, ring
+    from .models_group_calls import GroupCall
+    from .ratelimit import limiter
+    from .routes_chat import my_state
+    _adds(db, u); c = db.get(GroupCall, cid[:40]); conv = db.get(M.Conv, c.conv_id) if c and c.ended_at is None else None
+    if not conv or u.id not in (conv.members or []) or u.id not in (ids := [p["id"] for p in _live(c)]): raise HTTPException(404, "Not found")
+    if b.id not in conv.members: raise HTTPException(400, "Add them to the group first")
+    if b.id in ids: raise HTTPException(409, "They are on the call already")
+    if my_state(conv, b.id).get("request"): return {"ok": True, "asked": True}      # they have not said yes to this group yet: nothing rings
+    if limiter.hit(f"callring:{c.id}:{b.id}", 3, 600): raise HTTPException(429, "You rang them a few times already. Try again later.")
+    ring(db, c, conv, u, _seen_by(db, u.id, [b.id])); db.commit(); return {"ok": True, "asked": False}
+
 
 def run(db: Session, now: int | None = None, limit: int = 200) -> int:
     """Every few seconds (chat_due.due_loop): reminders whose time has come, and asks nobody can answer any more."""

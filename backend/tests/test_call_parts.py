@@ -71,3 +71,23 @@ def test_reminded_to_call_back_once(client, riya, admin):
     with SessionLocal() as db:
         n0 = len(_notices("u1", " back")); assert P.run(db, at - 1) == 0 and P.run(db, at) == 1 and P.run(db, at + 3_600_000) == 0
     assert len(_notices("u1", " back")) == n0 + 1
+
+
+def test_a_third_person_comes_into_the_call(client, riya, admin):
+    a1, a4 = u(client, "u1"), u(client, "u4"); set_features(client, admin, groupCalls=True, groupCallRooms=True, callAddPeople=False)
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws, client.websocket_connect(f"/ws?token={tok(a1)}") as ws, client.websocket_connect(f"/ws?token={tok(a4)}") as zws:
+        for w in (rws, ws, zws): recv_until(w, "hello")
+        _ring(rws, ws, "cp_add"); add = lambda who, i: client.post("/calls/cp_add/add", headers=who, json={"id": i})
+        ws.send_json({"type": "call.answer", "callId": "cp_add", "sdp": "a"}); recv_until(rws, "call.answer"); assert add(riya, "u4").status_code == 404
+        set_features(client, admin, callAddPeople=True); assert add(a4, "u4").status_code == 404 and add(riya, "u1").status_code == 400 and add(riya, "u2").status_code == 400      # not in the call; in it already; not a friend
+        r = add(riya, "u4"); assert r.status_code == 200, r.text
+        g = r.json(); assert recv_until(ws, "call.grow")["callId"] == g["callId"] and recv_until(rws, "call.grow")["added"] and recv_until(zws, "call.group.ring")["callId"] == g["callId"]
+        assert add(riya, "u4").status_code == 404      # that call is over
+        ws.send_json({"type": "call.group.join", "callId": g["callId"]}); assert {p["id"] for p in recv_until(ws, "call.group.state")["participants"]} == {"usr_riya", "u1"}
+        base = f"/calls/group/{g['callId']}"; assert client.put(f"{base}/lock", headers=a1, json={"on": True}).status_code == 403 and client.put(f"{base}/lock", headers=riya, json={"on": True}).json()["locked"] is True
+        zws.send_json({"type": "call.group.join", "callId": g["callId"]}); assert recv_until(zws, "error")["code"] == "locked"
+        client.put(f"{base}/lock", headers=riya, json={"on": False}); assert client.post(f"{base}/ring", headers=riya, json={"id": "u4"}).json() == {"ok": True, "asked": False}; recv_until(zws, "call.group.ring")
+        assert client.post(f"{base}/ring", headers=riya, json={"id": "u1"}).status_code == 409 and client.post(f"{base}/ring", headers=riya, json={"id": "u6"}).status_code == 400
+        zws.send_json({"type": "call.group.join", "callId": g["callId"]}); recv_until(zws, "call.group.state")
+        assert client.post(f"{base}/mute-all", headers=riya).json()["people"] == 2; recv_until(ws, "call.group.mute"); recv_until(zws, "call.group.mute")
+        for w in (rws, ws, zws): w.send_json({"type": "call.group.leave", "callId": g["callId"]})

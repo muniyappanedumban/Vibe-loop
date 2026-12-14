@@ -8,7 +8,7 @@ import { View, Text, Pressable, Linking } from 'react-native';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { openRoute } from '../lib/guard';
+import { openLink, openRoute } from '../lib/guard';
 import { useTravelOn } from '../lib/travel';
 import { Ev } from '../lib/motionEvent';
 import { CC } from './theme';
@@ -19,10 +19,11 @@ import { MojiInline } from '../components/MojiText';
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
   const [shown, setShown] = useState<Record<string, boolean>>({});   // by place AND words: an edited message hides its new ones again
-  const parts = text.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`|\|\|[^|\n]+\|\||@[a-z0-9._]{3,20})/gi).filter(Boolean);
+  const parts = text.split(/((?:loopvib|vibeloop):\/\/open\/CallLinkOpen\?t=[A-Za-z0-9_-]{8,64}|https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`|\|\|[^|\n]+\|\||@[a-z0-9._]{3,20})/gi).filter(Boolean);
   const base = { fontSize: 15 * scale, fontWeight: '500' as const, color: me ? '#fff' : CC.ink, lineHeight: 21 * scale };
   return (
     <Text style={base}>{parts.map((p, i) => {
+      if (/^(?:loopvib|vibeloop):\/\/open\/CallLinkOpen/i.test(p)) return <Text key={i} {...linkKey(() => openLink(p))} onPress={() => openLink(p)} accessibilityRole="link" style={{ fontWeight: '700', color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{$t('app.chat.smart.open_call_link', 'Open the call link')}</Text>;
       if (/^https?:\/\//i.test(p)) return <Text key={i} {...linkKey(() => openLinkSafely(p))} onPress={() => openLinkSafely(p)} accessibilityRole="link" accessibilityHint={$t("app.chat.smart.shows_where_the_link_goes_before_opening", "Shows where the link goes before opening")} style={{ color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;  // curated #016
       if (/^\*[^*]+\*$/.test(p)) return <Text key={i} style={{ fontWeight: '700' }}>{p.slice(1, -1)}</Text>;
       if (/^_[^_]+_$/.test(p)) return <Text key={i} style={{ fontStyle: 'italic' }}>{p.slice(1, -1)}</Text>;

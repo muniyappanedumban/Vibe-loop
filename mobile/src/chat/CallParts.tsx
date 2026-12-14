@@ -5,7 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { usePart } from '../lib/callParts';
-import { inside } from '../lib/callLines';
+import { inside, opened, setLines } from '../lib/callLines';
+import { inOneCall } from '../lib/callRules';
 import { flash } from '../lib/flash';
 import { CAvatar } from './ui';
 import { ChatIcon, type ChatIconName } from './ChatIcon';
@@ -19,7 +20,7 @@ const said = (e: any) => flash(e?.message ?? $t('app.chat.CallParts.failed', 'Th
 export const CallNew = createContext(false);
 /** The page behind a call: the approved blue when a new part is on, else as it was. */
 export function CallLook({ children, ...p }: ViewProps) {
-  const on = [usePart('callMini'), usePart('callWaiting'), usePart('callQuickReply'), usePart('callNoAnswer')].some(Boolean);
+  const on = [usePart('callMini'), usePart('callWaiting'), usePart('callQuickReply'), usePart('callNoAnswer'), usePart('callAddPeople')].some(Boolean);
   return <View {...p} style={{ flex: 1, backgroundColor: '#0B1F24' }}>{on ? <LinearGradient colors={['#2A62F5', '#122A83']} locations={[0, 0.75]} style={StyleSheet.absoluteFill} pointerEvents="none" /> : null}<CallNew.Provider value={on}>{children}</CallNew.Provider></View>;
 }
 const Big = ({ icon, title, onPress, kind = 'soft', busy }: { icon: ChatIconName; title: string; onPress: () => void; kind?: 'main' | 'soft' | 'red'; busy?: boolean }) => (
@@ -115,3 +116,9 @@ const st = StyleSheet.create({
   mini: { flex: 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#1B3DAE', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }, miniT: { color: '#fff', fontWeight: '800', maxWidth: MINI_W - 24, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 },
   miniS: { color: '#fff', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 }, miniB: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.25)' },
 });
+
+/** The route: with the small window or a second caller on, the call moves to CallHost above all pages and this page goes away again. */
+export function ToHost({ navigation, route, group }: any) {
+  useEffect(() => { setLines(s => opened(s, { ...route?.params, ...(group ? { group: true } : {}) }, inOneCall())); if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('ChatMain'); }, []);
+  return <View style={{ flex: 1, backgroundColor: '#122A83' }} />;
+}

@@ -18,7 +18,8 @@ import { holdCall } from '../../lib/guard';
 import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
 import { hosted, partOn, usePart } from '../../lib/callParts';
 import { enders, opened, rang, secondOver, setLines } from '../../lib/callLines';
-import { CallLook, CallNew, DragBox, MiniCall, NoAnswer, WaitLine, QuickReply } from '../CallParts';
+import { CallLook, CallNew, DragBox, MiniCall, ToHost, NoAnswer, WaitLine, QuickReply } from '../CallParts';
+import { AddToCall } from '../CallPeople';
 import { DUR } from '../../theme/motionTokens';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../../lib/holds';
@@ -41,7 +42,7 @@ import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
 import { snapOptions } from '../snapOptions';
 import { ZapTools } from '../ZapTools';
-import { CallsTop } from '../CallsTop';
+import { CallBack, CallsTop, PlannedCalls, useCallsHub, usePlans } from '../CallsTop';
 import { ZOOMS, type Flash } from '../../lib/zapTools';
 import { pickMedia } from '../../lib/media';
 import { MagicPick } from '../../components/MagicPick';
@@ -102,11 +103,6 @@ const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: 
 };
 /** A word under Answer, Decline and End, only in the new call page (the row stays level then). */
 const Cap = ({ word, children }: { word: string; children: React.ReactNode }) => (useContext(CallNew) ? <View style={{ alignItems: 'center', gap: 5 }}>{children}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{word}</Text></View> : <>{children}</>);
-/** The route: with the small window or a second caller on, the call moves to CallHost above all pages and this page goes away again. */
-function ToHost({ navigation, route }: any) {
-  useEffect(() => { setLines(s => opened(s, route?.params ?? {}, inOneCall())); if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('ChatMain'); }, []);
-  return <View style={{ flex: 1, backgroundColor: '#122A83' }} />;
-}
 /** One call as CallHost shows it. */
 export function HostedCall(p: { navigation: any; route: any; mini: boolean; front: boolean; line: string; onMini?: () => void; onFull: () => void }) {
   return p.route.params.incoming || p.route.params.peer ? <CallRoom {...p} /> : <CallWaking {...p} hostedHere />;
@@ -146,6 +142,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   const noAnsOn = usePart('callNoAnswer'); const noAnsRef = useRef(noAnsOn); noAnsRef.current = noAnsOn; const askNow = useRef(false); const [ask, setAsk] = useState(false); const [busyThere, setBusyThere] = useState(false);
   const unanswered = (send: boolean) => { if (isCaller && noAnsRef.current && !miniRef.current && !['connected', 'reconnecting', 'ended'].includes(stateRef.current)) { askNow.current = true; setAsk(true); } end(send); };
   const miniRef = useRef(mini); miniRef.current = mini;      // a small call that nobody answers just goes: it never covers the page the person is on
+  const canGroup = useFeature('groupCalls'), addOn = usePart('callAddPeople') && canGroup; const [adding, setAdding] = useState(false);
   const quickOn = usePart('callQuickReply'); const [quick, setQuick] = useState(false);
   useEffect(() => { if (!line) return; enders.set(line, () => end()); return () => { enders.delete(line); }; }, []);
   const tell = (st: PeerState) => rtSend({ type: 'call.state', callId: callId.current, state: st });
@@ -212,6 +209,8 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),
       onEvent('call.reanswer', async ev => { if (!mine(ev) || !pc.current) return; try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); } catch {} }),
       onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.ask) tell({ held: heldRef.current }); if (ev.state?.reconnecting && isCaller) restart(); }),
+      onEvent('call.grow', ev => { if (ev.from !== callId.current) return; setAdding(false); end(false); clearTimeout(closing.current);      // a third person came in: both of us go on in a group call
+        navigation.replace('GroupCall', { callId: ev.callId, convId: ev.convId, title: ev.title, media: ev.media }); }),
       onEvent('call.waiting', ev => { if (mine(ev) && isCaller) setBusyThere(true); }),
       onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); unanswered(false); } }),
       onEvent('call.end', ev => { if (mine(ev)) { if (ev.status === 'missed') unanswered(false); else end(false); } }),
@@ -357,11 +356,13 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {live && xtra && media === 'video' && fxList.length && !sharing ? <Btn on={fx !== 'none'} icon="spark" label={fxList.find(c => c.key === fx)?.name ?? 'Camera look'} onPress={cycleFx} /> : null}
         {live && xtra && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
         {live && xtra && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
+        {live && addOn && !onHold ? <Btn icon="plus" label={$t('app.chat.CallPeople.add', 'Add a person')} onPress={() => setAdding(true)} /> : null}
         {live && simpleBar ? <Btn on={more} icon="more" label={more ? $t('app.chat.screens.Parity.less', 'Fewer buttons') : $t('app.chat.screens.Parity.more', 'More')} onPress={() => setMore(v => !v)} /> : null}
         {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
       </View></Ev>
       {hideCtl ? null : <CallExtrasLayer callId={callId.current} live={live && state === 'connected' && !onHold} people={who?.id ? [{ id: who.id, name: who.name }] : []} host bottom={60 + barH + 14} onOpen={setExtra} />}
       {sndCfg ? <SoundSheet open={sndOpen && live} onClose={() => setSndOpen(false)} c={sndCfg} p={snd} speaker={loudOut} live video={media === 'video'} /> : null}
+      {adding && live ? <AddToCall not={[who?.id]} onClose={() => setAdding(false)} onAdd={id => call('POST', `/calls/${callId.current}/add`, { id })} /> : null}
     </CallLook></>
   );
 }
@@ -380,6 +381,7 @@ export function CallLog({ navigation }: any) {
       .catch(e => { if (n === turn.current) setErr(e.message); }).finally(() => { if (n === turn.current) setBusy(false); });
   };
   useEffect(() => { load(more ? kind : 'all'); return () => { turn.current++; }; }, [kind, more]);
+  const hub = useCallsHub(), plans = usePlans() && hub; const [planned, setPlanned] = useState(false); const soonOnly = plans && planned;      // the Calls page of 15 Dec (callsHub, OFF)
   const rows = all && shownCalls(vault, all, convs);
   const plus = <CIconBtn size={44} name="plus" label={$t("app.chat.screens.Parity.new_call", "New call")} onPress={() => setFresh(!fresh)} />;
   const names: Record<CallKind, string> = { all: $t("app.chat.screens.Parity.calls_all", "All"), missed: $t("app.chat.screens.Parity.calls_missed", "Missed"), in: $t("app.chat.screens.Parity.calls_in", "Incoming"), out: $t("app.chat.screens.Parity.calls_out", "Outgoing") };
@@ -392,15 +394,17 @@ export function CallLog({ navigation }: any) {
         <CIconBtn size={44} name="video" label={`${$t("app.chat.screens.Parity.video_call_to", "Video call")}: ${f.name}`} onPress={() => navigation.navigate('Call', { peer: f, media: 'video' })} /></View>} />)
         : <><Text style={[ct.small, { marginBottom: 8 }]}>{$t("app.chat.screens.Parity.call_add_first", "Add people first, then you can call them.")}</Text><CBtn small title={$t("app.chat.screens.Parity.find_people", "Find people")} onPress={() => navigation.navigate('HushFriendsPage')} /></>}</CCard> : null}
       <CallsTop navigation={navigation} />
-      {more ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{CALL_KINDS.map(k => <CChip key={k} label={names[k]} active={k === kind} onPress={() => setKind(k)} />)}</View> : null}
+      {more || plans ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{(more ? CALL_KINDS : CALL_KINDS.slice(0, 1)).map(k => <CChip key={k} label={names[k]} active={k === kind && !soonOnly} onPress={() => { setPlanned(false); setKind(k); }} />)}
+        {plans ? <CChip label={$t('app.chat.CallsTop.planned', 'Planned')} active={soonOnly} onPress={() => setPlanned(true)} /> : null}</View> : null}
+      {soonOnly ? <PlannedCalls navigation={navigation} /> : null}
       {err ? <CNotReady what="Ring Log unavailable" why={err} /> : null}
       {err && more ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
-      {rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
-        const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? 'Unknown'} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={back} right={missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', fontWeight: '800', fontSize: 11 }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : undefined} />;
+      {!soonOnly && rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
+        const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? 'Unknown'} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', fontWeight: '800', fontSize: 11 }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : null}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', fontWeight: '800', fontSize: 11 }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : undefined} />;
         return swipeOn && r.peer ? <SwipeReveal key={r.id} animate={swipeMo} label={$t("app.chat.screens.Parity.call_back", "Call back")} color={CC.teal} onAction={back}>{row}</SwipeReveal> : <React.Fragment key={r.id}>{row}</React.Fragment>; })}</Ev> : null}
-      {rows && !rows.length && (end || !more) ? <EmptyArt k="both.r132_screen_calls_empty_art" icon="clock" /> : null}
-      {rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? simple ? $t("app.chat.screens.Parity.calls_none_simple", "No calls yet. Tap + to call someone.") : $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
-      {more && all && !end && !err ? <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.screens.Parity.calls_older", "Show older calls")} style={{ marginTop: 12 }} onPress={() => load(kind, all[all.length - 1]?.id)} /> : null}
+      {!soonOnly && rows && !rows.length && (end || !more) ? <EmptyArt k="both.r132_screen_calls_empty_art" icon="clock" /> : null}
+      {!soonOnly && rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? simple ? $t("app.chat.screens.Parity.calls_none_simple", "No calls yet. Tap + to call someone.") : $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
+      {more && all && !end && !err && !soonOnly ? <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.screens.Parity.calls_older", "Show older calls")} style={{ marginTop: 12 }} onPress={() => load(kind, all[all.length - 1]?.id)} /> : null}
     </CScreen>
   );
 }

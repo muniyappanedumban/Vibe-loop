@@ -113,6 +113,16 @@ def _tell_left(call_id: str, conv_id: str, uid: str, others: list[str]) -> None:
             drop_person(db, _room(c), uid)
 
 
+def ring(db: Session, c: GroupCall, conv: M.Conv, u: M.User, others: list[str]) -> None:
+    """The ring on their screen, and a push to whoever is offline. The caller of this has left out the blocked."""
+    from . import push
+    from .realtime import hub, publish
+    publish_as(publish, others, {"type": "call.group.ring", "callId": c.id, "convId": conv.id, "title": conv.title or "Group", "from": user_json(u), "media": c.media}, "from", u)
+    for m in others:
+        if not hub.online(m):
+            push.queue(m, "group_call", f"{u.name} started a group call", conv.title or "Group call", {"kind": "group_call", "route": "GroupCall", "params": {"callId": c.id, "convId": conv.id, "media": c.media, "title": conv.title or "Group call", "ring": True, "from": {"name": u.name}}})
+
+
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, publish, err, hub
     from .calls import ENDS, may_start
@@ -130,11 +140,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         from .group_stage import standing
         if standing(db, conv): return {"type": "call.group.state", **_state(db, c, u.id)}      # R164 voice room: nobody is rung
         others = _seen_by(db, u.id, list(conv.members))   # nobody is rung (or pushed) by someone they blocked, or who blocked them
-        publish_as(publish, others, {"type": "call.group.ring", "callId": c.id, "convId": conv.id, "title": conv.title or "Group", "from": user_json(u), "media": media}, "from", u)
-        from . import push
-        for m in others:
-            if not hub.online(m):
-                push.queue(m, "group_call", f"{u.name} started a group call", conv.title or "Group call", {"kind": "group_call", "route": "GroupCall", "params": {"callId": c.id, "convId": conv.id, "media": media, "title": conv.title or "Group call", "ring": True, "from": {"name": u.name}}})
+        ring(db, c, conv, u, others)
         return {"type": "call.group.state", **_state(db, c, u.id)}
     c = db.get(GroupCall, str(msg.get("callId", ""))[:40], with_for_update=True)
     conv = db.get(M.Conv, c.conv_id) if c else None
