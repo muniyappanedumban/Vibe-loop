@@ -104,7 +104,13 @@ async function handleContact(req, res, cfg) {
 }
 
 // CodeQL js/request-forgery: the outbound host is only ever the configured API origin (allow-list of one); http(s) only.
-const PROXY_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/legal', '/public/help/ask', '/public/help/ask/status', '/web-properties'];
+// Every address the website's own pages ask for, by method (tests/server/proxy_paths.test.mjs reads them from src/): an address missing here answers 404, and
+// the page then quietly falls back to its built-in words, so a staff switch or text would never reach the live site (found live, 15 Dec 2026).
+const PROXY_GET = ['/app-config', '/plain-names', '/web-properties', '/legal/company', '/public/legal', '/public/promos/web', '/public/learn-route/categories', '/public/help/ask', '/public/help/ask/status'];
+const PROXY_POST = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/help/ask/vote', '/public/site/visit'];
+const POLICY = ['/pages/privacy', '/pages/terms'];      // the two policies staff publish; the pages keep their own words as the fallback
+export const proxied = (method, path) => (method === 'GET' ? [...PROXY_GET, ...POLICY] : method === 'POST' ? PROXY_POST : []).includes(path);
+const PROXY_PATHS = [...PROXY_GET, ...PROXY_POST, ...POLICY];
 export function proxyTarget(path, apiOrigin) {
   let base;
   try { base = new URL(apiOrigin); } catch { return null; }
@@ -121,7 +127,7 @@ async function proxyApi(req, res, cfg) {
   if (!cfg.apiOrigin) return json(res, 503, { detail: 'LoopVib accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
   const bare = path.split('?')[0];
-  if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && /^\/(public\/(legal|help\/ask(\/status)?)|web-properties)$/.test(bare))) return json(res, 404, { detail: 'Not found' });   // R111a: the registered business name; the help box (landingHelpAsk); /web-properties: staff's banner, links and search settings for this site (GET only)
+  if (!proxied(req.method, bare)) return json(res, 404, { detail: 'Not found' });
   const part = { '/auth/login': 'login', '/auth/mfa/verify': 'login', '/auth/signup': 'signup' }[bare];
   if (part && await sectionOff(cfg, part)) { req.resume(); return json(res, 404, { detail: 'Not found' }); }
   const target = proxyTarget(path, cfg.apiOrigin);
