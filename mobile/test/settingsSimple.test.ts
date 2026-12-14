@@ -13,7 +13,7 @@ test('at most 8 groups; every row is a real settings page, listed once, with a p
 });
 test('a row whose page is switched off is left out, and so is a group left with no row', () => {
   const on = simpleGroups(ids as any, {}); assert.ok(on.length <= 8 && on.length >= 6);
-  const off = simpleGroups(ids as any, { hushSettings: false });
+  const off = simpleGroups(ids as any, { hushSettings: false, clearSound: false });
   assert.ok(!off.some(g => g.key === 'chats')); assert.ok(!off.flatMap(g => g.rows).some(r => r.e.route.startsWith('Hush')));
   assert.ok(off.find(g => g.key === 'privacy')!.rows.length >= 2);
 });

@@ -104,7 +104,7 @@ function PostCardB({ postId, navigation, kind }: any) {
   const p = useObj<any>(postId ? `/posts/${encodeURIComponent(postId)}` : null);
   if (!p?.id) return null;
   return <Card style={{ marginBottom: 8 }} onPress={() => navigation.navigate('PostDetail', { id: p.id })}>
-    <Text style={T.body} numberOfLines={3}>{p.text || (kind === 'reel' ? 'Flick' : 'Post')}</Text></Card>;
+    <Text style={T.body} numberOfLines={3}>{p.text || (kind === 'reel' ? 'Video' : 'Post')}</Text></Card>;
 }
 function StoryCardB({ userHandle, navigation }: any) {
   const u = useObj<any>(userHandle ? `/users/lookup?handle=${encodeURIComponent(userHandle)}` : null);

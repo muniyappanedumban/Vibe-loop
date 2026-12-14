@@ -11,4 +11,4 @@ export function mediaChanged(before: readonly string[], after: readonly ({ url?:
 export const mediaUpdatedLabel = (canvas: { mediaVersion?: { n?: number } } | null | undefined): string =>
   (canvas?.mediaVersion?.n ?? 1) > 1 ? 'Media updated' : '';
 
-export const VERSION_NOTICE = 'Changing the photos or videos makes a new version of this Drop. Its likes, comments and link stay; people will see “Media updated”. You can see earlier versions later.';
+export const VERSION_NOTICE = 'Changing the photos or videos makes a new version of this post. Its likes, comments and link stay; people will see “Media updated”. You can see earlier versions later.';

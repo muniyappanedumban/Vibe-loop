@@ -1,6 +1,7 @@
 // R165 / R169 s10: one search over every category (GET /search/all). Switch features.unifiedSearch (OFF): the screen isn't offered without it.
 // Each category is a section; a result can be reported (POST /speakup with the target the server names). "Private" keeps no history.
 // Marks: the server names a VL_* id per category (vibemarks.json, tab vibeloop6); they are drawn once the shared mark component is in this copy.
+import { glowShown } from '../lib/sides';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
@@ -42,7 +43,7 @@ function label(c: string, x: any): { title: string; sub?: string } {
 export function SearchAll({ navigation, route }: any) {
   const on = useConfig(s => (s.cfg.features as any).unifiedSearch === true);
   const feats = useConfig(s => s.cfg.features as Record<string, unknown>);
-  const tabs = TABS.filter(x => !x.flag || feats?.[x.flag] === true); const [tabPick, setTab] = useState(String(route?.params?.tab ?? 'all'));
+  const tabs = TABS.filter(x => (!x.flag || feats?.[x.flag] === true) && (glowShown() || !['posts', 'videos', 'hashtags', 'audio'].includes(x.key))); const [tabPick, setTab] = useState(String(route?.params?.tab ?? 'all'));
   // from a profile: only that person's posts (the server keeps to its own visibility rules); the chip clears it
   const [author, setAuthor] = useState(String(route?.params?.author ?? '')); const authorName = route?.params?.authorName;
   const tab = tabs.some(x => x.key === tabPick) ? tabPick : 'all';

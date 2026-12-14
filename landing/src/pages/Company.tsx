@@ -1,7 +1,6 @@
-import { Link } from 'react-router-dom';
 import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
-import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery } from '../components/ui';
+import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery, SiteLink } from '../components/ui';
 import { ProductCard } from '../components/ProductCard';
 import { StoreBadges } from '../components/StoreBadges';
 import { COMPANY, OTHER_APPS, MISSION } from '../content/company';
@@ -12,7 +11,7 @@ const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 
 
 const SAFETY_GROUPS = [
   { icon: 'lock', title: 'Privacy controls', items: ['Private profile with follow requests', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for stories', 'For adults only: you must be 18 or older to create an account'] },
-  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, people and messages, with a Child safety option in Voiceup', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
+  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your feed and search results', 'Report posts, people and messages, with a Child safety option in Voiceup', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
   { icon: 'wellbeing', title: 'Wellbeing', items: ['See your daily time in the app', 'Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and a once-a-day digest'] },
   { icon: 'shield', title: 'Account security', items: ['Sign in with a one-time code to your phone or email — no password needed', 'Sign in on a new device with a rotating device code, or approve it from a device you trust', 'Two-step sign-in', 'Devices: see and sign out where you\'re signed in', 'Footprint: your account activity log', 'Standing: see if anything is affecting your account', 'New-device alerts'] },
   { icon: 'download', title: 'Your data', items: ['Glassview privacy dashboard showing what we hold about you', 'Download a copy of your data as a file (media files aren\'t included yet)', 'Delete your account, with a grace period to change your mind', 'Your consent records, kept and viewable'] },
@@ -63,7 +62,7 @@ export function Safety() {
         <div className="container container--narrow stack">
           <H2 id="enc">Security at LoopVib</H2>
           <Notice tone="info" title="Staff access">LoopVib's internal moderation tools are a separate, access-controlled system. They are not part of this website, and public accounts can't reach them.</Notice>
-          <p className="muted">Nothing online is 100% secure, and we won't pretend otherwise. If you find a security problem, email <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> or use the <Link to="/contact?topic=safety">contact page</Link>.</p>
+          <p className="muted">Nothing online is 100% secure, and we won't pretend otherwise. If you find a security problem, email <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> or use the <SiteLink to="/contact?topic=safety">contact page</SiteLink>.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="sos">
@@ -113,7 +112,7 @@ export function About() {
             <H2 id="story">Our story</H2>
             <p className="muted">It started at home, in Dharmapuri, with apps that bring a whole town's everyday services together — first food delivery, then rides.</p>
             <p className="muted">Next came <a className="inline-link" href="#nxa">NXA Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
-            <p className="muted">LoopVib is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
+            <p className="muted">LoopVib is the newest: a social app that helps people stay close to each other, keeping <SiteLink className="inline-link" to="/features/glow">the public</SiteLink> and <SiteLink className="inline-link" to="/features/hush">the private</SiteLink> apart.</p>
           </div>
         </div>
       </section>
@@ -149,9 +148,9 @@ export function About() {
             <div className="org__products">
               <p className="org__label">Products</p>
               <ul>
-                <li><Link to="/" className="org__prod"><img src="/loopvib-mark.svg" alt="" width={40} height={40} /><span><b>LoopVib</b><small>Social</small></span></Link></li>
+                <li><SiteLink to="/" className="org__prod"><img src="/loopvib-mark.svg" alt="" width={40} height={40} /><span><b>LoopVib</b><small>Social</small></span></SiteLink></li>
                 {OTHER_APPS.map(a => (
-                  <li key={a.id}><Link to={`/products/${a.id}`} className="org__prod"><img src={a.logo} alt="" width={40} height={40} style={{ background: a.logoBg }} /><span><b>{a.name}</b><small>{a.kind}</small></span></Link></li>
+                  <li key={a.id}><SiteLink to={`/products/${a.id}`} className="org__prod"><img src={a.logo} alt="" width={40} height={40} style={{ background: a.logoBg }} /><span><b>{a.name}</b><small>{a.kind}</small></span></SiteLink></li>
                 ))}
               </ul>
             </div>
@@ -178,7 +177,7 @@ export function Help() {
           <H2 id="start">New here? Start in four steps</H2>
           <ol className="steps">
             {[['Create your account', 'Sign up with your phone number and email, then pick your @ID.', '/signup'], ['Set your privacy', 'Choose who can message you and who sees your posts.', '/safety#controls'], ['Find your people', 'Search by exact @ID, or join a local group for your town or interest.', '/features/hoods'], ['Post or stay quiet', 'Share a post on Glow, or keep it to a Hush chat.', '/features']].map(([h, p, to]) => (
-              <li key={h}><h3>{h}</h3><p>{p}</p><Link className="inline-link" to={to}>Show me</Link></li>
+              <li key={h}><h3>{h}</h3><p>{p}</p><SiteLink drop className="inline-link" to={to}>Show me</SiteLink></li>
             ))}
           </ol>
         </div>
@@ -199,7 +198,7 @@ export function Help() {
               ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and follow requests.'],
               ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush. Other members can’t see it.'],
               ['/features/echo', 'echo', 'Voice replies', 'React to a post with a 10-second voice clip.'],
-              ['/features/feed-dial', 'dial', 'Feed settings', 'Turn parts of your Glow Stream up or down.'],
+              ['/features/feed-dial', 'dial', 'Feed settings', 'Turn parts of your Glow feed up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
               ['/features/travel', 'pin', 'Travel guide', 'Area guides, real places, official links and day plans.'],
@@ -208,7 +207,7 @@ export function Help() {
               ['/help#get-the-app', 'download', 'Get the app', 'Where to download LoopVib for Android and iPhone.'],
               ['/products', 'store', 'Our other apps', 'Help with NXA Ride and NXA Ride Partner.'],
             ].map(([to, icon, h, p]) => (
-              <Link key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></Link>
+              <SiteLink drop key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></SiteLink>
             ))}
           </div>
         </div>

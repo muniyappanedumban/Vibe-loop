@@ -143,7 +143,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const postAudio = async () => {
     if (!clip) return show('Record your audio first', 'err');
     setBusy('post');
-    try { const url = await upload(); await postOnce({ kind: 'audio', text: caption.trim(), mediaUrl: url }, `audio ${clip.uri} ${caption}`); setClip(null); setCaption(''); show('Audio Drop posted'); }
+    try { const url = await upload(); await postOnce({ kind: 'audio', text: caption.trim(), mediaUrl: url }, `audio ${clip.uri} ${caption}`); setClip(null); setCaption(''); show('Audio post posted'); }
     catch (e: any) { show(e?.message ?? 'Could not post', 'err'); } finally { setBusy(null); }
   };
   const secs = Math.floor((state.durationMillis || 0) / 1000);

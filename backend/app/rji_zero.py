@@ -183,6 +183,7 @@ def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
 
 class AskIn(BaseModel):
     text: str = Field(min_length=2, max_length=600); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180)
+    rulesOnly: bool = False      # the main chat asks the fixed rules first and answers the rest itself: no model, nothing counted
 
 @router.post("/raji/ask")
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
@@ -192,6 +193,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
     if (got := make_answer(cfg, q)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)): return {**out, **got}
+    if b.rulesOnly: return {**out, "kind": "pass"}
     left = _left(db, u, cfg)
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
     from .rji_ai import count_use

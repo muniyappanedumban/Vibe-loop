@@ -2228,5 +2228,13 @@
 "travelRoadAlerts": {
 "name": "Road alerts on the map",
 "line": "The map can show speed cameras, speed breakers, toll gates and check posts, where open map data has them."
-}
+},
+"travelDriveAlerts": {
+"name": "Drive alerts",
+"line": "While its page is open, the phone tells the driver of a marked camera, breaker or toll ahead. Needs road alerts on the map."
+},
+ "accountTypes": {
+ "name": "Change account type",
+ "line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."
+ }
 }

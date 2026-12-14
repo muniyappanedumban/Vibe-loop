@@ -104,7 +104,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
       </Svg>
     </View>
     <View onLayout={fit.under}>
-    <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Drop (low).' : canHit ? 'In reach: hit now!' : s.msg || (s.pair && s.sh?.by === 1 && s.sh.to === 1 ? 'Your partner has this one.' : 'Move under the shuttle.')}</Text></Fx></Fx></Fx></Fx>
+    <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Soft (low).' : canHit ? 'In reach: hit now!' : s.msg || (s.pair && s.sh?.by === 1 && s.sh.to === 1 ? 'Your partner has this one.' : 'Move under the shuttle.')}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>
@@ -113,7 +113,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>→</Text></Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: S.sm }}>
-        {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn small key={k} title={k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
+        {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn small key={k} title={k === 'drop' ? 'Soft' : k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
       </View>
     </> : matchId ? null : <Btn title={$t("app.screens.games16.Badminton.play_again", "Play again")} onPress={() => fresh(!!s.pair)} style={{ marginTop: S.sm }} />}
     </View>

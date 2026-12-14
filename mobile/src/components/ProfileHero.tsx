@@ -1,5 +1,6 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
+import { hushShown } from '../lib/sides';
 import { Seals } from './Seals';
 import { liveSheet } from '../theme/liveSheet';
 import { clipSource, showUrl } from '../lib/showUrl';
@@ -69,7 +70,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
         {mutualLine || user.mutualFriends ? (
           <Pressable onPress={onMutuals} disabled={!onMutuals} accessibilityRole={onMutuals ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
             {m?.sample.length ? <View style={{ flexDirection: 'row' }}>{m.sample.map((x, i) => <Mo key={x.id} motionKey="glow.r72_profile_creator_mutual_followers_stack" style={{ marginLeft: i ? -10 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.bg }}><View><Avatar name={x.name} hue={x.hue ?? 260} size={24} uri={abs(x.avatar) ?? undefined} /></View></Mo>)}</View> : null}
-            <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
+            <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends && hushShown() ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
           </Pressable>) : null}
         <View style={{ marginTop: S.md }}>
           {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>{m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} {$t("app.components.ProfileHero.followers", "followers")}</Text></Drop> : null; })()}

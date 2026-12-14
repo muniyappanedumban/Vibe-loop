@@ -8,8 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_blink_with_two_photos_is_refused():
-    assert problem("story", 2, 0) == "A Blink takes one photo or one video."
-    assert problem("story", 1, 1) == "A Blink takes one photo or one video."
+    assert problem("story", 2, 0) == "A story takes one photo or one video."
+    assert problem("story", 1, 1) == "A story takes one photo or one video."
     assert problem("story", 1, 0) is None and problem("story", 0, 1) is None
 
 
@@ -58,8 +58,8 @@ def test_over_http_a_drop_takes_photos_or_one_video_and_the_rule_refuses_a_mix(c
 
 def test_flick_takes_one_video_and_no_photos():
     assert problem("flick", 0, 1) is None
-    assert problem("flick", 1, 0) == "Flicks take one video and no photos."
-    assert problem("flick", 1, 1) == "Flicks take one video and no photos."
+    assert problem("flick", 1, 0) == "A video post takes one video and no photos."
+    assert problem("flick", 1, 1) == "A video post takes one video and no photos."
 
 
 def test_over_http_a_flick_with_a_photo_is_refused(client, riya, admin):

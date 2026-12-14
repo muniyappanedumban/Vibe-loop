@@ -18,6 +18,7 @@ import { SeekBar } from './SeekBar';
 import { PlaySample, SeekLink } from '../lib/seek';
 import { trimOf, correct, nextLook, ownEdit, pastEnd } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
+import { useWatchTune } from '../lib/soundNative';
 import { useConfig, shownLang, t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { mmss } from '../lib/captionTrack';
@@ -31,7 +32,7 @@ import { useMotion } from '../lib/motion';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon'; until?: number; alt?: string };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo'; /** clear sound and picture (components/CleanVideo) */ noise?: 'off' | 'less' | 'least'; eq?: number[]; picture?: number };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
@@ -106,6 +107,7 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
   useEffect(() => { if (!seek) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status !== 'readyToPlay') return; const at = link.current.ready(player.duration, player.currentTime, Date.now(), speedNow.current); if (at !== null) try { player.currentTime = at; } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, seek]);
   const cb = React.useRef({ onReady, onError, ready: false }); cb.current.onReady = onReady; cb.current.onError = onError;
   useEffect(() => { cb.current.ready = false; if (!cb.current.onError) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status === 'error') cb.current.onError?.(ev.error?.message ?? 'Could not play this video'); }); if (player.status === 'error') cb.current.onError('Could not play this video'); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
+  useWatchTune(player, playing && !muted && !once);   // the person's equaliser and volume (soundWatch, OFF)
   const extra = useConfig(c => (c.cfg.features as any).videoControls === true) && seek && !once;   // start again and volume, OFF until the admin turns it on
   const [t, setT] = useState(e.trimStart || 0);
   const libOn = useConfig(c => (c.cfg.features as any).library === true) && !!resumeId && !once; const [resumeAt, setResumeAt] = useState<number | null>(null);

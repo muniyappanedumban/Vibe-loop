@@ -1,3 +1,4 @@
+import { hushShown } from '../lib/sides';
 import { noGreen } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { SkyGlyph } from '../components/SkyGlyph';
@@ -33,7 +34,7 @@ function Bars({ data }: { data: { month: string; drops: number }[] }) {
   const rm = useStillFor('glow.life_reel_bars'); const v = useRef(new Animated.Value(rm ? 1 : 0)).current; const max = Math.max(1, ...data.map(d => d.drops));
   useEffect(() => { if (rm) return; v.setValue(0); Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [data.length]);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 6, height: 150, marginTop: 16 }} accessibilityLabel={`Drops by month: ${data.map(d => `${monthName(d.month)} ${d.drops}`).join(', ')}`}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 6, height: 150, marginTop: 16 }} accessibilityLabel={`Posts by month: ${data.map(d => `${monthName(d.month)} ${d.drops}`).join(', ')}`}>
       {data.map(d => (
         <View key={d.month} style={{ flex: 1, maxWidth: 44, alignItems: 'center', gap: 4 }}>
           <Text style={st.barN}>{d.drops}</Text>
@@ -58,7 +59,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   ];
   if (g.drops != null) cards.push({ key: 'glow', colors: ['#1B2A7A', '#3A3FB8'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.your_glow", "YOUR GLOW")}</Text>
-    {[['Drops', g.drops], ['Views', g.views], ['Reactions', g.reactions], ['Comments in', g.commentsReceived], ['Blinks', g.blinks], ['New followers', g.followersGained]].map(([l, n]) => (
+    {[['Posts', g.drops], ['Views', g.views], ['Reactions', g.reactions], ['Comments in', g.commentsReceived], ['Stories', g.blinks], ['New followers', g.followersGained]].map(([l, n]) => (
       <View key={l as string} style={st.statRow}><Text style={st.statL}>{l}</Text><CountUp value={(n as number) ?? 0} format={fmt} style={st.statV} /></View>))}
   </> });
   if (g.byMonth?.length) cards.push({ key: 'months', colors: ['#E5488A', '#7B4DFF'], body: <>
@@ -68,7 +69,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   </> });
   if (g.topDrop) cards.push({ key: 'top', colors: ['#111A55', '#E5488A'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.top_drop", "TOP DROP")}</Text>
-    <Text style={[st.big, { fontSize: 24 }]} numberOfLines={5}>“{g.topDrop.text || 'A photo Drop'}”</Text>
+    <Text style={[st.big, { fontSize: 24 }]} numberOfLines={5}>“{g.topDrop.text || 'A photo post'}”</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 14 }}><CountUp value={g.topDrop.reactions ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.reactions", "reactions")}</Text></View>
     {g.topTags?.length ? <Text style={[st.sub, { marginTop: 10 }]}>{g.topTags.map((t: string) => (t.startsWith('#') ? t : '#' + t)).join('  ')}</Text> : null}
   </> });
@@ -133,7 +134,7 @@ export function LifeReel({ navigation, route }: any) {
       {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
       {d && !sharedId ? (<>
         <Card style={{ marginTop: S.lg }}>
-          <Row icon="lock" title={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} sub={$t("app.screens.LifeReel.messages_calls_and_minutes_never_content", "Messages, calls and minutes — never content. Off unless you turn it on.")} right={<Toggle value={hush} onChange={setHush} label={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} />} />
+          {!hushShown() ? null : <Row icon="lock" title={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} sub={$t("app.screens.LifeReel.messages_calls_and_minutes_never_content", "Messages, calls and minutes — never content. Off unless you turn it on.")} right={<Toggle value={hush} onChange={setHush} label={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} />} />}
         </Card>
         <Card style={{ marginTop: S.md }}>
           <Row icon="check" title={$t("app.screens.LifeReel.bucket_list_2", "Bucket list")} sub={$t("app.screens.LifeReel.add_dreams_tick_them_off_with_a_photo_th", "Add dreams, tick them off with a photo; they show up in your Yearbook")} onPress={() => navigation.navigate('BucketBoard')} />

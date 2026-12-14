@@ -1,5 +1,6 @@
 // #74 Ad preferences (GET/PUT /me/ad-preferences). Under-18s can't turn personalised ads on: the toggle is disabled and
 // the server's explanation is shown. Hush never shows ads — said plainly here.
+import { hushShown } from '../lib/sides';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState, useRef } from 'react';
@@ -30,7 +31,7 @@ export function AdPreferences() {
         <Card style={{ marginTop: S.md }}>
           <Row icon="close" title={$t("app.screens.AdPreferences.hide_an_ad", "Hide an ad")} sub={$t("app.screens.AdPreferences.tap_on_any_sponsored_post_hide_this_ad", "Tap ••• on any sponsored post → Hide this ad")} />
           <Row icon="flag" title={$t("app.screens.AdPreferences.report_an_ad", "Report an ad")} sub={$t("app.screens.AdPreferences.tap_report_ad_our_team_reviews_every_rep", "Tap ••• → Report ad. Our team reviews every report.")} />
-          <Row icon="lock" title={$t("app.screens.AdPreferences.ads_in_hush_stay_outside_your_chats", "Ads in Hush stay outside your chats")} sub={$t("app.screens.AdPreferences.hush_can_show_a_few_labelled_ads_in_the_", "Hush can show a few labelled ads in the chat list, between Moods and in Channels. Never inside a chat, a call, Hoods or your Vault, and never based on what you write or who you talk to.")} />
+          {hushShown() ? <Row icon="lock" title={$t("app.screens.AdPreferences.ads_in_hush_stay_outside_your_chats", "Ads in Hush stay outside your chats")} sub={$t("app.screens.AdPreferences.hush_can_show_a_few_labelled_ads_in_the_", "Hush can show a few labelled ads in the chat list, between Moods and in Channels. Never inside a chat, a call, Hoods or your Vault, and never based on what you write or who you talk to.")} /> : null}
         </Card>
       </>)}
     </Screen>{toast}</View>

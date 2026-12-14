@@ -1,5 +1,5 @@
 """L281 invite attribution (features.inviteAttribution, OFF): "who brought whom", for counting only.
-Each person has one invite code to share (a link {site}/join?i=CODE). Someone new may say, within 7 days of making the account, which
+Each person has one invite code to share (a link {site}/signup?i=CODE). Someone new may say, within 7 days of making the account, which
 code brought them, once. The inviter sees only HOW MANY joined through their code, never who: an invite is not a way to find people.
 The number is counted once a day and shown rounded down to 5 ("fewer than 5", 5, 10, ...): a code sent to one person must not tell
 whether, or when, that person joined or took it back (bg vibeloop4's read).
@@ -62,7 +62,7 @@ def _joined(db: Session, p: M.KV) -> int:
 def _out(db: Session, req: Request, p: M.KV) -> dict:
     from .public_site import cfg as site_cfg
     v = p.value or {}; n = _joined(db, p)
-    return {"code": v["code"], "link": f"{site_cfg(req)['base']}/join?i={v['code']}", "joined": n // 5 * 5, "fewerThan5": n < 5}
+    return {"code": v["code"], "link": f"{site_cfg(req)['base']}/signup?i={v['code']}", "joined": n // 5 * 5, "fewerThan5": n < 5}
 
 
 @router.get("/me/invite")
@@ -106,7 +106,7 @@ def say(b: UseIn, req: Request, u: M.User = Depends(current_user), db: Session =
 @router.get("/me/invited-by")
 def said(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); r = db.get(M.KV, (BY, u.id))
-    return {"said": bool(r), "at": (r.value or {}).get("at") if r else None}
+    return {"said": bool(r), "at": (r.value or {}).get("at") if r else None, "canSay": not r and M.now_ms() - (u.created_at or 0) <= WINDOW}
 
 
 @router.delete("/me/invited-by")

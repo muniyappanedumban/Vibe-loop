@@ -84,6 +84,8 @@ import { IdCheck } from './src/screens/IdCheck';
 import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Personal';
 import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
+import { sideGate } from './src/components/SideGate';
+import { landOn } from './src/lib/sides';
 import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
@@ -108,6 +110,7 @@ import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { startImportantDigest } from './src/chat/importantDigest';
 import { startMyDayReminders } from './src/lib/myDayReminders';
 import { PostQr } from './src/screens/PostQr';
+import { InviteLink } from './src/screens/InviteLink';
 import { SendToDevices } from './src/screens/SendToDevices';
 import { QrPairApprove } from './src/screens/QrPairApprove';
 import { GlowMessages } from './src/chat/screens/ChatListSimple';
@@ -196,7 +199,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
   ProfessionDocs: needs('professionPlans', ProfessionDocs),   // audit #37 (professionPlans + trust, OFF)
   PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
-  PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
+  InviteLink: needs('inviteAttribution', InviteLink), PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
   AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
   CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
@@ -260,7 +263,7 @@ function SocialTabs() {
       <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
-      {cfg.modules.chat && cfg.features.chatBubble !== false && !simple ? <ChatBubble /> : null}
+      {cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble /> : null}
     </View>
   );
 }
@@ -281,6 +284,7 @@ function ChatTabsOpen() {
   );
 }
 
+const GlowSide = sideGate('social', SocialTabs), HushSide = sideGate('chat', ChatTabs);   // the owner's Glow and Hush main switches
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
@@ -317,7 +321,7 @@ export default function App() {
   if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
   const q = qs(); const rawTarget = allowedWebTarget(q?.get('s'));   // anyone can send a web link: only listed screens, with checked params
   const target = rawTarget ? (allowedWebTab(tabAlias(rawTarget)) ?? rawTarget) : rawTarget;   // a config alias may only lead to another tab
-  const chatRoot = module === 'chat' && modules.chat !== false && mode === 'online';
+  const chatRoot = landOn(modules, module === 'chat' ? 'chat' : 'social') === 'chat' && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
   const initial = startScreen(target, mode, root);
   const onReady = () => {
@@ -348,8 +352,8 @@ export default function App() {
           <Stack.Screen name="SignIn" component={SignIn} />
           <Stack.Screen name="AccountRecovery" component={AccountRecovery} />
           {/* no fade between Glow and Hush: the old side went half see-through over a dark window, which looked like the app blinking (owner's phone, 14 Dec) */}
-          <Stack.Screen name="Main" component={SocialTabs} options={{ animation: 'none' }} />
-          <Stack.Screen name="ChatMain" component={ChatTabs} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
+          <Stack.Screen name="Main" component={GlowSide} options={{ animation: 'none' }} />
+          <Stack.Screen name="ChatMain" component={HushSide} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
       </NavigationContainer>

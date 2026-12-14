@@ -65,7 +65,7 @@ function ConfessionBoxScreen({ route, navigation }: any) {
       <Card><Text style={T.h2}>{box.title}</Text><View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}><Tag label={box.open ? 'OPEN' : 'CLOSED'} /><Tag label={`${box.count} notes`} /></View>
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.back_to_boxes", "Back to boxes")} onPress={() => setOpenId(null)} style={{ marginTop: 10 }} /></Card>
       {box.open ? <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.your_note_without_name", "Your note, without your name")} value={txt} onChangeText={setTxt} multiline maxLength={500} placeholder={$t("app.screens.extras.B9.say_what_you_couldn_t", "Say what you couldn't…")} />
-        <Btn title={busy ? 'Dropping…' : 'Drop note'} disabled={busy || !txt.trim()} onPress={drop} /></Card> : null}
+        <Btn title={busy ? 'Dropping…' : 'Leave note'} disabled={busy || !txt.trim()} onPress={drop} /></Card> : null}
       <CollapsibleSection screen="ConfessionBox" id="notes" index={0} title={$t("app.screens.extras.B9.notes", "Notes")}>{!box.notes?.length ? <Empty text="No notes yet." /> : box.notes.map(n => <Card key={n.id} style={{ marginBottom: S.sm }}>
         <Text style={T.body}>{n.text}</Text><Text style={[T.tiny, { marginTop: 4 }]}>{ago(n.at)}{n.mine ? ' · yours' : ''}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>

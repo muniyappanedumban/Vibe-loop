@@ -317,7 +317,7 @@ KEPT = {
         "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
-        "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",
+        "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /myday/subscribe", "POST /store/orders",
         "POST /f/{code}/fee",      # vl4 lead-form applicant fee: create_order, so may_begin
         "POST /live/{lid}/ticket/buy",      # L1659 a live ticket: create_order, so may_begin
     ],
@@ -382,5 +382,5 @@ KEPT = {
     "next13 (14 Dec), read by vibeloop8. The shared business inbox shows a customer to the team only while leaving.blocked_between says no (a person who is leaving, suspended or erased is gone for it at once); the two people in the chat still see each other, as in any chat. Magic Edit names the @ID of a public post's owner only after the same question. My Day and a place review are the person's own": [
         "GET /conv/{cid}/team-inbox", "POST /conv/{cid}/team-inbox", "POST /conv/{cid}/team-inbox/answer", "DELETE /conv/{cid}/team-inbox",
         "GET /biz-inbox", "GET /biz-inbox/{cid}", "GET /biz-inbox/{cid}/log", "POST /biz-inbox/{cid}/reply", "POST /biz-inbox/{cid}/assign",
-        "POST /media/magic-edit/clean", "POST /myday/subscribe", "POST /travel/places/{pid}/reviews"],
+        "POST /media/magic-edit/clean", "POST /travel/places/{pid}/reviews"],
 }

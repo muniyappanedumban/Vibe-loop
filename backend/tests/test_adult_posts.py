@@ -93,3 +93,16 @@ def test_feed_drops_hidden_posts(client, riya, admin, post):
     finally:
         with SessionLocal() as db: db.get(M.User, "u1").profile = keep; db.commit()
         switch(client, admin, False)
+
+
+def test_author_reads_the_mark_on_the_edit_page(client, riya, admin):
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "mark me"}).json()["id"]; url = f"/posts/{pid}/adult"
+    set_on = lambda v: client.put("/admin/config/base", headers=admin, json={"features": {"adultBlock": v}})
+    set_on(False); assert client.get(url, headers=riya).status_code == 404
+    set_on(True)
+    try:
+        assert client.get(url, headers=riya).json() == {"adult": False, "cat": None, "byTeam": False}
+        assert client.put(url, headers=riya, json={"on": True}).status_code == 200 and client.get(url, headers=riya).json()["adult"] is True
+        assert client.get(url, headers=admin).status_code == 404      # the author's page only
+        client.put(url, headers=riya, json={"on": False}); client.put(url, headers=admin, json={"on": True}); assert client.get(url, headers=riya).json()["byTeam"] is True
+    finally: set_on(False)

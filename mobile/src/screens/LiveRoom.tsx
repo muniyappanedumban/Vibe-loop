@@ -101,7 +101,7 @@ export function LiveRoom({ navigation, route }: any) {
       const { pickMedia } = require('../lib/media'); const { uploadMedia } = require('../lib/uploads');
       const m = await pickMedia('gallery', 'videos'); if (!m) return;
       setRp('Uploading…'); const up = await uploadMedia(m.uri, m.mime, m.name, (p: number) => setRp(`Uploading ${Math.round(p * 100)}%`));
-      const r = await call<{ postId: string | null }>('POST', `/live/${id}/replay`, { mediaUrl: up.url }); setRp(null); show('Replay posted as a Flick');
+      const r = await call<{ postId: string | null }>('POST', `/live/${id}/replay`, { mediaUrl: up.url }); setRp(null); show('Replay posted as a video');
       if (r?.postId) navigation.navigate('PostDetail', { id: r.postId });
     } catch (e: any) { setRp(null); show(e?.status === 400 ? 'Pick your own recording of this live' : e.message, 'err'); }
   };

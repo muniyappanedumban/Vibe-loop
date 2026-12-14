@@ -37,12 +37,37 @@ _WAYS_OUT = __import__("re").compile(r"^/live/[^/]+/end$")
 
 def config_area(path: str):
     """Server-driven config enforcement: (kind, key) for paths gated by app-config."""
+    if path == "/status/public": return None      # is the service working: not a person's status, open whatever is off
     if _WAYS_OUT.match(path): return None   # R6: a switched-off section never traps a person mid-action (a host can always end a live)
     for pre, k in SCREEN_AREAS.items():
         if _match(path, (pre,)): return "screen", k
     if _match(path, CHAT_PREFIXES): return "module", "chat"
     if _match(path, SOCIAL_PREFIXES): return "module", "social"
     return None
+
+# The Glow and Hush main switches also cover these (14 Dec): they answered with their side switched off. Only the module switch reads this list;
+# the kill switches keep the two lists above.
+MODULE_MORE = {"chat": ("/status", "/towns", "/calls", "/channels", "/sealed-sender", "/upi-requests", "/biz-orders", "/biz-inbox", "/hush-business", "/transfers",
+                        "/groups", "/chats", "/rooms", "/vibe-rooms", "/smart-filters", "/call-plans", "/rtc", "/bots", "/bot", "/friend-code", "/loop-chat",
+                        "/moods", "/vibe-link", "/vibe-circle", "/pay-requests", "/me/mood", "/me/mood-mutes", "/me/moods", "/me/broadcast-lists", "/me/chat-lists", "/me/hush-archive", "/me/hush-business",
+                        "/me/starred", "/me/call-plans", "/me/private", "/me/friend-code", "/me/friend-requests", "/me/saved-hoods", "/me/snap-score"),
+               "social": ("/premieres", "/live", "/loops", "/loops-open", "/loop-battles", "/blinks", "/spotlight", "/glow",
+                          "/trails", "/topics", "/series", "/competitions", "/discovery", "/discover", "/asks", "/fame", "/colorday", "/moments",
+                          "/collab-requests", "/sphere", "/search/trending", "/search/colour", "/search/mood",
+                          "/_site/p", "/_site/embed", "/_site/watch", "/_site/trending", "/_site/categories", "/_site/c", "/_site/communities",
+                          "/creator", "/cutroom", "/namma-voice", "/quests", "/quest", "/market", "/matches", "/constellation", "/vibe-flow", "/vibe-capsules", "/vibemarks", "/scripts", "/studio", "/maker",
+                          "/private-links", "/me/drafts", "/me/archive", "/me/chosen", "/me/creator", "/me/highlights", "/me/likes", "/me/blinks", "/me/blink-prefs", "/me/blink-reposts", "/me/story-prefs", "/me/tags",
+                          "/me/topics", "/me/trails", "/me/series", "/me/drop-series", "/me/loops", "/me/grid-preview", "/me/profile-layout", "/me/growth", "/me/feed-dial", "/me/algorithm", "/me/hype-circle", "/me/team",
+                          "/me/cheers", "/me/collab-requests", "/me/library", "/me/media-kit", "/me/vibe-trace")}
+_PERSONS_GLOW = __import__("re").compile(r"^/users/[^/]+/(posts|pinned|tagged|highlights|layout|cheer|first100)$")      # what a person put in Glow; the person stays findable
+# /loop-posts and /loop-sessions have a Hush and a Glow side of their own: feature_registry closes the side that is off.
+_LET_GO = __import__("re").compile(r"/(leave|end|finish|cancel|close|withdraw|mute|consent|stats)$")
+
+def module_more(path: str, method: str) -> str | None:
+    """The side (module) of a path on the list above. Deleting one's own things, leaving and ending always stay open."""
+    if method in ("DELETE", "OPTIONS") or path == "/status/public" or _LET_GO.search(path): return None
+    if path.startswith("/_site/@") or _PERSONS_GLOW.match(path): return "social"      # public profile pages
+    return next((m for m, pre in MODULE_MORE.items() if _match(path, pre)), None)
 
 ACCESS_EXEMPT = ("/admin", "/auth", "/app-config", "/status/public", "/health", "/healthz", "/ready", "/docs", "/openapi.json", "/media", "/pages", "/apps/update")   # the last one: where to get the new version, asked by an app that is too old
 
@@ -85,13 +110,15 @@ def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
         from .v2common import stopped
         if flag and stopped(flag.value):
             return 503, f"{k.capitalize()} is paused by the platform (kill switch)", []
-    if area := config_area(raw_path):
+    area, more = config_area(raw_path), module_more(raw_path, method)
+    if area or more:
         from .routes_config import optional_user
         from .config_resolver import resolve
         db = SessionLocal()
         try: cfg = resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
         finally: db.close()
-        kind, key = area
+        if more and cfg["modules"].get(more) is not True: return 503, f"{more.capitalize()} is turned off in your region", []
+        kind, key = area or (None, None)
         if kind == "module" and cfg["modules"].get(key) is not True: return 503, f"{key.capitalize()} is turned off in your region", []
         if kind == "screen" and (cfg["screens"].get(key[0]) is not True or not (cfg["features"].get(key[1]) is True)): return 403, "This is turned off in your region", []
     return None
@@ -103,7 +130,7 @@ class SecurityMiddleware:
         if scope["type"] != "http": return await self.app(scope, receive, send)
         headers = dict(scope.get("headers") or [])
         path, meth = route_path(scope), scope.get("method")
-        if path == "/media" and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
+        if path in ("/media", "/sound/note") and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
         elif meth == "PUT" and path.startswith("/uploads/") and path.endswith("/chunk"): cap = CHUNK_BODY  # resumable upload chunks
         elif meth == "POST" and path == "/me/trust/files": cap = DOC_BODY  # one ID document (trust.py checks the exact 10 MB)
         else: cap = MAX_BODY

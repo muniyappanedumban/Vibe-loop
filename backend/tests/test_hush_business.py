@@ -62,3 +62,14 @@ def test_offer_reaches_everyone_in_batches(client, riya, on, monkeypatch):
     with SessionLocal() as db: assert db.scalar(__import__("sqlalchemy").select(M.KV).where(M.KV.ns == HB.SEND)) is not None
     assert HB.run_pending() == 1
     with SessionLocal() as db: assert db.scalar(__import__("sqlalchemy").select(M.KV).where(M.KV.ns == HB.SEND)) is None      # all sent, nothing left
+
+
+def test_the_customer_sees_the_card_and_their_own_answer(client, riya, on):
+    a1 = u(client, "u1")
+    client.put("/me/hush-business", headers=riya, json={"name": "Riya Studio", "settings": {"identity": "on"}})
+    c = client.get("/hush-business/usr_riya", headers=a1).json(); assert c["sendsOffers"] is False and c["offers"] is False
+    client.put("/me/hush-business", headers=riya, json={"settings": {"privateOffers": "consented"}})
+    client.post("/hush-business/usr_riya/consent", headers=a1, json={"offers": True})
+    c = client.get("/hush-business/usr_riya", headers=a1).json(); assert c["sendsOffers"] is True and c["offers"] is True and "settings" not in c
+    client.post("/hush-business/usr_riya/consent", headers=a1, json={"offers": False})
+    assert client.get("/hush-business/usr_riya", headers=a1).json()["offers"] is False

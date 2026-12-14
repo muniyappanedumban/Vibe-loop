@@ -1,4 +1,6 @@
 import { inkOn as readable } from '../lib/contrast';
+import { WatchSound } from '../components/SoundControls';
+import { useInboxUnread } from '../chat/useInboxUnread';
 import { toBox, fromBox } from '../lib/mojiText';
 import { FlickSound, SwipeHint, useSwipeHint } from '../components/FlickParts';
 import { liveSheet } from '../theme/liveSheet';
@@ -121,6 +123,7 @@ import { BrandDropsRail } from './BrandDrops';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat'; import { hopChat } from '../chat/starRules'; import { vaultNow } from '../chat/vault'; import { shownChat } from '../lib/vaultRules'; import { hushIsOpen } from '../components/HushLock';
 import { online, useSession } from '../lib/api';
+import { hushShown } from '../lib/sides';
 import { switchModule, DSwitch, usePulse } from '../components/ModuleSwitch';
 import { OutboxBanner } from './OutboxScreen';
 import { EditedMedia } from '../components/EditedMedia';
@@ -134,6 +137,7 @@ import { keyboardLook } from '../theme/appearance';
 import { noGreen, noGreenSoft, onSpark, skyTint } from '../theme/skylineTheme';
 import { mediaUpdatedLabel } from '../lib/postVersions';     // R187 §19: Media updated (bg vibeloop4)
 import { SearchEntry } from '../components/SearchEntry';
+import { MyDayPin } from './MyDay';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -175,7 +179,7 @@ function EarlyLocked({ p }: { p: Post }) {
 function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch, onHide }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean; onWatch?: (p: Post, index: number) => void; onHide?: (p: Post, reason: string | null) => void }) {
   const { hides } = useFocus(); const bare = hides('counts');   // Focus Viewing (OFF)
   const plainCard = useSimple() && !inDetail;   // simple mode: like, comment, share, save on the card; writing a comment is on its page
-  const simpleShare = useSimple();
+  const hushOn = useConfig(x => x.cfg.modules.chat !== false); const simpleShare = useSimple() && hushOn;   // Hush switched off: share goes out of the app
   const qrOn = useSwitch('postQr'); const copyOn = useSwitch('copyText');   // owner 12 Dec (d): share opens the post's QR + link page; long-press a caption to copy (both OFF)
   const moods = useMoods(); const moLike = useMotion('glow.like'); const moSave = useMotion('glow.save_post'); const moShare = useMotion('glow.share_sent');
   const moPoll = useMotion('glow.poll_vote'); const moHide = useMotion('glow.hide_post'); const moNi = useMotion('glow.not_interested'); const moMenu = useMotion('glow.post_menu'); const moUnlike = useMotion('glow.unlike'); const moTap = useMotion('glow.double_tap_photo');
@@ -204,14 +208,14 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const removed = useRemoved(x => x.map[p.id]);
   const askDelete = () => {
     const go = () => { postActions.remove(p); };
-    confirm({ title: 'Delete this Drop?', message: 'It’s removed for good. This can’t be undone.', ok: 'Delete', destructive: true }).then(yes => { if (yes) go(); });
+    confirm({ title: 'Delete this post?', message: 'It’s removed for good. This can’t be undone.', ok: 'Delete', destructive: true }).then(yes => { if (yes) go(); });
   };
   const openBoost = () => apiCall<any>('GET', '/boosts/quote?budget=10000').then(q => q?.enabled ? navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text })
     : flash("Boost isn't available yet", 'err')).catch(e => flash(e?.message || "Boost isn't available yet", 'err'));
   const openAdvertise = () => apiCall<any>('GET', '/business/account').then(a => a?.status === 'verified' ? navigation.navigate('BusinessCampaignNew', { postId: p.id })
     : (flash(a ? 'Your business is still being verified — you can draft in Ads Manager' : 'Create a business account to advertise (we verify every advertiser)', 'err'), navigation.navigate('Business')))
     .catch(() => { flash('Create a business account to advertise (we verify every advertiser)', 'err'); navigation.navigate('Business'); });
-  const p2c = useFeature('post2chat') && online();
+  const p2c = useFeature('post2chat') && hushOn && online();
   const ctlOn = useConfig(x => controlsOn(x.cfg.features));
   const stageFeed = layoutFor(design()).feed === 'stage';
   const glassFeed = layoutFor(design()).feed === 'glass';   // R110 layouts: Aura = the photo floats inside the glass card, inset with rounded corners   // R110 layouts: Stage = one big photo with a veil (design off = today)
@@ -493,6 +497,7 @@ export function Home({ navigation }: any) {
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => glowUnread(x.notices as any));
+  const glowMsgs = useConfig(x => (x.cfg.features as any)?.glowMessages === true); const msgUnread = useInboxUnread('glow');
   const simpleShell = useSimple(); const both = usePulse();   /* the one count for the whole app (lib/counts) */ const msgsOn = useConfig(x => x.cfg.modules.chat !== false);
   const skyHome = useSkyline('glow');   // R190: Skyline draws the Daily Spark mark as an icon tile (no green art)
   const plain = usePlain();   // curated #048: no stat strip or Daily Spark card on the home page (both stay in Control Room and Extras)
@@ -503,11 +508,11 @@ export function Home({ navigation }: any) {
   const bits: Record<HomePart, React.ReactNode> = {
     quick: <QuickTapBar navigation={navigation} />,
     hello: <View style={home?.box?.(pal)}><Text style={[s.hello, home?.hello, home && { fontFamily: home.hello.fontFamily ? headFont(eleven) : undefined }]} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
-      <Text style={[T.small, { marginBottom: home ? 0 : S.md }, home && { marginTop: 6, textAlign: home.hello.textAlign }, home?.light && { color: 'rgba(255,255,255,0.9)' }, (home?.hello.color === '#2A1657') && { color: '#2A1657' }]}>{unread ? `${unread} new Ping${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your Drops this week` : 'Share a Drop, Blink or Flick today'}</Text></View>,
+      <Text style={[T.small, { marginBottom: home ? 0 : S.md }, home && { marginTop: 6, textAlign: home.hello.textAlign }, home?.light && { color: 'rgba(255,255,255,0.9)' }, (home?.hello.color === '#2A1657') && { color: '#2A1657' }]}>{unread ? `${unread} new notification${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your posts this week` : 'Share a post, story or video today'}</Text></View>,
     stats: <>{feature('brandDrops') ? <BrandDropsRail navigation={navigation} /> : null}{week && !plain ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_creator_insights", "Open creator insights")}>
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
       </Pressable> : null}</>,
-    blinks: <><SparkRow navigation={navigation} /><GlowMoods navigation={navigation} /></>,
+    blinks: <><MyDayPin navigation={navigation} /><SparkRow navigation={navigation} /><GlowMoods navigation={navigation} /></>,
     tabs: <><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.lg }}>{tabs.map(f => <Chip key={f} label={f} active={feed === f} onPress={() => setFeed(f)} />)}</ScrollView>
       {feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
       {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{moods.map(m => <Chip key={m.key} label={m.label} icon="smile" active={mood === m.key} onPress={() => setMood(m.key)} />)}</ScrollView> : null}
@@ -533,7 +538,7 @@ export function Home({ navigation }: any) {
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
         {simpleShell ? null : <OurAppsTopButton />}{/* Simple LoopVib: one header: me, the Glow/Hush switch, the bell */}
         {skyHome ? null : <SearchEntry navigation={navigation} from="home" />}
-        {simpleShell && msgsOn ? <IconBtn name="chat" label={$t("app.screens.Social.messages", "Messages")} badge={both['chat']} onPress={() => switchModule(navigation, 'chat')} /> : null}{/* Simple LoopVib, owner 13 Dec: Glow's own door to messages, with the unread count, beside the bell */}
+        {simpleShell && msgsOn ? <IconBtn name="chat" label={$t("app.screens.Social.messages", "Messages")} badge={glowMsgs ? msgUnread : both['chat']} onPress={() => glowMsgs ? navigation.navigate('GlowMessages') : switchModule(navigation, 'chat')} /> : null}{/* Simple LoopVib, owner 13 Dec: Glow's own door to messages, with the unread count, beside the bell */}
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} />
       </View>
       {simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} /><HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
@@ -546,10 +551,10 @@ export function Home({ navigation }: any) {
       {isEleven(eleven) && !simple ? <ElevenFeed key={key} d={eleven} mid={<View style={{ gap: S.lg, marginBottom: S.xl }}>{(Object.keys(bits) as HomePart[]).filter(k => !home!.before.includes(k)).map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}{rest}</View>} posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} play={!watch} full={p => <PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} />} promo={<PromoSlot placement="feed" />} ad={<SponsoredCard place="feed" />} /> : <>{tileFeed ? <TileGrid posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : list.map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => near.box(p.id, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}><FadeInUp index={i}><Placed near={near} id={p.id}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></Placed></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}</>}
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
         : !list.length && !srv.err && simple ? <Card style={{ alignItems: 'center', gap: S.md, padding: S.xl }}><Icon name="users" size={28} color={C.violet} /><Text style={[T.h3, { textAlign: 'center' }]}>{$t("app.screens.Social.simple_empty", "Posts from people you follow show here")}</Text><Btn title={$t("app.screens.Social.simple_find", "Find people")} icon="search" onPress={() => navigation.navigate('Main', { screen: 'Explore' })} /></Card>
-        : !list.length && !srv.err ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No Drops in ${feed}${tag ? ` · ${tag}` : ''} yet.`}{feed === 'Circle' && online() ? <Text style={{ color: C.violet, fontWeight: '700' }} accessibilityRole="button" onPress={() => navigation.navigate('Main', { screen: 'Explore' })}>{'\n\n'}{$t("app.screens.Social.find_people", "Find people to follow")}</Text> : null}</Text> : null}
+        : !list.length && !srv.err ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No posts in ${feed}${tag ? ` · ${tag}` : ''} yet.`}{feed === 'Circle' && online() ? <Text style={{ color: C.violet, fontWeight: '700' }} accessibilityRole="button" onPress={() => navigation.navigate('Main', { screen: 'Explore' })}>{'\n\n'}{$t("app.screens.Social.find_people", "Find people to follow")}</Text> : null}</Text> : null}
       {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} /> : null}
       {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
-        : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
+        : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older posts'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
     </Screen>{watch && nvOn ? <WatchFeed list="feed" posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
       who={p => ({ name: creator(p.by, p.authors).name, tag: (p as any).boosted ? (p as any).boostLabel ?? 'Boosted' : undefined })} onClose={closeWatch} onOpen={id => { closeWatch(); navigation.navigate('PostDetail', { id }); }} /> : null}</View>
@@ -621,7 +626,7 @@ export function Motion({ navigation }: any) {
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         getItemLayout={(_: any, index: number) => ({ length: height, offset: height * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
-        ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{simple ? (srv.loading ? $t("app.screens.Social.loading_videos", "Loading videos…") : $t("app.screens.Social.no_videos", "No videos yet. Be the first to post one.")) : srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></Ev></View>}
+        ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{simple ? (srv.loading ? $t("app.screens.Social.loading_videos", "Loading videos…") : $t("app.screens.Social.no_videos", "No videos yet. Be the first to post one.")) : srv.loading ? 'Loading videos…' : 'No videos yet — be the first to post a video.'}</Text></Ev></View>}
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; return (
           <Pressable key={p.id} {...HOLDS} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width, height }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple && (holding || stopped === p.id), plain: simple }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
@@ -632,15 +637,16 @@ export function Motion({ navigation }: any) {
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</View>
             <View style={[s.rail, { bottom: 188 }, short && { gap: S.sm }]}>
               {[...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
-                { i: 'comment', n: bare ? '' : String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: bare ? '' : String(p.shares), on: () => { if (simple && online()) return navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, from: 'glow' }); st.share(p.id); shareOutside(p); }, l: 'Share' },
+                { i: 'comment', n: bare ? '' : String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: bare ? '' : String(p.shares), on: () => { if (simple && online() && hushShown()) return navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, from: 'glow' }); st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(simple && (p as any).mediaKind === 'video' ? [{ i: stopped === p.id ? 'play' : 'pause', n: '', on: () => flip(p), l: stopped === p.id ? $t("app.screens.Social.play", "Play") : $t("app.screens.Social.pause", "Pause") }] : []),
-                ...(!REEL_MIN && !simple && online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
-                ...(!REEL_MIN && !simple && online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
+                ...(!REEL_MIN && !simple && online() && hushShown() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
+                ...(!REEL_MIN && !simple && online() && hushShown() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
                   <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View></Ev>
                   {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b.n}</Text> : null}
                 </Pressable>))}
+              {(p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null}
               <FlickMore post={p} navigation={navigation} onHidden={id => setSrv(x => ({ ...x, items: x.items.filter(q => q.id !== id) }))} />
             </View>
             <View style={s.reelInfo}>
@@ -670,8 +676,8 @@ function BlinkAt(p: any) {
   const id: string | undefined = p.route?.params?.id; const find = () => useSocial.getState().sparks.findIndex(x => x.id === id);
   const [start, setStart] = useState<number | null>(() => { const n = find(); return !id ? Number(p.route?.params?.start ?? 0) : n >= 0 ? n : null; }); const [gone, setGone] = useState(false);
   useEffect(() => { if (start !== null) return; let live = true; refresh().catch(() => {}).finally(() => { if (!live) return; const n = find(); n >= 0 ? setStart(n) : setGone(true); }); return () => { live = false; }; }, []);
-  if (gone && !online()) return <Screen><Header title="Blink" /><LoadState offline loading={false} err={null} onRetry={() => {}} empty={null} /></Screen>;
-  if (gone) return <MissingParam navigation={p.navigation} what="Blink" />;
+  if (gone && !online()) return <Screen><Header title="Story" /><LoadState offline loading={false} err={null} onRetry={() => {}} empty={null} /></Screen>;
+  if (gone) return <MissingParam navigation={p.navigation} what="Story" />;
   return start === null ? <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}><ActivityIndicator color="#fff" /></View> : <SparksScreen {...p} start={start} />;
 }
 function SparksScreen({ navigation, start }: any) {
@@ -721,6 +727,7 @@ function SparksScreen({ navigation, start }: any) {
         {([['back', $t("app.screens.Social.story_prev", "Previous story"), () => setI(Math.max(0, i - 1)), i > 0], [paused ? 'play' : 'pause', paused ? $t("app.screens.Social.play", "Play") : $t("app.screens.Social.pause", "Pause"), () => setPaused(!paused), true], ['chevron', $t("app.screens.Social.story_next", "Next story"), advance, true]] as [any, string, () => void, boolean][]).map(([icon, label, go, show]) =>
           <Pressable key={label} disabled={!show} accessibilityRole="button" accessibilityLabel={label} accessibilityElementsHidden={!show} onPress={go} style={{ width: 44, height: 44, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)', opacity: show ? 1 : 0 }}><Icon name={icon} size={20} color="#fff" /></Pressable>)}
       </View> : null}
+      {isVideoUrl(shown.mediaUrl) ? <WatchSound style={{ position: 'absolute', right: 12, top: ins.top + 120 }} onOpen={setHeld} /> : null}
       <View style={s.sparkCenter} pointerEvents="box-none">
         <Ev motionKey="glow.open_blink" kind="pop"><Ev motionKey="glow.next_blink" kind="pop" trigger={i}><Text style={s.sparkText}><MojiInline s={sp.text ?? ''} size={26} /></Text></Ev></Ev>
         {sp.poll ? (

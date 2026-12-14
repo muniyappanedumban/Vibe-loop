@@ -325,6 +325,8 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     new = select(M.Post.id).order_by(M.Post.at.desc()).limit(SCAN)      # mood, interest and place have no index: looked for in the newest posts
     either = [select(M.Post).where(*ok, w).order_by(M.Post.at.desc()).limit(40) for w in (has(func.lower(M.Post.text), nq), M.Post.id.in_(new) & (func.lower(M.Post.mood).like(like, escape="\\")
               | func.lower(M.Post.interest).like(like, escape="\\") | func.lower(func.coalesce(M.Post.place, "")).like(like, escape="\\")))]
+    from .v2common import glow_off
+    if glow_off(db, u): either = []      # people are still found with Glow off; public posts are not
     posts = sorted({p.id: p for x in either for p in db.scalars(x)}.values(), key=lambda p: -p.at)[:40]
     posts = __import__("app.leaving", fromlist=["pre"]).pre(hide, posts, "author_id"); _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in posts)   # scale: authors + pending in bounded queries
     posts = [p for p in posts if can_see(db, p, u, None, _hid)][:20]

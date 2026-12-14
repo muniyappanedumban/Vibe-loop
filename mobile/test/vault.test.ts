@@ -69,7 +69,7 @@ test('every stack screen goes through gate(), and gate() through the vault gate'
   const app = read('App.tsx');
   assert.match(app, /const GATED = Object\.fromEntries\(Object\.entries\(STACK\)\.map\(\(\[k, Comp\]\) => \[k, gate\(k, Comp\)\]\)\)/);
   const reg = [...app.matchAll(/<Stack\.Screen\b[^>]*component=\{([^}]+)\}/g)].map(m => m[1]);
-  assert.ok(reg.length > 0 && reg.every(c => ['Onboarding', 'SignIn', 'AccountRecovery', 'SocialTabs', 'ChatTabs', 'Comp'].includes(c)) && /Object\.entries\(GATED\)\.map\(\(\[k, Comp\]\) => <Stack\.Screen/.test(app), reg.join(' | '));
+  assert.ok(reg.length > 0 && reg.every(c => ['Onboarding', 'SignIn', 'AccountRecovery', 'GlowSide', 'HushSide', 'Comp'].includes(c)) && app.includes("const GlowSide = sideGate('social', SocialTabs), HushSide = sideGate('chat', ChatTabs);") && /Object\.entries\(GATED\)\.map\(\(\[k, Comp\]\) => <Stack\.Screen/.test(app), reg.join(' | '));
   // only <Stack.Screen … component={…} … />: no children, no getComponent, no other way to make one
   for (const part of app.split('<Stack.Screen').slice(1)) { let d = 0, i = 0; for (; i < part.length; i++) { if (part[i] === '{') d++; else if (part[i] === '}') d--; else if (part[i] === '>' && !d && part[i - 1] !== '=') break; } const tag = part.slice(0, i); assert.ok(tag.endsWith('/') && /\bcomponent=\{/.test(tag) && !/getComponent|children=/.test(tag), 'Stack.Screen' + tag.slice(0, 80)); }
   assert.doesNotMatch(app, /Stack\.Screen[,)\]]|= Stack\b|getComponent/); 

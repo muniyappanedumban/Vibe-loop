@@ -54,3 +54,22 @@ test('parts switched off on the Switch Desk: contact, login and signup are hidde
     } finally { srv.close(); }
   } finally { globalThis.fetch = real; _resetHidden(); }
 });
+
+test('a product switched off in admin: its pages answer 404 and leave the sitemap, every other page says it on <html>; on again, all is back', async () => {
+  const { createApp, isHidden, PRODUCTS } = await import('../../server/index.mjs'); const { mkdtemp, mkdir, writeFile, readFile } = await import('node:fs/promises'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  assert.equal(isHidden('/features/raji', ['features/raji']), true); assert.equal(isHidden('/features/raji/index.html', ['features/raji']), true); assert.equal(isHidden('/features/rajini', ['features/raji']), false); assert.equal(isHidden('/features/hush', ['features']), true);
+  // the two lists (server and pages) are the same
+  const src = await readFile(new URL('../../src/lib/siteLook.ts', import.meta.url), 'utf8'); for (const [k, v] of Object.entries(PRODUCTS)) assert.ok(src.includes(`  ${k}: [${v.map(x => `'${x}'`).join(', ')}],`), k);
+  const dist = await mkdtemp(join(tmpdir(), 'lv-')); await mkdir(join(dist, 'features/raji'), { recursive: true }); await mkdir(join(dist, 'features/hush'));
+  for (const f of ['index.html', 'features/raji/index.html', 'features/hush/index.html', '404.html']) await writeFile(join(dist, f), `<!doctype html><html lang="en"><body>${f}</body></html>`);
+  await writeFile(join(dist, 'sitemap.xml'), '<urlset>\n<url><loc>https://x.in/features/raji</loc></url>\n<url><loc>https://x.in/features/hush</loc></url>\n</urlset>');
+  const real = globalThis.fetch; let off = ['raji', 'constructor', 5];
+  const srv = createApp({ apiOrigin: 'http://api', dist, dataDir: dist, allowed: [] }); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
+  globalThis.fetch = (u, o) => String(u).startsWith('http://api') ? Promise.resolve(new Response(JSON.stringify([{ key: 'landing', modulesOff: off }]), { status: 200 })) : real(u, o);
+  const get = async p => { const r = await real(base + p); return [r.status, await r.text()]; };
+  try {
+    _resetHidden(); assert.equal((await get('/features/raji'))[0], 404); assert.equal((await get('/features/hush'))[0], 200);
+    assert.ok((await get('/'))[1].includes('<html data-off="raji" lang="en">')); const map = (await get('/sitemap.xml'))[1]; assert.ok(!map.includes('raji') && map.includes('hush'));
+    off = []; _resetHidden(); assert.equal((await get('/features/raji'))[0], 200); assert.ok(!(await get('/'))[1].includes('data-off')); assert.ok((await get('/sitemap.xml'))[1].includes('raji'));
+  } finally { srv.close(); globalThis.fetch = real; _resetHidden(); }
+});

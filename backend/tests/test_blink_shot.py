@@ -17,7 +17,7 @@ def on(client, monkeypatch):
 def blink(sid, uid, **kw):
     with SessionLocal() as db: db.add(M.Spark(id=sid, author_id=uid, hue=1, text="hi", at=M.now_ms() - 60000, **kw)); db.commit()
 def told(uid):
-    with SessionLocal() as db: return db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("%screenshot of your Blink")).count()
+    with SessionLocal() as db: return db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("%screenshot of your story")).count()
 
 
 def test_off_by_default(client, riya): blink("bs1", "u5"); assert client.post(U.format("bs1"), headers=riya).status_code == 403 and told("u5") == 0

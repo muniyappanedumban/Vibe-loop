@@ -1,7 +1,8 @@
+import { pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { Notice } from '../components/ui';
+import { Notice, SiteLink } from '../components/ui';
 import { webAppLink, isAuthConnected } from '../config';
 import { ApiError, auth, isMfa } from '../lib/api';
 import { track } from '../lib/analytics';
@@ -30,8 +31,8 @@ function NotConnected({ mode }: { mode: 'login' | 'signup' }) {
         Accounts are created and used in the LoopVib mobile app, not on this website. Need access or help? Contact our team.
       </Notice>
       <div className="btn-row">
-        <Link to="/features" className="btn btn--primary">Explore features</Link>
-        <Link to="/contact?topic=support" className="btn">Contact us</Link>
+        <SiteLink to="/features" className="btn btn--primary">Explore features</SiteLink>
+        <SiteLink to="/contact?topic=support" className="btn">Contact us</SiteLink>
       </div>
     </div>
   );
@@ -39,8 +40,8 @@ function NotConnected({ mode }: { mode: 'login' | 'signup' }) {
 
 /** HGV2-30: separate Hush and Glow entry points into the one signed-in web app (same account, no second login system). */
 export function WebSpaces({ only }: { only?: 'hush' | 'glow' }) {
-  const spaces = (only ? [only] : ['glow', 'hush']) as ('hush' | 'glow')[];
-  if (!webAppLink('glow')) return null;
+  const look = useSiteLook(); const spaces = ((only ? [only] : ['glow', 'hush']) as ('hush' | 'glow')[]).filter(s => !sectionOff(look, s));
+  if (!webAppLink('glow') || !spaces.length) return null;
   return (
     <div className="stack" aria-label="Use LoopVib on the web">
       <p className="caption">Use LoopVib in your browser with the same account:</p>
@@ -59,7 +60,7 @@ export function SpaceLogin({ space }: { space: 'hush' | 'glow' }) {
         <h1>Log in to {name}</h1>
         <p className="lead">{space === 'hush' ? 'Your private chats, calls and local groups.' : 'Your public posts, videos and stories.'} One LoopVib account works for both.</p>
         {webAppLink(space) ? <WebSpaces only={space} /> : <NotConnected mode="login" />}
-        <p className="caption">Using the other side? <Link to={space === 'hush' ? '/login/glow' : '/login/hush'}>Log in to {space === 'hush' ? 'Glow' : 'Hush'}</Link>.</p>
+        {pathHidden(useSiteLook(), space === 'hush' ? '/login/glow' : '/login/hush') ? null : <p className="caption">Using the other side? <SiteLink to={space === 'hush' ? '/login/glow' : '/login/hush'}>Log in to {space === 'hush' ? 'Glow' : 'Hush'}</SiteLink>.</p>}
       </div>
     </section>
   );
@@ -111,7 +112,7 @@ export function Login() {
         {!connected ? <NotConnected mode="login" /> : state.kind === 'done' ? (
           <div role="status" className="stack">
             <Notice tone="success" title={`Your details are correct${state.handle ? `, ${state.handle}` : ''}.`}>Open the LoopVib app to continue. This website doesn't keep you signed in, so we've closed the session it opened.</Notice>
-            <Link to="/" className="btn">Back to home</Link>
+            <SiteLink to="/" className="btn">Back to home</SiteLink>
           </div>
         ) : (
           <form ref={formRef} className="form" noValidate onSubmit={submit}>
@@ -137,7 +138,7 @@ export function Login() {
             )}
             <div aria-live="assertive">{state.kind === 'error' && <Notice tone="error" title="Couldn't log in.">{state.message}</Notice>}</div>
             <button type="submit" className="btn btn--primary btn--block" disabled={busy} aria-busy={busy}>{busy ? <><span className="spinner" aria-hidden="true" /> Checking…</> : 'Log in'}</button>
-            <p className="caption">New here? <Link to="/signup">Create an account</Link>. Forgot your password? Reset it in the app.</p>
+            <p className="caption">New here? <SiteLink to="/signup">Create an account</SiteLink>. Forgot your password? Reset it in the app.</p>
             <WebSpaces />
           </form>
         )}
@@ -186,7 +187,7 @@ export function Signup() {
         {!connected ? <NotConnected mode="signup" /> : state.kind === 'done' ? (
           <div role="status" className="stack">
             <Notice tone="success" title={`Account created: ${state.handle}`}>Now log in with the LoopVib app.</Notice>
-            <Link to="/features" className="btn">Explore features</Link>
+            <SiteLink to="/features" className="btn">Explore features</SiteLink>
           </div>
         ) : (
           <form ref={formRef} className="form" noValidate onSubmit={submit}>
@@ -225,7 +226,7 @@ export function Signup() {
             </div>
             <div aria-live="assertive">{state.kind === 'error' && <Notice tone="error" title="Account not created.">{state.message}</Notice>}</div>
             <button type="submit" className="btn btn--prism btn--block" disabled={busy} aria-busy={busy}>{busy ? <><span className="spinner" aria-hidden="true" /> Creating account…</> : 'Create account'}</button>
-            <p className="caption">See how we handle your data in <Link to="/privacy">Privacy</Link>. Already have an account? <Link to="/login">Log in</Link>.</p>
+            <p className="caption">See how we handle your data in <SiteLink to="/privacy">Privacy</SiteLink>. Already have an account? <SiteLink to="/login">Log in</SiteLink>.</p>
           </form>
         )}
       </div>

@@ -96,6 +96,11 @@ def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Quer
     if kind == "unread": q = q.where(M.Notice.read == False)  # noqa: E712
     elif kind: q = q.where(M.Notice.kind == kind)
     if before is not None: q = q.where(or_(M.Notice.at < before, and_(M.Notice.at == before, M.Notice.id < beforeId)) if beforeId else M.Notice.at < before)
+    from .config_resolver import resolve
+    from .push import GLOW_ONLY, HUSH_NAMED
+    on = resolve(db, u)["modules"]      # a side the admin switched off: its notices are kept and come back with it; account, money and safety ones always show
+    if on.get("chat") is not True: q = q.where(M.Notice.kind.not_in(HUSH_NAMED - {"orbit", "mention"} | {"screenshot", "mood"}), or_(M.Notice.module != "chat", M.Notice.kind.not_in(GLOW_ONLY | {"mention"})))
+    if on.get("social") is not True: q = q.where(or_(M.Notice.module == "chat", M.Notice.kind.not_in(GLOW_ONLY | {"mention"})))
     rows = db.scalars(q.order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(limit + 1)).all()
     from .duress import visible_notices; rows = visible_notices(db, u.id, rows)
     return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None, "nextBeforeId": rows[limit - 1].id if len(rows) > limit else None}
@@ -202,7 +207,7 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
     if dur > mx + 0.5: raise HTTPException(400, f"Echoes are up to {mx} seconds")
     if db.scalar(select(func.count()).select_from(M.Echo).where(M.Echo.post_id == p.id, M.Echo.by == u.id)) >= 3: raise HTTPException(429, "Up to 3 Echoes per post")
     e = M.Echo(post_id=p.id, by=u.id, url=b.url, duration_sec=int(round(dur))); db.add(e)
-    if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left an Echo on your Drop", body="10-second voice reaction", route="Comments", params={"id": p.id}))
+    if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left a voice reply on your post", body="10-second voice reaction", route="Comments", params={"id": p.id}))
     db.commit(); return _echo_json(db, e, u)
 
 @router.get("/posts/{pid}/echoes")
@@ -310,7 +315,7 @@ def hood_owner(tid: str, b: HoodOwnerIn, u: M.User = Depends(current_user), db: 
     from .v2common import blocked_between
     if not new or not who or new.role != "admin" or who.suspended or blocked_between(db, u.id, who.id) or gone_for(u, who): raise HTTPException(409, "Pick one of the Hood's admins")
     mem.role, new.role, t.owner_id = "admin", "owner", who.id
-    db.add(M.Notice(user_id=who.id, kind="system", title=f"You now own the Hood {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
+    db.add(M.Notice(user_id=who.id, kind="system", title=f"You now run the local group {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
     from .routes_chat import town_json
     return town_json(db, t, u)
 

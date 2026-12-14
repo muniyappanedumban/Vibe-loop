@@ -88,7 +88,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
   const load = () => call<any[]>('GET', `/posts/${postId}/echoes`).then(setItems).catch(() => {});
   useEffect(() => { if (on && online()) load(); }, [postId, on]);
   const rec = useVoiceRecorder(async f => {
-    if (f.durationSec > 10) return show('Echoes are up to 10 seconds', 'err');
+    if (f.durationSec > 10) return show('Voice replies are up to 10 seconds', 'err');
     setBusy(true);
     try { const up = await uploadMedia(f.uri, 'audio/m4a', `echo-${Date.now()}.m4a`); await call('POST', `/posts/${postId}/echoes`, { url: up.url, durationSec: Math.max(1, f.durationSec) }); show('Echo posted'); load(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }

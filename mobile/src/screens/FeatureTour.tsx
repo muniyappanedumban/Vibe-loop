@@ -4,17 +4,20 @@ import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn } from '../components/UI';
+import { useConfig } from '../lib/config';
+import { sideOpen } from '../lib/sides';
 import { switchModule } from '../components/ModuleSwitch';
 
-const CARDS: { title: string; body: string; cta: string; go: (n: any) => void }[] = [
-  { title: 'Glow and Hush', body: 'Glow is your public side — Drops, Flicks and Loops. Hush is private chats and calls with the people you choose. Switch between them any time.', cta: 'Open Hush', go: n => switchModule(n, 'chat') },
+const ALL: { title: string; body: string; cta: string; go: (n: any) => void }[] = [
+  { title: 'Glow and Hush', body: 'Glow is your public side — Posts, videos and Loops. Hush is private chats and calls with the people you choose. Switch between them any time.', cta: 'Open Hush', go: n => switchModule(n, 'chat') },
   { title: 'Your Stream, your rules', body: 'Mix, Circle and Fresh (newest first). Tune it in Feed preferences, or mark things “Not interested”.', cta: 'Feed preferences', go: n => n.navigate('FeedPrefs') },
-  { title: 'Make something', body: 'Post a Drop, record a Flick, or start a Loop. Studio tools trim, caption and add music.', cta: 'Create', go: n => n.navigate('Main', { screen: 'Create' }) },
+  { title: 'Make something', body: 'Share a post, record a video, or start a Loop. Studio tools trim, caption and add music.', cta: 'Create', go: n => n.navigate('Main', { screen: 'Create' }) },
   { title: 'Stay safe', body: 'Block, report and two-factor sign-in live in one place, with tips and account recovery.', cta: 'Safety centre', go: n => n.navigate('SafetyCentre') },
   { title: 'Help is here', body: 'Search the Help Centre, or ask Saathi. A person on our team can take over when you need one.', cta: 'Help Centre', go: n => n.navigate('ContentHub') },
 ];
 
 export function FeatureTour({ navigation }: any) {
+  const both = useConfig(s => sideOpen(s.cfg.modules, 'social') && sideOpen(s.cfg.modules, 'chat')); const glow = useConfig(s => sideOpen(s.cfg.modules, 'social')); const CARDS = ALL.slice(both ? 0 : glow ? 1 : 3);   // the first card is about the two sides, the next two about Glow
   const [i, setI] = useState(0); const c = CARDS[i]; const last = i === CARDS.length - 1;
   return (
     <Screen>

@@ -63,7 +63,7 @@ META = {
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
-           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "tanglishTyping": [], "indicTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
@@ -176,6 +176,7 @@ META["joinAlerts"] = ("hush", "vibeloop7", "normal", [])     # R71 join_alerts.p
 META["businessPlans"] = ("core", "vibeloop7", "normal", [])     # R153
 META["phoneAccounts"] = ("core", "vibeloop7", "normal", [])     # R153 up to 5 accounts with one mobile number (phone_accounts.py). ON needs the app that knows chooseAccount
 META["businessPage"] = ("core", "vibeloop7", "normal", [])     # R153
+META["accountTypes"] = ("core", "vibeloop7", "normal", [])     # R153 a person may move to a professional or organisation account (routes_account_mode.py), ON as released
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
@@ -445,6 +446,11 @@ def parents(key: str) -> list[str]:
     """glow.discovery.mood → [glow.discovery] (registry keys only); the module switch is checked separately."""
     bits = key.split("."); return [".".join(bits[:i]) for i in range(len(bits) - 1, 1, -1)]
 
+# Switches without a glow./hush. name that belong to one side alone: they go off with that side (what depends on them follows). A switch both
+# sides use (liveCamera, push, e2ee ...) is never listed. Calls start over the socket, so the path list in middleware.py can't stop them. Stories and Hoods are not here: their paths are closed there, and deleting one's own (and the public /status/public page) must stay open.
+SIDE_KEYS = {"chat": ("calls", "callLinks", "callPlans", "snaps", "publicGroups", "channels"),
+             "social": ("publicSite.discover", "publicSite.embed", "glowMessages")}
+
 def module_of(key: str) -> str | None: return "social" if key.startswith("glow.") else "chat" if key.startswith("hush.") else None
 
 def version_lt(a: str, b: str) -> bool:
@@ -567,6 +573,10 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         if k in f and k not in PROTECTED and f[k] and _live(r):
             if not _in(r, k, uid): f[k] = False; why[k] = f"rollout:{r.get('pct')}%"
             elif not where_ok(r, (where or {}).get("place")): f[k] = False; why[k] = "rollout:where"
+    for mod, keys in SIDE_KEYS.items():                  # the admin's main switch for a side closes what belongs to that side alone
+        if modules is not None and mod in modules and modules[mod] is not True:
+            for k in keys:
+                if f.get(k) and k not in PROTECTED: f[k] = False; why[k] = f"module:{mod}:off"
     ctx = where or {}
     if ctx.get("emergencyOff"):
         for k in list(f):

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
 import { ask } from '../Ask';
+import { MyDayMoves } from './MyDayMoves';
 import { ACCESS_WORDS, PART_NAMES, RECIPE_WORDS, ingredientsOf, ingredientsText, paiseOf, partLine, recipeState, rupeesOf, slugOf, yearlyAfterDiscount,
   type Access, type MyDayCfg, type Part, type Recipe } from '../myDay';
 
@@ -153,5 +154,6 @@ export function MyDayPage() {
     <Parts d={d.data} reload={d.reload} say={say} />
     <Prices key={JSON.stringify(d.data.plan)} d={d.data} reload={d.reload} say={say} />
     <Recipes say={say} done={d.reload} />
+    <MyDayMoves kind="workouts" title="Workouts" who="Trainer, physiotherapist" say={say} /><MyDayMoves kind="yoga" title="Yoga" who="Yoga teacher" say={say} />
   </>;
 }

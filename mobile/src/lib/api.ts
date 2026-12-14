@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { dropShared } from './sharedGet';
 import { plainError } from './plainError';
+const plainNames = (s: string): string => { try { return require('./config').plain(s); } catch { return s; } };   // config.ts imports this file, so it is asked for only when needed
 import { create } from 'zustand';
 import { reading } from './pulled';
 import { noteViews } from './mediaView';
@@ -178,7 +179,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
       if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok, false, extra);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
-    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? plainError(data.detail) : typeof data.detail?.message === 'string' ? data.detail.message : `Request failed (${r.status})`, isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
+    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? plainNames(plainError(data.detail)) : typeof data.detail?.message === 'string' ? plainNames(data.detail.message) : `Request failed (${r.status})`, isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();

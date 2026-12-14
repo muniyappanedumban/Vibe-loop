@@ -1,3 +1,4 @@
+import { noticeShown } from './sides';
 /** The one place that turns chats into a number (design C). Pure: every badge, header and label asks here.
  *  Not counted: muted, archived, vault chats and message requests that were not accepted. */
 export type CountConv = { id: string; unread: number; muted?: boolean; archived?: boolean; request?: boolean };
@@ -23,9 +24,9 @@ export function hushBadge<C extends CountConv>(o: { convs: readonly C[]; loaded:
 export type CountNotice = { read?: boolean; module?: string; params?: unknown };
 /** The chat a notice is about, if any. */
 export const noticeChat = (n: { params?: unknown }): string | null => { const p = n.params as { convId?: unknown; id?: unknown } | null | undefined; const id = p?.convId ?? p?.id; return typeof id === 'string' ? id : null; };
-/** Notices that may be shown outside the vault. While the vault list has not been read, every chat notice stays hidden. */
+/** Notices that may be shown: not of a side that is switched off, and outside the vault. While the vault list has not been read, every chat notice stays hidden. */
 export const visibleNotices = <N extends CountNotice>(list: readonly N[], vault: VaultIds): N[] =>
-  list.filter(n => { const c = noticeChat(n); return vault ? !(c && vault.includes(c)) : !(n.module === 'chat' && c); });
+  list.filter(n => { if (!noticeShown(n as any)) return false; const c = noticeChat(n); return vault ? !(c && vault.includes(c)) : !(n.module === 'chat' && c); });
 /** Glow's own number: Hush notices have theirs in Hush. */
 export const glowUnread = (list: readonly CountNotice[]): number => list.reduce((k, n) => k + (!n.read && n.module !== 'chat' ? 1 : 0), 0);
 export const unreadNotices = (list: readonly CountNotice[], vault: VaultIds): number => visibleNotices(list, vault).reduce((k, n) => k + (n.read ? 0 : 1), 0);

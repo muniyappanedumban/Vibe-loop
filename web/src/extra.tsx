@@ -184,7 +184,7 @@ export function Analytics() {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []); const [err, setErr] = useState<string | null>(null);
   return (
     <section data-mscreen="Analytics" className="page">
-      <h1>Analytics</h1>
+      <h1>Reports</h1>
       <Gate q={q}>{list => {
         const live = list.filter(c => c.status !== 'draft');
         const t = live.reduce((a, c) => ({ spent: a.spent + c.spent, budget: a.budget + c.budget }), { spent: 0, budget: 0 }), seen = delivered(live);

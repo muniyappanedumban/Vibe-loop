@@ -1,3 +1,4 @@
+import { hushShown } from '../lib/sides';
 import { LinearGradient } from 'expo-linear-gradient';
 import { toBox, fromBox } from '../lib/mojiText';
 import { liveSheet } from '../theme/liveSheet';
@@ -113,7 +114,7 @@ export function EditProfile({ navigation, route }: any) {
           </Pressable>))}
       </View>
       <AvatarMaker onUse={(field, url) => { setF((x: any) => ({ ...x, [field]: url })); show('Avatar ready — tap Save'); }} />
-      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.two_faces_friends_in_hush_see_your_hush_", "Two Faces: friends in Hush see your Hush photo & bio; everyone in Glow sees the Glow ones.")}</Text>
+      {hushShown() ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.two_faces_friends_in_hush_see_your_hush_", "Two Faces: friends in Hush see your Hush photo & bio; everyone in Glow sees the Glow ones.")}</Text> : null}
       <Card style={{ marginTop: 12 }}>
         <Row icon="film" title={f.profile_video ? 'Profile video · set' : 'Add a profile video'} sub={f.profile_video ? 'Plays muted on your Glow profile cover · tap to change' : 'Up to 30 seconds, plays muted on your profile'} onPress={pickVideo}
         right={f.profile_video ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove", "Remove")} onPress={() => setF((x: any) => ({ ...x, profile_video: null }))} /> : undefined} />

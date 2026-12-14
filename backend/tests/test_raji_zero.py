@@ -156,3 +156,11 @@ def test_the_makers_words_lose_only_a_whole_joining_word():
     assert words("make a poster for  my   shop") == "my shop" and words("design a banner offers today") == "offers today"
     import time
     t = time.monotonic(); Z.make_answer({"makers": True}, "make a poster" + " " * 20000 + "x"); assert time.monotonic() - t < 1
+
+
+def test_rules_only_is_for_the_main_chat_no_model_nothing_counted(client, riya, raji):
+    """APK 217, one door: the main RAJI chat asks the fixed rules first. A rule answers as always; everything else is 'pass' with no model call."""
+    r = client.post("/raji/ask", headers=riya, json={"text": "what is the capital of France", "rulesOnly": True}).json()
+    assert r["kind"] == "pass" and raji == []
+    assert client.post("/raji/ask", headers=riya, json={"text": "who is the founder of LoopVib?", "rulesOnly": True}).json()["kind"] == "fixed"
+    assert client.get("/raji/status", headers=riya).json().get("left") == client.get("/raji/status", headers=riya).json().get("perDay")

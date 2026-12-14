@@ -2,6 +2,7 @@
 // Ranking: exact title > title prefix > a word starting with it > keyword or synonym > contains > one typo (words of 5+ letters).
 // Favourites and recent uses are boosted. Own side first, then the other side (marked). Sections switched off never show.
 import { sectionOn } from './sectionSwitches';
+import { hushShown } from './sides';
 import { sectionShownByAdmin, type SectionCfg } from './sectionsOpen';
 
 export type Side = 'glow' | 'hush';
@@ -59,19 +60,21 @@ function score(x: Indexed, q: string, qWords: string[]): number {
 
 // Routes App.tsx wraps in needs(flag) that are not in SECTION_SWITCH (vibeloop4, 30 Nov): hidden from search when the flag is off.
 const HUSH_SETTINGS = ['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout'];
-export const NEEDS: Record<string, string> = Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings']));
+export const NEEDS: Record<string, string> = { ...Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings'])), SoundSettings: 'clearSound' };
 const routeOn = (route: string, f?: Record<string, boolean>) => sectionOn(route, f) && !(NEEDS[route] && f?.[NEEDS[route]] === false);
+// Hush switched off: the chat list and the chat lock have nothing left to set. Hush privacy stays (what others see is still the person's own).
+const sideOk = (e: SettingEntry) => hushShown() || !['ChatMain', 'HushSecurity', 'ChatSecurity'].includes(e.route);
 
 /** Whether an entry may be listed at all for this person: its screen and its own switch are on, and the admin has not hidden the section it opens. */
 export const entryShown = (e: SettingEntry, features?: Record<string, boolean>, sections?: SectionCfg) =>
-  routeOn(e.route, features) && features?.[e.id] !== false && !(e.reveal && !sectionShownByAdmin(sections, e.reveal[0], e.reveal[1]));
+  sideOk(e) && routeOn(e.route, features) && features?.[e.id] !== false && !(e.reveal && !sectionShownByAdmin(sections, e.reveal[0], e.reveal[1]));
 
 export type Opts = { side: Side; features?: Record<string, boolean>; sections?: SectionCfg; favs?: string[]; recent?: string[]; limit?: number };
 export function search(index: Index, query: string, o: Opts): Hit[] {
   const q = normalize(query).slice(0, 80); if (!q) return [];
   const qWords = split(q).slice(0, 6); const out: Hit[] = [];
   for (const x of index) {
-    if (!routeOn(x.e.route, o.features) || o.features?.[x.e.id] === false) continue;
+    if (!sideOk(x.e) || !routeOn(x.e.route, o.features) || o.features?.[x.e.id] === false) continue;
     if (x.e.reveal && !sectionShownByAdmin(o.sections, x.e.reveal[0], x.e.reveal[1])) continue;      // its group is hidden by the admin: the hit would land on nothing
     let s = score(x, q, qWords); if (!s) continue;
     if (o.favs?.includes(x.e.id)) s += 60;

@@ -1,3 +1,4 @@
+import { pageSideOpen } from '../lib/sides';
 import { NotifTools } from '../components/NotifTools';
 import { auditWords } from '../lib/auditWords';
 import { SkylinePills } from '../components/SkylinePills';
@@ -127,7 +128,7 @@ export function PushPrefsCard() {
   if (!p) return <Card><Text style={T.small}>{$t("app.screens.System.loading", "Loading…")}</Text></Card>;
   return (
     <Card>
-      {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
+      {PUSH_CATS.filter(([k]) => (k === 'messages' || k === 'calls' ? pageSideOpen('hush') : k !== 'social' || pageSideOpen('glow'))).map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : ok ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{$t("app.screens.System.saved", "Saved")}</Text> : null}
       <NotifTypes />
       <NotifTools onReset={setP} />

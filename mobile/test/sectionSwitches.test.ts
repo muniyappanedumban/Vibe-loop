@@ -34,9 +34,9 @@ test('first release: no ads and no payments means Ads Manager, boosts and money 
     assert.equal(sectionOn(r, {}), false, r + ' with no config');
     assert.equal(sectionOn(r, { money: false, ads: false }), false, r);
   }
-  assert.equal(sectionOn('Business', { money: true }), false, 'ads still off');
-  assert.equal(sectionOn('Business', { money: true, ads: true }), true);
-  for (const r of ['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessLeads']) assert.equal(sectionOn(r, { adsManagerApp: true, money: false, ads: false }), true, r + ' opens on the Ads Manager switch alone');
+  for (const r of ['Business', 'AdsMore', 'AdsReports', 'AdsAi']) assert.equal(sectionOn(r, { money: true, ads: true }), false, r + ': the Ads Manager main switch decides, also once money and ads are on');
+  for (const r of ['RjiAi', 'RjiSettings', 'RjiStudio']) { assert.equal(sectionOn(r, {}), false, r); assert.equal(sectionOn(r, { rji: true }), true, r); }
+  for (const r of ['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessLeads', 'AdsMore']) assert.equal(sectionOn(r, { adsManagerApp: true, money: false, ads: false }), true, r + ' opens on the Ads Manager switch alone');
   assert.equal(sectionOn('BoostCreate', { adsManagerApp: true, money: false }), false, 'boosting spends money: still closed');
   for (const r of MONEY_STAYS_REACHABLE) { assert.equal(sectionOn(r, {}), true, r + ' stays reachable'); assert.equal(OPT_IN_ROUTES[r], undefined, r); }
   const x = __RFS('src/screens/Extras.tsx', 'utf8');

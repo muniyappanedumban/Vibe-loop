@@ -313,5 +313,19 @@ def glow_off(db: Session, u: M.User) -> bool:
     from .config_resolver import resolve
     return resolve(db, u)["modules"].get("social") is not True or stop_row(db, "social")
 
+# What a shared search may show from each side: with a side off its results are left out, people and the rest still come.
+SIDE_RESULTS = {"social": {"posts", "flicks", "blinks", "hashtags", "tags", "tag", "loops", "audio"}, "chat": {"hoods", "hood", "groups"}}
+
+def sides_shut(db: Session, u: M.User | None) -> set[str]:
+    """The result kinds of every side the admin switched off."""
+    from .config_resolver import resolve
+    m = resolve(db, u)["modules"]
+    return {k for side, kinds in SIDE_RESULTS.items() if m.get(side) is not True for k in kinds}
+
 def need_glow(db: Session, u: M.User) -> None:      # 403, not 503: the app would send a 503 again and again
     if glow_off(db, u): raise HTTPException(403, "Glow is switched off right now")
+
+def side_off(db: Session, u: M.User | None, side: str) -> bool:
+    """For what doesn't come in by an address (live frames): the side is switched off, or stopped by the platform."""
+    from .config_resolver import resolve
+    return resolve(db, u)["modules"].get(side) is not True or bool(stop_row(db, side))

@@ -3,7 +3,7 @@ export type Area = { states?: string[]; districts?: string[]; pins?: string[]; [
 export type ZoneRule = { id: string; name: string; on: boolean; area: Area; from?: number | null; to?: number | null; advertisers: string[]; products: string[]; placements: string[];
   mode: 'free' | 'paid'; dailyImpressions: number; note: string; shownToday: number };
 export type ZoneForm = { id: string; name: string; on: boolean; area: Area; pins: string; from: string; to: string; advertisers: string; products: string; placements: string[]; mode: 'free' | 'paid'; cap: string; note: string };
-export const PLACES: [string, string][] = [['feed', 'Feed'], ['explore', 'Explore'], ['flicks', 'Flicks'], ['blinks', 'Blinks'], ['search', 'Search']];
+export const PLACES: [string, string][] = [['feed', 'Feed'], ['explore', 'Explore'], ['flicks', 'Flicks'], ['blinks', 'Stories'], ['search', 'Search']];
 const DAY = 86_400_000, IST = 19_800_000;
 /** A day in India -> its first moment. */
 export const dayStart = (d: string) => Date.parse(`${d}T00:00:00+05:30`);

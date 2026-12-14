@@ -118,7 +118,7 @@ def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: S
     st = BlinkSticker(spark_id=s.id, kind=b.kind, config=cfg); db.add(st); db.flush()
     if b.kind == "mention":
         from .social_notify import activity
-        activity(db, cfg["userId"], u, "mention", "mentioned you in a Blink", "Sparks", {"id": s.id})
+        activity(db, cfg["userId"], u, "mention", "mentioned you in a story", "Sparks", {"id": s.id})
     db.commit()
     return sticker_json(db, st, u, True)
 
@@ -158,7 +158,7 @@ def answer(stid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Sessio
     else: v = {"tap": True}
     db.add(StickerAnswer(sticker_id=st.id, user_id=u.id, value=v))
     if st.kind in ("question", "quiz"):
-        db.add(M.Notice(user_id=s.author_id, kind="blink", title="New answer on your Blink", body=(v.get("text") or "")[:120], route="BlinkStickersEdit", params={"id": s.id}))
+        db.add(M.Notice(user_id=s.author_id, kind="blink", title="New answer on your story", body=(v.get("text") or "")[:120], route="BlinkStickersEdit", params={"id": s.id}))
     db.commit()
     return sticker_json(db, st, u, False)
 

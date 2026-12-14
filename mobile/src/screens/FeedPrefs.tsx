@@ -11,13 +11,14 @@ import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { MyAlgorithmRow } from './MyAlgorithm';
 import { FeedDiscovery } from '../components/FeedDiscovery';
+import { StoryPeople } from '../components/StoryPeople';
 
 type Pref = { id: number; kind: 'interested' | 'ni' | 'hide' | 'mute'; targetType: string; target: string; scope?: string; reason?: string; until?: number | null; user?: { name: string; handle: string } };
 type Prefs = { items: Pref[]; blocked: { user: { name: string } }[]; restricted: { user: { name: string } }[]; durations: string[] };
 type Dial = { friends: number; hype: number; boosts: boolean };
 const LEVELS = [{ v: 0.2, l: 'Less' }, { v: 0.5, l: 'Balanced' }, { v: 0.85, l: 'More' }];
 const KIND = { interested: 'More of', ni: 'Not interested', hide: 'Hidden', mute: 'Muted' } as const;
-const what = (p: Pref) => p.user ? `${p.user.name} (@${p.user.handle.replace(/^@/, '')})` : p.targetType === 'keyword' ? `“${p.target}”` : p.targetType === 'hashtag' ? `#${p.target}` : p.targetType === 'post' ? 'a post' : p.targetType === 'story' ? 'a Blink' : p.target;
+const what = (p: Pref) => p.user ? `${p.user.name} (@${p.user.handle.replace(/^@/, '')})` : p.targetType === 'keyword' ? `“${p.target}”` : p.targetType === 'hashtag' ? `#${p.target}` : p.targetType === 'post' ? 'a post' : p.targetType === 'story' ? 'a story' : p.target;
 
 /** The catalogue is a tree of {id, name, children} (FSI-2); the chips take names. Old servers sent plain names. */
 const names = (xs: any[]): string[] => xs.flatMap((x: any) => typeof x === 'string' ? [x] : [x?.name, ...names(x?.children ?? [])]).filter((n: any): n is string => typeof n === 'string' && !!n);
@@ -76,6 +77,7 @@ export function FeedPrefs({ navigation }: any) {
           {prefs.restricted.map((b, i) => <Row key={'r' + i} icon="lock" title={b.user?.name ?? ''} sub={$t("app.screens.FeedPrefs.restricted", "Restricted")} />)}
         </Card></Section> : null}
         <FeedDiscovery fail={no} />
+        <StoryPeople fail={no} />
         {pz ? <Section title={$t("app.screens.FeedPrefs.personalisation", "Personalisation")}><Card>
           <ToggleRow label={$t("app.screens.FeedPrefs.use_my_activity_to_rank_what_i_see", "Use my activity to rank what I see")} value={pz.activity} onChange={v => savePz({ ...pz, activity: v })} />
           <ToggleRow label={$t("app.screens.FeedPrefs.let_hush_and_glow_share_interests", "Let Hush and Glow share interests")} value={pz.crossModule} onChange={v => savePz({ ...pz, crossModule: v })} />

@@ -342,7 +342,7 @@ def removal_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_u
     if any(x["postId"] == pid and x["from"] == u.id and x["status"] == "open" for x in box): raise HTTPException(409, "You already asked about this Drop")
     it = {"id": M.nid("rr"), "postId": pid, "from": u.id, "reason": r, "note": note, "status": "open", "at": M.now_ms()}
     row.value = {"items": [*box, it][-500:]}
-    db.add(M.Notice(user_id=p.author_id, kind="system", title="Someone asked you to remove a Drop", body=note[:120] or r, route="RemovalRequests"))
+    db.add(M.Notice(user_id=p.author_id, kind="system", title="Someone asked you to remove a post", body=note[:120] or r, route="RemovalRequests"))
     db.commit(); return {"status": "open"}
 
 
@@ -366,7 +366,7 @@ def decide_removal(rid: str, b: dict = Body(...), u: M.User = Depends(current_us
         p = db.get(M.Post, x["postId"])
         if p and p.author_id == u.id: from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id)
     row.value = {"items": box}
-    db.add(M.Notice(user_id=x["from"], kind="system", title="Your removal request was answered", body="The Drop was taken down" if st == "removed" else "The creator kept the Drop up", route="Notifications"))
+    db.add(M.Notice(user_id=x["from"], kind="system", title="Your removal request was answered", body="The post was taken down" if st == "removed" else "The creator kept the post up", route="Notifications"))
     audit(db, u.handle, "removal." + st, x["postId"]); db.commit(); return {"status": st}
 
 
@@ -662,7 +662,7 @@ def review_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_us
     row.value = {"items": [*items, it][-50:]}
     for who, side, other in sorted([(u.id, "asked", rv.id), (rv.id, "asks", u.id)]):
         k = kv_lock(db, "ctool", f"revs:{who}"); v = k.value or {}; k.value = {**v, side: [*(x for x in v.get(side, []) if x != other), other][-200:]}
-    db.add(M.Notice(user_id=rv.id, kind="system", title=f"{u.name or u.handle} asked you to review a Drop", body=it["note"][:120], route="CreatorPlan", params={"tab": "reviews"}))
+    db.add(M.Notice(user_id=rv.id, kind="system", title=f"{u.name or u.handle} asked you to review a post", body=it["note"][:120], route="CreatorPlan", params={"tab": "reviews"}))
     db.commit(); return it
 
 
@@ -688,7 +688,7 @@ def answer_review(rid: str, b: dict = Body(...), u: M.User = Depends(current_use
     if not x or x["status"] != "open" or not db.get(M.User, author): raise HTTPException(404, "Review not found")
     x["status"] = st; x["reply"] = str(b.get("note", "")).strip()[:1000]; x["answeredAt"] = M.now_ms()
     row.value = {"items": items}
-    db.add(M.Notice(user_id=author, kind="system", title="Your Drop was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorPlan", params={"tab": "reviews"}))
+    db.add(M.Notice(user_id=author, kind="system", title="Your post was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorPlan", params={"tab": "reviews"}))
     db.commit(); return x
 
 

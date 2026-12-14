@@ -191,6 +191,7 @@
  "RjiAi",
  "RjiCreate",
  "ProfileTools",
+ "SoundSettings",
  "RjiInbox",
  "RjiIntegrations",
  "RjiLearn",
@@ -261,5 +262,17 @@
  "WatchQueue",
  "Wellbeing",
  "WishShelf",
- "WorkoutPair"
+ "WorkoutPair",
+"InviteLink",
+"MyDay",
+"MyDayMove",
+"MyDayActivities",
+"MyDayWorkouts",
+"MyDayYoga",
+"MyDayActivity",
+"MyDayFood",
+"MyDayPlanner",
+"MyDayHabits",
+"MyDayVibe",
+"MyDayReminders"
 ]

@@ -258,18 +258,19 @@ def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["a
     """type=posts with q='#tag' (or a bare word) returns posts carrying that hashtag. save=1 records q in your history."""
     nq = norm(q)
     if not nq: raise HTTPException(400, "Empty query")
-    out: dict = {"q": q, "fuzzy": has_trgm(db)}
+    from .v2common import sides_shut
+    out: dict = {"q": q, "fuzzy": has_trgm(db)}; shut = sides_shut(db, u)
     if type in ("all", "people"): out["people"] = [person_json(x) for x in people(db, u, nq, limit)]
-    if type in ("all", "tags"): out["tags"] = tags(db, u, nq, limit)
-    if type in ("all", "posts"):
+    if type in ("all", "tags") and "tags" not in shut: out["tags"] = tags(db, u, nq, limit)
+    if type in ("all", "posts") and "posts" not in shut:
         from .serial import posts_json
         found = tag_posts(db, u, nq, limit)
         if not nq.startswith("#"):  # plain words also search captions (typo-tolerant), tagged posts first
             seen = {p.id for p in found}
             found += [p for p in text_posts(db, u, nq, limit) if p.id not in seen][:max(0, limit - len(found))]
         out["posts"] = posts_json(db, found, u)
-    if type in ("all", "loops"): out["loops"] = [{"id": l.id, "title": l.title, "template": l.template, "ownerId": l.owner_id} for l in loops(db, u, nq, limit)]
-    if type in ("all", "hoods"): out["hoods"] = [{"id": t.id, "name": t.name, "about": t.about, "hue": t.hue, "open": t.open} for t in hoods(db, nq, limit, u.id)]
+    if type in ("all", "loops") and "loops" not in shut: out["loops"] = [{"id": l.id, "title": l.title, "template": l.template, "ownerId": l.owner_id} for l in loops(db, u, nq, limit)]
+    if type in ("all", "hoods") and "hoods" not in shut: out["hoods"] = [{"id": t.id, "name": t.name, "about": t.about, "hue": t.hue, "open": t.open} for t in hoods(db, nq, limit, u.id)]
     if save: save_history(db, u, nq, module)
     return out
 
@@ -283,6 +284,8 @@ def suggest(q: str = Query(..., min_length=1, max_length=60), module: Literal["g
     out += [{"kind": "person", "text": x.handle, "id": x.id} for x in people(db, u, nq, 3)]
     out += [{"kind": "tag", "text": t["tag"]} for t in tags(db, u, nq, 3)]
     out += [{"kind": "hood", "text": t.name, "id": t.id} for t in hoods(db, nq, 2, u.id)]
+    from .v2common import sides_shut
+    shut = sides_shut(db, u); out = [s for s in out if s["kind"] not in shut]
     seen, dedup = set(), []
     for s in out:
         k = (s["kind"], s["text"].lower())

@@ -277,7 +277,8 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     if tab and tab != "all":
         if tab not in TABS or not _on(db, u, TAB_SWITCH[tab]): raise HTTPException(404, "Not available")
         cats = ",".join(TABS[tab])
-    off = {c for t, cs in TABS.items() if not _on(db, u, TAB_SWITCH[t]) for c in cs}
+    from .v2common import sides_shut
+    off = sides_shut(db, u) | {c for t, cs in TABS.items() if not _on(db, u, TAB_SWITCH[t]) for c in cs}
     want = [c for c in (cats.split(",") if cats else CATS) if c in CATS and c not in off]
     if author: want = [c for c in want if c in POST_CATS]      # R187 §3: from a profile, only that person's posts, Videos and Audio
     paging = _on(db, u, "searchPaging")

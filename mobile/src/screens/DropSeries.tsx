@@ -27,7 +27,7 @@ export function DropSeries({ route, navigation }: any) {
       .then(() => { setTitle(''); setPick([]); setEditing(null); setMsg($t('app.screens.DropSeries.saved', 'Series saved')); load(); })
       .catch((e: any) => setMsg(e?.message ?? $t('app.screens.DropSeries.not_saved', 'That didn’t save. Try again.'))).finally(() => setBusy(false)); };
   const remove = (sid: string) => { setBusy(true); call('DELETE', `/me/drop-series/${sid}`).then(() => { setOpen(null); load(); }).catch(() => {}).finally(() => setBusy(false)); };
-  const label = (d: Drop) => (d.text ?? '').trim().slice(0, 40) || (d.kind ?? 'Drop');
+  const label = (d: Drop) => (d.text ?? '').trim().slice(0, 40) || (d.kind ?? 'Post');
   if (open) return <Screen>
     <Header title={open.title} sub={$t('app.screens.DropSeries.series', 'Series')} />
     <Btn small kind="ghost" title={$t('app.screens.DropSeries.back', 'All series')} onPress={() => setOpen(null)} />
@@ -40,7 +40,7 @@ export function DropSeries({ route, navigation }: any) {
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {list && !list.length ? <Text style={T.small}>{$t('app.screens.DropSeries.none', 'No series yet.')}</Text> : null}
     {(list ?? []).map(s => <Card key={s.id} style={{ marginTop: S.sm }}>
-      <Pressable onPress={() => show(s.id)} accessibilityRole="button"><Text style={T.h3}>{s.title}</Text><Text style={T.small}>{`${s.count} ${s.count === 1 ? 'Drop' : 'Drops'}`}</Text></Pressable>
+      <Pressable onPress={() => show(s.id)} accessibilityRole="button"><Text style={T.h3}>{s.title}</Text><Text style={T.small}>{`${s.count} ${s.count === 1 ? 'post' : 'posts'}`}</Text></Pressable>
       {mine ? <Btn small kind="ghost" title={$t('app.screens.DropSeries.edit', 'Edit')} onPress={() => { setEditing(s.id); setTitle(s.title); setPick([]); }} style={{ marginTop: S.xs }} /> : null}
     </Card>)}
     {mine ? <Card style={{ marginTop: S.md }}>

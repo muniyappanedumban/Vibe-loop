@@ -287,7 +287,7 @@ export const SCREENS: Record<string, React.ComponentType<any>> = { ExpenseCards,
 export const ENTRIES: AddonEntry[] = [
   { route: 'ExpenseCards', title: 'Expense Cards', sub: 'Payee cards your chat can copy', icon: 'wallet', module: 'hush', flag: 'hush.expenseCards', needsConv: true },
   { route: 'HouseRules', title: 'House Rules', sub: 'Group rules everyone acknowledges', icon: 'book', module: 'hush', flag: 'hush.houseRules', needsConv: true },
-  { route: 'PlaceNoteDrop', title: 'Place Note Drop', sub: '“At the cafe until 6” — then it fades', icon: 'pin', module: 'hush', flag: 'hush.placeNoteDrop', needsConv: true },
+  { route: 'PlaceNoteDrop', title: 'Place note', sub: '“At the cafe until 6” — then it fades', icon: 'pin', module: 'hush', flag: 'hush.placeNoteDrop', needsConv: true },
   { route: 'CountdownTogether', title: 'Countdown Together', sub: 'Count down to a moment as a chat', icon: 'clock', module: 'hush', flag: 'hush.countdownTogether', needsConv: true },
   { route: 'WakeUpBuddy', title: 'Wake-up Buddy', sub: 'Wake a friend, grow on-time streaks', icon: 'bell', module: 'hush', flag: 'hush.wakeUpBuddy' },
   { route: 'GratitudeRound', title: 'Gratitude Round', sub: 'A weekly appreciation round for groups', icon: 'heart', module: 'hush', flag: 'hush.gratitudeRound', needsConv: true },

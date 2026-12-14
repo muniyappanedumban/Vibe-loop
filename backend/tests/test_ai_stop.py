@@ -126,7 +126,7 @@ def test_a_person_is_still_reached(client, riya):
     off; a person is reached through Speak Up, which never asks the AI switches. Seeing and deleting one's own Saathi talks go on."""
     put("assistantConv", "asc_h", user=ME, module="glow", lang="en", messages=[{"from": "user", "text": "help", "at": 1}]); stop(True); own(False)
     r = client.post("/speakup", headers=riya, json={"category": "other", "targetType": "none", "details": "I need a person, please"}); assert r.status_code == 200, r.text
-    assert client.get("/assistant/conversations", headers=riya).status_code == 200 and client.delete("/assistant/conversations/asc_h", headers=riya).status_code == 200
+    assert client.get("/assistant/conversations", headers=riya).status_code == 200; gone = client.delete("/assistant/conversations/asc_h", headers=riya); assert gone.status_code == 200
 def test_what_was_made_stays_readable(client, riya):
     put(cutroom.NS, "j3", status="done", mediaUrl="/media/x.mp4"); stop(True)
     assert client.get("/cutroom/jobs/j3", headers=riya).json()["status"] == "done"
@@ -151,6 +151,7 @@ KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "h
          "near_copies.py": "never stopped: compares pictures, no AI", "colour_search.py": "never stopped: the main colours of a photo, no AI",
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
          "wm_copy.py": "asks",
+         "clear_sound.py": "never stopped: plain sound and picture filters, no AI",
          "magic_video.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks before every batch)",
          "rji_studio.py": "asks", "rji_voice.py": "asks",
          "rji_avatar.py": "never stopped: engine wrapper run only inside rji_studio's job (run_studio asks ai_stop before every batch)",

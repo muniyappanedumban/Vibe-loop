@@ -59,7 +59,11 @@ def put_one(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessi
         audit(db, a.handle, "main.switch", f"{key} {'ON' if on else 'OFF'} ({reason})"[:300])
         r = save_layer(db, a, "base", base, why=reason)
         if not (isinstance(r, dict) and r.get("ok")): return r      # waiting for a second person's approval: nothing changed yet
-    return next(x for x in _rows(db) if x["key"] == key)
+    row = next(x for x in _rows(db) if x["key"] == key)
+    return row if on else {**row, "on": False, "heldOff": False}      # another request may have kept the old settings for a moment: "off" was saved, so never answer "on"
+
+
+ADS_IN_APP = frozenset(("campaigns", "creatives", "leads", "audiences", "experiments", "packages", "measure", "studio-creatives"))
 
 
 class RjiOff:
@@ -83,7 +87,9 @@ class RjiOff:
                 # The Ads Manager section of the app marks its calls X-Module: ads (mobile lib/api.ts moduleCall, vibeloop4). While
                 # features.adsManagerApp is off for the caller those calls are refused; the other Business screens send no such mark.
                 h = dict(scope.get("headers") or [])
-                if h.get(b"x-module", b"").decode("latin-1").strip().lower() == "ads":
+                # The app's older Ads pages send no mark: they are known by the app's own version header, which the website never sends.
+                # Bills, refunds, the account and the shop settings stay open in the app.
+                if h.get(b"x-module", b"").decode("latin-1").strip().lower() == "ads" or (b"x-app-version" in h and p.split("/")[2] in ADS_IN_APP):
                     from starlette.concurrency import run_in_threadpool
                     from starlette.responses import JSONResponse
                     on, _ = await run_in_threadpool(_state, "adsManagerApp", h.get(b"authorization", b"").decode("latin-1"), None)

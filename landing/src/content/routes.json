@@ -36,6 +36,18 @@
     "index": true
   },
   {
+    "path": "/features/raji",
+    "title": "RAJI — your personal agent, 24/7 | LoopVib",
+    "description": "RAJI is the assistant inside LoopVib: reminders, writing help, translation and answers, by typing or speaking. Being switched on step by step.",
+    "index": true
+  },
+  {
+    "path": "/features/my-day",
+    "title": "My Day — walks, food, habits and reminders | LoopVib",
+    "description": "My Day keeps your walks, food, habits and reminders on one page. Your notes stay on your phone. Being switched on step by step.",
+    "index": true
+  },
+  {
     "path": "/features/travel",
     "title": "Travel guide | LoopVib",
     "description": "Plan a trip inside LoopVib: an area guide, real places, official links and day plans by distance, for places in India.",
@@ -79,8 +91,8 @@
   },
   {
     "path": "/features/feed-dial",
-    "title": "Feed settings — tune your Stream | LoopVib",
-    "description": "Feed settings lets you nudge what your Glow Stream shows you.",
+    "title": "Feed settings — tune your feed | LoopVib",
+    "description": "Feed settings lets you nudge what your Glow feed shows you.",
     "index": true
   },
   {

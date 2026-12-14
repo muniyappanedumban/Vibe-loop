@@ -234,7 +234,7 @@ export function BookNook() {
     <Chips><Chip label={$t("app.screens.extras.B4.my_shelf", "My shelf")} active={view === 'mine'} onPress={() => setView('mine')} /><Chip label={$t("app.screens.extras.B4.squad_reading", "Squad reading")} active={view === 'squad'} onPress={() => { setView('squad'); refeed(); }} /></Chips>
     {view === 'squad' ? (!feed ? <Wait err={ferr} retry={refeed} /> : <Card>
       {feed.map(b => <Row key={b.id} icon="book" title={`${b.user?.name} · ${SHELF[b.status]}`} sub={[`${b.title}${b.author ? ' — ' + b.author : ''}`, stars(b.rating), b.review, ago(b.updatedAt)].filter(Boolean).join(' · ')} right={<ReportFlag id={`book:${b.id}`} />} />)}
-      {!feed.length ? <Empty text="Your Squad hasn’t logged any books lately." /> : null}</Card>) : <>
+      {!feed.length ? <Empty text="Your friends haven’t logged any books lately." /> : null}</Card>) : <>
       <Card>
         <Field label={$t("app.screens.extras.B4.title", "Title")} value={f.title} onChangeText={t => setF({ ...f, title: t })} maxLength={120} />
         <Field label={$t("app.screens.extras.B4.author", "Author")} value={f.author} onChangeText={t => setF({ ...f, author: t })} maxLength={80} />
@@ -306,6 +306,6 @@ export const ENTRIES: AddonEntry[] = [
   { route: 'MentorMatch', title: 'Mentor Match', sub: 'Find a mentor or become one, by topic', icon: 'users', module: 'glow', flag: 'glow.mentorMatch' },
   { route: 'HiddenGems', title: 'Hidden Gems', sub: 'Local places worth knowing · upvote favourites', icon: 'pin', module: 'glow', flag: 'glow.hiddenGems' },
   { route: 'RecipeBox', title: 'Recipe Box', sub: 'Share recipes, save others’, log what you cook', icon: 'flame', module: 'glow', flag: 'glow.recipeBox' },
-  { route: 'BookNook', title: 'Book Nook', sub: 'Your reading log · see what your Squad reads', icon: 'book', module: 'glow', flag: 'glow.bookNook' },
+  { route: 'BookNook', title: 'Book Nook', sub: 'Your reading log · see what your friends read', icon: 'book', module: 'glow', flag: 'glow.bookNook' },
   { route: 'MeetupBoard', title: 'Meetup Board', sub: 'Small local meetups with RSVP and waitlist', icon: 'calendar', module: 'glow', flag: 'glow.meetupBoard' },
 ];

@@ -128,7 +128,7 @@ function Workspace() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu"><Icon name="menu" size={20} /></button>
-        <span className="brand">{looks && <Logo />}<span>LoopVib <b>Ads Manager</b></span></span>
+        <span className="brand"><Logo /><span>LoopVib <b>Ads Manager</b></span></span>
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}{(() => { const id = advertiserId(cfg.data?.features, me.data?.shortId); return id ? <> · <span className="mono" aria-label={`Advertiser ID ${id.split('').join(' ')}`}>ID {id}</span></> : null; })()}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
         {me.data && <span className="top-switch"><AccountSwitcher current={me.data.handle} /></span>}

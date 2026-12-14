@@ -270,7 +270,7 @@ BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on
 for _k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"): BASE["features"].setdefault(_k, True)
 BASE["features"].setdefault("landingSkyline", False)   # R190: the public website in the Skyline design; OFF by default (needs skyline)
 BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
-BASE.setdefault("limits", {}).update({"businessPlanSeats": 5, "businessPlanUpdates": 5, "accountsPerPhone": 5}); BASE["features"].setdefault("phoneAccounts", False); BASE["features"].setdefault("businessPlans", False); BASE["features"].setdefault("businessPage", False)  # R153 business profile (business_page.py)
+BASE.setdefault("limits", {}).update({"businessPlanSeats": 5, "businessPlanUpdates": 5, "accountsPerPhone": 5}); BASE["features"].setdefault("phoneAccounts", False); BASE["features"].setdefault("accountTypes", True); BASE["features"].setdefault("businessPlans", False); BASE["features"].setdefault("businessPage", False)  # R153 business profile (business_page.py)
 BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
 BASE["features"].setdefault("viewOnceMark", False)  # the viewer's own name, faint across view-once photos and videos
 BASE["features"].setdefault("callRelay", False)  # people may hide their network address in calls (needs a TURN relay)
@@ -767,6 +767,16 @@ def english_only_now(db: Session) -> bool:
     return english_only(meta_cached(db, 0 if db.info.get("cfg_dirty") else ttl)["layers"])
 
 
+SAFETY_EXTRAS = ("safeArrival", "checkInCircle", "emergencyCard", "silentCheck")      # these stay with Hush off
+
+
+def addons_follow(cfg: dict) -> dict:
+    """Hush off closes every Hush extra, Glow off every Glow extra: in the app's lists and on the server. Numbers (limits) and safety extras stay."""
+    a = cfg.get("addons"); m = cfg.get("modules") or {}
+    off = [s for s, k in (("hush", "chat"), ("glow", "social")) if m.get(k) is not True and isinstance((a or {}).get(s), dict)]
+    return cfg if not off else {**cfg, "addons": {**a, **{s: {k: False if v is True and k not in SAFETY_EXTRAS else v for k, v in a[s].items()} for s in off}}}
+
+
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
             client: dict | None = None, zone: str | None = None) -> dict:
     """Layered config for one viewer (zone: only the admin preview says one). Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
@@ -811,10 +821,12 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .screen_rules import keep as _keep_screens   # R160: account, safety and law screens stay reachable
     from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
     cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": _keep_screens(only_true(cfg.get("screens"), BASE["screens"]))}
+    cfg = addons_follow(cfg)      # extras follow their side
     from .first_release import overlay
     if not narrow: return nav_tabs(overlay(cfg))
     from .feature_center import narrow as _rules      # R152: who may use what; before the registry, so that what depends on a closed feature closes too
     cfg = _rules(db, cfg, m.get("rules"), user, client, off, m.get("userToggles"))   # AD6: an allow grant may turn a feature ON for one person (lifts)
+    cfg = addons_follow(cfg)      # again: a grant for one person (the line above) never opens an extra of a side that is off
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     rolls = m.get("rollouts") or {}
     feats, _ = FR.apply(cfg["features"], rolls, m.get("holds") or {}, user.id if user else None,

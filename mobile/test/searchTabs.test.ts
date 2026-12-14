@@ -4,7 +4,7 @@ const s = readFileSync(new URL('../src/screens/SearchAll.tsx', import.meta.url),
 const shipped = readFileSync(new URL('../src/lib/defaultFeatures.ts', import.meta.url), 'utf8');
 test('eight tabs, each but All behind its own switch', () => {
   for (const k of ['all', 'people', 'posts', 'videos', 'hashtags', 'places', 'audio', 'businesses']) assert.match(s, new RegExp(`key: '${k}'`));
-  assert.match(s, /TABS\.filter\(x => !x\.flag \|\| feats\?\.\[x\.flag\] === true\)/);
+  assert.match(s, /TABS\.filter\(x => \(!x\.flag \|\| feats\?\.\[x\.flag\] === true\) && \(glowShown\(\)/);
 });
 test('a tab switched off falls back to All, and the chosen tab is sent', () => {
   assert.match(s, /const tab = tabs\.some\(x => x\.key === tabPick\) \? tabPick : 'all';/);

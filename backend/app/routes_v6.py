@@ -106,7 +106,7 @@ def spark_screenshot(sid: str, u: M.User = Depends(current_user), db: Session = 
     import hashlib
     from .search_v3 import _insert_ignore
     if _insert_ignore(db, "shot_notice", hashlib.sha256(f"spark:{s.id}:{u.id}".encode()).hexdigest(), {"at": M.now_ms()}):
-        db.add(M.Notice(user_id=s.author_id, kind="blink", title=f"{u.name} took a screenshot of your Blink", body="", route="BlinkArchive"))
+        db.add(M.Notice(user_id=s.author_id, kind="blink", title=f"{u.name} took a screenshot of your story", body="", route="BlinkArchive"))
     db.commit(); return {"ok": True}
 
 @router.get("/sparks/{sid}/viewers")
@@ -158,7 +158,7 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
         m = add_message(db, c, u, "snap", text, ref=ref, attachment=make_snap(db, mf, b.attachment.url), expires_at=M.now_ms() + 86_400_000)
-    else: m = add_message(db, c, u, "text", f"Replied to your Blink “{s.text[:60]}”: {text}", ref=ref)
+    else: m = add_message(db, c, u, "text", f"Replied to your story “{s.text[:60]}”: {text}", ref=ref)
     db.commit(); publish_msg(db, c, m)
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}
 
