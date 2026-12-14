@@ -8,7 +8,7 @@ NOTHING CALLS IT. It changes files only with --apply AND MEDIA_POSITIONS_APPLY=1
 
 Ctrl-C or SIGTERM stops after the file in hand. Every file is cleaned as a copy; the copy is checked (same picture, same sound, same length, no position), and only then does
 it take the place of the original. Left alone: files under an evidence hold, held back or blocked ones. A bucket that keeps old versions keeps the old file too: see the runbook."""
-import argparse, json, mmap, os, shutil, signal, struct, subprocess, sys
+import argparse, json, mmap, os, shutil, signal, subprocess, sys
 from sqlalchemy import or_, select
 from . import models as M, storage
 from .db import SessionLocal
