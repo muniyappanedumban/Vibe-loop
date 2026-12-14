@@ -30,6 +30,7 @@ from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
+from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["my-day"])
@@ -301,7 +302,7 @@ def recipe(slug: str, servings: int | None = Query(None, ge=1, le=20), u: M.User
 class CardIn(BaseModel): png: str = Field(min_length=100, max_length=8_000_000)
 
 @router.post("/myday/recipes/{slug}/pdf")
-def recipe_pdf(slug: str, b: CardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def recipe_pdf(slug: str, b: CardIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     """The recipe picture the phone drew, on an A4 page. Keeps nothing. Not tied to the Design maker's switch."""
     import base64, binascii
     from .maker import design_pdf

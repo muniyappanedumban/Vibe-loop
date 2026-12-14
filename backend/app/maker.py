@@ -19,6 +19,7 @@ from . import slabs
 from .config_resolver import BASE
 from .db import get_db
 from .perms import is_staff, perm
+from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["maker"])
@@ -156,7 +157,7 @@ def design_pdf(kind: str, pngs: list[bytes]) -> bytes:
     c.save(); return out.getvalue()
 
 @router.post("/maker/design/pdf")
-def make_pdf(b: PdfIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def make_pdf(b: PdfIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     """One design as a PDF. Counting and paying are /maker/use; this only wraps the picture and keeps nothing."""
     import base64, binascii
     _need(db, u, "story" if b.kind == "slide" else "photo" if b.kind == "look" else "style" if b.kind == "style" else "design")

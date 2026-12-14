@@ -2445,5 +2445,9 @@
 "adsRajiFill": {
 "line": "A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.",
 "name": "Shop ads: RAJI fills the ad form"
+},
+"bizStampCard": {
+  "name": "Stamp card",
+  "line": "A shop gives a stamp for each visit to customers who joined its card, and its own reward when the card is full. No money passes through LoopVib."
 }
 }

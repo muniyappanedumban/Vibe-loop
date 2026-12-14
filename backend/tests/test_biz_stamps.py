@@ -40,7 +40,7 @@ def test_join_stamp_fill_and_use(client, riya, on, monkeypatch):
     monkeypatch.setattr(S, "_day", lambda: "2099-01-01"); assert client.post("/me/stamp-card/stamp", headers=riya, json={"handle": h1}).json()["stamps"] == 1
     assert client.get("/me/stamp-card", headers=riya).json()["joined"] == 1
     monkeypatch.setitem(BASE["features"], "bizStampCard", False)
-    assert client.delete("/stamp-cards/usr_riya/join", headers=c1).json() == {"joined": False}                                    # leaving works with the switch off
+    gone = client.delete("/stamp-cards/usr_riya/join", headers=c1); assert gone.json() == {"joined": False}                                    # leaving works with the switch off
     with SessionLocal() as db: assert db.get(M.KV, ("bizstamp", f"usr_riya:{id1}")) is None
 
 def test_erasure_and_export_know_the_namespace():

@@ -29,7 +29,7 @@ def test_admin_hides_and_shows_one(client, riya, admin, on):
     one = "invite-01"; n = client.get("/maker/templates?kind=invite", headers=riya).json()["total"]
     assert client.put("/admin/maker/templates", headers=admin, json={"ids": [one], "on": False}).json()["hidden"] == 1
     p = client.get("/maker/templates?kind=invite", headers=riya).json(); assert p["total"] == n - 1 and one not in {t["id"] for t in p["items"]}
-    assert next(t for t in client.get("/admin/maker/templates?kind=invite", headers=admin).json()["items"] if t["id"] == one)["on"] is False
+    row = next(t for t in client.get("/admin/maker/templates?kind=invite", headers=admin).json()["items"] if t["id"] == one); assert row["on"] is False
     assert client.put("/admin/maker/templates", headers=admin, json={"ids": ["nope"], "on": False}).status_code == 422
     assert client.put("/admin/maker/templates", headers=admin, json={"ids": [one], "on": True}).json()["hidden"] == 0
     assert client.get("/maker/templates?kind=invite", headers=riya).json()["total"] == n

@@ -71,9 +71,9 @@ def test_the_whole_way(idp, client, admin, riya):
     with SessionLocal() as db: db.get(M.User, uid).totp_secret = "JBSWY3DPEHPK3PXP"; db.commit()
     r = finish(client, idp.visit(start(client))).json(); assert r.get("token") is None and r["mfaRequired"] is True      # their own second step is still asked
     with SessionLocal() as db: db.get(M.User, uid).totp_secret = None; db.commit()
-    assert client.delete(f"/org/members/{uid}", headers=riya).status_code == 200
+    out = client.delete(f"/org/members/{uid}", headers=riya); assert out.status_code == 200
     assert finish(client, idp.visit(start(client))).status_code == 403                                                # left the company
-    assert client.delete("/ent/sso/link", headers=kabir).json() == {"connected": False}                               # and can still disconnect
+    off = client.delete("/ent/sso/link", headers=kabir); assert off.json() == {"connected": False}                               # and can still disconnect
 
 
 def test_a_wrong_answer_never_signs_in(idp, client, admin, riya):
@@ -103,7 +103,7 @@ def test_the_setup_is_checked_and_a_change_waits_again(idp, client, admin, riya)
     r = client.put("/ent/sso", headers=riya, json={**SET, "clientId": "lv2", "clientSecret": ""}).json(); assert r["hasSecret"] is False and r["connected"] is False      # a kept secret is not reused for another client
     rows = client.get("/admin/ent/sso", headers=admin); assert rows.json()["items"][0]["name"] and "secret" not in rows.text.lower()
     assert client.post(f"/admin/ent/sso/{cid}/approve", headers=riya, json={**WHY, "at": rows.json()["items"][0]["at"]}).status_code == 403
-    assert client.delete("/ent/sso", headers=riya).json()["status"] == "none" and client.get("/ent/sso", headers=riya).json()["connected"] is False
+    off = client.delete("/ent/sso", headers=riya); assert off.json()["status"] == "none" and client.get("/ent/sso", headers=riya).json()["connected"] is False
 
 
 def test_it_opens_the_companys_pages_and_nothing_of_the_persons_own(idp, client, admin, riya):
@@ -122,7 +122,7 @@ def test_it_opens_the_companys_pages_and_nothing_of_the_persons_own(idp, client,
     assert client.get("/me", headers=kabir).status_code == 200                                                        # their own sign-in was not touched
     from app.realtime import _auth
     assert _auth(s["token"])[0] is None and _auth(kabir["Authorization"][7:])[0] == uid                               # no live messages either
-    assert client.delete("/ent/sso/link", headers=kabir).status_code == 200 and client.get("/me", headers=co).status_code == 403 and link().status_code == 200
+    off = client.delete("/ent/sso/link", headers=kabir); assert off.status_code == 200 and client.get("/me", headers=co).status_code == 403 and link().status_code == 200
     assert client.get("/me", headers=co).status_code == 403                                                           # an older sign-in does not come back with a new connection
     s = {"Authorization": f"Bearer {enter().json()['token']}"}; assert client.post("/auth/logout-all", headers=kabir).status_code == 200
     assert client.get("/me", headers=s).status_code == 401 and enter().status_code == 403                             # signed out everywhere: connect again

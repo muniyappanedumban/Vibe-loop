@@ -52,5 +52,5 @@ def test_short_video(client, riya, on, monkeypatch):
             got = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "csv=p=0", p], capture_output=True, text=True, timeout=30).stdout
             assert "720,900" in got and "audio" not in got and 5.8 <= float(got.strip().splitlines()[-1]) <= 6.2, got
         subprocess.run([FFMPEG, "-v", "error", "-i", p, "-vf", "select=eq(n\\,0)+eq(n\\,149)", "-fps_mode", "passthrough", os.path.join(d, "f%d.png")], check=True, timeout=30)
-        assert Image.open(os.path.join(d, "f1.png")).tobytes() != Image.open(os.path.join(d, "f2.png")).tobytes()      # it really moves
+        one, two = (Image.open(os.path.join(d, f)).tobytes() for f in ("f1.png", "f2.png")); assert one != two      # it really moves
     monkeypatch.setitem(BASE["features"], "photoMaker", False); cache.clear(); assert go(body).status_code == 404

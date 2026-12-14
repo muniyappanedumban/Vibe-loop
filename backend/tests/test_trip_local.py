@@ -38,7 +38,7 @@ def test_drafts_source_and_age(client, riya, admin, on, india):
         r = db.get(M.KV, (L.NS, "TN:nil")); r.value = {"items": [{**r.value["items"][0], "checked": M.now_ms() - 91 * L.DAY}]}; db.commit()
     f = see(district="TN:nil")["items"][0]; assert f["old"] and f["low"] is None and f["closes"] is None and f["gate"] is False      # old: the numbers are not shown
     assert client.get("/admin/travel/local", headers=admin).json()["areas"][0]["old"] == 1
-    assert next(s for s in see()["states"] if s["code"] == "TN")["lines"] == 1 and do("hide").status_code == 200 and see(district="TN:nil")["items"] == [] and do("remove").json()["items"] == []
+    tn = next(s for s in see()["states"] if s["code"] == "TN"); assert tn["lines"] == 1 and do("hide").status_code == 200 and see(district="TN:nil")["items"] == [] and do("remove").json()["items"] == []
     assert client.get("/travel/local?state=ZZ", headers=riya).status_code == 404 and client.get("/travel/local?lat=36.9&lng=97.9", headers=riya).status_code == 404
 
 def test_starter_is_only_drafts_and_never_twice(client, riya, admin, on, india):
