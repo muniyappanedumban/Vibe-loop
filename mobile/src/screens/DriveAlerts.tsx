@@ -27,7 +27,7 @@ export function DriveAlerts({ route }: any) {
       call<{ places: RoadPoint[] }>('GET', `/travel/map/places?lat=${f.lat.toFixed(3)}&lng=${f.lng.toFixed(3)}&layer=near:road&side=${side}`).then(r => { pts.current = r.places; got.current = at; setNoPts(false); }).catch(() => setNoPts(true)); }      // tried again after half a minute
     const a = nextAlert(f, pts.current, told.current, now); if (a) { told.current[a.p.id] = now; speak(alertLine(a.p, a.m)); return; }
     if (tooFast(f.kmh, lim.current) && now - fast.current > 30_000) { fast.current = now; speak($t(K + 'slow', 'You are over the speed you chose')); } };
-  const stop = () => { sub.current?.remove(); sub.current = null; still.current = 0; tried.current = 0; got.current = null; stayAwake(false); setOn(false); setKmh(null); setNoPts(false); };
+  const stop = () => { sub.current?.remove(); sub.current = null; still.current = 0; tried.current = 0; got.current = null; stayAwake(false); setOn(false); setKmh(null); setNoPts(false); setLine(''); };
   const start = async () => { if (starting.current || sub.current) return; starting.current = true; setErr('');
     try { const L = require('expo-location'); const p = await askPlace(L);
       if (!p.granted) { setErr($t(K + 'no_perm', 'Location is off for LoopVib. Turn it on in the phone settings to use drive alerts.')); return; }
