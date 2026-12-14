@@ -51,6 +51,7 @@ PUBLIC = {
     "GET /_site/blog",
     "GET /_site/blog/{slug}",
     "GET /_site/c/{name}",
+    "GET /_site/call/{token}",      # a call summary by its secret link: only after somebody on the call made it, ends by itself, never indexed (call_summary.py, callSummaryShare OFF)
     "GET /_site/categories",
     "GET /_site/communities",
     "GET /_site/delete-account",
