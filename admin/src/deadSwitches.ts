@@ -14,6 +14,12 @@ export const NOT_BUILT: Record<string, string> = {
   headsetDetect: 'noticing a connected headset needs a phone part that comes after launch',
   strongClean: 'the strongest voice clean-up needs a phone part that comes after launch',
   learnRouteNotify: 'notices about saved Learn Route listings are not built yet',
+  oneTapDeals: 'One Tap deals is not built yet; One Tap has food, rides and your orders today',
+  oneTapFlights: 'One Tap flights is not built yet; One Tap has food, rides and your orders today',
+  oneTapGifts: 'One Tap gifts is not built yet; One Tap has food, rides and your orders today',
+  oneTapGrocery: 'One Tap grocery is not built yet; One Tap has food, rides and your orders today',
+  oneTapHotels: 'One Tap hotels is not built yet; One Tap has food, rides and your orders today',
+  oneTapParcel: 'One Tap parcel is not built yet; One Tap has food, rides and your orders today',
 };
 /** L1792 (vibeloop5 bg, 5 Dec): admin switch names the server doesn't know yet. Shown NOT CONNECTED with what each is for and who owns it;
  *  none is deleted. vibeloop3, 12 Dec: 'no feature' — hidden from the admin lists (featureKeys and the Feature switches card); the other six of L1792 are read today. When a lane connects one, it adds the key to the server registry (BASE + META) and takes it out of here. */
