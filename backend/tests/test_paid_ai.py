@@ -33,7 +33,11 @@ def test_off_by_default_and_not_a_feature_switch(client, admin):
 
 
 def test_no_paid_call_on_any_ai_path_while_locked(client, admin, riya, all_on):
-    client.put("/admin/rji/models", headers=admin, json={"externalOn": True}); client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"free": "advanced"}})
+    r = client.put("/admin/rji/models", headers=admin, json={"externalOn": True}); assert r.status_code == 409 and "locked" in r.json()["detail"]
+    with SessionLocal() as db:      # a value saved before the lock existed counts for nothing
+        db.merge(M.KV(ns=rji_models.NS, key="models", value={"externalOn": True})); db.commit(); assert rji_models.config(db)["externalOn"] is False
+    assert client.get("/admin/rji/models", headers=admin).json()["externalOn"] is False
+    client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"free": "advanced"}})
     with SessionLocal() as db:
         assert claude_ai.config(db) is None and claude_ai.help_reply(db, "how do I hide likes", [], "en") is None
         u = db.get(M.User, "usr_riya"); assert rji_models.external_reply(db, u, {**rji_models.DEFAULTS, "externalOn": True}, [{"from": "user", "text": "hi"}]) is None
