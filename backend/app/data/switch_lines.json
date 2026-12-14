@@ -601,8 +601,7 @@
 },
 "entSso": {
 "name": "Company sign-in",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "People of a company can sign in on the Ads website with the company's own sign-in, after staff approved it and they connected their account."
 },
 "enterprise": {
 "name": "LoopVib for Enterprise",
@@ -1006,18 +1005,15 @@
 },
 "learnRouteAds": {
 "name": "Learn Route ads",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "A business can advertise its own checked Learn Route listing in Glow. Also needs the website or app switch below."
 },
 "learnRouteAdsMobile": {
 "name": "Learn Route ads (app)",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "Businesses can make Learn Route ads in the app."
 },
 "learnRouteAdsWeb": {
 "name": "Learn Route ads (website)",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "Businesses can make Learn Route ads on the Ads website."
 },
 "learnRouteFeatured": {
 "name": "Featured learning listings",
@@ -1029,13 +1025,11 @@
 },
 "learnRouteGlow": {
 "name": "Learn Route in Glow",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "Shows Learn Route as a row on the Find page in Glow."
 },
 "learnRouteHush": {
 "name": "Learn Route in Hush",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "People can send a checked Learn Route place or course into a Hush chat as a card."
 },
 "learnRouteLanding": {
 "name": "Learn Route on website",
@@ -1055,8 +1049,7 @@
 },
 "learnRouteNotify": {
 "name": "Learn Route notices",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "People who saved a Learn Route listing get a notice in the app when it changes or is taken off."
 },
 "learnRouteOnline": {
 "name": "Online courses",

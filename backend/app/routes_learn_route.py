@@ -208,7 +208,18 @@ class ListingIn(BaseModel):
     price: Literal["free", "paid", "external"]; priceText: str = Field(default="", max_length=80)
     languages: list[str] = Field(default_factory=list, max_length=12); area: AreaIn = Field(default_factory=AreaIn)
     published: bool = False; featured: bool = False; reason: str = Field(min_length=3, max_length=300)
+    business: str = Field(default="", max_length=60)      # the business that runs it (its id or the owner's @ID): only that one may advertise it (learn_route_ads.py)
     lat: float | None = None; lng: float | None = None      # the place on the map, optional (learnRouteMap); inside India only
+
+
+def _business(db: Session, v: str) -> dict:
+    """The business staff named, as its id; by its owner's @ID too. Nobody by that name: refused, never guessed."""
+    v = v.strip()
+    if not v: return {"business": ""}
+    from . import models_ads as A
+    a = db.get(A.Advertiser, v[:40]) or db.scalar(select(A.Advertiser).join(M.User, M.User.id == A.Advertiser.owner_id).where(M.User.handle == "@" + v.lstrip("@").lower()))
+    if not a: raise HTTPException(400, "No business account with that ID")
+    return {"business": a.id, "businessName": a.business_name}
 
 
 def _clean(b: ListingIn, cats: dict) -> dict:
@@ -241,7 +252,7 @@ def admin_listings(status: Literal["pending", "verified", "rejected", "archived"
 @router.post("/admin/learn-route/listings")
 def admin_add_listing(b: ListingIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if len(_listing_rows(db)) >= MAX_LISTINGS: raise HTTPException(400, f"At most {MAX_LISTINGS} listings")
-    l = {"id": "lr_" + secrets.token_hex(6), **_clean(b, {c["id"]: c for c in _cats(db)}), "status": "pending", "by": _tag(a.id), "at": M.now_ms()}
+    l = {"id": "lr_" + secrets.token_hex(6), **_clean(b, {c["id"]: c for c in _cats(db)}), **_business(db, b.business), "status": "pending", "by": _tag(a.id), "at": M.now_ms()}
     db.add(M.KV(ns=NS, key=f"l:{l['id']}", value=l))
     audit(db, a.handle, "learnRoute.listing_add", f"{l['id']} {l['name']}: {b.reason}"[:500]); db.commit()
     return l
@@ -257,7 +268,7 @@ def _locked(db: Session, lid: str) -> M.KV:
 def admin_edit_listing(lid: str, b: ListingIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     r = _locked(db, lid); cur = r.value
     if cur.get("status") == "archived": raise HTTPException(409, "Bring it back from the archive first")
-    r.value = {**cur, **_clean(b, {c["id"]: c for c in _cats(db)}), "status": "pending", "by": _tag(a.id), "at": M.now_ms()}      # an edit is checked again, by somebody else
+    r.value = {**cur, **_clean(b, {c["id"]: c for c in _cats(db)}), **({"businessName": "", **_business(db, b.business)} if "business" in b.model_fields_set else {}), "status": "pending", "by": _tag(a.id), "at": M.now_ms()}      # an edit is checked again, by somebody else
     audit(db, a.handle, "learnRoute.listing_edit", f"{lid}: {b.reason}"[:500]); db.commit()
     return r.value
 

@@ -8,13 +8,14 @@ import { ask } from '../Ask';
 type Cat = { id: string; name: string; order: number; published: boolean; enabled: boolean; archived: boolean };
 type Status = 'pending' | 'verified' | 'rejected' | 'archived';
 type Listing = { id: string; category: string; kind: 'physical' | 'online'; name: string; address: string; url: string; price: 'free' | 'paid' | 'external';
-  status: Status; published: boolean; featured: boolean; summary: string };
+  status: Status; published: boolean; featured: boolean; summary: string; business?: string; businessName?: string;
+  description?: string; appLink?: string; priceText?: string; languages?: string[]; area?: { states: string[]; cities: string[]; pins: string[] }; lat?: number; lng?: number };
 const TONE: Record<Status, string> = { pending: 'amber', verified: 'green', rejected: 'red', archived: 'gray' };
 /** The optional map point of a place: both numbers or neither, inside India (the server checks the same). '' = fine. */
 export const pointErr = (lat: string, lng: string): string => { const a = lat.trim(), b = lng.trim(); if (!a && !b) return '';
   if (!a || !b) return 'A map point needs both numbers.'; const x = Number(a), y = Number(b);
   return Number.isFinite(x) && Number.isFinite(y) && x >= 6 && x <= 37.6 && y >= 68 && y <= 97.5 ? '' : 'The map point must be inside India (latitude 6 to 37.6, longitude 68 to 97.5).'; };
-const blank = { category: '', kind: 'physical' as 'physical' | 'online', name: '', address: '', url: '', price: 'free' as 'free' | 'paid' | 'external', summary: '', pins: '', lat: '', lng: '' };
+const blank = { category: '', kind: 'physical' as 'physical' | 'online', name: '', address: '', url: '', price: 'free' as 'free' | 'paid' | 'external', summary: '', pins: '', lat: '', lng: '', business: '' };
 
 export function LearnRouteDesk() {
   const { Card, Pill } = KIT;
@@ -36,11 +37,14 @@ export function LearnRouteDesk() {
     run(() => api('/admin/learn-route/categories', { method: 'PUT', body: { reason, items: rows.map(c => ({ ...(c.id ? { id: c.id } : {}), name: c.name, published: c.published, enabled: c.enabled })) } }).then(() => setDraft(null)), 'Categories saved'); };
   const decide = async (l: Listing, to: 'verify' | 'reject' | 'archive' | 'restore') => { const reason = await why(`${to} “${l.name}”`); if (!reason) return;
     run(() => api(`/admin/learn-route/listings/${l.id}/${to}`, { method: 'POST', body: { reason } }), `${l.name}: done`); };
+  const setBusiness = async (l: Listing) => { const id = await ask(`Which business runs “${l.name}”? Its owner's @ID. Only that business may advertise it. Leave empty for none.`); if (id == null) return;
+    const reason = await why(`change the business of “${l.name}”`); if (!reason) return; const { category, kind, name, address, url, price, published, featured, summary, description, appLink, priceText, languages, area, lat, lng } = l;
+    run(() => api(`/admin/learn-route/listings/${l.id}`, { method: 'PUT', body: { category, kind, name, address, url, price, published, featured, summary, description, appLink, priceText, languages, area, ...(lat != null ? { lat, lng } : {}), business: id.trim(), reason } }), `${l.name}: saved. Somebody else checks it again before it shows.`); };
   const pins = f.pins.split(',').map(p => p.trim()).filter(Boolean);
   const ready = !!f.category && f.name.trim().length >= 2 && (f.kind === 'physical' ? f.address.trim().length >= 8 : /^https:\/\//.test(f.url.trim())) && !(f.kind === 'physical' && pointErr(f.lat, f.lng));
   const add = async () => { const reason = await why(`add “${f.name.trim()}”`); if (!reason) return;
     run(() => api('/admin/learn-route/listings', { method: 'POST', body: { category: f.category, kind: f.kind, name: f.name, address: f.address, url: f.url.trim(), price: f.price,
-      summary: f.summary, area: { pins }, published: true, reason, ...(f.kind === 'physical' && f.lat.trim() && f.lng.trim() ? { lat: Number(f.lat), lng: Number(f.lng) } : {}) } }).then(() => setF(blank)), 'Added. It shows to people only after it is verified.'); };
+      summary: f.summary, area: { pins }, published: true, reason, ...(f.business.trim() ? { business: f.business.trim() } : {}), ...(f.kind === 'physical' && f.lat.trim() && f.lng.trim() ? { lat: Number(f.lat), lng: Number(f.lng) } : {}) } }).then(() => setF(blank)), 'Added. It shows to people only after it is verified.'); };
   const addStarter = async () => { const reason = await why('add the 20 starter categories'); if (!reason) return;
     run(() => api('/admin/learn-route/categories/starter', { method: 'POST', body: { reason } }), 'Starter categories added (unpublished)'); };
   const catName = (id: string) => (cats.data?.items ?? []).find(c => c.id === id)?.name ?? id;
@@ -67,12 +71,13 @@ export function LearnRouteDesk() {
       <option value="pending">Waiting for a check</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="archived">Archived</option><option value="">All</option></select>}>
       {list.error ? <p className="muted">{list.error}</p> : !list.data ? <p className="muted">Loading…</p> : !list.data.items.length ? <p className="muted">None here.</p> :
         <table className="tbl"><tbody>{list.data.items.map(l => <tr key={l.id}>
-          <td><b>{l.name}</b><div className="small muted">{catName(l.category)} · {l.kind === 'physical' ? l.address : l.url} · {l.price}</div></td>
+          <td><b>{l.name}</b><div className="small muted">{catName(l.category)} · {l.kind === 'physical' ? l.address : l.url} · {l.price}{l.business ? ` · run by ${l.businessName || l.business}` : ''}</div></td>
           <td><Pill tone={TONE[l.status]}>{l.status}</Pill></td>
           <td className="row" style={{ gap: 4 }}>
             {l.status === 'pending' || l.status === 'rejected' ? <button className="btn sm prism" disabled={busy} onClick={() => decide(l, 'verify')}>Verify</button> : null}
             {l.status === 'pending' || l.status === 'verified' ? <button className="btn sm ghost" disabled={busy} onClick={() => decide(l, 'reject')}>Reject</button> : null}
             {l.status !== 'archived' ? <button className="btn sm ghost" disabled={busy} onClick={() => decide(l, 'archive')}>Archive</button> : <button className="btn sm ghost" disabled={busy} onClick={() => decide(l, 'restore')}>Restore</button>}
+            {l.status !== 'archived' ? <button className="btn sm ghost" disabled={busy} onClick={() => setBusiness(l)}>Business</button> : null}
           </td></tr>)}</tbody></table>}
     </Card>
     <Card title="New listing">
@@ -92,6 +97,7 @@ export function LearnRouteDesk() {
       <input className="mt" aria-label="Link" placeholder={f.kind === 'online' ? 'Course link (https)' : 'Website (https, optional)'} maxLength={2000} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} />
       <input className="mt" aria-label="Summary" placeholder="One line about it" maxLength={200} value={f.summary} onChange={e => setF({ ...f, summary: e.target.value })} />
       <input className="mt" aria-label="Only for PIN codes" placeholder="Only for these PIN codes (comma separated; empty = everywhere)" value={f.pins} onChange={e => setF({ ...f, pins: e.target.value })} />
+      <input className="mt" aria-label="Business that runs it" placeholder="Business that runs it: its owner's @ID (optional; only that business may advertise it)" maxLength={60} value={f.business} onChange={e => setF({ ...f, business: e.target.value })} />
       <button className="btn sm prism mt" disabled={busy || !ready} onClick={add}>Add for checking</button>
     </Card>
   </div>;

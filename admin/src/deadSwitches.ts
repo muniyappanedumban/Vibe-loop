@@ -1,13 +1,9 @@
 // R114 / Question 61: features no server, app or web code reads (a parent of a read key counts as read). Kept true both ways by backend/tests/test_dead_switches.py.
-export const DEAD_FEATURES: string[] = ["draftBridge", "entSso", "focusSwitch", "learnRouteAds", "learnRouteAdsMobile", "learnRouteAdsWeb", "swipeWorlds"];
+export const DEAD_FEATURES: string[] = ["draftBridge", "focusSwitch", "swipeWorlds"];
 
 /** Registered switches whose part is not built yet (audit 13 Dec): the admin says so instead of leaving a switch that looks ready. */
 export const NOT_BUILT: Record<string, string> = {
-  learnRouteAds: 'Learn Route ads (a campaign that promotes a verified listing) are not built yet',
-  learnRouteAdsWeb: 'Learn Route ads on the Ads website are not built yet',
-  learnRouteAdsMobile: 'Learn Route ads in the app\'s Ads Manager are not built yet',
   callSimpleBar: 'the simpler call buttons are not in the app yet; the phone part comes next',
-  entSso: 'company sign-in (SSO) is not built yet',
   soundWatch: 'the equaliser and louder sound while watching need a phone part that comes after launch',
   headsetDetect: 'noticing a connected headset needs a phone part that comes after launch',
   strongClean: 'the strongest voice clean-up needs a phone part that comes after launch',

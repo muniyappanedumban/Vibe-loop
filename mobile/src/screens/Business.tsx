@@ -135,7 +135,8 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);
   const [name, setName] = useState(''); const [objective, setObjective] = useState('reach');
   const pre = route?.params ?? {};   // 'Advertise this post' / 'Promote my profile' open the wizard pre-filled
-  const [kind, setKind] = useState<'sponsored_post' | 'profile_promotion'>(pre.kind === 'profile_promotion' ? 'profile_promotion' : 'sponsored_post'); const [postId, setPostId] = useState<string | null>(pre.postId ?? null);
+  const [kind, setKind] = useState<'sponsored_post' | 'profile_promotion' | 'learn'>(pre.kind === 'profile_promotion' ? 'profile_promotion' : 'sponsored_post'); const lrn = useLoad<{ items: { id: string; name: string; address?: string }[] }>('/business/learn-route/listings'), places2 = lrn.d?.items ?? [], [lrId, setLrId] = useState<string | null>(null);      // R186 Learn Route ads (OFF: 404, no choice)
+  const [postId, setPostId] = useState<string | null>(pre.postId ?? null);
   // A01: several brands under one business (#490); 404 on older servers → no brand step
   const brands = useLoad<any[]>('/business/brands'); const myBrands = (Array.isArray(brands.d) ? brands.d : []).filter((b: any) => b.status === 'active'); const [brandId, setBrandId] = useState<string | null>(null);
   const acct = useLoad<any>('/business/account'); const mine = useLoad<any>('/users/me/posts');
@@ -156,15 +157,15 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const more = anyWho(o), [who, setWho] = useState(NO_WHO), narrow = more ? whoBody(at && placed ? { ...who, areas: [] } : who, o!) : {};      // small-shop ads: age, device, languages, hours; each part OFF until the admin opens it
   const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : OBJECTIVES;
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
-  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))), true][step];
+  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || (kind === 'learn' ? !!lrId : !!postId)), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))), true][step];
   const create = async (submit: boolean) => {
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
     try {
       let mediaUrl: string | undefined; if (tray.items.length) mediaUrl = (await tray.uploadAll())[0];
       const now = Date.now(); const start = now + 5 * 60_000;
-      const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
-        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...where, ...narrow }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}) } });
+      const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind === 'learn' ? 'profile_promotion' : kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
+        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...where, ...narrow }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}), ...(kind === 'learn' && lrId ? { learnRouteId: lrId } : {}) } });
       // the message button or the form is its own part of the ad, reviewed too. If it can't be added, the draft is taken away again: it would run without its button.
       if (leads) { try { const cr = await call<any>('POST', `/business/campaigns/${c.id}/creatives`, enquiryCreative(enq, { title: title.trim(), body: body.trim() }, mediaUrl ?? '')); if (submit) await call('POST', `/business/creatives/${cr.id}/submit`); }
         catch (e: any) {
@@ -191,7 +192,11 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
             {myBrands.map((b: any) => <Chip key={b.id} label={b.verified ? `${b.name} ✓` : b.name} active={brandId === b.id} onPress={() => setBrandId(b.id)} />)}
           </View>
         </>) : null}
-        <Segmented options={[{ key: 'sponsored_post', label: 'Boost a post' }, { key: 'profile_promotion', label: 'Promote my profile' }]} value={kind} onChange={setKind} style={{ marginBottom: 12 }} />
+        <Segmented options={[{ key: 'sponsored_post', label: 'Boost a post' }, { key: 'profile_promotion', label: 'Promote my profile' }, ...(places2.length ? [{ key: 'learn' as const, label: $t("app.learn.LearnRoute.title", "Learn Route") }] : [])]} value={kind} onChange={setKind} style={{ marginBottom: 12 }} />
+        {kind === 'learn' ? <>
+          <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.learn.LearnRoute.pick_ad", "WHICH LISTING IS THE AD FOR?")}</Text>
+          {places2.map(l => <Card key={l.id} style={{ marginBottom: 6, borderColor: lrId === l.id ? C.violet : C.line }} onPress={() => setLrId(l.id)}><Row icon={lrId === l.id ? 'check' : 'book'} title={l.name} sub={l.address || undefined} /></Card>)}
+        </> : null}
         {kind === 'sponsored_post' ? (<>
           <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.pick_the_drop_to_boost", "PICK THE POST TO BOOST")}</Text>
           {(mine.d?.items ?? []).filter((p: any) => !p.hidden).slice(0, 12).map((p: any) => <Card key={p.id} style={{ marginBottom: 6, borderColor: postId === p.id ? C.violet : C.line }} onPress={() => setPostId(p.id)}><Row icon={postId === p.id ? 'check' : 'image'} title={(p.text || 'Photo post').slice(0, 60)} sub={countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))} /></Card>)}
@@ -240,7 +245,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
           {enquiryProblem(enq, tray.items.map(i => i.file.kind)) ? <Text style={T.small}>{enquiryProblem(enq, tray.items.map(i => i.file.kind))}</Text> : null}</View> : null}
       </>) : (
         <Card>
-          <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a post' : 'Promote my profile'} · ${goals.find(o => o[0] === objective)?.[1]}`} />
+          <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a post' : kind === 'learn' ? `Learn Route: ${places2.find(l => l.id === lrId)?.name ?? ''}` : 'Promote my profile'} · ${goals.find(o => o[0] === objective)?.[1]}`} />
           <Row icon="users" title={$t("app.screens.Business.audience", "Audience")} sub={`${interests.length ? interests.join(', ') : 'Everyone in Glow'}${at && placed ? ` · ${km} km around ${at.label}` : 'cities' in where ? ` · ${(where.cities as string[]).join(', ')}` : ''}${adultsOnly ? ' · 18+' : ''}${more && whoLine(who, o!) ? ` · ${whoLine(who, o!)}` : ''}`} />
           <Row icon="image" title={$t("app.screens.Business.placements", "Placements")} sub={places.map(p => PLACES.find(x => x[0] === p)?.[1]).join(', ')} />
           <Row icon="cash" title={`₹${Number(budget).toLocaleString('en-IN')} over ${days} days`} sub={daily ? `Up to ₹${daily} a day` : 'No daily cap'} />

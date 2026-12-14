@@ -37,7 +37,7 @@ import { MomentArt } from './MomentArt';
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
 export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | HushPlace;
 const isHush = (p: Place) => p.startsWith('hush_');
-type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string; /** plain sentences for this viewer, from the server */ why?: string[] };
+type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string; learnRoute?: { id: string; name: string } | null; /** plain sentences for this viewer, from the server */ why?: string[] };
 /** The kind of device, for ads made for one kind (contract v1 §5). A size, nothing that names the phone. */
 const adForm = () => { const { width, height } = Dimensions.get('window'); return Platform.OS === 'web' && width >= 1024 ? 'computer' : Math.min(width, height) >= 600 ? 'tablet' : 'mobile'; };
 const SESSION = Math.random().toString(36).slice(2, 14);
@@ -97,7 +97,8 @@ function useAdButton(ad: Ad | null, click: () => void) {
     if (b.does === 'group' && !sure) return setSure(true);      // joining shows your name to the members: asked first
     click(); setSure(false);
     if (b.does === 'form') return setForm(true);
-    if (b.does === 'chat') open(() => call('POST', `/ads/creatives/${encodeURIComponent(b.id)}/chat`));
+    if (b.does === 'learn') nav.navigate('LearnRouteDetail', { id: b.id });
+    else if (b.does === 'chat') open(() => call('POST', `/ads/creatives/${encodeURIComponent(b.id)}/chat`));
     else if (b.does === 'group') open(() => call('POST', `/groups/${encodeURIComponent(b.id)}/join`));
     else Linking.openURL(b.url).catch(() => {});
   };

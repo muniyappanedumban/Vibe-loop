@@ -6,6 +6,7 @@ import { pageOn } from './roleMenu';
 import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
 import { GoogleSignIn } from './googleSignIn';
+import { CompanySignInButton } from './sso';
 import { Icon } from './icons';
 import { defaultName } from './optional';
 import { Tickets } from './support';
@@ -109,6 +110,7 @@ export function SignIn() {
           : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
         {step.kind === 'ask' && step.method === 'password' && <button type="button" className="btn btn--link" onClick={() => setForgot(true)}>Forgot password?</button>}
         {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
+        {step.kind === 'ask' && <CompanySignInButton run={a.run} done={done} />}
         <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
           Hush stays ad-free — advertising runs on Glow only.</p>
       </form>
@@ -422,7 +424,7 @@ function GoalResult({ id }: { id: string }) {
 }
 
 type Draft = { name: string; type: string; objective: string; postId: string; url: string; pricing: string; budget: string; dailyCap: string; start: string; end: string;
-  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string; brandId: string };
+  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string; brandId: string; learnRouteId: string };
 const toDraft = (c?: Campaign): Draft => {
   const now = Date.now() + 3600_000;
   const qs = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -431,7 +433,7 @@ const toDraft = (c?: Campaign): Draft => {
     start: toIstInput(c?.startAt ?? now), end: toIstInput(c?.endAt ?? now + 7 * 86_400_000),
     countries: ((c?.targeting?.countries as string[]) ?? []).join(', '), /* what an older campaign targeted: only to warn before saving it as India */ interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
     adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'], extra: emptyExtra(c?.targeting),
-    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? '') };
+    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? ''), learnRouteId: String(c?.creative?.learnRouteId ?? '') };
 };
 const STEPS = ['Goal', 'Audience', 'Budget & schedule', 'Review'] as const;
 
@@ -492,12 +494,13 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   // A company's campaign needs a brand (the server refuses it otherwise): asked for at the first step, filled in when there is only one
   const noBrand = adv.needsBrand === true && !d.brandId;
   useEffect(() => { const one = brands.data?.filter(b => b.status === 'active') ?? []; if (noBrand && one.length === 1) setD(x => x.brandId ? x : { ...x, brandId: one[0].id }); }, [noBrand, brands.data]);
+  const lrn = useLoad(() => api<{ items: { id: string; name: string }[] }>('/business/learn-route/listings').then(r => r.items).catch(() => [] as { id: string; name: string }[]), []);      // R186 Learn Route ads (learnRouteAds + learnRouteAdsWeb, OFF: 404)
   const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string; audience?: Audience } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
   const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
   const body = () => ({ name: d.name.trim().length >= 2 ? d.name.trim() : defaultName(d.objective, d.start), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
-    creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
+    creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.type === 'profile_promotion' && d.learnRouteId ? { learnRouteId: d.learnRouteId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
     targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
     if (noBrand) { setStep(0); if (mode === 'everything') setStop(BRAND_STOP); throw new Error(brands.data?.length ? 'Choose the brand this campaign is for.' : 'Add a brand first: Company page, Brands.'); }
@@ -525,7 +528,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {adv.needsBrand && brands.data && !brands.data.length ? <p className="notice" role="status">Your company has no brand yet. A campaign needs one. <a href="#/company">Add a brand on the Company page</a>.</p> : null}
           {brands.data?.length ? <Field label={adv.needsBrand ? 'Brand *' : 'Brand'} hint={adv.needsBrand ? 'Your company’s budgets are kept for each brand.' : 'Shown as the advertiser on the ad. Leave as your business if unsure.'}><select value={d.brandId} required={adv.needsBrand === true} onChange={e => set('brandId', e.target.value)}><option value="">{adv.needsBrand ? 'Choose the brand' : adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
-          <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
+          <Field label="What are you promoting?"><select value={d.type === 'profile_promotion' && d.learnRouteId ? `lr:${d.learnRouteId}` : d.type} onChange={e => { const v = e.target.value; setD({ ...d, type: v.startsWith('lr:') ? 'profile_promotion' : v, learnRouteId: v.startsWith('lr:') ? v.slice(3) : '' }); }}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option>{lrn.data?.map(l => <option key={l.id} value={`lr:${l.id}`}>{`Learn Route: ${l.name}`}</option>)}{d.learnRouteId && lrn.data && !lrn.data.some(l => l.id === d.learnRouteId) ? <option value={`lr:${d.learnRouteId}`}>A Learn Route listing that is not open now</option> : null}</select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
           <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{goalsOffered(adv.policy?.goalsOff, d.objective).map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
@@ -571,7 +574,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
         {step === 3 && <div>
           <h2>Review</h2>
           <dl className="dl">
-            <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : 'Your profile'}</dd></div>
+            <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : d.learnRouteId ? `Learn Route: ${lrn.data?.find(l => l.id === d.learnRouteId)?.name ?? 'your listing'}` : 'Your profile'}</dd></div>
             <div><dt>Goal</dt><dd>{goalLabel(d.objective)}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
             <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
             {[['Where', placeText(extraToTargeting(d.extra))], ['For', peopleText(extraToTargeting(d.extra))]].map(([k, v]) => v ? <div key={k}><dt>{k}</dt><dd>{v}</dd></div> : null)}

@@ -417,6 +417,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
     _AI.validate(b.objective, cr)  # #178 store links
+    from .learn_route_ads import check as _lr; _lr(db, a, cr, b.type, b.placements)      # R186: a checked Learn Route listing of this business
     validate_targeting(b.targeting if b.targeting is not None else {}, db, db.get(M.User, a.owner_id))
 
 
@@ -612,6 +613,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if AP.is_house(db, c) and not AP.house_may_run(db, c): return False  # R170: a house campaign stops with its product (paused, inactive, not authorised) or the switch
     if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
+    if (c.creative or {}).get("learnRouteId") and not __import__("app.learn_route_ads", fromlist=["x"]).for_viewer(db, u, c, place): return False  # R186: only to people who may open that listing now
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
     if not c.start_at <= now < c.end_at: return False
     from .adult import is_known_adult
@@ -776,6 +778,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
                    "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "why": PPL.why(db, u, c.targeting or {}),
+                   **({"learnRoute": lr} if old.get("learnRouteId") and (lr := __import__("app.learn_route_ads", fromlist=["x"]).for_viewer(db, u, c, place)) else {}),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 

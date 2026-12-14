@@ -1,5 +1,6 @@
 /* LoopVib for Enterprise: the company panel (#/company) and the request form (#/enterprise). features.enterprise OFF; the server sends the sections this person may open and checks every call.
    Somebody who sees part of the company has no business account page, so this page stands on GET /ent/me alone. */
+import { CompanySso } from './sso';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, day, download, rupees, when } from './api';
 import { EntBranchMap } from './entBranchMap.tsx';
@@ -27,6 +28,7 @@ export function Company({ me, part }: { me: Me; part?: string }) {
   return <section className="page" data-mscreen="Company">
     <div className="page__head"><h1>{me.company.name}</h1><span className="muted small">{ROLE[me.role] ?? me.role} · {me.scope ? 'Part of the company' : 'Whole company'}</span></div>
     <nav ref={bar} className="tabs ent-tabs" aria-label="Company">{t.map(k => <a key={k} href={`#/company/${k}`} aria-current={k === p ? 'page' : undefined}>{SECTION[k]}</a>)}</nav>
+    {p === t[0] || p === 'settings' ? <CompanySso setup={p === 'settings'} /> : null}
     {!p ? <Empty title="Nothing to show yet">Ask the company owner which brands or branches you work on.</Empty> : p === 'dashboard' ? <Home /> : p === 'branches' ? <Branches me={me} /> : p === 'map' ? <MapPage me={me} /> : p === 'people' ? <People />
       : p === 'ads' ? <Ads me={me} /> : p === 'budgets' ? <Budgets me={me} /> : p === 'deals' ? <Deals me={me} /> : p === 'payments' ? <Payments me={me} /> : p === 'invoices' ? <Bills /> : p === 'activity' ? <Activity /> : p === 'rji' ? <EntRji /> : p === 'help' ? <EntHelp /> : <CompanySettings me={me} />}
   </section>;
