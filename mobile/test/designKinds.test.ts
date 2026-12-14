@@ -30,3 +30,12 @@ test('the screen counts a design once, asks before paying, and takes the photo o
   assert.match(s, /if \(!counted\.current\) \{ const now = await call<any>\('POST', '\/maker\/use'/); assert.match(s, /askFrom\(e\?\.status, e\?\.body\)/);
   assert.match(s, /pickMedia\('gallery', 'images'\)/); assert.doesNotMatch(s, /coming soon/i);
 });
+
+import { slidesOf, slideOps, SLIDE, SLIDES_MAX } from '../src/lib/designKinds.ts';
+test('story slides: an empty line starts a slide, the first line is the heading, ten at most, and every word is the person\'s own', () => {
+  const s = slidesOf('Our shop\nOpened in 2019 on Market Road.\nTwo people then.\n\n\nToday\n\nA very long single line that has no heading at all and simply runs on as the body of its slide.');
+  assert.deepEqual(s[0], { title: 'Our shop', body: 'Opened in 2019 on Market Road. Two people then.' }); assert.deepEqual(s[1], { title: 'Today', body: '' }); assert.equal(s[2].title, '');
+  assert.equal(slidesOf(Array.from({ length: 30 }, (_, i) => `Part ${i}`).join('\n\n')).length, SLIDES_MAX); assert.deepEqual(slidesOf('  \n \n'), []);
+  for (const sl of [...s, { title: LONG, body: LONG }]) for (const o of slideOps(sl, 0, 3, LOOKS[0], LONG)) { assert.ok(o.y >= 0 && o.y <= SLIDE.h, `y ${o.y}`); if (o.t === 'text') assert.ok(o.text.length <= 46); }
+  const src = readFileSync(new URL('../src/screens/StoryMaker.tsx', import.meta.url), 'utf8'); assert.match(src, /tool: 'story'/); assert.doesNotMatch(src, /rji|raji|coming soon/i);
+});

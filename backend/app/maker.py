@@ -119,37 +119,44 @@ def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     db.commit(); return status(db, u, b.tool, now)
 
 # ---------------------------------------------------------------- a design as a PDF
-PAGES_MM = {"resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
+PAGES_MM = {"resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "slide": (120, 150)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
 PNG_MAX_B64 = 8_000_000; SIDE_MAX = 2600
 
-class PdfIn(BaseModel): kind: Literal["resume", "invitation", "card", "photo"]; png: str = Field(min_length=100, max_length=PNG_MAX_B64)
+MORE_PAGES = 9
+class PdfIn(BaseModel):
+    kind: Literal["resume", "invitation", "card", "photo", "slide"]; png: str = Field(min_length=100, max_length=PNG_MAX_B64)
+    more: list[str] = Field(default=[], max_length=MORE_PAGES)      # the other slides of a story, in order; only for kind slide
 
-def design_pdf(kind: str, png: bytes) -> bytes:
-    """The picture the phone drew, on one page of the kind's size. Read as a picture and written out again, so nothing but pixels goes into the file."""
+def design_pdf(kind: str, pngs: list[bytes]) -> bytes:
+    """The pictures the phone drew, one on each page of the kind's size. Each is read as a picture and written out again, so nothing but pixels goes into the file."""
     import io
     from PIL import Image
     from reportlab.lib.units import mm
     from reportlab.lib.utils import ImageReader
     from reportlab.pdfgen import canvas
-    try:
-        im = Image.open(io.BytesIO(png))
-        if im.format != "PNG" or max(im.size) > SIDE_MAX or min(im.size) < 50: raise ValueError
-        im.load()
-    except Exception: raise HTTPException(422, "That picture can't be made into a PDF")
-    if im.mode in ("RGBA", "LA", "P"): flat = Image.new("RGB", im.size, "white"); flat.paste(im.convert("RGBA"), mask=im.convert("RGBA").split()[3]); im = flat
-    else: im = im.convert("RGB")
     w, h = (x * mm for x in PAGES_MM[kind]); out = io.BytesIO(); c = canvas.Canvas(out, pagesize=(w, h)); c.setTitle("Made with LoopVib")
-    k = min(w / im.width, h / im.height); dw, dh = im.width * k, im.height * k
-    c.drawImage(ImageReader(im), (w - dw) / 2, (h - dh) / 2, dw, dh); c.showPage(); c.save(); return out.getvalue()
+    for png in pngs:
+        try:
+            im = Image.open(io.BytesIO(png))
+            if im.format != "PNG" or max(im.size) > SIDE_MAX or min(im.size) < 50: raise ValueError
+            im.load()
+        except Exception: raise HTTPException(422, "That picture can't be made into a PDF")
+        if im.mode in ("RGBA", "LA", "P"): flat = Image.new("RGB", im.size, "white"); flat.paste(im.convert("RGBA"), mask=im.convert("RGBA").split()[3]); im = flat
+        else: im = im.convert("RGB")
+        k = min(w / im.width, h / im.height); dw, dh = im.width * k, im.height * k
+        c.drawImage(ImageReader(im), (w - dw) / 2, (h - dh) / 2, dw, dh); c.showPage()
+    c.save(); return out.getvalue()
 
 @router.post("/maker/design/pdf")
 def make_pdf(b: PdfIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """One design as a PDF. Counting and paying are /maker/use; this only wraps the picture and keeps nothing."""
     import base64, binascii
-    _need(db, u, "design")
-    try: raw = base64.b64decode(b.png, validate=True)
+    _need(db, u, "story" if b.kind == "slide" else "design")
+    if b.more and b.kind != "slide": raise HTTPException(422, "Only a story has more than one page")
+    if sum(len(x) for x in (b.png, *b.more)) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use fewer slides.")
+    try: raw = [base64.b64decode(x, validate=True) for x in (b.png, *b.more)]
     except (binascii.Error, ValueError): raise HTTPException(422, "That picture can't be made into a PDF")
-    return {"pdf": base64.b64encode(design_pdf(b.kind, raw)).decode(), "pages": 1}
+    return {"pdf": base64.b64encode(design_pdf(b.kind, raw)).decode(), "pages": len(raw)}
 
 class LinkIn(BaseModel): url: str = Field(min_length=8, max_length=500); tool: Literal["design", "story"]
 

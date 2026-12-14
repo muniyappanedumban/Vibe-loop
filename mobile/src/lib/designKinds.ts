@@ -109,3 +109,26 @@ export function layout(kind: DesignKind, v: V, look: Look): Op[] { return { resu
 /** Pixels of the saved picture: sharp enough to print (a resume is A4 at about 150 dots an inch). */
 export const pixels = (kind: DesignKind) => { const k = KINDS[kind]; const f = kind === 'resume' ? 3 : kind === 'card' ? 2.5 : 2.7; return { width: Math.round(k.w * f), height: Math.round(k.h * f) }; };
 export const fileName = (kind: DesignKind, v: V) => `${KINDS[kind].name.replace(/\s+/g, '-')}-${(s(v, KINDS[kind].need) || 'design').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 30) || 'design'}`.toLowerCase();
+
+// Story maker, slides (server switch storyMaker, OFF): the person's own words, one part on each slide. A blank line starts a new slide;
+// the first line of a part is its heading. No model writes or changes anything: what is typed is what is shown.
+export const SLIDE = { w: 400, h: 500 }; export const SLIDES_MAX = 10; export const STORY_TEXT_MAX = 2500;
+export type Slide = { title: string; body: string };
+export function slidesOf(text: string): Slide[] {
+  return text.replace(/\r/g, '').split(/\n\s*\n+/).map(p => p.trim()).filter(Boolean).slice(0, SLIDES_MAX).map(p => {
+    const [first, ...rest] = p.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    return rest.length ? { title: first, body: rest.join(' ') } : first.length <= 60 ? { title: first, body: '' } : { title: '', body: first }; });
+}
+export function slideOps(sl: Slide, i: number, n: number, L: Look, from: string): Op[] {
+  const { w, h } = SLIDE; const out: Op[] = [{ t: 'rect', x: 0, y: 0, w, h, fill: L.bg }, { t: 'rect', x: 0, y: 0, w, h: 8, fill: L.accent }];
+  const title = sl.title ? cardLines(sl.title, 20, 3) : []; const big = !sl.body;
+  const body = sl.body ? cardLines(sl.body, 34, title.length ? 11 : 14) : [];
+  let y = big ? h / 2 - (title.length - 1) * 19 : 84;
+  title.forEach(l => { out.push({ t: 'text', x: big ? w / 2 : 30, y, size: big ? 32 : 26, weight: '800', fill: L.accent, anchor: big ? 'middle' : 'start', text: l }); y += big ? 40 : 33; });
+  if (title.length && body.length) { out.push({ t: 'rect', x: 30, y: y - 12, w: 44, h: 3, fill: L.accent, r: 1.5 }); y += 18; }
+  body.forEach(l => { out.push({ t: 'text', x: 30, y, size: 17, fill: L.ink, text: l }); y += 26; });
+  const f = from.replace(/\s+/g, ' ').trim(); if (f) out.push({ t: 'text', x: 30, y: h - 24, size: 11, fill: L.soft, text: cardLines(f, 44, 1)[0] });
+  out.push({ t: 'text', x: w - 30, y: h - 24, size: 11, fill: L.soft, anchor: 'end', text: `${i + 1} / ${n}` });
+  return out;
+}
+export const SLIDE_PX = { width: 1080, height: 1350 };

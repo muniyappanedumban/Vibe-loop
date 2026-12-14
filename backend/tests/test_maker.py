@@ -123,3 +123,16 @@ def test_a_photo_cards_picture_is_not_too_large_for_the_door(client):
     assert client.post("/maker/design/pdf", json=body).status_code == 401
     assert client.post("/maker/design/pdf", json={"kind": "photo", "png": "A" * 8_200_000}).status_code == 413
     assert client.post("/maker/use", json=body).status_code == 413
+
+
+def test_story_slides_become_one_pdf_with_a_page_each_under_the_story_switch(client, riya, admin, on):
+    import base64, io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new("RGB", (400, 500), "white").save(buf, "PNG"); png = base64.b64encode(buf.getvalue()).decode()
+    r = client.post("/maker/design/pdf", headers=riya, json={"kind": "slide", "png": png, "more": [png, png]}); assert r.status_code == 200 and r.json()["pages"] == 3
+    assert b"/Count 3" in base64.b64decode(r.json()["pdf"])
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": png, "more": [png]}).status_code == 422
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "slide", "png": png, "more": [png] * (K.MORE_PAGES + 1)}).status_code == 422
+    assert client.put("/admin/maker/switch", headers=admin, json={"key": "storyMaker", "on": False}).status_code == 200; cache.clear()
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "slide", "png": png}).status_code == 403
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": png}).status_code == 200       # the design maker is its own switch

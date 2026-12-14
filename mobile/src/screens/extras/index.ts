@@ -212,7 +212,8 @@ import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrat
 import { RajiAsk } from '../RajiAsk';
 import { DriveAlerts } from '../DriveAlerts';
 import { DesignMaker } from '../DesignMaker';
-Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, DesignMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+import { StoryMaker } from '../StoryMaker';
+Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
