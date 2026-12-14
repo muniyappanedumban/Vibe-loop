@@ -33,8 +33,7 @@ def test_every_key_the_code_asks_is_registered():
     from app.my_day import PARTS as DAY_PARTS
     assert {SOUND, "myDay", *SOUND_PARTS.values()} | {sw for sw, _ in DAY_PARTS.values()} <= known      # clear_sound and my_day pass only these on
     from app import shop_ads, rji_zero, loopvib_business as LB
-    later = {"adsAge", "adsDevice", "adsGender", "adsRajiFill", "adsReadLang", "adsSmallZones"}      # small-shop ads, steps C and D: not built, so nobody registered them and they are OFF
-    assert {*shop_ads.SWITCHES.values()} - later | {*rji_zero.MAKER_SWITCH.values(), LB.MASTER, *(x[2] for x in LB.PARTS.values())} <= known      # these three ask only their own tables
+    assert {*shop_ads.SWITCHES.values(), *rji_zero.MAKER_SWITCH.values(), LB.MASTER, *(x[2] for x in LB.PARTS.values())} <= known      # these three ask only their own tables
     from app.enterprise import PARTS
     assert set(PARTS) | {"entSlabs", "entRequestForm", "entHelp", "entSso"} <= known      # enterprise.on() is asked only these
     from app.loop_sessions import SESSION_MODULES
