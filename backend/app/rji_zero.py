@@ -64,7 +64,7 @@ ASKED = [      # (fact, pattern): first match wins; only a direct question reach
 ]
 NEAR_ASK = re.compile(r"\b(near|nearby|nearest|around|close to|close by)\b", re.I)
 JOIN_WORD = re.compile(r"^((of|for|about|on|with|saying)\b|:) ?", re.I)
-NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "fuel": r"petrol|fuel|diesel|bunk",
+NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "charge": r"ev|e-?vehicle|electric (car|bike|scooter|vehicle)s?|charg(er|ers|ing)( (point|station)s?)?", "fuel": r"petrol|fuel|diesel|bunk",
               "money": r"atms?|banks?|cash", "health": r"hospitals?|clinics?|pharmac(y|ies)|medical|chemists?|doctors?", "views": r"view ?points?|hills?|sights?|places to (see|visit)"}
 TRIP_ASK = re.compile(r"\b(trip|travel|tour)\b.*\b(budget|cost|spend|estimate|total)\b|\b(budget|cost|total)\b.*\b(trip|travel|tour)\b", re.I)
 MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|visiting card|business card|resume|cv|biodata|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
@@ -157,11 +157,31 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
     group = next((g for g, rx in NEAR_WORDS.items() if re.search(r"\b(" + rx + r")\b", q, re.I)), None)
     if not group: return None
     from . import travel as T
-    if not T.may(db, u, "travelNearMe", "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
+    more = T.MORE.get(group)      # EV charging has its own switch, its own reach, and extra facts that are only as good as the open data
+    if not T.may(db, u, more[0] if more else "travelNearMe", "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
     if lat is None or lng is None: return {"kind": "needPoint", "group": group, "say": "Share where you are for this answer. It is used once and not saved."}
-    found = T.near(db, lat, lng, T.NEAR[group], T.NEAR_KM, n=5); name = T.NEAR_NAMES[group]
+    kinds, reach, name = (more[2], T.HELP_KM, more[1]) if more else (T.NEAR[group], T.NEAR_KM, T.NEAR_NAMES[group])
+    found = T.near(db, lat, lng, kinds, reach, n=5)
+    note = " Plug type is shown only where the map data has it. I can't see whether a charger is free or working right now." if group == "charge" else ""
     return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
-            "say": f"{name}: {len(found)} within {T.NEAR_KM:g} km, nearest first." if found else f"{name}: I found none within {T.NEAR_KM:g} km in our map data."}
+            "say": (f"{name}: {len(found)} within {reach:g} km, nearest first." if found else f"{name}: I don't know of any within {reach:g} km. Our map data has none there.") + note}
+
+EMERGENCY_ASK = re.compile(r"\b(emergenc(y|ies)|ambulance|police|fire (brigade|station|engine|service)|helplines?|accident|sos|in danger|help numbers?)\b", re.I)
+
+def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """Help numbers, from the one list the Emergency page uses. 112 is always said, whatever is switched off. RAJI calls nobody and sends nothing:
+    the person taps a number. The nearest hospital and police come only with a point, used once and not kept."""
+    if not EMERGENCY_ASK.search(q): return None
+    from . import travel as T
+    from .loop_help import NOTE
+    out = {"kind": "emergency", "numbers": T.EMERGENCY[:1], "hospitals": [], "police": [], "source": "LoopVib emergency list",
+           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "."}
+    if not T.may(db, u, "travelEmergency", "glow"): return out
+    out["numbers"] = T.EMERGENCY; out["open"] = "Emergency"
+    if lat is None or lng is None: out["needPoint"] = True; out["say"] += " Share where you are and I'll list the nearest hospital and police. It is used once and not saved."; return out
+    out["hospitals"] = T.near(db, lat, lng, ("hospital",), T.HELP_KM, n=3); out["police"] = T.near(db, lat, lng, ("police",), T.HELP_KM, n=3)
+    if not out["hospitals"] and not out["police"]: out["say"] += f" I don't know a hospital or police station within {T.HELP_KM:g} km: our map data has none there."
+    return out
 
 MAKER_SWITCH = {"DesignMaker": "designMaker", "PosterMaker": "posterMaker"}
 
@@ -204,7 +224,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
-    if (got := make_answer(cfg, q)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}

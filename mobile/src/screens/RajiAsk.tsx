@@ -4,7 +4,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
-import { View, Text } from 'react-native';
+import { View, Text, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -59,6 +59,13 @@ export function RajiAsk({ navigation, route }: any) {
                   {storeLinks(c).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>{storeLinks(c).map(l => <Btn key={l.label} small kind="ghost" title={l.label} onPress={() => openLinkSafely(l.url)} />)}</View> : null}
                 </View>) : null}
                 {t.a.kind === 'needPoint' ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" disabled={busy} title={$t(K + 'use_place', 'Use my place for this answer')} onPress={() => withPlace(t.q)} /> : null}
+                {t.a.kind === 'emergency' ? <>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{(t.a.numbers ?? []).map(n => <Btn key={n.n} small kind={n.n === '112' ? undefined : 'ghost'} icon="bell" title={`${n.n} · ${n.name}`} onPress={() => { Linking.openURL(`tel:${n.n}`).catch(() => {}); }} />)}</View>
+                  {[...(t.a.hospitals ?? []), ...(t.a.police ?? [])].map(p => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
+                    <Text style={T.h3}>{p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{kmText(p.km)}</Text>
+                    <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p.lat, lng: p.lng })} /></View>)}
+                  {t.a.needPoint ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" disabled={busy} title={$t(K + 'use_place', 'Use my place for this answer')} onPress={() => withPlace(t.q)} /> : null}
+                  {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="shield" title={$t(K + 'emergency_page', 'Open the emergency page')} onPress={() => navigation.navigate('Emergency')} /> : null}</> : null}
                 {t.a.kind === 'places' ? (t.a.places ?? []).map(p => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
                   <Text style={T.h3}>{p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{[kmText(p.km), p.hours].filter(Boolean).join(' · ')}</Text>
                   <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p.lat, lng: p.lng })} /></View>) : null}
