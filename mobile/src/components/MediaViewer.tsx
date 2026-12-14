@@ -8,6 +8,7 @@ import { AccessibilityInfo, AppState, I18nManager, Image, PanResponder, Pressabl
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoClip } from './VideoClip';
 import { untouched } from '../lib/travel';
+import { outside } from '../lib/playing';
 import { Look360 } from './Look360';
 import { EditedMedia } from './EditedMedia';
 import { LensOverlay } from './Lens';
@@ -40,11 +41,11 @@ function Photo({ it, W, H, onFail }: { it: ViewerItem; W: number; H: number; onF
     {need && box ? <View pointerEvents="none" style={[{ position: 'absolute', overflow: 'hidden' }, box]}><LensOverlay lens={lensWith(it.lens, it.recipe, looks)} city={it.city} /><CanvasText stickers={it.stickers} /></View> : null}</>;
 }
 
-function Item({ side, it, v, turn, W, H, top, bottom, onFail, again, fill }: { fill?: boolean; side?: 'glow' | 'hush'; top: number; bottom: number; it: ViewerItem; v: G.View3; turn: number; W: number; H: number; onFail: () => void; again: number }) {
+function Item({ side, onClose, list, it, v, turn, W, H, top, bottom, onFail, again, fill }: { onClose: () => void; list: ViewerItem[]; fill?: boolean; side?: 'glow' | 'hush'; top: number; bottom: number; it: ViewerItem; v: G.View3; turn: number; W: number; H: number; onFail: () => void; again: number }) {
   const looks = useLooksOn();
   const t = { transform: [{ translateX: v.x }, { translateY: v.y }, { rotate: `${v.r}deg` }, { scale: v.k * G.fit(v.r, W, H) }] };
   return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
-    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} resumeId={it.resumeId} side={side} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit={fill ? 'cover' : 'contain'} sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
+    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} resumeId={it.resumeId} side={side} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit={fill ? 'cover' : 'contain'} sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} player={{ title: it.caption, hush: side === 'hush', post: it.resumeId, before: onClose, list: side === 'hush' ? undefined : list.filter(x => x.kind === 'video' && untouched(x.edit, x.lens)).map(x => outside(x.uri, x.caption, false, x.resumeId)) }} active onError={onFail} />
       : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W}><CanvasText stickers={it.stickers} /></EditedMedia> : <Photo key={again} it={it} W={W} H={H} onFail={onFail} />}
     {it.over ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: 18 }]}><Text style={[x.over, { color: it.over.color, marginTop: `${(it.over.y - 0.5) * 60}%` as any }]}>{it.over.text}</Text></View> : null}
   </View>;
@@ -128,7 +129,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: drag.x }, { translateY: drag.y }] }]} {...pr.panHandlers}>
-        {what === 'media' && it && !note ? <Item side={s.theme} it={it} v={zoomable ? v : G.HOME} turn={v.r} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} fill={vz && fill} /> : null}
+        {what === 'media' && it && !note ? <Item onClose={close} list={s.items} side={s.theme} it={it} v={zoomable ? v : G.HOME} turn={v.r} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} fill={vz && fill} /> : null}
         {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 }]}><Text style={x.note}>{what === 'pending' || what === 'failed' ? it?.note ?? note : note}</Text>
           {what === 'tap' && it && s.load ? <B wide hush={hush} label={it.kind === 'video' ? 'Load video' : 'Load photo'} t="Tap to load" on={() => s.load!(it.key)} /> : null}
           {what === 'failed' && it && s.retry ? <B wide hush={hush} label={$t("app.components.MediaViewer.try_sending_again", "Try sending again")} t="Retry" on={() => s.retry!(it.key)} /> : null}

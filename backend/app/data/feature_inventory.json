@@ -4058,6 +4058,66 @@
     "place": "Glow",
     "screen": "Drafts"
   },
+  "noiseControl": {
+    "name": "Noise control",
+    "purpose": "Choose Quiet, Busy or Very loud; voices get louder and clearer in noisy places",
+    "category": "core",
+    "place": "Calls"
+  },
+  "playerEverywhere": {
+    "name": "Player on every page",
+    "purpose": "A small player stays while people use other pages; next, previous, resume and timer",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerBackground": {
+    "name": "Background play",
+    "purpose": "Sound goes on with the phone locked or another app open",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerWindow": {
+    "name": "Small video window",
+    "purpose": "The video stays in a small window over other apps",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerOpenWith": {
+    "name": "Open phone videos",
+    "purpose": "Play videos and songs kept on the phone",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerCalls": {
+    "name": "Play during calls",
+    "purpose": "A video or song can go on during a LoopVib call",
+    "category": "core",
+    "place": "Calls"
+  },
+  "playerNext": {
+    "name": "What to watch next",
+    "purpose": "Suggestions under the player from own files and people followed",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerRaji": {
+    "name": "RAJI in the player",
+    "purpose": "RAJI offers to pause, carry on, change sound or set the timer",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerFormats": {
+    "name": "More movie files",
+    "purpose": "Play MKV, AVI and other files the phone cannot open by itself",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerTv": {
+    "name": "Play on a TV",
+    "purpose": "Send a video to a TV or speaker with Chromecast or AirPlay",
+    "category": "core",
+    "place": "Posts and video"
+  },
   "clearSound": {
     "name": "Clear sound and picture",
     "purpose": "Main switch for clear sound and picture",

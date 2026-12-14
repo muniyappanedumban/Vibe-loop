@@ -94,6 +94,7 @@ import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/
 import { StepUpHost } from './src/components/StepUpHost';
 import { Downloads } from './src/screens/Downloads';
 import { MediaLibrary } from './src/screens/MediaLibrary';   // R179 (OFF)
+import { PlayerHost } from './src/components/PlayerHost';   // the media player everywhere (playerEverywhere, OFF)
 import { MakeTab } from './src/screens/MakeStart';
 import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
 import { Search } from './src/screens/Connect';
@@ -366,6 +367,7 @@ export default function App() {
       <LocationConsentHost />
       <AdsAboutHost />
       <WellbeingNudge />
+      <PlayerHost />
       <KindNudge /><LowBatteryHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
