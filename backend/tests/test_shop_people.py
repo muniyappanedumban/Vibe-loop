@@ -19,7 +19,7 @@ def crowd(monkeypatch):
 
 def shown(client, h, q="", **head): return client.get(f"/ads/slot?place=feed{q}", headers={**h, **head}).json()["ad"]
 def make(client, riya, t, **kw):
-    return client.post("/business/campaigns", headers=riya, json={"name": "x", "postId": post(client, riya), "budget": 100000, "startAt": M.now_ms() - 1000, "endAt": M.now_ms() + 7 * DAY, "targeting": t, **kw})
+    return client.post("/business/campaigns", headers=riya, json={"name": "x", **({"type": "profile_promotion"} if t.get("gender") else {"postId": post(client, riya)}), "budget": 100000, "startAt": M.now_ms() - 1000, "endAt": M.now_ms() + 7 * DAY, "targeting": t, **kw})
 def person(h_client, h, **kw):
     uid = h_client.get("/me", headers=h).json()["id"]
     with SessionLocal() as db: u = db.get(M.User, uid); u.profile = {**(u.profile or {}), **kw}; db.commit()
@@ -51,7 +51,7 @@ def test_fewer_than_a_thousand_people_is_refused_twice(client, admin, riya, sw, 
 
 def test_age_and_gender_reach_only_adults_who_told_us_and_agreed(client, admin, riya, run, sw, crowd):
     sw(*ALL); v = viewer(client, admin); person(client, v, birthDate="1995-01-01"); about = lambda g: client.put("/me/ads-about", headers=v, json={"gender": g}); assert about("woman").status_code == 200
-    c = run(targeting={"category": "beauty", "gender": "women", "age": {"min": 25, "max": 40}})["id"]
+    c = run(type="profile_promotion", postId=None, targeting={"category": "beauty", "gender": "women", "age": {"min": 25, "max": 40}})["id"]
     ad = shown(client, v); assert ad["campaignId"] == c and any("you told us" in x for x in ad["why"]) and any("age" in x for x in ad["why"])
     for g in ("man", "other", "unsaid"): about(g); assert shown(client, v) is None, g
     about("woman"); change(c, targeting={"gender": "women", "age": {"min": 41, "max": 65}}); assert shown(client, v) is None
@@ -93,3 +93,8 @@ def test_the_answer_is_the_persons_own(client, admin, riya, sw):
     from app import erase_extra as E, export_kv as X
     assert "ad_about" in X.GIVEN
     with SessionLocal() as db: E.run(db, uid); db.commit(); assert db.get(M.KV, (PP.NS, uid)) is None
+
+def test_a_promoted_post_is_never_only_for_women(client, admin, riya, sw, monkeypatch):
+    monkeypatch.setattr(PP, "count", lambda db, t, n: n); on(client, admin); business(client, admin, riya); fund(client, riya, 300000); sw(*ALL); t = {"gender": "women", "category": "beauty"}
+    for kw in ({"type": "sponsored_post", "postId": post(client, riya)}, {"objective": "followers"}):
+        c = make(client, riya, t, **kw); assert c.status_code == 200, c.text; r = client.post(f"/business/campaigns/{c.json()['id']}/submit", headers=riya); assert r.status_code == 400 and "carry names" in r.text

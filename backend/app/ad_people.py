@@ -26,6 +26,8 @@ FORMS, PLATFORMS = ("mobile", "tablet", "computer"), {"android": "android", "iph
 MAX_AREAS = 5
 GENDERS = {"women": "woman", "men": "man"}
 NAMELESS, NAMED_BUTTONS = ("image", "video", "carousel", "blink", "flick", "audio", "text", "banner_ad"), ("Call now", "Message us", "Join group")      # with gender: only ads that hand over nobody's name
+NAMED_SITES = ("wa.me", "whatsapp.com", "m.me", "messenger.com", "t.me", "telegram.me", "telegram.org", "ig.me", "signal.me", "line.me", "viber.com", "forms.gle")      # an address that opens a chat or a form; a short link can't be seen through, staff open it at the review
+NAMED_GOALS = ("leads", "enquiries", "followers")
 LANGS = ("en", "hi", "ta", "te", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ur")
 
 
@@ -167,9 +169,15 @@ def count(db: Session, t: dict, stop_at: int) -> int:
         if n >= stop_at: break
     return n
 
-def nameless(t: dict, fmt: str, cta: str | None) -> None:
+def _named_site(url) -> bool:
+    from urllib.parse import urlsplit
+    try: p = urlsplit(str(url or "").strip().lower()); host = (p.hostname or "").rstrip(".")
+    except ValueError: return True
+    return any(host == h or host.endswith("." + h) for h in NAMED_SITES) or (host == "docs.google.com" and p.path.startswith("/forms")) or (host.endswith("instagram.com") and p.path.startswith("/direct"))
+
+def nameless(t: dict, fmt: str, cta: str | None, urls: list = ()) -> None:
     """An ad only for women (or men) with a chat, a form, a call or an order would tell the business that this named person said so."""
-    if t.get("gender") and (fmt not in NAMELESS or cta in NAMED_BUTTONS):
+    if t.get("gender") and (fmt not in NAMELESS or cta in NAMED_BUTTONS or any(_named_site(x) for x in urls)):
         raise HTTPException(400, "An ad that chooses a gender can't open a chat, a form, a call, a group or an order, because the business would learn that person's gender. Use a photo, video or text ad that opens your website, or leave out the gender")
 
 def check_submit(db: Session, c: A.Campaign) -> None:
@@ -183,7 +191,9 @@ def check_submit(db: Session, c: A.Campaign) -> None:
     if norm_cat(t.get("category")) in SHOP.NO_AGE_GENDER or db.scalar(select(AdCreative.id).where(AdCreative.campaign_id == c.id, AdCreative.format == "job_ad").limit(1)):
         raise HTTPException(400, "Ads for jobs, property and loans can't choose an age or a gender")
     if t.get("gender"):
-        for f, cta in db.execute(select(AdCreative.format, AdCreative.cta).where(AdCreative.campaign_id == c.id)): nameless(t, f, cta)
+        if c.post_id or c.objective in NAMED_GOALS: raise HTTPException(400, "An ad that chooses a gender can't promote a post or ask for leads, enquiries or followers, because likes, comments, follows and answers carry names. Make a photo, video or text ad, or leave out the gender")
+        old = c.creative or {}; nameless(t, "image", old.get("cta"), [old.get("url")])
+        for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id)): nameless(t, x.format, x.cta, [x.url, *((m or {}).get("url") for m in x.media or [])])
     least = max(MIN_SHOWN, int(SHOP.settings(policy(db))["minPeople"]))
     if count(db, t, least) < least: raise HTTPException(400, f"Fewer than {least:,} people match this age, gender and place. Choose a wider age or a larger place, or leave out the gender")
 

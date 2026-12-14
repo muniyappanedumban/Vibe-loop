@@ -48,7 +48,7 @@ def test_the_answer_can_be_taken_back_after_the_age_changed(client, admin, sw):
     with SessionLocal() as db: r = db.get(M.KV, (PP.NS, uid)); assert r is None or r.value.get("gender") == "unsaid"
 
 def test_staffs_preview_does_not_tell_a_persons_gender(client, admin, run, sw, crowd):
-    sw(*ALL); v = viewer(client, admin); uid = person(client, v, birthDate="1995-01-01"); client.put("/me/ads-about", headers=v, json={"gender": "woman"}); c = run(targeting={"gender": "women", "category": "beauty"})["id"]
+    sw(*ALL); v = viewer(client, admin); uid = person(client, v, birthDate="1995-01-01"); client.put("/me/ads-about", headers=v, json={"gender": "woman"}); c = run(type="profile_promotion", postId=None, targeting={"gender": "women", "category": "beauty"})["id"]
     seen = lambda: c in client.get(f"/admin/ads/auction/preview?userId={uid}", headers=admin).text
     a = seen(); client.put("/me/ads-about", headers=v, json={"gender": "man"}); assert a == seen()
 

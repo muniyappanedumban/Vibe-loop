@@ -54,13 +54,19 @@ def on(db: Session, u: M.User | None, part: str) -> bool:
 def need(db: Session, u: M.User, part: str) -> None:
     if not on(db, u, part): raise HTTPException(404, "Not found")
 
+def raji_answers(db: Session, u: M.User) -> bool:
+    """RAJI's own gate, asked without counting a use: off by the admin or by the person, no button for it."""
+    from .rji_ai import gate
+    try: gate(db, u, "ads", count=False); return True
+    except HTTPException: return False
+
 @router.get("/business/ads/options")
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ad_pricing import account_types, price
     from .routes_advertisers import policy, radius_policy
     pol = policy(db); s = settings(pol); rp = radius_policy(db); cpm = price(pol, {}, db, places(pol), account_types(db, u))["cpm"]
     is_on = {k: on(db, u, k) for k in SWITCHES}; is_on["slotPrices"] = is_on["slots"] and is_on["slotPrices"]
-    is_on["raji"] = is_on["raji"] and is_on["easy"] and feature(db, u, "rji") is True and feature(db, u, "rjiAds") is True      # RAJI itself is off: no button for it
+    is_on["raji"] = is_on["raji"] and is_on["easy"] and raji_answers(db, u)
     slots = [{k: x[k] for k in ("id", "name", "from", "to")} | {"cpm": cpm * x["bps"] // 10000 if is_on["slotPrices"] else None} for x in table(pol)] if is_on["slots"] else []
     return {"on": is_on, "slots": slots, "minBudget": pol["minBudget"], "cpm": cpm,
             "radius": {k: rp[k] for k in ("enabled", "minKm", "maxKm")}, "minSlotMinutes": s["minSlotMinutes"], "maxZones": 5, "maxPins": 100,
@@ -188,6 +194,7 @@ class EasyIn(BaseModel):
     days: int = Field(ge=1, le=90)
     slots: list[str] | None = Field(default=None, max_length=12)      # ids from options.slots; none = all day
     category: str | None = Field(default=None, max_length=40)
+    targeting: dict | None = None      # who it is for, when chosen already: age, gender, devices, langs, interests, category
     brandId: str | None = Field(default=None, max_length=40)      # a company that keeps its budgets per brand names one
 
 def place_targeting(p: Place) -> dict:
@@ -209,6 +216,9 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if not where: raise HTTPException(409, "Ads aren't shown in the feed right now. Try again later")
     if not b.photo and len(line) < 10: raise HTTPException(400, "Write at least 10 letters, or add a photo")
     t = place_targeting(b.place)
+    if b.targeting:
+        if (bad := set(b.targeting) - {"age", "gender", "devices", "langs", "interests", "category"}): raise HTTPException(400, f"Not on the easy form: {', '.join(sorted(bad))}. Use the long form for it")
+        t |= b.targeting
     if b.category: t["category"] = b.category
     if b.slots: t["slots"] = {"ids": b.slots}
     now = M.now_ms()
