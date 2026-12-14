@@ -13,7 +13,7 @@ ABOUT = [      # (question, answer, screen to open). Only what the app really do
      "Open Ads Manager, create a campaign, choose the place and the budget, and send it for review. Our team checks every ad before it can be shown.", None),
 ]
 _N = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,15}(?:\.\d{1,4})?)"
-PERCENT = re.compile(r"(\d{1,3}(?:\.\d{1,3})?)\s?(?:%|percent|per cent)\s?(gst|tax|discount|off)?\s?(?:of|on|for|from)?\s+" + _N + r"(?![\d%])", re.I)
+PERCENT = re.compile(r"(\d{1,3}(?:\.\d{1,3})?)\s?(?:%|percent|per cent)\s?(gst|tax|discount|off)?\s?(?:of|on|for|from)?\s+" + _N + r" ?(?:rupees|/-)? ?[=?.]*$", re.I)      # the number ends the question: "12% for 5 years" is no sum
 SUM = re.compile(r"^(?:what(?:'s| is)|how much is|calculate|solve)?\s*" + _N + r"\s*(\+|-|−|\*|x|×|/|÷|plus|minus|times|into|divided by)\s*" + _N + r"\s*[=?. ]*$", re.I)
 
 def _num(t: str) -> Decimal | None:
@@ -28,6 +28,7 @@ def show(n: Decimal) -> str:
     part = part.rstrip("0"); return sign + (head + "," if head else "") + tail + ("." + part if part else "")
 
 def sums(q: str) -> str | None:
+    q = " ".join(q.split())      # single spaces: the patterns never try the same run of spaces twice
     if m := PERCENT.search(q):
         p, base = _num(m[1]), _num(m[3])
         if p is None or base is None: return None
