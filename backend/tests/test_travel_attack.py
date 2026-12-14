@@ -3,7 +3,6 @@ import pytest
 from sqlalchemy import func, select
 from app import travel as T
 from app.cache import cache
-from app.config_resolver import BASE
 from app.db import Base, SessionLocal
 from tests.test_travel import on  # noqa: F401
 from tests.test_travel_map import _load_more, _sw

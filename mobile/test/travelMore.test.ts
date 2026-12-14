@@ -29,7 +29,7 @@ test('emergency numbers: seven kept in the app, 112 always first, only real numb
 });
 test('the emergency page works without Places and travel, and opens offline from the phone', () => {
   assert.match(src('src/lib/travel.ts'), /const ALONE = new Set\(\['view360', 'travelEmergency'\]\)/);
-  const e = src('src/screens/Emergency.tsx'); assert.match(e, /loadKept\(\)\.then\(setKept\)/); assert.match(e, /adminOpen\(s\.cfg\.features as any, 'travelEmergency', side\)/);
+  const e = src('src/screens/Emergency.tsx'); assert.match(e, /loadKept\(\)\.then\(k => \{ setKept\(k\);/); assert.match(e, /placed \? clean\(a\.state\) : was\.state/); assert.match(e, /adminOpen\(s\.cfg\.features as any, 'travelEmergency', side\)/);
   assert.match(src('src/lib/sectionSwitches.ts'), /Emergency: 'travelEmergency'/);
 });
 test('the map carries its own name; the data credit is one tap away and has no switch', () => {
