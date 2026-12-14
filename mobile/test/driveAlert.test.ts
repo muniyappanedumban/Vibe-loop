@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { alertLine, kmhOf, metres, needPoints, nextAlert, reach, tooFast, AGAIN_MS } from '../src/lib/driveAlert';
+import { ahead, bearing, parked, alertLine, kmhOf, metres, needPoints, nextAlert, reach, tooFast, AGAIN_MS } from '../src/lib/driveAlert';
 
 const cam = { id: 'c1', name: 'Camera', kind: 'speed_camera', lat: 9.9700, lng: 76.2400 }, toll = { id: 't1', name: 'Toll', kind: 'toll', lat: 9.9760, lng: 76.2400 };
 test('drive alerts: the nearest marked point inside the reach, told once in ten minutes', () => {
@@ -19,7 +19,7 @@ test('drive alerts: the speed is the person\u2019s own limit, and points are ask
 });
 test('drive alerts: started by a tap, foreground only, stopped on leaving, nothing kept', () => {
   const s = readFileSync(new URL('../src/screens/DriveAlerts.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(s, /Background|AsyncStorage|startLocationUpdates|TaskManager/); assert.match(s, /return \(\) => \{ here\.current = false; sub\.current\?\.remove\(\); sub\.current = null; \}; \}, \[open\]\)/);
+  assert.doesNotMatch(s, /Background|AsyncStorage|startLocationUpdates|TaskManager/); assert.match(s, /return \(\) => \{ here\.current = false; sub\.current\?\.remove\(\); sub\.current = null; stayAwake\(false\); \}; \}, \[open\]\)/);
   assert.ok(s.indexOf('watchPositionAsync') > s.indexOf('const start = async')); assert.doesNotMatch(s, /useEffect\([^)]*start\(/); assert.match(s, /toFixed\(3\)/);
   assert.match(readFileSync(new URL('../src/lib/sectionSwitches.ts', import.meta.url), 'utf8'), /DriveAlerts: 'travelDriveAlerts'/);
 });
@@ -27,4 +27,13 @@ test('drive alerts: started by a tap, foreground only, stopped on leaving, nothi
 test('leaving the page always lets go of the place, also while the phone is still asking', () => {
   const page = readFileSync(new URL('../src/screens/DriveAlerts.tsx', import.meta.url), 'utf8');
   assert.match(page, /if \(!here\.current\) \{ w\.remove\(\); return; \}/); assert.match(page, /if \(!open\) stop\(\)/);
+});
+
+test('drive alerts: silent while parked, and nothing about a point already passed', () => {
+  const at = { lat: 9.9680, lng: 76.2400, kmh: 40 };
+  assert.equal(parked(0), true); assert.equal(parked(4), true); assert.equal(parked(5), false); assert.equal(parked(null), false);
+  assert.equal(nextAlert({ ...at, kmh: 0 }, [cam], {}, 1_000_000), null); assert.ok(nextAlert({ ...at, kmh: null }, [cam], {}, 1_000_000));
+  assert.ok(Math.abs(bearing(at, cam)) < 1); assert.equal(ahead({ ...at, dir: 10 }, cam), true); assert.equal(ahead({ ...at, dir: 350 }, cam), true); assert.equal(ahead({ ...at, dir: 180 }, cam), false);
+  assert.equal(nextAlert({ ...at, dir: 180 }, [cam], {}, 1_000_000), null); assert.ok(nextAlert({ ...at, dir: -1 }, [cam], {}, 1_000_000), 'direction unknown: told');
+  const s = readFileSync(new URL('../src/screens/DriveAlerts.tsx', import.meta.url), 'utf8'); assert.match(s, /PARKED_MS\) \{ stop\(\)/); assert.ok(s.indexOf('stayAwake(true)') > s.indexOf('sub.current = w'));
 });

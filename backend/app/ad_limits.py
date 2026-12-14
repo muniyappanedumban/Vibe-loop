@@ -40,4 +40,4 @@ def kyc_open(db: Session, adv, c, pol: dict) -> None:
     if int(other) + int(c.budget) <= free: return
     k = db.get(CreatorKyc, adv.owner_id)
     if k and k.status == "verified": return
-    raise HTTPException(403, f"Above ₹{free / 100:,.0f} a month, add your PAN in KYC before ads run")
+    raise HTTPException(403, f"This ad takes your ads this month above ₹{free / 100:,.0f}. Add your PAN first. Your ad is saved as a draft.")

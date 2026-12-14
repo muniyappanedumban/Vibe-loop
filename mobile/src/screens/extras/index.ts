@@ -361,6 +361,8 @@ import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChat
 Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
 import { BizCatalogue, BizOrders, BizBook } from '../../chat/screens/BizShopKeep';
 Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook });   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
+import { OneTapShop } from '../OneTapAsk';
+Object.assign(ADDON_SCREENS, { OneTapShop });   // One Tap requests, the business's side (oneTap + one of its kinds, OFF)
 import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';
 import { HushBusiness } from '../../chat/screens/HushBusiness';
 Object.assign(ADDON_SCREENS, { BizInbox, BizInboxChat, HushBusiness });   // features.bizInbox / hushBusiness, OFF

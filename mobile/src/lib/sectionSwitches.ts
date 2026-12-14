@@ -44,7 +44,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   TravelHome: ['travel', 'travelHome'], TravelList: ['travel', 'travelList'], TripCost: ['travel', 'travelCost'], LocalGuide: ['travel', 'travelLocal'], Trips: ['travel', 'travelTrips'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
   MyAlgorithm: ['myAlgorithm'],   // my_algorithm.py
   CompanyPanel: ['enterprise'],   // enterprise.py
-  OneTap: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
+  OneTap: ['oneTap'], OneTapShop: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
 };

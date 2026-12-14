@@ -183,6 +183,8 @@ def onetap_loop(stop, every_sec: int = 3600):
     while not stop.wait(every_sec):
         try:
             with SessionLocal() as db: purge(db)
+            from .onetap_requests import purge as requests_purge
+            with SessionLocal() as db: requests_purge(db)
         except Exception as e: log.error("onetap purge failed (%s)", type(e).__name__)
 
 

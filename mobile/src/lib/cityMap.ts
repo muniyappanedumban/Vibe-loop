@@ -129,10 +129,11 @@ export const CREDIT_MS = 5000;
 // Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons, and All India > state > district > town. Never asks for the person's place.
 export type HomeInfo = { mapName: string; buttons: { key: string; name: string }[]; search: boolean; cities: { area: string; places: number }[] };
 export const HOME_ICON: Record<string, string> = { map: 'layers', fuel: 'bolt', health: 'heart', food: 'gift', views: 'compass', rental: 'motion', charge: 'bolt', public: 'globe', fit: 'motion', night: 'star',
-  travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar', cost: 'cash', local: 'book' };
+  travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar', cost: 'cash', local: 'book', drive: 'bolt' };
 /** Where a home button goes: its own page, or the map opened on that group. */
 export function homeTarget(key: string, side: string): { route: string; params: Record<string, unknown> } {
   if (key === 'emergency') return { route: 'Emergency', params: { side } };
+  if (key === 'drive') return { route: 'DriveAlerts', params: { side } };
   if (key === 'list') return { route: 'TravelList', params: { side } };
   if (key === 'trips') return { route: 'Trips', params: { side } };
   if (key === 'local') return { route: 'LocalGuide', params: { side } };

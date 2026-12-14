@@ -1,5 +1,5 @@
 // R114 / Question 61: features no server, app or web code reads (a parent of a read key counts as read). Kept true both ways by backend/tests/test_dead_switches.py.
-export const DEAD_FEATURES: string[] = ["draftBridge", "entSso", "focusSwitch", "learnRouteAds", "learnRouteAdsMobile", "learnRouteAdsWeb", "oneTapDeals", "oneTapFlights", "oneTapGifts", "oneTapGrocery", "oneTapHotels", "oneTapParcel", "swipeWorlds"];
+export const DEAD_FEATURES: string[] = ["draftBridge", "entSso", "focusSwitch", "learnRouteAds", "learnRouteAdsMobile", "learnRouteAdsWeb", "swipeWorlds"];
 
 /** Registered switches whose part is not built yet (audit 13 Dec): the admin says so instead of leaving a switch that looks ready. */
 export const NOT_BUILT: Record<string, string> = {
@@ -11,12 +11,6 @@ export const NOT_BUILT: Record<string, string> = {
   soundWatch: 'the equaliser and louder sound while watching need a phone part that comes after launch',
   headsetDetect: 'noticing a connected headset needs a phone part that comes after launch',
   strongClean: 'the strongest voice clean-up needs a phone part that comes after launch',
-  oneTapDeals: 'One Tap deals is not built yet; One Tap has food, rides and your orders today',
-  oneTapFlights: 'One Tap flights is not built yet; One Tap has food, rides and your orders today',
-  oneTapGifts: 'One Tap gifts is not built yet; One Tap has food, rides and your orders today',
-  oneTapGrocery: 'One Tap grocery is not built yet; One Tap has food, rides and your orders today',
-  oneTapHotels: 'One Tap hotels is not built yet; One Tap has food, rides and your orders today',
-  oneTapParcel: 'One Tap parcel is not built yet; One Tap has food, rides and your orders today',
 };
 /** L1792 (vibeloop5 bg, 5 Dec): admin switch names the server doesn't know yet. Shown NOT CONNECTED with what each is for and who owns it;
  *  none is deleted. vibeloop3, 12 Dec: 'no feature' — hidden from the admin lists (featureKeys and the Feature switches card); the other six of L1792 are read today. When a lane connects one, it adds the key to the server registry (BASE + META) and takes it out of here. */

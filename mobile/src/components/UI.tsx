@@ -430,7 +430,7 @@ export function StatStrip({ items, style, motionKey, wrap }: { items: { label: s
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
             ? (motionKey ? <CountText fit motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
               : <CountUp fit value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)
-            : <Text style={[seg.statV, it.money && { color: C.money }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>; })()}
+            : <Text style={[seg.statV, it.money && { color: C.money }, Platform.OS === 'web' && it.value.length > 7 ? { fontSize: 15 } : null]} numberOfLines={Platform.OS === 'web' ? 2 : 1} adjustsFontSizeToFit>{it.value}</Text>; })()}
         </View>))}
     </View>
   );
