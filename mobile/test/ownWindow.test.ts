@@ -22,3 +22,4 @@ test('the native part is found by the build and reads a smaller picture itself',
   const c = JSON.parse(readFileSync(new URL('../modules/vl-photo/expo-module.config.json', import.meta.url), 'utf8')); const k = readFileSync(new URL('../modules/vl-photo/android/src/main/java/app/loopvib/photo/VlPhotoModule.kt', import.meta.url), 'utf8');
   assert.deepEqual(c.android.modules, ['app.loopvib.photo.VlPhotoModule']); assert.match(k, /setTargetSize/); assert.match(k, /Name\("VlPhoto"\)/); assert.match(src('lib/media.ts'), /requireOptionalNativeModule\('VlPhoto'\)/);
 });
+test('the camera in Make hands its photo back to the open Make (a tab inside Main)', () => { const c = src('screens/MakeCamera.tsx'); assert.match(c, /navigate\('Main', \{ screen: 'Create', params: \{ captured[^\n]*\{ pop: true \}\)/); assert.doesNotMatch(c, /navigate\('Create'/); });
