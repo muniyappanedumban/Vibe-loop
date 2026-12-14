@@ -14,6 +14,9 @@ export const SWITCHES: [key: string, name: string, line: string][] = [
   ['adsReadLang', 'Languages people read', 'An ad in a language also reaches people who said they read that language.'],
   ['adsSmallZones', 'Small zones on the map', 'A shop can draw up to five small areas on the map for its ad.'],
   ['adsCircle', 'Change the circle on the map', 'A shop makes the circle of its ad smaller or wider with minus and plus or by pulling it, and sees how many people match.'],
+  ['adsDayReports', 'What worked, with ideas', 'A business sees what worked by day, area, ad and group, with an idea and one button for each. Groups of fewer than 20 people are never shown.'],
+  ['adsFormatPage', 'Choose how the ad looks', 'A business chooses how its ad looks from one page with previews, showing only the ways that are switched on.'],
+  ['adGroups', 'Ad groups inside a campaign', 'A campaign can have ad groups, each with its own place, people, hours and budget for a day, and the ads that belong to it.'],
   ['adsRajiFill', 'RAJI fills the ad form', 'A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.'],
 ];
 export const LIMITS: [key: 'minSlotMinutes' | 'holdsPerDay' | 'minPeople', label: string, lo: number, hi: number][] = [

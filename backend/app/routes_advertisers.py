@@ -32,6 +32,7 @@ from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
 from . import ad_pools as AP  # noqa: E402  R170: house campaigns are never charged
 from . import ad_zone_rules as ZR  # noqa: E402  R170 (c): named zones
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
+from . import ad_groups as AG, ad_parts as PARTS  # noqa: E402  15 Dec: a group's budget for a day; what worked
 router = APIRouter()
 router.include_router(ZN.router)
 from . import shop_ads as SHOP  # noqa: E402  small-shop ads (owner 14 Dec): easy ad, hold, run again
@@ -612,6 +613,7 @@ def blocked_advertisers(db: Session, u: M.User, cs) -> set[str]:
 def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tuple[float, float] | None = None, blocked: set[str] | None = None) -> bool:
     """blocked: the advertiser ids whose owner is in a block with this viewer, worked out once per slot (blocked_advertisers); None = asked here."""
     from .routes_money import country_of
+    db.info["viewer_at"] = at      # an ad group's own circle asks the same point (ad_groups.creative_ok)
     if place not in (c.placements or []): return False
     if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
     if AP.is_house(db, c) and not AP.house_may_run(db, c): return False  # R170: a house campaign stops with its product (paused, inactive, not authorised) or the switch
@@ -783,7 +785,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "why": PPL.why(db, u, c.targeting or {}),
                    **({"learnRoute": lr} if old.get("learnRouteId") and (lr := __import__("app.learn_route_ads", fromlist=["x"]).for_viewer(db, u, c, place)) else {}),
-                   "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
+                   "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place, cr.id if cr else None)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
@@ -832,6 +834,9 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
             spent_today = spent_on(db, cid, day(now))
             if spent_today >= c.daily_cap: CR.record_invalid(db, cid, u.id, "daily_cap", now); db.commit(); return {"counted": False, "reason": "daily cap reached"}
             cost = min(cost, c.daily_cap - spent_today)
+        if (left := AG.left_today(db, c, tok.get("cr"), day(now))) is not None:      # 15 Dec: the day's budget of its ad group
+            if left <= 0: CR.record_invalid(db, cid, u.id, "daily_cap", now); db.commit(); return {"counted": False, "reason": "the ad group's budget for today is used"}
+            cost = min(cost, left)
         cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now, cid)  # wallet + credit line, monthly spend limit
         if cost <= 0:
             if c.spent >= c.budget: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
@@ -844,6 +849,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     if b.type == "impression": c.impressions += 1; ZR.count_impression(db, c, now)
     elif b.type == "click": c.clicks += 1
     _count_place(db, cid, tok.get("pl") or "feed", b.type, cost)
+    PARTS.count(db, cid, tok.get("cr"), u.id, b.type, cost, day(now))
     if cost:
         c.spent += cost
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)

@@ -179,8 +179,8 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: 
 
 
 # ---------------- sealed delivery token ----------------
-def seal(cid: str, uid: str, bid_type: str, price: int, now: int, place: str | None = None) -> str:
-    body = json.dumps({"c": cid, "u": uid, "t": bid_type, "p": price, "at": now, **({"pl": place} if place else {})}, separators=(",", ":")).encode()      # pl: the place, for reports per place
+def seal(cid: str, uid: str, bid_type: str, price: int, now: int, place: str | None = None, cr: str | None = None) -> str:
+    body = json.dumps({"c": cid, "u": uid, "t": bid_type, "p": price, "at": now, **({"pl": place} if place else {}), **({"cr": cr} if cr else {})}, separators=(",", ":")).encode()      # pl: the place, cr: the ad shown, for reports per place and per ad
     from .hmac_keys import mac as _mac
     mac = _mac("ads.token", b"adtok:" + body, 16, hexed=False)
     return base64.urlsafe_b64encode(body + mac).decode().rstrip("=")

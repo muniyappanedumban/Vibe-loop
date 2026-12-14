@@ -1379,6 +1379,7 @@ from . import legal_versions; app.include_router(legal_versions.router)  # legal
 from . import media_ready; app.include_router(media_ready.router)  # gap L1544: uploads refused while they can't be processed (features.uploadHealthGate OFF)
 from . import ad_pools; app.include_router(ad_pools.router)  # R170 (a): house and external campaigns on the one engine (features.adPools OFF)
 from . import ad_zone_rules; app.include_router(ad_zone_rules.router)  # R170 (c): named ad zones (features.adZones OFF)
+from . import ad_parts; app.include_router(ad_parts.router)  # 15 Dec: what worked, by day, area, look and group (adsDayReports OFF)
 from . import ad_groups; app.include_router(ad_groups.router)  # L1549: ad groups (features.adGroups OFF)
 from . import biz_webhooks; app.include_router(biz_webhooks.router)  # L277: outbound signed webhooks (features.bizWebhooks OFF)
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
