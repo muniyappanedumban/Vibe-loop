@@ -42,3 +42,6 @@ export async function keepRenewed(d: { has: (id: string) => boolean; active: () 
   if (typeof r.refreshToken === 'string' && r.refreshToken) await d.set('rt.' + caller, r.refreshToken);
   await d.set(caller, t);
 }
+
+/** The server's own refusal of a phone that proved its sign-in: the account is set to be deleted at this time. Null for every other answer. */
+export const deletingAt = (body?: unknown): number | null => { const b = (body && typeof body === 'object' ? body : {}) as { code?: unknown; account?: unknown; deleteAt?: unknown }; return b.code === 'session_ended' && b.account === 'deleting' && typeof b.deleteAt === 'number' && b.deleteAt > 0 ? b.deleteAt : null; };

@@ -111,6 +111,7 @@ import { LearnRouteHome, LearnRouteList, LearnRouteDetail } from './src/learn/Le
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { startImportantDigest } from './src/chat/importantDigest';
 import { startMyDayReminders } from './src/lib/myDayReminders';
+import { startStyleWeekly } from './src/lib/styleWeekly';
 import { PostQr } from './src/screens/PostQr';
 import { InviteLink } from './src/screens/InviteLink';
 import { SendToDevices } from './src/screens/SendToDevices';
@@ -295,6 +296,7 @@ export default function App() {
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
   useEffect(() => () => linkSub.current?.remove(), []);
   useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
+  useEffect(() => startStyleWeekly(), []);   // My Style once a week (features.myStyle, OFF)
   useEffect(() => startMyDayReminders(), []);   // My Day (features.myDayReminders, OFF)
   useEffect(() => startFocusRing(), []);   // 045 (features.focusRing, OFF)
   useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)

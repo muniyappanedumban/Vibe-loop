@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { TravelRoute } from './TravelRoute';
+import { TravelLocal } from './TravelLocal';
 import { numbersProblem, MOST, type Num } from '../stateNumbers';
 
 type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
@@ -50,6 +52,8 @@ export function TravelPage() {
           <input type="number" min={lim?.[0]} max={lim?.[1]} value={off[k] ?? r.data!.offline![k]} disabled={busy} onChange={e => setOff({ ...off, [k]: Number(e.target.value) })} /></label>; })}</div>
         <button className="btn" disabled={busy || !Object.keys(off).length} onClick={() => run(async () => { await api('/admin/travel/offline', { method: 'PUT', body: { ...r.data!.offline!, ...off } }); setOff({}); }, 'Saved city map limits kept')}>Save limits</button>
       </Card> : null}
+      <TravelRoute />
+      <TravelLocal />
       <StateNumbers run={run} busy={busy} />
       <Desk run={run} busy={busy} />
       <Picks run={run} busy={busy} areas={r.data!.areas.map(a => a.area)} />

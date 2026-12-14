@@ -3,21 +3,25 @@
    GET /admin/maker · PUT /admin/maker · PUT /admin/maker/switch. Prices are kept in paise on the server and shown in rupees here. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { PhotoThemes } from './PhotoThemes';
+import { StyleTexts } from './StyleTexts';
 import { api, ApprovalPending, useApi } from '../api';
 import { DesignLibraryCard } from './DesignLibraryCard';
 
 type Tier = { from: number; to?: number | null; unit: number };
 type Slab = { type: 'per_unit'; unit: number } | { type: 'graduated'; tiers: Tier[] } | null;
 type Rule = { freePerDay: number; paid: boolean; slab: Slab; ads: boolean; plans: string[] };
-type View = { switches: Record<string, boolean>; rules: { design: Rule; story: Rule }; plans: string[] };
+type View = { switches: Record<string, boolean>; rules: Record<Tool, Rule>; plans: string[] };
+type Tool = 'design' | 'story' | 'photo' | 'style';
 type Step = { count: string; rupees: string };
-const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', makerFromLink: 'Make from a link',
-  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video', designLibrary: 'Design library' };
-const NOTES: Record<string, string> = { designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.',
+const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', photoMaker: 'Photo Maker', myStyle: 'My Style', makerFromLink: 'Make from a link',
+  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video', photoVideo: 'Photo Maker: short video', designLibrary: 'Design library' };
+const NOTES: Record<string, string> = { designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.', photoMaker: 'A person’s own photo as a comic, sketch, film still, quote or card. Made on the phone.', myStyle: 'Adults only. Colours, a week’s dress plan, hair ideas and sizes. The photo, height and weight stay on the phone.',
   makerFromLink: 'Paste a link: the page’s public words become the starting point. Pictures, video and music from the link are never taken.',
   storyMap: 'One main idea with its parts around it. Needs Story maker.', storyTimeline: 'Dates in order, with what happened. Needs Story maker.', storyQuiz: 'The person writes questions and answers; friends can play on the same phone. Needs Story maker.',
   storyComic: 'Our own drawn people speak the person’s words. Needs Story maker.', storyVideo: 'Any story saved as a silent video, made on our server. Needs Story maker.',
-  designLibrary: 'Ready-made designs to start from, with search and filters. Needs Design maker.' };
+  designLibrary: 'Ready-made designs to start from, with search and filters. Needs Design maker.',
+  photoVideo: 'The finished picture as a silent video of 6 seconds, made on our server and not kept. Needs Photo Maker.' };
 const PLAN_NAMES: Record<string, string> = { plus: 'Plus', pro: 'Pro', business: 'Business', enterprise: 'Enterprise' };
 
 /** Rows on the page -> the stored price. One row = one price for every extra one; more rows = steps, the last row has no end. */
@@ -38,7 +42,7 @@ export function toSteps(s: Slab): Step[] {
 export function MakerPage() {
   const { Card, Toggle, Gate } = KIT;
   const r = useApi<View>('/admin/maker');
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [edit, setEdit] = useState<Partial<Record<'design' | 'story', Rule & { steps: Step[] }>>>({});
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [edit, setEdit] = useState<Partial<Record<Tool, Rule & { steps: Step[] }>>>({});
   const run = async (f: () => Promise<unknown>, ok: string) => {
     if (busy) return;
     setBusy(true); setMsg('');
@@ -46,9 +50,9 @@ export function MakerPage() {
     r.reload(); setBusy(false);
   };
   return <Gate rs={[r]}>{() => {
-    const cur = (t: 'design' | 'story') => edit[t] ?? { ...r.data!.rules[t], steps: toSteps(r.data!.rules[t].slab) };
-    const set = (t: 'design' | 'story', p: Partial<Rule & { steps: Step[] }>) => setEdit({ ...edit, [t]: { ...cur(t), ...p } });
-    const body = (t: 'design' | 'story') => { const c = cur(t); return { freePerDay: c.freePerDay, paid: c.paid, slab: toSlab(c.steps), ads: c.ads, plans: c.plans }; };
+    const cur = (t: Tool) => edit[t] ?? { ...r.data!.rules[t], steps: toSteps(r.data!.rules[t].slab) };
+    const set = (t: Tool, p: Partial<Rule & { steps: Step[] }>) => setEdit({ ...edit, [t]: { ...cur(t), ...p } });
+    const body = (t: Tool) => { const c = cur(t); return { freePerDay: c.freePerDay, paid: c.paid, slab: toSlab(c.steps), ads: c.ads, plans: c.plans }; };
     return <>
       {msg ? <p className="note" role="status">{msg}</p> : null}
       <Card title="Switches">
@@ -56,9 +60,9 @@ export function MakerPage() {
           <td><b>{NAMES[k]}</b><div className="note">{NOTES[k]}</div></td>
           <td style={{ textAlign: 'right' }}><Toggle on={r.data!.switches[k] === true} disabled={busy} label={NAMES[k]} onClick={() => { const on = r.data!.switches[k] !== true; run(() => api('/admin/maker/switch', { method: 'PUT', body: { key: k, on } }), `${NAMES[k]} is ${on ? 'on' : 'off'}`); }} /></td>
         </tr>)}</tbody></table>
-        <p className="note">All are off until you switch them on. Staff accounts always use both tools free.</p>
+        <p className="note">All are off until you switch them on. Staff accounts always use them free.</p>
       </Card>
-      <div className="grid g2">{(['design', 'story'] as const).map(t => { const c = cur(t); return <Card key={t} title={t === 'design' ? 'Design maker: free and paid' : 'Story maker: free and paid'}>
+      <div className="grid g2">{(['design', 'story', 'photo', 'style'] as const).map(t => { const c = cur(t); return <Card key={t} title={`${NAMES[t === 'style' ? 'myStyle' : `${t}Maker`]}: free and paid`}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}><span>Free ones a day for each person (0 to 1,000)</span>
           <input type="number" min={0} max={1000} value={c.freePerDay} disabled={busy} onChange={e => set(t, { freePerDay: Math.max(0, Math.min(1000, Math.floor(Number(e.target.value) || 0))) })} /></label>
         <div className="row"><Toggle on={c.paid} disabled={busy} label="Paid after the free ones" onClick={() => set(t, { paid: !c.paid })} /><span>Paid after the free ones</span></div>
@@ -75,8 +79,10 @@ export function MakerPage() {
         <p className="note mt">Plans with no daily limit:</p>
         <div className="row">{r.data!.plans.map(p => <label key={p} className="row" style={{ gap: 4 }}><input type="checkbox" checked={c.plans.includes(p)} disabled={busy} onChange={e => set(t, { plans: e.target.checked ? [...c.plans, p] : c.plans.filter(x => x !== p) })} />{PLAN_NAMES[p] ?? p}</label>)}</div>
       </Card>; })}</div>
-      <button className="btn" disabled={busy || !Object.keys(edit).length} onClick={() => run(async () => { await api('/admin/maker', { method: 'PUT', body: { design: body('design'), story: body('story') } }); setEdit({}); }, 'Saved')}>Save free and paid rules</button>
+      <button className="btn" disabled={busy || !Object.keys(edit).length} onClick={() => run(async () => { await api('/admin/maker', { method: 'PUT', body: { design: body('design'), story: body('story'), photo: body('photo'), style: body('style') } }); setEdit({}); }, 'Saved')}>Save free and paid rules</button>
       <DesignLibraryCard />
+      <PhotoThemes />
+      <StyleTexts />
     </>;
   }}</Gate>;
 }
