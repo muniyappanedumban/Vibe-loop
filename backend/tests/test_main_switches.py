@@ -132,7 +132,8 @@ def test_calls_start_over_the_socket_so_their_switch_goes_off_with_hush(client, 
 
 def test_deleting_my_own_story_stays_open_with_hush_off(client, admin, riya):
     put(client, admin, "hush", False)
-    assert client.get("/status/public").status_code == 200 and client.delete("/status/none", headers=riya).status_code in (204, 404)
+    gone = client.delete("/status/none", headers=riya)
+    assert client.get("/status/public").status_code == 200 and gone.status_code in (204, 404)
 
 
 def test_a_module_with_both_sides_keeps_the_side_that_is_on():

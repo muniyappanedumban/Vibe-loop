@@ -10,7 +10,7 @@ import { rtcConfig } from '../../lib/callIce';
 import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
 import { useSound } from '../../lib/soundPrefs';
 import { useHeadset } from '../../lib/soundNative';
-import { hasControls, SoundSheet } from '../../components/SoundControls';
+import { hasControls } from '../../components/SoundControls';
 import { canShareScreen } from '../../lib/canShareScreen';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';

@@ -1,4 +1,5 @@
 """Clear sound and picture: OFF = today's app; the admin's range; the editing filters, run for real."""
+from pathlib import Path
 import re, subprocess
 import pytest
 from app import clear_sound as CS, config, render as R
@@ -94,7 +95,7 @@ def test_before_and_after_and_the_voice_note(client, riya, admin, monkeypatch, t
     clip, note = str(tmp_path / "c.mp4"), str(tmp_path / "n.m4a")
     subprocess.run([R.FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=160x284:d=3:r=10", "-f", "lavfi", "-i", "anoisesrc=c=pink:a=0.1:d=3", "-shortest", "-pix_fmt", "yuv420p", clip], check=True)
     subprocess.run([R.FFMPEG, "-y", "-v", "error", "-i", clip, "-vn", "-c:a", "aac", note], check=True)
-    send = lambda h, p=note: client.post("/sound/note", headers=h, files={"file": ("n.m4a", open(p, "rb"), "audio/mp4")})
+    send = lambda h, p=note: client.post("/sound/note", headers=h, files={"file": ("n.m4a", Path(p).read_bytes(), "audio/mp4")})
     ask = lambda h, url, **k: client.post("/sound/try", headers=h, json={"url": url, "noise": "least", "eq": [6, 4, 0, 0, 0], "picture": 100, **k})
     url = _upload(client, riya, clip, "c.mp4", "video/mp4")
     assert ask(riya, url).status_code == 404 and send(riya).status_code == 404      # off

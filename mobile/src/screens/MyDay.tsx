@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
+import { Btn, Card, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
 import { MyDayPart, NotRead, type MyDayInfo } from '../components/MyDayPart';
 import type { IconName } from '../components/Icon';
 import { t as $t, useSwitch } from '../lib/config';
