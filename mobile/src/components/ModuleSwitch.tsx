@@ -8,7 +8,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
+import { getFocusedRouteNameFromRoute, useNavigation, useNavigationState } from '@react-navigation/native';
 import { useSession } from '../lib/api';
 import { useStore } from '../store/useStore';
 import { useChat } from '../chat/useChat';
@@ -83,9 +83,11 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
   );
 }
 
-export function ChatBubble() {
+/** start: the tab the app opened on; the navigator doesn't say until the first tab change. */
+export function ChatBubble({ start }: { start?: string }) {
   const nav = useNavigation<any>(); const p = usePulse(); const mode = useSession(s => s.mode); const skH = useSkyline('hush');
-  if (mode !== 'online') return null;
+  const tab = useNavigationState(x => { const r: any = x?.routes?.[x.index ?? 0]; return r ? getFocusedRouteNameFromRoute(r) : undefined; }) ?? start;
+  if (mode !== 'online' || tab === 'Create') return null;   // on Create it lay over Publish and over the message that says why a post can't go
   return (
     <Pressable onPress={() => switchModule(nav, 'chat')} style={s.bubble} accessibilityRole="button" accessibilityLabel={`Open Hush chat${p.chat ? `, ${p.chat} new` : ''}`}>
       <LinearGradient colors={(skH ? skH.c.gradient : AQUA) as any} style={[s.bubbleIn, skH && { shadowColor: skH.c.accent }]}><ChatIcon name="chats" size={24} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>

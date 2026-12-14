@@ -16,3 +16,6 @@ test('with navV2 on (Towns is called Rooms, ChatMe is HushMe) every tab still op
   assert.match(bar, /const at = \(r: string\) => \(has\(r\) \? r : tabAlias\(r\)\)/);
   assert.match(bar, /pressTab\(state, navigation, at\(t\.route\)/); assert.match(bar, /navigate\(at\(t\.route\)\)/); assert.match(bar, /at\(t\.route\) === here/);
 });
+test('the floating chat button is not on Create: it lay over Publish and its messages', () => {
+  const m = readFileSync(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8'); assert.match(m, /tab === 'Create'\) return null/); assert.match(app, /<ChatBubble start=\{deepTab\(items, 'social'\)\} \/>/);
+});
