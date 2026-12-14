@@ -22,7 +22,8 @@ def test_a_narrow_post_opens_only_by_the_viewers_link(client, riya, place, audie
     mine = p["view"].get(up["url"]); assert mine and opens(client, mine)      # the author's own answer
 def test_deleting_the_post_narrows_at_once(client, riya, place):
     up = place.upload(client, riya); p = post(client, riya, up["url"]); assert scope(up["id"]) == "everyone"
-    assert client.delete(f"/posts/{p['id']}", headers=riya).status_code == 200 and scope(up["id"]) == "audience" and not opens(client, up["url"])
+    gone = client.delete(f"/posts/{p['id']}", headers=riya)
+    assert gone.status_code == 200 and scope(up["id"]) == "audience" and not opens(client, up["url"])
 def test_an_account_going_private_narrows_at_once(client, riya, place):
     up = place.upload(client, riya); post(client, riya, up["url"])
     assert client.patch("/me/profile", json={"social_private": True}, headers=riya).status_code == 200 and not opens(client, up["url"])

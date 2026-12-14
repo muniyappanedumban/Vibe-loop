@@ -48,7 +48,8 @@ def test_a_ban_removes_and_keeps_out(client, riya, monkeypatch):
     assert cid not in [g["id"] for g in client.get("/groups/discover", headers=u3).json()["items"]]
     assert client.post(f"/conv/{cid}/members", headers=riya, json={"ids": ["u3"]}).status_code == 403
     assert [b["userId"] for b in client.get(f"/conv/{cid}/bans", headers=riya).json()] == ["u3"]
-    assert client.delete(f"/conv/{cid}/bans/u3", headers=riya).status_code == 200
+    lifted = client.delete(f"/conv/{cid}/bans/u3", headers=riya)
+    assert lifted.status_code == 200
     assert client.post(f"/groups/{cid}/join", headers=u3).status_code == 200
 
 
