@@ -2448,6 +2448,6 @@
 },
 "bizStampCard": {
   "name": "Stamp card",
-  "line": "A shop gives a stamp for each visit to customers who joined its card, and its own reward when the card is full. No money passes through LoopVib."
+  "line": "A shop stamps the card of customers who joined it and gives its own reward when the card is full. LoopVib takes no money for it."
 }
 }

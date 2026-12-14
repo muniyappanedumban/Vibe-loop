@@ -120,9 +120,10 @@ def leave(shop: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 @router.get("/me/stamps")
 def my_stamps(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import gone_for
     _need(db, u); out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"%:{u.id}")).limit(100)):
         sid = r.key.split(":")[0]; s = db.get(M.User, sid)
-        if sid == "card" or not s or s.suspended: continue
+        if sid == "card" or gone_for(u, s): continue
         c = card(db, sid); out.append({"shop": {"id": s.id, "name": s.name, "handle": s.handle}, "cardOn": c["on"], **_mine(r.value or {}, c)})
     return {"items": out, "note": NOTE}
