@@ -37,3 +37,9 @@ def test_indic_text_is_shaped_when_harfbuzz_is_installed():
     font = hb.Font(hb.Face(hb.Blob.from_file_path(os.path.join(pdf_fonts._DIR, "NotoSansDevanagari-Regular.ttf"))))
     b = hb.Buffer(); b.add_str("क्षत्रिय"); b.guess_segment_properties(); hb.shape(font, b, {})
     assert len(b.glyph_infos) < len("क्षत्रिय")   # the conjuncts became joined glyphs
+
+def test_every_pdf_style_joins_letters():
+    """Reportlab shapes only when the style says so: without it vowel signs stand on the wrong side of their letter."""
+    from app import pdf_fonts  # noqa: F401
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    assert ParagraphStyle("x").shaping == 1 and getSampleStyleSheet()["BodyText"].shaping == 1

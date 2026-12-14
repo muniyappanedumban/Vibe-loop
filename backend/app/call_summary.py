@@ -158,7 +158,7 @@ def as_pdf(v: dict) -> bytes:
     from reportlab.platypus import Paragraph, SimpleDocTemplate
     from .pdf_fonts import BASE as FONT, markup, ready
     f = FONT if ready() else "Helvetica"; st = lambda n, size, color, before, **k: ParagraphStyle(n, fontName=f, fontSize=size, leading=size * 1.5, textColor=HexColor(color), spaceBefore=before, **k)      # noqa: E731
-    look = {"title": st("t", 22, "#0D1A40", 0), "small": st("s", 10, "#4A5478", 2), "head": st("h", 14, "#4B4BD8", 16), "item": st("i", 11.5, "#0D1A40", 5, leftIndent=14, bulletIndent=2)}
+    look = {"title": st("t", 22, "#0D1A40", 0), "small": st("s", 10, "#4A5478", 4), "head": st("h", 14, "#4B4BD8", 16), "item": st("i", 11.5, "#0D1A40", 5, leftIndent=14, bulletIndent=2)}
     buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=A4, title=v["title"], author="LoopVib", leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54).build(
         [Paragraph(markup(t), look[k], bulletText="•" if k == "item" else None) for k, t in blocks(v)]); return buf.getvalue()
 
@@ -168,7 +168,7 @@ def as_docx(v: dict) -> bytes:
     def para(kind: str, text: str) -> str:
         size, color, bold, before = look[kind]; b = "<w:b/><w:bCs/>" if bold else ""; item = kind == "item"
         return (f'<w:p><w:pPr><w:spacing w:before="{before}" w:after="40"/>{"<w:ind w:left=" + chr(34) + "360" + chr(34) + " w:hanging=" + chr(34) + "240" + chr(34) + "/>" if item else ""}</w:pPr>'
-                f'<w:r><w:rPr>{b}<w:color w:val="{color}"/><w:sz w:val="{size}"/><w:szCs w:val="{size}"/></w:rPr><w:t xml:space="preserve">{"•  " if item else ""}{escape(BAD.sub("", text))}</w:t></w:r></w:p>')
+                f'<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Nirmala UI"/>{b}<w:color w:val="{color}"/><w:sz w:val="{size}"/><w:szCs w:val="{size}"/></w:rPr><w:t xml:space="preserve">{"•  " if item else ""}{escape(BAD.sub("", text))}</w:t></w:r></w:p>')
     head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'; main = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
     files = {"[Content_Types].xml": f'{head}<Types xmlns="{pk}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="{main}"/></Types>',
              "_rels/.rels": f'{head}<Relationships xmlns="{pk}/relationships"><Relationship Id="rId1" Type="{od}/officeDocument" Target="word/document.xml"/></Relationships>',
