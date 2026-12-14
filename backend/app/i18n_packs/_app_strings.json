@@ -10375,5 +10375,20 @@
   "app.components.StoryQuizPlay.finish": "See the score",
   "app.screens.CityMap.flat": "Flat map",
   "app.screens.CityMap.tilt": "3D look",
-  "app.learn.LearnRoute.pick_ad": "WHICH LISTING IS THE AD FOR?"
+  "app.learn.LearnRoute.pick_ad": "WHICH LISTING IS THE AD FOR?",
+  "app.components.PlaceFind.all": "All",
+  "app.components.PlaceFind.streets": "Streets",
+  "app.components.PlaceFind.places": "Places",
+  "app.components.PlaceFind.areas": "Areas",
+  "app.components.PlaceFind.find": "Street, shop, area, village or PIN code",
+  "app.components.PlaceFind.ask": "Find these places",
+  "app.components.PlaceFind.none": "Not in the open map yet. Try a shorter name, or the PIN code.",
+  "app.components.PlaceFind.you": "Places for you",
+  "app.components.PlaceFind.you_ask": "LoopVib can pick places from what you like, save and follow in Glow. Your Hush chats are never read.",
+  "app.components.PlaceFind.yes": "Yes, pick for me",
+  "app.components.PlaceFind.no": "No",
+  "app.components.PlaceFind.you_none": "No places to suggest here yet.",
+  "app.components.PlaceFind.stop": "Stop picking for me",
+  "app.components.PlaceFind.start": "Pick for me",
+  "app.components.PlaceFind.clear": "Clear"
 }

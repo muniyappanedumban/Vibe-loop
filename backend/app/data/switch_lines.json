@@ -2330,6 +2330,18 @@
 "name": "Night places",
 "line": "Bars, pubs and clubs on the map. Adults only."
 },
+"travelStreets": {
+"name": "Search streets and places",
+"line": "Streets, shops and areas by name while typing, with the area and town in words. No numbers."
+},
+"travelForYou": {
+"name": "Places for you",
+"line": "Places picked for each person with the reason. Asked once, adults only, off and cleared by the person."
+},
+"travelAsk": {
+"name": "Ask for a place in plain words",
+"line": "RAJI and the map answer questions like medical shop near Cross Cut Road. Nothing is guessed."
+},
 "travelMap3d": {
 "name": "3D look of the map",
 "line": "A button on the map that tilts it, so near places look big and far ones small."

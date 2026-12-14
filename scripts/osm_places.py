@@ -23,12 +23,15 @@ TOWN_KM = {"city": 30.0, "town": 15.0, "village": 6.0}      # how far a place ma
 AMENITY = {"restaurant", "cafe", "fast_food", "hospital", "clinic", "pharmacy", "police", "fuel", "charging_station", "atm", "bank", "toilets", "drinking_water", "library",
            "community_centre", "car_rental", "motorcycle_rental", "bicycle_rental", "bar", "pub", "nightclub", "bus_station", "ferry_terminal", "marketplace"}
 TOURISM = {"attraction", "museum", "gallery", "viewpoint", "hotel", "guest_house", "hostel"}
+ROADS = {"trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian", "service"}      # only ways with a name of their own
+PARTS = {"suburb": 4.0, "neighbourhood": 1.5, "quarter": 2.0}      # km: how far a street may be from the middle of the part of town it is filed under
+SAME_STREET_KM = 2.0
 SHOP = {"supermarket", "convenience", "mall"}
 NO_NAME = {"fuel": "Fuel station", "charging_station": "Charging station", "atm": "ATM", "toilets": "Public toilet", "drinking_water": "Drinking water", "speed_camera": "Speed camera",
            "speed_breaker": "Speed breaker", "toll": "Toll gate", "police": "Police"}      # these are useful without a name; every other kind needs one
 # what matters most stays when a town has more than one file can hold
 RANK = ["hospital", "police", "fuel", "charging_station", "pharmacy", "clinic", "station", "metro", "bus_station", "aerodrome", "car_rental", "motorcycle_rental", "scooter_rental", "bicycle_rental",
-        "attraction", "museum", "viewpoint", "hotel", "atm", "bank", "restaurant"]
+        "attraction", "museum", "viewpoint", "hotel", "atm", "bank", "restaurant"]      # kinds not named here come after, streets last of all
 
 def kind_of(t: dict) -> str | None:
     """The app's kind for one map object, or None when the app has no use for it."""
@@ -43,6 +46,7 @@ def kind_of(t: dict) -> str | None:
     if t.get("railway") in ("station", "halt"): return "metro" if t.get("station") == "subway" or t.get("subway") == "yes" else "station"      # a halt is a small station
     if t.get("aeroway") == "aerodrome": return "aerodrome"
     if t.get("highway") == "speed_camera": return "speed_camera"
+    if t.get("highway") in ROADS and t.get("name"): return "street"
     if t.get("traffic_calming") in ("bump", "hump", "table"): return "speed_breaker"
     if t.get("barrier") == "toll_booth": return "toll"
     return None
@@ -77,7 +81,11 @@ def place_of(oid: str, t: dict, lat: float, lng: float) -> dict | None:
     if h := _clean(t.get("opening_hours"), 120): p["hours"] = h
     if ph := _clean(t.get("phone") or t.get("contact:phone"), 40): p["phone"] = ph
     if re.match(r"^https?://", site): p["site"] = site
-    if m := more_of(k, t): p["more"] = m
+    m = more_of(k, t)
+    if k != "street":      # the address words the map has: its road and floor
+        if r := _clean(t.get("addr:street"), 80): m["road"] = r
+        if (f := _clean(t.get("addr:floor"), 20)).isdigit(): m["floor"] = f
+    if m: p["more"] = m
     return p
 
 def _km(a: float, b: float, c: float, d: float) -> float:
@@ -97,6 +105,31 @@ class Towns:
                     d = _km(lat, lng, la, lo)
                     if d <= TOWN_KM[kind] and (best is None or d / TOWN_KM[kind] < best[0]): best = (d / TOWN_KM[kind], name, st, la, lo)
         return best and ((best[1], best[3], best[4]), best[2])
+
+class Parts(Towns):
+    """Suburbs and neighbourhoods of the same extract: which part of town a street or place is in. Nothing near enough = it stays empty."""
+    def add(self, t: dict, lat: float, lng: float):
+        if t.get("place") in PARTS and (name := _clean(t.get("name:en") or t.get("name"), 60)) and len(name) >= 2:
+            self.grid[(math.floor(lat * 20), math.floor(lng * 20))].append((name, t["place"], lat, lng)); self.n += 1
+    def nearest(self, lat: float, lng: float):
+        y, x = math.floor(lat * 20), math.floor(lng * 20); best = None
+        for a in range(y - 1, y + 2):
+            for b in range(x - 1, x + 2):
+                for name, kind, la, lo in self.grid.get((a, b), ()):
+                    d = _km(lat, lng, la, lo)
+                    if d <= PARTS[kind] and (best is None or d < best[0]): best = (d, name)
+        return best[1] if best else ""
+
+def one_street(ps: list) -> list:
+    """The map data cuts a street into many pieces. Pieces of one name within 2 km of each other become one street, at the piece nearest their middle."""
+    by: dict = defaultdict(list); out = []
+    for p in ps: by[p["name"].lower()].append(p)
+    for group in by.values():
+        while group:
+            first = min(group, key=lambda p: p["id"]); near = [p for p in group if _km(first["lat"], first["lng"], p["lat"], p["lng"]) <= SAME_STREET_KM]; ids = {p["id"] for p in near}
+            la, lo = sum(p["lat"] for p in near) / len(near), sum(p["lng"] for p in near) / len(near)
+            out.append(min(near, key=lambda p: (_km(la, lo, p["lat"], p["lng"]), p["id"]))); group = [p for p in group if p["id"] not in ids]
+    return out
 
 def read_xml(path: str):
     """Yields (id, tags, lat, lng) for tagged nodes and for ways (at the middle of their corners). Keeps every node's point: small extracts only."""
@@ -157,7 +190,7 @@ def read_pbf(path: str, bounds: Bounds | None = None):
         for o in fp:
             if o.is_node():
                 t = {x.k: x.v for x in o.tags}
-                if t.get("place") in TOWN_KM or kind_of(t): yield "n%d" % o.id, t, o.lat, o.lon
+                if t.get("place") in TOWN_KM or t.get("place") in PARTS or kind_of(t): yield "n%d" % o.id, t, o.lat, o.lon
             elif o.is_way():
                 t = {x.k: x.v for x in o.tags}
                 if not kind_of(t): continue
@@ -174,9 +207,9 @@ def slug(s: str) -> str: return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 def make(src: str, out: str, date: str) -> dict:
     """Two passes over what the reader gives: towns first, then every place under its nearest town."""
     bounds = Bounds()
-    towns = Towns(); found: list = []      # only what is kept stays in memory: a town's name and point, and the small record of each place
+    towns = Towns(); parts = Parts(); found: list = []      # only what is kept stays in memory: a town's name and point, and the small record of each place
     for oid, t, la, lo in (read_pbf(src, bounds) if src.endswith(".pbf") else read_xml(src)):
-        towns.add(t, la, lo)
+        towns.add(t, la, lo); parts.add(t, la, lo)
         if (p := place_of(oid, t, la, lo)) is not None: found.append(p)
     bounds.done()
     areas: dict = defaultdict(dict); state_of: dict = {}; dist_of: dict = {}; far = 0
@@ -184,6 +217,7 @@ def make(src: str, out: str, date: str) -> dict:
         la, lo = p["lat"], p["lng"]
         at = towns.nearest(la, lo)
         if at is None: far += 1; continue
+        if part := parts.nearest(la, lo): p.setdefault("more", {})["part"] = part
         areas[at[0]][p["id"]] = p
         if at[0] not in state_of:
             # the outline the town's own point is in; the town's tag only when the extract has no outline for it
@@ -201,7 +235,8 @@ def make(src: str, out: str, date: str) -> dict:
     rank = {k: i for i, k in enumerate(RANK)}; used: set = set()
     for key, ps in sorted(areas.items()):
         area = label[key]
-        every = sorted(ps.values(), key=lambda p: (rank.get(p["kind"], len(RANK)), p["name"]))
+        ps = {p["id"]: p for p in [x for x in ps.values() if x["kind"] != "street"] + one_street([x for x in ps.values() if x["kind"] == "street"])}
+        every = sorted(ps.values(), key=lambda p: (p["kind"] == "street", rank.get(p["kind"], len(RANK)), p["name"]))
         st = state_of.get(key) or "State not in the data"; dn = dist_of.get(key) or "District not in the data"; d = os.path.join(out, slug(st), slug(dn)); os.makedirs(d, exist_ok=True)
         if key in dist_of and dist_of[key]: report[st]["districts"].add(dn)
         report[st]["towns"] += 1
