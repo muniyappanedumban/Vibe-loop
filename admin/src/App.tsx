@@ -753,21 +753,21 @@ function Users() {
       <button className="btn sm danger" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
       <button className="btn sm ghost" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
       <button className="linkbtn" onClick={() => setSel([])}>Clear</button>{picked.length > 50 ? <small>At most 50 at once</small> : null}</div> : null}
-    <table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Kind</th><th>Place</th><th>Phone</th><th>Plan</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
+    <div style={{ overflowX: 'auto' }}><table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Kind</th><th>Place</th><th>Phone</th><th>Plan</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
-        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
+        <td><select style={{ maxWidth: 110 }} value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
         <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}</td>
         <td className="small">{cap(u.kind ?? 'personal')}</td><td className="small">{u.state ? `${u.district ? `${u.district}, ` : ''}${u.state}` : <span className="muted">not given</span>}</td>
-        <td className="small">{u.phones?.length ? u.phones.map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ') : <span className="muted">not known</span>}<br /><small className="muted">{u.phoneChecked ? 'number checked' : 'number not checked'}</small></td><td className="small">{u.plan ?? 'Free'}</td>
+        <td className="small">{u.phones?.length ? u.phones.map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ') : <span className="muted">not known</span>}{u.phoneChecked ? <><br /><small className="muted">number checked</small></> : null}</td><td className="small">{u.plan ?? 'Free'}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
         <td className="muted" style={{ whiteSpace: 'nowrap' }}>{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
         <td className="r">{u.id !== me?.id && <button disabled={busy} className={'btn sm ' + (u.suspended ? 'ghost' : 'danger')} onClick={() => patch(u, { suspended: !u.suspended }, `${u.handle} ${u.suspended ? 'unsuspended' : 'suspended'}`)}>{u.suspended ? 'Unsuspend' : 'Suspend'}</button>}</td>
       </tr>)}
       {!r.data.length && <tr><td colSpan={12} className="empty">No accounts match.</td></tr>}
-    </tbody></table><div className="row mt"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(Math.max(0, from - PEOPLE_PAGE))}>Back</button><button className="btn sm ghost" disabled={r.data.length < PEOPLE_PAGE} onClick={() => setFrom(from + PEOPLE_PAGE)}>Next {PEOPLE_PAGE}</button></div></>}
+    </tbody></table></div><div className="row mt"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(Math.max(0, from - PEOPLE_PAGE))}>Back</button><button className="btn sm ghost" disabled={r.data.length < PEOPLE_PAGE} onClick={() => setFrom(from + PEOPLE_PAGE)}>Next {PEOPLE_PAGE}</button></div></>}
   </Card></>;
 }
 
