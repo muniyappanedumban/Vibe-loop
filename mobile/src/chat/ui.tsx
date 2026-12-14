@@ -20,10 +20,11 @@ import { design, partOf } from '../theme/designs';
 import { controls, sideRoom, headerLook } from '../theme/designLook';
 import { ELEVEN, headFont, isEleven } from '../theme/eleven';
 import React from 'react';
+import { topFit, TopBtnCap, useBtnSize } from '../lib/topFit';
 import { HOLDS } from '../lib/holds';
 import { PressScale } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
-import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl } from 'react-native';
+import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -63,14 +64,17 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
   const simple = useSimple();
+  const winW = useWindowDimensions().width;
+  const kids = (el: any): number => !el ? 0 : Array.isArray(el) ? el.reduce((a: number, e: any) => a + kids(e), 0) : el.props?.children ? Math.max(1, React.Children.toArray(el.props.children).filter(Boolean).length) : 1;
+  const fit = topFit(winW, 18, kids(right) + (simple ? 1 : 0));
   const skyT = useSkyline('hush');   // vl9 iOS: the big title was dark-on-dark in dark and glass; Skyline ink follows the live mode
   return (
     <View style={{ marginBottom: 14 }}>
-      <View style={[s.topCard, { marginRight: -useSideRoom() }, ctl()?.bar, skyT?.glass ? { backgroundColor: skyT.glass.fill, borderColor: skyT.glass.line, borderWidth: 1 } : null]}>
+      <View style={[s.topCard, { marginRight: -useSideRoom(), gap: fit.gap, paddingHorizontal: fit.pad }, ctl()?.bar, skyT?.glass ? { backgroundColor: skyT.glass.fill, borderColor: skyT.glass.line, borderWidth: 1 } : null]}>
         <Pressable onPress={() => nav.navigate(tabAlias('ChatMe'))} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.your_hush_profile", "Your Hush profile")}><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
-        <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
-        {right}
-        {simple ? <CIconBtn name="bell" label={$t("app.chat.ui.alerts", "Notifications")} onPress={() => nav.navigate('Notifications')} /> : null}{/* Simple LoopVib: alerts sit under the bell, in Glow and in Hush */}
+        <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}><DSwitch active="chat" /></View>
+        <TopBtnCap.Provider value={fit.size}>{right}
+        {simple ? <CIconBtn name="bell" label={$t("app.chat.ui.alerts", "Notifications")} onPress={() => nav.navigate('Notifications')} /> : null}{/* Simple LoopVib: alerts sit under the bell, in Glow and in Hush */}</TopBtnCap.Provider>
       </View>
       <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 50 }, skyT && { color: skyT.c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
       {sub ? <Text style={[ct.small, { marginTop: 2 }, eleven() && { textAlign: headerLook(design(), false)!.align ?? undefined }, skyT && { color: skyT.c.inkSoft }]}>{sub}</Text> : null}
@@ -99,10 +103,11 @@ export function CHeader({ title, sub, right, mark, onBack }: { /** back to a vie
     </View>
   );
 }
-export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size = 42 }: { name: ChatIconName; onPress?: () => void; label: string; badge?: number; tint?: string; size?: number }) {
+export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size: size0 = 42 }: { name: ChatIconName; onPress?: () => void; label: string; badge?: number; tint?: string; size?: number }) {
+  const size = useBtnSize(size0);
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={size < 44 ? (44 - size) / 2 : undefined} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }]}>
       <ChatIcon name={name} size={20} color={tint} />
       {badge ? <View style={s.badge}><Text style={s.badgeT}>{badge}</Text></View> : null}
     </Pressable>
