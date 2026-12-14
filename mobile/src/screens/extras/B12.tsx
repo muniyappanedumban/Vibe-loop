@@ -1,4 +1,5 @@
 import { niceDay } from '../../lib/niceDay';
+import { PetCareEntry } from '../PetCare';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -209,6 +210,7 @@ export function PetCornerPet({ route, navigation }: any) {
           <Btn small kind="ghost" icon="heart" title={d.liked ? 'Glowed' : 'Glow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} /><ReportFlag id={`pet:${d.id}`} />
         </Chips> : null}
       </Card>
+      {d.mine ? <PetCareEntry id={d.id} name={d.name} /> : null}
       {d.mine ? <CollapsibleSection screen="PetCornerPet" id="manage" index={0} title={$t("app.screens.extras.B12.manage", "Manage")}><Card>
         {edit ? <>
           <Field label={$t("app.screens.extras.B12.name", "Name")} value={edit.name} onChangeText={v => setEdit({ ...edit, name: v })} maxLength={40} />

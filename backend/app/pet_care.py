@@ -1,0 +1,169 @@
+"""Pets, part 1 (owner 15 Dec 2026, preview of 38 screens): feelings, health signs, food and RAJI for a pet that is already in Pet Corner.
+
+Four switches, all OFF, all only while Pet Corner itself is on:
+  petMood    the owner gives up to three clues (sound, photo, what is happening); two that agree give a feeling, else "not sure". A diary of the
+             feelings the owner confirmed. Nothing listens or looks by itself here, and a guess is always called a guess.
+  petHealth  the owner ticks signs; a fixed list says fine / watch / call a vet now. Never a diagnosis.
+  petFood    what is fine and what is dangerous, per animal.
+  rajiPets   RAJI answers "can my dog eat grapes" and urgent signs from the same lists.
+Health and food texts open only after the admin has written down which vet checked them: a switch alone is not enough. "Call a vet now" for an urgent
+sign is always said. A food that isn't in the list is said to be not known.
+Stored: KV "petcare" / "{owner}:{pet}" = {moods: [...]}; only the owner reads it; goes with the pet and with the account. Health ticks are not stored."""
+import re
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .addons.routes_addons_b12 import F_PET, B12Pet, get_pet
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .kvutil import kv_lock
+from .perms import perm
+from .ratelimit import write_limit
+from .security import audit, current_user
+
+for _k, _needs in (("petMood", []), ("petHealth", []), ("petFood", []), ("rajiPets", ["rji", "raji01"])):
+    BASE["features"].setdefault(_k, False); META[_k] = ("rji" if _needs else "glow", "vibeloop10", "normal", _needs)
+router = APIRouter(tags=["pets"])
+NS, CFG = "petcare", "petcare_admin"; KEEP = 120
+MOODS = ("happy", "playful", "calm", "love", "sleepy", "sad", "angry", "afraid", "hungry", "unwell")
+# clue -> feeling. Each is what an owner can hear or see; the words shown are the app's.
+CLUES = {"sound": {"short_high": "playful", "long_low": "angry", "whine": "sad", "purr": "calm", "long_meow": "hungry", "quiet": "calm"},
+         "look": {"ears_up": "playful", "ears_back": "afraid", "tail_wag": "playful", "tail_tucked": "afraid", "eyes_half": "calm", "teeth": "angry", "lying": "sleepy"},
+         "now": {"playing": "playful", "food_time": "hungry", "alone": "sad", "stranger": "afraid", "resting": "calm", "bed_time": "sleepy"}}
+SIGNS = {"eating": ("Eating and drinking less", "watch"), "tired": ("Very tired", "watch"), "scratching": ("Scratching a lot", "watch"), "vomit": ("Vomiting or loose motion", "watch"), "limping": ("Limping", "watch"),
+         "blood": ("Blood in vomit, urine or motion", "vet"), "breath": ("Breathing hard", "vet"), "collapse": ("Falls down or can't get up", "vet"), "fit": ("Shaking fit", "vet"), "urine": ("Can't pass urine", "vet"), "poison": ("Ate something dangerous", "vet")}
+URGENT = re.compile(r"\b(breath\w* (hard|fast|badly)|can'?t breathe|not breathing|collaps\w*|seizures?|(has|having|had) (a )?(shaking )?fits?|(can'?t|cannot|not able to) (pee|urinate|pass urine)|poison\w*|unconscious|bleeding)\b", re.I)
+ANIMAL = {"dog": r"dogs?|pupp(y|ies)", "cat": r"cats?|kittens?", "bird": r"birds?|parrots?", "rabbit": r"rabbits?", "fish": r"fish", "hamster": r"hamsters?", "horse": r"horses?", "reptile": r"tortoises?|turtles?|lizards?"}
+EATS = re.compile(r"\b(eat|eats|ate|eaten|give|gave|feed|fed|food|safe|have|had)\b", re.I)
+FOODS = [      # (name, words, {animal: fine | never | little}); an animal that isn't named here is "not known"
+    ("Chocolate", "chocolates?|cocoa", {"dog": "never", "cat": "never", "bird": "never", "rabbit": "never"}),
+    ("Grapes and raisins", "grapes?|raisins?|kishmish", {"dog": "never", "cat": "never"}),
+    ("Onion and garlic", "onions?|garlic", {"dog": "never", "cat": "never", "rabbit": "never", "bird": "never"}),
+    ("Sugar-free sweets (xylitol)", "xylitol|sugar ?free", {"dog": "never", "cat": "never"}),
+    ("Alcohol", "alcohol|beer|wine|whisky", {"dog": "never", "cat": "never", "bird": "never", "rabbit": "never"}),
+    ("Tea and coffee", "tea|coffee", {"dog": "never", "cat": "never", "bird": "never"}),
+    ("Avocado", "avocados?|butter fruit", {"bird": "never", "rabbit": "never"}),
+    ("Cooked bones", "cooked bones?|chicken bones?", {"dog": "never", "cat": "never"}),
+    ("Plain cooked rice", "rice", {"dog": "fine", "cat": "little"}),
+    ("Plain cooked chicken, no bones", "chicken", {"dog": "fine", "cat": "fine"}),
+    ("Carrot", "carrots?", {"dog": "fine", "rabbit": "little"}),
+    ("Milk", "milk", {"dog": "little", "cat": "little"})]
+VERDICT = {"fine": "Fine in small amounts.", "little": "Only a little, now and then.", "never": "Dangerous. Don't give it.", "unknown": "I don't know this one. Ask a vet before you give it."}
+NOT_VET = "These are general signs, not a diagnosis."
+VET_NOW = "Call a vet now. Don't wait to see if it passes."
+
+def _feature(db: Session, u: M.User, key: str) -> bool:
+    from .realtime import feature
+    from .routes_addons import on
+    return bool(on(db, u, F_PET)) and feature(db, u, key) is True
+
+def config(db: Session) -> dict:
+    r = db.get(M.KV, (CFG, "config")); v = (r.value if r else None) or {}
+    return {"vet": v.get("vet") or None, "foods": v.get("foods") or []}
+
+def foods(db: Session) -> list[tuple]:
+    """The admin's own rows come first and win over a built-in row of the same name."""
+    own = [(f["name"], "|".join(re.escape(w) for w in f["words"]), f["verdicts"]) for f in config(db)["foods"]]; names = {o[0].lower() for o in own}
+    return own + [f for f in FOODS if f[0].lower() not in names]
+
+def parts(db: Session, u: M.User) -> dict:
+    vet = bool(config(db)["vet"])
+    return {"mood": _feature(db, u, "petMood"), "health": vet and _feature(db, u, "petHealth"), "food": vet and _feature(db, u, "petFood"), "raji": _feature(db, u, "rajiPets")}
+
+def _need(db: Session, u: M.User, part: str) -> None:
+    if not parts(db, u)[part]: raise HTTPException(404, "Not available")
+
+def _own(db: Session, u: M.User, pid: str) -> B12Pet:
+    p = get_pet(db, pid, u)
+    if p.owner_id != u.id: raise HTTPException(403, "Only the owner can open this")
+    return p
+
+def understand(clues: dict) -> dict:
+    """Two or three clues that point the same way give a feeling. One clue, or clues that disagree, give "not sure"."""
+    got = [CLUES[k][v] for k, v in clues.items() if v]; top = max(set(got), key=got.count) if got else None; n = got.count(top) if top else 0
+    return {"mood": top if n >= 2 else None, "agree": n if n >= 2 else 0, "of": len(got), "guess": True}
+
+def _moods(db: Session, u: M.User, pid: str) -> list:
+    r = db.get(M.KV, (NS, f"{u.id}:{pid}")); return list(((r.value if r else None) or {}).get("moods") or [])
+
+@router.get("/pets/care/{pid}")
+def care(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    w = parts(db, u)
+    if not any(w.values()): raise HTTPException(404, "Not available")
+    p = _own(db, u, pid)
+    return {"id": p.id, "name": p.name, "species": p.species, "parts": w, "moods": _moods(db, u, pid) if w["mood"] else [], "clues": {k: list(v) for k, v in CLUES.items()} if w["mood"] else {},
+            "signs": [{"id": k, "name": n} for k, (n, _) in SIGNS.items()] if w["health"] else []}
+
+class CluesIn(BaseModel): sound: str | None = Field(None, max_length=20); look: str | None = Field(None, max_length=20); now: str | None = Field(None, max_length=20)
+@router.post("/pets/care/{pid}/understand")
+def ask_mood(pid: str, b: CluesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "mood"); _own(db, u, pid); c = b.model_dump()
+    if any(v and v not in CLUES[k] for k, v in c.items()): raise HTTPException(422, "Unknown clue")
+    if not any(c.values()): raise HTTPException(422, "Choose at least one clue")
+    return understand(c)
+
+class MoodIn(BaseModel): mood: Literal[MOODS]
+@router.post("/pets/care/{pid}/moods")
+def mood_add(pid: str, b: MoodIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    _need(db, u, "mood"); _own(db, u, pid); row = kv_lock(db, NS, f"{u.id}:{pid}")
+    row.value = {"moods": [*((row.value or {}).get("moods") or []), {"mood": b.mood, "at": M.now_ms()}][-KEEP:]}; db.commit(); return {"moods": row.value["moods"]}
+
+@router.delete("/pets/care/{pid}/moods")
+def moods_clear(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Always open, also while the part is off: a person can always delete what they kept."""
+    forget_pet(db, u.id, pid); db.commit(); return {"moods": []}
+
+def forget_pet(db: Session, owner: str, pid: str) -> None:
+    if r := db.get(M.KV, (NS, f"{owner}:{pid}")): db.delete(r)
+
+class SignsIn(BaseModel): signs: list[str] = Field(default_factory=list, max_length=len(SIGNS))
+@router.post("/pets/care/{pid}/health")
+def health(pid: str, b: SignsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "health"); _own(db, u, pid)
+    if any(s not in SIGNS for s in b.signs): raise HTTPException(422, "Unknown sign")
+    lv = "vet" if any(SIGNS[s][1] == "vet" for s in b.signs) or len(set(b.signs)) >= 3 else "watch" if b.signs else "fine"
+    return {"level": lv, "say": {"vet": VET_NOW, "watch": "Watch closely today. If it goes on or gets worse, ask a vet.", "fine": "No warning sign ticked."}[lv], "note": NOT_VET}
+
+@router.get("/pets/food")
+def food_list(species: str = "dog", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "food"); rank = {"never": 0, "little": 1, "fine": 2}
+    return {"species": species, "foods": sorted(({"name": n, "verdict": v[species], "say": VERDICT[v[species]]} for n, _, v in foods(db) if species in v), key=lambda f: rank[f["verdict"]]), "note": "General advice. Your own vet knows your pet best."}
+
+def pet_answer(db: Session, u: M.User, q: str) -> dict | None:
+    """RAJI on pets. An urgent sign always gets "call a vet now"; a food gets the checked list or "I don't know". Anything else is left to the other answers."""
+    if not _feature(db, u, "rajiPets") or re.search(r"\b(bit|bite|bites|bitten|scratched me)\b", q, re.I): return None      # a person who was hurt is never sent to a vet
+    kinds = [k for k, rx in ANIMAL.items() if re.search(rf"\b({rx})\b", q, re.I)]
+    if not kinds and (m := re.search(r"\bmy pet\b", q, re.I)) is None:
+        names = {p.name.lower(): p.species for p in db.scalars(select(B12Pet).where(B12Pet.owner_id == u.id).limit(20))}
+        kinds = [s for n, s in names.items() if re.search(rf"\b{re.escape(n)}\b", q, re.I)][:1]
+        if not kinds: return None
+    if URGENT.search(q): return {"kind": "pet", "level": "vet", "say": VET_NOW + " RAJI can't treat an animal.", "open": "PetCorner"}
+    if not EATS.search(q): return None
+    hit = next((f for f in sorted(foods(db), key=lambda f: -len(f[0])) if re.search(rf"\b({f[1]})\b", q, re.I)), None)
+    if not parts(db, u)["food"] or not kinds: return {"kind": "pet", "say": "I don't have checked food advice for that yet. Please ask a vet.", "open": "PetCorner"} if hit or re.search(r"\beat|feed\b", q, re.I) else None
+    k = next((x for x in kinds if x != "fish"), kinds[0])      # "can my cat eat fish": fish is the food there, not the animal
+    if not hit and not re.search(r"\b(eat|eats|ate|eaten|feed)\b", q, re.I): return None
+    v = (hit[2].get(k) if hit else None) or "unknown"; ate = re.search(r"\b(ate|eaten|had)\b", q, re.I)
+    say = (f"{hit[0]}, for a {k}: " if hit else "") + VERDICT[v] + (" If it was eaten, call a vet now." if v == "never" or (ate and v == "unknown") else "")
+    return {"kind": "pet", "verdict": v, "say": say, "open": "PetCorner"}
+
+class FoodIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60); words: list[str] = Field(min_length=1, max_length=8)
+    verdicts: dict[Literal["dog", "cat", "bird", "fish", "rabbit", "hamster", "reptile", "horse"], Literal["fine", "little", "never"]] = Field(min_length=1)
+class CfgIn(BaseModel):
+    vetName: str = Field(default="", max_length=80); foods: list[FoodIn] = Field(default_factory=list, max_length=200)
+def _view(db: Session) -> dict:
+    return {**config(db), "builtIn": [{"name": n, "verdicts": v} for n, _, v in FOODS], "signs": [{"name": n, "level": lv} for n, lv in SIGNS.values()], "switches": {k: BASE["features"][k] for k in ("petMood", "petHealth", "petFood", "rajiPets")},
+            "note": "Health and food stay closed until you write the name of the vet who checked both lists, even with their switches on. Changing a food asks for the check again."}
+@router.get("/admin/pets/care")
+def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))): return _view(db)
+@router.put("/admin/pets/care")
+def admin_put(b: CfgIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    row = kv_lock(db, CFG, "config"); old = row.value or {}; new = [{"name": f.name.strip(), "words": [w.strip().lower() for w in f.words if w.strip()] or [f.name.strip().lower()], "verdicts": dict(f.verdicts)} for f in b.foods]; name = b.vetName.strip()
+    vet = None if not name else old.get("vet") if (old.get("vet") or {}).get("name") == name and new == (old.get("foods") or []) else {"name": name, "at": M.now_ms()}
+    if vet and new != (old.get("foods") or []) and (old.get("vet") or {}).get("name") == name: vet = None      # the list changed after the check
+    row.value = {"vet": vet, "foods": new}; audit(db, a.id, "pets.care", f"vet check {'on' if vet else 'off'}, {len(new)} own foods"); db.commit(); return _view(db)

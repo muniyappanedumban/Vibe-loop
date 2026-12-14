@@ -1,8 +1,8 @@
 // RAJI 1.0 (owner approved the preview, 13 Dec 2026): what POST /raji/ask answers and the small rules for showing it.
 // The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
 export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
-export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip' | 'make' | 'emergency' | 'directions'; say: string; params?: any; group?: string;
-  to?: RajiPlace | null; others?: RajiPlace[]; /** the route can be shown inside VibeMap */ inMap?: boolean; places?: RajiPlace[]; /** the middle of the area asked about, and the admin's map background */ at?: { lat: number; lng: number }; bg?: { url: string; credit?: string } | null; numbers?: { n: string; name: string }[]; hospitals?: RajiPlace[]; police?: RajiPlace[]; needPoint?: boolean; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string;
+export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip' | 'make' | 'pet' | 'emergency' | 'directions'; say: string; params?: any; group?: string;
+  to?: RajiPlace | null; others?: RajiPlace[]; /** the route can be shown inside VibeMap */ inMap?: boolean; places?: RajiPlace[]; /** the middle of the area asked about, and the admin's map background */ at?: { lat: number; lng: number }; bg?: { url: string; credit?: string } | null; numbers?: { n: string; name: string }[]; hospitals?: RajiPlace[]; police?: RajiPlace[]; needPoint?: boolean; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string; /** pets: an urgent sign, or what the checked food list says */ level?: string; verdict?: string;
   cards?: RajiCard[]; sources?: { slug: string; title: string }[]; open?: string; left?: number | null };
 export type RajiPlace = { id: string; name: string; kind: string; hours?: string | null; phone?: string | null; lat: number; lng: number; km?: number; /** from the place search: what it is, its area in words, open now (null = not known) */ what?: string; where?: string; open?: boolean | null };
 export type RajiStatus = { on: boolean; label?: string; mine?: boolean; perDay?: number; left?: number | null };
@@ -15,6 +15,7 @@ export function noteUnder(a: RajiAnswer): string {
   if (a.kind === 'answer') return `${a.label} · can be wrong, check important things`;
   if (a.kind === 'app') return `${a.label} · from LoopVib Help`;
   if (a.kind === 'places') return `${a.label} · ${a.source ?? 'LoopVib map data'}`;
+  if (a.kind === 'pet') return `${a.label} · general advice, not a vet`;
   if (a.kind === 'trip') return `${a.label} · your own amounts, not prices`;
   return a.label;
 }
@@ -36,7 +37,7 @@ export type RuleLine = { text: string; label: string; actions: { label: string; 
 export function ruleLine(a: any, q: string): RuleLine | null {
   if (!a || a.kind === 'pass' || typeof a.say !== 'string' || !a.say) return null;
   const actions = a.kind === 'make' && a.open ? [{ label: 'Open', route: a.open, params: a.params }]
-    : ['products', 'places', 'needPoint', 'trip', 'emergency', 'directions'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX) } }]
+    : ['products', 'places', 'needPoint', 'trip', 'emergency', 'directions', 'pet'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX) } }]
     : a.open ? [{ label: 'Open', route: a.open }] : [];
   return { text: a.say, label: a.label ?? 'RAJI', actions };
 }
