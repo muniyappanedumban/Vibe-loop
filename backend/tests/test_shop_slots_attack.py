@@ -2,7 +2,7 @@
 import random
 import threading
 import pytest
-from app import ads_auction as AU, models as M, models_ads as A, routes_advertisers as RA, shop_ads as SH
+from app import models as M, models_ads as A, routes_advertisers as RA, shop_ads as SH
 from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_ad_hold import run, staff  # noqa: F401

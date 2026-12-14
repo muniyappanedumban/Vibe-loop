@@ -11,7 +11,6 @@ a charge can't come from a viewer who was outside the zone.
   POST /business/campaigns/estimate {targeting}   rough reach (adults, not teens unless allowed), rounded; small counts hidden"""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from .ratelimit import write_limit

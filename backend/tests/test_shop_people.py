@@ -1,7 +1,7 @@
 """Small-shop ads, steps C and D: who an ad is for (age, women or men, device, language, small areas). Each part is behind its own switch, a person we know
 too little about never matches, and an ad with age or gender needs at least 1,000 people."""
 import pytest
-from app import ad_people as PP, models as M, models_ads as A
+from app import ad_people as PP, models as M
 from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_ad_hold import run, staff  # noqa: F401
