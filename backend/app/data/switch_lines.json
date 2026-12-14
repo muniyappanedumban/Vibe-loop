@@ -319,6 +319,22 @@
 "name": "RAJI drafts in the makers",
 "line": "In the Design and Story makers, RAJI drafts text from the person's idea. They change it before anything is made."
 },
+"petMood": {
+"name": "Pet feelings",
+"line": "In Pet Corner, the owner picks clues about their pet and gets a guess at its feeling, and keeps a diary."
+},
+"petHealth": {
+"name": "Pet health signs",
+"line": "The owner ticks signs and is told to watch or to call a vet. Opens only after a vet's check is written down."
+},
+"petFood": {
+"name": "Pet food guide",
+"line": "Shows what an animal may eat and what is dangerous. Opens only after a vet's check is written down."
+},
+"rajiPets": {
+"name": "RAJI for pets",
+"line": "RAJI answers pet food and urgent-sign questions from the checked lists only."
+},
 "rajiDirections": {
 "name": "RAJI starts directions",
 "line": "Asked for directions, RAJI finds the place in our map data and opens the route in the phone's map app."

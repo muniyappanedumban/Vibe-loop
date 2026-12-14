@@ -361,7 +361,8 @@ def pet_update(pid: str, b: PetIn, u: M.User = Depends(current_user), db: Sessio
 def pet_delete(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_PET, "Pet Corner"); p = get_pet(db, pid, u)
     if p.owner_id != u.id: raise HTTPException(403, "Only the owner can remove this pet")
-    db.delete(p); db.commit(); return {"ok": True}
+    from ..pet_care import forget_pet
+    forget_pet(db, u.id, p.id); db.delete(p); db.commit(); return {"ok": True}
 
 @router.post("/addons/b12/pets/{pid}/follow")
 def pet_follow(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
