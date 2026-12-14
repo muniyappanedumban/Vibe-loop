@@ -328,7 +328,7 @@ def test_travel_home_and_all_india_lists(client, riya, admin, on):
         assert client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": [{"n": "1077", "name": "Disaster help"}]}).status_code == 200 and e.status_code == 200
         assert client.get("/travel/emergency?lat=9.961&lng=76.241", headers=riya).json()["state"] == [{"n": "1077", "name": "Disaster help"}]
         _sw(client, admin, "travelMap", False)      # without the map: only the buttons that don't need it
-        assert {b["key"] for b in client.get("/travel/home", headers=riya).json()["buttons"]} <= {"emergency", "list", "trips"}
+        assert {b["key"] for b in client.get("/travel/home", headers=riya).json()["buttons"]} <= {"emergency", "local", "cost", "list", "trips"}
     finally:
         with SessionLocal() as db:
             db.query(G.GeoPin).filter(G.GeoPin.pin.in_(["682981", "682982"])).delete(); db.query(G.GeoDistrict).filter(G.GeoDistrict.id.in_(["KL:testd", "KL:demo"])).delete(); db.commit()

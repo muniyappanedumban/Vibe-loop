@@ -408,3 +408,9 @@ Object.assign(ADDON_SCREENS, { MyDaySleep, MyDayCalendar, MyDayQuick });
 Object.assign(ADDON_SCREENS, { MyDay, MyDayActivity, MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga });
 import { MyDayRecipes } from '../MyDayRecipes';      // My Day recipes (myDayRecipes, OFF): only recipes a named person has checked
 Object.assign(ADDON_SCREENS, { MyDayRecipes });
+import { TripCost } from '../TripCost';      // trip cost by vehicle (travelCost, OFF)
+Object.assign(ADDON_SCREENS, { TripCost });
+import { LocalGuide } from '../LocalGuide';      // local guide by state and district (travelLocal, OFF)
+Object.assign(ADDON_SCREENS, { LocalGuide });
+import { PhotoMaker } from '../PhotoMaker';      // photo looks made on the phone (photoMaker, OFF)
+Object.assign(ADDON_SCREENS, { PhotoMaker });

@@ -9,6 +9,9 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from
 import { Icon } from '../components/Icon';
 import { PlaceReviews } from '../components/PlaceReviews';
 import { AddPlace, ReportPlace } from '../components/PlaceSuggest';
+import { RoadReports } from '../components/RoadReports';
+import { RouteLine, RoutePanel } from '../components/MapRoute';
+import { Way, decodeLine, fitWay } from '../lib/tripRoute';
 import { addSeen, clearSeen, loadSeen } from '../lib/placeHistory';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
@@ -51,11 +54,15 @@ export function CityMap({ route, navigation }: any) {
   const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
     call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
-  const toMe = async () => { setLocating(true);
+  const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
+  useEffect(() => { setDir(false); }, [sel?.id]);
+  const onWay = (x: Way | null) => { const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
+  const toMe = async () => { const c = await myPlace(); if (c) { setMid(c); setZ(NEAR_ZOOM); } };
+  const myPlace = async (): Promise<At | null> => { setLocating(true);
     try { const Location = require('expo-location'); const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) { show($t("app.screens.CityMap.no_perm", "Location is off for LoopVib. Drag the map to your area instead."), 'err'); return; }
-      const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); setMid({ lat: c.coords.latitude, lng: c.coords.longitude }); setZ(NEAR_ZOOM);
-    } catch { show($t("app.screens.CityMap.no_fix", "Couldn't find your place. Drag the map to your area instead."), 'err'); } finally { setLocating(false); } };
+      if (!perm.granted) { show($t("app.screens.CityMap.no_perm", "Location is off for LoopVib. Drag the map to your area instead."), 'err'); return null; }
+      const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); return { lat: c.coords.latitude, lng: c.coords.longitude };
+    } catch { show($t("app.screens.CityMap.no_fix", "Couldn't find your place. Drag the map to your area instead."), 'err'); return null; } finally { setLocating(false); } };
   // places are asked for only when the map has come to rest, and only from a zoom where they can be told apart
   const at = `${mid.lat.toFixed(3)},${mid.lng.toFixed(3)}`;
   useEffect(() => {
@@ -124,6 +131,7 @@ export function CityMap({ route, navigation }: any) {
       <View onLayout={e => setW(e.nativeEvent.layout.width)} {...drag.panHandlers} accessibilityLabel={$t("app.screens.CityMap.map", "Map")}
         style={{ height: H, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: 1, borderColor: C.line }}>
         {tiles.map(t => { const u = src(t); return u ? <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: u }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} /> : null; })}
+        <RouteLine pts={way} mid={mid} z={z} w={w} h={H} />
         {pins.map(p => <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
           style={{ position: 'absolute', left: p.left - 15, top: p.top - 30, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: sel?.id === p.i.id ? C.pink : C.violet, borderWidth: 2, borderColor: '#fff' }}>
           <Icon name="pin" size={15} color="#fff" /></Pressable>)}
@@ -156,12 +164,15 @@ export function CityMap({ route, navigation }: any) {
           {moreLines(sel.kind, sel.more).map(l => <Text key={l} style={[T.small, { color: C.inkSoft }]}>{l}</Text>)}</View>
           <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
+          {info.route && !off ? <Btn small kind="ink" icon="compass" title={dir ? $t("app.screens.CityMap.dir_close", "Close directions") : $t("app.components.MapRoute.title", "Directions")} onPress={() => setDir(!dir)} /> : null}
           {info.googleLink ? <Btn small kind="ink" icon="compass" title={$t("app.screens.CityMap.google", "Open in Google Maps")} onPress={() => openLinkSafely(mapLink(sel.lat, sel.lng))} /> : null}
           {info.sendPlace ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
           {canSave ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View>
+        {dir && info.route && !off ? <RoutePanel key={`way-${sel.id}`} side={side} to={sel} middle={mid} myPlace={myPlace} onWay={onWay} onCost={info.cost ? (km, by) => navigation.navigate('TripCost', { side, km, by }) : undefined} /> : null}
         {info.reviews ? <PlaceReviews placeId={sel.id} side={side} /> : null}
         {info.suggest?.length && !off ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
+      {info.roadNotes && !off && z >= 9 ? <RoadReports side={side} at={mid} onGo={a => { setMid(a); setZ(14); }} /> : null}
       {info.suggest?.length && !off && z >= 14 ? <AddPlace side={side} kinds={info.suggest} at={mid} /> : null}
       {picks?.picks.length ? <Card style={{ marginTop: S.md, paddingVertical: 4 }}><Text style={[T.small, { marginTop: 8, marginHorizontal: 12 }]}>{$t("app.screens.CityMap.picks", "Picked by our team · not an advertisement")}</Text>
         {picks.picks.map(p => <Row key={p.id} icon="star" title={p.name} sub={[p.line, far(p.km)].filter(Boolean).join(' · ')} onPress={() => { setMid({ lat: p.lat, lng: p.lng }); setZ(16); pickPin(p); }} />)}</Card> : null}

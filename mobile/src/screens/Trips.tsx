@@ -8,6 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { call } from '../lib/api';
+import { downloadPdf } from '../lib/downloadPdf';
 import { Side, mapLink, routeLink, tripCost, tripDay, useTravelOn } from '../lib/travel';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 
@@ -102,13 +103,14 @@ export function Trip({ navigation, route }: any) {
   const run = async (f: () => Promise<unknown>, ok?: string) => { if (busy) return false; setBusy(true); try { await f(); if (ok) show(ok); return true; } catch (e: any) { show(e.message, 'err'); return false; } finally { setBusy(false); } };
   const patch = (body: object, ok?: string) => run(async () => setT(await call<Own>('PATCH', `/addons/b7/trips/${id}`, body)), ok);
   const go = (uid: string, gone: boolean) => run(async () => { await call('DELETE', `/travel/trips/${id}/people/${uid}`); if (gone) navigation.goBack(); else load(); });
-  const here = t?.people.filter(p => p.state === 'in').length ?? 0; const me = t && !t.mine;
+  const sheet = useTravelOn('travelSheet', 'glow'); const here = t?.people.filter(p => p.state === 'in').length ?? 0; const me = t && !t.mine;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={t?.title ?? 'Trip'} sub={me && t.createdBy ? `by ${t.createdBy.name}` : undefined} />
     <LoadState loading={!t && !err} err={err} onRetry={load} />
     {t ? <>
       {add && t.plus ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>Add {add.name} to</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{t.days.map(x => <Chip key={x.id} label={x.label} onPress={() => patch({ op: 'addItem', dayId: x.id, place: add.id }, $t("app.screens.Trips.stop_added", "Stop added")).then(ok => { if (ok) setAdd(undefined); })} />)}</View></Card> : null}
       <Card><TripDays t={t} plus={t.plus} fixed={!t.plus} people={here + 1} busy={busy} patch={patch} side="glow" onPlan={a => run(async () => setT(await call<Own>('POST', `/travel/trips/${id}/plan`, { area: a })), $t("app.screens.Trips.days_planned", "Days planned"))} remove={t.mine ? () => run(async () => { await call('DELETE', `/addons/b7/trips/${id}`); navigation.goBack(); }) : undefined} /></Card>
+      {sheet && t.plus ? <Btn small kind="ghost" icon="download" style={{ alignSelf: 'flex-start', marginTop: S.md }} disabled={busy} title={$t("app.screens.Trips.sheet", "Trip sheet (PDF)")} onPress={() => run(async () => show(await downloadPdf(`/travel/trips/${encodeURIComponent(id)}/sheet.pdf`, 'trip-sheet')))} /> : null}
       <Section title={$t("app.screens.Trips.friends", "Friends")}><Card>
         {t.people.map(p => <Row key={p.id} icon="user" title={p.name} sub={p.state === 'in' ? undefined : $t("app.screens.Trips.asked", "Asked")} right={t.mine ? <Btn small kind="ghost" title={$t("app.screens.Trips.take_out", "Take out")} disabled={busy} onPress={() => go(p.id, false)} /> : undefined} />)}
         {!t.people.length ? <Text style={T.small}>{$t("app.screens.Trips.nobody_else_is_on_this_trip", "Nobody else is on this trip.")}</Text> : null}

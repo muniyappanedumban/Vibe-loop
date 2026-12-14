@@ -2,9 +2,9 @@
 // A link gives words and where they came from. The app never takes the page's pictures, video or music (the server sends none).
 import { rupeeText } from './applyFee';
 
-export type MakerTool = 'design' | 'story';
+export type MakerTool = 'design' | 'story' | 'photo';
 export type MakerStatus = { on: boolean; usedToday: number; freePerDay: number; freeLeft: number | null; unlimited: boolean; paid: boolean; nextPaise: number; ads: boolean; credits?: number; buyReady?: boolean };
-export type MakerState = { design: MakerStatus; story: MakerStatus; fromLink: boolean };
+export type MakerState = { design: MakerStatus; story: MakerStatus; photo?: MakerStatus; fromLink: boolean };
 export type LinkRead = { title: string | null; about: string | null; points: string[]; site: string; source: string; credit: string | null };
 
 export const looksLikeLink = (s: string) => /^https?:\/\/[^\s/.]+\.[^\s]+$/i.test(s.trim());

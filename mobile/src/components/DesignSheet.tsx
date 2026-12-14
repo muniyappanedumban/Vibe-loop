@@ -1,18 +1,26 @@
 // One design drawn from its draw steps (lib/designKinds). What the person sees is what is saved: the same drawing gives the PNG.
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import Svg, { G, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Image as SvgImage, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Op } from '../lib/designKinds';
 
+/** In a browser the saved picture is drawn from the sheet's own text, where a photo named by a blob: address shows as broken. So the photo itself is put in. */
+function useInline(uri?: string | null): string | null | undefined {
+  const web = Platform.OS === 'web' && !!uri && !uri.startsWith('data:'); const [d, setD] = useState<{ of: string; data: string } | null>(null);
+  useEffect(() => { if (!web) return; let live = true; fetch(uri!).then(r => r.blob()).then(b => { const f = new FileReader(); f.onload = () => { if (live) setD({ of: uri!, data: String(f.result) }); }; f.readAsDataURL(b); }).catch(() => {}); return () => { live = false; }; }, [uri]);
+  return web && d?.of === uri ? d!.data : uri;
+}
+
 export type SheetRef = { png: (width: number, height: number) => Promise<string> };
-export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: number; shown: number; photoUri?: string | null }>(({ ops, w, h, shown, photoUri }, ref) => {
-  const svg = useRef<any>(null);
+export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: number; shown: number; photoUri?: string | null; photo2Uri?: string | null }>(({ ops, w, h, shown, photoUri: first, photo2Uri: second }, ref) => {
+  const photoUri = useInline(first), photo2Uri = useInline(second); const svg = useRef<any>(null);
   useImperativeHandle(ref, () => ({ png: (width, height) => new Promise<string>((ok, no) => {
     const t = setTimeout(() => no(new Error('The picture could not be made. Please try again.')), 10_000);      // no answer: say so instead of waiting for ever
     try { svg.current?.toDataURL((x: string) => { clearTimeout(t); x ? ok(x) : no(new Error('The picture could not be made. Please try again.')); }, { width, height }); } catch (e) { clearTimeout(t); no(e as Error); } }) }), []);
   return <Svg ref={svg} width={shown} height={shown * h / w} viewBox={`0 0 ${w} ${h}`}><G fontFamily={Platform.OS === 'web' ? 'system-ui, sans-serif' : undefined}>
     {ops.map((o, i) => o.t === 'rect' ? <Rect key={i} x={o.x} y={o.y} width={o.w} height={o.h} rx={o.r} fill={o.fill} opacity={o.opacity} />
       : o.t === 'text' ? <SvgText key={i} x={o.x} y={o.y} fontSize={o.size} fontWeight={o.weight ?? '400'} fill={o.fill} textAnchor={o.anchor ?? 'start'}>{o.text}</SvgText>
-      : photoUri ? <SvgImage key={i} x={o.x} y={o.y} width={o.w} height={o.h} href={{ uri: photoUri }} preserveAspectRatio="xMidYMid slice" /> : null)}
+      : o.t === 'path' ? <Path key={i} d={o.d} fill={o.fill} fillRule="evenodd" />
+      : (o.n ? photo2Uri : photoUri) ? <SvgImage key={i} x={o.x} y={o.y} width={o.w} height={o.h} href={{ uri: (o.n ? photo2Uri : photoUri)! }} preserveAspectRatio={o.top ? 'xMidYMin slice' : 'xMidYMid slice'} /> : null)}
   </G></Svg>;
 });
