@@ -98,3 +98,18 @@ def test_a_promoted_post_is_never_only_for_women(client, admin, riya, sw, monkey
     monkeypatch.setattr(PP, "count", lambda db, t, n: n); on(client, admin); business(client, admin, riya); fund(client, riya, 300000); sw(*ALL); t = {"gender": "women", "category": "beauty"}
     for kw in ({"type": "sponsored_post", "postId": post(client, riya)}, {"objective": "followers"}):
         c = make(client, riya, t, **kw); assert c.status_code == 200, c.text; r = client.post(f"/business/campaigns/{c.json()['id']}/submit", headers=riya); assert r.status_code == 400 and "carry names" in r.text
+
+def test_the_count_near_a_place_is_as_strict_as_the_ad(client, admin, sw, monkeypatch):
+    """Consent, a fresh point inside the shape, and the place part being on; the languages a person reads count too."""
+    sw(*ALL); v = viewer(client, admin); uid = person(client, v, birthDate="1995-01-01", lang="en"); now = M.now_ms(); t = {"areas": [{"name": "a", "points": CHENNAI}]}
+    def put(ns, val):
+        with SessionLocal() as db: db.merge(M.KV(ns=ns, key=uid, value=val)); db.commit()
+    def n(x=t, stop=1000):
+        with SessionLocal() as db: return PP.count(db, x, stop)
+    sw("location_consent"); put("loc_consent", {"choice": "approx"}); put("ad_loc", {"lat": 13.05, "lng": 80.25, "at": now}); assert n() == 1
+    assert n({"radius": {"lat": 13.05, "lng": 80.25, "km": 2}}) == 1 and n({"radius": {"lat": 13.05, "lng": 80.25, "km": 5, "minKm": 3}}) == 0 and n({"polygon": {"points": KOVAI}}) == 0 and n({**t, "gender": "women"}) == 0
+    client.put("/me/ads-about", headers=v, json={"gender": "woman", "readLangs": ["ta"]}); assert n({**t, "gender": "women", "langs": ["ta"]}) == 1 and n({"langs": ["ta"]}) == 1 and n({"langs": ["hi"]}) == 0 and n({"langs": ["en"]}) >= 1
+    sw("adsReadLang", value=False); assert n({"langs": ["ta"]}) == 0
+    put("loc_consent", {"choice": "none"}); assert n() == 0
+    put("loc_consent", {"choice": "approx"}); put("ad_loc", {"lat": 13.05, "lng": 80.25, "at": now - 400 * 86_400_000}); assert n() == 0
+    put("ad_loc", {"lat": 13.05, "lng": 80.25, "at": now}); sw("location_consent", value=False); assert n() == 0

@@ -10,8 +10,8 @@ import datetime as dt
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import BigInteger, cast, func, or_, select
+from sqlalchemy.orm import Session, aliased
 from . import models as M, models_ads as A, shop_ads as SHOP
 from .adult import is_known_adult
 from .db import get_db
@@ -139,14 +139,25 @@ def allowed(db: Session, u: M.User, t: dict, at: tuple[float, float] | None) -> 
 
 
 # ---------------- is the audience large enough ----------------
+def _box(t: dict) -> tuple[float, float, float, float]:
+    """(south, north, west, east) around every place the ad chose, a little wider for the rounding of a point."""
+    import math
+    pts = [p for x in [t.get("polygon") or {}, *(t.get("areas") or [])] for p in x.get("points") or []]
+    if (r := t.get("radius")): d = r["km"] / 110; e = d / max(.2, math.cos(math.radians(r["lat"]))); pts += [(r["lat"] - d, r["lng"] - e), (r["lat"] + d, r["lng"] + e)]
+    la, lo = [p[0] for p in pts] or [0], [p[1] for p in pts] or [0]; return min(la) - .02, max(la) + .02, min(lo) - .02, max(lo) + .02
+
+FULL, GIVE_UP = 1000, 300      # GIVE_UP: none of the first 300 near the place may be reached: the place part is off, so nobody counts
+
 def count(db: Session, t: dict, stop_at: int) -> int:
-    """How many people match today, counted as strictly as an ad is shown; stops at stop_at. Device, time and app version are not counted (nothing is kept about them)."""
+    """How many people match today, counted as strictly as an ad is shown; stops at stop_at. One person's own switches take
+    milliseconds to work out, so near a place the first FULL people are asked everything and the rest only what the query asks. Device, time and app version are not counted (nothing is kept about them)."""
     from . import ad_location as AL, ad_zones as ZN
     from .ads_auction import admin_personalization_on
     from .interests import for_ads
     from .perms import STAFF_ROLES
     place = any(t.get(k) for k in ("radius", "polygon", "areas")); strict = bool(t.get("age") or t.get("gender") or place)
     if strict and not admin_personalization_on(db): return 0
+    held = db.get(M.KV, ("ads", "policy"))      # kept in memory for the count, or it is read again for every person
     ints = {str(x).lower() for x in t.get("interests") or []}; n = 0
     q = select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES))
     if strict: q = q.where(M.User.social["adPrefs"]["personalized"].as_string() == "true")
@@ -154,20 +165,39 @@ def count(db: Session, t: dict, stop_at: int) -> int:
         year = dt.datetime.now(dt.timezone.utc).year; born = M.User.profile["birthDate"].as_string()
         q = q.where(born < str(year - a.get("min", 18) + 1), *([born >= str(year - a["max"] - 2)] if a.get("max", OLDEST) < OLDEST else []))
     if t.get("gender"): q = q.join(M.KV, (M.KV.ns == NS) & (M.KV.key == M.User.id)).where(M.KV.value["gender"].as_string() == GENDERS[t["gender"]])
-    elif place: q = q.join(M.KV, (M.KV.ns == AL.NS_POINT) & (M.KV.key == M.User.id))
-    for x in db.scalars(q.execution_options(yield_per=1000)):
+    if place:      # the box around the places first, so that only people near them are read
+        pt = aliased(M.KV); la0, la1, lo0, lo1 = _box(t); la, lo = pt.value["lat"].as_float(), pt.value["lng"].as_float()
+        from .user_app import setting
+        co = aliased(M.KV); old = M.now_ms() - int(setting(db, "limits.adLocationDays") or AL.KEEP_DAYS) * 86_400_000
+        q = q.join(co, (co.ns == AL.NS_CONSENT) & (co.key == M.User.id)).where(co.value["choice"].as_string().in_(("approx", "precise")), cast(pt.value["at"].as_string(), BigInteger) >= old)
+        q = q.add_columns(pt.value).join(pt, (pt.ns == AL.NS_POINT) & (pt.key == M.User.id)).where(la.between(la0, la1), lo.between(lo0, lo1))
+    if t.get("cities"): q = q.where(func.lower(func.trim(M.User.city)).in_([c.lower() for c in t["cities"]]))
+    reading = None; asked = passed = 0
+    told = {"gender": GENDERS[t["gender"]]} if t.get("gender") else None      # the query asked it already
+    if t.get("langs"):
+        ab = aliased(M.KV); q = q.add_columns(ab.value).outerjoin(ab, (ab.ns == NS) & (ab.key == M.User.id)).where(or_(func.lower(M.User.profile["lang"].as_string()).in_(t["langs"]), ab.key.is_not(None)))
+    for x, *kept in db.execute(q.execution_options(yield_per=1000)):
+        if place and not _near(t, (round(kept[0]["lat"], 2), round(kept[0]["lng"], 2))): continue      # the cheap question first; consent and age of the point below
         if not is_known_adult(x): continue
         p = x.profile or {}
         if t.get("countries") and (p.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
         if not ZN.allowed(x, t): continue
         if t.get("cities") and (x.city or "").strip().title() not in t["cities"]: continue
-        if t.get("langs") and str(p.get("lang") or "").lower() not in t["langs"] and not set(reads(db, x)) & set(t["langs"]): continue
+        if t.get("langs") and str(p.get("lang") or "").lower() not in t["langs"]:
+            if not set((kept[-1] or {}).get("readLangs") or []) & set(t["langs"]): continue
+            if reading is None: reading = SHOP.feature(db, x, "adsReadLang") is True      # asked once for the count
+            if not reading: continue
         if ints and not for_ads(x) & ints: continue
-        if not _age_gender(db, x, t): continue
-        if place and not _near(t, AL.for_ads(db, x)): continue
+        if not _age_gender(db, x, t, told): continue
+        if place and passed < FULL:
+            asked += 1
+            if not _near(t, AL.for_ads(db, x)):
+                if not passed and asked >= GIVE_UP: break
+                continue
+            passed += 1
         n += 1
         if n >= stop_at: break
-    return n
+    del held; return n
 
 def _named_site(url) -> bool:
     from urllib.parse import urlsplit

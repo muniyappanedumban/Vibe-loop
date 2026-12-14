@@ -86,7 +86,7 @@ def estimate(b: EstimateIn, u: M.User = Depends(write_limit("ad_estimate")), db:
     from .cache import cache
     import json as _json, hashlib as _h
     ck = "adest:" + _h.sha256(_json.dumps(t, sort_keys=True, default=str).encode()).hexdigest()[:24]
-    def count() -> dict: return {"n": PPL.count(db, t, 1 << 40)}      # known adults only, by the same checks as an ad slot
+    def count() -> dict: return {"n": PPL.count(db, t, BUCKETS[-1])}      # known adults only, by the same checks as an ad slot
     with _flight(ck):                               # single-flight: the same targeting asked at once is counted once per server process
         n = cache.get_or_set(ck, 600, count)["n"]       # the same targeting is counted at most once in 10 minutes, whoever asks
     a = audience(n)
