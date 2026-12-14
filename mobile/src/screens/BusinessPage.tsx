@@ -7,6 +7,7 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, ToggleRow, Tag, Avatar, LoadState, useToast, Chip } from '../components/UI';
 import { closedDays } from '../lib/businessSetup';
 import { BusinessReviewBlock } from './BusinessMore';
+import { StampCardBlock } from './BusinessStamps';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { usePages } from '../lib/businessPages';
@@ -126,7 +127,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
     {has('directions') && p.address ? <Btn small kind="ghost" title={$t('app.screens.BusinessPage.b_directions', 'Directions')} onPress={() => { tap('directions'); Linking.openURL(`https://www.openstreetmap.org/search?query=${encodeURIComponent(p.address)}`).catch(() => {}); }} /> : null}</View> : null;
   const contact = <>{p.closedToday ? <Text style={[T.small, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.closed_today', 'Closed today')}</Text> : null}{buttons}{p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
     {p.address ? <Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text> : null}
-    <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /><BusinessReviewBlock id={id} /></>;
+    <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /><StampCardBlock id={id} /><BusinessReviewBlock id={id} /></>;
   if (sky) return <View style={{ marginBottom: 8 }}>
     {p.cover ? <Image source={{ uri: mediaUri(p.cover) ?? p.cover }} style={{ width: '100%', height: 120, borderRadius: 20, marginBottom: 8 }} accessible={false} /> : null}
     <SkylineProfileCard sky={sky} name={name} handle={p.handle ?? ''} bio={p.about || undefined} avatar={p.logo ? mediaUri(p.logo) ?? p.logo : null}

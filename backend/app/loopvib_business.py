@@ -30,6 +30,7 @@ PARTS = {
     "requests": ("One Tap requests", "What customers ask your shop for, and what your shop takes", "oneTap", "OneTapShop"),      # onetap_requests.py: shown while one of its kinds is on
     "reviews": ("Reviews", "What people say about your business, and your answers", "bizReviews", "BusinessReviews"),
     "numbers": ("Numbers", "Profile visits and button taps, as counts", "bizNumbers", "BusinessNumbers"),
+    "stamps": ("Stamp card", "A card your regular customers fill, for a reward you choose", "bizStampCard", "BusinessStampCard"),      # row 15 (biz_stamps.py)
 }
 UNDER = ("businessPage", "glowBusiness", "hushBusiness", "bizCatalog", "bizInbox", "bizBroadcast", "bizPay", "bizWebhooks", "bizBooking", "businessPlans", "businessAppeals", "rajiBusiness")
 for _k in UNDER:

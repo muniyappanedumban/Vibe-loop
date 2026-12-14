@@ -233,6 +233,8 @@ import { BusinessSetup } from '../BusinessSetup';
 Object.assign(ADDON_SCREENS, { BusinessSetup });
 import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
 Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
+import { BusinessStampCard, MyStamps } from '../BusinessStamps';
+Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
