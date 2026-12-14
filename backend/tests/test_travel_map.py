@@ -173,3 +173,27 @@ def test_find_a_village_by_name_or_pin_needs_its_switch(client, riya, admin, on)
         assert client.get("/travel/map/find?q=%25%25", headers=riya).json()["found"] == []          # the text is matched literally
     finally:
         with SessionLocal() as db: db.query(G.GeoPin).filter(G.GeoPin.pin.in_(["682991", "682992", "682993"])).delete(); db.commit()
+
+
+def test_add_a_place_goes_to_the_staff_desk_and_shows_only_when_accepted(client, riya, admin, on):
+    sw = lambda k, v: client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": v}).status_code == 200 and (cache.clear() or True)
+    new = {"what": "add", "name": "Biju Tea Stall", "kind": "tea_stall", "lat": 9.9671, "lng": 76.2401}
+    assert sw("travelSuggest", False) and client.get("/travel/map", headers=riya).json()["suggest"] == []
+    assert client.post("/travel/map/suggest", headers=riya, json=new).status_code == 403
+    assert sw("travelSuggest", True) and {"kind": "tea_stall", "name": "Tea stall"} in client.get("/travel/map", headers=riya).json()["suggest"]
+    assert client.post("/travel/map/suggest", headers=riya, json={**new, "kind": "speed_camera"}).status_code == 422      # only the listed kinds
+    assert client.post("/travel/map/suggest", headers=riya, json={**new, "lat": 51.5, "lng": 0}).status_code == 422       # India only
+    assert client.post("/travel/map/suggest", headers=riya, json={"what": "fix", "placeId": "nope", "lat": 9.96, "lng": 76.24, "note": "closed for good"}).status_code == 404
+    s = client.post("/travel/map/suggest", headers=riya, json=new).json(); assert s["state"] == "new"
+    near_ = lambda: [p["name"] for p in client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:food", headers=riya).json()["places"]]
+    assert "Biju Tea Stall" not in near_()                                    # nothing shows before staff accept it
+    d = client.get("/admin/travel/suggestions", headers=admin).json(); assert d["waiting"] >= 1 and "user_id" not in d["items"][0] and "userId" not in d["items"][0]
+    assert client.put(f"/admin/travel/suggestions/{s['id']}", headers=riya, json={"ok": True}).status_code in (401, 403)
+    assert client.put(f"/admin/travel/suggestions/{s['id']}", headers=admin, json={"ok": True}).json()["state"] == "shown"
+    assert client.put(f"/admin/travel/suggestions/{s['id']}", headers=admin, json={"ok": True}).status_code == 404        # decided once
+    assert "Biju Tea Stall" in near_() and T.PEOPLE_AREA not in [c["area"] for c in client.get("/travel/map", headers=riya).json()["cities"]]
+    assert client.get("/travel/map/suggest", headers=riya).json()["mine"][0]["state"] == "shown"
+    for i in range(T.OPEN_MAX): assert client.post("/travel/map/suggest", headers=riya, json={**new, "name": f"Shop {i}"}).status_code == 200
+    assert client.post("/travel/map/suggest", headers=riya, json={**new, "name": "One more"}).status_code == 429
+    from app.db import SessionLocal
+    with SessionLocal() as db: db.query(T.TravelSuggestion).delete(); db.query(T.TravelPlace).filter(T.TravelPlace.area == T.PEOPLE_AREA).delete(); db.commit()

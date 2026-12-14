@@ -2237,6 +2237,10 @@
 "name": "Find a town or village",
 "line": "People find a town or village on the map by name or PIN code, from the post office list you imported."
 },
+"travelSuggest": {
+"name": "Add a place, report a mistake",
+"line": "People send a missing shop or a mistake to your staff desk. Nothing shows on the map until staff accept it."
+},
  "accountTypes": {
  "name": "Change account type",
  "line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."

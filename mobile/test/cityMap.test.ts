@@ -92,3 +92,11 @@ test('find a town or village: 2 to 60 letters, and a line that leaves out what i
   assert.equal(vLine({ name: 'A', district: 'Ernakulam', state: 'Kerala', pin: '682001', lat: 1, lng: 2 }), 'Ernakulam · Kerala · 682001');
   assert.equal(vLine({ name: 'A', district: '', state: 'Kerala', pin: '682001', lat: 1, lng: 2 }), 'Kerala · 682001');
 });
+
+import { addReady, fixReady } from '../src/lib/cityMap.ts';
+test('add a place needs a name and a kind; a mistake needs a few words; the page says staff check first', () => {
+  assert.equal(addReady('A', 'shop'), false); assert.equal(addReady('Biju Tea', ''), false); assert.equal(addReady('Biju Tea', 'tea_stall'), true);
+  assert.equal(fixReady('no'), false); assert.equal(fixReady('closed for good'), true);
+  const s = readFileSync(new URL('../src/components/PlaceSuggest.tsx', import.meta.url), 'utf8');
+  assert.match(s, /after they check it/); assert.doesNotMatch(s, /requestForegroundPermissions|getCurrentPosition/);      // the map's middle, never the phone's place
+});

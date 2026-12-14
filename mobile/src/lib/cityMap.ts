@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; drive?: boolean; villages?: boolean; near?: { key: string; name: string }[] };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; near?: { key: string; name: string }[] };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -79,3 +79,8 @@ export type Village = { name: string; district: string; state: string; pin: stri
 export const VILLAGE_ZOOM = 13;
 export const findable = (q: string) => { const n = q.trim().length; return n >= 2 && n <= 60; };
 export const villageLine = (v: Village) => [v.district, v.state, v.pin].filter(Boolean).join(' · ');
+
+// Add a place / report a mistake (server switch travelSuggest, OFF). The kinds come from the server; these only say when Send may be pressed.
+export type SuggestKind = { kind: string; name: string };
+export const addReady = (name: string, kind: string) => name.trim().length >= 2 && !!kind;
+export const fixReady = (note: string) => note.trim().length >= 5;

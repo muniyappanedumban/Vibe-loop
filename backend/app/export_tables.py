@@ -24,6 +24,7 @@ OWN = {t: cols.split() for t, cols in {
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "travel_trip_people": "trip_id user_id state at",   # R154: trips one is asked to
     "travel_saves": "id user_id place area note budget month visited at",   # R154: the travel list
+    "travel_suggestions": "id user_id what place_id name kind lat lng note state at decided_at",   # places the person sent to the staff desk
     "b10_countdowns": "id owner_id title event_at reminded at",
     "credit_entries": "id user_id delta reason ref at",
     "access_requests": "id user_id feature mode note status reason sent_at decided_at",   # R136
@@ -198,6 +199,7 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "travel_suggestions": "by",   # the staff member who decided: their handle is not the person's data
     "credit_entries": "by",   # the staff member who granted it
     "install_events": "id event_id campaign_id creative_id placement_id zone_id source",   # the advertiser's and the engine's own keys
     "loop_sessions": "conv_id reminded alerted",

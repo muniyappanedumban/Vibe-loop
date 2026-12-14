@@ -49,6 +49,7 @@ export function TravelPage() {
           <input type="number" min={lim?.[0]} max={lim?.[1]} value={off[k] ?? r.data!.offline![k]} disabled={busy} onChange={e => setOff({ ...off, [k]: Number(e.target.value) })} /></label>; })}</div>
         <button className="btn" disabled={busy || !Object.keys(off).length} onClick={() => run(async () => { await api('/admin/travel/offline', { method: 'PUT', body: { ...r.data!.offline!, ...off } }); setOff({}); }, 'Saved city map limits kept')}>Save limits</button>
       </Card> : null}
+      <Desk run={run} busy={busy} />
       <div className="grid g2">
         <Card title="One account">
           <p className="note">Close Places and travel for one account, or open it again. It cannot open what is off for everybody.</p>
@@ -104,5 +105,24 @@ function Notes({ areas }: { areas: string[] }) {
       onClick={() => run(async () => { await api('/admin/travel/notes', { method: 'POST', body: { ...rest, ...(alert ? { hours } : { part }) } }); setF(EMPTY); }, 'Added')}>Add</button></div>
     <Gate rs={[r]}>{() => <table><tbody>{r.data!.items.map(n => <tr key={n.id}><td><b>{n.title}</b><div className="muted">{n.sort === 'alert' ? `Alert until ${new Date(n.until!).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Link'}, {n.area || 'all of India'}</div></td>
       <td className="r"><button className="btn sm danger" disabled={busy} onClick={async () => { if (await areYouSure('Remove this from the area guide?')) run(() => api(`/admin/travel/notes?id=${encodeURIComponent(n.id)}`, { method: 'DELETE' }), 'Removed'); }}>Remove</button></td></tr>)}</tbody></table>}</Gate>
+  </Card>;
+}
+
+
+/* Places people sent (switch "Add a place, report a mistake"). The sender is not shown: staff judge the place. Accept puts a new place on the map;
+   for a mistake it only marks the note as dealt with, and the place's file is corrected by hand. GET /admin/travel/suggestions · PUT /admin/travel/suggestions/{id} */
+type Sent = { id: string; what: 'add' | 'fix'; name: string; kind: string; note: string; lat: number; lng: number; at: number };
+function Desk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
+  const d = useApi<{ items: Sent[]; waiting: number }>('/admin/travel/suggestions');
+  const decide = async (n: Sent, ok: boolean) => { await run(() => api(`/admin/travel/suggestions/${n.id}`, { method: 'PUT', body: { ok } }), ok ? `${n.name}: accepted` : `${n.name}: refused`); d.reload(); };
+  const { Card, Pill } = KIT;
+  if (!d.data) return null;
+  return <Card title="Places people sent" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
+    <p className="note">Nothing here shows on the map until you accept it. Accepting a new place adds it to the map. Accepting a mistake only marks it as dealt with: correct the place in its city file.</p>
+    {d.data.items.length ? <table><thead><tr><th>What</th><th>Place</th><th>Note</th><th>Where</th><th></th></tr></thead><tbody>
+      {d.data.items.map(n => <tr key={n.id}><td>{n.what === 'add' ? 'New place' : 'Mistake'}</td><td><b>{n.name}</b>{n.kind ? ` (${n.kind.replace(/_/g, ' ')})` : ''}</td><td>{n.note}</td>
+        <td><a className="link" href={`https://www.openstreetmap.org/?mlat=${n.lat}&mlon=${n.lng}#map=17/${n.lat}/${n.lng}`} target="_blank" rel="noreferrer">See on a map</a></td>
+        <td><button className="btn sm" disabled={busy} onClick={() => decide(n, true)}>Accept</button> <button className="btn sm ghost" disabled={busy} onClick={() => decide(n, false)}>Refuse</button></td></tr>)}
+    </tbody></table> : <p className="note">No notes are waiting.</p>}
   </Card>;
 }

@@ -8,6 +8,7 @@ import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { PlaceReviews } from '../components/PlaceReviews';
+import { AddPlace, ReportPlace } from '../components/PlaceSuggest';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
@@ -112,7 +113,9 @@ export function CityMap({ route, navigation }: any) {
           {info.sendPlace ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
           {canSave ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View>
-        {info.reviews ? <PlaceReviews placeId={sel.id} side={side} /> : null}</Card> : null}
+        {info.reviews ? <PlaceReviews placeId={sel.id} side={side} /> : null}
+        {info.suggest?.length && !off ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
+      {info.suggest?.length && !off && z >= 14 ? <AddPlace side={side} kinds={info.suggest} at={mid} /> : null}
       {info.cities.length ? <View style={{ marginTop: S.md }}><Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.CityMap.cities", "Cities")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{info.cities.map(c => <Chip key={c.area} label={c.area} icon={kept.some(s => s.area === c.area) ? 'download' : 'pin'} active={city === c.area} onPress={() => { go(c); setCity(c.area); }} />)}</View>
         {city && (info.offline || kept.some(s => s.area === city)) ? <Card style={{ marginTop: S.md }}>

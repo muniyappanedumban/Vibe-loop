@@ -19,7 +19,7 @@ router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
-           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -29,8 +29,9 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelRoadAlerts": "Road alerts on the map: speed cameras, speed breakers, toll gates, check posts and animal crossings from open map data (owner 13 Dec; only where the data has them, no live traffic)",
          "travelDriveAlerts": "Drive alerts: while the person keeps the Drive alerts page open, the phone says when a marked camera, breaker, toll or crossing is ahead and when they pass the speed they chose (owner 13 Dec; nothing is saved, no live traffic)",
          "travelVillages": "Find a town or village on the map by name or PIN code, from India Post's open list of post offices the admin imported (owner 13 Dec; only places in that list, small hamlets may be missing)",
+         "travelSuggest": "People add a missing shop or place, or report a mistake on one. Nothing shows until staff check it in Admin > Places and travel (owner 13 Dec)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -209,7 +210,8 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
             "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []), "reviews": may(db, u, "travelReviews", side),
-            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side)}
+            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side),
+            "suggest": [{"kind": k, "name": SUGGEST_KINDS[k]} for k in SUGGEST_KINDS] if may(db, u, "travelSuggest", side) else []}
 
 # ---------- customer reviews of a place (owner 13 Dec 2026): the reviews table, type "place". One per person per place; staff hide them in Admin > Reviews. ----------
 class PlaceReviewIn(BaseModel): rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=500); side: Side = "glow"
@@ -352,11 +354,69 @@ _AREAS: dict = {"at": 0, "rows": []}
 def areas(db: Session) -> list[dict]:
     """The areas and how many places each has. Only an import changes them: kept for a minute, and forgotten here at once after one."""
     if M.now_ms() - _AREAS["at"] > 60_000:
-        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
+        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind != "area", TravelPlace.area != PEOPLE_AREA).group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
         _AREAS.update(at=M.now_ms(), rows=[{"area": a, "places": n} for a, n in rows])
     return _AREAS["rows"]
 
 # ---------- staff ----------
+class TravelSuggestion(Base):
+    """A person's note to staff: a missing place (what=add) or a mistake on one (what=fix). Staff only read it; nothing shows on the map until a staff member says so."""
+    __tablename__ = "travel_suggestions"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("tsg"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE")); what: Mapped[str] = mapped_column(String(4)); place_id: Mapped[str] = mapped_column(String(24), default="")
+    name: Mapped[str] = mapped_column(String(120), default=""); kind: Mapped[str] = mapped_column(String(20), default=""); lat: Mapped[float] = mapped_column(Float); lng: Mapped[float] = mapped_column(Float)
+    note: Mapped[str] = mapped_column(String(300), default=""); state: Mapped[str] = mapped_column(String(8), default="new"); by: Mapped[str] = mapped_column(String(60), default="")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms); decided_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    __table_args__ = (Index("ix_travel_suggestions_state_at", "state", "at"), Index("ix_travel_suggestions_user", "user_id", "state"))
+
+SUGGEST_KINDS = {"shop": "Shop", "convenience": "Small shop", "tea_stall": "Tea stall", "restaurant": "Restaurant", "fuel": "Fuel", "atm": "ATM", "pharmacy": "Pharmacy", "hospital": "Hospital", "viewpoint": "Viewpoint"}
+PEOPLE_AREA = "Added by people"      # places staff accepted from people: kept apart, so a city's next file does not wipe them; never listed as a city
+OPEN_MAX = 5                         # notes one person may have waiting
+
+class SuggestIn(BaseModel):
+    what: Literal["add", "fix"]; placeId: str = Field(default="", max_length=24); name: str = Field(default="", max_length=120); kind: str = Field(default="", max_length=20)
+    lat: float = Field(ge=6, le=38); lng: float = Field(ge=68, le=98); note: str = Field(default="", max_length=300)
+
+def _sg(s: TravelSuggestion) -> dict: return {"id": s.id, "what": s.what, "placeId": s.place_id, "name": s.name, "kind": s.kind, "note": s.note, "state": s.state, "at": s.at}
+
+@router.post("/travel/map/suggest")
+def suggest(b: SuggestIn, side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Add a missing place, or tell staff of a mistake. It goes to the staff desk only: no one else sees it, and the map changes only after a staff member accepts it."""
+    _need(db, u, "travelMap", side); _need(db, u, "travelSuggest", side)
+    name = " ".join(b.name.split()); note = " ".join(b.note.split())
+    if b.what == "add":
+        if len(name) < 2 or b.kind not in SUGGEST_KINDS: raise HTTPException(422, "Give the place's name and what kind of place it is")
+    else:
+        p = _place(db, b.placeId); name = p.name
+        if len(note) < 5: raise HTTPException(422, "Say what is wrong, in a few words")
+    if db.scalar(select(func.count()).select_from(TravelSuggestion).where(TravelSuggestion.user_id == u.id, TravelSuggestion.state == "new")) >= OPEN_MAX:
+        raise HTTPException(429, "Your earlier notes are still being checked. Please wait for those.")
+    s = TravelSuggestion(user_id=u.id, what=b.what, place_id=b.placeId if b.what == "fix" else "", name=name, kind=b.kind if b.what == "add" else "", lat=round(b.lat, 5), lng=round(b.lng, 5), note=note)
+    db.add(s); db.commit(); return _sg(s)
+
+@router.get("/travel/map/suggest")
+def my_suggestions(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "travelMap", side); _need(db, u, "travelSuggest", side)
+    return {"mine": [_sg(s) for s in db.scalars(select(TravelSuggestion).where(TravelSuggestion.user_id == u.id).order_by(TravelSuggestion.at.desc()).limit(20))]}
+
+@router.get("/admin/travel/suggestions")
+def desk(state: Literal["new", "shown", "refused"] = "new", a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """The staff desk. The sender is not named here: staff judge the place, not the person."""
+    rows = list(db.scalars(select(TravelSuggestion).where(TravelSuggestion.state == state).order_by(TravelSuggestion.at).limit(100)))
+    return {"items": [{**_sg(s), "lat": s.lat, "lng": s.lng, "by": s.by} for s in rows], "waiting": db.scalar(select(func.count()).select_from(TravelSuggestion).where(TravelSuggestion.state == "new"))}
+
+class DecideIn(BaseModel): ok: bool
+
+@router.put("/admin/travel/suggestions/{sid}")
+def decide(sid: str, b: DecideIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """Accept: a new place goes on the map (area "Added by people"); a mistake is marked as dealt with, and staff correct the place's file themselves. Refuse: nothing changes."""
+    s = db.get(TravelSuggestion, sid)
+    if not s or s.state != "new": raise HTTPException(404, "No such note waiting")
+    if b.ok and s.what == "add":
+        db.merge(TravelPlace(id=("p" + s.id.replace("_", ""))[-24:], area=PEOPLE_AREA, name=s.name, kind=s.kind, cell="{}:{}".format(*_cell(s.lat, s.lng)), lat=s.lat, lng=s.lng, at=M.now_ms()))
+    s.state = "shown" if b.ok else "refused"; s.by = a.handle; s.decided_at = M.now_ms()
+    audit(db, a.handle, "travel.suggestion", f"{s.what} {s.name[:60]}: {s.state}"); db.commit(); return {"ok": True, "state": s.state}
+
 @router.get("/admin/travel")
 def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .config_resolver import resolve
