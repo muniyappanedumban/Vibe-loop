@@ -51,7 +51,7 @@ function Numbers({ navigation, glow }: any) {
         </Card>
         <Card style={{ marginBottom: 12 }}>
           <Text style={T.small}>{(pickOn ? $t("app.screens.FindByNumber.explain_pick", "Only the numbers you type or pick here are used, and only for this search. Your contacts are read only when you tap Pick from contacts. Turning this off, or deleting your data, removes what we keep.") : $t("app.screens.FindByNumber.explain", "Only the numbers you type here are used, and only for this search. Your phone's contacts are never read. Turning this off, or deleting your data, removes what we keep."))}</Text>
-          <Btn small title={$t("app.screens.FindByNumber.delete", "Delete my matching data")} disabled={busy} onPress={wipe} />
+          <Btn small kind="ghost" title={$t("app.screens.FindByNumber.delete", "Delete my matching data")} disabled={busy} onPress={wipe} />
         </Card>
         {(on || oneWay) && open ? <Card style={{ marginBottom: 12 }}>
           {pickOn ? <Btn small title={$t("app.screens.FindByNumber.pick_contacts", "Pick from contacts")} disabled={busy} onPress={pickContacts} /> : null}
