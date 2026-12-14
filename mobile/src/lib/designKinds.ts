@@ -9,7 +9,8 @@ export type Look = { key: string; name: string; bg: string; ink: string; soft: s
 export type Op =
   | { t: 'rect'; x: number; y: number; w: number; h: number; fill: string; r?: number; opacity?: number }
   | { t: 'text'; x: number; y: number; size: number; fill: string; text: string; weight?: '400' | '700' | '800'; anchor?: 'start' | 'middle' | 'end' }
-  | { t: 'photo'; x: number; y: number; w: number; h: number };
+  | { t: 'path'; d: string; fill: string }
+  | { t: 'photo'; x: number; y: number; w: number; h: number; n?: 1; top?: boolean };      // n 1: the second picture of the sheet; top: a tall photo keeps its top, where the face is
 
 export const LOOKS: Look[] = [      // no green anywhere (owner's rule)
   { key: 'sky', name: 'Sky', bg: '#FFFFFF', ink: '#0E1838', soft: '#5B6480', accent: '#2563EB', onAccent: '#FFFFFF' },

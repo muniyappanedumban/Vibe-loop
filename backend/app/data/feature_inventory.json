@@ -3766,6 +3766,20 @@
     "place": "Create and edit",
     "status": "development"
   },
+  "photoMaker": {
+    "name": "Photo Maker",
+    "purpose": "A person's own photo as a comic, sketch, film still, quote or card, made on the phone. The admin sets the themes, free ones a day, price and plans",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "myStyle": {
+    "name": "My Style",
+    "purpose": "Colours, a week's dress plan, hair ideas and sizes from a person's own photo, read on the phone. Adults only. The admin sets the parts, texts, free ones a day, price and plans",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
   "makerFromLink": {
     "name": "Make from a link",
     "purpose": "Paste a link: the page's public words start a design or a story, with the source named. Pictures, video and music from the link are never taken",

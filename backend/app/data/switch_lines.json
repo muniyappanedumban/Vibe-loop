@@ -2325,6 +2325,34 @@
 "name": "Map filter",
 "line": "One filter for distance, open now, 24 hours, vehicle, fuel, plug and rent. Places with no details are left out and counted."
 },
+"travelRoute": {
+"name": "Directions in the map",
+"line": "The way, time and turns by vehicle from our own road server. No traffic. Without that server the phone's map app opens."
+},
+"photoMaker": {
+"name": "Photo Maker",
+"line": "A person's own photo as a comic, sketch, film still, quote or card, made on the phone."
+},
+"travelLocal": {
+"name": "Local guide",
+"line": "Food, tickets, timings, gate hours, permits and safety by state and district, as your staff wrote it with a source."
+},
+"travelRoadNotes": {
+"name": "Road reports",
+"line": "People say a road is closed, flooded or jammed. Shown after a second person or your staff confirm it."
+},
+"travelSheet": {
+"name": "Trip sheet (PDF)",
+"line": "A trip as a PDF to keep without internet: stops, costs, local rules and emergency numbers."
+},
+"travelCost": {
+"name": "Trip cost",
+"line": "Fuel or charge, toll and cost per person by vehicle, with the prices your staff typed for each state."
+},
+"myStyle": {
+"name": "My Style",
+"line": "Dress colours, a week's plan, hair ideas and sizes for adults. The photo, height and weight stay on the phone."
+},
 "travelHome": {
 "name": "Travel home",
 "line": "Big buttons and All India, state, district and town lists. It works without the person's location."

@@ -22,8 +22,8 @@ from .perms import is_staff, perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["maker"])
-TOOLS = ("design", "story")
-SWITCH = {"design": "designMaker", "story": "storyMaker"}
+TOOLS = ("design", "story", "photo", "style")
+SWITCH = {"design": "designMaker", "story": "storyMaker", "photo": "photoMaker", "style": "myStyle"}
 LINK = "makerFromLink"
 KEYS = (*SWITCH.values(), LINK)
 for _k in KEYS: BASE["features"].setdefault(_k, False)
@@ -35,7 +35,7 @@ WRITE = perm("config")
 
 def tool_on(db: Session, u: M.User, tool: str) -> bool:
     from .realtime import feature
-    return feature(db, u, "designMaker") if tool == "design" else feature(db, u, "storyMaker")      # the names are written out so the switch check can read them
+    return feature(db, u, "designMaker") if tool == "design" else feature(db, u, "photoMaker") if tool == "photo" else feature(db, u, "myStyle") if tool == "style" else feature(db, u, "storyMaker")      # the names are written out so the switch check can read them
 
 def _tool(v) -> dict:
     v = v if isinstance(v, dict) else {}
@@ -60,7 +60,7 @@ def used(db: Session, uid: str, tool: str, now_ms: int) -> int:
     r = db.get(M.KV, ("maker_use", _key(uid, tool, now_ms))); return int((r.value or {}).get("n", 0)) if r is not None else 0
 
 BUY_READY = True      # the payment side exists (maker_pay.py: service credits). Whether anything is sold NOW is can_buy(); until then the app says "coming later": no price, no 402.
-EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
+EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra", "photo": "maker.photo_extra", "style": "maker.style_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
 
 def can_buy(db: Session, u: M.User, rule: dict) -> bool:
     if not (BUY_READY and rule["paid"]): return False
@@ -102,7 +102,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class UseIn(BaseModel):
     """payPaise: the price the person was shown and said yes to; nothing is ever spent without it. idem: one per finished item, so a repeat of the same request pays once."""
-    tool: Literal["design", "story"]; payPaise: int | None = Field(None, ge=1, le=200_000); idem: str = Field("", max_length=60)
+    tool: Literal["design", "story", "photo", "style"]; payPaise: int | None = Field(None, ge=1, le=200_000); idem: str = Field("", max_length=60)
 
 @router.post("/maker/use")
 def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -121,12 +121,12 @@ def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     db.commit(); return status(db, u, b.tool, now)
 
 # ---------------------------------------------------------------- a design as a PDF
-PAGES_MM = {"resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "slide": (120, 150)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
+PAGES_MM = {"resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "slide": (120, 150), "look": (120, 150), "style": (210, 297)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
 PNG_MAX_B64 = 8_000_000; SIDE_MAX = 2600
 
 MORE_PAGES = 9
 class PdfIn(BaseModel):
-    kind: Literal["resume", "invitation", "card", "photo", "slide"]; png: str = Field(min_length=100, max_length=PNG_MAX_B64)
+    kind: Literal["resume", "invitation", "card", "photo", "slide", "look", "style"]; png: str = Field(min_length=100, max_length=PNG_MAX_B64)
     more: list[str] = Field(default=[], max_length=MORE_PAGES)      # the other slides of a story, in order; only for kind slide
 
 def design_pdf(kind: str, pngs: list[bytes]) -> bytes:
@@ -153,7 +153,7 @@ def design_pdf(kind: str, pngs: list[bytes]) -> bytes:
 def make_pdf(b: PdfIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """One design as a PDF. Counting and paying are /maker/use; this only wraps the picture and keeps nothing."""
     import base64, binascii
-    _need(db, u, "story" if b.kind == "slide" else "design")
+    _need(db, u, "story" if b.kind == "slide" else "photo" if b.kind == "look" else "style" if b.kind == "style" else "design")
     if b.more and b.kind != "slide": raise HTTPException(422, "Only a story has more than one page")
     if sum(len(x) for x in (b.png, *b.more)) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use fewer slides.")
     try: raw = [base64.b64decode(x, validate=True) for x in (b.png, *b.more)]
@@ -190,7 +190,7 @@ class ToolIn(BaseModel):
     freePerDay: int = Field(ge=0, le=1000); paid: bool = False; slab: dict | None = None; ads: bool = False
     plans: list[Literal["plus", "pro", "business", "enterprise"]] = Field(default_factory=list, max_length=4)
 
-class RulesIn(BaseModel): design: ToolIn; story: ToolIn
+class RulesIn(BaseModel): design: ToolIn; story: ToolIn; photo: ToolIn | None = None; style: ToolIn | None = None      # None: as it is
 
 def overview(db: Session) -> dict:
     from .config_resolver import resolve
@@ -202,7 +202,7 @@ def _price_text(slab: dict) -> str:
     one = {"paid": True, "slab": slab}; p = [price_of_next(one, n) for n in (0, 1, 9, 99)]
     return "free" if not any(p) else ", ".join(f"no. {n} ₹{x / 100:g}" for n, x in zip((1, 2, 10, 100), p))
 
-class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "makerFromLink"]; on: bool
+class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink"]; on: bool
 
 @router.put("/admin/maker/switch")
 def admin_switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -217,7 +217,7 @@ def admin_get(a: M.User = Depends(WRITE), db: Session = Depends(get_db)): return
 def admin_put(b: RulesIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """A price people pay (turning "paid" on, or another price while it is on) waits for a second finance person, also while maker-checker is off."""
     from . import makerchecker as MC
-    v = b.model_dump()
+    v = b.model_dump(); v["photo"] = v["photo"] or rules(db)["photo"]; v["style"] = v["style"] or rules(db)["style"]
     for t in TOOLS:
         if v[t]["slab"] is not None:
             try: slabs.validate(v[t]["slab"])

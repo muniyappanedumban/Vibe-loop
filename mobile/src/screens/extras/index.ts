@@ -414,3 +414,11 @@ import { MyDayRecipes } from '../MyDayRecipes';      // My Day recipes (myDayRec
 Object.assign(ADDON_SCREENS, { MyDayRecipes });
 import { MyDayRaji } from '../MyDayRaji';      // My Day: RAJI plans the day (myDayRaji + rji, OFF); plan and chat stay on the phone
 Object.assign(ADDON_SCREENS, { MyDayRaji });
+import { TripCost } from '../TripCost';      // trip cost by vehicle (travelCost, OFF)
+Object.assign(ADDON_SCREENS, { TripCost });
+import { LocalGuide } from '../LocalGuide';      // local guide by state and district (travelLocal, OFF)
+Object.assign(ADDON_SCREENS, { LocalGuide });
+import { PhotoMaker } from '../PhotoMaker';      // photo looks made on the phone (photoMaker, OFF)
+Object.assign(ADDON_SCREENS, { PhotoMaker });
+import { MyStyle } from '../MyStyle';      // dress colours, a week's plan and hair ideas from one's own photo (myStyle, OFF)
+Object.assign(ADDON_SCREENS, { MyStyle });
