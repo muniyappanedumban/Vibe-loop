@@ -31,7 +31,7 @@ export function WorthIt({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const me = useSession(s => s.activeId); const reviewsOn = useConfig(s => s.cfg.features['glow.worthitReviews'] === true);
   const shopsOn = useConfig(s => s.cfg.features['glow.worthitShops'] === true);
   const p = useFresh<Product>(() => call('GET', `/posts/${id}/worthit`), id); const list = useCompare(s => chosenOf(s, me)); const toggle = useCompare(s => s.toggle);
-  const [no, setNo] = useState<string | null>(null); const inIt = list.some(x => x.id === id); const link = p.d?.url ? cleanLink(p.d.url) : null;
+  const [no, setNo] = useState<string | null>(null); const [went, setWent] = useState(0); const inIt = list.some(x => x.id === id); const link = p.d?.url ? cleanLink(p.d.url) : null;
   return (
     <Screen>
       <Header title="WorthIt" sub="As stated by the person who posted it" />
@@ -40,7 +40,8 @@ export function WorthIt({ route, navigation }: any) {
           <Text style={T.h2}>{p.d.name}</Text>
           {p.d.facts.map(f => <Ev key={f.key} motionKey="both.moment_worthit_17" kind="slide"><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 8 }}><Text style={T.small}>{f.key}</Text><Text style={T.body}>{f.value}</Text></View></Ev>)}
           {p.d.code ? <Text style={[T.small, { marginTop: 8 }]}>{`Barcode ${p.d.code}`}</Text> : null}
-          {link ? <Btn small kind="ghost" title={`Open ${link.host}`} style={{ marginTop: 12 }} onPress={() => { setNo(null); Linking.openURL(link.url).catch(() => setNo('The page could not be opened.')); }} /> : null}
+          {link ? <Btn small kind="ghost" title={`Open ${link.host}`} style={{ marginTop: 12 }} onPress={() => { setNo(null); setWent(n => n + 1); Linking.openURL(link.url).catch(() => setNo('The page could not be opened.')); }} /> : null}
+          {link && went ? <MomentArt motionKey="both.moment_worthit_48" trigger={went} size={28} /> : null}
           {link ? <Text style={[T.small, { marginTop: 6 }]}>You leave LoopVib. LoopVib sells nothing here and doesn’t check that page.</Text> : null}
           <Saying text={no} bad />
         </Card></Ev>
@@ -54,13 +55,13 @@ export function WorthIt({ route, navigation }: any) {
 }
 
 function ShopPart({ id }: { id: string }) {
-  const r = useFresh<{ shops: { id: string; name: string; host: string; url: string }[] }>(() => call('GET', `/posts/${id}/worthit/shops`), id); const [no, setNo] = useState<string | null>(null);
+  const r = useFresh<{ shops: { id: string; name: string; host: string; url: string }[] }>(() => call('GET', `/posts/${id}/worthit/shops`), id); const [no, setNo] = useState<string | null>(null); const [went, setWent] = useState<string | null>(null);
   const list = (r.d?.shops ?? []).filter(s => cleanLink(s.url)?.host === s.host); if (!list.length) return r.err ? <Saying text={`Shops could not be loaded. ${r.err}`} bad /> : null;
   return (
     <Ev motionKey="both.moment_worthit_45" kind="rise" style={{ marginTop: 18 }}>
       <Text accessibilityRole="header" style={T.h3}>Find in a shop</Text>
       <Text style={[T.small, { marginBottom: 8 }]}>Opens the shop’s own search. You buy there with your own account; LoopVib gets nothing for it and doesn’t know the price.</Text>
-      {list.map(s => <Btn key={s.id} small kind="ghost" title={`${s.name} (${s.host})`} style={{ marginBottom: 8 }} onPress={() => { setNo(null); Linking.openURL(s.url).catch(() => setNo('The shop could not be opened.')); }} />)}
+      {list.map(s => <React.Fragment key={s.id}>{went === s.id ? <MomentArt motionKey="both.moment_worthit_46" size={28} /> : null}<Btn small kind="ghost" title={`${s.name} (${s.host})`} style={{ marginBottom: 8 }} onPress={() => { setNo(null); setWent(s.id); Linking.openURL(s.url).catch(() => setNo('The shop could not be opened.')); }} /></React.Fragment>)}
       <Saying text={no} bad />
     </Ev>
   );
@@ -68,7 +69,7 @@ function ShopPart({ id }: { id: string }) {
 
 function ReviewPart({ id, me }: { id: string; me: string | null }) {
   const r = useFresh<Reviews>(() => call('GET', `/posts/${id}/worthit/reviews`), id); const mine = r.d?.items.find(x => x.author?.id === me);
-  const [stars, setStars] = useState(0); const [text, setText] = useState(''); const [gifted, setGifted] = useState(false); const [busy, setBusy] = useState(false); const [said, setSaid] = useState<{ t: string; bad?: boolean } | null>(null);
+  const [stars, setStars] = useState(0); const [low, setLow] = useState(false); const [text, setText] = useState(''); const [gifted, setGifted] = useState(false); const [busy, setBusy] = useState(false); const [said, setSaid] = useState<{ t: string; bad?: boolean } | null>(null);
   const [rep, setRep] = useState<Record<string, ReportState>>({}); const lock = useRef(false);
   const run = async (f: () => Promise<string>) => { if (lock.current) return; lock.current = true; setBusy(true); setSaid(null); try { setSaid({ t: await f() }); await r.load(); } catch (e) { setSaid({ t: words(e), bad: true }); } finally { lock.current = false; setBusy(false); } };
   return (
@@ -88,7 +89,8 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
           </Card></Ev>
         ))}
         <Text style={[T.body, { marginTop: 8 }]}>{mine ? 'Write it again (replaces yours)' : 'Your review'}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Ev key={n} motionKey="both.moment_worthit_57" kind="pop" when={stars === n} trigger={stars}><Chip label={`${n}`} active={stars === n} onPress={() => setStars(n)} /></Ev>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Ev key={n} motionKey="both.moment_worthit_57" kind="pop" when={stars === n} trigger={stars}><Chip label={`${n}`} active={stars === n} onPress={() => { setLow(n < stars); setStars(n); }} /></Ev>)}{low && stars ? <MomentArt motionKey="both.moment_worthit_58" trigger={stars} size={28} /> : null}</View>
+        {text.trim() ? <MomentArt motionKey="both.moment_worthit_59" size={28} /> : null}
         <Field label="What you found (optional)" value={text} onChangeText={setText} maxLength={1000} multiline />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Toggle value={gifted} onChange={setGifted} label="I got it for free" /><Text style={[T.body, { flex: 1 }]}>I got it for free</Text></View>
         {said?.t === SENT ? <MomentArt motionKey="both.moment_worthit_60" trigger={said} /> : said?.t === REDONE ? <MomentArt motionKey="both.moment_worthit_63" trigger={said} /> : null}<Ev motionKey="both.moment_worthit_60" kind="rise" when={said?.t === SENT} trigger={said}><Ev motionKey="both.moment_worthit_64" kind="slide" when={said?.t === GONE} trigger={said}><Saying text={said?.t ?? null} bad={said?.bad} /></Ev></Ev>
@@ -112,7 +114,7 @@ export function WorthItCompare({ navigation }: any) {
         {there.length < r.d.length ? <Saying text="One of them can’t be seen any more, so it isn’t compared." /> : null}
         {there.map(x => <Ev key={x.id} motionKey="both.moment_worthit_29" kind="rise"><Card style={{ marginBottom: 10 }}>
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate('WorthIt', { id: x.id })}><Text style={T.h3}>{x.p!.name}</Text></Pressable>
-          {keysAll.map(k => { const f = x.p!.facts.find(y => y.key === k); return <View key={k} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 6 }}><Text style={T.small}>{k}</Text>{f ? <Text style={T.body}>{f.value}</Text> : <Ev motionKey="both.moment_worthit_33" kind="shimmer"><Text style={T.body}>not stated</Text></Ev>}</View>; })}
+          {keysAll.map(k => { const f = x.p!.facts.find(y => y.key === k); return <View key={k} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 6 }}><Text style={T.small}>{k}</Text>{f ? <Ev motionKey={there.length > 1 && there.every(y => y.p!.facts.find(z => z.key === k)?.value === f.value) ? 'both.moment_worthit_32' : 'both.moment_worthit_31'} kind="slide"><Text style={T.body}>{f.value}</Text></Ev> : <Ev motionKey="both.moment_worthit_33" kind="shimmer"><Text style={T.body}>not stated</Text></Ev>}</View>; })}
         </Card></Ev>)}
         <Text accessibilityRole="header" style={T.h3}>What matters to you</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{keys.map(k => { const w = live.find(x => x.key === k); return <Ev key={k} motionKey="both.moment_worthit_38" kind="pop" when={!!w} trigger={w?.better}><Ev motionKey="both.moment_worthit_39" kind="slide" when={!w} trigger={!!w}><Chip label={w ? `${k}: ${w.better}` : k} active={!!w} onPress={() => turn(k)} /></Ev></Ev>; })}</View>
@@ -139,8 +141,11 @@ function EditForm({ id, p, navigation }: { id: string; p: Product | null; naviga
   const put = (i: number, x: Partial<{ key: string; value: string }>) => setFacts(o => o.map((f, j) => (j === i ? { ...f, ...x } : f)));
   return <>
     <Field label="Name" value={name} onChangeText={setName} maxLength={120} />
+    {name.trim().length > 1 ? <MomentArt motionKey="both.moment_worthit_06" size={28} /> : null}
     <Field label="Link to the product page (optional)" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={500} />
+    {cleanLink(url) ? <MomentArt motionKey="both.moment_worthit_04" size={28} /> : null}
     <Field label="Barcode (optional)" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={20} />
+    {barcode(code) ? <MomentArt motionKey="both.moment_worthit_08" size={28} /> : null}
     {facts.map((f, i) => <View key={i}><Field label={`Fact ${i + 1}`} value={f.key} onChangeText={v => put(i, { key: v })} maxLength={24} placeholder="Battery" /><Field label="Its value" value={f.value} onChangeText={v => put(i, { value: v })} maxLength={60} placeholder="5000 mAh" /><Btn small kind="ghost" title={`Remove fact ${i + 1}`} onPress={() => setFacts(o => o.filter((_, j) => j !== i))} /></View>)}
     {facts.length < 12 ? <Btn small kind="ghost" title="Add a fact" onPress={() => setFacts(o => [...o, { key: '', value: '' }])} /> : null}
     {p ? <Text style={[T.small, { marginTop: 10 }]}>If you change the name, the link or the barcode, earlier reviews are no longer shown: they were about what it was.</Text> : null}

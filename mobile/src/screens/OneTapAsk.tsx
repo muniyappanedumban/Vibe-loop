@@ -16,6 +16,8 @@ import { t as $t } from '../lib/config';
 import { dateTime, inr } from '../lib/locale';
 import { paiseOf } from '../lib/chatToolRules';
 import { usePulled } from '../lib/usePulled';
+import { Ev } from '../lib/motionEvent';
+import { MomentArt } from '../components/MomentArt';
 import { maskBirth } from '../lib/birthDate';
 import { showIsoDate } from '../lib/whenField';
 import { addAsks, bodyOf, FIELDS, keyFor, kindsOf, SIZES, type Ask, type Field as F, type Kind, type Why } from '../lib/onetapAsk';
@@ -112,20 +114,23 @@ export function OneTapAsk({ shown }: { shown?: (on: boolean) => void }) {
     {kind && !to ? <View style={{ marginTop: S.md }}>
       <Field label={$t("app.screens.OneTapAsk.shop_town", "Shops in which town")} value={at} maxLength={60} onChangeText={x => { setTown(x); setFound(null); }} />
       <Btn small title={$t("app.screens.OneTapAsk.find", "Find shops")} icon="search" disabled={list.busy || at.trim().length < 2} onPress={() => find()} />
+      {list.busy && !found ? <MomentArt motionKey="both.moment_onetap_23" size={40} /> : null}
       {found && found.kind === kind ? <View style={{ marginTop: S.md }}>
+        {!found.items.length && !found.next ? <MomentArt motionKey="both.moment_onetap_09" size={40} /> : null}
         {!found.items.length && !found.next ? <Text accessibilityLiveRegion="polite" style={T.small}>{say($t("app.screens.OneTapAsk.none", "No shop on LoopVib offers this in {town} yet."), { town: found.town })}</Text> : null}
-        {found.items.map(s => <Card key={s.shop} style={{ marginBottom: S.sm }}>
+        {found.items.map(s => <Ev key={s.shop} motionKey="both.moment_onetap_24" kind="rise"><Card style={{ marginBottom: S.sm }}>
           <Text style={T.h3}>{s.name}</Text><Text style={T.small}>{s.town}</Text>
           {kind === 'deals' ? s.offers?.map(o => <View key={o.id} style={{ marginTop: S.sm }}><Text style={T.body}>{o.text}</Text>
               {o.validUntil ? <Text style={T.small}>{say($t("app.screens.OneTapAsk.until", "Until {when}"), { when: dateTime(o.validUntil) })}</Text> : null}
               <Btn small kind="ghost" title={$t("app.screens.OneTapAsk.ask_offer", "Ask about this")} onPress={() => { setTo({ shop: s, offer: o }); setBad(null); }} style={{ alignSelf: 'flex-start', marginTop: S.xs }} /></View>)
             : <Btn small title={$t("app.screens.OneTapAsk.ask", "Ask this shop")} onPress={() => { setTo({ shop: s, offer: null }); setBad(null); }} style={{ alignSelf: 'flex-start', marginTop: S.sm }} />}
-        </Card>)}
+        </Card></Ev>)}
         {found.next ? <Btn small kind="ghost" title={$t("app.screens.OneTapAsk.more_shops", "More shops")} disabled={list.busy} onPress={() => find(found.next!)} /> : null}
       </View> : null}</View> : null}
     {kind && to ? <Card style={{ marginTop: S.md }}>
       <Text style={T.h3}>{to.shop.name}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{to.offer ? to.offer.text : kindName(kind)}</Text>
       {FIELDS[kind].map(box)}
+      {list.busy ? <MomentArt motionKey="both.moment_onetap_39" size={28} /> : null}
       <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.OneTapAsk.no_address", "Please don’t write a phone number or a home address. You can agree on the details in the chat.")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={list.busy ? $t("app.screens.OneTapAsk.sending", "Sending…") : $t("app.screens.OneTapAsk.send", "Send request")} disabled={list.busy} onPress={send} /><Btn small kind="ghost" title={$t("app.screens.OneTapAsk.back", "Back to shops")} disabled={list.busy} onPress={() => { setTo(null); setBad(null); }} /></View>
     </Card> : null}
