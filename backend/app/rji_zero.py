@@ -70,6 +70,8 @@ UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
 DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}, "linkCheck": False, "makers": True}
 DOWN_AFTER = 2; GONE = (404, 410)
 import logging; log = logging.getLogger("raji")
+HELPISH = re.compile(r"\b(how (do|can|to) (i|we)?|settings?|password|sign ?in|log ?in|block|report|notifications?|account|privacy|delete)\b", re.I)   # a help page answers these; a general question never gets one
+HELLO = re.compile(r"^\s*(hi+|hello+|hey+|namaste|vanakkam|good (morning|afternoon|evening|night))( raji)?[\s!.,]*$", re.I)
 RULE = ("You are RAJI, a helpful assistant. Answer the question plainly in a few short sentences. If you are not sure, say exactly: I'm not sure. "
         "Do not name any company, owner or founder. Do not describe how any app works inside.")
 
@@ -189,6 +191,7 @@ class AskIn(BaseModel):
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": LABEL}
     if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
+    if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
@@ -198,7 +201,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
     from .rji_ai import count_use
     from .rji_support import answer_for
-    try: page = answer_for(db, u, q, "en", None)
+    try: page = answer_for(db, u, q, "en", None) if (ABOUT_APP.search(q) or HELPISH.search(q)) else {}
     except Exception: page = {}
     if page.get("answer"):
         if left is not None: count_use(db, u.id, "raji01"); db.commit()

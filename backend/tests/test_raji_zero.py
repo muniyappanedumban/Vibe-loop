@@ -164,3 +164,17 @@ def test_rules_only_is_for_the_main_chat_no_model_nothing_counted(client, riya, 
     assert r["kind"] == "pass" and raji == []
     assert client.post("/raji/ask", headers=riya, json={"text": "who is the founder of LoopVib?", "rulesOnly": True}).json()["kind"] == "fixed"
     assert client.get("/raji/status", headers=riya).json().get("left") == client.get("/raji/status", headers=riya).json().get("perDay")
+
+
+
+
+def test_hello_is_greeted_and_a_general_question_never_gets_a_help_page(client, riya, raji, monkeypatch):
+    seen = []
+    monkeypatch.setattr("app.rji_support.answer_for", lambda db, u, q, lang, module: (seen.append(q), {"answer": "Why we built LoopVib."})[1])
+    monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: None)
+    for t in ("hello", "Hi!", "namaste", "good morning raji"):
+        r = client.post("/raji/ask", headers=riya, json={"text": t}).json(); assert r["kind"] == "hello" and r["say"].startswith("Hello, I'm RAJI"), (t, r)
+    r = client.post("/raji/ask", headers=riya, json={"text": "what is the capital of India?"}).json()
+    assert r["kind"] == "unknown" and r["say"] == "I don't know." and seen == []          # no model here: an honest "I don't know", not an unrelated page
+    r = client.post("/raji/ask", headers=riya, json={"text": "how do I change my password?"}).json()
+    assert r["kind"] == "app" and seen == ["how do I change my password?"]
