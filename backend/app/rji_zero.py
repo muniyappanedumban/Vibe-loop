@@ -67,7 +67,7 @@ JOIN_WORD = re.compile(r"^((of|for|about|on|with|saying)\b|:) ?", re.I)
 NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "charge": r"ev|e-?vehicle|electric (car|bike|scooter|vehicle)s?|charg(er|ers|ing)( (point|station)s?)?", "fuel": r"petrol|fuel|diesel|bunk",
               "money": r"atms?|banks?|cash", "health": r"hospitals?|clinics?|pharmac(y|ies)|medical|chemists?|doctors?", "views": r"view ?points?|hills?|sights?|places to (see|visit)"}
 TRIP_ASK = re.compile(r"\b(trip|travel|tour)\b.*\b(budget|cost|spend|estimate|total)\b|\b(budget|cost|total)\b.*\b(trip|travel|tour)\b", re.I)
-MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|visiting card|business card|resume|cv|biodata|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
+MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<pre>(?:(?!for\b|of\b|with\b|about\b)[^\W\d_]{1,20} ){0,2}?)(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|visiting card|business card|resume|cv|biodata|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
 ABOUT_APP = re.compile(r"\b" + APP + r"\b|\b(my (account|wallet|profile|chats?|posts?|plan|payout)|campaign|ads manager|reach|followers|reels?|story|stories|squad|verification|payout)\b", re.I)
 UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
 DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}, "linkCheck": False, "makers": True}
@@ -226,7 +226,7 @@ def make_answer(cfg: dict, q: str) -> dict | None:
     """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
     m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
     if not m or not cfg["makers"]: return None
-    what = m["what"].lower(); words = JOIN_WORD.sub("", m["words"].strip()).strip(" .!?")
+    what = m["what"].lower(); words = (m["pre"] + JOIN_WORD.sub("", m["words"].strip())).strip(" .!?")      # "a birthday poster": birthday is their word too
     if what in ("video", "reel", "clip", "story"):
         return {"kind": "make", "tool": "story", "canMakeItself": False, "open": "NewPost", "params": {"mode": "story", "text": words[:300]},
                 "say": ("I can't make videos yet. " if what != "story" else "") + "I can open the Story maker with your words, and you add your own photos or clips there."}
@@ -274,6 +274,8 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if page.get("answer"):
         if left is not None: count_use(db, u.id, "raji01"); db.commit()
         return {**out, "kind": "app", "say": page["answer"], "sources": page.get("sources") or [], "left": None if left is None else left - 1}
+    from .raji_basics import basic
+    if got := basic(q): return {**out, **got, "left": left}      # no model is needed for these, so they cost no question
     if ABOUT_APP.search(q): return {**out, "kind": "unknown", "say": "I don't know that about LoopVib. Please open Help or ask our team.", "open": "RjiSupport", "left": left}
     from . import rji_models
     from .rji_plans import tier_of

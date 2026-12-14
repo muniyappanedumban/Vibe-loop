@@ -1,0 +1,53 @@
+"""RAJI's answers that need no model at all: what RAJI is, how reach and ads work in plain words, and simple sums (percent, GST, + - x /).
+On a server without our own free model these are what people get instead of "I don't know". Exact arithmetic only: nothing is guessed,
+and a sum this cannot read for certain is left alone."""
+import re
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+ABOUT = [      # (question, answer, screen to open). Only what the app really does; no promise of reach or results.
+    (re.compile(r"\b(what|who) (is|are|r) (raji|you)\b|\bwhat can (you|raji) do\b|\bhelp me\W*$", re.I),
+     "I'm RAJI, your assistant in LoopVib. I can answer questions about the app, do simple sums, give emergency numbers and open the right page for you. When I don't know something, I say so.", None),
+    (re.compile(r"\b(my (post|drop|reel|video|story|page|account)s?\b.{0,30}\breach|reach more|more (people|views|followers)|go viral|get (views|followers))\b", re.I),
+     "Post to everyone, not only your circle. Add a clear first line, the right tags and your place, and answer the comments you get. Nobody can promise you a number of views, and I don't either.", None),
+    (re.compile(r"\b(run|make|create|start|place|put|give)\b.{0,20}\b(ads?|advert\w*|campaign|promot\w+)\b|\badvertis\w+\b.{0,30}\b(shop|business|store)\b", re.I),
+     "Open Ads Manager, create a campaign, choose the place and the budget, and send it for review. Our team checks every ad before it can be shown.", None),
+]
+_N = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,15}(?:\.\d{1,4})?)"
+PERCENT = re.compile(r"(\d{1,3}(?:\.\d{1,3})?)\s?(?:%|percent|per cent)\s?(gst|tax|discount|off)?\s?(?:of|on|for|from)?\s+" + _N + r"(?![\d%])", re.I)
+SUM = re.compile(r"^(?:what(?:'s| is)|how much is|calculate|solve)?\s*" + _N + r"\s*(\+|-|−|\*|x|×|/|÷|plus|minus|times|into|divided by)\s*" + _N + r"\s*[=?. ]*$", re.I)
+
+def _num(t: str) -> Decimal | None:
+    try: return Decimal(t.replace(",", ""))
+    except InvalidOperation: return None
+
+def show(n: Decimal) -> str:
+    """Indian grouping, two decimals at most, no trailing zeros."""
+    n = n.quantize(Decimal("0.01"), ROUND_HALF_UP); sign = "-" if n < 0 else ""; whole, _, part = f"{abs(n):.2f}".partition(".")
+    head, tail = whole[:-3], whole[-3:]
+    while len(head) > 2: tail = head[-2:] + "," + tail; head = head[:-2]
+    part = part.rstrip("0"); return sign + (head + "," if head else "") + tail + ("." + part if part else "")
+
+def sums(q: str) -> str | None:
+    if m := PERCENT.search(q):
+        p, base = _num(m[1]), _num(m[3])
+        if p is None or base is None: return None
+        part = base * p / 100; what = (m[2] or "").lower()
+        if what in ("gst", "tax"): return f"{show(p)}% on ₹{show(base)} is ₹{show(part)}. With it, the total is ₹{show(base + part)}."
+        if what in ("discount", "off"): return f"{show(p)}% off ₹{show(base)} is ₹{show(part)}. You pay ₹{show(base - part)}."
+        return f"{show(p)}% of {show(base)} is {show(part)}."
+    if m := SUM.match(q.strip()):
+        a, b, op = _num(m[1]), _num(m[3]), m[2].lower()
+        if a is None or b is None: return None
+        if op in ("/", "÷", "divided by"):
+            if b == 0: return "A number can't be divided by zero."
+            r = a / b; about = "" if r == r.quantize(Decimal("0.01")) else "about "
+            return f"That is {about}{show(r)}."
+        r = a + b if op in ("+", "plus") else a - b if op in ("-", "−", "minus") else a * b
+        return f"That is {show(r)}."
+    return None
+
+def basic(q: str) -> dict | None:
+    if s := sums(q): return {"kind": "app", "say": s}
+    for rx, say, screen in ABOUT:
+        if rx.search(q): return {"kind": "app", "say": say, **({"open": screen} if screen else {})}
+    return None

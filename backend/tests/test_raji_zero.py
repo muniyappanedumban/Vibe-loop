@@ -229,3 +229,27 @@ def test_directions_name_a_known_place_and_never_guess(client, riya, admin, raji
     r = client.post("/raji/ask", headers=riya, json={"text": "navigate to the nearest hospital", **at}).json(); assert r["kind"] == "directions" and r["to"]["name"] == "Testpur Hospital"
     r = ask(client, riya, "directions to Zzyzx Palace").json(); assert r["kind"] == "directions" and r["to"] is None and "I don't know Zzyzx Palace" in r["say"] and r["open"] == "CityMap"
     assert ask(client, riya, "how do I reach more people").json()["kind"] != "directions"                 # not a place: another answer takes it
+
+
+def test_without_a_model_the_suggested_questions_still_get_an_answer(client, riya, raji, monkeypatch):
+    """Production has no model: RAJI's own STARTERS and "what is RAJI" must not end in "I don't know"."""
+    import re as _re
+    from pathlib import Path
+    monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: None)
+    src = (Path(__file__).parents[2] / "mobile/src/lib/raji.ts").read_text(encoding="utf-8")
+    starters = _re.findall(r"'([^']+)'", _re.search(r"STARTERS = \[(.*?)\];", src)[1]); assert len(starters) >= 4
+    for q in (*starters, "what is RAJI", "what can you do"): assert ask(client, riya, q).json()["kind"] in ("app", "fixed"), q
+    assert ask(client, riya, "What is 18% GST on ₹500?").json()["say"] == "18% on ₹500 is ₹90. With it, the total is ₹590."
+    assert ask(client, riya, "What is the capital of India?").json()["kind"] == "unknown"              # still honest
+
+def test_sums_are_exact_or_left_alone():
+    from app.raji_basics import basic, sums
+    assert sums("12.5% of 80") == "12.5% of 80 is 10." and "You pay ₹1,000" in sums("20% off 1,250")
+    assert sums("125000 + 275000") == "That is 4,00,000." and sums("what is 10 / 4?") == "That is 2.5." and sums("10/3") == "That is about 3.33."
+    assert "zero" in sums("5 / 0") and sums("0.1 + 0.2") == "That is 0.3." and sums("3 - 10") == "That is -7."
+    for q in ("call me on 98765 43210", "2 + 3 * 4", "flat 12-4 near the temple", "I was born on 12/4"): assert sums(q) is None, q
+    assert basic("how to cook rice") is None
+
+def test_a_word_before_the_thing_to_make():
+    m = Z.MAKE_ASK.match("make a birthday poster for Asha"); assert m["what"] == "poster" and m["pre"] == "birthday "
+    assert Z.MAKE_ASK.match("make a poster")["pre"] == "" and Z.MAKE_ASK.match("make money with my video") is None
