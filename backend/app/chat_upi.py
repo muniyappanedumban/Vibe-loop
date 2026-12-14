@@ -86,6 +86,12 @@ def _get(db: Session, rid: str, u: M.User) -> dict:
     if blocked_between(db, u.id, other) or gone_for(u, db.get(M.User, other)): raise HTTPException(404, "Request not found")
     return v
 
+@router.get("/upi-requests/{rid}")
+def request_now(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """How a request stands, for its card in the chat: never says paid."""
+    _need(db, u); v = _get(db, rid, u)
+    return {"id": rid, "status": v["status"], "amount": v["amount"], "note": v["note"], "mine": v["from"] == u.id}
+
 @router.get("/upi-requests/{rid}/link")
 def link(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """For the payer only, while the request is open: the upi:// link their UPI app opens. Nothing is recorded as paid."""

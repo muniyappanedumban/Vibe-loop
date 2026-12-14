@@ -1,4 +1,6 @@
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
+import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
+import { TryOutCard } from './CreatorMemory';
 import { liveSheet } from '../theme/liveSheet';
 import { PhotoTags, Reposts } from '../components/PostR72';
 import { PostSelfie } from '../components/PostSelfie';
@@ -142,6 +144,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PostSelfie postId={p.id} mine={!!p.mine} show={show} />
           {p.scheduled ? null : <WorthAsk postId={p.id} mine={!!(p as any).mine} />}
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
+          {p.scheduled ? null : <PostTermsLine postId={p.id} />}
           {p.scheduled ? null : <DropTags id={p.id} navigation={navigation} />}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
@@ -274,7 +277,7 @@ export function EditPost({ navigation, route }: any) {
         {err ? <Card><Text style={T.body}>{err}</Text></Card> : !p ? <SkeletonCard /> : (<>
           {hasMedia ? <Card style={{ marginBottom: 12 }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.PostMedia.photos_videos", "Photos & videos")}</Text>
-            <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            <MediaTray magic="post" tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
             <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} />
             {busy ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.PostMedia.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text> : null}
           </Card> : null}
@@ -285,6 +288,7 @@ export function EditPost({ navigation, route }: any) {
           {p.mediaKind === 'video' && timelineOn ? <Card style={{ marginBottom: 12 }}><Row icon="scissors" title={$t("app.screens.PostMedia.timeline", "Timeline")} sub={$t("app.screens.PostMedia.timeline_sub", "Cut parts, find pauses, add captions")} onPress={() => navigation.navigate('VideoTimeline', { id: p.id, mode: 'glow' })} /></Card> : null}
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
+          <PostTermsPick postId={p.id} say={show} /><TryOutCard postId={p.id} say={show} />
           {(p.mediaKind === 'video' || p.kind === 'motion') && catalogOn(itemId(51, 2, 1), 'glow') ? <CoverCard postId={p.id} /> : null}
           <Card style={{ marginTop: 4 }}>
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
@@ -364,7 +368,7 @@ export function Scheduled({ navigation }: any) {
       {err ? <Card><Text style={T.body}>{err}</Text><Btn small title={$t("app.screens.PostMedia.try_again", "Try again")} onPress={load} style={{ marginTop: 12 }} /></Card> :
        items == null ? <ListSkeleton rows={3} label={$t("app.screens.PostMedia.loading_scheduled_drops", "Loading scheduled Drops")} /> :
        items.length === 0 ? <Card><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.nothing_scheduled", "Nothing scheduled")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.PostMedia.when_you_publish_a_drop_pick_schedule_to", "When you publish a Drop, pick \"Schedule\" to choose a later time.")}</Text>
-         <Btn small title={$t("app.screens.PostMedia.new_drop", "New Drop")} icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
+         <Btn small title={$t("app.screens.PostMedia.new_drop", "New post")} icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
        items.filter(p => !calOn || !pickDay || istDay(p.publishAt!) === pickDay).map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
           {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}

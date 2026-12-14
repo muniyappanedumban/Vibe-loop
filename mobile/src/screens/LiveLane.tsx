@@ -18,12 +18,13 @@ import { ago } from '../lib/util';
 import { LiveNow } from './LiveRoom';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { vibeStageOn } from '../lib/vibeStage';
 import { validWhen, canStart, startsIn } from '../lib/scheduledLive';
 
 // (Direct messages live in the Chat module — src/chat/screens. The old Social-side message screens were removed to avoid duplicates.)
 
 export function Live({ navigation }: any) {
-  const st = useSocial(); const schedOn = useConfig(c => c.cfg.features.scheduledLive === true);
+  const st = useSocial(); const stageOn = useConfig(c => vibeStageOn(c.cfg.features)); const schedOn = useConfig(c => c.cfg.features.scheduledLive === true);
   const left = (t: number) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); return m > 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
   return (
     <Screen>
@@ -34,6 +35,7 @@ export function Live({ navigation }: any) {
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 6 }}>{$t("app.screens.LiveLane.live_comments_hearts_q_a_and_host_modera", "Live comments, hearts, Q&A and host moderation.")}</Text>
       </LinearGradient>
       <Section title={$t("app.screens.LiveLane.live_now", "Live now")}><LiveNow navigation={navigation} /></Section>
+      {stageOn ? <Row icon="spark" title={$t('app.screens.VibeStage.title', 'VibeStage')} sub={$t('app.screens.VibeStage.sub', 'Plan a live your viewers take part in')} onPress={() => navigation.navigate('VibeStage')} /> : null}
       {schedOn ? <ScheduledLives navigation={navigation} /> : <Section title={$t("app.screens.LiveLane.upcoming_live_countdown", "Upcoming (Live Countdown)")}>
         {st.lives.map(l => { const c = creator(l.by); const on = st.reminders.includes(l.id); return (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>

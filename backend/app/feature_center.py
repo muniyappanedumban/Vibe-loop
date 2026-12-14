@@ -157,7 +157,7 @@ class Viewer:
         if mode: return x.get(mode)
         return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
 
-USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeCapsulePlace"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
+USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeStage", "vibeCapsulePlace"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
 # Admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow switches the code reads but META had no owner for.
 # Each stays at its BASE default (setdefault: never changes a released ON, unset ones start OFF), the app keeps reading `=== true`.
 GLOW7 = ("algorithmGuide audienceGrowth audioPosts autoEdits blinkChains blinkChoose canvasPosts captionExport captionGuide competitions creatorAnalytics "
@@ -225,6 +225,8 @@ BASE["features"].setdefault("simpleMode", False); META.setdefault("simpleMode", 
 for _mk in ("designMaker", "storyMaker", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
+MAGIC = {"magicEdit", "magicErase", "magicTextRemove", "magicTextFix", "magicSizes", "magicOwnMark", "magicFonts", "magicIcons", "magicOwnFonts", "magicPicture", "magicChange"}      # owner 13 Dec: each person may switch these off for themselves
+USER_OFF |= MAGIC
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 
 

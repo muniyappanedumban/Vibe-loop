@@ -1,4 +1,5 @@
 import { confirm } from '../lib/dialog';
+import { toBox, fromBox } from '../lib/mojiText';
 import { liveSheet } from '../theme/liveSheet';
 import { autoSaveOwn } from '../lib/gallery';
 import { publishProblem } from '../lib/publishRules';
@@ -22,6 +23,7 @@ import { available } from '../lib/layerDoc';
 import { problem } from '../lib/layers';
 import { TouchBar, BinSpot, TouchLayers } from '../components/TouchLayers';
 import React, { useEffect, useMemo, useState } from 'react';
+import { SuggestBar } from '../components/SuggestBar';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { Mo } from '../lib/motionKit';
 import { TrimBar } from '../components/TrimBar';
@@ -310,7 +312,7 @@ export function NewPost({ navigation, route }: any) {
     const wait = chosenStop(audience, chosen, chosenOk); if (wait) return show(wait, 'err');      // never sent to more people instead
     if (mode === 'story' && heldChoice) return show(`${BLINK_NOT_YET} Choose who sees it again.`, 'err');
     if (mode === 'story' && aiText && text.trim()) return show($t("app.screens.Studio.ai_not_blink", "A Blink can't carry the \"Made with AI\" label yet. Clear this text and write your own, or share it as a post."), 'err');
-    if (captionMissing(text, !!local || tray.items.length > 0 || !!fromHush?.url)) return show(mode === 'story' ? 'Add a line of text, a photo or a video to your Blink' : 'Write something or add a photo or video', 'err');
+    if (captionMissing(text, !!local || tray.items.length > 0 || !!fromHush?.url)) return show(mode === 'story' ? 'Add a line of text, a photo or a video to your story' : 'Write something or add a photo or video', 'err');
     if (rulesOn) { const cur = tray.current(); const why = publishProblem(mode, { photos: cur.filter(x => x.file.kind === 'image').length, videos: cur.filter(x => x.file.kind === 'video').length }, maxPhotos); if (why) return show(why, 'err'); }
     if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) { setOpen('edit'); setTool('video'); return show(`Videos can be up to ${fmtDur(vidMax)} — use Auto Cut or trim`, 'err'); }
     const stop = tray.current().some(x => x.file.kind === 'video') ? voiceStop(vEdit, { mode, items: tray.current().length, collab }) : null; if (stop) return show(stopText(stop), 'err');   // never sent with the real voice instead
@@ -381,7 +383,7 @@ export function NewPost({ navigation, route }: any) {
     <Segmented options={MODES.map(m => ({ key: m, label: m === 'post' ? lxDrop : m === 'story' ? lxBlink : lxThought }))} value={mode as any} onChange={k => setMode(k as any)} />
     <View style={{ flexDirection: 'row', gap: S.sm }}>{btns}</View></View> : btns;
   // Simple: the words come right under the photo, where they are seen without scrolling.
-  const captionUp = simple && !!local && mode !== 'thought'; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><MojiKeyboard f={mf} /></View>;
+  const captionUp = simple && !!local && mode !== 'thought'; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Story text' : 'Caption — use #tags and @mentions'} value={toBox(text)} onChangeText={b => { const v = fromBox(b); setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><SuggestBar text={text} kind="vibe" f={mf} /><MojiKeyboard f={mf} /></View>;
   return (
     <FooterHost>
       <Screen bottom={200} noTop>
@@ -433,7 +435,7 @@ export function NewPost({ navigation, route }: any) {
               <Chip label={`Drop · ${fmtDur(postVidMax)}`} active={!videoType} onPress={() => setVideoType(null)} />
               {vTypes.map(t => <Chip key={t.key} label={`${t.label} · ${fmtDur(videoMaxSec(t.key, limits, postVidMax))}`} active={videoType === t.key} onPress={() => setVideoType(t.key)} />)}
             </View> : null}
-            <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            <MediaTray magic={mode === 'story' ? 'blink' : 'post'} onSwap={(was, now) => setAlts(a => moved(a, was, now))} tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
             {dualOn && mode === 'post' && isOnline && Platform.OS !== 'web' && !tray.items.length ? <View style={{ marginTop: S.sm, flexDirection: 'row' }}><Chip icon="camera" label={$t("app.screens.Studio.front_and_back", "Front and back photo")} onPress={() => navigation.navigate('DualCamera')} /></View> : null}
             {twoPhotos ? <View style={{ marginTop: S.sm, gap: S.sm }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{([[null, $t("app.screens.Studio.frame_two", "Two photos")], ['side', $t("app.screens.Studio.frame_side", "Side by side")], ['stack', $t("app.screens.Studio.frame_stack", "One above the other")], ['corner', $t("app.screens.Studio.frame_corner", "One in the corner")]] as const).map(([k, t]) => <Chip key={t} label={t} active={frame === k} onPress={() => setFrame(k)} />)}</View>
@@ -542,7 +544,7 @@ export function NewPost({ navigation, route }: any) {
           </> : null}
           {textOk && adv('layers') ? <MagicPick mode="glow" list={layers} onChange={setLayers} before={magic} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} place={place}
             onLens={k => { if (lenses.some(l => l.key === k) && offeredFor(k, local?.kind)) { setLens(k); setPower(1); } }} onError={m => show(m, 'err')} /> : null}
-          {textOk && adv('layers') ? <LayerEditor held={held} color={styleColor || undefined} list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
+          {textOk && adv('layers') ? <LayerEditor use={mode === 'story' ? 'blink' : 'post'} held={held} color={styleColor || undefined} list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
           {drawOk && adv('draw') ? <><Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Studio.drawing", "DRAWING")}</Text><DrawPad strokes={drawing} onChange={setDrawing} /></> : null}
         </>) : (
           <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>{(swipeOn ? BGS.map(x => x === '#14B88D' ? '#38BDF8' : x) : BGS).map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, swipeOn && { borderWidth: 1, borderColor: C.line }, bg === b && { borderColor: swipeOn ? C.violet : C.lime, borderWidth: 3 }]} />)}</View>

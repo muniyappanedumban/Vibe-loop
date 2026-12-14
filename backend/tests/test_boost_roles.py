@@ -181,6 +181,12 @@ def test_every_other_door_to_a_business_is_under_business():
         "spark_boost.py:buy /boosts",
         "spark_boost.py:mine /boosts",
         "spark_boost.py:one /boosts/{bid}",
+        # the shared business inbox (bizInbox OFF), reviewed (vibeloop8): _seat asks the role (leads.write) at every request, _chat the customer's yes
+        "biz_inbox.py:assign /biz-inbox/{cid}/assign",
+        "biz_inbox.py:inbox /biz-inbox",
+        "biz_inbox.py:log /biz-inbox/{cid}/log",
+        "biz_inbox.py:read /biz-inbox/{cid}",
+        "biz_inbox.py:reply /biz-inbox/{cid}/reply",
         "spark_boost.py:stop_mine /boosts/{bid}/stop",
         "vibe_bridge.py:bridge /bridge",
         # Learn Route, reviewed (vibeloop8): the person's own saved list and day plan, kept under their own id; no business is read or written. Bare-name flags:

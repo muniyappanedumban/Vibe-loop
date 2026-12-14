@@ -2,6 +2,7 @@
    the owner approves it in tab vibeloop4; until then faceFinderReady() is false and the camera shows a plain note instead.
    Strict OFF: nothing renders unless features.faceLenses and the lens's own switch are exactly true. Drawn shapes only (no images). */
 import React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { View, Text } from 'react-native';
 import Svg, { Circle, Path, Rect, Ellipse, G } from 'react-native-svg';
 import { useConfig, t as $t } from '../lib/config';
@@ -27,7 +28,7 @@ function Shape({ lens }: { lens: LensId }) {
 }
 
 export function FaceLensLayer({ lens, faces }: { lens: LensId | null; faces: Face[] }) {
-  const have = useConfig(s => offered(s.cfg.features));
+  const have = useConfig(useShallow(s => offered(s.cfg.features)));
   if (!lens || !have.includes(lens)) return null;
   if (!faceFinderReady()) return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' }}>
     <Text style={[T.small, { color: '#fff', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }]}>{$t("app.components.FaceLensLayer.not_on_this_phone", "Face tints aren't available on this phone yet.")}</Text></View>;

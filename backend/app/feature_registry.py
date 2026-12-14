@@ -49,7 +49,7 @@ META = {
     "viewOnce": ("hush", "vibeloop2", "normal", []), "sendLater": ("hush", "vibeloop2", "normal", []),
     "fadeChat": ("hush", "vibeloop2", "normal", []), "readReceipts": ("hush", "vibeloop2", "normal", []),
     "typing": ("hush", "vibeloop2", "normal", []), "voiceNotes": ("hush", "vibeloop2", "normal", []),
-    "hushSettings": ("hush", "vibeloop2", "normal", []), "chatBackup": ("hush", "vibeloop2", "normal", ["e2ee"]), "chatAutoBackup": ("hush", "vibeloop3", "normal", ["chatBackup"]),
+    "hushSettings": ("hush", "vibeloop2", "normal", []), "chatBackup": ("hush", "vibeloop2", "normal", ["e2ee"]), "chatAutoBackup": ("hush", "vibeloop3", "normal", ["chatBackup"]), "webSealOpenApp": ("hush", "vibeloop3", "normal", ["e2ee"]),
     "live": ("glow", "vibeloop1", "normal", []), "liveCamera": ("glow", "vibeloop1", "normal", ["live"]),
     "watchParty": ("glow", "vibeloop1", "normal", ["live"]), "searchV2": ("glow", "vibeloop2", "normal", []),
     "highlights": ("glow", "vibeloop2", "normal", []), "blinkStickers": ("glow", "vibeloop2", "normal", []),
@@ -63,7 +63,7 @@ META = {
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
-           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "tanglishTyping": [], "indicTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
@@ -159,6 +159,7 @@ META["vibeCapsulePlace"] = ("glow", "vibeloop7", "normal", ["vibeCapsule"])   # 
 META["vibeEcho"] = ("glow", "vibeloop7", "normal", ["echoes"])   # R167-09
 META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
 META["vibeFlow"] = ("glow", "vibeloop7", "normal", [])   # R167-15
+META["vibeStage"] = ("glow", "vibeloop3", "normal", [])   # R167-16
 META["avatarMaker"] = ("core", "vibeloop6", "normal", [])
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])

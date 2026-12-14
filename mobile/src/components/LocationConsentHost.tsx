@@ -35,7 +35,9 @@ export function LocationConsentHost() {
     (async () => {
       const s = await call<ConsentState>('GET', '/me/location-consent').catch(() => null); if (!live || useSession.getState().activeId !== account) return;
       const notNow = Number(await AsyncStorage.getItem(notNowKey(account)).catch(() => null)) || null; if (!live) return;
-      if (shouldAsk(on, s, notNow)) setAsk(account); else if (s) send(account, s.choice, trigger).catch(() => {});
+      const P = require('../lib/push') as typeof import('../lib/push');
+      if (shouldAsk(on, s, notNow)) { if (useRoute.getState().module !== 'social' || await P.askedToday()) return; await P.markAsked(); if (live) setAsk(account); }
+      else if (s) send(account, s.choice, trigger).catch(() => {}); // Glow side only ("never in Hush"), and never on the day another question was asked
     })();
     return () => { live = false; };
   }, [on, account, ready]);

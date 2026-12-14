@@ -10,7 +10,7 @@ import { Lx, skyName } from '../lib/lexicon';
 import { useStore } from '../store/useStore';
 
 export const TAPS: { key: string; label: string; icon: any; route: string; params?: any }[] = [
-  { key: 'drop', label: 'New Drop', icon: 'image', route: 'NewPost' },
+  { key: 'drop', label: 'New post', icon: 'image', route: 'NewPost' },
   { key: 'blink', label: 'New Blink', icon: 'spark', route: 'NewPost', params: { mode: 'story' } },
   { key: 'photo', label: 'Quick photo', icon: 'camera', route: 'NewPost', params: { camera: true } },
   { key: 'voice', label: 'Quick voice', icon: 'mic', route: 'Audio' },

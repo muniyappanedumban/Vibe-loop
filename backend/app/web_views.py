@@ -36,4 +36,5 @@ def web_views(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
     r = db.get(M.KV, (NS, p.id))
-    return {"postId": p.id, "appViews": p.views or 0, "webViews": int((r.value if r else {}).get("total") or 0)}
+    from .public_discover import on
+    return {"postId": p.id, "on": on(db, KEY), "appViews": p.views or 0, "webViews": int((r.value if r else {}).get("total") or 0)}

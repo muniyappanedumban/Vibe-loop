@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { call } from '../../lib/api';
 import { t as $t, useConfig, useLimit } from '../../lib/config';
 import { S } from '../../theme/tokens';
+import { StartRoom } from '../CommunityTools';
 import { CBtn, CCard, CChip, CHeader, CIconBtn, CInput, CRow, CScreen, ct, useCToast } from '../ui';
 import { ChatIcon } from '../ChatIcon';
 import { CC } from '../theme';
@@ -39,6 +40,7 @@ export default function NewChatSimple({ navigation, glow, addTo }: { navigation:
       <PeopleFinder navigation={navigation} glow={glow} hide={inGroup} onPick={group ? tick : p => open([p.id])} right={group ? p => { const on = pick.some(x => x.id === p.id); return <View accessibilityLabel={on ? $t(K + 'picked', 'Picked') : $t(K + 'not_picked', 'Not picked')}><ChatIcon name={on ? 'check' : 'plus'} size={20} color={on ? CC.teal : CC.inkSoft} /></View>; } : undefined}
         note={group ? $t(K + 'group_note', 'They are asked before they join your group.') : $t(K + 'request_note', 'Your first message reaches them as a request.')}>
         {group ? null : <CCard style={{ marginBottom: S.lg }}><CRow icon="friends" title={$t(K + 'new_group', 'New group')} onPress={() => setGroup(true)} />
+          {glow ? null : <StartRoom navigation={navigation} show={show} />}
           {selfOn ? <CRow icon="star" title={$t('app.chat.screens.Chats.message_yourself', 'Message yourself')} sub={$t('app.chat.screens.Chats.notes_links_and_files_only_you_see', 'Notes, links and files only you see')} onPress={mine} /> : null}</CCard>}
       </PeopleFinder>
     </CScreen>{toast}</View>

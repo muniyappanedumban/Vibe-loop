@@ -41,7 +41,82 @@ def _hex(c: str, alpha: int = 255) -> tuple[int, int, int, int]:
     c = (c or "#FFFFFF").lstrip("#"); return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), alpha) if len(c) == 6 else (255, 255, 255, alpha)
 
 
-def _text_tile(layer: dict) -> Image.Image:
+def _styled_font(layer: dict, text: str) -> ImageFont.FreeTypeFont:
+    """The chosen font (text_styles.FONTS, or the person's own file handed over as bytes in `_font`), unless it can't write these letters."""
+    import io
+    from .text_styles import font_path
+    src = io.BytesIO(layer["_font"]) if layer.get("_font") else font_path(str(layer.get("font") or ""))
+    if src is None: return _font(text)
+    try:
+        f = ImageFont.truetype(src, DRAW_PX); sizes = [f.getbbox(c) for c in {"\uffff", *text}]      # measured, not drawn
+        if any(r - l > 4 * DRAW_PX or b - t > 4 * DRAW_PX for l, t, r, b in sizes): return _font(text)
+        box = f.getmask("\uffff").getbbox(); blank = bytes(f.getmask("\uffff")) if box else b""
+        return _font(text) if any(not c.isspace() and c.isalnum() and box and bytes(f.getmask(c)) == blank for c in text) else f
+    except (OSError, ValueError): return _font(text)
+
+
+def _blend(size: tuple[int, int], a: str, b: str) -> Image.Image:
+    """From colour a to colour b, left to right."""
+    w, h = size; x, y = _hex(a), _hex(b); row = Image.new("RGBA", (w, 1))
+    row.putdata([tuple(round(x[i] + (y[i] - x[i]) * n / max(1, w - 1)) for i in range(3)) + (255,) for n in range(w)]); return row.resize((w, h))
+
+
+TILE_MAX = 8_000_000      # pixels: 40 ordinary letters need under 4 million
+
+
+def _styled_tile(layer: dict) -> Image.Image | None:
+    """Text with a font, a style or a blend, drawn as the phone draws it (mobile/src/components/StyledText.tsx)."""
+    import math
+    from PIL import ImageChops, ImageFilter
+    text = str(layer.get("value", ""))[:40]; f = _styled_font(layer, text); style = layer.get("style"); u = DRAW_PX; pad = u // 2
+    l, t, r, b = f.getbbox(text); w, h = r - l + 2 * pad, b - t + 2 * pad; stroke = u // 16 if layer.get("outline") else 0
+    if w * h * (1.12 if style == "curve" else 1) > TILE_MAX: return None      # checked before anything is drawn
+    def mask(sw=0):
+        m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).text((pad - l, pad - t), text, font=f, fill=255, stroke_width=sw); return m
+    def paint(m, c, dx=0, dy=0): s = Image.new("RGBA", (w, h), (*_hex(c)[:3], 0)); s.putalpha(ImageChops.offset(m, dx, dy)); tile.alpha_composite(s)
+    ink = layer.get("color") or "#FFFFFF"; light = sum(_hex(ink)[:3]) > 380; under = "#0E1838" if light else "#FFFFFF"
+    tile = Image.new("RGBA", (w, h), (0, 0, 0, 0)); body = mask()
+    if style == "label": ImageDraw.Draw(tile).rounded_rectangle([pad // 3, pad // 3, w - pad // 3, h - pad // 3], radius=u // 4, fill=_hex(under))
+    if style == "shadow": paint(body, "#000000", u // 14, u // 14)
+    if style == "stacked": paint(body, layer.get("color2") or "#FFD24A", 0, u // 7); paint(body, "#E4572E", 0, u // 14)
+    if style == "glow":
+        soft = body.filter(ImageFilter.GaussianBlur(u / 8)).point(lambda v: min(255, v * 2)); paint(soft, layer.get("color2") or "#7C5CFF")
+    if stroke: paint(mask(stroke), "#000000")
+    if layer.get("color2") and style not in ("stacked", "glow"): g = _blend((w, h), ink, layer["color2"]); g.putalpha(body); tile.alpha_composite(g)
+    else: paint(body, ink)
+    if style == "curve":      # the line is bent along an arc: each column of pixels moves down by how far it is from the middle
+        deep = round(w * 0.12); out = Image.new("RGBA", (w, h + deep), (0, 0, 0, 0))
+        for x in range(w): k = 2 * x / max(1, w - 1) - 1; out.paste(tile.crop((x, 0, x + 1, h)), (x, round(deep * (1 - math.sqrt(max(0.0, 1 - k * k * 0.96))))))
+        tile = out
+    box = tile.getchannel("A").getbbox(); return tile.crop(box) if box else tile
+
+
+STICKER_DIR = os.path.join(os.path.dirname(__file__), "assets", "stickers")      # the app's own drawings and icons as pictures, made from CanvasArt.tsx and Icon.tsx
+
+
+def _sticker_tile(layer: dict) -> Image.Image | None:
+    k, v = layer.get("kind"), str(layer.get("value", ""))
+    if k == "emoji":
+        from .magic_emoji import draw
+        return draw(v)
+    p = os.path.join(STICKER_DIR, f"{k}-{v}.png")
+    if not v.isalnum() or not os.path.exists(p): return None
+    with Image.open(p) as im: t = im.convert("RGBA")
+    if k == "icon": c = Image.new("RGBA", t.size, (*_hex(layer.get("color"))[:3], 0)); c.putalpha(t.getchannel("A")); return c
+    return t
+
+
+def natural(layer: dict) -> dict:
+    """The size the phone shows this layer at (CanvasText: letters of 26 on a picture 360 wide, drawings 2.4 times that), never wider than the picture."""
+    if layer.get("size") is not None: return layer
+    k, scale = 26 / 360, float(layer.get("scale") or 1)
+    if layer.get("kind") == "text": t = _text_tile(layer); size = t.width / DRAW_PX * k if t else 0.94 / scale
+    else: size = k * (1.2 if layer.get("kind") == "emoji" else 2.4)
+    return {**layer, "size": min(size, 0.94 / scale)}
+
+
+def _text_tile(layer: dict) -> Image.Image | None:
+    if any(layer.get(k) for k in ("font", "style", "color2")): return _styled_tile(layer)
     text = str(layer.get("value", ""))[:40]; f = _font(text)
     l, t, r, b = f.getbbox(text); pad = DRAW_PX // 10
     tile = Image.new("RGBA", (max(1, r - l + 2 * pad), max(1, b - t + 2 * pad)), (0, 0, 0, 0))
@@ -112,7 +187,8 @@ def tile_for(layer: dict, open_image) -> Image.Image | None:
         try: return im.convert("RGBA")          # a copy
         finally:
             if getattr(im, "filename", ""): im.close()     # a picture opened from a file: its handle is closed at once
-    return None          # emoji, VibeMoji, art and moving themes stay drawn by the app; they are named in the export's `skipped`
+    if k in ("emoji", "art", "icon"): return _sticker_tile(layer)
+    return None          # VibeMoji, emojis outside our small set and moving themes stay drawn by the app; they are named in the export's `skipped`
 
 
 def own_picture(db, owner_id: str, src) -> "M.MediaFile | None":

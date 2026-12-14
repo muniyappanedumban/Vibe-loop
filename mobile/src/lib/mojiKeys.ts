@@ -26,4 +26,6 @@ useSession.persist.onFinishHydration(prune); useMojiKeys.persist.onFinishHydrati
 
 /** features.emojiKeyboard: missing (older server) = off. */
 export const useEmojiKeyboardOn = () => useConfig(s => (s.cfg as any)?.features?.emojiKeyboard === true);
+/** Words staff added to the suggestions (admin, Emoji keyboard). */
+export const useMojiWords = (): unknown => useConfig(s => (s.cfg as any)?.emojiKeyboard?.words);
 export const useMojiPacks = () => shownPacks(useConfig(s => (s.cfg as any)?.emojiKeyboard?.packs));

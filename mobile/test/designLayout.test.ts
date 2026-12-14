@@ -34,7 +34,8 @@ test('screen titles: Saffron (left, heavy, saffron rule), Clean (left, light), M
   assert.deepEqual([headerLook('saffron', false)!.align, headerLook('saffron', false)!.bar], ['left', '#C2410C']);
   assert.equal(headerLook('clean', true)!.bar, null); assert.equal(headerLook('midnight', true)!.align, 'center');
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
-  assert.match(ui, /const center = hl\?\.align \? hl\.align === 'center' : hv === 'centered' \|\| !\(back && nav\.canGoBack\(\)\);/);
+  assert.match(ui, /const center = hl\?\.align \? hl\.align === 'center' : hv === 'centered' \|\| !showBack;/);
+  assert.match(ui, /const showBack = !!onBack \|\| \(back && nav\.canGoBack\(\)\);/);
 });
 test('dark mode takes the design\'s lighter brand tint (R110 bucket: dark-mode text-primary)', () => {
   const s = readFileSync(new URL('../src/theme/appearance.ts', import.meta.url), 'utf8');

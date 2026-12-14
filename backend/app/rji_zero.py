@@ -8,11 +8,15 @@
      3. places near the person and their own trip budget, from the travel module's saved map data only (travel.py; no second store, no outside
         lookup). The point sent with the question is used for this one answer and never kept. Budgets are the person's own estimates: said so,
         and no fare or price is ever made up.
+     3a. "make a poster / picture / video": RAJI has no free picture or video engine, and says so. It hands the person's own words to the Design
+        maker or the Story maker (vibeloop2's screens), where they finish it by hand. Nothing is drawn or invented here.
      3b. a question about LoopVib: only from our own help pages; no page, then "I don't know that about LoopVib"
      4. anything else: the free model on our own server (never an outside paid one), told to say "I'm not sure"; no model, then "I don't know"
         A model answer that names the company or founder unasked is thrown away.
   GET /raji/status · PUT /raji/me {on}      a person's own switch
   GET/PUT /admin/raji                        questions a day, fixed texts, cards (config permission, audited)
+Store links (linkCheck, an admin setting, OFF): a job asks each card's store page a few times a day. A page that answers "not found" twice in a row
+loses its button until it answers again; a slow or busy store is never counted. Only play.google.com and apps.apple.com are ever asked.
 Free limit: 20 questions a day to start (admin setting); staff accounts are not limited. Fixed answers and refusals do not use the limit."""
 import json, os, re
 from fastapi import APIRouter, Depends, HTTPException
@@ -56,12 +60,16 @@ ASKED = [      # (fact, pattern): first match wins; only a direct question reach
     ("company", re.compile(r"\b(what is|what's|about|tell me about|who is|who are)\b.*\b" + OWNER_WORD + r"\b", re.I)),
 ]
 NEAR_ASK = re.compile(r"\b(near|nearby|nearest|around|close to|close by)\b", re.I)
+JOIN_WORD = re.compile(r"^((of|for|about|on|with|saying)\b|:) ?", re.I)
 NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "fuel": r"petrol|fuel|diesel|bunk",
               "money": r"atms?|banks?|cash", "health": r"hospitals?|clinics?|pharmac(y|ies)|medical|chemists?|doctors?", "views": r"view ?points?|hills?|sights?|places to (see|visit)"}
 TRIP_ASK = re.compile(r"\b(trip|travel|tour)\b.*\b(budget|cost|spend|estimate|total)\b|\b(budget|cost|total)\b.*\b(trip|travel|tour)\b", re.I)
+MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
 ABOUT_APP = re.compile(r"\b" + APP + r"\b|\b(my (account|wallet|profile|chats?|posts?|plan|payout)|campaign|ads manager|reach|followers|reels?|story|stories|squad|verification|payout)\b", re.I)
 UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
-DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}}
+DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}, "linkCheck": False, "makers": True}
+DOWN_AFTER = 2; GONE = (404, 410)
+import logging; log = logging.getLogger("raji")
 RULE = ("You are RAJI, a helpful assistant. Answer the question plainly in a few short sentences. If you are not sure, say exactly: I'm not sure. "
         "Do not name any company, owner or founder. Do not describe how any app works inside.")
 
@@ -73,14 +81,45 @@ def config(db: Session) -> dict:
 def fact(cfg: dict, key: str) -> str:
     return (cfg["facts"].get(key) or "").strip() or SEED["facts"][key]
 
-def cards(cfg: dict) -> list[dict]:
+def links_down(db: Session, cfg: dict) -> set[str]:
+    """{"<card>:<store>"} whose page said "not found" DOWN_AFTER times in a row. Empty while the check is off."""
+    if not cfg["linkCheck"]: return set()
+    r = db.get(M.KV, (NS, "rajiLinks")); return {k for k, v in ((r.value if r else None) or {}).items() if int((v or {}).get("fails") or 0) >= DOWN_AFTER}
+
+def check_links(db: Session, get=None) -> dict:
+    """Ask every shown card's store pages once. 200: fine again. Not found: one more miss. Anything else (slow, busy, blocked): no change."""
+    import httpx
+    get = get or (lambda url: httpx.get(url, timeout=8.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0 link-check"}).status_code)
+    cfg = config(db); row = db.get(M.KV, (NS, "rajiLinks")); state = dict((row.value if row else None) or {}); seen = set()
+    for c in cards(cfg):
+        for store in ("googlePlay", "appStore"):
+            if not c.get(store): continue
+            k = f"{c['id']}:{store}"; seen.add(k); was = int((state.get(k) or {}).get("fails") or 0)
+            try: code = get(c[store])
+            except Exception: continue
+            if code == 200: state[k] = {"fails": 0, "at": M.now_ms()}
+            elif code in GONE: state[k] = {"fails": was + 1, "at": M.now_ms()}
+    state = {k: v for k, v in state.items() if k in seen}
+    db.merge(M.KV(ns=NS, key="rajiLinks", value=state)); db.commit(); return state
+
+def loop(stop, every_sec: int = 6 * 3600):
+    from .db import SessionLocal
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try:
+            if config(db)["linkCheck"]: check_links(db)
+        except Exception: log.exception("store link check failed"); db.rollback()
+        finally: db.close()
+
+def cards(cfg: dict, down: set[str] = frozenset()) -> list[dict]:
     out = []
     for c in SEED["cards"]:
         o = cfg["cards"].get(c["id"]) or {}
         if o.get("hidden") is True: continue
         c = {**c, **{k: o[k] for k in ("name", "line", "play", "appStore") if o.get(k)}}
         links = {**({"googlePlay": "https://play.google.com/store/apps/details?id=" + c["play"]} if c["play"] else {}), **({"appStore": c["appStore"]} if c["appStore"] else {})}
-        out.append({"id": c["id"], "name": c["name"], "line": c["line"], **links, "comingSoon": not links})      # no store button until staff add a real link
+        gone = [k for k in links if f"{c['id']}:{k}" in down]      # a store page that stopped answering: its button goes, the card stays
+        out.append({"id": c["id"], "name": c["name"], "line": c["line"], **{k: v for k, v in links.items() if k not in gone}, "comingSoon": not links, **({"linkDown": gone} if gone else {})})
     return out
 
 def refused(text: str) -> str | None:
@@ -119,6 +158,17 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
     return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
             "say": f"{name}: {len(found)} within {T.NEAR_KM:g} km, nearest first." if found else f"{name}: I found none within {T.NEAR_KM:g} km in our map data."}
 
+def make_answer(cfg: dict, q: str) -> dict | None:
+    """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
+    m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
+    if not m or not cfg["makers"]: return None
+    what = m["what"].lower(); words = JOIN_WORD.sub("", m["words"].strip()).strip(" .!?")
+    if what in ("video", "reel", "clip", "story"):
+        return {"kind": "make", "tool": "story", "canMakeItself": False, "open": "NewPost", "params": {"mode": "story", "text": words[:300]},
+                "say": ("I can't make videos yet. " if what != "story" else "") + "I can open the Story maker with your words, and you add your own photos or clips there."}
+    return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "PosterMaker", "params": {"lines": {"title": words[:40], "detail": "", "from": ""}},
+            "say": "I can't draw pictures yet. I can open the Design maker with your words, and you finish it there."}
+
 def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
     """The person's own saved places and the budgets they wrote. An estimate of theirs, never a price of ours."""
     if not TRIP_ASK.search(q): return None
@@ -139,9 +189,9 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": LABEL}
     if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
     if key := asked(q):
-        if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg)}
+        if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
-    if (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)): return {**out, **got}
+    if (got := make_answer(cfg, q)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)): return {**out, **got}
     left = _left(db, u, cfg)
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
     from .rji_ai import count_use
@@ -180,15 +230,19 @@ class CardIn(BaseModel):
 
 class CfgIn(BaseModel):
     questionsPerDay: int | None = Field(default=None, ge=0, le=1000); facts: dict[str, str] | None = None; cards: dict[str, CardIn] | None = None
+    linkCheck: bool | None = None; makers: bool | None = None
 
 @router.get("/admin/raji")
 def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    cfg = config(db); return {**cfg, "label": LABEL, "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg)}, "neverAnswer": list(REFUSE)}
+    cfg = config(db); return {**cfg, "label": LABEL, "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg, links_down(db, cfg))}, "neverAnswer": list(REFUSE),
+            "links": dict(((db.get(M.KV, (NS, "rajiLinks")) or M.KV(value={})).value) or {})}
 
 @router.put("/admin/raji")
 def admin_put(b: CfgIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     cfg = config(db)
     if b.questionsPerDay is not None: cfg["questionsPerDay"] = b.questionsPerDay
+    if b.linkCheck is not None: cfg["linkCheck"] = b.linkCheck
+    if b.makers is not None: cfg["makers"] = b.makers
     if b.facts is not None:
         if bad := [k for k in b.facts if k not in FACT_KEYS]: raise HTTPException(422, f"Unknown text: {', '.join(bad)[:80]}")
         if any(len(v) > 400 for v in b.facts.values()): raise HTTPException(422, "A text is at most 400 characters")
@@ -199,3 +253,9 @@ def admin_put(b: CfgIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db
         cfg["cards"] = {**cfg["cards"], **{k: v.model_dump(exclude_none=True) for k, v in b.cards.items()}}
     db.merge(M.KV(ns=NS, key="raji01", value=cfg)); audit(db, a.handle, "raji.config", ",".join(sorted(b.model_dump(exclude_none=True)))); db.commit()
     return admin_get(a, db)
+
+@router.post("/admin/raji/check-links")
+def admin_check(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Ask the store pages now (the job does it a few times a day). Needs the check switched on."""
+    if not config(db)["linkCheck"]: raise HTTPException(409, "Switch the store link check on first")
+    audit(db, a.handle, "raji.check_links", ""); return {"links": check_links(db)}

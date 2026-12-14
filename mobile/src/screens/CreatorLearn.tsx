@@ -26,7 +26,8 @@ function useAct() {
 
 /** The rows of these pages on the Creator tools page. */
 export function LearnRows({ navigation }: any) {
-  return <><Row icon="calendar" title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} onPress={() => navigation.navigate('CreatorPlanner')} />
+  const memory = useConfig(s => (s.cfg.features as any).creatorMemory === true);
+  return <>{memory ? <Row icon="bulb" title={$t("app.screens.CreatorMemory.title", "What worked for me")} sub={$t("app.screens.CreatorMemory.sub", "Your own notes. Only you see them")} onPress={() => navigation.navigate('CreatorMemory')} /> : null}<Row icon="calendar" title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} onPress={() => navigation.navigate('CreatorPlanner')} />
     <Row icon="chart" title={$t("app.screens.CreatorLearn.learn", "What works")} sub={$t("app.screens.CreatorLearn.learn_sub", "Best openings, languages, festivals and partners")} onPress={() => navigation.navigate('CreatorLearn')} /></>;
 }
 

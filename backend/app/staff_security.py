@@ -85,6 +85,7 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/case-files/org/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
            ("/admin/advertisers/", "aid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")), ("/admin/orgs/", "oid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
            ("/admin/ent/companies/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),      # a company's id is its advertiser's id
+           ("/admin/magic-edit/people/", "handle", lambda: (M.User, "id")),      # named by @ID
            ("/admin/ent/requests/", "rid", lambda: (__import__("app.enterprise_models", fromlist=["EntRequest"]).EntRequest, "user_id")),
            ("/admin/leads/responses/", "rid", lambda: (__import__("app.routes_leadforms", fromlist=["LeadResponse"]).LeadResponse, "user_id")),
            ("/admin/ledger/creators/", "cid", lambda: (M.User, "id")), ("/admin/earn/creators/", "cid", lambda: (M.User, "id")), ("/admin/books/statements/", "cid", lambda: (M.User, "id")),
@@ -128,7 +129,8 @@ def _named_directly(db: Session, p, q, body: dict, path: str) -> set:
     out |= {body.get(k) for k in BODY_PEOPLE if isinstance(body.get(k), str)}
     for start, name, of in RECORDS:
         if path.startswith(start) and p.get(name):
-            m, col = of(); out.add(db.scalar(select(getattr(m, col)).where(m.id == str(p[name])))); break
+            m, col = of(); same = m.handle == "@" + str(p[name]).lstrip("@")[:60] if name == "handle" else m.id == str(p[name])
+            out.add(db.scalar(select(getattr(m, col)).where(same))); break
     return out
 
 
@@ -214,7 +216,7 @@ def case_of(db: Session, path: str, p) -> set:
         from .routes_blink_stickers import BlinkSticker
         who.add(db.scalar(select(M.Spark.author_id).join(BlinkSticker, BlinkSticker.spark_id == M.Spark.id).where(BlinkSticker.id == str(p["stid"]))))
     from .gif_library import NS as GIFS
-    for start, ns, key in (("/admin/gifs/", GIFS, p.get("gid")), ("/admin/themes/", "themes", str(p.get("code") or "").upper()[:16])):
+    for start, ns, key in (("/admin/gifs/", GIFS, p.get("gid")), ("/admin/text-styles/fonts/", "ownfont_file", str(p.get("fid") or "")[:40]), ("/admin/themes/", "themes", str(p.get("code") or "").upper()[:16])):
         if path.startswith(start) and key and (r := db.get(M.KV, (ns, str(key)[:80]))): who.add((r.value or {}).get("owner"))
     return who - {None, ""}
 

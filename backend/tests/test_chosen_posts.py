@@ -37,6 +37,7 @@ def test_bad_lists_are_refused(client, riya, sw):
     _, b = who(client, 2); assert post(client, riya, [b], collab="@u1").status_code in (400, 404)
 
 
+@pytest.mark.timeout(900)   # asks every GET route twice, as a friend who was not chosen and signed out
 def test_somebody_not_chosen_finds_it_nowhere(client, admin, riya, sw, monkeypatch):
     from app.main import app
     (ha, a), (hb, b) = who(client, 1), who(client, 2); url = upload(client, riya)
@@ -157,3 +158,21 @@ def test_somebody_leaving_is_not_named_but_stays_left_out(client, riya, sw):
     assert [x["id"] for x in client.get(url, headers=riya).json()["people"]] == [b]
     r = client.put(url, headers=riya, json={"mode": "except", "ids": [b, c]}); assert r.status_code == 200 and [x["id"] for x in r.json()["people"]] == [b, c]
     leave(None); assert client.get(f"/posts/{pid}", headers=ha).status_code == 404 and {x["id"] for x in client.get(url, headers=riya).json()["people"]} == {a, b, c}
+
+
+def test_a_leaving_person_stays_left_out_through_groups_and_other_choices(client, riya, sw):
+    """vibeloop9: the group saved back without them, "only" in between, and "Only me" in between never let them in again."""
+    (ha, a), (_, b), (_, c) = who(client, 1), who(client, 2), who(client, 3)
+    def leave(at):
+        with SessionLocal() as db: u = db.get(M.User, a); u.settings = {**{k: v for k, v in (u.settings or {}).items() if k != "deleteAt"}, **({"deleteAt": at} if at else {})}; db.commit()
+    def sees(pid): return client.get(f"/posts/{pid}", headers=ha).status_code == 200
+    groups = lambda *g: client.put("/me/share-groups", headers=riya, json={"items": [{"name": n, "ids": i} for n, i in g]})
+    assert groups(("Family", [a, b]), ("One", [a])).status_code == 200; through_only, through_me = [post(client, riya, [a, b], "except").json()["id"] for _ in range(2)]; leave(2**45)
+    r = groups(("Relatives", [b]), ("One", [])); assert r.status_code == 200 and [[p["id"] for p in g["people"]] for g in r.json()["items"]] == [[b], []]      # saved back as shown, one renamed
+    whole = post(client, riya, [b], "except").json()["id"]
+    url = f"/posts/{through_only}/chosen"; assert client.put(url, headers=riya, json={"mode": "only", "ids": [c]}).status_code == 200 and a not in client.get(url, headers=riya).text
+    edit = lambda **k: client.patch(f"/posts/{through_me}", headers=riya, json=k); assert edit(audience="quiet").status_code == 200 and edit(audience="chosen", chosen={"mode": "except", "ids": [b]}).status_code == 200
+    leave(None); assert not sees(through_only) and client.put(url, headers=riya, json={"mode": "except", "ids": [b]}).status_code == 200
+    assert not sees(through_only) and not sees(through_me) and not sees(whole)
+    assert [{p["id"] for p in g["people"]} for g in client.get("/me/share-groups", headers=riya).json()["items"]] == [{a, b}, {a}]
+    assert client.put(url, headers=riya, json={"mode": "except", "ids": [b]}).status_code == 200 and sees(through_only)      # seen again on the list, the author can take them off it

@@ -3,7 +3,7 @@
    GET /admin/maker · PUT /admin/maker · PUT /admin/maker/switch. Prices are kept in paise on the server and shown in rupees here. */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, ApprovalPending, useApi } from '../api';
 
 type Tier = { from: number; to?: number | null; unit: number };
 type Slab = { type: 'per_unit'; unit: number } | { type: 'graduated'; tiers: Tier[] } | null;
@@ -37,7 +37,7 @@ export function MakerPage() {
   const run = async (f: () => Promise<unknown>, ok: string) => {
     if (busy) return;
     setBusy(true); setMsg('');
-    try { await f(); setMsg(ok); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); }
+    try { await f(); setMsg(ok); } catch (e) { if (e instanceof ApprovalPending) setEdit({}); setMsg(e instanceof Error ? e.message : 'That did not work'); }
     r.reload(); setBusy(false);
   };
   return <Gate rs={[r]}>{() => {
@@ -57,7 +57,7 @@ export function MakerPage() {
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}><span>Free ones a day for each person (0 to 1,000)</span>
           <input type="number" min={0} max={1000} value={c.freePerDay} disabled={busy} onChange={e => set(t, { freePerDay: Math.max(0, Math.min(1000, Math.floor(Number(e.target.value) || 0))) })} /></label>
         <div className="row"><Toggle on={c.paid} disabled={busy} label="Paid after the free ones" onClick={() => set(t, { paid: !c.paid })} /><span>Paid after the free ones</span></div>
-        <p className="note">Off: when the free ones are used, the person waits until tomorrow. On: the price below is kept for later. Buying extra ones is not connected to payments yet, so the app says “coming later”, shows no price and charges nobody.</p>
+        <p className="note">Off: when the free ones are used, the person waits until tomorrow. On: the person can pay the price below for one more, with service credits. This works only in test mode until real payments are opened; until then the app says “coming later”. A new price waits for a second finance person in Approvals.</p>
         {c.steps.map((s, i) => { const last = i === c.steps.length - 1; return <div className="row mt" key={i}>
           {c.steps.length > 1 ? (last ? <span>After that, each costs</span> : <><span>{i ? 'Next' : 'First'}</span><input type="number" min={1} style={{ width: 80 }} aria-label="How many" value={s.count} disabled={busy} onChange={e => set(t, { steps: c.steps.map((x, j) => (j === i ? { ...x, count: e.target.value } : x)) })} /><span>cost each</span></>) : <span>Each extra one costs</span>}
           <span>₹</span><input type="number" min={0} step="0.5" style={{ width: 90 }} aria-label="Rupees" value={s.rupees} disabled={busy} onChange={e => set(t, { steps: c.steps.map((x, j) => (j === i ? { ...x, rupees: e.target.value } : x)) })} />

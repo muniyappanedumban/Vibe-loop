@@ -108,6 +108,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'VibeSphere', folder: '15q-vibe-sphere' },
   { name: 'VibeCircle', folder: '15r-vibe-circle' },
   { name: 'VibeBridge', folder: '15s-vibe-bridge' },
+  { name: 'VibeStage', folder: '15t-vibe-stage' },
   { name: 'SaveStack', folder: '15d-save-stack' },
   { name: 'MoodDrop', folder: '15e-mood-drop' },
   { name: 'CashFlow', folder: '45-cash-flow' },

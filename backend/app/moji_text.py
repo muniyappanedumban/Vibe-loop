@@ -1,13 +1,13 @@
 """Drawn emojis in written text (emoji keyboard, features.emojiKeyboard; mobile/src/lib/mojiText.ts writes them).
 
-One drawn emoji = a normal emoji, then invisible Unicode tag letters (U+E0020 to U+E007F) naming it: v or b, 1 to 4 digits, the cancel tag.
+One drawn emoji = a normal emoji, then invisible Unicode tag letters (U+E0020 to U+E007F) naming it: v, b or i (our icons), 1 to 4 digits, the cancel tag.
 vibeloop2 MED: tag letters anywhere else could hide inside a word ("b<tag>ad" reads "bad") and slip past a word filter. So every JSON body
 is cleaned once, before any route or filter sees it (TagClean, an ASGI middleware): a valid sequence stays as it is, every other tag letter
 is removed. plain() gives the normal emoji only, for word checks, previews and notifications."""
 import json
 import re
 
-_SEQ = re.compile(r"(️?)([\U000E0062\U000E0076])([\U000E0030-\U000E0039]{1,4})\U000E007F")
+_SEQ = re.compile(r"(️?)([\U000E0062\U000E0069\U000E0076])([\U000E0030-\U000E0039]{1,4})\U000E007F")
 _TAG = re.compile(r"[\U000E0000-\U000E007F]")
 _KEEP = "\x00"     # a placeholder that can't come in (readable.text turns a NUL into U+FFFD before anything is stored)
 

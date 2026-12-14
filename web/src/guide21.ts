@@ -24,6 +24,7 @@ export const GUIDE: readonly GuideStop[] = [
   { title: 'Start and end', step: 2, find: 'Starts', hint: 'When the campaign runs, in India time.' },
   { title: 'Review and save', step: 3, find: 'Review', hint: 'Check everything. Saving makes a draft; nothing is charged.' },
 ];
+export const BRAND_STOP = GUIDE.findIndex(g => g.title === 'Brand');
 export const guideOn = (f: Record<string, unknown> | null | undefined) => f?.['adworks.guide21'] === true;
 export const guideLabel = (i: number) => `Step ${i + 1} of ${GUIDE.length}: ${GUIDE[i].title}`;
 export const clampStop = (i: number) => Math.max(0, Math.min(GUIDE.length - 1, Math.trunc(i) || 0));

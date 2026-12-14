@@ -14,7 +14,7 @@ const inr = (n: number | null) => (n == null ? '—' : `₹${(n / 100).toLocaleS
 const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', payout_paid: 'Send payout', adjustment: 'Ledger adjustment', commission: 'Commission rule', credit_line: 'Credit line', tax: 'Tax settings', policy: 'Safety policy change', publish: 'Goes out to many people', hold_end: 'End of a payout hold', fee: 'Fees and money switches', settings: 'Approval settings' };
 
 // vibeloop9: a few requests ride on the 'policy' action but aren't safety rules; their target names them
-const TARGET: Record<string, string> = { 'coupons.add': 'Plan coupon code', 'coupons.ad_add': 'Ad credit code' };
+const TARGET: Record<string, string> = { 'coupons.add': 'Plan coupon code', 'coupons.ad_add': 'Ad credit code', 'maker.rules': 'Design and Story maker price' };
 
 export function Approvals() {
   const { Card, Pill } = KIT;

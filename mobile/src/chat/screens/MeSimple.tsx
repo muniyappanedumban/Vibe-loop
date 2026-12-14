@@ -7,7 +7,6 @@ import { t as $t, useConfig, useFeature } from '../../lib/config';
 import { confirm } from '../../lib/dialog';
 import { maySignOut } from '../../lib/maySignOut';
 import { signOut } from '../../lib/sync';
-import { tabAlias } from '../../lib/tabs';
 import { S } from '../../theme/tokens';
 import { MoreTools } from '../../components/MoreTools';
 import { BusinessRow } from './Me';
@@ -36,7 +35,7 @@ export default function MeSimple({ navigation }: any) {
       </CCard>
       <BusinessRow navigation={navigation} />
       <CCard style={{ marginBottom: S.lg }}>
-        <CRow icon="friends" title={$t(K + 'people', 'People')} sub={asked ? `${asked} ${$t(K + 'want_to_connect', 'waiting for your answer')}` : undefined} onPress={go(tabAlias('Friends'))} />
+        <CRow icon="friends" title={$t(K + 'people', 'People')} sub={asked ? `${asked} ${$t(K + 'want_to_connect', 'waiting for your answer')}` : undefined} onPress={go('HushFriendsPage')} />
         <CRow icon="star" title={$t(K + 'starred', 'Starred messages')} onPress={go('Starred')} />
         <CRow icon="switch" title={$t(K + 'accounts', 'Accounts')} onPress={go('Accounts')} />
       </CCard>

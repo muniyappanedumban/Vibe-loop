@@ -16,7 +16,7 @@ import { withRecent } from '../lib/recentSearchList';
 
 const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
-  people: 'People', creators: 'Creators', posts: 'Drops', flicks: 'Flicks', blinks: 'Blinks', hashtags: 'Hashtags', groups: 'Groups', hoods: 'Hoods',
+  people: 'People', creators: 'Creators', posts: 'Posts', flicks: 'Videos', blinks: 'Stories', hashtags: 'Hashtags', groups: 'Groups', hoods: 'Local groups',
   places: 'Places', travel: 'Travel', food: 'Food', stays: 'Stays', events: 'Events', jobs: 'Jobs', ads: 'Sponsored',
   businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships', audio: 'Audio',
 };
@@ -112,7 +112,7 @@ export function SearchAll({ navigation, route }: any) {
       {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={sk ? sk.card : { marginBottom: S.md }}>
         <Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
-        {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
+        {[...d!.results[c], ...(extra[c]?.items ?? [])].filter(x => !(c === 'creators' && tab === 'all' && (d!.results.people ?? []).some((p: any) => p.id === x.id))).map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
           onPress={to ? () => { remember(q); navigation.navigate(to.name, to.params); } : undefined}
           right={x.report ? <Chip label={$t(K + 'report', 'Report')} onPress={() => report(x.report)} /> : undefined} />; })}
         {paging && (extra[c]?.page ?? 0) < LAST_PAGE && (extra[c] ? extra[c].more : d!.more?.[c]) ? <Chip label={busy === c ? $t(K + 'loading', 'Loading…') : $t(K + 'more', 'Show more')} onPress={() => showMore(c)} /> : null}

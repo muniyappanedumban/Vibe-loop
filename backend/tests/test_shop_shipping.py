@@ -21,6 +21,8 @@ def test_delivery(client, admin, riya, monkeypatch):
     assert client.put(f"/biz-orders/{oid}/address", headers=u1, json={**addr, "address": "no pin"}).status_code == 422
     assert client.put(f"/biz-orders/{oid}/address", headers=u1, json=addr).json()["state"] == "address"
     ship = lambda: client.post(f"/biz-orders/{oid}/shipped", headers=riya, json={"courier": "India Post", "tracking": "EE123456789IN"})   # noqa: E731
+    assert client.get(f"/biz-orders/{oid}", headers=riya).json()["moves"] == ["accepted", "cancelled"] and client.get(f"/biz-orders/{oid}", headers=u1).json()["role"] == "buyer"
+    assert client.get(f"/biz-orders/{oid}", headers=login(client, "u2@demo.vibeloop.app")).status_code == 404
     client.post(f"/biz-orders/{oid}/status", headers=riya, json={"status": "accepted"})
     assert ship().status_code == 403                                                                # no verified business proof yet
     with SessionLocal() as db: db.add(TrustDoc(user_id="usr_riya", kind="gstin", last4="1Z5", status="accepted")); db.commit()

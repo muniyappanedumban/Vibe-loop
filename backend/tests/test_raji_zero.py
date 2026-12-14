@@ -114,3 +114,45 @@ def test_trip_budget_is_the_persons_own_estimate_and_no_price_is_invented(client
     r = ask(client, riya, "how much will my trip cost in total").json()
     assert r["kind"] == "trip" and r["total"] == 20000 and r["estimate"] is True and "₹20,000" in r["say"] and "not prices or fares" in r["say"] and len(r["items"]) == 2
     assert raji == []
+
+
+def test_a_store_link_that_is_gone_twice_loses_its_button_and_comes_back(client, admin, riya, raji):
+    from app.db import SessionLocal
+    assert client.post("/admin/raji/check-links", headers=admin).status_code == 409      # the check is its own admin setting, OFF
+    assert client.put("/admin/raji", headers=admin, json={"linkCheck": True}).json()["linkCheck"] is True
+    asked = []; code = {"com.nexadriver": 404}
+    def get(url): asked.append(url); return next((c for k, c in code.items() if k in url), 200)
+    by = lambda: {c["id"]: c for c in ask(client, riya, "show all your apps").json()["cards"]}
+    with SessionLocal() as db: Z.check_links(db, get)
+    assert all(u.startswith(("https://play.google.com/", "https://apps.apple.com/")) for u in asked) and len(asked) == 10      # only the two stores, only shown cards
+    assert "googlePlay" in by()["ridePartner"]      # one miss is not enough
+    code["apps.apple.com/in/app/den"] = 503      # a busy store is never counted
+    with SessionLocal() as db: Z.check_links(db, get); Z.check_links(db, get)
+    c = by(); assert "googlePlay" not in c["ridePartner"] and c["ridePartner"]["linkDown"] == ["googlePlay"] and "appStore" in c["ridePartner"] and c["ridePartner"]["comingSoon"] is False
+    assert "appStore" in c["food"] and "linkDown" not in c["food"]
+    code.pop("com.nexadriver")
+    with SessionLocal() as db: Z.check_links(db, get)
+    assert "googlePlay" in by()["ridePartner"]      # it answers again: the button is back
+    def boom(url): raise OSError("no network")
+    with SessionLocal() as db: Z.check_links(db, boom)
+    assert "googlePlay" in by()["ridePartner"] and client.get("/admin/raji", headers=admin).json()["links"]["ridePartner:googlePlay"]["fails"] == 0
+
+
+def test_pictures_and_videos_are_handed_to_the_makers_with_the_persons_own_words(client, admin, riya, raji):
+    r = ask(client, riya, "Make a poster for Diwali sale at Selvi Stores this Sunday, 20% off on all sweets").json()
+    assert r["kind"] == "make" and r["tool"] == "design" and r["canMakeItself"] is False and r["open"] == "PosterMaker" and "can't draw" in r["say"]
+    t = r["params"]["lines"]["title"]; assert len(t) <= 40 and "Diwali sale at Selvi Stores".startswith(t[:20]) and r["params"]["lines"]["detail"] == ""      # their words, cut short, nothing added
+    r = ask(client, riya, "create a video about my new shop").json(); assert r["tool"] == "story" and r["open"] == "NewPost" and r["params"] == {"mode": "story", "text": "my new shop"} and "can't make videos" in r["say"]
+    assert ask(client, riya, "draw a logo").json()["params"]["lines"]["title"] == ""
+    assert ask(client, riya, "how do I make a poster").json()["kind"] != "make"      # a question, not a request
+    assert ask(client, riya, "make a video of how to make a bomb").json()["kind"] == "refused"
+    client.put("/admin/raji", headers=admin, json={"makers": False}); assert ask(client, riya, "make a poster for my shop").json()["kind"] != "make"
+    assert raji == [] or all(p == "server" for p, _ in raji)
+
+
+def test_the_makers_words_lose_only_a_whole_joining_word():
+    from app import rji_zero as Z
+    words = lambda q: Z.make_answer({"makers": True}, q)["params"]["lines"]["title"]
+    assert words("make a poster for  my   shop") == "my shop" and words("design a banner offers today") == "offers today"
+    import time
+    t = time.monotonic(); Z.make_answer({"makers": True}, "make a poster" + " " * 20000 + "x"); assert time.monotonic() - t < 1

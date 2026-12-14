@@ -18,11 +18,16 @@ Notifications.setNotificationHandler({ handleNotification: async () => ({ should
 /** The phone's own question can be asked once, so it never comes out of the blue: first our words say why (Get started, or once when the app is opened again later). */
 const ASKED = 'vibeloop.pushAsked';
 export const pushAnswered = (): void => { AsyncStorage.setItem(ASKED, '1').catch(() => {}); };
+/** One permission question a day (first start, 14 Dec: two lay on top of each other). Whoever asks marks the time; the other waits a day. */
+const LAST_ASK = 'vibeloop.lastPermissionAsk', DAY = 86_400_000;
+export const askedToday = async (): Promise<boolean> => { const t = Number(await AsyncStorage.getItem(LAST_ASK).catch(() => null)) || 0; return Date.now() - t < DAY; };
+export const markAsked = (): Promise<void> => AsyncStorage.setItem(LAST_ASK, String(Date.now())).catch(() => {});
 async function mayAsk(): Promise<boolean> {
   const p = await Notifications.getPermissionsAsync(); if (p.granted) return true;
   const g = require('./guard'); const at = g.useRoute.getState().name;
   if (!p.canAskAgain || g.quiet() || at === 'GetStarted' || await AsyncStorage.getItem(ASKED)) return false;
-  pushAnswered();
+  if (await askedToday()) return false;      // one question a day: the place question came first, this one waits
+  pushAnswered(); await markAsked();
   return confirm({ title: $t('app.lib.push.why_title', 'Get told when it matters?'), message: $t('app.lib.push.why', 'Messages and calls from people you know, replies to your Drops, and sign-in alerts. You choose each type in Settings.'), ok: $t('app.lib.push.allow', 'Allow notifications'), cancel: $t('app.lib.comfortSync.not_now', 'Not now') });
 }
 /** By itself, without anybody asking for it: only when the phone already allows it. */

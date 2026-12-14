@@ -1,6 +1,7 @@
 // R190 Skyline sign-in (features.skyline, OFF): the look of the approved preview, light / dark / glass. Only the look lives here:
 // NewSignIn keeps the one sign-in logic (requestOtp, verifyOtp, routing) and hands this view its state.
 // Glass draws the shared SkyGlassGround (drifting under both.signin_floats). Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
+import { BrandMark } from '../components/BrandMark';
 import React, { useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
@@ -38,8 +39,7 @@ export default function SkySignIn(p: P) {
         <View style={st.orbit}>
           <View style={[st.ring, { borderColor: c.line }]} />
           {ORBIT.map((o, k) => <Fx key={o.icon} on={bg} kind={o.kind} style={[st.dot, o.at, { backgroundColor: c.surface, borderColor: c.line }]}><Icon name={o.icon} size={16} color={c.accent} /></Fx>)}
-          <Fx on={mark} kind="float"><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.mark, { borderRadius: radius.tile + 6 }, shadow.cta]}>
-            <Text style={[st.markT, { color: '#fff' }]} accessibilityRole="header">VL</Text></LinearGradient></Fx>
+          <Fx on={mark} kind="float"><View style={shadow.cta} accessibilityRole="header" accessibilityLabel="LoopVib"><BrandMark size={72} /></View></Fx>
         </View>
         <Fx on={title} kind="rise"><View>
           <Text style={[type.display, { color: c.ink, fontSize: 32, lineHeight: 47, marginTop: space.md }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.welcome', 'Welcome back') : $t('app.screens.SkySignIn.check', 'Check your messages')}</Text>

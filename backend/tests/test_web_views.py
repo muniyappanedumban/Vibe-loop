@@ -19,12 +19,13 @@ def seen(client, pid, h): r = client.get(f"/posts/{pid}/web-views", headers=h); 
 
 def test_off_counts_nothing(client, riya):
     pid = drop(); assert client.get(f"/_site/p/{pid}", headers=ONE).status_code == 200 and seen(client, pid, riya) == 0
+    assert client.get(f"/posts/{pid}/web-views", headers=riya).json()["on"] is False      # the app then shows no line
 
 
 def test_each_visitor_counts_once_and_only_the_author_reads_it(client, admin, riya):
     pid, closed = drop(), drop(audience="followers"); put(client, admin, **{"publicSite.views": True})
     for h in (ONE, ONE, TWO, {"user-agent": "Googlebot/2.1"}, {"user-agent": "WhatsApp/2.24"}): assert client.get(f"/_site/p/{pid}", headers=h).status_code == 200
-    assert seen(client, pid, riya) == 2
+    assert seen(client, pid, riya) == 2 and client.get(f"/posts/{pid}/web-views", headers=riya).json()["on"] is True
     with SessionLocal() as db: assert (db.get(M.Post, pid).views or 0) == 0      # ranking's number stays the app's
     client.get(f"/_site/p/{closed}", headers=ONE); assert seen(client, closed, riya) == 0      # no page, no visit
     assert client.get(f"/posts/{pid}/web-views", headers=login(client, "u1@demo.vibeloop.app")).status_code == 404
