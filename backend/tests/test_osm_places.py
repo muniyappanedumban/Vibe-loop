@@ -69,3 +69,16 @@ def test_a_private_pool_is_left_out_and_a_public_gym_is_kept():
     from app import travel as T
     assert o.kind_of({"leisure": "swimming_pool", "access": "private"}) is None
     for k in ("fitness_centre", "sports_centre", "swimming_pool", "playground"): assert o.kind_of({"leisure": k}) == k and k in T.MORE["fit"][2] and k in T.ALL_KINDS
+
+
+def test_a_big_city_is_split_into_files_and_nothing_is_cut(tmp_path):
+    import json, os, importlib.util
+    spec = importlib.util.spec_from_file_location("osm_places", os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "osm_places.py")); o = importlib.util.module_from_spec(spec); spec.loader.exec_module(o)
+    o.PER_FILE = 3
+    rows = "".join(f"<node id='{10 + i}' lat='9.97' lon='76.28'><tag k='amenity' v='hospital'/><tag k='name' v='H{i}'/></node>" for i in range(7))
+    src = tmp_path / "x.osm"; src.write_text("<osm><node id='1' lat='9.97' lon='76.28'><tag k='place' v='city'/><tag k='name' v='Kochi'/></node>" + rows + "</osm>")
+    out = tmp_path / "out"; m = o.make(str(src), str(out), "test"); got = {}
+    for root, _, files in os.walk(out):
+        for n in files:
+            if n != "manifest.json": f = json.load(open(os.path.join(root, n))); got[f["area"]] = len(f["places"])
+    assert got == {"Kochi": 3, "Kochi (2)": 3, "Kochi (3)": 1} and m["extraFiles"] == 2 and sum(r["places"] for r in m["states"].values()) == 7

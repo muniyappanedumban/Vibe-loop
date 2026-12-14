@@ -138,6 +138,12 @@ class Bounds:
         for _, a, b, c, d, name, r in self.rows[level]:
             if a <= lat <= b and c <= lng <= d and self._in(lat, lng, r): return name
         return ""
+    def near(self, lat: float, lng: float, level: int) -> str:
+        """A town on the coast or an island can fall just outside the thinned outline: look about 5 km around before giving up."""
+        if hit := self.find(lat, lng, level): return hit
+        for dy, dx in ((0.05, 0), (-0.05, 0), (0, 0.05), (0, -0.05), (0.05, 0.05), (-0.05, -0.05), (0.05, -0.05), (-0.05, 0.05)):
+            if hit := self.find(lat + dy, lng + dx, level): return hit
+        return ""
 
 KEYS = ("place", "amenity", "tourism", "shop", "leisure", "natural", "railway", "aeroway", "highway", "traffic_calming", "barrier")
 def read_pbf(path: str, bounds: Bounds | None = None):
@@ -181,7 +187,7 @@ def make(src: str, out: str, date: str) -> dict:
         areas[at[0]][p["id"]] = p
         if at[0] not in state_of:
             # the outline the town's own point is in; the town's tag only when the extract has no outline for it
-            state_of[at[0]] = bounds.find(at[0][1], at[0][2], 4) or at[1]; dist_of[at[0]] = bounds.find(at[0][1], at[0][2], 5)
+            state_of[at[0]] = bounds.near(at[0][1], at[0][2], 4) or at[1]; dist_of[at[0]] = bounds.near(at[0][1], at[0][2], 5)
     # Two towns can share a name (Aurangabad, Bilaspur). Each keeps its own file: the state is added to the name, and the town's place too if that is still not enough.
     seen: dict = defaultdict(list)
     for key in sorted(areas): seen[key[0].lower()].append(key)
@@ -191,19 +197,25 @@ def make(src: str, out: str, date: str) -> dict:
             st = state_of.get(key); name = key[0] if len(keys) == 1 else (key[0][:36] + ", " + st[:20] if st else key[0][:42])
             if sum(1 for k in keys if (state_of.get(k) or "") == (st or "")) > 1 and len(keys) > 1: name = "%s (%.2f, %.2f)" % (name[:42], key[1], key[2])
             label[key] = name
-    os.makedirs(out, exist_ok=True); report: dict = defaultdict(lambda: {"districts": set(), "towns": 0, "places": 0, "bytes": 0, "kinds": defaultdict(int)}); cut = 0
-    rank = {k: i for i, k in enumerate(RANK)}
+    os.makedirs(out, exist_ok=True); report: dict = defaultdict(lambda: {"districts": set(), "towns": 0, "places": 0, "bytes": 0, "kinds": defaultdict(int)}); split = 0
+    rank = {k: i for i, k in enumerate(RANK)}; used: set = set()
     for key, ps in sorted(areas.items()):
         area = label[key]
-        items = sorted(ps.values(), key=lambda p: (rank.get(p["kind"], len(RANK)), p["name"]))
-        cut += max(0, len(items) - PER_FILE); items = items[:PER_FILE]
+        every = sorted(ps.values(), key=lambda p: (rank.get(p["kind"], len(RANK)), p["name"]))
         st = state_of.get(key) or "State not in the data"; dn = dist_of.get(key) or "District not in the data"; d = os.path.join(out, slug(st), slug(dn)); os.makedirs(d, exist_ok=True)
-        body = json.dumps({"area": area[:60], "places": items}, ensure_ascii=False, separators=(",", ":"))
-        with open(os.path.join(d, slug(area) + ".json"), "w", encoding="utf-8") as f: f.write(body)
         if key in dist_of and dist_of[key]: report[st]["districts"].add(dn)
-        r = report[st]; r["towns"] += 1; r["places"] += len(items); r["bytes"] += len(body.encode())
-        for p in items: r["kinds"][p["kind"]] += 1
-    man = {"credit": CREDIT, "dataDate": date, "source": os.path.basename(src), "towns": towns.n, "noTownNear": far, "overTheLimit": cut,
+        report[st]["towns"] += 1
+        # A big city has more places than one file may hold: it goes into several files, each an area of its own ("Bengaluru", "Bengaluru (2)"), so nothing is cut.
+        for part in range(0, len(every), PER_FILE):
+            items = every[part:part + PER_FILE]; name = area[:60] if part == 0 else "%s (%d)" % (area[:54], part // PER_FILE + 1); split += part > 0
+            body = json.dumps({"area": name, "places": items}, ensure_ascii=False, separators=(",", ":"))
+            fn = slug(name); n = 1
+            while (d, fn) in used: n += 1; fn = "%s-%d" % (slug(name), n)      # two names can shorten to the same file name: neither is written over
+            used.add((d, fn))
+            with open(os.path.join(d, fn + ".json"), "w", encoding="utf-8") as f: f.write(body)
+            r = report[st]; r["places"] += len(items); r["bytes"] += len(body.encode())
+            for p in items: r["kinds"][p["kind"]] += 1
+    man = {"credit": CREDIT, "dataDate": date, "source": os.path.basename(src), "towns": towns.n, "noTownNear": far, "extraFiles": split,
            "states": {s: {**r, "districts": len(r["districts"]), "kinds": dict(sorted(r["kinds"].items()))} for s, r in sorted(report.items())}}
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f: json.dump(man, f, ensure_ascii=False, indent=1)
     return man

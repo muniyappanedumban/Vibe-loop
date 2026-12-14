@@ -20,7 +20,7 @@ READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
            "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks",
-           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelHome"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelHome", "travelMap3d"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -37,12 +37,13 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelRental": "Vehicle rental places on the map: two, three and four wheelers, petrol, diesel or electric, from open map data. Rent shows only when the shop gave it; people pay at the shop, no booking money (owner 14 Dec)",
          "travelChargers": "EV charging places on the map, with vehicle and plug type where the data has them, else 'not known'. Never says a charger is free right now (owner 14 Dec)",
          "travelNight": "Night places on the map: bars, pubs and clubs from open map data. Adults only (owner 14 Dec)",
+         "travelMap3d": "3D look of the map: a button that tilts the map, so near places are big and far ones small. The same map pictures, no new data (owner 14 Dec)",
          "travelFit": "Gyms, pools and play areas on the map, from open map data (My Day, owner 14 Dec)",
          "travelPublic": "Public spots on the map: parks, gardens, beaches, toilets, drinking water and libraries from open map data (owner 14 Dec)",
          "travelFilter": "One filter on the map: distance, open now (only where hours are known), 24 hours, vehicle, fuel, plug and rent given (owner 14 Dec)",
          "travelHome": "Travel home: big buttons and All India > state > district > town, without asking for the person's location (owner 14 Dec)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks", "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelHome")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks", "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelMap3d", "travelFilter", "travelHome")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -295,7 +296,7 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []),
             "more": [{"key": k, "name": name} for k, (sw, name, _) in MORE.items() if may(db, u, sw, side)],
-            "filter": ({"wheels": list(WHEELS), "fuel": list(FUELS), "plugs": list(PLUGS)} if may(db, u, "travelFilter", side) else None), "emergency": may(db, u, "travelEmergency", side), "home": may(db, u, "travelHome", side), "reviews": may(db, u, "travelReviews", side),
+            "filter": ({"wheels": list(WHEELS), "fuel": list(FUELS), "plugs": list(PLUGS)} if may(db, u, "travelFilter", side) else None), "emergency": may(db, u, "travelEmergency", side), "home": may(db, u, "travelHome", side), "tilt": may(db, u, "travelMap3d", side), "reviews": may(db, u, "travelReviews", side),
             "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side), "history": may(db, u, "travelHistory", side), "picks": may(db, u, "travelPicks", side),
             "suggest": [{"kind": k, "name": SUGGEST_KINDS[k]} for k in SUGGEST_KINDS] if may(db, u, "travelSuggest", side) else []}
 

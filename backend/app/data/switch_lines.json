@@ -2329,6 +2329,10 @@
 "name": "Night places",
 "line": "Bars, pubs and clubs on the map. Adults only."
 },
+"travelMap3d": {
+"name": "3D look of the map",
+"line": "A button on the map that tilts it, so near places look big and far ones small."
+},
 "travelFit": {
 "name": "Gyms, pools and play areas",
 "line": "Gyms, sports centres, swimming pools and play areas on the map."

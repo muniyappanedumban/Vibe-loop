@@ -10026,5 +10026,7 @@
   "app.screens.StoryMaker.saved_video": "Video saved: {n} seconds, no sound",
   "app.screens.StoryMaker.sub_raji": "Your words, made into pictures. RAJI drafts only when you ask.",
   "app.screens.StoryMaker.raji_hint": "What the story is about, in a line or two",
-  "app.screens.StoryMaker.raji_use": "Use as my story"
+  "app.screens.StoryMaker.raji_use": "Use as my story",
+  "app.screens.CityMap.flat": "Flat map",
+  "app.screens.CityMap.tilt": "3D look"
 }

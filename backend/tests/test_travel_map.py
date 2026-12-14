@@ -234,7 +234,7 @@ MORE_PLACES = [{"id": "r1", "name": "Testpur Bike Rent", "kind": "motorcycle_ren
                {"id": "c2", "name": "Old Charger", "kind": "charging_station", "lat": 9.9675, "lng": 76.2404, "more": {"plugs": ["socket"]}},
                {"id": "n1", "name": "Testpur Bar", "kind": "bar", "lat": 9.9668, "lng": 76.2401}, {"id": "p1", "name": "Testpur Park", "kind": "park", "lat": 9.9667, "lng": 76.2402},
                {"id": "h1", "name": "Testpur Hospital", "kind": "hospital", "lat": 9.9690, "lng": 76.2410, "phone": "0484 000000"}, {"id": "po1", "name": "Testpur Police", "kind": "police", "lat": 9.9650, "lng": 76.2390}]
-NEW = ("travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter")
+NEW = ("travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelMap3d")
 
 def _load_more(client, admin): assert client.post("/admin/travel/places", headers=admin, json={**KOCHI, "places": KOCHI["places"] + MORE_PLACES}).status_code == 200
 def _sw(client, admin, key, on_=True):
@@ -337,3 +337,12 @@ def test_travel_home_and_all_india_lists(client, riya, admin, on):
         with SessionLocal() as db:
             db.query(G.GeoPin).filter(G.GeoPin.pin.in_(["682981", "682982"])).delete(); db.query(G.GeoDistrict).filter(G.GeoDistrict.id.in_(["KL:testd", "KL:demo"])).delete(); db.commit()
         client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": []})
+
+
+def test_3d_look_is_its_own_switch(client, riya, admin, on):
+    _sw(client, admin, "travelMap3d", False)      # `on` puts everything on; that it starts off is in test_new_parts_start_off
+    assert client.get("/travel/map", headers=riya).json()["tilt"] is False
+    _sw(client, admin, "travelMap3d")
+    assert client.get("/travel/map", headers=riya).json()["tilt"] is True
+    _sw(client, admin, "travelMap3d", False)
+    assert client.get("/travel/map", headers=riya).json()["tilt"] is False
