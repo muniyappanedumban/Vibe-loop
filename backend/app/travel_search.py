@@ -23,7 +23,7 @@ WORDS = {"street": "Street", "area": "Area", "restaurant": "Food", "cafe": "Tea 
          "sports_centre": "Sports centre", "swimming_pool": "Swimming pool", "playground": "Play area", "bar": "Bar", "pub": "Pub", "nightclub": "Club", "car_rental": "Car rental", "motorcycle_rental": "Bike rental", "scooter_rental": "Scooter rental",
          "bicycle_rental": "Cycle rental", "auto_rental": "Auto rental"}
 _tidy = lambda q: " ".join(q.replace(",", " ").split())
-_town = lambda area: re.sub(r" \(\d+\)$", "", area)      # "Bengaluru (2)" is only how a big city's file was cut
+_town = lambda area: re.sub(r"( \(-?[\d., -]+\))+$", "", area)      # "Bengaluru (2)", "Rampur (28.81, 79.03)": how a file is told apart, never shown
 
 def where(p: TravelPlace) -> str:
     """Area and town in words. Nothing is added that the data doesn't say."""
