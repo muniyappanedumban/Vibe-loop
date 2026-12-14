@@ -67,13 +67,13 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
     try { if (from) player.currentTime = from; } catch {}
   }, [player, it.key]);
   useEffect(() => {
-    const subs = [
+    let settle: any; const subs = [
       player.addListener('statusChange', (e: any) => { if (e.status === 'readyToPlay') { const d = player.duration || 0; at.current.len = d; setLen(d); setBad(false); } if (e.status === 'error') setBad(true); }),
       player.addListener('timeUpdate', (e: any) => { at.current.t = e.currentTime; setT(e.currentTime); if (P.due(usePlaying.getState().stop, Date.now())) set({ playing: false, stop: null }); }),
-      player.addListener('playingChange', (e: any) => { if (e.isPlaying !== usePlaying.getState().playing && player.status === 'readyToPlay') set({ playing: e.isPlaying }); }),      // the lock screen and headset buttons
+      player.addListener('playingChange', (e: any) => { clearTimeout(settle); settle = setTimeout(() => { try { if (player.status === 'readyToPlay' && player.playing !== usePlaying.getState().playing) set({ playing: player.playing }); } catch {} }, 500); }),      // the lock screen and headset buttons. Not at once: between the small and the large picture it stops for a moment
       player.addListener('playToEnd', () => { const s = usePlaying.getState(); if (!it.hush) keep(it.key, at.current.len, at.current.len); if (s.stop !== 'end' && s.prefs.autoNext && P.hasNext(s.q)) set({ q: P.next(s.q), playing: true }); else set({ playing: false, stop: null }); }),
     ];
-    return () => subs.forEach(x => { try { x.remove(); } catch {} });
+    return () => { clearTimeout(settle); subs.forEach(x => { try { x.remove(); } catch {} }); };
   }, [player]);
   useEffect(() => { try { player.staysActiveInBackground = bg; player.showNowPlayingNotification = bg; } catch {} }, [player, bg]);
   useEffect(() => { try { player.muted = muted; player.playbackRate = speed; } catch {} }, [player, muted, speed]);
@@ -121,11 +121,12 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
       {it.kind === 'video' ? <VideoView ref={view} player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit={fill ? 'cover' : 'contain'} allowsPictureInPicture={pip} startsPictureInPictureAutomatically={pip} />
         : <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Icon name="wave" size={120} color="#6FA8FF" /></View>}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: shade }]} />
+      {bad ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} /> : null}
       {tint !== 'none' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: P.TINTS[tint] }]} /> : null}
       <Touch locked={locked} onTap={() => setBars(b => !b)} onSkip={by => seek(at.current.t + by)} onShade={setShade} shade={shade} onVol={setVol} vol={vol} />
       <Level shade={shade} vol={vol} />
       {locked ? (shown ? <View style={[st.top, { paddingTop: safe.top + S.sm }]}><View style={{ flex: 1 }} /><Round name="lock" label={$t(K + 'unlock', 'Unlock the controls')} onPress={() => setLocked(false)} /></View> : null) : shown ? <>
-        <View style={[st.top, { paddingTop: safe.top + S.sm }]}><Round name="back" label={L.small} onPress={() => set({ open: false })} /><Text numberOfLines={1} style={[st.txt, { flex: 1, fontSize: 16 }]}>{it.title}</Text>
+        <View style={[st.top, { paddingTop: safe.top + S.sm }]}><Round name="back" label={L.small} onPress={() => set({ open: false })} /><Text numberOfLines={1} style={[st.txt, { flex: 1, fontSize: 16 }]}>{it.title || $t(K + 'untitled', 'Video')}</Text>
           <Round name="lock" label={$t(K + 'lock', 'Lock the controls')} onPress={() => setLocked(true)} /><Round name="close" label={L.close} onPress={end} /></View>
         {bad ? <View style={st.mid}><View style={{ alignItems: 'center', gap: S.md, padding: S.lg }}><Text accessibilityRole="alert" style={[st.txt, { textAlign: 'center' }]}>{it.phone ? $t(K + 'bad_phone', 'This file can\'t be opened. It may have been moved, or this phone can\'t play its type.') : $t(K + 'bad', 'This video can\'t play right now.')}</Text>
             <Btn title={$t(K + 'again', 'Try again')} onPress={() => { setBad(false); try { void player.replaceAsync(source(it, url, bg)).then(() => { player.currentTime = at.current.t; if (playing) player.play(); }); } catch {} }} /></View></View>

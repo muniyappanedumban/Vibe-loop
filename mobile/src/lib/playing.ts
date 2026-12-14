@@ -64,7 +64,7 @@ export const mayPlay = (c: PlayerCfg | null, p: Prefs, inCall: boolean) => !inCa
 export function fromOutside(url: string | null | undefined): Item | null {
   if (!url || !/^(content|file):\/\//i.test(url)) return null;
   let name = ''; try { name = decodeURIComponent(url.split(/[?#]/)[0]).split(/[/:]/).pop() ?? ''; } catch {}
-  return { key: 'phone:' + url, uri: url, title: titleOf(name), kind: isSound(name) ? 'audio' : 'video', phone: true };
+  return { key: 'phone:' + url, uri: url, title: /^\d+$/.test(name) ? '' : titleOf(name), kind: isSound(name) ? 'audio' : 'video', phone: true };
 }
 export const isSound = (name: string, mime?: string | null) => mime ? mime.startsWith('audio/') : /\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(name);
 export const titleOf = (name: string) => name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_/g, ' ').trim().slice(0, 120);

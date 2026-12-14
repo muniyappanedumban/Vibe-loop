@@ -27,6 +27,7 @@ test('in a call it plays only when the admin and the person allow it', () => {
   assert.equal(P.mayPlay(cfg, P.PREFS, false), true); assert.equal(P.mayPlay(cfg, P.PREFS, true), false); assert.equal(P.mayPlay(cfg, { ...P.PREFS, calls: true }, true), true); assert.equal(P.mayPlay({ ...cfg, calls: false }, { ...P.PREFS, calls: true }, true), false);
 });
 test('files from outside, and nothing else', () => {
+  assert.equal(P.fromOutside('content://media/external/video/media/1000000025')?.title, '');      // a number is not a name
   assert.deepEqual(P.fromOutside('file:///sdcard/Movies/night_train.mp4'), { key: 'phone:file:///sdcard/Movies/night_train.mp4', uri: 'file:///sdcard/Movies/night_train.mp4', title: 'night train', kind: 'video', phone: true });
   assert.equal(P.fromOutside('content://media/external/audio/rain.mp3')?.kind, 'audio'); assert.equal(P.fromOutside('https://x.y/a.mp4'), null); assert.equal(P.fromOutside('loopvib://open/Home'), null); assert.equal(P.fromOutside(null), null);
   assert.ok(P.fromOutside('content://x/%E0%A4%A'));      // a broken name still opens
