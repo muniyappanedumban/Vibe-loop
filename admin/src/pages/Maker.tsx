@@ -10,9 +10,12 @@ type Slab = { type: 'per_unit'; unit: number } | { type: 'graduated'; tiers: Tie
 type Rule = { freePerDay: number; paid: boolean; slab: Slab; ads: boolean; plans: string[] };
 type View = { switches: Record<string, boolean>; rules: { design: Rule; story: Rule }; plans: string[] };
 type Step = { count: string; rupees: string };
-const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', makerFromLink: 'Make from a link' };
+const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', makerFromLink: 'Make from a link',
+  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video' };
 const NOTES: Record<string, string> = { designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.',
-  makerFromLink: 'Paste a link: the page’s public words become the starting point. Pictures, video and music from the link are never taken.' };
+  makerFromLink: 'Paste a link: the page’s public words become the starting point. Pictures, video and music from the link are never taken.',
+  storyMap: 'One main idea with its parts around it. Needs Story maker.', storyTimeline: 'Dates in order, with what happened. Needs Story maker.', storyQuiz: 'The person writes questions and answers; friends can play on the same phone. Needs Story maker.',
+  storyComic: 'Our own drawn people speak the person’s words. Needs Story maker.', storyVideo: 'Any story saved as a silent video, made on our server. Needs Story maker.' };
 const PLAN_NAMES: Record<string, string> = { plus: 'Plus', pro: 'Pro', business: 'Business', enterprise: 'Enterprise' };
 
 /** Rows on the page -> the stored price. One row = one price for every extra one; more rows = steps, the last row has no end. */
@@ -51,7 +54,7 @@ export function MakerPage() {
           <td><b>{NAMES[k]}</b><div className="note">{NOTES[k]}</div></td>
           <td style={{ textAlign: 'right' }}><Toggle on={r.data!.switches[k] === true} disabled={busy} label={NAMES[k]} onClick={() => { const on = r.data!.switches[k] !== true; run(() => api('/admin/maker/switch', { method: 'PUT', body: { key: k, on } }), `${NAMES[k]} is ${on ? 'on' : 'off'}`); }} /></td>
         </tr>)}</tbody></table>
-        <p className="note">All three are off until you switch them on. Staff accounts always use both tools free.</p>
+        <p className="note">All are off until you switch them on. Staff accounts always use both tools free.</p>
       </Card>
       <div className="grid g2">{(['design', 'story'] as const).map(t => { const c = cur(t); return <Card key={t} title={t === 'design' ? 'Design maker: free and paid' : 'Story maker: free and paid'}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}><span>Free ones a day for each person (0 to 1,000)</span>

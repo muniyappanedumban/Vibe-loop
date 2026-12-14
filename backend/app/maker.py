@@ -25,7 +25,8 @@ router = APIRouter(tags=["maker"])
 TOOLS = ("design", "story")
 SWITCH = {"design": "designMaker", "story": "storyMaker"}
 LINK = "makerFromLink"
-KEYS = (*SWITCH.values(), LINK)
+OUTPUTS = {"map": "storyMap", "timeline": "storyTimeline", "quiz": "storyQuiz", "comic": "storyComic"}      # what a story can become besides slides; each needs storyMaker too
+KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo")      # the video itself: maker_video.py
 for _k in KEYS: BASE["features"].setdefault(_k, False)
 PLANS = ("plus", "pro", "business", "enterprise")
 DEFAULT = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}
@@ -88,6 +89,11 @@ def status(db: Session, u: M.User, tool: str, now_ms: int) -> dict:
             "paid": rule["paid"], "buyReady": buy,
             "nextPaise": price_of_next(rule, n - rule["freePerDay"]) if buy and not free and not left else 0, "balancePaise": SC.balance(db, u.id)["available"] if buy else 0, "ads": rule["ads"] and not free}
 
+def outputs(db: Session, u: M.User) -> dict:
+    from .realtime import feature
+    on = tool_on(db, u, "story")      # the names are written out so the switch check can read them
+    return {"map": on and feature(db, u, "storyMap"), "timeline": on and feature(db, u, "storyTimeline"), "quiz": on and feature(db, u, "storyQuiz"), "comic": on and feature(db, u, "storyComic")}
+
 def _need(db: Session, u: M.User, tool: str):
     if not tool_on(db, u, tool): raise HTTPException(403, "This isn't available right now")
 
@@ -98,7 +104,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     from . import maker_video
     now = M.now_ms(); return {**{t: status(db, u, t, now) for t in TOOLS}, "fromLink": feature(db, u, "makerFromLink"), "video": feature(db, u, "storyVideo") and tool_on(db, u, "story"),
-            "raji": {t: maker_video.raji_may(db, u, t) for t in TOOLS}}
+            "raji": {t: maker_video.raji_may(db, u, t) for t in TOOLS}, "outputs": outputs(db, u)}
 
 class UseIn(BaseModel):
     """payPaise: the price the person was shown and said yes to; nothing is ever spent without it. idem: one per finished item, so a repeat of the same request pays once."""
@@ -202,7 +208,7 @@ def _price_text(slab: dict) -> str:
     one = {"paid": True, "slab": slab}; p = [price_of_next(one, n) for n in (0, 1, 9, 99)]
     return "free" if not any(p) else ", ".join(f"no. {n} ₹{x / 100:g}" for n, x in zip((1, 2, 10, 100), p))
 
-class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "makerFromLink"]; on: bool
+class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo"]; on: bool
 
 @router.put("/admin/maker/switch")
 def admin_switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
