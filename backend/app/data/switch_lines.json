@@ -2455,7 +2455,7 @@
 "name": "Shop ads: Change the circle on the map"
 },
 "adsDayReports": {
-"line": "A business sees what worked by day, area, ad and group, with an idea and one button for each. Groups of fewer than 20 people are never shown.",
+"line": "A business sees what worked by day, area, ad and group, with an idea and one button for each. Groups under 20 people are never shown.",
 "name": "Shop ads: What worked, with ideas"
 },
 "adsFormatPage": {
