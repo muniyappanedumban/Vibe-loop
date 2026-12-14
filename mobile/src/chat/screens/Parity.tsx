@@ -1,4 +1,5 @@
 import { CallStat, newStat, noteJoin, noteRow, statBody } from '../callStats';
+import { useKeyboardLift } from '../../lib/useKeyboardLift';
 import { LightStatusBar } from '../../components/LightStatusBar';
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
@@ -509,6 +510,8 @@ export function FollowRequests() {
 
 /** Story (Spark) extras: records a view; owners see who viewed; others can reply privately to Hush. */
 export function SparkExtras({ id, to, mine, bottom, glow, onSent, onTyping }: { id: string; to: string; mine: boolean; bottom: number; /** a new chat started by this reply belongs to Glow */ glow?: boolean; onSent?: (m: string) => void; onTyping?: (on: boolean) => void }) {
+  const asking = useRef(false);   // the story waits while a question about the reply is open, and while it is sent
+  const lift = useKeyboardLift();   // the keyboard covered the reply box
   const rich = useFeature('blinkRichReplies');  // vlq #372
   const on = useFeature('storyViewers'); const [viewers, setViewers] = useState<any[] | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState('');
   useEffect(() => { if (on && online() && !mine) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
@@ -520,12 +523,12 @@ export function SparkExtras({ id, to, mine, bottom, glow, onSent, onTyping }: { 
       {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
     </View>);
   return (
-    <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
+    <View style={{ position: 'absolute', left: 16, right: 16, bottom: lift ? lift + 10 : bottom }}>
       <BlinkActions id={id} mine={false} />
       {rich ? <BlinkReplyBar id={id} to={to} glow={glow} text={txt} onBusy={b => onTyping?.(b)} onSent={m => { setTxt(''); onSent?.(m); }} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      <TextInput onFocus={() => onTyping?.(true)} onBlur={() => onTyping?.(false)} value={txt} onChangeText={setTxt} placeholder={$t("app.chat.screens.Parity.reply_privately", "Reply privately…")} placeholderTextColor="rgba(255,255,255,.7)" style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.7)', color: '#fff', paddingHorizontal: 16, fontWeight: '700' }} accessibilityLabel={$t("app.chat.screens.Parity.reply_to_story", "Reply to Blink")} />
-      {txt.trim() ? <Ev motionKey="glow.reply_bar" kind="pop"><Pressable accessibilityRole="button" onPress={() => mayGoPlain(dmWith(useChat.getState().convs, to), 'share').then(() => call<any>('POST', `/sparks/${id}/reply`, { text: txt.trim(), ...(glow ? { module: 'glow' } : {}) })).then(r => { setTxt(''); onSent?.(glow && r?.conv?.module === 'glow' ? $t("app.chat.screens.Parity.reply_sent", "Reply sent") : 'Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel={$t("app.chat.screens.Parity.send_reply", "Send reply")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable></Ev> : null}
+      <TextInput onFocus={() => onTyping?.(true)} onBlur={() => { if (!asking.current) onTyping?.(false); }} value={txt} onChangeText={setTxt} placeholder={$t("app.chat.screens.Parity.reply_privately", "Reply privately…")} placeholderTextColor="rgba(255,255,255,.7)" style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.7)', color: '#fff', paddingHorizontal: 16, fontWeight: '700' }} accessibilityLabel={$t("app.chat.screens.Parity.reply_to_story", "Reply to Blink")} />
+      {txt.trim() ? <Ev motionKey="glow.reply_bar" kind="pop"><Pressable accessibilityRole="button" onPress={() => { if (asking.current) return; asking.current = true; onTyping?.(true); mayGoPlain(dmWith(useChat.getState().convs, to), 'share').then(() => call<any>('POST', `/sparks/${id}/reply`, { text: txt.trim(), ...(glow ? { module: 'glow' } : {}) })).then(r => { setTxt(''); onSent?.(glow && r?.conv?.module === 'glow' ? $t("app.chat.screens.Parity.reply_sent", "Reply sent") : 'Reply sent to Hush'); }).catch(e => onSent?.(e.message)).finally(() => { asking.current = false; onTyping?.(false); }); }} accessibilityLabel={$t("app.chat.screens.Parity.send_reply", "Send reply")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable></Ev> : null}
       </View>
     </View>);
 }

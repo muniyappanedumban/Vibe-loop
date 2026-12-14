@@ -34,3 +34,14 @@ test('MP4: the place atom is blanked, the size of everything unchanged', () => {
   const mp4 = new Uint8Array([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70, ...xyz, 1, 2]); const out = cleanMeta(mp4, 'video/mp4');
   assert.equal(out.length, mp4.length); assert.deepEqual([...out.subarray(16, 24)], [0, 0, 0, 0, 0, 0, 0, 0]); assert.deepEqual([...out.subarray(0, 16)], [...mp4.subarray(0, 16)]);
 });
+
+test('an encrypted photo keeps how it is turned, and nothing else of its EXIF', () => {
+  for (const le of [true, false]) {
+    const two = (v: number) => (le ? [v & 255, v >> 8] : [v >> 8, v & 255]); const four = (v: number) => (le ? [...two(v), 0, 0] : [0, 0, ...two(v)]);
+    const tiff = [...(le ? [0x49, 0x49] : [0x4d, 0x4d]), ...two(42), ...four(8), ...two(2), ...two(0x0110), ...two(2), ...four(4), 71, 80, 83, 0, ...two(0x0112), ...two(3), ...four(1), ...two(6), 0, 0, ...four(0)];
+    const body = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff]; const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, body.length + 2, ...body, 0xff, 0xda, 0, 2, 9, 9, 0xff, 0xd9]);
+    const out = [...cleanMeta(jpg, 'image/jpeg')]; const at = out.length - 8;
+    assert.deepEqual(out.slice(0, 6), [0xff, 0xd8, 0xff, 0xe1, 0, 34]); assert.equal(out[2 + 2 + 2 + 6 + 8 + 2 + 9], 6); assert.equal(2 + 2 + 34, at);
+    assert.ok(!Buffer.from(out).includes('GPS')); assert.deepEqual([...cleanMeta(new Uint8Array(out), 'image/jpeg')], out, 'a clean one stays as it is');
+  }
+});

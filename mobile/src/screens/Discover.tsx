@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { useSimple } from '../lib/simple';
 import { SoundModeBar } from '../components/SoundControls';
 import { liveSheet } from '../theme/liveSheet';
 import { Lx } from '../lib/lexicon';
@@ -64,6 +65,7 @@ export function Explore({ navigation }: any) {
   };
   useEffect(() => { loadPage(true); }, [pkey]);
   // A first page too short to scroll never reaches onEndReached: while the grid ends above the bottom of the screen, load the next page.
+  const simple = useSimple(); const [more, setMore] = useState(false); const extras = spot || vid || stars || trace || caps || arch || flowOn || sphere || bridge;
   const { height: winH } = useWindowDimensions(); const [gridBottom, setGridBottom] = useState(0);   // measured: does the grid end above the screen's bottom?
   const autoN = React.useRef({ key: '', n: 0 });   // at most 3 automatic pages per tag, so a server that repeats a cursor can't loop us
   useEffect(() => { if (autoN.current.key !== pkey) autoN.current = { key: pkey, n: 0 };
@@ -77,6 +79,9 @@ export function Explore({ navigation }: any) {
       {sk ? null : <View style={{ alignItems: 'flex-end', marginTop: -S.md }}><SearchEntry navigation={navigation} from="explore" /></View>}{/* Skyline: the search bar below is the one search control */}
       <Pressable onPress={() => navigation.navigate('Search')} style={sk ? sk.bar : s.search} accessibilityRole="search"><Icon name="search" size={18} color={sk ? sk.icon : C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}><Lx s={$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")} /></Text></Pressable>
       <SoundModeBar navigation={navigation} />
+      {/* Simple: posts first; the other pages wait behind one row */}
+      {simple && extras ? <Row icon="compass" title={more ? $t("app.screens.Discover.less", "Show less") : $t("app.screens.Discover.more_to_explore", "More to explore")} onPress={() => setMore(v => !v)} /> : null}
+      {!simple || more ? <>
       <GlowFinds navigation={navigation} />
       {spot ? <Row icon="star" title={$t("app.screens.Spotlight.title", "Stage")} sub={$t("app.screens.Spotlight.sub", "Most-watched short videos")} onPress={() => navigation.navigate('Spotlight')} /> : null}
       {vid ? <Row icon="user" title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} onPress={() => navigation.navigate('VibeId')} /> : null}
@@ -87,6 +92,7 @@ export function Explore({ navigation }: any) {
       {flowOn ? <Row icon="compass" title={$t("app.screens.VibeFlow.title", "Flow")} sub={$t("app.screens.VibeFlow.sub", "A journey through your interests")} onPress={() => navigation.navigate('VibeFlow')} /> : null}
       {sphere ? <Row icon="pin" title={$t("app.screens.VibeSphere.title", "Sphere")} sub={$t("app.screens.VibeSphere.sub", "Friends, Hoods and places around you")} onPress={() => navigation.navigate('VibeSphere')} /> : null}
       {bridge ? <Row icon="link" title={$t("app.screens.VibeBridge.title", "Bridge")} sub={$t("app.screens.VibeBridge.sub", "Jobs, shifts, skills and collabs in one place")} onPress={() => navigation.navigate('VibeBridge')} /> : null}
+      </> : null}
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
       <Mo motionKey="glow.r72_discover_search_category_rail_bounce" trigger={railSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: S.sm, marginBottom: S.md }} onScrollEndDrag={() => setRailSwipes(n => n + 1)}>
         <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : sk ? t.replace(/^#/, '') : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}

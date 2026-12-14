@@ -37,3 +37,35 @@ def test_upload_endpoint_strips(client, riya):
     url = r.json()["url"]
     got = client.get(url, headers=riya).content
     assert b"GPS-12.97" not in got and got.endswith(b"PIXELDATA\xff\xd9")
+
+
+def _turned_photo(t, size=(64, 32)):
+    """A photo stored turned, as phones do: red at the top left corner once it stands upright."""
+    from PIL import Image, ImageOps
+    from app.media_privacy import keep_turn
+    up = Image.new("RGB", size, "blue"); up.paste("red", (0, 0, size[0] // 2, size[1] // 2))
+    back = {3: "ROTATE_180", 6: "ROTATE_90", 8: "ROTATE_270", 2: "FLIP_LEFT_RIGHT", 4: "FLIP_TOP_BOTTOM", 5: "TRANSPOSE", 7: "TRANSVERSE"}[t]
+    b = io.BytesIO(); up.transpose(getattr(Image.Transpose, back)).save(b, "JPEG", quality=95); src = keep_turn(b.getvalue(), t)
+    assert ImageOps.exif_transpose(Image.open(io.BytesIO(src))).size == size
+    return src
+
+
+def _stands(b, size=(64, 32)):
+    from PIL import Image
+    im = Image.open(io.BytesIO(b)).convert("RGB"); r, g, bl = im.getpixel((4, 4)); far = im.getpixel((size[0] - 4, size[1] - 4))
+    return im.size == size and r > 200 and bl < 60 and far[2] > 200 and far[0] < 60
+
+
+def test_an_uploaded_photo_is_never_on_its_head(client, riya):
+    for t in (2, 3, 4, 5, 6, 7, 8):
+        r = client.post("/media", headers=riya, files={"file": ("p.jpg", _turned_photo(t), "image/jpeg")}); assert r.status_code == 200, r.text
+        got = client.get(r.json()["url"], headers=riya).content
+        assert _stands(got), t
+        assert b"Exif" not in got, t
+
+
+def test_a_photo_that_cant_be_turned_here_keeps_its_note(monkeypatch):
+    from app import media_privacy as P
+    monkeypatch.setattr(P, "_MAX_TURN", 1)
+    src = _turned_photo(6); out = P.upright(strip_jpeg(src), 6)
+    assert P._turned(out) == 6 and P._turned(strip_jpeg(src)) == 1
