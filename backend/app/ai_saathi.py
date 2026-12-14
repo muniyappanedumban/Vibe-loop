@@ -55,7 +55,7 @@ def rule(x: dict) -> dict: return {}            # no learned weights: the help s
 def _who(uid: str) -> str:
     """A keyed person hash. Key: config.AI_HASH_KEY (its own env key, required in prod, set once and never rotated). If it is ever rotated,
     clear KV saathiLearn first (the old rows could no longer be erased per person)."""
-    import hmac, os
+    import hmac
     from .config import AI_HASH_KEY
     return hmac.new(f"vl-saathi:{AI_HASH_KEY}".encode(), uid.encode(), hashlib.sha256).hexdigest()[:16]
 

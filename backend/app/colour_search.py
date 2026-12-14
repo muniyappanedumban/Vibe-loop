@@ -129,10 +129,14 @@ def by_colour(c: Colour, cursor: str | None = Query(None, max_length=400), u: M.
 @router.get("/search/mood")
 def by_mood(m: str = Query(min_length=1, max_length=30), cursor: str | None = Query(None, max_length=400),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """By the mood its author chose, one that staff left on (glow_discovery). Not /feed/v2?mode=mood: that is a feed, without safe search."""
+    """By the mood its author chose, one that staff left on (glow_discovery). Not /feed/v2?mode=mood: that is a feed, without safe search.
+    /discovery/mood is the other way in: a short curated page ranked by views; this one is the paged search with safe search. Both read the one
+    staff mood list and the same rule for which posts belong to a mood, so they never disagree (duplicate report D2)."""
     from .glow_discovery import settings
     _on(db, u, "moodSearch")
     if m.strip().lower() not in {str(x["key"]).lower() for x in settings(db)["mood"]["moods"] if x.get("on", True)}: raise HTTPException(404, "No such mood")
-    return _answer(db, u, func.lower(M.Post.mood) == m.strip().lower(), cursor)
+    k = m.strip().lower()      # duplicate report D2: the same rule as /discovery/mood (glow_discovery.mood_list): the mood, or its #mood tag
+    from sqlalchemy import String, or_
+    return _answer(db, u, or_(func.lower(M.Post.mood) == k, func.lower(func.cast(M.Post.tags, String)).contains(f'"#{k}"', autoescape=True)), cursor)
 
 COLOURS = get_args(Colour)

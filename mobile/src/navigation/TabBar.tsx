@@ -1,4 +1,9 @@
 import { DesignTabBar, barFor } from './DesignTabBar';
+import { liveSheet } from '../theme/liveSheet';
+import { SkylineTabBar } from './SkylineTabBar';
+import { useSkyline } from '../theme/skylineHooks';
+import { MarkOr } from '../components/Mark';
+import { NAV_MARK } from '../lib/vibemarks';
 import { partOf } from '../theme/designs';
 import { t as $t } from '../lib/config';
 import React from 'react';
@@ -24,6 +29,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useStrings(); const cfgNav = useConfig(s => s.cfg.nav.social);
   const editOn = useConfig(s => tabEditorOn(s.cfg.features as any)); const prefs = useTabPrefs(); const shown = arrange(state.routes.map(r => r.name), prefs, editOn);   // audit 5C tab editor (OFF)
   const routes = shown.map(n => state.routes.find(r => r.name === n)!).filter(Boolean);
+  const sky = useSkyline('glow');   // R190 Skyline (OFF = null): the owner's pick of bar, same routes and tabPress
+  if (sky) return <SkylineTabBar sky={sky} items={routes.map(r => { const focused = state.routes[state.index]?.key === r.key; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
+    return { key: r.key, name: r.name, icon: base.icon, focused, centre: r.name === 'Create', label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label,
+      onPress: () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); } }; })} />;
   const bar = barFor(partOf('bar'));   // R110: Stage, Tiles and Aura draw their own bar; today's look and the other designs keep this one
   if (bar) return <DesignTabBar kind={bar} items={routes.map(r => { const focused = state.routes[state.index]?.key === r.key; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
     return { key: r.key, name: r.name, icon: base.icon, focused, label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label,
@@ -35,7 +44,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
       return { key: r.key, label, focused, onPress: go, icon: (color: string, size: number) => r.name === 'Create' && !focused
         ? <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size + 12, height: size + 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={size - 4} color="#fff" stroke={2.4} duo={false} /></LinearGradient>
-        : <Icon name={base.icon} size={size} color={color} duo={false} stroke={focused ? 2.2 : 1.9} /> };
+        : <MarkOr id={NAV_MARK[r.name] ?? 'VL_NAV_MORE'} size={size} state={focused ? 'active' : undefined}><Icon name={base.icon} size={size} color={color} duo={false} stroke={focused ? 2.2 : 1.9} /></MarkOr> };
     })} />
   );
   return (
@@ -51,7 +60,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           );
           return (
             <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
-              <Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} />
+              <MarkOr id={NAV_MARK[r.name] ?? 'VL_NAV_MORE'} size={21} state={focused ? 'active' : undefined}><Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} /></MarkOr>
               {focused ? <Text maxFontSizeMultiplier={1.3} style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
             </Pressable>
           );
@@ -60,7 +69,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 },
   dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: 11, fontWeight: '700', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
   dockOrb: { width: 50, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
@@ -74,4 +83,4 @@ const s = StyleSheet.create({
   lblC: { fontSize: 12, maxWidth: 56 }, orbWrapC: { marginTop: -22 }, orbC: { width: 56, height: 56, borderRadius: 28, borderWidth: 4 },
   orbWrap: { marginTop: -26 },
   orb: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: C.bg },
-});
+}));

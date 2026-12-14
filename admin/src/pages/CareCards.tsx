@@ -1,6 +1,6 @@
 /* Cards for rules and lists the server already had without buttons. Each is shown inside an existing page.
    PrivacyDue: GET /admin/privacy/queue and /admin/privacy/purge-left (Data retention).
-   StoreRules: GET/PUT /admin/money/billing-rules (Payment Methods). */
+   StoreRules: GET/PUT /admin/money/billing-rules (Payment methods). */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';

@@ -1,4 +1,7 @@
 import { Platform } from 'react-native';
+import { dropShared } from './sharedGet';
+import { plainError } from './plainError';
+const plainNames = (s: string): string => { try { return require('./config').plain(s); } catch { return s; } };   // config.ts imports this file, so it is asked for only when needed
 import { create } from 'zustand';
 import { reading } from './pulled';
 import { noteViews } from './mediaView';
@@ -80,7 +83,7 @@ export async function loadDeviceId() {
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
 import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, keepRenewed, renewsSession, type RefreshOutcome } from './tokenRefresh';
-export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region'; message: string }>(() => ({ kind: null, message: '' }));
+export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region' | 'id_pending'; message: string }>(() => ({ kind: null, message: '' }));
 /** CAT10K M028: short-lived private-chat unlock token (memory only, never stored). Sent as X-Private-Unlock. */
 export const usePrivateUnlock = create<{ token: string | null; until: number }>(() => ({ token: null, until: 0 }));
 onLeave(() => usePrivateUnlock.setState({ token: null, until: 0 }));   // one account's unlock is never sent as another's
@@ -128,36 +131,43 @@ const changed = () => new ApiError(0, 'You switched accounts', undefined, { code
 
 /** Set by lib/appPin. While it holds an account, the server must first hide that person's locked chats from this session; nothing else is asked until it has. no: goes up then, and answers asked for before count no more. */
 export const cover = { no: 0, holds: (_: string | null): boolean => false, clear: async (_: string | null): Promise<void> => {} };
-export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
-  const p = send<T>(method, path, body, timeoutMs, stepUp, retried); return method === 'GET' ? reading(p) : p;
+/** vl1 13 Dec: a module's calls carry X-Module (ads: the server can refuse them while adsManagerApp is off). Never overrides the app's own headers. */
+export const moduleCall = (mod: string) => <T = any>(method: string, path: string, body?: any, timeoutMs = 12000): Promise<T> => call<T>(method, path, body, timeoutMs, undefined, false, { 'x-module': mod });
+export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false, extra?: Record<string, string>): Promise<T> {
+  if (method !== 'GET') dropShared();   // any write clears the short shared-GET cache, so a screen never shows the old value after a change (vl8 13 Dec)
+  const BB = require('./bootBundle'), acct = String(useSession.getState().activeId ?? '');   // bootstrapBundle (OFF): nothing held or awaited then
+  if (method === 'GET' && BB.wants(path, acct)) return reading(BB.takeAsync(path, acct).then((b: any) => (b.hit ? (b.v as T) : send<T>(method, path, body, timeoutMs, stepUp, retried, extra))));
+  const p = send<T>(method, path, body, timeoutMs, stepUp, retried, extra); return method === 'GET' ? reading(p) : p;
 }
-async function send<T>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
+async function send<T>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false, extra?: Record<string, string>): Promise<T> {
   { const st = useSession.getState(); if (st.token && !/^\/(auth\/|app-config|me\/duress$)/.test(path) && cover.holds(st.activeId)) await cover.clear(st.activeId); }
   const { apiUrl, token, activeId: callerId } = useSession.getState(); const mine = scope(), part = cover.no; const gone = () => !!token && (!same(mine) || part !== cover.no);   // a sign-in (no token yet) is what changes the account
   const pu = usePrivateUnlock.getState(); const unlock = pu.token && pu.until > Date.now() ? pu.token : null;
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
-    const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, ...(Platform.OS !== 'web' ? { 'x-platform': Platform.OS } : {}), 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(unlock ? { 'x-private-unlock': unlock } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { ...(extra ?? {}), 'content-type': 'application/json', 'x-app-version': APP_VERSION, ...(Platform.OS !== 'web' ? { 'x-platform': Platform.OS } : {}), 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(unlock ? { 'x-private-unlock': unlock } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
     const data = await r.json().catch(() => ({}));
     if (r.ok && renewsSession(method, path)) await keepRenewed({ has: id => useSession.getState().accounts.some(a => a.id === id), active: () => useSession.getState().activeId, set: secure.set, use: t => useSession.setState({ token: t }) }, callerId, data);
     if (gone()) throw changed();
     if (r.ok) try { noteViews(data, callerId); } catch { /* never in the way of the answer */ }
+    try { require('./configFresh').noteConfigVersion(r.headers.get('x-config-version'), path); } catch { /* never in the way of the answer */ }
     if (r.status === 423) { try { require('../../App').navRef?.navigate?.('PrivateUnlock'); } catch { /* not mounted yet */ } }  // locked private chat
-    if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
+    if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update LoopVib') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     // a sign-in refused for a suspended account says so on the sign-in screen: the account active on this phone may be another one
     else if (r.status === 403 && data.detail === 'Account suspended' && path.startsWith('/auth/')) data.detail = SUSPENDED_SIGN_IN;
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
+    else if (r.status === 403 && data?.code === 'id_pending') useGate.setState({ kind: 'id_pending', message: '' });   // R193: the account opens after its ID proof
     // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves)
     else if (r.status === 401 && token && data?.detail?.code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path) && retried) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });
     // EM-17-145 region unavailable: the server refuses this area (451 Unavailable For Legal Reasons)
-    else if (r.status === 451) useGate.setState({ kind: 'region', message: String(data.detail ?? "VibeLoop isn't available in your region yet.") });
+    else if (r.status === 451) useGate.setState({ kind: 'region', message: String(data.detail ?? "LoopVib isn't available in your region yet.") });
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     const no = readBlocked(r.status, data?.detail); if (no) useBlocked.setState({ b: no });   // R132 screen 60
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     if (shouldRefresh(r.status, !!token, retried, data?.detail?.code, path)) {
-      const o = await refreshOutcome(); if ('token' in o) return call<T>(method, path, body, timeoutMs, stepUp, true);
+      const o = await refreshOutcome(); if ('token' in o) return call<T>(method, path, body, timeoutMs, stepUp, true, extra);
       if (gateAfterRefresh(o, callerId, useSession.getState().activeId)) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });   // refresh failed; never over an account switched to meanwhile
       if (gone()) throw changed();   // the account changed meanwhile: this answer belongs to nobody on screen
       if ('why' in o && o.why === 'offline') throw new ApiError(0, "Can't reach the server right now. Try again in a moment.");   // like no connection: what waits to be sent keeps waiting
@@ -166,13 +176,13 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
       const { requestStepUp } = require('../components/StepUpHost');
       const ways = Array.isArray(data.detail.methods) ? data.detail.methods : ['password'];      // none: nothing to ask, the server's message says what helps
       const tok = ways.length ? await requestStepUp(String(data.detail.scope), ways) : null;
-      if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok);
+      if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok, false, extra);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
-    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? data.detail : typeof data.detail?.message === 'string' ? data.detail.message : `Request failed (${r.status})`, isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
+    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? plainNames(plainError(data.detail)) : typeof data.detail?.message === 'string' ? plainNames(data.detail.message) : `Request failed (${r.status})`, isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();
-    throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach VibeLoop. Check your internet and try again.");
+    throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach LoopVib. Check your internet and try again.");
   } finally { clearTimeout(timer); }
 }

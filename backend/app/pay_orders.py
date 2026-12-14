@@ -12,12 +12,12 @@ from fastapi import HTTPException
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
+from .money_limits import link_ttl_ms
 from .security import audit
 
 log = logging.getLogger("vibeloop.payorders")
 UNRESOLVED = ("creating", "unknown")
 OPEN = ("created", *UNRESOLVED)
-LINK_TTL_MS = 86_400_000    # every new link is created with this expiry
 FINAL = ("paid", "refunded", "chargeback", "voided")  # mark_paid never moves an order out of these
 GRACE_MS = 120_000          # a create call may still be in flight (10 s timeouts; generous)
 ABSENT_MS = 600_000         # "no such link" counts as failed only after this
@@ -140,7 +140,7 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
 def check(db: Session, oid: str, by: str, by_order: bool = False) -> tuple[M.Order | None, dict]:
     o = db.get(M.Order, oid)
     if not o: return None, {"state": "absent"}
-    by_order = by_order or (o.status == "created" and M.now_ms() - o.at > LINK_TTL_MS)   # past its end the question is also whether the link is dead
+    by_order = by_order or (o.status == "created" and M.now_ms() - o.at > link_ttl_ms(db))   # past its end the question is also whether the link is dead
     db.commit()             # no transaction is open while the gateway is asked
     before = o.status
     ans = ask(db, o, by_order=by_order, free=True); db.rollback()
@@ -167,10 +167,10 @@ def label(o: M.Order) -> str:
 
 def sweep(db: Session, limit: int = 25) -> dict:
     """Re-check unresolved orders with growing waits; after the last one finance is alerted and the order stays as it is."""
-    out = {"checked": 0, "resolved": 0, "gaveUp": 0}; now = M.now_ms()
+    out = {"checked": 0, "resolved": 0, "gaveUp": 0}; now = M.now_ms(); ttl = link_ttl_ms(db)
     for oid, at, was in db.execute(select(M.Order.id, M.Order.at, M.Order.status).where(or_(
             M.Order.status.in_(UNRESOLVED),  # plus links past their expiry: expired only once the gateway says so
-            and_(M.Order.status == "created", M.Order.at < now - LINK_TTL_MS - GRACE_MS, M.Order.at > now - 14 * LINK_TTL_MS,
+            and_(M.Order.status == "created", M.Order.at < now - ttl - GRACE_MS, M.Order.at > now - 14 * ttl,
                  M.Order.provider_ref.is_not(None), ~M.Order.provider_ref.like("sbx\\_%"), ~M.Order.note.startswith("demo"))))
             .order_by(M.Order.at)).all():
         if out["checked"] >= limit: break

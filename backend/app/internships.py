@@ -81,7 +81,7 @@ class ApplyIn(BaseModel): consent: bool
 
 @router.post("/internships/{pid}/apply")
 def apply(pid: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if not b.consent: raise HTTPException(400, "Please agree to share your details with VibeLoop staff for this programme")
+    if not b.consent: raise HTTPException(400, "Please agree to share your details with LoopVib staff for this programme")
     if not _eligible(db, u): raise HTTPException(403, "Internship applications are offered to verified winners (18+)")
     p = _kv(db, PROG, pid)
     if not p or not _open(p.value, M.now_ms()): raise HTTPException(404, "Programme not found")
@@ -130,9 +130,9 @@ from .ratelimit import ip_limit
 @public.get("/certificates/{no}", dependencies=[Depends(ip_limit("cert_verify"))])
 def verify(no: str, db: Session = Depends(get_db)):
     """Anyone may check a certificate number: programme, partner and date only (never the person's name or contact)."""
-    if not re.fullmatch(r"VL-INT-[0-9A-F]{16}", no or ""): raise HTTPException(404, "Not a VibeLoop certificate")
+    if not re.fullmatch(r"VL-INT-[0-9A-F]{16}", no or ""): raise HTTPException(404, "Not a LoopVib certificate")
     c = _kv(db, CERT, no); p = _kv(db, PROG, c.value["pid"]) if c else None
-    if not c: raise HTTPException(404, "Not a VibeLoop certificate")
+    if not c: raise HTTPException(404, "Not a LoopVib certificate")
     return {"certificate": no, "valid": True, "programme": (p.value["title"] if p else None), "partner": (p.value["partner"] if p else None), "completedAt": c.value["at"]}
 
 

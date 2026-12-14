@@ -1,4 +1,4 @@
-"""How many phones use VibeLoop, for admins (R114 port of f97ae83db; owner, 29 Nov: "installation details").   GET /admin/installs (analytics.read)
+"""How many phones use LoopVib, for admins (R114 port of f97ae83db; owner, 29 Nov: "installation details").   GET /admin/installs (analytics.read)
 
 Counted from what the server has: signed-in devices, phones registered for notifications, accounts. Numbers only, no person. An install that never signed in isn't known here;
 the app stores know it. The app version of a phone isn't stored, so it isn't shown."""

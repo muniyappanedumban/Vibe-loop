@@ -59,7 +59,7 @@ test('glow.share_sent slides only on the person\'s own share tap; glow.like foll
 test('Squad: friend request and accept pop only after the server says yes; the friends list rises only when its size changes', () => {
   const s = __RFS('src/chat/screens/People.tsx', 'utf8');
   assert.match(s, /useMotion\('hush.friend_request'\)/); assert.match(s, /useMotion\('hush.accept'\)/); assert.match(s, /useMotion\('hush.squad_list'\)/);
-  assert.match(s, /<Fx on=\{moReq\} kind="pop" changesOnly trigger=\{sentN\}>/); assert.match(s, /show\('Friend request sent'\); setH\(''\); setSentN\(n => n \+ 1\)/);
+  assert.match(s, /<Fx on=\{moReq\} kind="pop" changesOnly trigger=\{sentN\}>/); assert.match(s, /friendRequest\([^\n]*\.then\(\(\) => \{ show\([^\n]*'Friend request sent'\)\); setSentN\(n => n \+ 1\)/);
   assert.match(s, /show\(`You and \$\{r.from.name\} are friends`\); setAcceptN\(n => n \+ 1\)/);
   assert.match(s, /<Fx on=\{moSquad\} kind="rise" changesOnly trigger=\{st.friends.length\}>/);
 });

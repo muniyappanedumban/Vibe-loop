@@ -27,7 +27,7 @@ input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border
 .btn:disabled{opacity:.55;cursor:not-allowed}.btn--primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
 .btn--danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}.btn--link{border:0;background:none;color:var(--brand);padding:8px 4px}
 .btn--block{width:100%;justify-content:center}.btn--icon{padding:6px 10px}
-.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.grow{flex:1}
+.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.row--field>.field{margin-bottom:0}.grow{flex:1}
 .muted{color:var(--muted)}.small{font-size:.85rem}.neg{color:var(--bad)}.pos{color:var(--ok)}
 .pill{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 9px;border-radius:99px;vertical-align:middle;border:1px solid currentColor}
 .pill--ok{color:var(--ok)}.pill--warn{color:var(--warn)}.pill--bad{color:var(--bad)}.pill--muted{color:var(--muted)}
@@ -37,8 +37,8 @@ input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border
 .spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .form-err{color:var(--bad);margin:8px 0}
-.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:.82rem;color:var(--muted)}
+.table-wrap{position:relative;overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:.82rem;color:var(--muted)}td.nowrap,b.nowrap{white-space:nowrap}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.tabs button{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:99px;padding:5px 12px;cursor:pointer;text-transform:capitalize}.tabs .on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
 .steps{list-style:none;display:flex;gap:6px;padding:0;margin:0 0 8px;flex-wrap:wrap}.steps button{font:inherit;background:none;border:0;color:var(--muted);cursor:pointer;padding:6px 8px;border-radius:6px}.steps .on button{color:var(--brand);font-weight:700}.steps .done button{color:var(--text)}
 .dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:0}.dl dt{color:var(--muted);font-size:.8rem}.dl dd{margin:0;word-break:break-word}
@@ -95,6 +95,8 @@ input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disab
 .top{min-width:0}.top .btn--link,.top a{white-space:nowrap}
 .brand{white-space:nowrap}
 @media (max-width:560px){.top{gap:6px;padding:0 10px}.top .btn--link{padding:8px 2px;font-size:14px}}
+/* 12 Dec (SKYLINE_ON_CHECK #9): at 360 the brand, account switcher and Sign out came to 374 px. The brand and the switcher give way; Sign out always fits. */
+@media (max-width:560px){.top>.brand,.top>.switcher{min-width:0;flex-shrink:1;overflow:hidden}.top>.brand>span:last-child,.top>.switcher button,.top>.switcher select{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top>.btn--link{flex-shrink:0}}
 .state--empty p{max-width:46ch;margin:0}
 .plain{list-style:none;padding:0;margin:6px 0;display:grid;gap:4px}
 
@@ -217,3 +219,76 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 [data-mscreen="AdvertiserType"]{margin-bottom:28px}
 .card>h2:first-child,.card>h3:first-child{margin-top:0}
 .ask{width:420px;max-width:92vw;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:20px}.ask::backdrop{background:rgba(0,0,0,.45)}.ask p,.ask label{display:block;margin:0 0 16px;white-space:pre-line;overflow-wrap:anywhere}.ask__row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.ask input{margin-bottom:16px}
+/* L1044 Planner (adworks.planner) */
+.plan-bar{align-items:center;flex-wrap:wrap;gap:8px}.plan-month{margin:0 4px;font-size:1.15rem;min-width:11ch;text-align:center}
+.plan-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0 20px}
+.plan-head{font-size:.8rem;color:var(--muted);text-align:center;padding:2px 0}
+.plan-day{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:84px;padding:4px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.plan-day--out{background:transparent;border-style:dashed}.plan-day--today{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.plan-date{font-weight:600;font-size:.85rem;font-variant-numeric:tabular-nums}
+.plan-item{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;padding:1px 4px;background:color-mix(in srgb,var(--brand) 14%,var(--surface));color:var(--text);text-decoration:none}
+.plan-item:hover,.plan-item:focus-visible{background:color-mix(in srgb,var(--brand) 26%,var(--surface))}
+.plan-hol{color:var(--warn)}
+@media (max-width:640px){.plan-grid{display:none}}
+/* R190 Skyline (features.skyline, OFF by default; vibeloop5). Glow tokens from mobile/src/theme/skyline.ts, the one token file:
+   light #EAF2FF ground, sky blue #2F6BFF to violet #7C5CFF; dark navy #0C1638; glass = white frosted panels over navy with three soft glows.
+   Glass: glows kept soft and links a pale blue, so text on the frosted panels stays >= 4.5:1 even over the brightest glow (test/skyline.test.ts).
+   data-skyline is set by src/skyline.ts from /app-config: light | dark | glass | auto (the browser decides light or dark). No green. */
+:root[data-skyline]{--ok:#1F56D6;--bg:#EAF2FF;--surface:#FFFFFF;--text:#0E1C44;--muted:#46557F;--line:#CBDAF6;--brand:#2F6BFF;--brand-ink:#FFFFFF;--accent2:#7C5CFF;--focus:#2F6BFF;--radius:16px;--sky-grad:linear-gradient(135deg,#2F6BFF,#7C5CFF);color-scheme:light}
+:root[data-skyline="dark"]{--ok:#8DB8FF;--warn:#f0b35a;--bad:#ff8a80;--bg:#0C1638;--surface:#16245A;--text:#EEF3FF;--muted:#AEBDE8;--line:#2B3F84;--brand:#6FA8FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root[data-skyline="auto"]{--ok:#8DB8FF;--warn:#f0b35a;--bad:#ff8a80;--bg:#0C1638;--surface:#16245A;--text:#EEF3FF;--muted:#AEBDE8;--line:#2B3F84;--brand:#6FA8FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}}
+:root[data-skyline="glass"]{--ok:#8DB8FF;--warn:#f0b35a;--bad:#ff8a80;--bg:#0A0C1E;--surface:rgba(255,255,255,.13);--text:#FFFFFF;--muted:rgba(255,255,255,.80);--line:rgba(255,255,255,.24);--brand:#D6E4FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}
+:root[data-skyline] body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;background:var(--bg)}
+:root[data-skyline] h1,:root[data-skyline] h2,:root[data-skyline] h3{font-family:Manrope,"Plus Jakarta Sans",system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}
+:root[data-skyline="glass"] body{background:radial-gradient(42% 42% at 12% 10%,rgba(59,130,246,.35),transparent 70%),radial-gradient(40% 40% at 92% 38%,rgba(139,92,246,.35),transparent 70%),radial-gradient(46% 46% at 28% 96%,rgba(59,130,246,.28),transparent 70%),#0A0C1E;background-attachment:fixed}
+:root[data-skyline="glass"] .card{backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+:root[data-skyline] .card{border-radius:var(--radius)}
+:root[data-skyline] .btn--primary{background:var(--sky-grad);color:var(--brand-ink);border-color:transparent}
+/* 12 Dec (SKYLINE_ON_CHECK #15): a table wider than the phone shows that it scrolls: a thin bar and a soft shadow at the edge that has more */
+.table-wrap{scrollbar-width:thin;background:linear-gradient(to right,var(--surface) 30%,transparent) left/32px 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right/32px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.16),transparent) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.16),transparent) right/12px 100% no-repeat scroll,var(--surface)}
+/* 12 Dec (vibeloop3 360 check): on a phone the business switch moves into the menu, so the brand and Sign out keep their room */
+.nav-switch{display:none;padding:8px 12px}
+@media (max-width:560px){.top>.top-switch{display:none}.nav-switch{display:block}}
+.nav-switch .switcher__menu{position:static;min-width:0}
+
+/* Ads: pick an area on a map (areaMap.tsx) */
+.areamap { margin: 8px 0; } .areamap svg { width: 100%; max-width: 640px; height: auto; display: block; border: 1px solid var(--line, #E2E6F0); border-radius: 14px; touch-action: none; cursor: crosshair; user-select: none; }
+.areamap__bg { fill: #F4F7FD; } .areamap__grid { stroke: #DCE3F2; stroke-width: 1; } .areamap__tick { font-size: 9px; fill: #8A93AD; } .areamap__city { fill: #69718C; } .areamap__name { font-size: 10px; fill: #3B4466; }
+.areamap__area { fill: rgba(31, 86, 214, .22); stroke: #1F56D6; stroke-width: 2; } .areamap__draft { fill: none; stroke: #1F56D6; stroke-width: 2; stroke-dasharray: 5 4; }
+.areamap__dot { fill: #1F56D6; } .areamap__corner { fill: #fff; stroke: #1F56D6; stroke-width: 2; } .areamap .row { margin-top: 6px; align-items: center; }
+/* R191 part 5: the 21-step guide over the campaign form */
+.guidebar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:12px 0;padding:12px 14px;border:1px solid var(--line,#d5ddec);border-radius:14px;background:var(--surface,#fff);position:sticky;top:72px;z-index:3}
+.guide-on{outline:2px solid var(--brand);outline-offset:6px;border-radius:10px}
+
+/* 13 Dec Skyline check of every Ads page (vibeloop4) */
+:root[data-skyline] .auth--hush{background:var(--sky-grad)}      /* the Hush page for businesses was still green */
+.preview__frame{color:#15172a}.preview figcaption{text-transform:capitalize}      /* the frame is always white: in dark and glass its words were white on white */
+.list.ai{list-style:none;padding:0}
+button.card{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start}
+.check-line{display:inline-flex;align-items:center;gap:8px}.check-line input{width:20px;min-height:20px;height:20px;flex:none}
+.row>.field{margin-bottom:0}.row:has(>.field){align-items:flex-end;margin-bottom:12px}
+.top .switcher>.btn--link{color:var(--muted)}
+@media (max-width:560px){.btn,.steps button,input:not([type=checkbox]):not([type=radio]),select,.tabs button,.tab{min-height:44px}.btn--icon{min-width:44px}.th-sort{min-height:44px}.check-line{min-height:44px}}
+
+/* LoopVib for Enterprise: the company panel (features.enterprise OFF). Skyline colours only, no green. */
+.ent-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.ent-tabs a{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:99px;color:var(--text);text-decoration:none;white-space:nowrap}
+.ent-tabs a[aria-current=page]{background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand);font-weight:650}
+.ent-line,.ent-ask{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ent-line{margin:8px 0}.ent-ask{padding:12px 0;border-top:1px solid var(--line)}.ent-ask .grow{min-width:200px}.ent-ask .field{margin:0}
+.ent-meter{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;margin:8px 0 4px}.ent-bar{flex:1 0 100%;height:8px;border-radius:99px;background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}
+.ent-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2F6BFF,#7B5CFF)}.ent-bar--warn i{background:#B45A00}.ent-bar--bad i{background:#C80013}
+@media (max-width:760px){.ent-tabs a,.check-line{min-height:44px}.ent-ask .btn,.card .btn--sm{min-height:44px}}
+.ent-open{padding-left:0}[data-mscreen=Company] .pill{white-space:nowrap}[data-mscreen=Company] .table-wrap{margin-top:12px}
+@media (max-width:760px){[data-mscreen=Company] .table-wrap .table{min-width:600px}[data-mscreen=Company] .stats{grid-template-columns:1fr 1fr}}
+/* Enterprise help area (entHelp.tsx): a list of pages, then one page with numbered steps and a picture of the real panel page. */
+.ent-help__list{list-style:none;padding:0;margin:0;display:grid;gap:10px}.ent-help__item{display:grid;gap:4px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:44px}
+.ent-help__item:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.ent-help__steps{padding-left:1.4em;display:grid;gap:6px}
+.ent-help__shot{margin:16px 0 0}.ent-help__shot img{display:block;max-width:100%;height:auto;border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:12px}
+
+/* Magic Edit: make an ad picture */
+.magicpic__cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px;margin-top:12px}
+.magicpic__area{position:relative;overflow:hidden;border-radius:12px;touch-action:none;user-select:none;cursor:crosshair}
+.magicpic__area img{display:block;width:100%}
+.magicpic__line{position:absolute;left:0;right:0;display:flex;justify-content:center;pointer-events:none}
+.magicpic__line span{text-align:center;line-height:1.2;padding:.1em .2em}
+.magicpic__box{position:absolute;border:2px solid #fff;outline:1px solid #0E1838;background:rgb(47 107 255 / .3);pointer-events:none}
+.magicpic .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}

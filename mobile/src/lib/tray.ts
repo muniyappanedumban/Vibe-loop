@@ -9,6 +9,8 @@ export type TrayDeps = { upload: (f: PickedMedia, onProgress: (p: number) => voi
 let seq = 0; const nid = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 export const sameMedia = (a: { id: string; file: unknown }, b: { id: string; file: unknown }) => a.id === b.id && a.file === b.file;
 
+const done = (m: RemoteMedia) => ({ id: nid(), file: { uri: m.uri, name: m.url.split('/').pop() ?? 'media', mime: m.kind === 'video' ? 'video/mp4' : 'image/jpeg', size: 0, kind: m.kind, width: m.width, height: m.height } as PickedMedia, status: 'done' as const, progress: 1, url: m.url, edit: m.edit });
+
 export function makeTray(d: TrayDeps) {
   let items: TrayItem[] = []; let holds = 0;
   const tell = () => d.changed({ items, locked: holds > 0 });
@@ -28,7 +30,11 @@ export function makeTray(d: TrayDeps) {
     get items() { return items; }, get locked() { return holds > 0; }, hold,
     add: (files: PickedMedia[]) => change(xs => [...xs, ...files.map(file => ({ id: nid(), file, status: 'ready' as const, progress: 0 }))].slice(0, d.max())),
     /** Already-uploaded media (editing a published post): kept as done, can still be edited, reordered, replaced or removed. */
-    addRemote: (list: RemoteMedia[]) => change(() => list.map(m => ({ id: nid(), file: { uri: m.uri, name: m.url.split('/').pop() ?? 'media', mime: m.kind === 'video' ? 'video/mp4' : 'image/jpeg', size: 0, kind: m.kind, width: m.width, height: m.height } as PickedMedia, status: 'done' as const, progress: 1, url: m.url, edit: m.edit })).slice(0, d.max())),
+    addRemote: (list: RemoteMedia[]) => change(() => list.map(done).slice(0, d.max())),
+    /** Magic Edit: finished server files put behind the ones there; false when there is no room for all of them. */
+    appendRemote: (list: RemoteMedia[]) => { let fits = false; return change(xs => { if (xs.length + list.length > d.max()) return xs; fits = true; return [...xs, ...list.map(done)]; }) && fits; },
+    /** Magic Edit: one item becomes a finished server file of another shape or a video. The same late-result rule as swapRemote. */
+    swapDone: (was: TrayItem, m: RemoteMedia) => { let hit = false; return change(xs => xs.map(x => { if (!sameMedia(x, was) || x.edit !== was.edit) return x; hit = true; return { ...done(m), id: x.id }; })) && hit; },
     /** Swap one item for an already-uploaded server photo (magic filters, #329): it posts as-is, no re-upload. False = the item
      *  the result was made from was replaced, edited or removed since, or the list is held: the late result is dropped. */
     swapRemote: (was: TrayItem, url: string, uri: string) => { let hit = false; return change(xs => xs.map(x => { if (!sameMedia(x, was) || x.edit !== was.edit) return x; hit = true; return { ...x, file: { ...x.file, uri, mime: 'image/jpeg', name: url.split('/').pop() ?? 'magic.jpg' }, status: 'done' as const, progress: 1, url, edit: undefined, error: undefined }; })) && hit; },

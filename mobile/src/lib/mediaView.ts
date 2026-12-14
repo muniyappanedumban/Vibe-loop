@@ -10,7 +10,9 @@ const ends = (s: string, now: number): number => { const m = /[?&]exp=(\d{9,11})
 const put = (p: unknown, s: unknown, account: string | null, now: number) => {
   if (!plain(p) || typeof s !== 'string' || !s.startsWith(p + '?')) return;   // only a link to the same file: what somebody wrote can't put another picture there
   const old = links.get(p);
-  if (old && old.account === account && old.exp > now + 60_000) return;
+  // a picture just published to some people gets another kind of link (vsig, for this viewer), and the private one it had before opens nothing from then on
+  const kind = (x: string) => /[?&]vsig=/.test(x);
+  if (old && old.account === account && old.exp > now + 60_000 && kind(old.signed) === kind(s)) return;
   links.delete(p); links.set(p, { signed: s, account, exp: ends(s, now) }); if (links.size > MAX) links.delete(links.keys().next().value as string);
 };
 /** Every `view` map and every `<key>View` beside a `<key>`, at any depth up to 8. */

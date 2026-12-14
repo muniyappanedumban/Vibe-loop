@@ -94,7 +94,7 @@ def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
 
 # Daily caps on top of the 15-minute buckets (#137: OTP sends per phone/email/IP per day).
-DAILY = {"otp_send": 20, "contact_match": 5, "contact_match_ip": 2000}      # per IP high: mobile networks put many people behind one
+DAILY = {"otp_send": 20, "contact_match": 5, "chosen_number": 30, "contact_match_ip": 2000, "contact_search": 30}      # per IP high: mobile networks put many people behind one
 NET_DAILY = {"otp_send_sms": 500, "otp_send_email": 2000}      # a day; an SMS costs money
 def net(ip: str) -> str:
     """The address that is counted. IPv6: the /64, because one phone can take any address inside its own."""
@@ -119,7 +119,9 @@ def enforce(bucket: str, *keys: str, ip: str = ""):
 # Per-IP limits are higher because many users can share one IP (carrier NAT, offices).
 WRITE_LIMITS = {
     "message":        (60, 600, 60),     # chat messages / town messages
+    "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
+    "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)
     "post":           (30, 300, 600),
     "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
     "comment":        (30, 300, 600),
@@ -133,6 +135,8 @@ WRITE_LIMITS = {
     "report":         (20, 200, 3600),
     "ad_estimate":    (10, 100, 600),     # R113: a reach estimate can count many accounts (vibeloop2 MED); cached 10 min per targeting
     "assistant":      (60, 600, 3600),
+    "rji_voice":      (40, 400, 3600),      # R192: each call runs whisper or Piper on our CPU (per hour, per person and per address)
+    "sound_try":      (40, 400, 3600),     # clear sound: each one runs FFmpeg for seconds
     "studio_write":   (20, 200, 3600),   # R132 writing help: each one keeps the text model busy for seconds
     "insights":       (120, 600, 3600),   # creator insights / growth / audience reads (R53)   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)
     "friend_request": (30, 300, 3600),
@@ -141,6 +145,12 @@ WRITE_LIMITS = {
     "ping":           (60, 600, 3600),
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
+    "search_page":    (60, 1500, 60),      # R187: "show more" pages of one search kind per minute (a late page reads more rows)
+    "chosen":         (30, 300, 60),       # changing who a Drop is for, and saved groups, per minute
+    "private_link":   (30, 300, 60),       # L744: making or opening a private share link, per minute
+    "lead_reveal":    (30, 300, 60),       # L1452: revealing a lead's masked phone/email, per minute
+    "handoff":        (30, 300, 60),       # owner 12 Dec (e): sending text/files to your own devices, per minute
+    "reelsuggest":    (30, 300, 60),       # owner 12 Dec (c): reel hashtag/caption suggestions, per minute
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
     "promo_event":    (300, 30000, 3600),
     "coupon":         (20, 400, 3600),    # trying coupon codes
@@ -195,11 +205,22 @@ def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
     return get(ku, pu, ru, ul, uh), get(ki, pi, ri, il, ih)
 
 
-def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
+DEVICE_TIMES = 3      # L64: one phone may write as much as 3 accounts (a family's shared phone), not as much as a farm of accounts on one phone
+
+
+def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None, device: str = ""):
     per_user, per_ip, window = WRITE_LIMITS[bucket]
     if db is not None and (a := admin_limits(db, bucket, u)): per_user, per_ip = a
     if user_id and (retry := limiter.hit(f"w:{bucket}:u:{user_id}", per_user, window)): _deny(retry)
     if ip and (retry := limiter.hit(f"w:{bucket}:ip:{ip}", per_ip, window)): _deny(retry)
+    if device and db is not None and _device_on(db, u) and (retry := limiter.hit(f"w:{bucket}:d:{device[:64]}", per_user * DEVICE_TIMES, window)): _deny(retry)
+
+
+def _device_on(db, u) -> bool:
+    """features.deviceRateLimit (OFF): also count writes per phone (the app's x-device-id). A header can be changed, so this only slows
+    many accounts on one unchanged phone; the per-account and per-IP limits stay the real fence."""
+    from .realtime import feature
+    return feature(db, u, "deviceRateLimit")
 
 # ---------- public reads: per client IP only (security O3, denial of service; generous because many people share one IP) ----------
 IP_LIMITS = {                     # (requests per IP, window seconds)
@@ -208,10 +229,12 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "passkey":       (120, 60),     # POST /auth/passkey/*: nothing to guess, and many people share one IP
     "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
     "partner_feed": (120, 60),      # POST /partner-api/compare/feed (signed by the partner; 500 products a call)
+    "help_vote":    (60, 3600),     # POST /public/help/ask/vote: Ask LoopVib "was this helpful", per IP
     "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)
     "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
     "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)
     "sandbox_pay":  (30, 60),
+    "web_promo":    (120, 60),      # GET /public/promos/web: the public site asks once a page load
     "public_legal": (60, 60),       # GET /public/legal: the registered business name, cached; a page load asks once (R111a)
     "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)
 }
@@ -230,7 +253,7 @@ def write_limit(bucket: str):
     from .db import get_db
     WRITE_LIMITS[bucket]   # an unknown bucket fails at import
     def dep(req: Request, u=Depends(current_user), db=Depends(get_db)):
-        enforce_write(bucket, u.id, client_ip(req), db, u)   # R96: the admin's value for this bucket (clamped), else the code's
+        enforce_write(bucket, u.id, client_ip(req), db, u, req.headers.get("x-device-id") or "")   # R96: the admin's value for this bucket (clamped), else the code's
         if bucket != "report" and (u.profile or {}).get("teen"):  # DPDP s9: under-18 writes wait for guardian consent (switch on); reporting harm never waits
             from .db import SessionLocal
             from .routes_trust import consent_block

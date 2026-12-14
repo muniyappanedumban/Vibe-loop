@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { PrivacyDue } from './CareCards';
 import { api, useApi } from '../api';
+/** Counts by kind as words: "messages 12, drafts 3". */
+const plain = (v: unknown): string => v && typeof v === 'object' && !Array.isArray(v) ? (Object.entries(v as Record<string, unknown>).map(([k, n]) => `${k} ${typeof n === 'object' ? JSON.stringify(n) : String(n)}`).join(', ') || 'nothing') : String(v ?? 'nothing');
 
 type Policy = { readNoticesDays: number; searchHistoryDays: number; safetyAlertsDays?: number; securityLogsDays?: number; leadFormsDays?: number; tempGroupsDays?: number; cvAfterJobCloseDays?: number; meetingRecordsDays?: number;
   modules?: Record<string, { label: string; module: string; live: boolean }> };
@@ -18,13 +20,13 @@ export function Retention() {
   const run = async (dry: boolean) => {
     if (!dry && !await sure('Delete everything past its retention window now?')) return;
     try { const r = await api<{ wouldDelete?: Record<string, number>; deleted?: Record<string, number> }>(`/admin/retention/run?dryRun=${dry}`, { method: 'POST' });
-      setMsg(`${dry ? 'Would delete' : 'Deleted'}: ${JSON.stringify(r.wouldDelete ?? r.deleted)}`); } catch (e) { setMsg((e as Error).message); }
+      setMsg(`${dry ? 'Would delete' : 'Deleted'}: ${plain(r.wouldDelete ?? r.deleted)}`); } catch (e) { setMsg((e as Error).message); }
   };
   const save = async () => { try { await api('/admin/retention/policy', { method: 'PUT', body: edit }); setEdit({}); pol.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } };
   const exportUser = async () => {
     try { const d = await api(`/admin/privacy/users/${encodeURIComponent(uid.trim())}/export?reason=${encodeURIComponent(why.trim())}`) as { chatsNote?: string; incomplete?: string[] };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = `export-${uid.trim()}.json`; a.click();
-      setMsg(['Export downloaded (audited).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')}.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
+      setMsg(['Export downloaded (kept in the history).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')}.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
   };
   return (
     <div className="grid">
@@ -39,7 +41,7 @@ export function Retention() {
           <button className="btn sm ghost" onClick={() => run(true)}>Dry run</button><button className="btn sm ghost" onClick={() => run(false)}>Purge now</button></div>
       </Card>
       <Card title="Export a user's data (DSAR)">
-        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download JSON</button></div>
+        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download the file</button></div>
       </Card>
       <PrivacyDue />
     </div>

@@ -11,12 +11,18 @@ import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggleRow, useCToast, ct, when } from '../ui';
 import { call } from '../../lib/api';
-import { useFeature } from '../../lib/config';
+import { useConfig, useFeature } from '../../lib/config';
+import { VLEmoji } from '../../components/VLEmoji';
 
 type Channel = { id: string; name: string; about: string; public: boolean; subscribers: number; posts: number; lastPostAt: number | null;
   owner: { id: string; handle: string; name: string } | null; mine: boolean; subscribed: boolean; muted: boolean; suspended: boolean };
 type CPost = { id: string; text: string; mediaUrl: string | null; reactions: Record<string, number>; myReaction: string | null; at: number };
 const EMOJI: [string, string][] = [['heart', '❤️'], ['fire', '🔥'], ['laugh', '😂'], ['wow', '😮'], ['sad', '😢'], ['clap', '👏']];
+// R165 proof (features.vibeMarks ON): the reactions are drawn by VLEmoji (rows VL_REACT_*); OFF stays exactly as above.
+const REACT_LABEL: Record<string, () => string> = {
+  heart: () => $t("app.chat.screens.Channels.react_heart", "Love"), fire: () => $t("app.chat.screens.Channels.react_fire", "Fire"),
+  laugh: () => $t("app.chat.screens.Channels.react_laugh", "Funny"), wow: () => $t("app.chat.screens.Channels.react_wow", "Wow"),
+  sad: () => $t("app.chat.screens.Channels.react_sad", "Sad"), clap: () => $t("app.chat.screens.Channels.react_clap", "Applause") };
 
 function Off() { return <CScreen><CTop title={$t("app.chat.screens.Channels.channels", "Channels")} /><Text style={ct.small}>{$t("app.chat.screens.Channels.channels_are_switched_off_right_now", "Channels are switched off right now.")}</Text></CScreen>; }
 
@@ -66,7 +72,7 @@ export function Channels({ navigation }: any) {
       {!mine && !err ? <ListSkeleton rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
       {mine?.owned.length ? <><Text style={[ct.tiny, { marginBottom: 8 }]}>{$t("app.chat.screens.Channels.your_channels", "YOUR CHANNELS")}</Text>{mine.owned.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
       {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.subscribed", "SUBSCRIBED")}</Text><Fx on={moCh} kind="rise" changesOnly trigger={mine.subscribed.length}>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</Fx></> : null}
-      <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "DISCOVER")}</Text>
+      <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "Discover")}</Text>
       <CInput placeholder={$t("app.chat.screens.Channels.search_channels", "Search channels")} value={q} onChangeText={setQ} />
       <HushSponsoredRow place="hush_channels" />
       {found.filter(c => !c.subscribed).map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
@@ -80,7 +86,7 @@ export function Channel({ navigation, route }: any) {
   const id: string = route?.params?.id; const on = useFeature('broadcastChannels');
   const [c, setC] = useState<Channel | null>(null); const [posts, setPosts] = useState<CPost[]>([]); const [next, setNext] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [busy, setBusy] = useState(false);
-  const { toast, show } = useCToast();
+  const { toast, show } = useCToast(); const vlOn = useConfig(st => (st.cfg.features as Record<string, unknown>).vibeMarks === true);
   const load = useCallback(async () => {
     try {
       const ch = await call<Channel>('GET', `/channels/${id}`); setC(ch);
@@ -108,7 +114,7 @@ export function Channel({ navigation, route }: any) {
       {!c && !err ? <ActivityIndicator color={CC.teal} /> : null}
       {c ? <>
         {c.about ? <Text style={[ct.small, { marginBottom: 10 }]}>{c.about}</Text> : null}
-        {c.suspended ? <Text style={{ color: '#C2334A', marginBottom: 10 }}>{$t("app.chat.screens.Channels.this_channel_is_suspended_by_the_vibeloo", "This channel is suspended by the VibeLoop team.")}</Text> : null}
+        {c.suspended ? <Text style={{ color: '#C2334A', marginBottom: 10 }}>{$t("app.chat.screens.Channels.this_channel_is_suspended_by_the_vibeloo", "This channel is suspended by the LoopVib team.")}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           {!c.mine ? (c.subscribed
             ? <><CBtn small kind="ghost" title={c.muted ? 'Unmute' : 'Mute'} onPress={() => act(() => call('POST', `/channels/${id}/mute`, { muted: !c.muted }), c.muted ? 'Notifications on' : 'Muted')} />
@@ -124,10 +130,13 @@ export function Channel({ navigation, route }: any) {
         {!c.public && !c.subscribed && !c.mine ? <Text style={ct.small}>{$t("app.chat.screens.Channels.subscribe_to_read_this_private_channel", "Subscribe to read this private channel.")}</Text> : null}
         {posts.map(p => (
           <CCard key={p.id} style={{ marginBottom: 8 }}>
-            <Text style={{ color: CC.ink, fontSize: 15, lineHeight: 21 }}>{p.text}</Text>
+            <Text style={{ color: CC.ink, fontSize: 15, lineHeight: 22 }}>{p.text}</Text>
             <Text style={[ct.tiny, { marginTop: 6 }]}>{when(p.at)}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-              {EMOJI.map(([k, e]) => <CChip key={k} label={`${e} ${p.reactions[k] ?? ''}`.trim()} active={p.myReaction === k} onPress={() => react(p, k)} />)}
+              {vlOn ? EMOJI.map(([k]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <VLEmoji id={`VL_REACT_${k.toUpperCase()}`} size={22} color={CC.ink} tint={CC.tealSoft} edge={CC.teal} label={REACT_LABEL[k]()} state={p.myReaction === k ? 'active' : 'inactive'} onPress={() => react(p, k)} />
+                {p.reactions[k] ? <Text style={ct.small}>{p.reactions[k]}</Text> : null}</View>)
+              : EMOJI.map(([k, e]) => <CChip key={k} label={`${e} ${p.reactions[k] ?? ''}`.trim()} active={p.myReaction === k} onPress={() => react(p, k)} />)}
               {c.mine ? <Pressable onPress={() => act(() => call('DELETE', `/channels/${id}/posts/${p.id}`), 'Deleted')} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Channels.delete_update", "Delete update")} style={{ padding: 6 }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable> : null}
             </View>
           </CCard>

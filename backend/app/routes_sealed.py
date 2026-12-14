@@ -88,7 +88,7 @@ def _peers(db: Session, u: M.User) -> set[str]:
     """People whose keys this user may read: those they share a (recently active) Hush conversation with, never anyone blocked either way,
     leaving or deactivated (sweep: a blocked person could still read device lists, claim keys and queue messages)."""
     act = func.coalesce(M.Conv.last_at, M.Conv.at)
-    rows = db.scalars(select(M.Conv.members).where(M.has_member(M.Conv.members, u.id)).order_by(act.desc()).limit(PEER_CONVS)).all()
+    rows = db.scalars(select(M.Conv.members).where(__import__("app.conv_members", fromlist=["mine"]).mine(db, u)).order_by(act.desc()).limit(PEER_CONVS)).all()
     peers = {m for members in rows for m in (members or [])}
     from .leaving import Away
     return (peers - Away(db, u).among(peers)) | {u.id}     # blocked either way, leaving, deactivated, pending deletion: asked about these peers only (scale)

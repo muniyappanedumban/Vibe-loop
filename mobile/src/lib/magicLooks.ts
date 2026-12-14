@@ -25,9 +25,11 @@ export function magicLayers(k: Magic, words: string, place: string | null): Laye
     ...(v ? [{ kind: 'text' as const, value: v, x: 0.5, y: 0.82, scale: 1.2, color: k.color, anim: k.anim, outline: true as const }] : []),
     ...(p && placeOk(p) ? [{ kind: 'text' as const, value: p, x: 0.5, y: 0.92, scale: 0.7, tag: 'place' as const }] : [])];
 }
+/** Is this piece still as the look placed it? The editor copies each piece and gives it an id, so it is compared by what it says and where it stands. */
+export const placed = (l: Layer, by: readonly Layer[]): boolean => by.some(b => b === l || [...new Set([...Object.keys(b), ...Object.keys(l)])].every(k => k === 'id' || JSON.stringify((b as any)[k]) === JSON.stringify((l as any)[k])));
 /** The look before goes (pieces the person has changed since are theirs and stay); null when the new one doesn't fit. */
 export function swapLook(list: Layer[], before: readonly Layer[], next: Layer[], max: number): Layer[] | null {
-  const mine = list.filter(l => !before.includes(l)), own = mine.some(l => l.kind === 'theme');   // one theme per picture: the person's own stays
+  const mine = list.filter(l => !placed(l, before)), own = mine.some(l => l.kind === 'theme');   // one theme per picture: the person's own stays
   const out = [...mine, ...next.filter(l => !own || l.kind !== 'theme')];
   return out.length > max ? null : out;
 }

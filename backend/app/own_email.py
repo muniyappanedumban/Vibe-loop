@@ -28,8 +28,19 @@ def _held(db: Session, u: M.User) -> M.KV | None:
     if u.suspended or (u.settings or {}).get("deletedAt"): raise HTTPException(403, "Account suspended")   # read again: it may have happened while this waited
     return db.scalar(select(M.KV).where(M.KV.ns == NS, M.KV.key == u.id).with_for_update().execution_options(populate_existing=True))
 
+class StartIn(BaseModel): email: str | None = Field(default=None, min_length=5, max_length=200)
+
+def _new_address(db: Session, u: M.User, b: "StartIn | None") -> str | None:
+    """An account made by its number alone has no address (auth_otp.NOMAIL): the one it types now is the one both codes prove. Everybody else: None, the address it has."""
+    from .auth_otp import is_nomail
+    from .v2common import EMAIL_RE
+    if not is_nomail(u.email): return None
+    new = ((b.email if b else None) or "").strip().lower()
+    if not EMAIL_RE.match(new) or is_nomail(new): raise HTTPException(400, "Enter a valid email")
+    return new
+
 @router.post("/me/email/own/start")
-def start(req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+def start(req: Request, b: StartIn | None = None, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     from .auth_otp import deliver, mask_phone
     from .config import DEMO_OTP
     from .v2common import mask_email
@@ -40,10 +51,14 @@ def start(req: Request, u: M.User = Depends(current_user), sid: str | None = Dep
     starts = [t for t in st.get("starts", []) if t > now - DAY]
     if len(starts) >= STARTS: raise HTTPException(429, "Too many tries today — try again tomorrow")
     p, e = (f"{secrets.randbelow(10**6):06d}" for _ in range(2))
-    v = {"sid": sid, "email": u.email, "phone": u.phone, "p": _h(u.id, sid, "p", p), "e": _h(u.id, sid, "e", e), "exp": now + TTL_MS, "tries": 0, "starts": [*starts, now]}
+    new = _new_address(db, u, b)
+    if new:      # a typed address: capped per address too, so a signed-in account can't have codes mailed to somebody without end (vibeloop10)
+        from .ratelimit import enforce_daily
+        enforce_daily("otp_send", new)
+    v = {"sid": sid, "email": u.email, "phone": u.phone, "p": _h(u.id, sid, "p", p), "e": _h(u.id, sid, "e", e), "exp": now + TTL_MS, "tries": 0, "starts": [*starts, now], **({"new": new} if new else {})}
     if row: row.value = v
     else: db.add(M.KV(ns=NS, key=u.id, value=v))
-    audit(db, u.handle, "account.own_email_start", u.email.split("@")[-1]); to, mail, name = u.phone, u.email, u.name; db.commit()
+    audit(db, u.handle, "account.own_email_start", (new or u.email).split("@")[-1]); to, mail, name = u.phone, new or u.email, u.name; db.commit()
     deliver(db, "sms", to, name, p); deliver(db, "email", mail, name, e, kind="own_email")
     out = {"sent": True, "phone": mask_phone(to), "email": mask_email(mail), "expiresIn": TTL_MS // 1000, "needsTotp": bool(u.totp_secret)}
     if DEMO_OTP:
@@ -71,6 +86,10 @@ def confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: 
     if not ok:
         row.value = {**st, "tries": st.get("tries", 0) + 1}; audit(db, u.handle, "account.own_email_failed", ""); db.commit()
         raise HTTPException(400, "Wrong code")
+    if st.get("new"):      # the address it typed, proved by its own code: only now does the account get it
+        from .auth_otp import is_nomail
+        if not is_nomail(u.email): raise HTTPException(400, EXPIRED)
+        SP.hold(db, st["new"], u.id); u.email = st["new"]
     SP.room(db, u.email)                                            # only now: before, it would tell somebody else's phone how many accounts the address has
     SP.joins(db, u)
     SP.proved(db, u, ip); row.value = {"starts": st.get("starts", [])}

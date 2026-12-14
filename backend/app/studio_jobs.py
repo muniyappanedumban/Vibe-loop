@@ -51,6 +51,14 @@ class CantMake(Exception):
 ENGINE = {"fn": _stub, "name": "stub"}
 
 
+def _work(job: dict) -> dict:
+    """Magic Edit's video jobs (magic_*) wait in the same queue but have their own worker; everything else goes to the engine."""
+    if str(job.get("type")).startswith("magic_"):
+        from .magic_video import run
+        return run(job)
+    return ENGINE["fn"](job)
+
+
 def validate(override: dict) -> str | None:
     s = override.get("studioTools")
     if s is None: return None
@@ -200,13 +208,17 @@ def _requeue_lost(db: Session):
     """A server that stopped mid-way leaves its jobs "running": past the longest a batch may take, each counts as one failed try."""
     from .studio_ffmpeg import TIMEOUT
     # a batch is 4 jobs, and cutting silence runs the engine twice
-    old = M.now_ms() - (8 * TIMEOUT + 600) * 1000
+    old = M.now_ms() - (8 * TIMEOUT + 600) * 1000; lost = []
     for r in db.scalars(select(M.KV).where(*_where("status", "running")).limit(200).with_for_update(skip_locked=True)):
         if int(r.value.get("startedAt") or 0) > old: continue
         t = int(r.value.get("tries") or 0) + 1; fail = t >= MAX_TRIES
         r.value = {**r.value, "tries": t, "status": "failed" if fail else "queued", "error": "It couldn't be made. Please try again." if fail else None}
+        if fail and str(r.value.get("type")).startswith("magic_"): lost.append(dict(r.value))
         if fail: db.add(M.Notice(user_id=r.value["owner"], kind="system", title="Your Studio job didn't finish", body="Please try again."))
     db.commit()
+    for j in lost:
+        from .magic_edit import settle_job
+        settle_job(db, j)
 
 
 def run_once(db: Session, limit: int = 4) -> int:
@@ -219,7 +231,7 @@ def run_once(db: Session, limit: int = 4) -> int:
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
     for j in todo:
-        try: res = ENGINE["fn"](j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size")}
+        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size")}
         except EngineWaiting: upd = {"status": "queued", "reason": "engine_waiting"}      # nothing to run it with yet: it waits, never fails
         except CantMake as e:
             upd = {"status": "failed", "error": str(e)}
@@ -231,6 +243,9 @@ def run_once(db: Session, limit: int = 4) -> int:
             import logging; logging.getLogger("vibeloop.studio").warning("studio job %s failed (%s)", j["id"], type(e).__name__)
         r = db.get(M.KV, (NS, j["id"]), with_for_update=True)
         if r and r.value.get("status") == "running" and r.value.get("startedAt") == j["startedAt"]: r.value = {**r.value, **upd}; n += upd["status"] == "done"      # taken up again meanwhile: the newer run counts
+        if r and str(j.get("type")).startswith("magic_") and r.value.get("status") in ("done", "failed"):
+            from .magic_edit import settle_job
+            settle_job(db, r.value)      # a failed edit is not counted and not charged
         db.commit()
     return n
 

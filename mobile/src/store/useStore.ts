@@ -45,10 +45,12 @@ type Actions = {
   reset: () => void;
 };
 
+/** The settings "Reset to defaults" puts back (features.settingsReset, OFF): notifications, quiet hours, render quality and autosave only. Sign-in, privacy, AI and money settings are never reset in bulk. */
+export const RESETTABLE = { pushLoops: true, pushReactions: true, pushEarnings: true, pushSystem: true, quietHours: false, renderQuality: '1080p', autosaveSec: 15 } as const;
 const initial = (): State => ({
   onboarded: false, user: { name: '', handle: '', role: 'creator' }, loops: [], txns: [], payouts: [], tokens: [], notices: [], audit: [], assets: [], clips: [],
   history: [], future: [], insights: [], neverIdeas: [], published: [], briefs: [],
-  settings: { pushLoops: true, pushReactions: true, pushEarnings: true, pushSystem: true, quietHours: false, biometric: true, mfa: false, whoCanJoin: 'invite', defaultVisibility: 'unlisted', aiEnabled: true, aiMonthlyCap: 500, renderQuality: '1080p', autosaveSec: 15, language: 'Hinglish', minPayout: 500, currency: 'INR', dark: false },
+  settings: { ...RESETTABLE, biometric: true, mfa: false, whoCanJoin: 'invite', defaultVisibility: 'unlisted', aiEnabled: true, aiMonthlyCap: 500, language: 'Hinglish', minPayout: 500, currency: 'INR', dark: false },
 });
 
 const mine = owned<any>(() => useStore.getState().reset());

@@ -11,12 +11,10 @@ a charge can't come from a viewer who was outside the zone.
   POST /business/campaigns/estimate {targeting}   rough reach (adults, not teens unless allowed), rounded; small counts hidden"""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from .ratelimit import write_limit
 from . import models as M
-from .security import current_user
 
 router = APIRouter()
 EVIDENCE = "Location = the viewer's account state / PIN (self-declared), not GPS"
@@ -30,9 +28,10 @@ def clean(t: dict) -> dict:
     if z is None: return t
     from .promotions import Zone
     if not isinstance(z, dict): raise HTTPException(400, "zone must be an object")
+    z = {k: v for k, v in z.items() if k != "shapes"}      # drawn areas on a zone are for admin promotions; paid campaigns use targeting.radius / polygon
     try: m = Zone(**{"strict": True, **z})
     except ValidationError as e: raise HTTPException(400, f"zone: {e.errors()[0]['msg']}")
-    zd = {k: (sorted({s.upper() for s in v}) if k in ("states", "excludeStates") else sorted(set(v))) if isinstance(v, list) else v for k, v in m.model_dump().items()}
+    zd = {k: (sorted({s.upper() for s in v}) if k in ("states", "excludeStates") else sorted(set(v))) if isinstance(v, list) else v for k, v in m.model_dump().items() if k != "shapes"}
     if not (zd["states"] or zd["pins"] or zd["excludeStates"] or zd["excludePins"] or zd.get("districts") or zd.get("excludeDistricts")): return {k: v for k, v in t.items() if k != "zone"}
     return {**t, "zone": zd}
 
@@ -73,23 +72,23 @@ def audience(n: int) -> dict:
 
 @router.post("/business/campaigns/estimate")
 def estimate(b: EstimateIn, u: M.User = Depends(write_limit("ad_estimate")), db: Session = Depends(get_db)):
-    from .ads_auction import known_adult
-    from .perms import STAFF_ROLES
     t = clean(dict(b.targeting or {}))
+    from .ad_targeting import clean as more
+    t = {**t, **{k: v for k, v in more(dict(b.targeting or {})).items() if k in ("cities", "langs")}}
+    ints = {str(x).lower() for x in (b.targeting or {}).get("interests") or [] if isinstance(x, str)}
+    if ints: t["interests"] = sorted(ints)      # part of the cache key
+    from . import ad_people as PPL, routes_advertisers as RA
+    raw = b.targeting or {}; t |= {k: raw[k] for k in ("category", *PPL.KEYS) if raw.get(k)}; PPL.clean(db, u, t)
+    if not t.get("areas"):      # a circle or a map area counts too
+        if raw.get("radius"): t["radius"] = RA.check_radius(db, raw["radius"])
+        elif raw.get("polygon"): t["polygon"] = RA.check_polygon(db, raw["polygon"])
     if not isinstance(t.get("countries", []), list) or any(str(c).upper() != "IN" for c in t.get("countries") or []): raise HTTPException(400, "Ads can target India only")   # R44 item 11, as validate_campaign
     from .cache import cache
     import json as _json, hashlib as _h
     ck = "adest:" + _h.sha256(_json.dumps(t, sort_keys=True, default=str).encode()).hexdigest()[:24]
-    def count() -> dict:
-        n = 0
-        for x in db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES)).execution_options(yield_per=2000)):
-            prof = x.profile or {}
-            if not known_adult(x): continue  # estimates count known adults only
-            if t.get("countries") and (prof.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
-            if allowed(x, t): n += 1
-        return {"n": n}
+    def count() -> dict: return {"n": PPL.count(db, t, BUCKETS[-1])}      # known adults only, by the same checks as an ad slot
     with _flight(ck):                               # single-flight: the same targeting asked at once is counted once per server process
         n = cache.get_or_set(ck, 600, count)["n"]       # the same targeting is counted at most once in 10 minutes, whoever asks
     a = audience(n)
     return {"estimate": a["low"], "atLeast": None if a["low"] else f"fewer than {MIN_SHOWN:,}", "audience": a, "zone": label(t),
-            "note": "A rough count of accounts that match today; not a promise of reach."}
+            "note": "A rough count of accounts that match today; not a promise of reach.", "kind": "estimated"}

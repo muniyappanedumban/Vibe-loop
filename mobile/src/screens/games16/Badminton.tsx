@@ -2,6 +2,7 @@
 // our own player characters, a feathered shuttle with its shadow (height = shadow gap). Rules/flight: lib/games16/badminton.
 // Hold the arrows to move; tap Clear / Drop / Drive / Smash when the shuttle is in your reach (the ring glows). The computer always
 // plays at the hardest setting; there is no level to pick. Switch: chatGames AND game_badminton (OFF).
+import { svgFace } from '../../theme/skylineFonts';
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -58,7 +59,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on, playing]);
   const moSmash = useMotion('glow.game_badminton_smash'); const moPoint = useMotion('glow.game_badminton_point'); const moWin = useMotion('glow.game_badminton_win'); const moServe = useMotion('glow.game_badminton_serve');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")}</Text></Screen>;
   const p = shuttle(s); const canHit = reach(s, 0); const serving = myServe(s);
   const shoot = (k: Shot) => { const aim = s.pair ? openX(cur.current, 0) : s.cpu.x < 0.5 ? 0.9 : 0.1; put.current(hit(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
@@ -98,12 +99,12 @@ export function GameBadminton({ route, navigation }: any = {}) {
             <Path d="M-5,-2 L0,-11 L5,-2 Z" fill="#FFFFFF" stroke="#C8C8C8" strokeWidth={0.8} /><Circle cx={0} cy={0} r={3} fill="#E8E2D0" stroke="#AA9" strokeWidth={0.6} />
           </G>
         </G> : null}
-        {matchId ? null : <SText x={W - 8} y={14} fill="#FFFFFFCC" fontSize={10} fontFamily="sans-serif" textAnchor="end">{$t("app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>}
-        <SText x={8} y={H - 10} fill="#FFFFFFAA" fontSize={11} fontFamily="sans-serif">{s.last ? `Last: ${s.last}` : ''}</SText>
+        {matchId ? null : <SText x={W - 8} y={14} fill="#FFFFFFCC" fontSize={10} fontFamily={svgFace() ?? 'sans-serif'} textAnchor="end">{$t("app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>}
+        <SText x={8} y={H - 10} fill="#FFFFFFAA" fontSize={11} fontFamily={svgFace() ?? 'sans-serif'}>{s.last ? `Last: ${s.last}` : ''}</SText>
       </Svg>
     </View>
     <View onLayout={fit.under}>
-    <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Drop (low).' : canHit ? 'In reach: hit now!' : s.msg || (s.pair && s.sh?.by === 1 && s.sh.to === 1 ? 'Your partner has this one.' : 'Move under the shuttle.')}</Text></Fx></Fx></Fx></Fx>
+    <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Soft (low).' : canHit ? 'In reach: hit now!' : s.msg || (s.pair && s.sh?.by === 1 && s.sh.to === 1 ? 'Your partner has this one.' : 'Move under the shuttle.')}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>
@@ -112,7 +113,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>→</Text></Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: S.sm }}>
-        {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn small key={k} title={k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
+        {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn small key={k} title={k === 'drop' ? 'Soft' : k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
       </View>
     </> : matchId ? null : <Btn title={$t("app.screens.games16.Badminton.play_again", "Play again")} onPress={() => fresh(!!s.pair)} style={{ marginTop: S.sm }} />}
     </View>

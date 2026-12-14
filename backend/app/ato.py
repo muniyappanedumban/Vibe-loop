@@ -115,3 +115,69 @@ def succeeded(db: Session, u: M.User, ident: str, req) -> None:
         event(db, u, "suspicious_sign_in", f"{name} after {_count('f:' + ident)} wrong passwords", client_ip(req))
         db.add(M.Notice(user_id=u.id, kind="system", title="Sign-in after several wrong passwords",
                         body=f"{name} signed in after repeated wrong passwords. If this wasn't you, change your password and sign out other devices."))
+
+
+# ---------------------------------------------------------------- staff unlock (audit row 41, 13 Dec). features.atoAdminUnlock OFF.
+# A locked account opens by itself after LOCK_MIN minutes. This lets a security admin end the pause sooner for a person who asked support,
+# after re-confirming their own identity (step-up), with a reason, audited, and with a notice to the account's owner. It clears only the
+# account's pause and its wrong-password counters; it never clears a network (IP) pause, sets no password and signs nobody in.
+def _clear(key: str):
+    r = _redis()
+    if r:
+        try: r.delete("vl:ato:" + key, "vl:ato:lock:" + key)
+        except Exception: pass
+    with _lock: _mem.pop(key, None); _mem.pop("lock:" + key, None)
+
+def ident_of(raw: str) -> str:
+    """The same spelling sign-in counts under."""
+    ident = raw.strip().lower()[:200]
+    if ident.startswith("@"):
+        from .v2common import bare_handle
+        ident = "@" + bare_handle(ident)
+    return ident
+
+def account_locked(ident: str) -> bool: return _locked("acct:" + ident)
+
+def unlock(ident: str) -> bool:
+    """Lift the password-guessing pause on that identifier: an admin did it, or the person proved who they are (forgot-password code). True when it was locked."""
+    was = _locked("acct:" + ident)
+    for k in ("acct:" + ident, "f:" + ident, "n:" + ident): _clear(k)
+    return was
+
+
+from fastapi import APIRouter, Depends, HTTPException, Query   # noqa: E402
+from pydantic import BaseModel, Field                          # noqa: E402
+from .config_resolver import BASE                              # noqa: E402
+from .db import get_db                                         # noqa: E402
+from .feature_registry import META                             # noqa: E402
+from .perms import perm                                        # noqa: E402
+from .stepup import require_step_up as _stepup                 # noqa: E402
+
+BASE["features"].setdefault("atoAdminUnlock", False); META["atoAdminUnlock"] = ("security", "vibeloop10", "high", [])
+router = APIRouter(tags=["security"])
+SEC = perm("security")
+
+def _unlock_on(db: Session, a: M.User):
+    from .realtime import feature
+    if feature(db, a, "atoAdminUnlock") is not True: raise HTTPException(404, "Not available")
+
+@router.get("/admin/security/account-locks")
+def lock_state(identifier: str = Query(..., min_length=1, max_length=200), _: M.User = Depends(SEC), db: Session = Depends(get_db)):
+    _unlock_on(db, _); ident = ident_of(identifier)
+    return {"identifier": ident, "locked": account_locked(ident), "opensByItselfAfterMinutes": LOCK_MIN, "wrongPasswordsLastHour": _count("f:" + ident), "networksLastHour": _count("n:" + ident)}
+
+class UnlockIn(BaseModel): identifier: str = Field(min_length=1, max_length=200); reason: str = Field(min_length=5, max_length=300)
+
+@router.post("/admin/security/account-locks/unlock")
+def staff_unlock(b: UnlockIn, a: M.User = Depends(SEC), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change", always=True))):
+    _unlock_on(db, a); ident = ident_of(b.identifier)
+    if not unlock(ident): raise HTTPException(404, "That account is not paused")
+    from sqlalchemy import or_, select
+    from . import pii
+    from .security import audit
+    audit(db, a.id, "ato.unlock", f"{ident[:60]} · {b.reason[:200]}")
+    for u in db.scalars(select(M.User).where(or_(pii.email_is(db, ident), M.User.handle == ident)).limit(2)):
+        db.add(M.Notice(user_id=u.id, kind="system", title="Password sign-in is open again",
+                        body="Our security team ended the pause on password sign-in for your account. If you did not ask for this, change your password and turn on 2-step sign-in."))
+    db.commit()
+    return {"ok": True, "identifier": ident, "locked": False}

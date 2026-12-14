@@ -50,7 +50,7 @@ export function makePostActions<T extends P>(d: Deps<T>) {
       try { await d.api('DELETE', `/posts/${p.id}`); }
       catch (e: any) { if (e?.status !== 404) { putBack(p.id); d.flash(msg(e, 'Could not delete — it is back'), 'err'); return; } }
       kept.delete(p.id); d.setPosts(l => l.filter(q => q.id !== p.id));  // a refresh during the call may have brought it back
-      d.flash('Drop deleted');
+      d.flash('Post deleted');
     }),
   };
 }

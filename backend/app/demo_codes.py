@@ -21,3 +21,8 @@ def shown(db: Session, u: M.User | None, code: str) -> str:
     if not protected(db, u): return code
     while (fake := f"{secrets.randbelow(10**6):06d}") == code: pass
     return fake
+
+def number_shown(db: Session, acct: M.User | None, code: str) -> str:
+    """Phone-first sign-up (DEMO_OTP only): a number with no account has nobody to protect, so the real code;
+    a number whose old account is being let go follows shown(), so a staff account's code never leaves."""
+    return code if acct is None else shown(db, acct, code)

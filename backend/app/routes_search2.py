@@ -6,7 +6,7 @@ Visibility rules match /search: suspended and blocked accounts never appear; pos
 import unicodedata
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import String, BigInteger, select, func, or_, union_all, text, literal
+from sqlalchemy import String, BigInteger, select, func, or_, union_all, text, literal, literal_column
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -17,8 +17,9 @@ router = APIRouter()
 from . import search_v3 as _S3  # noqa: E402  FSI-5 search v3
 router.include_router(_S3.router)
 from . import search_ux as _SUX  # noqa: E402  FSI-6 search history / saved / trending / feedback / log
+from .glow_limits import lim
 router.include_router(_SUX.router)
-HISTORY_MAX = 30
+
 SIM = 0.3  # trigram similarity cut-off for "did you mean"
 
 
@@ -72,6 +73,19 @@ def open_to(u: M.User):
     from .private_account import private_rows
     return here(u).where(or_(M.User.id == u.id, ~func.coalesce(private_rows(), False), M.User.id.in_(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))))
 
+def is_here(u: M.User):
+    """here() as a condition on users itself: for a query that already reads M.User. `id IN (here(u))` read the whole users table per search
+    (the database guesses one row for it and starts there): 2,000 people took 1.3 s, and it grew with the square of the accounts."""
+    return here(u).whereclause
+
+def is_open(col, u: M.User):
+    """open_to() for the author of a row in hand: asked by primary key for each row that matches. OFFSET 0 keeps it a per-row question; as a
+    plain IN or EXISTS the database turns it into a join that starts from every account."""
+    return person_is(col, open_to(u).whereclause)
+
+def person_is(col, *where):
+    return select(literal(1)).select_from(M.User).where(M.User.id == col, *where).offset(literal_column("0")).correlate(col.expression.table).exists()
+
 CAND, POOL, SCAN = 60, 2000, 50_000      # people per step · spellings compared · rows read where a column has no index
 
 
@@ -81,7 +95,7 @@ def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     from .leaving import leaving, away_sql
     handle, name = func.lower(M.User.handle), func.lower(M.User.name); es, hs = [esc(x) for x in typed(q)], esc(q.lstrip("@")); rows: dict[str, M.User] = {}
     like = lambda c, x: c.like(x, escape="\\")   # noqa: E731
-    ok = (M.User.suspended == False, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id))  # noqa: E712
+    ok = (M.User.suspended == False, M.User.id != u.id, is_here(u), away_sql(M.User.id, u.id))  # noqa: E712
     def add(*where, order=()):
         for x in db.scalars(select(M.User).where(*ok, *where).order_by(*order).limit(CAND)):
             if not leaving(x): rows.setdefault(x.id, x)
@@ -148,7 +162,7 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     if not names: return []
     # every visibility rule, through the join to posts; counted up to MANY, so a tag with a million posts costs no more than that
     seen = lambda x: select(func.count()).select_from(select(M.Post.id).join(PostTag, PostTag.post_id == M.Post.id).where(  # noqa: E731
-        T == x, PostTag.post_id.in_(select(PostTag.post_id).where(T == x).order_by(PostTag.at.desc()).limit(20 * MANY)), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id)).limit(MANY).subquery()).scalar_subquery()  # noqa: E712
+        T == x, PostTag.post_id.in_(select(PostTag.post_id).where(T == x).order_by(PostTag.at.desc()).limit(20 * MANY)), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", is_open(M.Post.author_id, u), away_sql(M.Post.author_id, u.id)).limit(MANY).subquery()).scalar_subquery()  # noqa: E712
     close = (lambda x: func.similarity(x, t)) if has_trgm(db) else (lambda x: literal(0.0))
     rows = [(x, *db.execute(select(seen(x), close(x))).one()) for x in names[:limit * 4]]
     # exact prefix first, then substring, then closest typo match; ties by popularity
@@ -173,7 +187,7 @@ def tag_rows(db: Session, u: M.User, t: str, n: int, after: tuple[int, str] | No
     from .post_tags import PostTag
     from .leaving import away_sql
     # R104: the tag's rows in post_tags (index tag, at), newest first; every visibility rule stays on the joined post
-    q = select(PostTag.at, M.Post).join(PostTag, PostTag.post_id == M.Post.id).where(PostTag.tag == t, M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))  # noqa: E712
+    q = select(PostTag.at, M.Post).join(PostTag, PostTag.post_id == M.Post.id).where(PostTag.tag == t, M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), is_open(M.Post.author_id, u))  # noqa: E712
     if for_everyone: q = q.where(or_(M.Post.audience == "public", M.Post.author_id == u.id))
     if after: q = q.where(PostTag.at <= after[0], or_(PostTag.at < after[0], M.Post.id < after[1]))
     return [(at, p) for at, p in db.execute(q.order_by(PostTag.at.desc(), M.Post.id.desc()).limit(n))]
@@ -189,11 +203,12 @@ def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
     t = tag_norm(tag)[:MAX_TAG]; return tag_keep(db, u, t, [p for _, p in tag_rows(db, u, t, limit * 3)])[:limit]
 
 
-def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
-    """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see()."""
+def text_posts(db: Session, u: M.User, q: str, limit: int, where: tuple = ()) -> list[M.Post]:
+    """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see().
+    where: more conditions in the same query (a kind of post), so a narrow kind is never crowded out by others."""
     from .leaving import away_sql
     body = func.lower(M.Post.text)
-    ok = (M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))  # noqa: E712
+    ok = (M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), is_open(M.Post.author_id, u), *where)  # noqa: E712
     cands = list(db.scalars(select(M.Post).where(*ok, has(body, q)).order_by(M.Post.at.desc()).limit(limit * 3)))
     if len(cands) < limit and len(q) >= 4 and has_trgm(db):      # too few: a word of the caption spelt nearly so
         db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.5"))
@@ -209,7 +224,7 @@ def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:
     """A released Loop: its title, template and owner. Nothing of the drafts."""
     title = func.lower(M.Loop.title); hit = has(title, q)      # not named "match": after ";" ruff 0.8 reads it as a match statement (CI E9)
     if has_trgm(db) and len(q) > 2: hit = or_(hit, title.bool_op("%")(q))      # % reads the index; similarity() > 0.3 compared every row
-    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), hit).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
+    return db.scalars(select(M.Loop).where(M.Loop.status == "released", is_open(M.Loop.owner_id, u), hit).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
 
 
 def hoods(db: Session, q: str, limit: int, uid: str) -> list[M.Town]:
@@ -225,11 +240,13 @@ def person_json(x: M.User) -> dict:
 def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
     from .search_pause import paused
     if paused(u): return
+    from .adult import is_minor
+    if is_minor(u): return      # L1500: what an under-18 searches for is not kept (as their views, routes_signals.record), so nothing profiles them
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     db.execute(pg_insert(SearchHistory).values(user_id=u.id, module=module, q=q, at=M.now_ms())
                .on_conflict_do_update(index_elements=["user_id", "module", "q"], set_={"at": M.now_ms()}))
     mine = (SearchHistory.user_id == u.id) & (SearchHistory.module == module)
-    old = db.scalars(select(SearchHistory.q).where(mine).order_by(SearchHistory.at.desc()).offset(HISTORY_MAX)).all()
+    old = db.scalars(select(SearchHistory.q).where(mine).order_by(SearchHistory.at.desc()).offset(lim(db, u, "searchHistoryMax"))).all()
     if old: db.query(SearchHistory).filter(mine, SearchHistory.q.in_(old)).delete(synchronize_session=False)
     db.commit()
 
@@ -241,18 +258,19 @@ def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["a
     """type=posts with q='#tag' (or a bare word) returns posts carrying that hashtag. save=1 records q in your history."""
     nq = norm(q)
     if not nq: raise HTTPException(400, "Empty query")
-    out: dict = {"q": q, "fuzzy": has_trgm(db)}
+    from .v2common import sides_shut
+    out: dict = {"q": q, "fuzzy": has_trgm(db)}; shut = sides_shut(db, u)
     if type in ("all", "people"): out["people"] = [person_json(x) for x in people(db, u, nq, limit)]
-    if type in ("all", "tags"): out["tags"] = tags(db, u, nq, limit)
-    if type in ("all", "posts"):
+    if type in ("all", "tags") and "tags" not in shut: out["tags"] = tags(db, u, nq, limit)
+    if type in ("all", "posts") and "posts" not in shut:
         from .serial import posts_json
         found = tag_posts(db, u, nq, limit)
         if not nq.startswith("#"):  # plain words also search captions (typo-tolerant), tagged posts first
             seen = {p.id for p in found}
             found += [p for p in text_posts(db, u, nq, limit) if p.id not in seen][:max(0, limit - len(found))]
         out["posts"] = posts_json(db, found, u)
-    if type in ("all", "loops"): out["loops"] = [{"id": l.id, "title": l.title, "template": l.template, "ownerId": l.owner_id} for l in loops(db, u, nq, limit)]
-    if type in ("all", "hoods"): out["hoods"] = [{"id": t.id, "name": t.name, "about": t.about, "hue": t.hue, "open": t.open} for t in hoods(db, nq, limit, u.id)]
+    if type in ("all", "loops") and "loops" not in shut: out["loops"] = [{"id": l.id, "title": l.title, "template": l.template, "ownerId": l.owner_id} for l in loops(db, u, nq, limit)]
+    if type in ("all", "hoods") and "hoods" not in shut: out["hoods"] = [{"id": t.id, "name": t.name, "about": t.about, "hue": t.hue, "open": t.open} for t in hoods(db, nq, limit, u.id)]
     if save: save_history(db, u, nq, module)
     return out
 
@@ -266,6 +284,8 @@ def suggest(q: str = Query(..., min_length=1, max_length=60), module: Literal["g
     out += [{"kind": "person", "text": x.handle, "id": x.id} for x in people(db, u, nq, 3)]
     out += [{"kind": "tag", "text": t["tag"]} for t in tags(db, u, nq, 3)]
     out += [{"kind": "hood", "text": t.name, "id": t.id} for t in hoods(db, nq, 2, u.id)]
+    from .v2common import sides_shut
+    shut = sides_shut(db, u); out = [s for s in out if s["kind"] not in shut]
     seen, dedup = set(), []
     for s in out:
         k = (s["kind"], s["text"].lower())
@@ -275,7 +295,7 @@ def suggest(q: str = Query(..., min_length=1, max_length=60), module: Literal["g
 
 @router.get("/me/search-history")
 def history(module: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return [{"q": h.q, "at": h.at} for h in db.scalars(select(SearchHistory).where(SearchHistory.user_id == u.id, SearchHistory.module == module).order_by(SearchHistory.at.desc()).limit(HISTORY_MAX))]
+    return [{"q": h.q, "at": h.at} for h in db.scalars(select(SearchHistory).where(SearchHistory.user_id == u.id, SearchHistory.module == module).order_by(SearchHistory.at.desc()).limit(lim(db, u, "searchHistoryMax")))]
 
 @router.delete("/me/search-history")
 def clear_history(q: str | None = None, module: Literal["glow", "hush", "all"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

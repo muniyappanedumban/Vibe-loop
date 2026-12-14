@@ -1,5 +1,6 @@
 // Places and travel (R154, off): what is around the place of a Drop or a Place Drop, a private travel list, and the person's own switches.
 // Real places only (OpenStreetMap). What the list doesn't say isn't shown: no prices, free rooms or ratings are made up.
+import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -13,7 +14,7 @@ import { openLinkSafely } from '../lib/linkSafety';
 import { Mine, Side, TravelItem, TravelView, far, mapLink, spread, streetLink, useTravel, useTravelOn } from '../lib/travel';
 
 export const ICON: Record<string, IconName> = { travelSights: 'camera', travelStays: 'home', travelFood: 'heart', travelWays: 'compass', travelHelp: 'shield' };
-export const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: '#0D795C', travelHelp: C.danger };
+export const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: noGreen('#0D795C'), travelHelp: C.danger };
 export const TextLink = ({ on, children, style, lines }: { on: () => void; children: React.ReactNode; style?: any; lines?: number }) => <Text onPress={on} {...linkKey(on)} accessibilityRole="link" style={style} numberOfLines={lines}>{children}</Text>;
 export const word = (k = '') => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 
@@ -27,7 +28,8 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
 }
 
 export function TravelPlace({ navigation, route }: any) {
-  const q = route?.params ?? {}; const side: Side = q.post ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side);
+  // a place from Glow search (params.side 'glow') opens on the Glow side
+  const q = route?.params ?? {}; const side: Side = q.post || q.side === 'glow' ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side); const cityOn = useTravelOn('travelMap', side);
   const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast();
   const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? 'Could not load this place')); };
   useEffect(load, [q.post, q.name]);
@@ -38,6 +40,7 @@ export function TravelPlace({ navigation, route }: any) {
     <LoadState loading={!v && !err} err={err} onRetry={load} />
     {v ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
+        {here && cityOn ? <Chip icon="layers" label={$t("app.screens.CityMap.title", "City view")} onPress={() => navigation.navigate('CityMap', { side, lat: here.lat, lng: here.lng })} /> : null}
         {here ? <Chip icon="compass" label={$t("app.screens.Travel.open_map", "Open map")} onPress={() => Linking.openURL(mapLink(here.lat, here.lng))} /> : null}
         {v.street && here ? <Chip icon="eye" label={$t("app.screens.Travel.street_view", "Street view")} onPress={() => Linking.openURL(streetLink(here.lat, here.lng))} /> : null}
         {guide && pl?.area ? <Chip icon="search" label={`More in ${pl.area}`} onPress={() => navigation.navigate('TravelGuide', { area: pl.area, side })} /> : null}
@@ -88,7 +91,7 @@ export function TravelList({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.Travel.travel_list", "Travel list")} sub={$t("app.screens.Travel.places_you_want_to_see_only_you_can_see_", "Places you want to see. Only you can see this list.")} />
     {!open ? <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Travel.list_closed", "The travel list is off. You can still see and remove what you saved.")}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Travel.add_a_place", "Add a place")} value={name} onChangeText={setName} maxLength={120} /></View><Btn small title={$t("app.screens.Travel.add", "Add")} disabled={busy || name.trim().length < 2} onPress={() => run(() => call('POST', `/travel/list${at}`, { place: name.trim() }), () => setName(''))} /></View>}
-    <LoadState loading={!items && !err} err={err} onRetry={load} empty={items && !items.length ? 'Your list is empty. Add a place, or save one from a Drop.' : null} />
+    <LoadState loading={!items && !err} err={err} onRetry={load} empty={items && !items.length ? 'Your list is empty. Add a place, or save one from a post.' : null} />
     {total ? <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Travel.planned_budget", "Planned budget: ₹")}{total.toLocaleString('en-IN')}</Text> : null}
     {items?.map(i => <Card key={i.id} style={{ marginBottom: 10 }}>
       <Row icon={i.visited ? 'check' : 'pin'} title={i.place} sub={[i.area, monthName(i.month), i.budget ? `₹${i.budget.toLocaleString('en-IN')}` : '', i.visited ? 'Visited' : ''].filter(Boolean).join(', ') || undefined} onPress={() => setEdit(edit?.id === i.id ? null : { ...i })} />

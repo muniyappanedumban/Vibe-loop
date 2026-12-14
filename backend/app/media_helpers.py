@@ -104,6 +104,7 @@ def audio_filters(edit: dict) -> list[str]:
     f = []
     if edit.get("denoise") is True: f.append("afftdn=nf=-25")
     from .voice_effects import filters
+    from .clear_sound import audio_filters as clear; f += clear(edit)      # noise clean-up and equaliser (clear_sound.py)
     f += filters(edit)      # after the clean-up, before the loudness is measured
     if edit.get("loudness") == "auto": f.append(LOUDNORM)
     return f

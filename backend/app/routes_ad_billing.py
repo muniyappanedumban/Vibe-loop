@@ -15,14 +15,13 @@ Honest limits: no card-on-file, so "auto-recharge" is a low-balance alert with a
 Ad spend is recognised GST-inclusive as it happens; the monthly invoice moves the GST part out of revenue into tax_payable.
 A month whose net spend is negative (refunds of an earlier month's spend) gets a credit note."""
 import csv, io
-from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, select, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
+from . import money_limits
 from . import models as M
 from . import models_ads as A
 from . import gst
@@ -94,8 +93,10 @@ def limit_left(db: Session, adv_id: str, now: int) -> int | None:
     lim = profile(db, adv_id).spend_limit_month
     return None if lim is None else max(0, lim - month_spend(db, adv_id, now))
 
-def can_spend(db: Session, adv_id: str, amount: int, now: int) -> int:
-    """How much of `amount` may be charged now: capped by wallet + credit and the monthly spend limit."""
+def can_spend(db: Session, adv_id: str, amount: int, now: int, campaign_id: str | None = None) -> int:
+    """How much of `amount` may be charged now: capped by wallet + credit and the monthly spend limit, and for a company by its budgets (0 while staff froze it)."""
+    from .enterprise_budgets import room
+    if amount > 0: amount = room(db, adv_id, amount, now, campaign_id)
     left = limit_left(db, adv_id, now)
     return max(0, min(amount, spendable(db, adv_id), amount if left is None else left))
 
@@ -164,6 +165,8 @@ def inv_json(i: AdInvoice, db: Session, full: bool = False) -> dict:
         d["buyer"] = {"name": (adv.legal_name or adv.business_name) if adv else "", "address": adv.address if adv else "", "gstin": i.buyer_gstin}
         d["sac"] = "998365"  # SAC: sale of internet advertising space
         d["lines"] = [{"description": f"Online advertising services, {i.month}", "taxable": i.taxable, "rateBps": int(s["rateBps"]) if i.tax_invoice else 0}]
+    pu = db.get(M.KV, (PROMO_NS, f"adPromoUsed:{i.advertiser_id}:{i.month}"))
+    if pu and (pu.value or {}).get("used"): d["promoDiscount"] = int(pu.value["used"])      # spend paid by promo credit: not billed, no GST (L1485)
     return d
 
 @router.get("/business/invoices")
@@ -182,6 +185,16 @@ def my_invoice(iid: str, u: M.User = Depends(current_user), db: Session = Depend
     if not i or i.advertiser_id != a.id: raise HTTPException(404, "Invoice not found")
     from . import money_pauses; money_pauses.check(db, "receipts")
     return inv_json(i, db, full=True)
+
+@router.get("/business/invoices/{iid}/pdf")
+def my_invoice_pdf(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R193: the advertiser's own ad invoice as an A4 PDF (features.invoicePdf, OFF: 404)."""
+    from .realtime import feature
+    if feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
+    d = my_invoice(iid, u, db)
+    from fastapi.responses import Response as R
+    from . import invoice_pdf
+    return R(invoice_pdf.render_ad(d), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d.get("number") or d["id"]}.pdf"'.replace("/", "-"), "Cache-Control": "private, no-store"})
 
 
 # ---------------- finance ----------------
@@ -220,6 +233,26 @@ def _span(db: Session, month: str) -> tuple[int, int]:
     if last and month <= last: return start + IST_MS, end + IST_MS
     return (start + IST_MS if last and month_range(last)[1] == start else start), end
 
+PROMO_NS = "money"
+
+
+def promo_used(db: Session, adv_id: str, month: str, start: int, end: int, net: int) -> int:
+    """How much of this month's net spend promo ad credit paid for. Promo is used first: unused promo at the start of the month plus promo
+    granted in it, up to the spend. The remainder carries over (KV money/adPromoLeft:<adv>); the month's figure is kept once
+    (money/adPromoUsed:<adv>:<month>), so a rerun takes nothing twice. A credit-note month uses none.
+    Months must be run in order (the monthly run does): a month never run adds its granted promo to nothing (tab vibeloop3 nit)."""
+    from .kvutil import kv_lock
+    done = db.get(M.KV, (PROMO_NS, f"adPromoUsed:{adv_id}:{month}"))
+    if done: return int((done.value or {}).get("used", 0))
+    granted = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == adv_id, A.AdWalletEntry.kind == "promo",
+                                                                                     A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end)) or 0)
+    left = kv_lock(db, PROMO_NS, f"adPromoLeft:{adv_id}", {"n": 0}); have = int((left.value or {}).get("n", 0)) + granted
+    if not have: return 0
+    used = min(have, max(0, net))
+    left.value = {"n": have - used}; db.add(M.KV(ns=PROMO_NS, key=f"adPromoUsed:{adv_id}:{month}", value={"used": used, "granted": granted})); db.flush()
+    return used
+
+
 def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | None:
     """One invoice (or credit note) per advertiser per month from net spend (spend − refunds booked that month)."""
     from .routes_advertisers import month_range
@@ -230,6 +263,7 @@ def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | No
     ).group_by(A.AdWalletEntry.kind)).all()
     k = {r[0]: int(r[1]) for r in rows}
     net = -k.get("spend", 0) - k.get("refund", 0)
+    net -= promo_used(db, adv.id, month, start, end, net)      # L1485 (tab vibeloop3): promo credit is a discount; GST only on what was paid
     if net == 0: return None
     s = gst.settings(db); bp = profile(db, adv.id)
     buyer_gstin = bp.gstin or (adv.tax_id.strip().upper() if gst.valid_gstin(adv.tax_id.strip().upper()) else "")
@@ -287,7 +321,7 @@ class GstIn(BaseModel):
     gstin: str = Field(default="", max_length=15)
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
     rateBps: int = Field(default=1800, ge=0, le=2800)
-    legalName: str = Field(default="VibeLoop", max_length=160)
+    legalName: str = Field(default="LoopVib", max_length=160)
     gstLegalName: str | None = Field(default=None, min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices; left out = kept
     address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
 
@@ -337,6 +371,35 @@ def gst_report_csv(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$")
                     *(f"{v / 100:.2f}" for v in (x.cgst, x.sgst, x.igst)), "yes" if x.test_mode else "no"])
     audit(db, a.handle, "gst.export", f"{frm}..{to}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="gst-{frm}-{to}.csv"'})
+
+
+
+@router.get("/admin/gst/gstr1")
+def gstr1(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """L1440: one month's sales in the shape of GSTR-1 (a draft for the CA to file, never filed from here). Live sales only (test mode left out).
+      b2b   one row per document to a registered buyer (GSTIN): its reference, date, place of supply, rate, taxable value and tax
+      cdnr  credit notes (refunds) to registered buyers, as b2b, amounts positive with noteType "C" (as GSTR-1 wants them)
+      b2cl  inter-state sales to unregistered buyers above the admin b2clLimit (₹1 lakh by default), one row per invoice
+      b2cs  everyone else, added up by place of supply and rate, credit notes netted in (as GSTR-1 asks for small B2C)
+    The HSN/SAC summary needs the SAC code the CA confirms: not guessed here."""
+    import datetime as dt
+    s, e = _period(month, month); rows = [x for x in gst.report(db, s, e, False)["rows"] if not x.test_mode]
+    day = lambda x: dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%d-%m-%Y")      # noqa: E731
+    doc = lambda x: {"ref": x.ref, "date": day(x), "gstin": x.buyer_gstin, "placeOfSupply": x.place_of_supply, "ratePct": x.rate_bps / 100, "value": x.gross,
+                     "taxable": x.taxable, "igst": x.igst, "cgst": x.cgst, "sgst": x.sgst}
+    b2b = [doc(x) for x in rows if x.buyer_gstin and x.gross >= 0]
+    cdnr = [{**{k: (abs(v) if k in ("value", "taxable", "igst", "cgst", "sgst") else v) for k, v in doc(x).items()}, "noteType": "C"} for x in rows if x.buyer_gstin and x.gross < 0]
+    b2cl_limit = money_limits.get(db, "b2clLimit")   # paise, ₹1 lakh by default (GSTR-1 B2CL from Aug 2024)
+    large = lambda x: not x.buyer_gstin and x.igst and x.gross > b2cl_limit      # noqa: E731  inter-state (IGST) and above the limit
+    b2cl = [doc(x) for x in rows if large(x)]
+    sums: dict = {}
+    for x in rows:
+        if x.buyer_gstin or large(x): continue
+        k = (x.place_of_supply, x.rate_bps); v = sums.setdefault(k, {"placeOfSupply": k[0], "ratePct": k[1] / 100, "taxable": 0, "igst": 0, "cgst": 0, "sgst": 0})
+        for f in ("taxable", "igst", "cgst", "sgst"): v[f] += getattr(x, f)
+    audit(db, a.handle, "gst.gstr1", month); db.commit()
+    return {"month": month, "gstin": gst.settings(db).get("gstin"), "b2b": b2b, "cdnr": cdnr, "b2cl": b2cl, "b2cs": sorted(sums.values(), key=lambda v: (v["placeOfSupply"], v["ratePct"])),
+            "note": "A draft in GSTR-1's sections for your CA to check and file. Amounts in paise. Test-mode sales are left out; the HSN/SAC summary is not made here."}
 
 
 def _register():

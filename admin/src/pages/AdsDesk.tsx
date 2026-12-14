@@ -5,8 +5,11 @@ import { WhichAd } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
 import { AdRefund } from './AdRefund';
+import { sure } from '../Ask';
+import { ShopAds } from './ShopAds';      // owner 14 Dec: small-shop ads, ten switches (OFF), limits and time-slot prices
 import { AdsControls } from './AdsControls';   // owner decision 28 Nov: every ad place on/off, Glow and Hush
 import { ReachStop } from './ReachStop';
+import { Calm } from '../calmView';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string;
@@ -34,13 +37,13 @@ export function AdsDesk() {
   const act = (c: Cmp, what: string, done: string, body: object = {}, method = 'POST') => run(c.id, () => api(`/admin/campaigns/${c.id}/${what}`, { method, body }).then(() => setEdit(null)), done, cmps.reload);
   const limit = lim ?? (meta.data?.secondApprovalAbove ? String(meta.data.secondApprovalAbove / 100) : ''); const limitBad = limit.trim() !== '' && !(Number(limit) >= 1);
   const totals = (all.data ?? []).reduce((a, c) => ({ spend: a.spend + (c.spent ?? 0), imp: a.imp + (c.impressions ?? 0), clicks: a.clicks + (c.clicks ?? 0), live: a.live + (c.status === 'active' ? 1 : 0), pending: a.pending + (c.status === 'pending' ? 1 : 0) }), { spend: 0, imp: 0, clicks: 0, live: 0, pending: 0 });
-  const noteBox = (id: string) => <input aria-label="Note" placeholder="Note (needed to reject)" value={note[id] ?? ''} onChange={e => setNote(n => ({ ...n, [id]: e.target.value }))} style={{ minWidth: 160 }} />;
+  const noteBox = (id: string) => <input aria-label="Note" placeholder="Note (needed to reject, pause or stop)" value={note[id] ?? ''} onChange={e => setNote(n => ({ ...n, [id]: e.target.value }))} style={{ minWidth: 160 }} />;
   const needNote = (id: string) => (note[id] ?? '').trim().length < 3;
   const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? [], fin = perms.includes('finance.read');      // advertisers are for finance staff
   const money = all.data?.[0]?.spent !== undefined;      // the server leaves money out for staff who only review ads
   return (
     <div className="grid">
-      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{fin ? <AdsControls /> : null}
+      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{fin ? <AdsControls /> : null}{fin ? <ShopAds /> : null}
       {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
         <div className="kpis">
           <Kpi label={`Ad spend (${all.data!.length < 500 ? 'all' : 'newest 500'} campaigns)`} value={inr(totals.spend)} />
@@ -49,7 +52,7 @@ export function AdsDesk() {
           <Kpi label="eCPM" value={totals.imp ? inr((totals.spend * 1000) / totals.imp) : '—'} />
           <Kpi label="Live / waiting" value={`${totals.live} / ${totals.pending}`} />
         </div>
-        <p className="muted small">Spend is recognised as revenue when delivered (not at top-up). Monthly invoices: Finance → Refund Desk / invoices run.</p>
+        <p className="muted small">Spend is recognised as revenue when delivered (not at top-up). Monthly invoices: Finance → Refunds / invoices run.</p>
       </Card> : null}
       <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).filter(t => fin || t !== 'advertisers').map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}
@@ -72,7 +75,8 @@ export function AdsDesk() {
                       <button className="btn sm prism" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'approve', note: note[c.id] ?? '', seen: c.seen } }), c.firstApproval ? 'Second approval given' : 'Approval saved', cmps.reload)}>Approve</button>
                       <button className="btn sm ghost" disabled={busy === c.id || needNote(c.id)} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'request_changes', note: note[c.id] } }), 'Changes requested', cmps.reload)}>Request changes</button>
                       <button className="btn sm ghost" disabled={busy === c.id || needNote(c.id)} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'reject', note: note[c.id] } }), 'Rejected', cmps.reload)}>Reject</button></> : null}
-                    {['approved', 'active'].includes(c.status) ? <button className="btn sm ghost" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'pause' } }), 'Paused', cmps.reload)}>Pause</button> : null}
+                    {['approved', 'active'].includes(c.status) ? <button className="btn sm ghost" disabled={busy === c.id || needNote(c.id)} title="Write a note first: the business reads it" onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'pause', note: note[c.id] } }), 'Paused. The business sees your note and cannot lift it.', cmps.reload)}>Pause</button> : null}
+                    {['approved', 'active', 'paused'].includes(c.status) ? <button className="btn sm danger" disabled={busy === c.id || needNote(c.id)} title="Write a note first: the business reads it" onClick={async () => { if (await sure(`Stop "${c.name}" for good? It cannot be started again. The business reads your note.`)) run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'cancel', note: note[c.id] } }), 'Stopped. The business sees your note.', cmps.reload); }}>Stop</button> : null}
                     {c.status === 'paused' ? <button className="btn sm prism" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'resume' } }), 'Resumed', cmps.reload)}>Resume</button> : null}
                     {c.spent ? <AdRefund id={c.id} name={c.name} spent={c.spent} done={m => { setMsg(m); cmps.reload(); all.reload(); }} /> : null}
                     {c.status !== 'pending' ? noteBox(c.id) : null}
@@ -96,7 +100,7 @@ export function AdsDesk() {
               <tbody>{crs.data.creatives.map(x => (
                 <tr key={x.id}>
                   <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><div className="small muted">{x.cta} → {x.url}</div></td>
-                  <td>{x.media.slice(0, 3).map(m => m.kind === 'image' ? <img key={m.url} src={m.url.startsWith('/') ? API_URL + m.url : m.url} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, marginRight: 4 }} /> : <span key={m.url} className="pill">video</span>)}</td>
+                  <td>{x.media.slice(0, 3).map(m => m.kind === 'image' ? <Calm key={m.url} label="ad picture"><img src={m.url.startsWith('/') ? API_URL + m.url : m.url} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, marginRight: 4 }} /></Calm> : <span key={m.url} className="pill">video</span>)}</td>
                   <td className="small">{x.advertiser}<br />{x.campaign}<br /><TargetChips t={x.targeting} /></td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center' }}>{noteBox(x.id)}
                     <button className="btn sm prism" disabled={busy === x.id} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'approve', note: note[x.id] ?? '' } }), 'Creative approved', crs.reload)}>Approve</button>
@@ -141,6 +145,13 @@ function TargetChips({ t }: { t?: Record<string, unknown> }) {
   if (x.adultsOnly) chips.push(['Audience', '18+ only']);
   if (x.appVersion && (x.appVersion.min || x.appVersion.max)) chips.push(['App', `${x.appVersion.min ?? 'any'} – ${x.appVersion.max ?? 'any'}`]);
   if (x.hours && (x.hours.from || list(x.hours.days).length)) chips.push(['Hours (IST)', `${list(x.hours.days).join(' ') || 'every day'} ${x.hours.from ?? ''}${x.hours.to ? '–' + x.hours.to : ''}`.trim()]);
+  if (x.age) chips.push(['Age', (x.age.max ?? 65) >= 65 ? `${x.age.min ?? 18} and over` : `${x.age.min ?? 18} to ${x.age.max}`]);
+  if (x.gender) chips.push(['Shown to', String(x.gender)]);
+  if (list(x.devices).length) chips.push(['Devices', list(x.devices).join(', ')]);
+  if (x.radius) chips.push(['Around', `${x.radius.label || `${x.radius.lat}, ${x.radius.lng}`} (${x.radius.km} km)`]);
+  if (x.polygon) chips.push(['Place', 'an area drawn on the map']);
+  if (Array.isArray(x.areas) && x.areas.length) chips.push(['Small areas', x.areas.map((a: { name?: string }) => a.name || 'no name').join(', ')]);
+  if (x.slots) chips.push(['Times (IST)', [...[...(x.slots.list ?? []), ...(x.slots.own ?? [])].map((s: { name?: string; from: string; to: string }) => `${s.name ? s.name + ' ' : ''}${s.from}–${s.to}`), ...(list(x.slots.days).length ? [list(x.slots.days).join(' ')] : [])].join(', ')]);
   if (!chips.length) return <span className="muted">Everyone eligible</span>;
-  return <span className="chips">{chips.map(([k, v]) => <span key={k} className="chip" title={k}><b>{k}:</b> {v}</span>)}</span>;
+  return <span className="chips">{chips.map(([k, v]) => <span key={k} className="chip" title={k}><b>{k}:</b> {v}</span>)}{x.gender ? <b className="small" role="note">This ad chose {String(x.gender)}. Open its link before you approve: refuse it if it is a chat or a form, because the business would learn who these people are.</b> : null}</span>;
 }

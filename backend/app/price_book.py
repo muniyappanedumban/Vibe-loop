@@ -30,12 +30,12 @@ from .db import Base, get_db
 from . import models as M
 from .security import audit, current_user
 from .perms import perm
+from .money_limits import quote_ttl_ms
 
 router = APIRouter()
 from . import service_credits as _SC  # noqa: E402  #173 credits (pay small services, packs top up)
 router.include_router(_SC.router)
 FIN = perm("pricing")  # §9 finance roles: finance_viewer/pricing_editor/finance_approver (drafts pricing.write, approving pricing.approve)
-QUOTE_TTL = 30 * 60_000
 MAX_QTY = 100
 MIN_DIRECT = 1000  # paise: the smallest amount paid directly (₹10 = the smallest credit pack)
 
@@ -74,6 +74,11 @@ SEED: list[tuple[str, str, str, int, bool]] = [
         ("25,000", 599), ("50,000", 999), ("100,000", 1999), ("500,000", 5999), ("1,000,000", 9999)]],
     ("leads", _A, "Valid lead response", 1, False),  # = ads CPL (one SKU, §7)
     # §5 media downloads — PROPOSED, amount not approved: price 0 placeholder, OFF. Per media item, needs a ref.
+    # L199 sticker packs (11 Dec) — PROPOSED, no price: ₹0 placeholder, OFF until the admin sets a price (two-person publish). One pack per line, needs a pack id.
+    ("stickers", _A, "Sticker pack", 0, False),
+    # Magic Edit (owner 13 Dec): edits above the day's count, paid with service credits. No price yet: ₹0, OFF until two people publish one (₹1–₹9).
+    # a/b/c: the admin chooses which plan pays which; ads: businesses in Ads Manager.
+    *[("magic", _A, f"Extra edit {k}", 0, False) for k in ("A", "B", "C", "ads")],
     *[("downloads", _A, n, 0, False) for n in ("Watermark-free download", "UHD download", "Watermark-free repost")],
     # §7 ad rate card — PROPOSED, not market-validated, OFF. Glow + approved public web only; never Hush.
     *[("ads", _A, n, r, False) for n, r in [("Campaign setup", 5), ("Optional creative review", 0), ("Minimum campaign budget", 50),
@@ -99,7 +104,7 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 # packages, lead bundles) are REFERENCE ONLY: seeded disabled and can never be activated. Proposed amounts (ad rate
 # card, plans) are disabled sandbox SKUs until the owner approves them.
 HISTORICAL = {"installs", "company_installs", "lead_packs"}
-PROPOSED = {"ads", "downloads", "badges", "trust"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
+PROPOSED = {"ads", "downloads", "badges", "trust", "stickers"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
 RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
 
@@ -124,6 +129,8 @@ META: dict[str, dict] = {
     "trust": {**_SVC, "module": "trust", "unit": "seal_or_check", "feeType": "trust", "entitlement": "one_seal_or_check", "refundPolicy": "check_refunded_if_not_approved"},
     "credit_packs": {**_SVC, "module": "wallet", "unit": "pack", "feeType": "pack", "entitlement": "service_credits",
                      "refundPolicy": "unused_credits_refundable_no_cash_out"},
+    "magic": {**_SVC, "module": "glow", "unit": "edit", "entitlement": "one_edit", "refundPolicy": "not_charged_if_failed"},
+    "stickers": {**_SVC, "module": "glow", "unit": "sticker_pack", "feeType": "sticker_pack", "entitlement": "one_pack", "refundPolicy": "refund_if_not_delivered"},
     "downloads": {**_SVC, "module": "glow", "unit": "media_item", "payer": "viewer", "beneficiary": "creator_and_platform",
                   "feeType": "media_unlock", "entitlement": "per_media_item", "refundPolicy": "refund_if_not_delivered"},
     "ads": {**_SVC, "module": "reach", "unit": "per_rate_card_unit", "payer": "advertiser", "channel": "glow_and_approved_web",
@@ -156,7 +163,7 @@ def check_live(section: str, code: str, price: int, active: bool, slab: dict | N
     if not active: return
     if code.startswith("downloads.watermark_free"):
         from . import watermark as WM
-        if not WM.BURNED_IN: raise HTTPException(409, f"{code}: watermark-free needs §4 burned-in files first")
+        if not WM.burned_in(): raise HTTPException(409, f"{code}: watermark-free needs §4 burned-in files first")
     if slab:
         if code in OWNER_APPROVED: raise HTTPException(409, f"{code}: owner-approved fixed rate — no slab without a new approval")
         from .slabs import unit_amounts
@@ -347,6 +354,12 @@ def check_range(db: Session, category: str, amount: int) -> None:
     lo, hi = int(r.value["min"]), int(r.value["max"])
     if not lo <= int(amount) <= hi: raise HTTPException(400, f"Price must be between ₹{lo / 100:,.0f} and ₹{hi / 100:,.0f}")
 
+def within_range(db: Session, category: str, amount: int) -> None:
+    """L865: a price a person sets is refused outside the admin's range for its category; no range set = no limit here yet (sessions, services,
+    store items were sold before ranges existed: fail-closed would stop them all). Categories: session, service, store_item."""
+    r = range_of(db, category)
+    if r and amount and not r["min"] <= int(amount) <= r["max"]: raise HTTPException(400, f"Price must be between ₹{r['min'] / 100:,.0f} and ₹{r['max'] / 100:,.0f}")
+
 class RangeIn(BaseModel):
     min: int = Field(ge=100, le=100_000_000); max: int = Field(ge=100, le=100_000_000); note: str = Field(default="", max_length=200)
 
@@ -363,7 +376,7 @@ def put_range(category: str, b: RangeIn, a: M.User = Depends(perm("pricing.appro
     if not re.match(CAT_RE, category): raise HTTPException(400, "Category: lowercase letters, digits, _ or .")
     if b.min > b.max: raise HTTPException(400, "min must be ≤ max")
     from . import makerchecker as MC
-    if (g := MC.gate(db, a, "policy", "prices.range", {"category": category, **b.model_dump()}, 0, f"price range {category} ₹{b.min / 100:g}–₹{b.max / 100:g}: {b.note}"[:300])): return g
+    if (g := MC.gate(db, a, "policy", "prices.range", {"category": category, **b.model_dump()}, 0, f"price range {category} ₹{b.min / 100:g}–₹{b.max / 100:g}: {b.note}"[:300], always=True)): return g
     old = db.get(M.KV, ("priceRanges", category))
     db.merge(M.KV(ns="priceRanges", key=category, value={"min": b.min, "max": b.max, "by": a.handle, "at": M.now_ms()}))
     audit(db, a.handle, "price.range", f"{category} {old.value if old else None} -> {b.min}-{b.max} {b.note}"[:300]); db.commit()
@@ -412,7 +425,7 @@ def _seen(db: Session, i: PriceItem) -> dict:
     return {"price": i.price, "active": i.active, "slab": slab_of(db, i.code), "rules": rules(db, i.code)}
 
 # Their own routes under pricing permissions: the general approvals page needs finance.write, which finance_approver lacks.
-RULE_TARGETS = ("prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
+RULE_TARGETS = ("prices.range", "prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
 
 # Everyone who touched a draft, by user id: draft_by keeps only the last handle, and a handle can change.
 def _authors(db: Session, code: str) -> list[str]:
@@ -558,6 +571,7 @@ def pricing(section: str | None = Query(None, max_length=20), authorization: str
 class Line(BaseModel):
     code: str = Field(max_length=60); qty: int = Field(default=1, ge=1, le=MAX_QTY)
     ref: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_]{1,40}:\d{1,2}$")  # per-media SKUs: "<postId>:<item>"
+    pack: str | None = Field(default=None, pattern=r"^[a-z0-9_]{2,30}$")            # L199 sticker packs: the pack id (sticker_store)
 REF_SECTIONS = {"downloads"}
 class QuoteIn(BaseModel): items: list[Line] = Field(min_length=1, max_length=20)
 
@@ -579,10 +593,16 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     for ln in b.items:
         i = db.get(PriceItem, ln.code)
         if not i or not i.active: raise HTTPException(400, f"Not available: {ln.code}")
+        if (i.section == "stickers") != bool(ln.pack): raise HTTPException(400, f"{ln.code}: pack {'required' if i.section == 'stickers' else 'not allowed'}")
+        if ln.pack:
+            from . import sticker_store as ST
+            if not ST.for_sale(db, u, ln.pack, i.code): raise HTTPException(400, "That pack isn't available")
+            lines[f"{i.code}|pack:{ln.pack}"] = {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 1, "refundable": i.refundable, "pack": ln.pack}
+            continue
         if (i.section in REF_SECTIONS) != bool(ln.ref): raise HTTPException(400, f"{ln.code}: media reference {'required' if i.section in REF_SECTIONS else 'not allowed'}")
         if ln.ref:
             from . import media_rights as MR
-            if not MR.ref_ok(db, u, ln.ref): raise HTTPException(400, "That media can't be unlocked")
+            if not MR.ref_ok(db, u, ln.ref, i.code): raise HTTPException(400, "That media can't be unlocked")
         x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref, "media": MR.ident(db, ln.ref)} if ln.ref else {})})
         x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
     from .slabs import compute, SlabError
@@ -603,7 +623,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if packs:
         from . import service_credits as SC
         if SC.balance(db, u.id)["available"] + packs > SC.MAX_BALANCE: raise HTTPException(400, f"Service credits are capped at ₹{SC.MAX_BALANCE // 100:,} — use some first")
-    q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
+    q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + quote_ttl_ms(db))
     db.add(q); db.commit(); return qj(db, q)
 
 def has_order(db: Session, q: ServiceQuote) -> bool:
@@ -623,13 +643,13 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     if q.book_version != ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
     from . import media_rights as MR
     for x in q.lines:
-        if x.get("ref") and (not MR.ref_ok(db, u, x["ref"]) or MR.ident(db, x["ref"]) != x.get("media")): raise HTTPException(409, "That media is no longer available — get a new quote")
+        if x.get("ref") and (not MR.ref_ok(db, u, x["ref"], x.get("code")) or MR.ident(db, x["ref"]) != x.get("media")): raise HTTPException(409, "That media is no longer available — get a new quote")
     if q.total < MIN_DIRECT: raise HTTPException(409, "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)")
     from .routes_money import create_order
     names = ", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:180]
     def link(o):   # in the order's own transaction: a lost answer, a fast payment message or a second way to pay finds the lines and the quote taken
         q.order_id = o.id; db.add_all(OrderLine(order_id=o.id, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"], refundable=x["refundable"]) for x in q.lines)
-    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"VibeLoop services: {names}", note=names, on_created=link)
+    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"LoopVib services: {names}", note=names, on_created=link)
     return {**res, "quote": qj(db, q)}
 
 def adults_only(u: M.User):
@@ -672,6 +692,10 @@ def on_paid(db: Session, o: M.Order):
     for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")).all():
         ln.status = "paid"
         if ln.code.startswith("credit_packs."): SC.topup(db, o.user_id, ln.amount, o.id, ln.id)      # #173: a paid pack becomes credits, once per line
+    q = db.scalar(select(ServiceQuote).where(ServiceQuote.order_id == o.id)) if o.kind == "service" else None
+    for x in (q.lines if q else []):
+        if x.get("pack") and str(x.get("code", "")).startswith("stickers."):
+            from . import sticker_store as ST; ST.grant(db, o.user_id, x["pack"], o.id)     # L199: the ONLY place a pack is given (verified webhook)
     lines = media_lines(db, o)
     if not lines: return
     from . import media_rights as MR
@@ -792,7 +816,6 @@ def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     from . import money_pauses; money_pauses.check(db, "receipts")
     from . import gst
     t = db.scalar(select(gst.TaxSnapshot).where(gst.TaxSnapshot.ref == o.id))
-    s = gst.settings(db)
     return {"receiptNo": f"VL-{o.id}", "orderId": o.id, "paidAt": o.paid_at, "provider": o.provider, "testMode": o.test_mode, "currency": o.currency,
             "lines": _lines(db, o.id), "total": o.amount, "seller": (lambda x: {"name": x["legalName"], "gstin": x["gstin"] or None, "address": x["address"] or None})(gst.seller_for(db, t.ref) if t else gst.seller_now(db)),
             "tax": {"placeOfSupply": t.place_of_supply, "taxable": t.taxable, "cgst": t.cgst, "sgst": t.sgst, "igst": t.igst, "rateBps": t.rate_bps} if t else None,

@@ -17,19 +17,30 @@ collaborative short video (**Loops** / **Flicks**), private messaging (**Hush**)
 Full instructions: **[SETUP.md](SETUP.md)**. Short version:
 
 ```bash
-# API
-cd backend && createdb vibeloop
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# API (Python 3.12, as deploy and CI use; PostgreSQL 16 that you own: never a shared or production database)
+cd backend
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env && set -a && . ./.env && set +a
+export DATABASE_URL=postgresql+psycopg://<user>:<password>@127.0.0.1:<port>/vibeloop   # .env.example points at localhost:5432
 .venv/bin/alembic upgrade head
+SEED_PASSWORD='<choose one>' .venv/bin/python -m app.seed   # MADE-UP TEST DATA, never on production: demo people to sign in with
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8787
+curl localhost:8787/health/ready                             # {"ok":true,"db":"up",...}
 
 # Admin
-cd admin && npm install && npm run dev
+cd admin && npm install && VITE_API_URL=http://localhost:8787 npm run dev       # :5173
+
+# Ads Manager
+cd web && npm ci && VITE_API_URL=http://localhost:8787 npm run dev              # :5180/ads/
+
+# Landing site
+cd landing && npm install && npm run build && npm run preview                  # :5289
 
 # Mobile
 cd mobile && npm install && npx expo start
+EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo export --platform web --output-dir dist   # web build
 ```
+Checked step by step in a fresh clone on 5 Dec 2026 (vibeloop9; VIBELOOP-DOCUMENTATION/24-FINAL-REGISTERS/FINAL_HANDOVER.md section 6).
 
 Demo logins (seeded, dev only): `riya@vibeloop.app` / `admin@vibeloop.app`, password: the `SEED_PASSWORD` you seed with (none is written here). Without it each account gets a random one; set it with `python -m app.set_password @handle`.
 Never use the seed in a shared or production environment.

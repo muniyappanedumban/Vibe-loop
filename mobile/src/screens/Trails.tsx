@@ -23,11 +23,11 @@ export function Trails({ navigation, route }: any) {
   const { d, err, load } = useGet<Trail[]>(mine ? `/me/trails?kind=${kind}` : `/trails?kind=${kind}`);
   React.useEffect(() => navigation?.addListener?.('focus', load), [navigation, load]);   // progress made in a trail shows on the way back
   return <Screen onRefresh={load}>
-    <Header title={kind === 'skill' ? 'Skill journeys' : 'Trails'} sub={kind === 'skill' ? 'Step by step. Progress only, not a certificate' : 'Drops to watch in order'} right={on[kind] ? <Btn small kind="ghost" title={$t("app.screens.Trails.new", "New")} icon="plus" onPress={() => navigation.navigate('TrailNew', { kind })} /> : undefined} />
+    <Header title={kind === 'skill' ? 'Skill journeys' : 'Trails'} sub={kind === 'skill' ? 'Step by step. Progress only, not a certificate' : 'Posts to watch in order'} right={on[kind] ? <Btn small kind="ghost" title={$t("app.screens.Trails.new", "New")} icon="plus" onPress={() => navigation.navigate('TrailNew', { kind })} /> : undefined} />
     {on.trail && on.skill ? <Segmented options={[{ key: 'trail', label: 'Trails' }, { key: 'skill', label: 'Skills' }]} value={kind} onChange={setKind} /> : null}
     <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}><Chip label={$t("app.screens.Trails.all", "All")} active={!mine} onPress={() => setMine(false)} /><Chip label={$t("app.screens.Trails.started", "Started")} active={mine} onPress={() => setMine(true)} /></View>
     {d?.map(t => <Card key={t.id} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('TrailView', { id: t.id })}>
-      <Text style={T.h3}>{t.title}</Text><Text style={T.small}>{[t.owner?.name, t.category, `${t.count} Drops`].filter(Boolean).join(' · ')}</Text>
+      <Text style={T.h3}>{t.title}</Text><Text style={T.small}>{[t.owner?.name, t.category, `${t.count} posts`].filter(Boolean).join(' · ')}</Text>
       {t.progress ? <><View style={{ height: 6, borderRadius: 3, backgroundColor: C.track, marginVertical: S.sm, overflow: 'hidden' }}><View style={{ width: `${Math.min(100, (100 * t.progress.done) / Math.max(1, t.count))}%`, height: 6, backgroundColor: C.violet }} /></View>
         <Text style={T.small}>{t.progress.completed ? 'Completed' : `${t.progress.done} of ${t.count} watched`}</Text></> : null}</Card>)}
     {!d?.length ? <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? (mine ? 'Nothing started yet.' : 'None yet.') : null} /> : null}
@@ -44,13 +44,13 @@ export function TrailView({ navigation, route }: any) {
   const next = items.find(p => !t?.doneIds?.includes(p.id))?.id;
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     {w.view}
-    <Header title={t?.title ?? 'Trail'} sub={t ? [t.owner?.name, `${t.count} Drops`, t.note].filter(Boolean).join(' · ') : undefined} />
+    <Header title={t?.title ?? 'Trail'} sub={t ? [t.owner?.name, `${t.count} posts`, t.note].filter(Boolean).join(' · ') : undefined} />
     {t?.about ? <Text style={[T.body, { marginBottom: S.md }]}>{t.about}</Text> : null}
     {items.map((p, i) => { const done = !!t?.doneIds?.includes(p.id); return <View key={p.id} style={{ marginBottom: S.md }}>
       <Text style={[T.tiny, { marginBottom: 4 }]}>{`STEP ${i + 1}${done ? ' · WATCHED' : p.id === next && t?.progress ? ' · CONTINUE HERE' : ''}`}</Text>
       <PostCard p={p} navigation={navigation} active={!w.open} onWatch={w.onWatch} onHide={w.onHide} />
       {on && !done && !t?.mine ? <Btn small kind="ghost" icon="check" title={$t("app.screens.Trails.mark_as_watched", "Mark as watched")} disabled={busy} onPress={() => step(p.id)} /> : null}</View>; })}
-    {!t ? <LoadState loading={!err} err={err} onRetry={load} /> : !items.length ? <LoadState empty="These Drops can't be shown any more." /> : null}
+    {!t ? <LoadState loading={!err} err={err} onRetry={load} /> : !items.length ? <LoadState empty="These posts can't be shown any more." /> : null}
     {t?.mine ? <Btn small kind="ghost" icon="trash" title={sure ? 'Tap again to remove' : 'Remove'} onPress={() => (sure ? call('DELETE', `/trails/${id}`).then(() => navigation.goBack()).catch((e: any) => show(e.message, 'err')) : setSure(true))} /> : null}
   </Screen>{toast}</View>;
 }
@@ -70,8 +70,8 @@ export function TrailNew({ navigation, route }: any) {
     {kind === 'skill' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{cats.map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</View> : null}
     <Text style={T.small}>{$t("app.screens.Trails.tap_your_drops_in_order", "Tap your Drops in order.")}</Text>
     {drops.map(p => { const n = pick.indexOf(p.id); return <Pressable key={p.id} accessibilityRole="checkbox" accessibilityState={{ checked: n >= 0 }} onPress={() => setPick(toggle(pick, p.id))} style={{ flexDirection: 'row', gap: 10, minHeight: 44, alignItems: 'center' }}>
-      <Text style={{ width: 28, fontWeight: '700', color: C.violet }}>{n >= 0 ? n + 1 : '–'}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{p.text || 'Drop'}</Text></Pressable>; })}
-    {!drops.length ? <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public Drops yet.' : null} /> : null}
+      <Text style={{ width: 28, fontWeight: '700', color: C.violet }}>{n >= 0 ? n + 1 : '–'}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{p.text || 'Post'}</Text></Pressable>; })}
+    {!drops.length ? <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public posts yet.' : null} /> : null}
     <Btn title={$t("app.screens.Trails.save", "Save")} disabled={busy || !title.trim() || !pick.length || (kind === 'skill' && !cat)} onPress={save} style={{ marginTop: S.md }} />
   </Screen>{toast}</View>;
 }

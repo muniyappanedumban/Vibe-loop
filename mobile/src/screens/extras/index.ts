@@ -11,8 +11,9 @@ import { MemeMaker } from '../MemeMaker';
 import { LoopBattles } from '../LoopBattles';
 import { StudioHub } from '../StudioHub';
 import { PosterMaker } from '../PosterMaker';
+import { MakerLink } from '../MakerLink';
 // GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, Consents });
+export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, MakerLink, Consents });
 export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
@@ -31,6 +32,12 @@ Object.assign(ADDON_SCREENS, { OrgInvites });
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
+// Your algorithm: topics to see more or less of (features.myAlgorithm, OFF)
+import { MyAlgorithm } from '../MyAlgorithm';
+Object.assign(ADDON_SCREENS, { MyAlgorithm });
+// LoopVib for Enterprise: the company page (features.enterprise, OFF)
+import { CompanyPanel } from '../CompanyPanel';
+Object.assign(ADDON_SCREENS, { CompanyPanel });
 
 // Joining a Loop with its creator's one-time code
 import { JoinLoop } from '../LoopInvite';
@@ -61,6 +68,8 @@ Object.assign(ADDON_SCREENS, { Coaching, Marketplace });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
+import { GroupThread } from '../../chat/screens/GroupThread';   // R164 threads and topics (groupThreads / groupTopics OFF)
+Object.assign(ADDON_SCREENS, { GroupThread });
 
 // Glow Live room (ENT-6)
 import { LiveRoom } from '../LiveRoom';
@@ -96,6 +105,8 @@ Object.assign(ADDON_SCREENS, { BusinessHome, BusinessPageEdit });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+import { SafetyNumber } from '../../chat/screens/SafetyNumber';
+Object.assign(ADDON_SCREENS, { SafetyNumber });      // R162 (features.safetyNumbers, OFF)
 
 // Take a break — temporary deactivation (EM-17-044)
 import { DeactivateAccount } from '../Privacy';
@@ -130,10 +141,13 @@ ADDON_ENTRIES.push({ route: 'ColorDay', title: 'Color Day', sub: 'One colour a d
 // Regional Hoods (EM-13-120)
 import { RegionalHoods } from '../../chat/screens/RegionalHoods';
 Object.assign(ADDON_SCREENS, { RegionalHoods });
-ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });
+ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Local groups near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });
 // Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
+import { FileTransfer } from '../../chat/screens/FileTransfer';
+Object.assign(ADDON_SCREENS, { FileTransfer });
+ADDON_ENTRIES.push({ route: 'FileTransfer', title: 'Send files', sub: 'Upload and share a link that opens for a short time', icon: 'link', module: 'hush', flag: 'hush.fileTransfers' });
 ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
 // Curated 020: app settings in a passphrase-locked file the person keeps. Opened from Control Room (features.prefsBackup, OFF)
 import { SettingsBackup } from '../SettingsBackup';
@@ -143,6 +157,9 @@ import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
 Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
 import { AskRemoval, CreatorPlan, DropTools } from '../CreatorPlan';
 Object.assign(ADDON_SCREENS, { AskRemoval, CreatorPlan, DropTools });
+import { StudyCards } from '../StudyCards';
+import { CreatorMemory } from '../CreatorMemory';
+Object.assign(ADDON_SCREENS, { StudyCards, CreatorMemory });
 import { CreatorLearn, CreatorPlanner, DropLabels, SeriesView } from '../CreatorLearn';
 Object.assign(ADDON_SCREENS, { CreatorLearn, CreatorPlanner, DropLabels, SeriesView });
 ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
@@ -172,6 +189,8 @@ Object.assign(ADDON_SCREENS, { CollabRequests });
 // Hush call links (EM-12-043, 1:1; group-call link is in Group info)
 import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
 Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+import { CallPlanNew } from '../../chat/CallPlanCard';   // planned calls (callSchedule, OFF)
+Object.assign(ADDON_SCREENS, { CallPlanNew });
 ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
 // Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
 import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
@@ -191,6 +210,32 @@ Object.assign(ADDON_SCREENS, { GameConsole, GameGrid, GameGuess, GameMemory, Gam
 // R44 #10 chatbot = existing Saathi (features.chatbot, OFF)
 import { Saathi } from '../Saathi';
 Object.assign(ADDON_SCREENS, { Saathi });
+// RAJI (owner GO 12 Dec): chat, settings, plans (features.rji + rjiChat, OFF)
+import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
+import { RajiAsk } from '../RajiAsk';
+import { DriveAlerts } from '../DriveAlerts';
+import { Emergency } from '../Emergency';
+import { TravelHome } from '../TravelHome';
+import { PrivateLink } from '../PrivateLink';
+import { DesignMaker } from '../DesignMaker';
+import { StoryMaker } from '../StoryMaker';
+Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, Emergency, TravelHome, PrivateLink, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+import { AffiliateLinks } from '../AffiliateLinks';
+import { RjiOutreach } from '../RjiOutreach';
+Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
+import { RjiPanel } from '../RjiPanel';
+Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
+import { RajiBusiness } from '../RajiBusiness';
+Object.assign(ADDON_SCREENS, { RajiBusiness })      // RAJI for business 1.0: tools hub, description, reply draft, brief (features.rajiBusiness, OFF)
+import { BusinessHub } from '../BusinessHub';
+Object.assign(ADDON_SCREENS, { BusinessHub })      // LoopVib Business: the one way in (features.loopvibBusiness, OFF)
+import { BusinessSetup } from '../BusinessSetup';
+Object.assign(ADDON_SCREENS, { BusinessSetup });
+import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
+Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
+import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
+Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
+Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
 
 // R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
 import { ScreenProtection } from '../ScreenProtection';
@@ -312,3 +357,62 @@ import { OpenLoops } from '../OpenLoops';
 Object.assign(ADDON_SCREENS, { LoopTools, OpenLoops });
 import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events and rules (audit A HD2/HD4/HD5), strict OFF
 Object.assign(ADDON_SCREENS, { HoodEvents });
+import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChatTools';
+Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
+import { BizCatalogue, BizOrders, BizBook } from '../../chat/screens/BizShopKeep';
+Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook });   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
+import { OneTapShop } from '../OneTapAsk';
+Object.assign(ADDON_SCREENS, { OneTapShop });   // One Tap requests, the business's side (oneTap + one of its kinds, OFF)
+import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';
+import { HushBusiness } from '../../chat/screens/HushBusiness';
+Object.assign(ADDON_SCREENS, { BizInbox, BizInboxChat, HushBusiness });   // features.bizInbox / hushBusiness, OFF
+
+import { SearchAll } from '../SearchAll';   // R165 one search over every category (unifiedSearch OFF)
+Object.assign(ADDON_SCREENS, { SearchAll });
+import { VibeMarket } from '../VibeMarket';
+Object.assign(ADDON_SCREENS, { VibeMarket });
+
+// Glow gaps batch 1 (tab vibeloop7; glow_lists.py): Festival Flow, Foodie Streets, Most saved/discussed, look search. Each OFF (sectionSwitches DEFAULT_OFF)
+import { FestivalFlow, FoodieStreets, MostLists, LookSearch, DesiVibes } from '../GlowLists';
+Object.assign(ADDON_SCREENS, { FestivalFlow, FoodieStreets, MostLists, LookSearch, DesiVibes });
+ADDON_ENTRIES.push({ route: 'DesiVibes', title: 'Desi Vibes', sub: 'Posts by state and language', icon: 'globe', module: 'glow' });
+ADDON_ENTRIES.push({ route: 'FestivalFlow', title: 'Festival Flow', sub: 'Festival posts in the state you pick', icon: 'gift', module: 'glow' },
+  { route: 'FoodieStreets', title: 'Foodie Streets', sub: 'Food posts of the state you pick', icon: 'flame', module: 'glow' },
+  { route: 'MostLists', title: 'Most saved and discussed', sub: 'This week, counted in people', icon: 'star', module: 'glow' },
+  { route: 'LookSearch', title: 'Search by emoji', sub: 'Posts that use an emoji', icon: 'palette', module: 'glow' });
+// Glow gaps batch 2 (tab vibeloop7; glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and hidden numbers (all OFF)
+import { ProfilePreview, ThoughtChain, ProfileOptions } from '../GlowProfile';
+Object.assign(ADDON_SCREENS, { ProfilePreview, ThoughtChain, ProfileOptions });
+ADDON_ENTRIES.push({ route: 'ProfilePreview', title: 'Preview my profile', sub: 'As others see it, and your grid with scheduled posts', icon: 'eye', module: 'glow' },
+  { route: 'ProfileOptions', title: 'Profile look and numbers', sub: 'Layout and which numbers others see', icon: 'palette', module: 'glow' });
+// Glow gaps batch 3 (tab vibeloop7; glow_creator.py): media kit, per-Loop rules, contact notes, spoken-word search (all OFF)
+import { MediaKit, LoopRules, ContactNote, SpokenSearch } from '../GlowCreator';
+Object.assign(ADDON_SCREENS, { MediaKit, LoopRules, ContactNote, SpokenSearch });
+ADDON_ENTRIES.push({ route: 'MediaKit', title: 'Media kit', sub: 'Your own numbers to share with brands', icon: 'chart', module: 'glow' },
+  { route: 'SpokenSearch', title: 'Search what was said', sub: 'Words spoken in videos', icon: 'mic', module: 'glow' });
+import { GlowBusiness } from '../GlowBusiness';
+Object.assign(ADDON_SCREENS, { GlowBusiness });
+import { BusinessTeam } from '../BusinessTeam';
+Object.assign(ADDON_SCREENS, { BusinessTeam });
+import { TopicPage } from '../TopicPage';      // R187: a hashtag's page (topicPages, OFF)
+Object.assign(ADDON_SCREENS, { TopicPage });
+import { RjiCreate } from '../RjiCreate';
+Object.assign(ADDON_SCREENS, { RjiCreate })      // RAJI Create (rjiSocial / rjiVideo / rjiEditor, OFF)
+import { VibeSphere, VibeCircle, VibeBridge } from '../VibeHubs';      // R167-02/05/19 (OFF)
+Object.assign(ADDON_SCREENS, { VibeSphere, VibeCircle, VibeBridge });
+import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > Tools
+Object.assign(ADDON_SCREENS, { ProfileTools });
+import { SoundSettings } from '../SoundSettings';      // clear sound and picture (clearSound, OFF)
+Object.assign(ADDON_SCREENS, { SoundSettings });
+import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
+import { MyDayFood, MyDayPlanner } from '../MyDayFood';
+Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });
+import { MyDay, MyDayActivity } from '../MyDay';      // the page itself, and day/week/month
+import { MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga } from '../MyDayMove';
+import { MyDaySleep, MyDayCalendar, MyDayQuick } from '../MyDayRest';
+Object.assign(ADDON_SCREENS, { MyDaySleep, MyDayCalendar, MyDayQuick });
+Object.assign(ADDON_SCREENS, { MyDay, MyDayActivity, MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga });
+import { MyDayRecipes } from '../MyDayRecipes';      // My Day recipes (myDayRecipes, OFF): only recipes a named person has checked
+Object.assign(ADDON_SCREENS, { MyDayRecipes });
+import { MyDayRaji } from '../MyDayRaji';      // My Day: RAJI plans the day (myDayRaji + rji, OFF); plan and chat stay on the phone
+Object.assign(ADDON_SCREENS, { MyDayRaji });

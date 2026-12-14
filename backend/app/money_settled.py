@@ -16,11 +16,11 @@ REFUND_OVER = ("processed", "failed")
 
 def unsettled(db: Session, uid: str) -> list[str]:
     from .models_recon import Refund
-    from .pay_orders import LINK_TTL_MS
+    from .money_limits import link_ttl_ms
     O = M.Order; mine = or_(O.user_id == uid, O.creator_id == uid); out: list[str] = []
     with db.no_autoflush:
         # A link nobody paid is asked about for 14 times its life; after that no payment can come from it, and it holds nobody.
-        dead = and_(O.status == "created", O.at < M.now_ms() - 14 * LINK_TTL_MS)
+        dead = and_(O.status == "created", O.at < M.now_ms() - 14 * link_ttl_ms(db))
         out += [f"payment:{i}" for i in db.scalars(select(O.id).where(mine, O.status.not_in(ORDER_OVER), ~dead).order_by(O.id))]
         out += [f"refund:{i}" for i in db.scalars(select(Refund.id).join(O, O.id == Refund.order_id).where(mine, Refund.status.not_in(REFUND_OVER)).order_by(Refund.id))]
         out += [f"refund_request:{i}" for i in db.scalars(select(M.Ticket.id).join(O, O.id == M.Ticket.target_id).where(M.Ticket.category == "refund", M.Ticket.status == "open", mine).order_by(M.Ticket.id))]

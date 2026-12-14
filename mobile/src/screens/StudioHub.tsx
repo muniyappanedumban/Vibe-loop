@@ -3,36 +3,45 @@
 import { t as $t } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
 import React from 'react';
-import { View, Text } from 'react-native';
+import { Platform, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section } from '../components/UI';
 import { useFeature, useConfig } from '../lib/config';
+import { offered } from '../lib/faceLens';
+import { sectionOn } from '../lib/sectionSwitches';
 
 type Tool = { title: string; sub: string; icon: any; route?: string; params?: any; chat?: boolean; /** shown without opening anything: a hint, or the admin's remark */ note?: boolean };
 
 export function StudioHub({ navigation }: any) {
   const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
   const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const tools = useConfig(c => (c.cfg.features as any).studioJobs === true);
+  const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker');
+  const library = useConfig(c => sectionOn('MediaLibrary', c.cfg.features as any)); const tints = useConfig(c => Platform.OS !== 'web' && sectionOn('FaceTints', c.cfg.features as any) && offered(c.cfg.features).length > 0);
   const groups: [string, Tool[]][] = [
     // HGV2-15 Create hub: one place to start anything. Each entry opens the screen that already makes it (no second
     // composer). Admin switches hide a module's entry.
     ['Start something', [
-      { title: 'Drop', sub: 'Photo, video, text, poll or carousel post', icon: 'image', route: 'NewPost' },
-      { title: 'Blink', sub: 'A 24-hour story', icon: 'spark', route: 'NewPost', params: { mode: 'story' } },
+      { title: 'Post', sub: 'Photo, video, text, poll or carousel post', icon: 'image', route: 'NewPost' },
+      { title: 'Story', sub: 'A photo or video for 24 hours', icon: 'spark', route: 'NewPost', params: { mode: 'story' } },
       { title: 'Hush group', sub: 'Pick friends, then share a QR invite from Group info', icon: 'users', route: 'NewChat', chat: true },
-      { title: 'Hood', sub: 'A community with rooms and rules', icon: 'users', route: 'CreateTown', chat: true },
+      { title: 'Local group', sub: 'A community with rooms and rules', icon: 'users', route: 'CreateTown', chat: true },
       { title: 'Live', sub: 'Go live on Glow', icon: 'live', route: live ? 'Live' : undefined },
-      { title: 'Kiosk item', sub: 'Sell a preset, zine or guide', icon: 'shop', route: store ? 'Stash' : undefined },
+      { title: 'Shop item', sub: 'Sell a preset, zine or guide', icon: 'shop', route: store ? 'Stash' : undefined },
       { title: 'Ad campaign', sub: !ads && adsRemark ? adsRemark : 'Promote your business on Glow', icon: 'chart', route: ads ? 'BusinessCampaignNew' : undefined, note: !ads && !!adsRemark },
     ]],
-    ['Sounds', [{ title: 'Audio Studio', sub: 'Trending sounds, your recordings, use a sound on your next Drop', icon: 'music', route: sounds ? 'Audio' : undefined }]],
-    ['Edit', [{ title: 'New Drop', sub: 'Crop, rotate, 47 lenses incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
+    ['Sounds', [{ title: 'Audio Studio', sub: 'Trending sounds, your recordings, use a sound on your next post', icon: 'music', route: sounds ? 'Audio' : undefined }]],
+    ['Edit', [{ title: 'New post', sub: 'Crop, rotate, 47 tints incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
               { title: 'Join clips', sub: 'Trim and join 2–10 of your videos into one', icon: 'film', route: 'JoinClips' },
               { title: 'Studio effects', sub: 'Audiogram, image to motion, freeze frame, lower third, counter', icon: 'film', route: 'StudioFx' },
-              { title: 'Studio tools', sub: 'Save in another quality or format, cut a video or a sound', icon: 'film', route: tools ? 'StudioTools' : undefined }]],
-    ['Captions', [{ title: 'Captions', sub: captions ? 'Open one of your video Drops → Edit → Captions' : 'Type captions on your video Drops: Edit → Captions', icon: 'text', note: true }]],
+              { title: 'Studio tools', sub: 'Save in another quality or format, cut a video or a sound', icon: 'film', route: tools ? 'StudioTools' : undefined },
+              { title: $t('app.screens.MediaLibrary.title', 'Media library'), sub: $t('app.screens.StudioHub.library_sub', 'What you made, received and saved'), icon: 'archive', route: library ? 'MediaLibrary' : undefined },
+              { title: $t('app.screens.FaceTints.title', 'Face tints'), sub: $t('app.screens.StudioHub.tints_sub', 'Try drawn looks that follow your face'), icon: 'smile', route: tints ? 'FaceTints' : undefined }]],
+    ['Captions', [{ title: 'Captions', sub: captions ? 'Open one of your video posts → Edit → Captions' : 'Type captions on your video posts: Edit → Captions', icon: 'text', note: true }]],
     ['Memes', [{ title: 'Meme Maker', sub: 'Top and bottom text on your own photo', icon: 'smile', route: 'MemeMaker' }]],
-    ['Fest & design', [{ title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
+    ['Fest & design', [{ title: 'Make from a link', sub: 'Paste a link and make your own design or story about it', icon: 'link', route: fromLink && (designOn || storyOn) ? 'MakerLink' : undefined, params: { tool: designOn ? 'design' : 'story' } },
+      { title: 'Design maker', sub: 'Resume, invitation, visiting card or photo card from your words. Picture or PDF', icon: 'text', route: designOn ? 'DesignMaker' : undefined },
+      { title: 'Story maker', sub: 'Your own words as slides, pictures or a video', icon: 'layers', route: storyOn ? 'StoryMaker' : undefined },
+      { title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
   ];
   const shown = groups.map(([g, tools]) => [g, tools.filter(t => t.route || t.note)] as [string, Tool[]]).filter(([, tools]) => tools.length);
   return (

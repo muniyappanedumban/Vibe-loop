@@ -15,7 +15,10 @@ with plain rules; nothing is guessed by a model.
   PRD-129 private notes       GET/PUT /me/notes/{node}     a private note on any of your graph nodes (post/loop/fan id)
   PRD-118 cited research      GET/POST /me/research {claim, sourceUrl https, sourceDate YYYY-MM-DD}  citation + date required
   PRD-184 removal requests    POST /posts/{pid}/removal-request {reason}  · GET /me/removal-requests · POST /me/removal-requests/{rid} {status}
-  PRD-187 loop conversion     GET /me/loop-conversion  share of your Loops that were released publicly"""
+  PRD-187 loop conversion     GET /me/loop-conversion  share of your Loops that were released publicly
+  L1645/1647/1651 memory      GET/POST /me/creator-memory {kind: worked|failed, text, reason, neverRepeat} · DELETE /me/creator-memory/{id}
+                              what worked, failed ideas with their reason kept, and a "never repeat this" flag that idea-check warns about
+                              (features.creatorMemory, OFF; also needs creatorTools). Private to the person; deleting works with the switch off."""
 import re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy import func, select
@@ -28,6 +31,9 @@ from .kvutil import kv_by
 from .security import current_user, audit
 
 BASE["features"].setdefault("creatorTools", False)
+BASE["features"].setdefault("creatorMemory", False)
+from .feature_registry import META as _META; _META["creatorMemory"] = ("glow", "vibeloop5", "normal", ["creatorTools"])   # L1645/1647/1651 (vibeloop5 bg): what worked, failed ideas and never-repeat flags, OFF
+BASE["features"].setdefault("exportCheck", False); _META["exportCheck"] = ("glow", "vibeloop9", "normal", ["creatorTools"])   # L1640: a post export answers only when every file is there
 router = APIRouter()
 IST = 19800
 WORD = re.compile(r"[\wऀ-෿]+", re.U)
@@ -198,7 +204,7 @@ def caption_style(u: M.User = Depends(current_user), db: Session = Depends(get_d
     lens = sorted(len(p.text) for p in ps); words = [len(WORD.findall(p.text)) for p in ps]
     return {"drops": len(ps), "medianChars": lens[len(lens) // 2], "avgWords": round(sum(words) / len(words), 1),
             "withEmoji": round(sum(1 for p in ps if EMOJI.search(p.text)) / len(ps), 2), "avgHashtags": round(sum(p.text.count("#") for p in ps) / len(ps), 1),
-            "method": "your last 200 Drops with text"}
+            "method": "your last 200 posts with text"}
 
 
 @router.get("/me/best-times")
@@ -214,7 +220,7 @@ def best_times(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     ranked = sorted(({"day": days[d], "hour": h, "drops": n, "avgEngagement": round(e / n, 1)} for (d, h), (n, e) in slots.items()), key=lambda x: -x["avgEngagement"])
     return {"drops": len(ps), "timezone": "Asia/Kolkata", "slots": ranked[:5], "method": "reactions + 2×comments per Drop, by IST weekday and hour you posted",
-            "caveat": "Based only on your own past Drops; fewer than 10 Drops in a slot is a weak signal."}
+            "caveat": "Based only on your own past posts; fewer than 10 posts in a slot is a weak signal."}
 
 
 def _toks(t): return {w.lower() for w in WORD.findall(t or "") if len(w) > 2}
@@ -230,7 +236,49 @@ def idea_check(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessi
         if not t: continue
         j = len(q & t) / len(q | t)
         if j >= 0.25: hits.append({"postId": p.id, "similarity": round(j, 2), "text": (p.text or "")[:120], "at": p.at})
-    hits.sort(key=lambda x: -x["similarity"]); return {"repeats": hits[:5], "method": "shared words with your past Drops (Jaccard ≥ 0.25)"}
+    hits.sort(key=lambda x: -x["similarity"]); out = {"repeats": hits[:5], "method": "shared words with your past posts (Jaccard ≥ 0.25)"}
+    if _memory_on(db, u):      # L1651: what you said never to repeat comes back when an idea looks like it
+        warn = []
+        for m in _kv(db, f"memory:{u.id}", {"items": []}).get("items", []):
+            t = _toks(m.get("text"))
+            if m.get("neverRepeat") and t and (j := len(q & t) / len(q | t)) >= 0.25: warn.append({"id": m["id"], "text": m["text"][:160], "reason": m.get("reason", ""), "similarity": round(j, 2)})
+        out["neverRepeat"] = sorted(warn, key=lambda x: -x["similarity"])[:5]
+    return out
+
+
+# ---- L1645/1647/1651 creator memory: what worked, failed ideas with reasons, never repeat ----
+MEM_KINDS = ("worked", "failed")
+
+def _memory_on(db, u) -> bool:
+    from .realtime import feature
+    return bool(feature(db, u, "creatorMemory"))
+
+def _mem_gate(db, u):
+    _gate(db, u)
+    if not _memory_on(db, u): raise HTTPException(404, "Not available")
+
+@router.get("/me/creator-memory")
+def creator_memory(kind: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _mem_gate(db, u); items = _kv(db, f"memory:{u.id}", {"items": []}).get("items", [])
+    return {"items": [x for x in items if not kind or x.get("kind") == kind][::-1]}
+
+@router.post("/me/creator-memory")
+def add_memory(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _mem_gate(db, u)
+    kind = str(b.get("kind", "")); text = " ".join(str(b.get("text", "")).split())[:500]; reason = " ".join(str(b.get("reason", "")).split())[:500]
+    if kind not in MEM_KINDS: raise HTTPException(400, "Say whether it worked or failed")
+    if len(text) < 5: raise HTTPException(400, "Write what it was (5–500 characters)")
+    if kind == "failed" and len(reason) < 5: raise HTTPException(400, "A failed idea keeps its reason: write why it didn't work")
+    pid = b.get("postId")
+    if pid is not None: _own_post(db, u, str(pid))
+    row, items = _items(db, f"memory:{u.id}")
+    if len(items) >= 1000: raise HTTPException(409, "Your memory is full (1000 entries): remove some first")
+    it = {"id": M.nid("cm"), "kind": kind, "text": text, "reason": reason, "neverRepeat": kind == "failed" and b.get("neverRepeat") is True, "postId": pid, "at": M.now_ms()}
+    row.value = {"items": [*items, it]}; db.commit(); return it
+
+@router.delete("/me/creator-memory/{mid}")
+def remove_memory(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _take_out(db, f"memory:{u.id}", mid, "Memory entry"); db.commit(); return {"ok": True}      # deleting one's own words works with the switch off
 
 
 @router.get("/me/notes/{node}")
@@ -284,7 +332,7 @@ def _rr_box(db, owner: str, *others):
 @router.post("/posts/{pid}/removal-request")
 def removal_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = db.get(M.Post, pid)
-    if not p or p.hidden or p.publish_at is not None or p.author_id == u.id or p.audience == "quiet": raise HTTPException(404, "Drop not found")      # "Only me": nobody else learns it is there; out already
+    if not p or p.hidden or p.publish_at is not None or p.author_id == u.id or p.audience == "quiet" or (p.audience == "chosen" and not __import__("app.routes_feed", fromlist=["x"]).can_see(db, p, u)): raise HTTPException(404, "Drop not found")      # "Only me": nobody else learns it is there; out already
     from .v2common import blocked_between
     if blocked_between(db, u.id, p.author_id): raise HTTPException(404, "Drop not found")
     r = b.get("reason"); note = str(b.get("note", "")).strip()[:300]
@@ -294,7 +342,7 @@ def removal_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_u
     if any(x["postId"] == pid and x["from"] == u.id and x["status"] == "open" for x in box): raise HTTPException(409, "You already asked about this Drop")
     it = {"id": M.nid("rr"), "postId": pid, "from": u.id, "reason": r, "note": note, "status": "open", "at": M.now_ms()}
     row.value = {"items": [*box, it][-500:]}
-    db.add(M.Notice(user_id=p.author_id, kind="system", title="Someone asked you to remove a Drop", body=note[:120] or r, route="RemovalRequests"))
+    db.add(M.Notice(user_id=p.author_id, kind="system", title="Someone asked you to remove a post", body=note[:120] or r, route="RemovalRequests"))
     db.commit(); return {"status": "open"}
 
 
@@ -318,7 +366,7 @@ def decide_removal(rid: str, b: dict = Body(...), u: M.User = Depends(current_us
         p = db.get(M.Post, x["postId"])
         if p and p.author_id == u.id: from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id)
     row.value = {"items": box}
-    db.add(M.Notice(user_id=x["from"], kind="system", title="Your removal request was answered", body="The Drop was taken down" if st == "removed" else "The creator kept the Drop up", route="Notifications"))
+    db.add(M.Notice(user_id=x["from"], kind="system", title="Your removal request was answered", body="The post was taken down" if st == "removed" else "The creator kept the post up", route="Notifications"))
     audit(db, u.handle, "removal." + st, x["postId"]); db.commit(); return {"status": st}
 
 
@@ -453,11 +501,25 @@ def surface_captions(pid: str, u: M.User = Depends(current_user), db: Session = 
     return {"default": p.text, **_kv(db, f"capt:{pid}", {})}
 
 
+def _file_ok(db, p, url) -> bool:
+    """L1640: the link ends in one of our own media names (relative, or behind a CDN/host), its row belongs to the post's author, and the file itself is in storage."""
+    from . import storage
+    m = re.search(r"/media/([\w.-]+)(?:\?.*)?$", url) if isinstance(url, str) else None
+    if not m: return False
+    name = m.group(1); mf = db.get(M.MediaFile, name.split(".")[0])
+    if not mf or mf.owner_id != p.author_id: return False
+    return storage.present(name)
+
+
 @router.get("/posts/{pid}/export")
 def export_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = _own_post(db, u, pid)
+    media = [m.get("url") for m in (p.media or []) if isinstance(m, dict)] or ([p.media_url] if p.media_url else [])
+    from .realtime import feature
+    if feature(db, u, "exportCheck") and (bad := [x for x in media if not _file_ok(db, p, x)]):      # L1640: never an export with a link that leads nowhere
+        raise HTTPException(409, {"detail": "Some of this post's files are missing, so it can't be exported", "missing": bad})
     return {"id": p.id, "kind": p.kind, "text": p.text, "tags": p.tags, "at": p.at, "audience": p.audience,
-            "media": [m.get("url") for m in (p.media or []) if isinstance(m, dict)] or ([p.media_url] if p.media_url else []),
+            "media": media,
             "captions": _kv(db, f"capt:{pid}", {}), "note": "Download the media links while signed in; post them yourself if publishing fails."}
 
 
@@ -484,7 +546,7 @@ def proven_formats(u: M.User = Depends(current_user), db: Session = Depends(get_
     if not by: return {"formats": [], "proven": []}
     avg = sum(e for _, e in by.values()) / max(1, sum(n for n, _ in by.values()))
     fm = sorted(({"format": k, "drops": n, "avgEngagement": round(e / n, 1)} for k, (n, e) in by.items()), key=lambda x: -x["avgEngagement"])
-    return {"formats": fm, "proven": [f["format"] for f in fm if f["drops"] >= 2 and f["avgEngagement"] >= avg], "rule": "≥ 2 Drops and at or above your average engagement"}
+    return {"formats": fm, "proven": [f["format"] for f in fm if f["drops"] >= 2 and f["avgEngagement"] >= avg], "rule": "≥ 2 posts and at or above your average engagement"}
 
 
 @router.get("/me/calendar")
@@ -514,7 +576,7 @@ def content_gaps(u: M.User = Depends(current_user), db: Session = Depends(get_db
     for p in _my_posts(db, u, 500):
         for t in _tags(p): count[t] = count.get(t, 0) + 1; last[t] = max(last.get(t, 0), p.at)
     gaps = [{"tag": t, "drops": count[t], "daysSince": int((now - last[t]) / DAY)} for t in count if count[t] >= 2 and now - last[t] > 60 * DAY]
-    return {"gaps": sorted(gaps, key=lambda x: -x["drops"])[:10], "rule": "tags you used in ≥ 2 Drops but not in the last 60 days"}
+    return {"gaps": sorted(gaps, key=lambda x: -x["drops"])[:10], "rule": "tags you used in ≥ 2 posts but not in the last 60 days"}
 
 
 @router.get("/me/festival-memory")
@@ -534,7 +596,7 @@ def top_fans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     for uid, n in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.user_id)).all(): score[uid] = score.get(uid, 0) + n
     for uid, n in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids)).group_by(M.Comment.by)).all(): score[uid] = score.get(uid, 0) + 3 * n
     score.pop(u.id, None); top = sorted(score.items(), key=lambda x: -x[1])[:20]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
-    return {"items": [{"id": k, "handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if not gone_for(u, users.get(k))], "rule": "reactions + 3×comments on your last 200 Drops"}
+    return {"items": [{"id": k, "handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if not gone_for(u, users.get(k))], "rule": "reactions + 3×comments on your last 200 posts"}
 
 
 @router.get("/me/collab-memory")
@@ -551,11 +613,11 @@ def next_experiments(u: M.User = Depends(current_user), db: Session = Depends(ge
     g = content_gaps(u, db)["gaps"]
     if g: s.append(f"Come back to #{g[0]['tag']} — you posted it {g[0]['drops']} times, last {g[0]['daysSince']} days ago.")
     bt = best_times(u, db).get("slots") or []
-    if bt: s.append(f"Try posting on {bt[0]['day']} around {bt[0]['hour']:02d}:00 IST, your best slot so far.")
+    if bt and bt[0]['avgEngagement'] > 0: s.append(f"Try posting on {bt[0]['day']} around {bt[0]['hour']:02d}:00 IST, your best slot so far.")
     pf = proven_formats(u, db)
-    if pf["proven"]: s.append(f"Your {pf['proven'][0]} Drops do best; plan the next one in that format.")
-    if not s: s.append("Post a few more Drops — suggestions need some history.")
-    return {"items": s[:3], "method": "plain rules on your own Drops"}
+    if pf["proven"]: s.append(f"Your {pf['proven'][0]} posts do best; plan the next one in that format.")
+    if not s: s.append("Post a little more first. Suggestions need some history.")
+    return {"items": s[:3], "method": "plain rules on your own posts"}
 
 
 # ================= batch 3 =================
@@ -595,12 +657,12 @@ def review_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_us
     _people(db, u.id, rv.id)
     row, items = _items(db, f"rev:{u.id}:{rv.id}")
     if any(x["postId"] == pid and x["status"] == "open" for x in items): raise HTTPException(409, "Already waiting for this reviewer")
-    if sum(x["status"] == "open" for x in items) >= 10: raise HTTPException(429, "This person has 10 of your Drops to look at already")
+    if sum(x["status"] == "open" for x in items) >= 10: raise HTTPException(429, "This person has 10 of your posts to look at already")
     it = {"id": M.nid("rv"), "postId": pid, "author": u.id, "reviewer": rv.id, "note": str(b.get("note", "")).strip()[:500], "status": "open", "reply": "", "at": M.now_ms()}
     row.value = {"items": [*items, it][-50:]}
     for who, side, other in sorted([(u.id, "asked", rv.id), (rv.id, "asks", u.id)]):
         k = kv_lock(db, "ctool", f"revs:{who}"); v = k.value or {}; k.value = {**v, side: [*(x for x in v.get(side, []) if x != other), other][-200:]}
-    db.add(M.Notice(user_id=rv.id, kind="system", title=f"{u.name or u.handle} asked you to review a Drop", body=it["note"][:120], route="CreatorPlan", params={"tab": "reviews"}))
+    db.add(M.Notice(user_id=rv.id, kind="system", title=f"{u.name or u.handle} asked you to review a post", body=it["note"][:120], route="CreatorPlan", params={"tab": "reviews"}))
     db.commit(); return it
 
 
@@ -626,7 +688,7 @@ def answer_review(rid: str, b: dict = Body(...), u: M.User = Depends(current_use
     if not x or x["status"] != "open" or not db.get(M.User, author): raise HTTPException(404, "Review not found")
     x["status"] = st; x["reply"] = str(b.get("note", "")).strip()[:1000]; x["answeredAt"] = M.now_ms()
     row.value = {"items": items}
-    db.add(M.Notice(user_id=author, kind="system", title="Your Drop was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorPlan", params={"tab": "reviews"}))
+    db.add(M.Notice(user_id=author, kind="system", title="Your post was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorPlan", params={"tab": "reviews"}))
     db.commit(); return x
 
 
@@ -680,7 +742,7 @@ def audience_languages(u: M.User = Depends(current_user), db: Session = Depends(
         overall[k] = overall.get(k, 0) + 1; per.setdefault(by, {}); per[by][k] = per[by].get(k, 0) + 1
     top = sorted(per.items(), key=lambda x: -sum(x[1].values()))[:10]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
     return {"overall": overall, "topFans": [{"handle": users[k].handle, "prefers": max(v, key=v.get), "comments": sum(v.values())} for k, v in top if not gone_for(u, users.get(k))],
-            "method": "writing system of their comments on your Drops (hi = Devanagari, ur = Arabic script)"}
+            "method": "writing system of their comments on your posts (hi = Devanagari, ur = Arabic script)"}
 
 
 @router.put("/posts/{pid}/learned-from")
@@ -719,7 +781,7 @@ def cost_per_relationship(month: str, u: M.User = Depends(current_user), db: Ses
     for uid, c in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.at >= a, M.Comment.at < b).group_by(M.Comment.by)).all(): n[uid] = n.get(uid, 0) + c
     n.pop(u.id, None); rel = sum(1 for v in n.values() if v >= 3)
     return {"month": month, "costs": costs, "relationships": rel, "costPerRelationship": round(costs / rel) if rel else None,
-            "rule": "fans with ≥ 3 reactions/comments on your Drops that month; costs are what you logged in Earn → costs (IST month)"}
+            "rule": "fans with ≥ 3 reactions/comments on your posts that month; costs are what you logged in Earn → costs (IST month)"}
 
 
 # PRD-177 soft launch: a public Drop goes to your close circle first and opens to everyone after 1, 6 or 24 hours.
@@ -755,7 +817,7 @@ def softlaunch_loop(stop, every_sec: int = 60):
 def soft_launch(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = _own_post(db, u, pid); h = b.get("hours")
     if h not in (1, 6, 24): raise HTTPException(400, "hours: 1, 6 or 24")
-    if p.audience != "public": raise HTTPException(409, "Only public Drops can be soft-launched")
+    if p.audience != "public": raise HTTPException(409, "Only public posts can be soft-launched")
     p.audience = "circle"; at = M.now_ms() + h * 3_600_000
     _put(db, f"soft:{pid}", {"state": "circle", "publicAt": at, "author": u.id}); audit(db, u.handle, "post.softlaunch", f"{pid} {h}h"); db.commit()
     return {"audience": "circle", "publicAt": at}
@@ -783,5 +845,5 @@ def best_openings(u: M.User = Depends(current_user), db: Session = Depends(get_d
     rc, cc = _scores(db, ps)
     ranked = sorted(ps, key=lambda p: -(rc.get(p.id, 0) + 2 * cc.get(p.id, 0)))[:10]
     return {"items": [{"postId": p.id, "mediaUrl": p.media_url, "opening": {"start": float(((p.edit or {}).get("trimStart") or 0)), "seconds": 3},
-                       "hook": (p.text or "").split("\n")[0][:80], "engagement": rc.get(p.id, 0) + 2 * cc.get(p.id, 0)} for p in ranked],
-            "method": "your video Drops by reactions + 2×comments; the window is the first 3 s after your trim"}
+                       "hook": (p.text or "").split("\n")[0][:80], "at": p.at, "engagement": rc.get(p.id, 0) + 2 * cc.get(p.id, 0)} for p in ranked],
+            "method": "your video posts by reactions + 2×comments; the window is the first 3 s after your trim"}

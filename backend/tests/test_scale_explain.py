@@ -1,7 +1,8 @@
 # R80/R94 scale readiness, part 3 (vibeloop6): the hot read paths have an index the Postgres planner can use.
 # How: for each hot query shape, EXPLAIN with sequential scans discouraged (SET LOCAL enable_seqscan = off) and
 # require the named index in the plan. With seq scans off, Postgres still falls back to a Seq Scan when no usable
-# index exists, so a missing or wrong index makes the plan miss the name and the test fails.
+# index exists, so a missing or wrong index makes the plan miss the name and the test fails. Sorting is discouraged too: with the few rows of a
+# test database, an index on the first column plus a sort costs the same as the ordered index, and the planner may take either.
 # What this does NOT prove: real latency under load, cache behaviour, or plan choice at production row counts
 # (that needs the Phase B load test on staging). PG only; skipped on other databases.
 import pytest
@@ -38,7 +39,7 @@ HOT = [
 @pytest.mark.parametrize("what,sql,index", HOT, ids=[h[0] for h in HOT])
 def test_hot_query_uses_its_index(client, what, sql, index):
     with engine.connect() as c:
-        c.execute(text("SET LOCAL enable_seqscan = off"))
+        c.execute(text("SET LOCAL enable_seqscan = off")); c.execute(text("SET LOCAL enable_sort = off"))      # a few test rows make "other index + sort" as cheap as the ordered index: ask for the order the index gives
         plan = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + sql)))
     ok = (index,) if isinstance(index, str) else index
     assert any(i in plan for i in ok), f"{what}: expected one of {ok} in the plan, got:\n{plan}"
@@ -47,7 +48,7 @@ def test_hot_query_uses_its_index(client, what, sql, index):
 def test_no_hot_query_reads_the_whole_table(client):
     for what, sql, _ in HOT:
         with engine.connect() as c:
-            c.execute(text("SET LOCAL enable_seqscan = off"))
+            c.execute(text("SET LOCAL enable_seqscan = off")); c.execute(text("SET LOCAL enable_sort = off"))      # a few test rows make "other index + sort" as cheap as the ordered index: ask for the order the index gives
             plan = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + sql)))
         assert "Seq Scan" not in plan, f"{what}: whole-table read:\n{plan}"
 
@@ -55,7 +56,7 @@ def test_no_hot_query_reads_the_whole_table(client):
 def test_the_check_can_fail(client):
     """Control: a filter on a column with no index (posts.kind) must NOT show an index scan, so a missing index above would fail."""
     with engine.connect() as c:
-        c.execute(text("SET LOCAL enable_seqscan = off"))
+        c.execute(text("SET LOCAL enable_seqscan = off")); c.execute(text("SET LOCAL enable_sort = off"))      # a few test rows make "other index + sort" as cheap as the ordered index: ask for the order the index gives
         plan = "\n".join(r[0] for r in c.execute(text("EXPLAIN SELECT id FROM posts WHERE kind = 'thought' AND hidden = true")))
     assert "Seq Scan on posts" in plan and "ix_posts" not in plan, plan
 

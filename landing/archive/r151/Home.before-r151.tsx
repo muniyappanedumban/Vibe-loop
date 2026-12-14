@@ -54,7 +54,7 @@ export default function Home() {
           <div>
             <span className="pill"><span className="pill__dot" aria-hidden="true" /> Crafted in Dharmapuri, Tamil Nadu</span>
             <h1 id="hero-title"><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></h1>
-            <p className="lead">VibeLoop puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest — built India-first.</p>
+            <p className="lead">LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest — built India-first.</p>
             <div className="btn-row">
               <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
               <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
@@ -62,8 +62,8 @@ export default function Home() {
           </div>
           <div>
             <div className="phones">
-              <Visual v={{ mock: 'hush', alt: 'Illustration of Hush, VibeLoop\'s private chats' }} />
-              <Visual v={shot('onboarding', 'The Glow welcome screen in VibeLoop: Share your world. Let it glow.')} eager />
+              <Visual v={{ mock: 'hush', alt: 'Illustration of Hush, LoopVib\'s private chats' }} />
+              <Visual v={shot('onboarding', 'The Glow welcome screen in LoopVib: Share your world. Let it glow.')} eager />
               <Visual v={{ mock: 'loops', alt: 'Illustration of Looplab with Loop Score rings' }} />
             </div>
           </div>
@@ -71,7 +71,7 @@ export default function Home() {
       </section>
 
       {/* D. Value strip */}
-      <section className="values" aria-label="What VibeLoop is for">
+      <section className="values" aria-label="What LoopVib is for">
         <div className="container">
           <ul>{VALUES.map(v => <li key={v.label}><Icon name={v.icon} size={22} />{v.label}</li>)}</ul>
         </div>
@@ -81,9 +81,9 @@ export default function Home() {
       <section className="section" aria-labelledby="eco-title">
         <div className="container">
           <div className="section-head">
-            <span className="eyebrow">Inside VibeLoop</span>
+            <span className="eyebrow">Inside LoopVib</span>
             <h2 id="eco-title">One loop. Every side of you.</h2>
-            <p>Each part of VibeLoop does one job well, and they work together — share a Glow post into a Hush chat, or take a Hood conversation private. Every card shows where that part stands today.</p>
+            <p>Each part of LoopVib does one job well, and they work together — share a Glow post into a Hush chat, or take a Hood conversation private. Every card shows where that part stands today.</p>
           </div>
           <div className="grid grid--3">
             {ECOSYSTEM.map(s => <FeatureCard key={s} f={featureBySlug(s)!} />)}
@@ -96,7 +96,7 @@ export default function Home() {
         <div className="container">
           <div className="section-head section-head--center">
             <span className="eyebrow">Inside the app</span>
-            <h2 id="tour-title">Real screens from VibeLoop.</h2>
+            <h2 id="tour-title">Real screens from LoopVib.</h2>
             <p>Hover or tap any screen to learn more.</p>
           </div>
         </div>
@@ -105,7 +105,7 @@ export default function Home() {
 
       {/* F–I. Spotlights */}
       <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title="Be seen — on your terms."
-        lead="Glow is the public side of VibeLoop. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on."
+        lead="Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on."
         points={['Drops: photos, short videos, thoughts and polls', 'Roam: a discovery grid with search and #tags', 'Private profiles with Knocks (follow requests)', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
 
       <Spotlight f={hush} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title="The quiet side, for the people who matter."
@@ -126,7 +126,7 @@ export default function Home() {
           <div className="section-head">
             <span className="eyebrow">Beyond the scroll</span>
             <h2 id="who-title">For makers, local businesses and brands.</h2>
-            <p>Whether you create, run a business or advertise, there's a place for you on VibeLoop.</p>
+            <p>Whether you create, run a business or advertise, there's a place for you on LoopVib.</p>
           </div>
           <div className="grid grid--3">
             <article className="card">
@@ -155,8 +155,8 @@ export default function Home() {
       <section className="section section--night" aria-labelledby="safety-title">
         <div className="container spot">
           <div className="spot__media" style={{ ['--spot-tint' as string]: 'rgb(34 185 140 / 0.25)' }}>
-            <Visual v={{ mock: 'privacy', alt: 'Illustration of VibeLoop privacy settings' }} />
-            <Visual v={shot('wellbeing', 'The Wellbeing screen in VibeLoop with daily limit, break reminders and bedtime')} />
+            <Visual v={{ mock: 'privacy', alt: 'Illustration of LoopVib privacy settings' }} />
+            <Visual v={shot('wellbeing', 'The Wellbeing screen in LoopVib with daily limit, break reminders and bedtime')} />
           </div>
           <div>
             <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & wellbeing</span>
@@ -207,12 +207,12 @@ export default function Home() {
       <section className="section" aria-labelledby="lang-title">
         <div className="container spot">
           <div className="spot__media" style={{ ['--spot-tint' as string]: 'rgb(15 95 110 / 0.25)' }}>
-            <Visual v={shot('outbox', 'The VibeLoop Outbox: posts made offline wait here and send themselves when you are back online')} />
+            <Visual v={shot('outbox', 'The LoopVib Outbox: posts made offline wait here and send themselves when you are back online')} />
           </div>
           <div>
             <span className="eyebrow"><Icon name="globe" size={16} /> Your language</span>
             <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Made for India. English first.</h2>
-            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>VibeLoop starts in English. Indian languages come one at a time, each switched on only after a native speaker has reviewed it — never machine translation alone. VibeLoop is designed for Indian users and for everyday mobile networks — anything you create offline waits in your Outbox and sends itself when you're back online.</p>
+            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>LoopVib starts in English. Indian languages come one at a time, each switched on only after a native speaker has reviewed it — never machine translation alone. LoopVib is designed for Indian users and for everyday mobile networks — anything you create offline waits in your Outbox and sends itself when you're back online.</p>
             {/* R100 (owner, 2 Dec): English only for launch; a language is listed here only once it is reviewed by a native speaker and switched on. */}
             <ul className="lang-chips" aria-label="App languages">
               {LIVE_LANGUAGES.map(([l, code]) => <li key={code} lang={code}>{l}</li>)}

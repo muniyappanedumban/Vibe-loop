@@ -98,3 +98,16 @@ def test_somebody_leaving_or_removed_is_gone_at_once_though_the_list_is_kept(cli
         db.commit()
     for path in pages: r = client.get(path); assert r.status_code == 200 and "Public Flick" not in r.text and name not in r.text and handle not in r.text, path
     assert client.get(f"/_site/embed/p/{pid}").status_code == 404 and "Open Hood QA" not in client.get("/_site/communities").text
+
+
+def test_the_author_turns_embedding_off_for_one_drop(client, admin, riya):
+    """L1468 (11 Dec): per-Drop embed choice. Off: the embed is gone and the snippet isn't offered; on again: back. Others can't change it."""
+    pid = seed(); put(client, admin, **{"publicSite.embed": True}); url = f"/_site/embed/p/{pid}"
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); choose(u, True); db.commit()
+    assert client.get(url).status_code == 200
+    assert client.get(f"/posts/{pid}/share-settings", headers=riya).json()["allowEmbed"] is True
+    assert client.put(f"/posts/{pid}/embed-settings", headers=riya, json={"allow": False}).json()["allowEmbed"] is False
+    assert client.get(url).status_code == 404 and "Put this Drop" not in client.get(f"/_site/p/{pid}").text
+    s = client.get(f"/posts/{pid}/share-settings", headers=riya).json(); assert s["allowEmbed"] is False and "allowDuets" in s and "allowDownloads" in s
+    assert client.put(f"/posts/{pid}/embed-settings", headers=admin, json={"allow": True}).status_code == 404     # only the author
+    client.put(f"/posts/{pid}/embed-settings", headers=riya, json={"allow": True}); assert client.get(url).status_code == 200

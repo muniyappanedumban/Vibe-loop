@@ -53,7 +53,7 @@ export function printableHtml(title: string, rows: Row[], note = '', at = new Da
   const keys = columns(rows); const h = (v: unknown) => escXml(v == null ? '' : String(v));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(title)}</title><style>body{font:12px system-ui,sans-serif;margin:24px;color:#111;background:#fff}h1{font-size:18px;margin:0 0 4px}p{color:#444;margin:0 0 12px}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left}th{background:#f1effc}tr{break-inside:avoid}</style></head><body>
-<h1>${h(title)}</h1><p>Glow Adworks · ${h(at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))} IST${note ? ' · ' + h(note) : ''}</p>
+<h1>${h(title)}</h1><p>LoopVib Ads Manager · ${h(at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))} IST${note ? ' · ' + h(note) : ''}</p>
 <table><thead><tr>${keys.map(k => `<th scope="col">${h(k)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${keys.map(k => `<td>${h(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`;
 }
 /** Opens the printable page and the print dialog (choose "Save as PDF"). False when a pop-up blocker stopped it. */

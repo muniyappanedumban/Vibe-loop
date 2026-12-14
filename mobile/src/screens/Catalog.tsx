@@ -1,4 +1,6 @@
 // What's In — the feature catalog (PRD 200 · Glow×Hush 150 · Gen-Z Drops). Admin can switch this screen off.
+import { noGreen } from '../theme/skylineTheme';
+import { liveSheet } from '../theme/liveSheet';
 import { t as $t, useConfig } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
 import React, { useMemo, useState } from 'react';
@@ -17,6 +19,7 @@ import { GENZ } from '../data/genz';
 import { useStore } from '../store/useStore';
 import { useSession } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
+import { Mo } from '../lib/motionKit';
 
 const TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile'];
 // A screen that needs one person, Loop or product opens the list it is picked from.
@@ -31,7 +34,7 @@ export function Features({ navigation, route }: any) {
   const [open, setOpen] = useState<string | null>(route?.params?.tab === 'social' ? 'home' : PRD_GROUPS[0]);
   const has = (t: string) => t.toLowerCase().includes(q.trim().toLowerCase());
   type Line = { key: string; name: string; desc?: string; route: string }; type Group = { key: string; title: string; color: string; icon?: any; lines: Line[] };
-  const COLORS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#2B7BF0', '#C86BFF', '#0E1838'];
+  const COLORS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', noGreen('#14B88D'), '#2B7BF0', '#C86BFF', '#0E1838'];
   const groups: Group[] = (tab === 'prd' ? PRD_GROUPS.map((g, i) => ({ key: g, title: g, color: COLORS[i], lines: PRD.filter(f => f.group === g).filter(can).map(f => ({ key: 'p' + f.n, name: f.name, route: f.route })) }))
     : tab === 'genz' ? (['Glow', 'Hush', 'Both'] as const).map((m, i) => ({ key: m, title: m === 'Both' ? 'Glow × Hush' : m, color: COLORS[i], lines: GENZ.filter(f => f.module === m).filter(can).map(f => ({ key: 'g' + f.n, name: f.name, desc: f.desc, route: f.route })) }))
     : SECTIONS.map(x => ({ key: x.key, title: x.title, color: x.color, icon: x.icon, lines: x.features.filter(f => !f.same).filter(can).map(f => ({ key: 's' + f.n, name: f.name, desc: f.desc, route: f.route })) })))
@@ -51,20 +54,20 @@ export function Features({ navigation, route }: any) {
             <View style={[s.secIcon, { backgroundColor: g.color }]}><Icon name={g.icon ?? 'star'} color="#fff" /></View>
             <Text style={[T.h3, { flex: 1 }]}>{g.title}</Text><Icon name={isOpen ? 'close' : 'chevron'} size={18} color={C.inkSoft} />
           </Pressable>
-          {isOpen ? g.lines.map(l => (
+          {isOpen ? <Mo motionKey="both.r72_shared_feature_card_peek" now>{g.lines.map(l => (
             <Pressable key={l.key} onPress={() => go(navigation, l.route)} accessibilityRole="button" style={s.feat}>
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{l.name}</Text>{l.desc ? <Text style={T.small}>{l.desc}</Text> : null}</View>
               <Icon name="chevron" size={16} color={C.inkSoft} />
-            </Pressable>)) : null}
+            </Pressable>))}</Mo> : null}
         </Card>); })}
-      {!groups.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 20 }]}>{$t("app.screens.Catalog.nothing_found", "Nothing found.")}</Text> : null}
+      {!groups.length ? <Text style={[T.small, { textAlign: 'left', marginTop: 20 }]}>{$t("app.screens.Catalog.nothing_found", "Nothing found.")}</Text> : null}
     </Screen>
   );
 }
 
 
-const s = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
+const s = liveSheet(() => StyleSheet.create({
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
   secIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   feat: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 },
-});
+}));

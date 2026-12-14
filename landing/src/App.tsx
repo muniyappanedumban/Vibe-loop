@@ -1,42 +1,52 @@
-import { Route, Routes } from 'react-router-dom';
+import type React from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { pathHidden, useSiteLook } from './lib/siteLook';
 import { Layout } from './components/Layout';
 import Home from './pages/Home';
 import { FeatureDetail, FeaturesIndex } from './pages/Features';
 import { Advertisers, Business, Creators } from './pages/Audience';
 import { About, Help, Safety } from './pages/Company';
 import Contact from './pages/Contact';
+import { Enterprise } from './pages/Enterprise';
 import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ChildSafety, DeleteAccount } from './pages/PlayPages';
 import { ProductDetail, ProductsIndex } from './pages/Products';
+
+/** R160: a page staff hid in admin Websites answers as not found; while the answer is on its way it shows as built. */
+function Hideable({ children }: { page: string; children: React.ReactElement }) { return pathHidden(useSiteLook(), useLocation().pathname) ? <NotFound /> : children; }
+
+/** LoopVib for Enterprise: the page exists only while the admin has both switches on (enterprise, entRequestForm). */
+function EnterpriseGate() { return useSiteLook()?.enterprise === true ? <Enterprise /> : <NotFound />; }
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="features" element={<FeaturesIndex />} />
-        <Route path="features/:slug" element={<FeatureDetail />} />
-        <Route path="products" element={<ProductsIndex />} />
-        <Route path="products/:slug" element={<ProductDetail />} />
-        <Route path="creators" element={<Creators />} />
-        <Route path="business" element={<Business />} />
-        <Route path="advertisers" element={<Advertisers />} />
+        <Route path="features" element={<Hideable page="features"><FeaturesIndex /></Hideable>} />
+        <Route path="features/:slug" element={<Hideable page="features"><FeatureDetail /></Hideable>} />
+        <Route path="products" element={<Hideable page="products"><ProductsIndex /></Hideable>} />
+        <Route path="products/:slug" element={<Hideable page="products"><ProductDetail /></Hideable>} />
+        <Route path="creators" element={<Hideable page="creators"><Creators /></Hideable>} />
+        <Route path="business" element={<Hideable page="business"><Business /></Hideable>} />
+        <Route path="enterprise" element={<EnterpriseGate />} />
+        <Route path="advertisers" element={<Hideable page="advertisers"><Advertisers /></Hideable>} />
         <Route path="safety" element={<Safety />} />
         <Route path="delete-account" element={<DeleteAccount />} />
         <Route path="child-safety" element={<ChildSafety />} />
-        <Route path="about" element={<About />} />
+        <Route path="about" element={<Hideable page="about"><About /></Hideable>} />
         <Route path="help" element={<Help />} />
-        <Route path="contact" element={<Contact />} />
+        <Route path="contact" element={<Hideable page="contact"><Contact /></Hideable>} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="cookies" element={<Cookies />} />
         <Route path="refund" element={<Refunds />} />
         <Route path="shipping" element={<Delivery />} />
-        <Route path="login" element={<Login />} />
-        <Route path="login/hush" element={<SpaceLogin space="hush" />} />
-        <Route path="login/glow" element={<SpaceLogin space="glow" />} />
-        <Route path="signup" element={<Signup />} />
+        <Route path="login" element={<Hideable page="login"><Login /></Hideable>} />
+        <Route path="login/hush" element={<Hideable page="login"><SpaceLogin space="hush" /></Hideable>} />
+        <Route path="login/glow" element={<Hideable page="login"><SpaceLogin space="glow" /></Hideable>} />
+        <Route path="signup" element={<Hideable page="signup"><Signup /></Hideable>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -19,3 +19,27 @@ def test_vitals_missing_backup_volume_is_reported_not_faked(client, admin, monke
     monkeypatch.setattr(V, "BACKUP_DIR", "/nonexistent-backups")
     b = client.get("/admin/vitals", headers=admin).json()["backups"]
     assert b["ok"] is None and b["status"] == "no backup has reported yet"
+
+
+def test_backup_status_reports_the_last_restore_drill(client, admin, riya, tmp_path, monkeypatch):
+    """#53: last backup and last restore drill (kv ops/drill, noted by scripts/ops/restore-test.sh)."""
+    import time
+    from app import models as M
+    from app.db import SessionLocal
+
+    def put(v):
+        with SessionLocal() as db: db.merge(M.KV(ns="ops", key="drill", value=v)); db.commit()
+    assert client.get("/admin/vitals/backups", headers=riya).status_code == 403
+    (tmp_path / "vibeloop-20261213-000000.dump").write_bytes(b"x" * 2048)
+    monkeypatch.setattr(V, "BACKUP_DIR", str(tmp_path))
+    b = client.get("/admin/vitals/backups", headers=admin).json()
+    assert b["ok"] is True and b["sizeBytes"] == 2048 and b["drill"] is None          # no drill yet: not invented
+    put({"at": int(time.time()) - 3600, "ok": True, "dump": "vibeloop-x.dump", "users": 25, "schema": "abc"})
+    b = client.get("/admin/vitals/backups", headers=admin).json()
+    assert b["ok"] is True and b["drill"]["ok"] is True and b["drill"]["users"] == 25 and b["drill"]["stale"] is False
+    put({"at": int(time.time()), "ok": False, "dump": "bad.dump", "error": "exit 1"})
+    b = client.get("/admin/vitals/backups", headers=admin).json()
+    assert b["ok"] is False and b["drill"]["error"] == "exit 1" and "drill failed" in b["status"]
+    put({"at": int(time.time()) - 40 * 86400, "ok": True})
+    b = client.get("/admin/vitals", headers=admin).json()["backups"]
+    assert b["ok"] is False and b["drill"]["stale"] is True

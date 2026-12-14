@@ -1,10 +1,12 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
 import type { Place } from '../lib/nearScreen';
+import { liveSheet } from '../theme/liveSheet';
 import { clipSource } from '../lib/showUrl';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, AppState, ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, Pressable, AppState, ViewStyle, Animated, PanResponder } from 'react-native';
+import { flickFit, pinchScale, type FlickFit } from '../lib/flickFit';
 import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { oneVoice } from '../lib/smallRules';
@@ -16,18 +18,26 @@ import { SeekBar } from './SeekBar';
 import { PlaySample, SeekLink } from '../lib/seek';
 import { trimOf, correct, nextLook, ownEdit, pastEnd } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
-import { useConfig } from '../lib/config';
+import { useWatchTune } from '../lib/soundNative';
+import { useConfig, shownLang, t as $t } from '../lib/config';
+import { call } from '../lib/api';
+import { mmss } from '../lib/captionTrack';
+import { trackLine } from '../lib/captionTrack';
 import { ClipControls } from './ClipControls';
 import { untouched } from '../lib/travel';
 import { Look360 } from './Look360';
+import { FlickParts } from './FlickParts';
+import { Mo } from '../lib/motionKit';
+import { useMotion } from '../lib/motion';
+import { usePlayerSwitches } from '../lib/playerSwitches';
 
-export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
+export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon'; until?: number; alt?: string };
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo'; /** clear sound and picture (components/CleanVideo) */ noise?: 'off' | 'less' | 'least'; eq?: number[]; picture?: number };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
   const txt = c.style === 'pop' ? s.popT : c.style === 'neon' ? s.neonT : s.cleanT;
-  return <View style={[s.capWrap, { alignItems: c.align === 'left' ? 'flex-start' : c.align === 'right' ? 'flex-end' : 'center' }]}><View style={box}><Text style={[txt, { textAlign: c.align }]}>{c.text}</Text></View></View>;
+  return <View style={[s.capWrap, { alignItems: c.align === 'left' ? 'flex-start' : c.align === 'right' ? 'flex-end' : 'center' }]}><View style={box}><Text style={[txt, { textAlign: c.align }]}>{c.text}</Text>{c.alt ? <Text style={[s.altT, { textAlign: c.align }]}>{c.alt}</Text> : null}</View></View>;
 }
 
 // muted: fixed mute (feed cards, previews). sound: use the remembered Flick sound setting and show the speaker button.
@@ -53,20 +63,24 @@ export function VideoClip(props: Parameters<typeof Clip>[0]) {
   if (at === 'far') return <View style={{ width: '100%', height: props.h ?? 420, backgroundColor: '#000' }} />;
   return <Clip {...props} active={(props.active ?? true) && at === 'here'} />;
 }
-function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd }: { /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
-  const [prefMuted, setPrefMuted] = useFlickMuted();
+function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayAsked = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd, resumeId }: { /** item 30: a Drop's id; a long video offers to carry on where I stopped (features.library) */ resumeId?: string; /** R72 slice 3: the Flicks page's player parts (FlickParts); onTap = the page's own tap */ flick?: { onTap: () => void; paused?: boolean; plain?: boolean }; /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
+  // L1801: a wide video in a tall feed box was cropped to its middle. In a feed card (not a Flick, not a fixed frame) a landscape video fits whole.
+  const [wide, setWide] = useState(false);
+  const [prefMuted, setPrefMuted] = useFlickMuted(); const stopAtEnd = useConfig(c => (c.cfg.features as any).flicksWatchAgain === true) && !!flick; const karaoke = useMotion('glow.r72_flicks_video_caption_line_karaoke');   // only then is the caption wrapped (off: the tree as before)
   const [localMuted, setLocal] = useLocalVoice(localSound);
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
+  const sw = usePlayerSwitches();      // R184 item 3: the playerAutoplay switch folds into autoPlay (app-enforced)
+  const autoPlay = autoPlayAsked && sw.autoplay;
   const muted = once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted;
   const toggle = () => once ? setOnceMuted(!muted) : sound ? setPrefMuted(!muted) : setLocal(muted);
   const [fg, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const [paused, setPaused] = useState(false);   // only the seek bar sets it
-  const wants = autoPlay && active && fg; const playing = wants && !paused;
+  const wants = autoPlay && active && fg; const playing = wants && !paused && !flick?.paused;
   const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
   const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
   const pauseBy = (p: boolean) => { sample.current?.pause(p); setPaused(p); }; const seekBy = (at: number) => { sample.current?.seeked(Date.now()); link.current.asked(at, Date.now()); };
-  useEffect(() => { link.current.reset(); }, [uri]);
+  useEffect(() => { link.current.reset(); setWide(false); }, [uri]);   // L1801: a recycled card forgets the last clip's shape
   useEffect(() => { sample.current?.pause(false); }, [uri, active]);
   useEffect(() => { setPaused(false); }, [uri, active]);   // another clip, or coming back to this one, starts as it always did
   const [late, setLate] = useState(false); useEffect(() => { setLate(false); }, [uri, edit?.trimStart]);   // a moment past the end: the Drop plays as its author left it
@@ -74,15 +88,34 @@ function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fi
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
   const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd && !stopAtEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  useEffect(() => { let sub: any; try { sub = player.addListener('videoTrackChange', (ev: any) => { const z = ev?.videoTrack?.size; setWide(!!z && z.width > z.height * 1.05); if (z) setDims({ width: z.width, height: z.height }); }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
+  const fitOn = useConfig(c => (c.cfg.features as any).flickFit === true) && !!flick;
+  const [dims, setDims] = useState<{ width: number; height: number } | null>(null); const [choice, setChoice] = useState<FlickFit | null>(null);
+  useEffect(() => { setChoice(null); setDims(null); }, [uri]);
+  const zoom = React.useRef(new Animated.Value(1)).current; const d0 = React.useRef(0);
+  const pinch = React.useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: e => fitOn && e.nativeEvent.touches.length === 2, onMoveShouldSetPanResponder: e => fitOn && e.nativeEvent.touches.length === 2,
+    onPanResponderGrant: e => { const t = e.nativeEvent.touches; d0.current = t.length === 2 ? Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY) : 0; },
+    onPanResponderMove: e => { const t = e.nativeEvent.touches; if (t.length === 2) zoom.setValue(pinchScale(d0.current, Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY))); },
+    onPanResponderRelease: () => Animated.spring(zoom, { toValue: 1, useNativeDriver: true }).start(), onPanResponderTerminate: () => zoom.setValue(1),
+  }), [fitOn, zoom]);
+  const shownFit = fitOn ? flickFit(true, dims, choice) : fit === 'cover' && wide && !flick && !frame ? 'contain' : fit;
   // Switch to the HLS stream (or another rung) once known, keeping the play position.
   useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(clipSource(src)); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
   // With the bar: the place is set again once the new source can play (set right after replace() it can be lost).
   useEffect(() => { if (!seek) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status !== 'readyToPlay') return; const at = link.current.ready(player.duration, player.currentTime, Date.now(), speedNow.current); if (at !== null) try { player.currentTime = at; } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, seek]);
   const cb = React.useRef({ onReady, onError, ready: false }); cb.current.onReady = onReady; cb.current.onError = onError;
   useEffect(() => { cb.current.ready = false; if (!cb.current.onError) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status === 'error') cb.current.onError?.(ev.error?.message ?? 'Could not play this video'); }); if (player.status === 'error') cb.current.onError('Could not play this video'); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
+  useWatchTune(player, playing && !muted && !once);   // the person's equaliser and volume (soundWatch, OFF)
   const extra = useConfig(c => (c.cfg.features as any).videoControls === true) && seek && !once;   // start again and volume, OFF until the admin turns it on
   const [t, setT] = useState(e.trimStart || 0);
+  const libOn = useConfig(c => (c.cfg.features as any).library === true) && !!resumeId && !once; const [resumeAt, setResumeAt] = useState<number | null>(null);
+  useEffect(() => { setResumeAt(null); if (!libOn) return; call<any>('GET', `/me/library/resume/${resumeId}`).then(r => setResumeAt(typeof r?.at === 'number' ? r.at : null)).catch(() => {}); }, [resumeId, libOn]);
+  useEffect(() => { if (!libOn) return; const save = () => { try { const d = player.duration, at = player.currentTime; if (d >= 60 && at > 0) call('PUT', `/me/library/resume/${resumeId}`, { at, dur: d }).catch(() => {}); } catch { /* released */ } };
+    const iv = setInterval(save, 15000); return () => { clearInterval(iv); save(); }; }, [resumeId, libOn, player]);
+  const tracksOn = useConfig(c => (c.cfg.features as any).captionTracks === true); const myLang = useConfig(c => shownLang(c.cfg));
+  const track = tracksOn && myLang !== 'en' ? (edit as any)?.captionTracks?.[myLang] : null;
   // Web: expo-video's play() inside the setup runs before the <video> element mounts (no-op) → start it after mount.
   // Also the single place that applies mute changes and pauses on scroll-away / app background (no audio overlap or leak).
   useEffect(() => {
@@ -104,22 +137,26 @@ function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fi
     return () => { subs.forEach(x => { try { x.remove(); } catch {} }); if (sample.current === s1) sample.current = null; const got = s1.result(); if (got) { try { require('../lib/telemetry').trackPlayback(got.started, got.stalls); } catch {} } };
   }, [player, wants, sound]);
   useEffect(() => {
-    try { player.loop = !tr && !onEnd; } catch {}   // the native loop restarts at 0, outside the trim
+    try { player.loop = !tr && !onEnd && !stopAtEnd; } catch {}   // the native loop restarts at 0, outside the trim
     let h: any; const look = () => { let ct = 0; try { if (pastEnd(edit, player.duration)) { setLate(true); player.currentTime = ownEdit(edit)?.trimStart || 0; return; } ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {} setT(ct); h = setTimeout(look, nextLook(tr, ct, e.speed)); };
     look(); return () => clearTimeout(h);
-  }, [player, e.trimStart, e.trimEnd, e.speed]);
+  }, [player, e.trimStart, e.trimEnd, e.speed, stopAtEnd]);
   useEffect(() => { if (!tr) return; let sub: any; try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; if (playing) player.play(); } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, playing, e.trimStart, e.trimEnd]);
   const endCb = React.useRef(onEnd); endCb.current = onEnd;
   useEffect(() => { if (!endCb.current) return; let sub: any; try { sub = player.addListener('playToEnd', () => endCb.current?.()); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   useEffect(() => { player.playbackRate = e.speed || 1; }, [e.speed]);
-  const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
+  const cap0 = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at).find((c, i) => i === 0 && !(typeof c.until === 'number' && t >= c.until));   // L1101: a hook caption ends at until
+  const cap = cap0 && track ? trackLine(track, cap0) : cap0;   // L1636: the viewer's language first, the original under it
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
+      <Animated.View {...(fitOn ? pinch.panHandlers : null)} style={[StyleSheet.absoluteFill, fitOn ? { transform: [{ scale: zoom }] } : null]}><SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom></Animated.View>
+      {fitOn ? <Pressable onPress={() => setChoice(shownFit === 'cover' ? 'contain' : 'cover')} accessibilityRole="button" accessibilityLabel={shownFit === 'cover' ? $t('app.components.VideoClip.show_whole', 'Show the whole video') : $t('app.components.VideoClip.fill_screen', 'Fill the screen')} hitSlop={8} style={s.fitBtn}><Text style={s.fitTxt}>{shownFit === 'cover' ? $t('app.components.VideoClip.fit', 'Fit') : $t('app.components.VideoClip.fill', 'Fill')}</Text></Pressable> : null}
       <LensOverlay lens={lens} city={city} />
+      {resumeAt ? <Pressable accessibilityRole="button" onPress={() => { try { player.currentTime = resumeAt; } catch { /* not ready */ } setResumeAt(null); }} style={s.resume}><Text style={s.resumeT}>{$t('app.components.VideoClip.resume', 'Carry on from {at}').replace('{at}', mmss(resumeAt))}</Text></Pressable> : null}
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
       {extra ? <ClipControls player={player} muted={muted} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
-      {cap ? <CaptionView c={cap} /> : null}
+      {cap ? (sound && karaoke ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_flicks_video_caption_line_karaoke" now trigger={cap.at} key={cap.at} style={StyleSheet.absoluteFill}><CaptionView c={cap} /></Mo></View> : <CaptionView c={cap} />) : null}
+      {flick ? <FlickParts player={player} uri={uri} baseSpeed={e.speed || 1} trimmed={!!tr} onTap={flick.onTap} plain={flick.plain} /> : null}
       {once || !active || !untouched(edit, lens) ? null : <Look360 uri={uri} kind="video" side={side} player={player} style={seek ? { bottom: (seekBottom ?? 60) + 60 } : sound ? { bottom: undefined, top: 150 } : null} />}
       {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: 10 }]}>
@@ -129,11 +166,12 @@ function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fi
     </View>
   );
 }
-const s = StyleSheet.create({
-  fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },   // a browser's <video> keeps its own size unless it is given one
+const s = liveSheet(() => StyleSheet.create({
+  fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
+  fitBtn: { position: 'absolute', left: 14, bottom: 150, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' }, fitTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },   // a browser's <video> keeps its own size unless it is given one
   snd: { position: 'absolute', right: 14, top: 64, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  capWrap: { position: 'absolute', left: 16, right: 16, bottom: 70 },
+  capWrap: { position: 'absolute', left: 16, right: 16, bottom: 70 }, resume: { position: 'absolute', top: 16, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 }, resumeT: { color: '#fff', fontWeight: '700', fontSize: 14 }, altT: { color: 'rgba(255,255,255,0.8)', fontWeight: '500', fontSize: 13, marginTop: 2 },
   pop: { backgroundColor: '#2FB67C', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, transform: [{ rotate: '-2deg' }] }, popT: { color: '#0E1838', fontWeight: '700', fontSize: 20 },
   clean: { backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }, cleanT: { color: '#fff', fontWeight: '700', fontSize: 17 },
   neon: { paddingHorizontal: 8 }, neonT: { color: '#fff', fontWeight: '700', fontSize: 22, textShadowColor: '#FF3D9A', textShadowRadius: 12 },
-});
+}));

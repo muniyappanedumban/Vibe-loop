@@ -7,7 +7,7 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Row } from '../components/UI';
 
 const SIGNS: [string, string][] = [
-  ['Asking for an OTP or code', 'No real company, friend or VibeLoop staff needs your OTP. Sharing it lets someone take over your account or money.'],
+  ['Asking for an OTP or code', 'No real company, friend or LoopVib staff needs your OTP. Sharing it lets someone take over your account or money.'],
   ['“Scan this QR / enter your UPI PIN to receive money”', 'You never need a PIN or QR scan to receive money. A PIN is only for paying.'],
   ['KYC / account “expiring today”', 'Banks don’t ask you to update KYC through a chat link. Open the bank’s own app instead.'],
   ['Prize, lottery or job that needs a fee first', 'Real prizes and jobs never ask you to pay to release money or start work.'],
@@ -18,7 +18,7 @@ const SIGNS: [string, string][] = [
 
 export function VibeSafe({ navigation }: any) {
   const on = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default, also when opened by navigation
-  if (!on) return <Screen><Header title={$t("app.screens.VibeSafe.vibe_safe", "Vibe Safe")} /><Text style={T.small}>{$t("app.screens.VibeSafe.vibe_safe_is_turned_off_by_vibeloop", "Vibe Safe is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.VibeSafe.vibe_safe", "Vibe Safe")} /><Text style={T.small}>{$t("app.screens.VibeSafe.vibe_safe_is_turned_off_by_vibeloop", "Vibe Safe is turned off by LoopVib.")}</Text></Screen>;
   return (
     <Screen>
       <Header title={$t("app.screens.VibeSafe.vibe_safe", "Vibe Safe")} sub={$t("app.screens.VibeSafe.spot_scams_report_get_help", "Spot scams · report · get help")} />
@@ -28,7 +28,7 @@ export function VibeSafe({ navigation }: any) {
       </Card>
       <Card style={{ marginBottom: 12 }}>
         <Text style={T.h3} accessibilityRole="header">{$t("app.screens.VibeSafe.if_something_feels_wrong", "If something feels wrong")}</Text>
-        <Row icon="flag" title={$t("app.screens.VibeSafe.report_to_vibeloop_speak_up", "Report to VibeLoop (Speak Up)")} sub={$t("app.screens.VibeSafe.scams_impersonation_harassment_a_person_", "Scams, impersonation, harassment — a person reviews it")} onPress={() => navigation.navigate('SpeakUp')} />
+        <Row icon="flag" title={$t("app.screens.VibeSafe.report_to_vibeloop_speak_up", "Report to LoopVib (Speak Up)")} sub={$t("app.screens.VibeSafe.scams_impersonation_harassment_a_person_", "Scams, impersonation, harassment — a person reviews it")} onPress={() => navigation.navigate('SpeakUp')} />
         <Row icon="shield" title={$t("app.screens.VibeSafe.privacy_safety_settings", "Privacy & safety settings")} sub={$t("app.screens.VibeSafe.block_restrict_who_can_message_you", "Block, restrict, who can message you")} onPress={() => navigation.navigate('Trust')} />
         <Row icon="bell" title={$t("app.screens.VibeSafe.lost_money_call_1930", "Lost money? Call 1930")} sub={$t("app.screens.VibeSafe.india_s_national_cyber_crime_helpline_re", "India’s national cyber-crime helpline; report fast")} onPress={() => Linking.openURL('tel:1930').catch(() => {})} />
         <Row icon="globe" title={$t("app.screens.VibeSafe.cybercrime_gov_in", "cybercrime.gov.in")} sub={$t("app.screens.VibeSafe.file_a_cyber_crime_complaint_online", "File a cyber-crime complaint online")} onPress={() => Linking.openURL('https://cybercrime.gov.in').catch(() => {})} />

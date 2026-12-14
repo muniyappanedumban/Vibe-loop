@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { HelpAsk } from './HelpAsk';
 import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
-import { useSiteLook, type SiteLook } from '../lib/siteLook';
+import { pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { useAssistantWords } from '../lib/assistant';
+import { useVisit } from '../lib/visit';
+/** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
+const shows = (look: SiteLook | null) => (to: string) => !pathHidden(look, to);
 
 const NAV = [
   { to: '/features', label: 'Features' },
@@ -24,9 +29,9 @@ const MENU_EXTRA = [
 export function Brand(_props: { compact?: boolean }) {   // compact used to hide the old parent-company line (R111: removed)
   return (
     <Link to="/" className="brand">
-      <img src="/vibeloop-mark.svg" alt="" width={34} height={34} />
+      <img src="/loopvib-mark.svg" alt="" width={34} height={34} />
       <span>
-        <span className="brand__name">Vibe<b>Loop</b></span>
+        <span className="brand__name">Loop<b>Vib</b></span>
         <span className="visually-hidden"> home</span>
       </span>
     </Link>
@@ -94,12 +99,12 @@ function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; o
           </div>
         </div>
         <nav aria-label="Mobile">
-          <ul>{NAV.map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
-          <ul className="mobile-menu__sub">{MENU_EXTRA.map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
+          <ul className="mobile-menu__sub">{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
-          <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>
-          <CtaLink to="/login" id="menu_login" variant="secondary" className="btn--block">Log in</CtaLink>
+          {shows(look)('/signup') && <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>}
+          {shows(look)('/login') && <CtaLink to="/login" id="menu_login" variant="secondary" className="btn--block">Log in</CtaLink>}
         </div>
       </div>
     </div>
@@ -128,12 +133,12 @@ function Header({ look }: { look: SiteLook | null }) {
       <div className="container site-header__bar">
         <Brand />
         <nav className="nav" aria-label="Main">
-          <ul>{NAV.map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="header-actions">
           <ThemeToggle />
-          <CtaLink to="/login" id="header_login" variant="secondary" size="sm">Log in</CtaLink>
-          <CtaLink to="/signup" id="header_get_started" variant="prism" size="sm">Join the loop</CtaLink>
+          {shows(look)('/login') && <CtaLink to="/login" id="header_login" variant="secondary" size="sm">Log in</CtaLink>}
+          {shows(look)('/signup') && <CtaLink to="/signup" id="header_get_started" variant="prism" size="sm">Join the loop</CtaLink>}
         </div>
         <button ref={toggleRef} type="button" className="icon-btn menu-toggle" aria-expanded={open} aria-controls="mobile-menu" aria-label="Open menu" onClick={() => setOpen(true)}>
           <Icon name="menu" size={24} />
@@ -145,10 +150,10 @@ function Header({ look }: { look: SiteLook | null }) {
 }
 
 const FOOT = [
-  { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Loops'], ['/features/hoods', 'Hoods'], ['/features/blinks', 'Blinks']] },
+  { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Videos'], ['/features/hoods', 'Local groups'], ['/features/blinks', 'Stories'], ['/features/raji', 'RAJI'], ['/features/my-day', 'My Day']] },
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
-  { h: 'Our other apps', links: [['/products/nxa-ride', 'Nxa Ride'], ['/products/nxa-ride-partner', 'Nxa Ride Partner'], ['/products', 'All our apps']] },
-  { h: 'Company', links: [['/about', 'About VibeLoop'], ['/about#founder', 'Founder'], ['/help', 'Help'], ['/contact', 'Contact']] },
+  { h: 'Our other apps', links: [['/products/nxa-ride', 'NXA Ride'], ['/products/nxa-ride-partner', 'NXA Ride Partner'], ['/products', 'All our apps']] },
+  { h: 'Company', links: [['/about', 'About LoopVib'], ['/help', 'Help'], ['/contact', 'Contact']] },
   { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
 ];
 
@@ -159,9 +164,9 @@ function Footer({ look }: { look: SiteLook | null }) {
         <div className="footer-grid">
           <div className="footer-brand">
             <Brand compact />
-            <p>VibeLoop is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in Hoods.</p>
+            <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in local groups.</p>
           </div>
-          {FOOT.map(col => (
+          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
               <h2>{col.h}</h2>
               <ul>{col.links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul>
@@ -171,7 +176,7 @@ function Footer({ look }: { look: SiteLook | null }) {
         {look?.footer.length ? <nav className="footer-more" aria-label="More links">{look.footer.map(l => <a key={l.link + l.text} href={l.link}>{l.text}</a>)}</nav> : null}
         {look?.note ? <p className="footer-more">{look.note}</p> : null}
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} VibeLoop.</span>
+          <span>© {new Date().getFullYear()} LoopVib.</span>
           <span>Crafted in Dharmapuri, Tamil Nadu</span>
         </div>
       </div>
@@ -181,7 +186,7 @@ function Footer({ look }: { look: SiteLook | null }) {
 
 /** Scroll-reveal: content below the fold fades and rises into view. Applied only by JS (so content is never
  *  hidden without it) and skipped entirely when the visitor prefers reduced motion. */
-const REVEAL = 'main .section-head, main .card, main .steps li, main .principles li, main .chapters li, main .shot-grid figure, main .org__fact, main .org__prod, main .spot__media, main .spot > div:not(.spot__media), main .cta-band, main .faq, main .timeline li, main .mission, main .pg, main .founder__card';
+const REVEAL = 'main .section-head, main .card, main .steps li, main .principles li, main .chapters li, main .shot-grid figure, main .org__fact, main .org__prod, main .spot__media, main .spot > div:not(.spot__media), main .cta-band, main .faq, main .timeline li, main .mission, main .pg';
 function useReveal(pathname: string) {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
@@ -203,6 +208,8 @@ export function Layout() {
   const { pathname, hash } = useLocation();
   const look = useSiteLook();
   useSeo();
+  useVisit(pathname);       // page-open total for the admin; counted only while its switch is on
+  useAssistantWords();      // the assistant's name and line from the admin, wherever a page prints them
   useEffect(() => {   // after useSeo: staff's words for the home page, and "hide from search" for every page
     if (!look) return; const set = (sel: string, v: string) => document.head.querySelector(sel)?.setAttribute('content', v);
     if (pathname === '/' && look.title) { document.title = look.title; set('meta[property="og:title"]', look.title); }
@@ -225,6 +232,7 @@ export function Layout() {
         <Outlet />
       </main>
       <Footer look={look} />
+      <HelpAsk />
     </>
   );
 }

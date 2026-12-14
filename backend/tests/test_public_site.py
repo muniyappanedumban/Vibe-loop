@@ -66,7 +66,7 @@ def test_search_and_escaping(client, riya, monkeypatch):
     assert "/@riya.makes" in h and "noindex" in h
     h = client.get("/_site/search?q=chai").text
     assert "<script>alert(1)</script>" not in h and "&lt;script&gt;" in h
-    assert "# VibeLoop" in client.get("/_site/llms.txt").text
+    assert "# LoopVib" in client.get("/_site/llms.txt").text
 
 
 def test_marketing_pages_redirect_to_landing_when_configured(client, monkeypatch):
@@ -85,7 +85,7 @@ def test_public_account_deletion_page(client, monkeypatch):
     r = client.get("/_site/delete-account")
     assert r.status_code == 200
     h = r.text
-    assert "Delete your VibeLoop account" in h and "Delete account" in h and "https://app.example.test/" in h
+    assert "Delete your LoopVib account" in h and "Delete account" in h and h.count("https://app.example.test/") >= 1
     assert re.search(r"<b>\d+ days</b>", h) and "What is kept" in h and "GST" in h
     assert "/delete-account" in client.get("/_site/sitemap.xml").text
 
@@ -102,5 +102,8 @@ def test_row1797_a_public_video_shows_its_first_frame(client, riya, monkeypatch)
 def test_ios_universal_links_file_is_empty_until_configured(client, monkeypatch):
     monkeypatch.delenv("IOS_APP_IDS", raising=False)
     assert client.get("/_site/.well-known/apple-app-site-association").json() == {"applinks": {"details": []}}
-    monkeypatch.setenv("IOS_APP_IDS", "ABCDE12345.app.vibeloop.mobile")
-    assert client.get("/_site/.well-known/apple-app-site-association").json()["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.app.vibeloop.mobile"]
+    monkeypatch.setenv("ANDROID_SHA256", "AA:BB"); pk = lambda: [x["target"]["package_name"] for x in client.get("/_site/.well-known/assetlinks.json").json()]  # noqa: E731
+    both = ["app.loopvib.mobile", "app.vibeloop.mobile"]; monkeypatch.setenv("ENV", "dev"); assert pk() == both + [f"{p}.staging" for p in both]
+    monkeypatch.setenv("ENV", "prod"); assert pk() == both; monkeypatch.setenv("ENV", "dev")
+    monkeypatch.setenv("IOS_APP_IDS", "ABCDE12345.app.loopvib.mobile")
+    assert client.get("/_site/.well-known/apple-app-site-association").json()["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.app.loopvib.mobile"]

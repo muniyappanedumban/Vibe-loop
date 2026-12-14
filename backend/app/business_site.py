@@ -59,15 +59,15 @@ class PageIn(BaseModel): on: bool; about: str = Field(default="", max_length=600
 
 @router.get("/org/public-page")
 def get_page(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, _, role = my_org(db, u); _need(role); return mine(db, adv.id)
+    adv, _, role = my_org(db, u); _need(role); return {**mine(db, adv.id), "open": on(db)}
 
 @router.put("/org/public-page")
 def put_page(b: PageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     assert_not_restricted(u); adv, _, role = my_org(db, u); _need(role)
     if b.on and not on(db): raise HTTPException(409, "Public business pages aren't open yet")
-    if b.on and not db.execute(businesses(u.id).where(A.Advertiser.id == adv.id)).first(): raise HTTPException(404, "Company not found")      # verified
+    if b.on and not db.execute(businesses(u.id).where(A.Advertiser.id == adv.id)).first(): raise HTTPException(409, "Only a verified business can show a public page. Get verified first, under Trustcheck.")
     if b.about.strip(): _clean(b.about)
-    kv_put(db, NS, adv.id, {"owner": adv.owner_id, "on": b.on, "about": b.about.strip()}); audit(db, u.handle, "org.public_page", f"{adv.id} {'on' if b.on else 'off'}"); db.commit(); return mine(db, adv.id)
+    kv_put(db, NS, adv.id, {"owner": adv.owner_id, "on": b.on, "about": b.about.strip()}); audit(db, u.handle, "org.public_page", f"{adv.id} {'on' if b.on else 'off'}"); db.commit(); return {**mine(db, adv.id), "open": on(db)}
 
 @S.router.get("/b/{oid}", response_class=HTMLResponse)
 def business(oid: str, req: Request, db: Session = Depends(get_db)):
@@ -78,5 +78,5 @@ def business(oid: str, req: Request, db: Session = Depends(get_db)):
     rows = db.scalars(select(M.KV).where(live(M.now_ms()), M.KV.key.startswith(oid + ":", autoescape=True)).order_by(kv_ms("at").desc()).limit(10)).all() if resolve(db, None)["features"].get("businessBuzz") is True else []
     news = "".join(f'<div class="card"><p>{E(x.value["text"])}</p></div>' for x in rows)
     body = f'<h1>{E(c["name"])}</h1><p class="muted">Verified business · {E(c["category"])} · {E(where)}</p><p>{E(p["about"])}</p>' + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
-    out = S.page(req, f'{c["name"]} · VibeLoop', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
+    out = S.page(req, f'{c["name"]} · LoopVib', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
     out.headers["Cache-Control"] = "public, max-age=60"; return out      # switched off, or an update removed: not on show for an hour

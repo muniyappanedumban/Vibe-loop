@@ -146,6 +146,7 @@ def test_the_list_costs_the_same_for_one_battle_as_for_many(client, w):
     from sqlalchemy import event
     from app.db import engine
     def cost():
+        client.get("/loop-battles", headers=w["cat"])      # warm the config cache first, so a refresh can't land inside the count (vibeloop8)
         n = [0]; hook = lambda *a: n.__setitem__(0, n[0] + 1)  # noqa: E731
         event.listen(engine, "before_cursor_execute", hook)
         try: r = client.get("/loop-battles", headers=w["cat"]).json()

@@ -175,6 +175,16 @@ def test_every_admin_route_with_an_id_is_decided():
     assert seen - frozen == set() and frozen - seen == set(), (sorted(seen - frozen), sorted(frozen - seen))
 
 
+def test_staff_cannot_give_themselves_free_edits(client, admin):
+    """The person is named by @ID in this path; the rule "somebody else decides what is about you" has to find them too."""
+    h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
+    with SessionLocal() as db: mine = db.get(M.User, uid).handle
+    for name in (mine, mine.lstrip("@")):
+        r = client.put(f"/admin/magic-edit/people/{name}", headers=h, json={"free": True, "perDay": 5, "reason": "for my own pictures"})
+        assert r.status_code == 403 and "about you" in r.text, r.text
+    assert client.put("/admin/magic-edit/people/riya.chats", headers=h, json={"free": True, "perDay": 5, "reason": "a tester of the app"}).status_code == 200
+
+
 def test_a_zone_limit_covers_the_lists_too(client, admin):
     """Opening a far person's record was refused, but the lists still showed them."""
     from app.staff_security import LISTS
@@ -250,3 +260,15 @@ def test_an_idea_is_about_the_person_who_wrote_it(client):
         for i, by in (("idea_a", "u1"), ("idea_b", "u2")): db.merge(M.KV(ns="idea", key=i, value={"by": by}))
         db.flush(); ask = lambda body: people_named(db, N(query_params={}, path_params={"iid": "idea_a"}, _json=body), "/admin/ideas/idea_a/merge") - {None}  # noqa: E731
         assert ask({}) == {"u1"} and ask({"into": "idea_b"}) == {"u1", "u2"} and ask({"into": ["x"]}) == {"u1"}
+
+
+def test_a_match_room_message_and_ban_are_about_a_person(client):
+    """vl5-decided: removing a match-room message is about its writer; a ban names its person in the body."""
+    from types import SimpleNamespace as N
+    from app.staff_security import people_named
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="matchmsg", key="mt_a:msg1", value={"by": "u3", "text": "hi"})); db.flush()
+        rm = N(query_params={}, path_params={"mid": "mt_a", "msg": "msg1"}, _json=None)
+        assert people_named(db, rm, "/admin/match-vibes/mt_a/messages/msg1") == {"u3"}
+        ban = N(query_params={}, path_params={"mid": "mt_a"}, _json={"userId": "u4", "on": True})
+        assert people_named(db, ban, "/admin/match-vibes/mt_a/ban") == {"u4"}

@@ -24,7 +24,7 @@ export function Asks({ navigation, route }: any) {
   const run = async (go: () => Promise<any>, then: (r: any) => void) => { if (busy) return; setBusy(true); try { then(await go()); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const put = (x: Ask) => setD(xs => xs?.map(y => (y.id === x.id ? x : y)) ?? null);
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
-    <Header title={kind === 'question' ? 'Questions' : creatorId ? 'Requests' : 'Requests for you'} sub={name ? `For ${name}` : 'Answers are Drops'} />
+    <Header title={kind === 'question' ? 'Questions' : creatorId ? 'Requests' : 'Requests for you'} sub={name ? `For ${name}` : 'Answers are posts'} />
     {on.question && on.request ? <Segmented options={[{ key: 'question', label: 'Questions' }, { key: 'request', label: 'Requests' }]} value={kind} onChange={k => { setKind(k); setAnswering(null); }} /> : null}
     {!on[kind] ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t("app.screens.Asks.this_isn_t_switched_on_right_now", "This isn't switched on right now.")}</Text></Card>
       : kind === 'request' && !creatorId ? <Card style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Asks.to_ask_for_a_drop_open_a_creator_s_profi", "To ask for a Drop, open a creator's profile and tap Request a Drop.")}</Text></Card>
@@ -42,8 +42,8 @@ export function Asks({ navigation, route }: any) {
         {a.mine ? <Chip icon="trash" label={$t("app.screens.Asks.take_back", "Take back")} onPress={() => run(() => call('DELETE', `/asks/${a.id}`), () => setD(xs => xs?.filter(y => y.id !== a.id) ?? null))} />
           : a.author ? <Chip icon="flag" label={$t("app.screens.Asks.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'user', id: a.author!.id } })} /> : null}
       </View>
-      {answering === a.id ? drops.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>{drops.map(p => <Chip key={p.id} label={(p.text || 'Drop').slice(0, 40)} onPress={() => run(() => call<Ask>('POST', `/asks/${a.id}/answer`, { postId: p.id }), x => { put(x); setAnswering(null); show('Answer added'); })} />)}</View>
-        : <Text style={[T.small, { marginTop: S.md }]}>{own.err ?? (own.d ? 'You have no public Drops yet.' : 'Loading…')}</Text> : null}
+      {answering === a.id ? drops.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>{drops.map(p => <Chip key={p.id} label={(p.text || 'Post').slice(0, 40)} onPress={() => run(() => call<Ask>('POST', `/asks/${a.id}/answer`, { postId: p.id }), x => { put(x); setAnswering(null); show('Answer added'); })} />)}</View>
+        : <Text style={[T.small, { marginTop: S.md }]}>{own.err ?? (own.d ? 'You have no public posts yet.' : 'Loading…')}</Text> : null}
     </Card>)}
     {!d?.length ? <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? 'Nothing here yet.' : null} /> : null}
   </Screen>{toast}</View>;

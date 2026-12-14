@@ -17,7 +17,7 @@ export function PublicGroups({ navigation }: any) {
     .then(r => { setItems(x => (before && x ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => show(e?.message ?? 'Could not load', true));
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) { const t = setTimeout(() => load(), 300); return () => clearTimeout(t); } }, [on, q, cat]);
-  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} /><Text style={ct.small}>{$t("app.chat.screens.PublicGroups.public_group_chats_are_turned_off_by_vib", "Public group chats are turned off by VibeLoop.")}</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} /><Text style={ct.small}>{$t("app.chat.screens.PublicGroups.public_group_chats_are_turned_off_by_vib", "Public group chats are turned off by LoopVib.")}</Text></CScreen>;
   const join = (g: Item) => call<any>('POST', `/groups/${g.id}/join`).then(r => { const j = joinResult(r); if ('asked' in j) { setAsked(a => [...a, g.id]); show('Asked the admins to let you in'); } else { chat.loadAll?.(); navigation.navigate('ChatRoom', { id: j.open }); } }).catch(e => show(e?.message ?? 'Could not join', true));
   return <View style={{ flex: 1 }}><CScreen>
     <CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} sub={`Group chats anyone can find. Not the same as a ${LABEL_HOOD}.`} />

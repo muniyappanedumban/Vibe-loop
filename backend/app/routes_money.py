@@ -28,9 +28,11 @@ router.include_router(_MKT.router)
 from . import price_book as _PB  # noqa: E402  HGV2-07 price book, quotes, service orders
 router.include_router(_PB.router)
 from .perms import perm
+from . import money_limits
+from .money_limits import link_ttl_ms
 STAFF = perm("finance")
-FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
-DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}  # §13: percentage fees off until approved
+FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees", "adAutoTopup"]
+DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7, **money_limits.DEFAULTS}  # §13: percentage fees off until approved
 DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}}   # R44/R90: India only — every price is INR (no USD/GBP/AED tables)
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
@@ -87,7 +89,10 @@ UNSURE = "We couldn't confirm this payment yet. Check My payments before trying 
 def usable(db: Session, p: str | None) -> bool:
     """A gateway the server may use: keys stored AND switched on in Connect (and not under the emergency off)."""
     from . import connect
-    return p in ("razorpay", "cashfree") and bool(get_config(db, p)) and connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
+    from .pay_live import open_for
+    cfg = get_config(db, p) if p in ("razorpay", "cashfree") else None
+    if not cfg or not open_for(db, p, cfg): return False      # live keys take nothing until the owner allows live payments
+    return connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
 
 
 def checkout_provider(db: Session) -> str:
@@ -104,7 +109,7 @@ def checkout_provider(db: Session) -> str:
 def fee_quote(db: Session, kind: str, amount: int, creator_id: str | None) -> dict:
     """ONE LIST 1493/1661: what the platform keeps, shown BEFORE payment, by the same rule the paid path books
     (ledger.split: versioned rule, else feePercent when platformFees is on). The payer pays `amount` either way; the fee comes
-    out of the creator's share. A subscription or a sale with no creator is VibeLoop's own sale: no fee line."""
+    out of the creator's share. A subscription or a sale with no creator is LoopVib's own sale: no fee line."""
     from . import ledger
     product = ledger.ORDER_PRODUCT.get(kind, kind)
     if not creator_id or product == "subscription": return {"amount": amount, "platformFee": 0, "creatorGets": 0, "creatorSale": False}
@@ -117,8 +122,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
     from . import money_pauses; money_pauses.check_order(db, kind, note)
-    if (currency or "").upper() != "INR":  # India-only (V2 §0.7 / spec §02): every new order is INR, integer paise
-        raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
+    money_pauses.check_currency(db, currency)  # India only: every new order is INR, integer paise (owner row 557)
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
     from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
     from .providers.adapters import ADAPTERS
@@ -149,7 +153,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if old: raise PO.PayError(409, f"{UNSURE} ({PO.label(old)})", "order_unresolved", old.id)
     from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
-                test_mode=(cfg or {}).get("mode") != "live", note=note[:200], status="creating" if cfg else "created")
+                test_mode=not cfg or __import__("app.pay_live", fromlist=["mode"]).mode(provider, cfg) == "test", note=note[:200], status="creating" if cfg else "created")
     q = fee_quote(db, kind, amount, creator_id); o.fee = q["platformFee"]   # the quote; the paid path books the authoritative value
     db.add(o); db.flush(); PO.remember(db, u, o, *what)
     if on_created: on_created(o)
@@ -159,7 +163,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": True, "testMode": True, "feeQuote": q,
                 "message": "Opens the sandbox checkout (staging — no real money)."}
     audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via {provider}")
-    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods, expires_at=(o.at + PO.LINK_TTL_MS) // 1000)
+    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=__import__("app.v2common", fromlist=["x"]).real_email(u.email), name=u.name, methods=methods, expires_at=(o.at + link_ttl_ms(db)) // 1000)
     if provider == "cashfree": args["phone"] = (u.profile or {}).get("phone")
     db.commit()  # from here the order exists whatever happens to the call; no lock or transaction is held during it
     try:
@@ -195,10 +199,9 @@ def began_again(db: Session, o: M.Order) -> str | None:
     """An earlier order for the same thing that was still open when this one was started, and was paid since: the person may have started
     again. A repeat bought after the first was paid is not one. For REPEATED kinds only if the first page was already closed (a day) and the
     amount is the same. Only a report: nothing is refunded by itself."""
-    from .pay_orders import LINK_TTL_MS
     q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, same_thing(o), M.Order.id != o.id,
                                  M.Order.status == "paid", M.Order.at < o.at, M.Order.paid_at >= o.at)
-    if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - LINK_TTL_MS)
+    if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - link_ttl_ms(db))
     return db.scalar(q.order_by(M.Order.at).limit(1))
 
 def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | None:
@@ -212,8 +215,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         return o
     s = settings(db)
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
-    from .pay_orders import LINK_TTL_MS, alert
-    over = o.status in ("failed", "expired", "cancelled"); old = M.now_ms() - o.at > LINK_TTL_MS
+    from .pay_orders import alert
+    over = o.status in ("failed", "expired", "cancelled"); old = M.now_ms() - o.at > link_ttl_ms(db)
     if over or old or o.kind in ("product", "subscription"):      # a plan: the page opened first may be paid after a newer one (with a coupon)
         q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.id != o.id, M.Order.status == "paid", same_thing(o))
         twin = db.scalar((q if o.kind == "product" else q.where(M.Order.at >= o.at)).limit(1))
@@ -221,12 +224,15 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     earlier = None if o.kind == "product" else began_again(db, o)
     if earlier: alert(db, o, f"paid, but {earlier}, started earlier for the same, was paid after this one was started: check whether one must be refunded")
     o.status, o.paid_at = "paid", M.now_ms()
+    from .realtime import feature
+    if not o.test_mode and feature(db, None, "invoiceNotice") is True:   # R193: once per order (only the first caller gets here)
+        db.add(M.Notice(user_id=o.user_id, kind="account", title="Your receipt is ready", body="View or download it in My receipts.", route="MyReceipts"))
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
         from .routes_subs import on_renewal_paid, period_ms
         if not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
             db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id))
-    if o.kind == "product" and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None:
+    if o.kind == "product" and not __import__("app.product_variants", fromlist=["take_stock"]).take_stock(db, o.user_id, o.id, lambda: alert(db, o, "paid, but this colour was sold out by then: decide about a refund. Nothing is refunded by itself")) and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None:   # R72: a colour with its own stock
         if p.stock <= 0: alert(db, o, "paid, but the item was sold out by then: decide about a refund. Nothing is refunded by itself")
         p.stock = max(0, p.stock - 1)
     from .routes_advertisers import on_topup_paid
@@ -243,6 +249,14 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         from .routes_earn import on_earn_paid; on_earn_paid(db, o)  # gift delivered / membership started or extended
     if o.kind == "coaching":
         from .routes_creator_money import on_coaching_paid; on_coaching_paid(db, o)
+    if o.kind == "shop":
+        from .biz_tools import on_shop_paid; on_shop_paid(db, o)
+    if o.kind == "ticket":
+        from .live_tickets import on_ticket_paid; on_ticket_paid(db, o)
+    if o.kind == "myday":
+        from .my_day import on_paid as _myday_paid; _myday_paid(db, o)  # My Day plan period or one part for a day
+    if o.kind == "rji":
+        from .rji_plans import on_paid as _rji_paid; _rji_paid(db, o)  # RAJI plan period starts or extends (separate from the LoopVib plan)
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")
     return o
 
@@ -260,7 +274,7 @@ def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business
     return [x for x in out if (not module or x["module"] in (module, "both")) and listed(db, u, type, x, mine)]
 
 @router.get("/money/fee-quote")
-def quote(kind: Literal["tip", "product", "membership", "gift"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),
+def quote(kind: Literal["tip", "product", "membership", "gift", "coaching"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),
           u: M.User = Depends(write_limit("fee_quote")), db: Session = Depends(get_db)):
     """Before checkout: the platform fee and what the creator gets, for this kind and amount (row 1661). A per-creator rate is
     seen by whoever is about to pay that creator (that is the point of showing the fee); the limit stops reading everyone's."""
@@ -414,7 +428,7 @@ def _wh_cashfree(db: Session, body: bytes, x_webhook_signature: str | None, x_we
         log.warning("cashfree webhook rejected: timestamp outside tolerance"); raise HTTPException(401, "Stale webhook timestamp")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
-    eid = idem[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
+    eid = "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()      # R162: from what is signed; the idempotency header isn't, so a captured body could come again under another one
     ref = cashfree.paid_reference(ev); ans = ask_first(db, ref, "cashfree", eid)
     if not first_time(db, "cashfree", eid): return {"ok": True, "duplicate": True}
     from .disputes import from_webhook
@@ -450,11 +464,17 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
             if v != "INR": raise HTTPException(400, "Only INR is supported as the base currency")
         elif k == "holdDays":
             if not isinstance(v, int) or not 0 <= v <= 90: raise HTTPException(400, "holdDays must be 0–90 (days before creator earnings become available)")
+        elif k in money_limits.RANGES:
+            lo, hi = money_limits.RANGES[k]
+            if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
-    if s["feePercent"] != before["feePercent"] or s["platformFees"] != before["platformFees"]:   # R29: the fee needs a second person when maker-checker is on
+    limits = [k for k in changes if k in money_limits.DEFAULTS or k == "adAutoTopup"]
+    fee_changed = s["feePercent"] != before["feePercent"] or s["platformFees"] != before["platformFees"]
+    if fee_changed or limits:   # R29: the fee and the money limits need a second person when maker-checker is on
         from . import makerchecker as MC
-        if (g := MC.gate(db, a, "fee", "money.settings", {**b, **({"reason": reason} if reason else {})}, 0, f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}")): return g
+        what = f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}" if fee_changed else "money settings: " + ", ".join(limits)
+        if (g := MC.gate(db, a, "fee", "money.settings", {**b, **({"reason": reason} if reason else {})}, 0, what)): return g
     db.merge(M.KV(ns="money", key="settings", value=s))
     # mirror into the config base layer so the app (and server gates) see the same switches
     layers = R.layers(db); base = dict(layers.get("base") or {})
@@ -470,7 +490,7 @@ class PlanIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); name: str = Field(min_length=1, max_length=80)
     perks: list[str] = Field(default_factory=list, max_length=10)
     # month | year | week | once | "<N>d" (1–1095 days: 1d 7d 15d 30d 90d 180d 365d or custom) — India pricing spec §3
-    period: str = Field(default="month", pattern=r"^(month|year|week|once|[1-9]\d{0,3}d)$")
+    period: str = Field(default="month", pattern=r"^(month|quarter|year|week|once|[1-9]\d{0,3}d)$")
     prices: dict[str, int] = Field(default_factory=dict); active: bool = True; sort: int = 0
     trialDays: int = Field(default=0, ge=0, le=30)   # 0 = no free trial
     features: list[str] = Field(default_factory=list, max_length=20)   # what this plan unlocks (vlq #336); nothing by default
@@ -557,7 +577,7 @@ def get_countries(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): re
 @router.put("/admin/money/country-pricing")
 def put_countries(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if set(b) != {"IN"} or (b["IN"] or {}).get("currency", "INR").upper() != "INR":
-        raise HTTPException(400, "VibeLoop is India-only: the only country is IN and the only currency is INR (₹)")
+        raise HTTPException(400, "LoopVib is India-only: the only country is IN and the only currency is INR (₹)")
     for c, v in b.items():
         if not isinstance(v, dict) or not isinstance(v.get("currency"), str) or len(v["currency"]) != 3 or not isinstance(v.get("symbol"), str) or not 1 <= len(v["symbol"]) <= 5:
             raise HTTPException(400, f"{c}: needs a 3-letter currency and a symbol")
@@ -626,7 +646,7 @@ def close_unknown(oid: str, b: CloseIn, a: M.User = Depends(perm("finance")), db
     o = PO.locked(db, oid)
     if not o: raise HTTPException(404, "Order not found")
     if o.status not in PO.UNRESOLVED: raise HTTPException(409, f"This order is {o.status}")
-    if M.now_ms() - o.at < 2 * PO.LINK_TTL_MS: raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
+    if M.now_ms() - o.at < 2 * link_ttl_ms(db): raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
     o.status = "failed"; audit(db, a.handle, "order.close_unknown", f"{oid}: {b.note.strip()}"[:300]); db.commit(); return order_json(o, staff=True)
 
 

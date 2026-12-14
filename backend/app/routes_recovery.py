@@ -72,7 +72,7 @@ def warn_old_address(db: Session, u: M.User, old: str) -> bool:
 def _mail_old(cfg: dict, to: str) -> None:
     import logging
     from .providers import smtp
-    try: r = smtp.send_note(cfg, to=to, subject="Your VibeLoop sign-in email was changed", body="The sign-in email of your VibeLoop account was changed, and this address doesn't open it any more.\n\nIf this was you, there is nothing to do.\nIf it wasn't, open the VibeLoop app, choose \"I can't sign in\", and write to us. Payouts are paused for 72 hours.\n\nVibeLoop")
+    try: r = smtp.send_note(cfg, to=to, subject="Your LoopVib sign-in email was changed", body="The sign-in email of your LoopVib account was changed, and this address doesn't open it any more.\n\nIf this was you, there is nothing to do.\nIf it wasn't, open the LoopVib app, choose \"I can't sign in\", and write to us. Payouts are paused for 72 hours.\n\nLoopVib")
     except Exception as e: r = {"ok": False, "message": type(e).__name__}
     if not r.get("ok"): logging.getLogger("vibeloop").warning("old address not warned (%s)", r.get("message"))
 
@@ -96,8 +96,10 @@ class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pa
 def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .config import DEMO_OTP
     enforce("otp_request", u.id, ip=client_ip(req))
+    from .auth_otp import is_nomail
+    if is_nomail(u.email): raise HTTPException(400, "Your account has no email yet. Add one first: Settings, Sign-in email.")      # no current address to send the first code to; own_email adds one with a phone code and an e-mail code
     new = b.newEmail.strip().lower(); now = M.now_ms()
-    if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
+    if new == (u.email or "").lower() or is_nomail(new): raise HTTPException(400, "That's already your email" if not is_nomail(new) else "Enter a valid email")
     from .signup_proof import room
     room(db, new)      # counted as at sign-up, and again when the codes come back: others may have moved there meanwhile
     from .kvutil import kv_lock
@@ -189,7 +191,7 @@ class RecoverIn(BaseModel):
     note: str = Field(min_length=10, max_length=500)  # how identity was verified
 
 @router.post("/admin/users/{uid}/recover")
-def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change"))):
+def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change", always=True))):
     from . import signup_proof as SP
     SP.hold(db, b.newEmail, uid)   # this account and those of the new address, together and by id: two recoveries to one address wait for each other
     u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True); t = db.get(M.Ticket, b.ticketId, with_for_update=True, populate_existing=True)   # the person first
@@ -199,6 +201,8 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     if u.role in STAFF_ROLES and a.role != "owner": raise HTTPException(403, "Only the owner can recover an admin account")
     if u.id == a.id: raise HTTPException(403, "Nobody recovers their own account here")
     new = b.newEmail.strip().lower()
+    from .auth_otp import is_nomail
+    if is_nomail(new) or new.endswith(".invalid"): raise HTTPException(400, "Enter a valid email")      # nobody is given the no-address placeholder, staff included
     if new != (u.email or "").lower(): SP.room(db, new)
     SP.of_age(db, u)   # a recovery finishes an unfinished one; refused, the ticket stays open
     old = u.email; u.email = new; u.verified = True; u.email_verified = False   # finished, but the new address is proved only when a code sent to it comes back
@@ -209,7 +213,7 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": f"Your account was recovered for {mask_email(new)}. Sign in with your @ID and the code sent there. Is that not your address? Answer here at once."}]
     t.status, t.updated_at = "actioned", now
     _event(db, u, "account_recovered", f"by staff · {t.code}", req)
-    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. The old password, two-step sign-in, recovery codes and phone number were removed and every device was signed out: from now on you sign in with a code to the new email. Payouts pause for 72 hours."))
+    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the LoopVib team after identity checks. The old password, two-step sign-in, recovery codes and phone number were removed and every device was signed out: from now on you sign in with a code to the new email. Payouts pause for 72 hours."))
     audit(db, a.handle, "account.recovered", f"{u.handle} {old.split('@')[-1]} → {new.split('@')[-1]} {t.code} · {b.note[:120]}"); db.commit()
     warn_old_address(db, u, old)
     return {"userId": uid, "email": mask_email(new), "ticket": t.code, "payoutsPausedUntil": payout_cooldown(db, uid)}

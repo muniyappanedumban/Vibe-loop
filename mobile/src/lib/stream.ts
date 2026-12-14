@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, useSession } from './api';
 import { useConfig } from './config';
+import { useSound } from './soundPrefs';
+import { qualityFor } from './clearSound';
 
 export type Quality = 'auto' | string;   // 'auto' or '240p' | '360p' | …
 const KEY = 'vl.videoQuality';
@@ -23,7 +25,7 @@ const mediaId = (uri: string) => (/\/media\/([0-9a-f]{8,40})\.(mp4|mov|webm|m4v)
 /** The URL to play for `uri`, plus the renditions on offer (empty = original file only). */
 export function useStream(uri: string): { src: string; renditions: string[] } {
   const on = useConfig(s => (s.cfg.features as any)?.hlsRenditions === true);
-  const [q] = useQuality(); const id = mediaId(uri);
+  const [own] = useQuality(); const [sc, sp] = useSound(); const id = mediaId(uri);
   const [info, setInfo] = useState<Info | null>(id ? cache.get(id) ?? null : null);
   useEffect(() => {
     if (!on || !id || cache.has(id)) return;
@@ -31,6 +33,7 @@ export function useStream(uri: string): { src: string; renditions: string[] } {
   }, [on, id]);
   if (!on || !info) return { src: uri, renditions: [] };
   const base = useSession.getState().apiUrl;
+  const q = own === 'auto' && sc?.picture ? qualityFor(sp.picture, info.renditions) : own;   // a size picked on the video itself wins over the Sound and picture page
   const pick = q !== 'auto' && info.playlists[q] ? info.playlists[q] : info.master;
   return { src: base + pick, renditions: info.renditions };
 }

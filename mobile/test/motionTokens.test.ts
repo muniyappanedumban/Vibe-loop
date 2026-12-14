@@ -8,7 +8,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = `$
 // Owner 1 Dec: one place for motion timing, and every animation honours Reduce Motion.
 test('no animation in the app hard-codes a duration: timings come from theme/motionTokens', () => {
   for (const f of walk('src')) {
-    if (f.endsWith('theme/motionTokens.ts')) continue;
+    if (f.endsWith('theme/motionTokens.ts') || f.endsWith('lib/pannellumAssets.ts')) continue;      // pannellumAssets: the bundled 360 viewer (vl4-packages), third-party code, not an app animation
     assert.doesNotMatch(__RFS(f, 'utf8'), /duration: ?\d/, f);
   }
 });
@@ -16,7 +16,7 @@ test('every file that animates also checks Reduce Motion (or the admin motion sw
   for (const f of walk('src')) {
     const s = __RFS(f, 'utf8');
     if (!/Animated\.(timing|spring|loop|sequence)|LayoutAnimation\.configureNext/.test(s)) continue;
-    assert.match(s, /useReduceMotion|reduceMotion\(|useMotion\(/, `${f} animates without a Reduce Motion check`);
+    assert.match(s, /useReduceMotion|reduceMotion\(|useMotion\(|useStillFor\(/, `${f} animates without a Reduce Motion check`);
   }
 });
 test('ONE motion scale matches the web table: fast 120-140, base 220-260, enter 320-420; one standard curve', () => {

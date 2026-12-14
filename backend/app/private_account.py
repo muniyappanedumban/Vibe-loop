@@ -14,6 +14,8 @@ from . import models as M
 def is_private(u: M.User | None) -> bool:
     """Read through the column types, so a value that can't be read counts as private (user_json)."""
     if not u: return False
+    from .settings_registry import held      # VibeControl: an admin rule that holds on "Private account" wins over the stored choice
+    if held(u, "profile.social_private", None) is True: return True      # a rule may only ADD privacy: never makes anyone (a teen least of all) public
     prof, soc = u.profile or {}, u.social or {}
     if not isinstance(prof, dict) or not isinstance(soc, dict): return True          # unreadable: private
     pv = soc.get("privacy") or {}
@@ -83,15 +85,30 @@ def for_app(u: M.User) -> dict | None:
     pv = (u.social or {}).get("privacy")
     return {**DEMO, **pv, "privateAccount": is_private(u)} if pv else {**DEMO, "privateAccount": True} if is_private(u) else None
 
-NEW_DAYS = 7
+NEW_DAYS = 7      # B8 (HARDCODED_AUDIT_7DEC): the admin's privacy.guardNewDays (1-90, default 7)
+
+
+def new_days(db: Session) -> int:
+    from .user_app import setting
+    try: return max(1, min(90, int(setting(db, "privacy.guardNewDays") or NEW_DAYS)))
+    except (TypeError, ValueError): return NEW_DAYS
 
 def holds(db: Session, author: M.User, by: M.User, text: str) -> bool:
     """Does this comment wait for the Drop's author? The one question for a new comment and for an edited one. Their own never waits: nobody could let it through."""
     if author.id == by.id: return False
-    g = (author.social or {}).get("privacy") or {}
-    if g.get("commentGuard", True) and any(w.lower() in text.lower() for w in g.get("guardWords", DEMO["guardWords"])): return True      # the words the screen shows
+    if guard_words_hit(author, text): return True      # the words the screen shows
     if db.get(M.Edge, (author.id, "restrict", by.id)) is not None or guarded(db, author, by): return True
     from . import ai_spam; return ai_spam.should_hold(db, author, text)      # R71: spam/scam (features.ai_spam OFF)
+
+def guard_words_hit(author: M.User | None, text: str) -> bool:
+    """The author's own guard words are in this text (the one hold the writer is told about: they can change their words)."""
+    g = ((author.social if author else None) or {}).get("privacy") or {}
+    return bool(g.get("commentGuard", True)) and any(w.lower() in (text or "").lower() for w in g.get("guardWords", DEMO["guardWords"]))
+
+def writer_told(db: Session, author_id: str, uid: str, held: bool, text: str) -> bool:
+    """What the writer sees as "held". L1045 Quiet Restrict and the spam model (ai_spam: "the writer isn't told") are silent; the author's
+    other filters too. Only a hold for the author's guard words is shown, so the writer can change their words."""
+    return held and author_id != uid and guard_words_hit(db.get(M.User, author_id), text)
 
 def guarded(db: Session, author: M.User, by: M.User) -> bool:
     """Audit C4 (features.commentFilters OFF): the author asked to review comments of people who don't follow them, or of accounts younger than a week.
@@ -101,5 +118,5 @@ def guarded(db: Session, author: M.User, by: M.User) -> bool:
     if not (pv.get("guardStrangers") is True or pv.get("guardNew") is True) or not feature(db, author, "commentFilters"): return False
     from .v2common import are_friends
     if are_friends(db, author.id, by.id): return False
-    if pv.get("guardNew") is True and M.now_ms() - (by.created_at or 0) < NEW_DAYS * 86_400_000: return True
+    if pv.get("guardNew") is True and M.now_ms() - (by.created_at or 0) < new_days(db) * 86_400_000: return True
     return pv.get("guardStrangers") is True and db.get(M.Edge, (by.id, "follow", author.id)) is None

@@ -76,7 +76,9 @@ def test_shared_values_are_not_changed_by_resolving():
     assert b == (D.LOOKS, D.DEFAULT, R.BASE["designs"])
 
 
-def test_admin_saves_it_and_the_app_gets_it(client, admin):
+def test_admin_saves_it_and_the_app_gets_it(client, admin, monkeypatch):
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["appearance"], "skyline", {"legacyDesigns": True})   # Skyline ON stops sending them; this test is about the older designs
     cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
     assert client.put("/admin/config/base", headers=admin, json={**cur, "designs": {"comic": True}}).status_code == 400
     before = client.get("/app-config").json()["theme"].get("designs")   # R112: the BASE designs (all on, today's look the default)

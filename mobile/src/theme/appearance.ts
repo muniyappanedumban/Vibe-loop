@@ -9,7 +9,7 @@ import { C, T } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair } from './appearanceRules';
 import { CC } from '../chat/theme';
 
-export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
+export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black' | 'glass';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
 export type Mod = 'social' | 'chat';
 export type KeyboardLook = 'auto' | 'light' | 'dark';
 const KEY = 'vl.appearance';                 // today's single choice: still read as the value for both modules
@@ -102,7 +102,7 @@ export async function syncMyColors(enabled?: boolean) {
   } catch {}
 }
 export const myColors = () => mine;
-function reloadApp() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
+async function reloadApp() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
 export const restartToApply = reloadApp;
 
 /** Preview palettes (built-in light/dark), so a look can be seen before the app restarts. */
@@ -128,7 +128,13 @@ export async function setAppearance(m: AppearanceMode | Partial<Record<Mod, Appe
   if (oldBlack) { oldBlack = false; await AsyncStorage.removeItem(AMO_KEY); }   // from now on the choice itself says Black or not
   cur = next; chosen = { social: true, chat: true };
   await Promise.all([AsyncStorage.setItem(KEYS.social, cur.social), AsyncStorage.setItem(KEYS.chat, cur.chat), cur.social === cur.chat ? AsyncStorage.setItem(KEY, cur.social) : AsyncStorage.removeItem(KEY)]);
-  if (restart) reloadApp();
+  if (restart) applyNow();
+}
+/** Light / dark / glass apply live: the tokens are dressed again and the tree redrawn, the app and the open screen stay. A build without the live hook (old entry file) restarts as before. */
+function applyNow() {
+  began = null;      // the modules' dark/light answer was fixed at start; a live change decides it again from the new choice (else isDark kept the old look)
+  try { const L = require('./liveSheet'); if (L.relookTokens()) { L.markLookChange(Date.now()); require('./themeVersion').remountTheme(); return; } } catch {}
+  reloadApp();
 }
 
 // ---- Accessibility: text size + high contrast (EM-18-022 / EM-18-024). Same pattern as Dark: applied before the app
@@ -175,5 +181,5 @@ export async function setA11y(next: A11y, restart = true) {
   if (next.text === a11y.text && next.contrast === a11y.contrast) return; a11y = next;
   await AsyncStorage.setItem(A11Y_KEY, JSON.stringify(next)); if (!restart) return;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
-  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
+  try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
 }

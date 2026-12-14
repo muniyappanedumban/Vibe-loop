@@ -14,6 +14,6 @@ test('the off page wins over every screen, and a 403 from the account also shows
 });
 test('only a switched-off 403 counts, not any 403', () => {
   const e = (status: number, message: string) => Object.assign(new Error(message), { status });
-  assert.equal(offAnswer(e(403, 'This feature is switched off')), true); assert.equal(offAnswer(e(403, 'Ads Manager is turned off by VibeLoop')), true);
+  assert.equal(offAnswer(e(403, 'This feature is switched off')), true); assert.equal(offAnswer(e(403, 'Ads Manager is turned off by LoopVib')), true);
   assert.equal(offAnswer(e(403, 'Not your account')), false); assert.equal(offAnswer(e(500, 'switched off')), false); assert.equal(offAnswer(null), false);
 });

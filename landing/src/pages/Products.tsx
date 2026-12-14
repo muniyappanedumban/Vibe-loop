@@ -1,4 +1,5 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
 import { CtaBand, Crumbs } from '../components/ui';
 import { ProductCard, StoreButtons } from '../components/ProductCard';
@@ -17,19 +18,21 @@ export function ProductsIndex() {
         <h1>Everyday apps, built as complete systems.</h1>
         <p className="lead">Rides, parcels and social — each app is built as a complete system, so riders, drivers and creators each get the tools they need.</p>
       </section>
+      <On part="otherApps">
       <section className="section" aria-labelledby="rides">
         <div className="container">
           <H2 id="rides">Rides and parcels</H2>
           <div className="grid grid--3">{OTHER_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
         </div>
       </section>
+      </On>
       <section className="section section--alt" aria-labelledby="social">
         <div className="container grid grid--2" style={{ alignItems: 'center' }}>
           <div className="stack">
             <span className="eyebrow">Social</span>
-            <H2 id="social">VibeLoop</H2>
-            <p className="lead">Our social app: Glow for sharing with everyone, Hush for talking with the few who matter, plus Loops, Blinks and Hoods.</p>
-            <div className="btn-row"><Link to="/" className="btn btn--prism">Discover VibeLoop</Link><Link to="/features" className="btn">All features</Link></div>
+            <H2 id="social">LoopVib</H2>
+            <p className="lead">Our social app: Glow for sharing with everyone, Hush for talking with the few who matter, plus short videos, stories and local groups.</p>
+            <div className="btn-row"><Link to="/" className="btn btn--prism">Discover LoopVib</Link><Link to="/features" className="btn">All features</Link></div>
           </div>
           <ProductGraphic kind="people" label="You, sharing with everyone on Glow and with close friends on Hush" />
         </div>
@@ -98,8 +101,8 @@ export function ProductDetail() {
         </div>
       </section>
 
-      <CtaBand title={`Get ${app.name}.`} body={`${app.name} is on the official app stores. VibeLoop only shows it here: you book and pay inside ${app.name}, with its own account.`}
-        primary={{ to: '/products', label: 'All our apps', id: `product_${app.id}_all` }} secondary={{ to: '/about', label: 'About VibeLoop', id: `product_${app.id}_about` }} />
+      <CtaBand title={`Get ${app.name}.`} body={`${app.name} is on the official app stores. LoopVib only shows it here: you book and pay inside ${app.name}, with its own account.`}
+        primary={{ to: '/products', label: 'All our apps', id: `product_${app.id}_all` }} secondary={{ to: '/about', label: 'About LoopVib', id: `product_${app.id}_about` }} />
     </>
   );
 }

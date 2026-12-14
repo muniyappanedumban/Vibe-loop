@@ -11,7 +11,7 @@ What a boost can never do:
   - run on hidden, scheduled or non-public posts, or appear in Circle, Fresh, Mood, Interests or Hush.
 Every boosted item is labelled "Boosted" (with paid / awarded) in the API.
 
-Paid boosts spend from the creator's VibeLoop Business ad wallet per boosted impression (unique viewer per day) at
+Paid boosts spend from the creator's LoopVib Business ad wallet per boosted impression (unique viewer per day) at
 `cpm` — the same ledger path as ads (advertiser_wallet → revenue_ads), so the staging sandbox works for top-ups.
 Only known adults can buy boosts. Staff can award free boosts (impression-capped) with a reason; everything is audited.
 Reports separate paid reach (viewers reached through the boost) from organic reach (all other viewers)."""
@@ -151,7 +151,8 @@ def charge(db: Session, b: SparkBoost, viewer: M.User) -> bool:
         from . import models_ads as A
         from .routes_advertisers import wallet
         if not db.scalar(select(A.Advertiser.id).where(A.Advertiser.id == b.advertiser_id).with_for_update(skip_locked=True)) or not may_spend(db, b): return False
-        if b.budget - b.spent < cost or wallet(db, b.advertiser_id) < cost: return False
+        from .enterprise_budgets import room
+        if b.budget - b.spent < cost or wallet(db, b.advertiser_id) < cost or room(db, b.advertiser_id, cost, now) < cost: return False
     elif b.max_impressions is not None and b.impressions >= b.max_impressions: return False
     imp = BoostImpression(boost_id=b.id, viewer_id=viewer.id, day=_day(now), cost=cost)
     try:
@@ -261,6 +262,9 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
     t = db.get(M.Post if kind == "post" else M.Spark, tid)
     if not t or (owner and t.author_id != owner): raise HTTPException(404, "Post not found")
     if kind == "post" and (t.hidden or t.publish_at is not None or t.audience != "public"): raise HTTPException(400, "Only public, live posts can be boosted")
+    if kind == "post":
+        from .monetize_eligibility import post_monetizable
+        if not post_monetizable(db, tid): raise HTTPException(400, "This post is marked as a try-out. Turn that off on Edit post to boost it")
     if kind == "blink":
         from .blink_rule import for_some
         root = db.get(M.Spark, t.chain_id) if t.chain_id else None
@@ -311,13 +315,14 @@ def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if b.days > s["maxDays"]: raise HTTPException(400, f"Boosts run at most {s['maxDays']} days")
     _target(db, b.targetKind, b.targetId, u.id)
     from .routes_advertisers import my_adv, wallet
-    a = my_adv(db, u)  # boosts are paid from your VibeLoop Business ad wallet
+    a = my_adv(db, u)  # boosts are paid from your LoopVib Business ad wallet
     # /boosts isn't under /business, so nobody asks a role here. A boost is for one's own post: from the wallet of a business only its owner's, no member's, whatever the role.
     if a.owner_id != u.id: raise HTTPException(403, "Only the owner of the business can start a boost from its wallet")
     if a.status != "verified": raise HTTPException(403, "Your business account needs verification first")
     if wallet(db, a.id) < b.budget: raise HTTPException(402, f"Add at least ₹{b.budget / 100:g} to your ad wallet first")
     if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
     from .money_settled import may_begin; may_begin(db, u.id)
+    from .enterprise_budgets import alone; alone(db, u, a.id, b.budget, f"boost:{b.targetId}:{M.now_ms()}"[:40])
     now = M.now_ms()
     x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=u.id, kind="paid", advertiser_id=a.id, budget=b.budget,
                    multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), by=u.handle, starts_at=now, ends_at=now + b.days * DAY)

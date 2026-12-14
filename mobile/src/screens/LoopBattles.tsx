@@ -35,7 +35,7 @@ export function LoopBattles({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={$t("app.screens.LoopBattles.loop_battles", "Loop Battles")} sub={$t("app.screens.LoopBattles.sub", "Two creators, one vote each from everyone")} />
     {theirs && d ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.LoopBattles.choose_yours", "Choose your Loop to put up")}</Text>
-      {d.myDrops.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{d.myDrops.map(x => <Chip key={x.postId} label={x.title.slice(0, 40) || 'Drop'} onPress={() => run(async () => { await call('POST', '/loop-battles', { postId: x.postId, theirPostId: theirs }); navigation.setParams({ theirPostId: undefined }); }, 'Asked. It starts if they say yes.')} />)}</View>
+      {d.myDrops.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{d.myDrops.map(x => <Chip key={x.postId} label={x.title.slice(0, 40) || 'Post'} onPress={() => run(async () => { await call('POST', '/loop-battles', { postId: x.postId, theirPostId: theirs }); navigation.setParams({ theirPostId: undefined }); }, 'Asked. It starts if they say yes.')} />)}</View>
         : <Text style={T.small}>{$t("app.screens.LoopBattles.none_yet", "Link one of your public Drops to a released Loop first.")}</Text>}</Card> : null}
     {d?.mine.length ? <><Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.LoopBattles.yours", "Yours")}</Text>{d.mine.map(b => card(b, true))}</> : null}
     <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.LoopBattles.live_now", "Live now")}</Text>

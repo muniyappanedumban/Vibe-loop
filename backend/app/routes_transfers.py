@@ -6,8 +6,11 @@ checked against the account's per-file cap and storage quota up front, then rese
   POST   /transfers                {name, files: [{path, size, sha256?}]}  → {id, files: [{path, uploadId, chunkSize}]}
   GET    /transfers/{id}           progress per file, done files carry their /media url; checksum receipt when complete
   DELETE /transfers/{id}           cancel: unfinished uploads are dropped (finished files stay yours)
+  GET    /transfers                the person's own transfers, newest first (for the Hush screen)
   GET    /me/transfer-limits       {tier, fileCap, quota, used, reserved, available}
 State: kv ns "transfer" (key = id). No migration.
+Switch features.fileTransfers (OFF, register row N12): while off the /transfers routes answer 404. A done file's "view" link opens for
+viewSec seconds and for anyone who holds it; a new one is made on every read. /me/transfer-limits stays as it was (it only reads limits).
 """
 import posixpath, secrets
 from fastapi import APIRouter, Depends, HTTPException
@@ -18,8 +21,15 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 
+from .config_resolver import BASE
+from .feature_registry import META
 router = APIRouter()
 NS = "transfer"
+BASE["features"].setdefault("fileTransfers", False); META["fileTransfers"] = ("hush", "vibeloop10", "normal", [])
+
+def _on(db: Session, u: M.User):
+    from .realtime import feature
+    if feature(db, u, "fileTransfers") is not True: raise HTTPException(404, "Not available")
 MAX_FILES = 5000   # ceiling of the admin key limits.transferMaxFiles (default 500, R96)
 
 
@@ -46,6 +56,7 @@ def limits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/transfers")
 def create(b: TransferIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
     from . import transfer_limits as TL
     from .routes_uploads import ALLOWED, ext_of, new_part, PART_DIR, CHUNK
     from .user_app import setting
@@ -78,8 +89,18 @@ def _mine(db: Session, u: M.User, tid: str) -> M.KV:
     if not r or (r.value or {}).get("owner") != u.id: raise HTTPException(404, "Transfer not found")
     return r
 
+@router.get("/transfers")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id)).all()
+    rows = sorted(rows, key=lambda r: -int((r.value or {}).get("at") or 0))[:30]
+    return {"items": [{k: s[k] for k in ("id", "at", "name", "cancelled", "doneFiles", "totalFiles", "receivedBytes", "totalBytes", "complete")} for s in (_status(db, u, r.key) for r in rows)]}
+
 @router.get("/transfers/{tid}")
 def status(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); return _status(db, u, tid)
+
+def _status(db: Session, u: M.User, tid: str) -> dict:
     t = dict(_mine(db, u, tid).value); out, done_n = [], 0
     for f in t["files"]:
         s = db.get(M.UploadSession, f["uploadId"])
@@ -90,7 +111,8 @@ def status(tid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
         elif not s: st["dropped"] = True
         out.append(st)
     complete = done_n == len(t["files"])
-    res = {"id": tid, "name": t["name"], "cancelled": t.get("cancelled", False), "files": out, "doneFiles": done_n, "totalFiles": len(out),
+    from .media_links import PRIVATE_TTL_SEC
+    res = {"id": tid, "at": t.get("at"), "viewSec": PRIVATE_TTL_SEC, "name": t["name"], "cancelled": t.get("cancelled", False), "files": out, "doneFiles": done_n, "totalFiles": len(out),
            "receivedBytes": sum(x["received"] for x in out), "totalBytes": sum(x["size"] for x in out), "complete": complete}
     if complete:   # checksum receipt: what arrived, byte for byte (sha256 of the original bytes as received, before any metadata strip)
         res["receipt"] = {"name": t["name"], "files": [{"path": x["path"], "size": x["size"], "sha256": x.get("sha256")} for x in out], "at": M.now_ms()}
@@ -98,6 +120,7 @@ def status(tid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 @router.delete("/transfers/{tid}")
 def cancel(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
     from .routes_uploads import drop
     r = _mine(db, u, tid); t = dict(r.value); dropped = 0
     for f in t["files"]:

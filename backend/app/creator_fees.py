@@ -1,4 +1,4 @@
-"""R137 creator fees: what VibeLoop keeps of each kind of sale and how this month went. Read-only. features.creatorFees is OFF.
+"""R137 creator fees: what LoopVib keeps of each kind of sale and how this month went. Read-only. features.creatorFees is OFF.
 The shares come from ledger.split, the same rule the paid path books; nothing is worked out in the app."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select

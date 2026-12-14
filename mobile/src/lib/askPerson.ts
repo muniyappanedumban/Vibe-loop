@@ -12,6 +12,12 @@ export async function mayCashOut(p: Phone, on: boolean): Promise<{ ok: boolean; 
   const r = await askPerson(p, 'Confirm it’s you to cash out'); if (r === 'yes' || r === 'web') return { ok: true };
   return { ok: false, say: r === 'nolock' ? 'This phone has no screen lock, so we can’t tell it’s you. Set one, or turn the question off in Settings → Account & security.' : 'It wasn’t confirmed that it’s you. Nothing was sent.' };
 }
+/** L1558: may a Loop be released to the public? Asked only with features.publishBiometric on and the person's own setting on (not set means on). */
+export async function mayPublish(p: Phone, featureOn: boolean, on: boolean): Promise<{ ok: boolean; say?: string }> {
+  if (!featureOn || !on) return { ok: true };
+  const r = await askPerson(p, 'Confirm it’s you to release this'); if (r === 'yes' || r === 'web') return { ok: true };
+  return { ok: false, say: r === 'nolock' ? 'This phone has no screen lock, so we can’t tell it’s you. Set one, or turn the question off in Settings → Account & security.' : 'It wasn’t confirmed that it’s you. Nothing was released.' };
+}
 /** Turning the question on needs a lock that can be asked; turning it off needs the person, unless this phone has nothing to ask with. */
 export async function mayChange(p: Phone, to: boolean): Promise<{ ok: boolean; say?: string }> {
   const r = await askPerson(p, to ? 'Confirm it’s you' : 'Confirm it’s you to turn this off');

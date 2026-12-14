@@ -7,7 +7,7 @@ export type WinReport = { reachNote?: string; window?: string; reach?: number | 
 /** A server without windows ignores the parameter: no `window` in the answer means don't show the window view at all. */
 export const hasWindows = (r: WinReport | null | undefined) => !!r && typeof r.window === 'string';
 const n = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('en-IN'));
-const inr = (p: number | null | undefined) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
+const inr = (p: number | null | undefined) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`);
 /** The tiles in order; never invents a number: missing → "—", hidden reach says why. */
 export function winTiles(r: WinReport): { label: string; value: string; note?: string }[] {
   return [

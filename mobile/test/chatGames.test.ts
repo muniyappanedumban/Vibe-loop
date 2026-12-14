@@ -17,6 +17,6 @@ test('turns', () => { assert.equal(myTurn(g({ turn: 'a' }), 'a'), true); assert.
 test('the server decides; stale moves are refetched; OFF gate; entry from the chat', () => {
   const s = __RFS(new URL('../src/chat/screens/ChatGames.tsx', import.meta.url), 'utf8');
   assert.match(s, /e\?\.status === 409\) \{ show\(e\?\.message \|\| STALE\); load\(\);/); assert.match(s, /version: g\.version, move: m/); assert.match(s, /onEvent\('game\.updated'/);
-  assert.match(s, /Games are turned off by VibeLoop\./); assert.equal(STALE, 'Someone moved first. Here is the game now.');
+  assert.match(s, /Games are turned off by LoopVib\./); assert.equal(STALE, 'Someone moved first. Here is the game now.');
   assert.match(__RFS(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'), /navigate\('ChatGamesList', \{ convId: c\.id \}\)/);
 });

@@ -31,7 +31,7 @@ export function ProductGraphic({ kind, label }: { kind: Graphic; label: string }
         {kind === 'route' && <>
           <path d="M40 210 L110 210 L110 120 L220 120 L220 50 L320 50" className="pg-path" />
           <Node x={40} y={190} icon="user" label="Pickup" tone="#5b4cf5" />
-          <Node x={320} y={70} icon="pin" label="Drop" tone="#2bd9a8" />
+          <Node x={320} y={70} icon="pin" label="Post" tone="#2bd9a8" />
           <circle r="8" fill="#d4ff3f" className="pg-runner" style={{ offsetPath: `path('M40 210 L110 210 L110 120 L220 120 L220 50 L320 50')`, animationDuration: '5s' }} />
           <g transform="translate(150 175)"><rect x="-58" y="-18" width="116" height="36" rx="18" className="pg-chip" /><text textAnchor="middle" y="5" className="pg-chip-t">Upfront fare</text></g>
         </>}
@@ -48,7 +48,7 @@ export function ProductGraphic({ kind, label }: { kind: Graphic; label: string }
         {kind === 'rider' && <>
           <path d="M50 200 C 110 200, 110 70, 180 70 S 250 200, 310 200" className="pg-path" />
           <Node x={50} y={185} icon="store" label="Pickup" tone="#5b4cf5" />
-          <Node x={310} y={185} icon="user" label="Drop" tone="#2bd9a8" />
+          <Node x={310} y={185} icon="user" label="Post" tone="#2bd9a8" />
           <circle r="8" fill="#d4ff3f" className="pg-runner" style={{ offsetPath: `path('M50 200 C 110 200, 110 70, 180 70 S 250 200, 310 200')`, animationDuration: '4.5s' }} />
           <g transform="translate(180 30)"><rect x="-70" y="-18" width="140" height="36" rx="18" className="pg-chip" /><text textAnchor="middle" y="5" className="pg-chip-t">Paid twice a week</text></g>
         </>}

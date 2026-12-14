@@ -157,13 +157,12 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
     if not u: raise HTTPException(404, "Account not found")
     if u.id == a.id: raise HTTPException(403, "Somebody else has to act on your own account")
     if u.role in STAFF_ROLES and b.action != "dismiss": raise HTTPException(400, "Staff accounts are handled by the owner")
+    from . import device_block as DB, suspend_days as SD
     until, devices = None, 0
     if b.devices:
-        from . import device_block as DB
         if b.action != "block": raise HTTPException(400, "Only a block can reach the devices")
         if not DB.on(db): raise HTTPException(403, "Blocking devices is off")
     if b.days:
-        from . import suspend_days as SD
         if b.action != "suspend": raise HTTPException(400, "Only a suspension can end after some days")
         if not SD.on(db): raise HTTPException(403, "Suspensions with an end are off")
         db.refresh(u, with_for_update=True)
@@ -189,7 +188,7 @@ def rules(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     from .suspend_days import CHOICES, on as days_on
     from .device_block import on as devices_on
     return {**_cfg(db, None), "suspendDays": CHOICES if days_on(db) else [], "deviceBlock": devices_on(db), "locked": LOCKED, "actions": ACTIONS, "apps": APPS,
-            "honestLimit": "With end-to-end encryption VibeLoop cannot read private chats and calls; safety there is on-phone checks and reports (a lawyer to confirm IT Rules 2021 rule 4(2))."}
+            "honestLimit": "With end-to-end encryption LoopVib cannot read private chats and calls; safety there is on-phone checks and reports (a lawyer to confirm IT Rules 2021 rule 4(2))."}
 
 
 def closed_before(cut: int) -> list:

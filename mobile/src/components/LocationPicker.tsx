@@ -1,9 +1,10 @@
 // Location picker (v7 Google Maps): search places, "use my area" (approximate), map preview, remove.
 // Privacy (v6 §12): nothing is read until the user taps; your own position is rounded to ~1 km (2 decimals) and only the
 // area name is shown; a searched public place (a park, a café) keeps its real coordinates. The Maps key never leaves the
-// server — search/preview go through /places/*. Without a key the server falls back to places already used on VibeLoop
+// server — search/preview go through /places/*. Without a key the server falls back to places already used on LoopVib
 // and previews 404, so MapPreview shows a plain location card instead of a map.
 import { t as $t } from '../lib/config';
+import { askPlace } from '../lib/placePerm';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, Image, ActivityIndicator, ScrollView, Linking, Platform } from 'react-native';
@@ -48,9 +49,9 @@ export function MapPreview({ lat, lng, name, h = 150, zoom = 14 }: { lat: number
 export function LocationPicker({ visible, onClose, onPick, current }: { visible: boolean; onClose: () => void; onPick: (p: PickedPlace | null) => void; current?: PickedPlace | null }) {
   const [q, setQ] = useState(''); const [hits, setHits] = useState<Hit[]>([]); const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(''); const [area, setArea] = useState<{ lat: number; lng: number } | null>(null);
-  const [sel, setSel] = useState<PickedPlace | null>(current ?? null); const [off, setOff] = useState(false);
+  const [sel, setSel] = useState<PickedPlace | null>(current ?? null); const [off, setOff] = useState(false); const [unnamed, setUnnamed] = useState(false);   // "use my area" found the spot but no name: the typed name belongs to that spot
   const seq = useRef(0);
-  useEffect(() => { if (visible) { setSel(current ?? null); setNote(''); } }, [visible]);
+  useEffect(() => { if (visible) { setSel(current ?? null); setNote(''); setUnnamed(false); } }, [visible]);
 
   useEffect(() => {   // debounced search (server: Google when the key is set, else places used on public posts)
     const term = q.trim(); if (term.length < 2 || !online()) { setHits([]); return; }
@@ -58,7 +59,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
     const t = setTimeout(() => {
       setBusy(true);
       call<{ items: Hit[]; provider: string; degraded?: boolean }>('GET', `/places/search?q=${encodeURIComponent(term)}${area ? `&lat=${area.lat}&lng=${area.lng}` : ''}`)
-        .then(d => { if (my !== seq.current) return; setHits(d.items); setNote(d.degraded ? 'Map search is unavailable right now — showing places used on VibeLoop.' : d.provider === 'vibeloop' && !d.items.length ? 'No match yet — you can still use the typed name.' : ''); })
+        .then(d => { if (my !== seq.current) return; setHits(d.items); setNote(d.degraded ? 'Map search is unavailable right now — showing places used on LoopVib.' : d.provider === 'vibeloop' && !d.items.length ? 'No match yet — you can still use the typed name.' : ''); })
         .catch((e: ApiError) => { if (my !== seq.current) return; if (e.status === 403) setOff(true); setHits([]); setNote(e.status === 403 ? '' : e.message); })
         .finally(() => my === seq.current && setBusy(false));
     }, 350);
@@ -66,16 +67,16 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
   }, [q, area]);
 
   const useMyArea = async () => {   // asks for the OS permission only now, on tap
-    setBusy(true); setNote('');
+    setBusy(true); setNote(''); setUnnamed(false);
     try {
-      const p = await Location.requestForegroundPermissionsAsync();
+      const p = await askPlace(Location);
       if (!p.granted) { setNote('Location permission is off. Search for a place instead — nothing else needs it.'); return; }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const c = { lat: coarse(pos.coords.latitude), lng: coarse(pos.coords.longitude) }; setArea(c);
       let name = '';
       if (online()) { try { name = areaName((await call<{ name: string }>('GET', `/places/reverse?lat=${c.lat}&lng=${c.lng}`)).name); } catch (e: any) { if (e?.status === 403) { setOff(true); return; } } }
       if (!name) { try { const g = (await Location.reverseGeocodeAsync({ latitude: c.lat, longitude: c.lng }))[0]; name = areaName([g?.district || g?.name, g?.city || g?.subregion].filter(Boolean).join(', ')); } catch { /* no name: ask for it */ } }
-      if (!name) { setNote("We couldn't find your area's name. Type it above."); return; }   // never numbers: the server refuses them as a place
+      if (!name) { setUnnamed(true); setNote("We couldn't find your area's name. Type it above."); return; }   // never numbers: the server refuses them as a place
       setSel({ place: name, lat: c.lat, lng: c.lng, approximate: true });
     } catch { setNote("Couldn't get your location. Search for a place instead."); }
     finally { setBusy(false); }
@@ -104,10 +105,10 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
                 style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: sel?.place === h.name ? C.violetSoft : C.surface, borderRadius: R.lg, padding: S.md }}>
                 <Icon name="pin" size={18} color={C.violet} />
                 <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{h.name}</Text>{h.address ? <Text style={T.small} numberOfLines={1}>{h.address}</Text> : null}</View>
-                {h.source === 'vibeloop' ? <Tag label={$t("app.components.LocationPicker.on_vibeloop", "ON VIBELOOP")} /> : null}
+                {h.source === 'vibeloop' ? <Tag label={$t("app.components.LocationPicker.on_vibeloop", "ON LOOPVIB")} /> : null}
               </Pressable>))}
             {typed.length >= 2 && !hits.some(h => h.name.toLowerCase() === typed.toLowerCase()) ? (
-              <Pressable onPress={() => setSel({ place: typed.slice(0, 80), lat: null, lng: null, approximate: true })} accessibilityRole="button" style={{ padding: S.md }}>
+              <Pressable onPress={() => setSel({ place: typed.slice(0, 80), lat: unnamed && area ? area.lat : null, lng: unnamed && area ? area.lng : null, approximate: true })} accessibilityRole="button" style={{ padding: S.md }}>
                 <Text style={[T.body, { color: C.violet }]}>{$t("app.components.LocationPicker.use", "Use “")}{typed.slice(0, 80)}” as the place name</Text>
               </Pressable>) : null}
             {sel ? <View style={{ gap: S.sm, marginTop: S.sm }}>

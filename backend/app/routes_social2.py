@@ -3,7 +3,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
-from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
@@ -97,6 +96,11 @@ def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Quer
     if kind == "unread": q = q.where(M.Notice.read == False)  # noqa: E712
     elif kind: q = q.where(M.Notice.kind == kind)
     if before is not None: q = q.where(or_(M.Notice.at < before, and_(M.Notice.at == before, M.Notice.id < beforeId)) if beforeId else M.Notice.at < before)
+    from .config_resolver import resolve
+    from .push import GLOW_ONLY, HUSH_NAMED
+    on = resolve(db, u)["modules"]      # a side the admin switched off: its notices are kept and come back with it; account, money and safety ones always show
+    if on.get("chat") is not True: q = q.where(M.Notice.kind.not_in(HUSH_NAMED - {"orbit", "mention"} | {"screenshot", "mood"}), or_(M.Notice.module != "chat", M.Notice.kind.not_in(GLOW_ONLY | {"mention"})))
+    if on.get("social") is not True: q = q.where(or_(M.Notice.module == "chat", M.Notice.kind.not_in(GLOW_ONLY | {"mention"})))
     rows = db.scalars(q.order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(limit + 1)).all()
     from .duress import visible_notices; rows = visible_notices(db, u.id, rows)
     return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None, "nextBeforeId": rows[limit - 1].id if len(rows) > limit else None}
@@ -130,7 +134,7 @@ def _moderate(db: Session, tid: str, uid: str, u: M.User):
 def kick(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, target = _moderate(db, tid, uid, u)
     if not target: raise HTTPException(404, "Not a member")
-    db.delete(target)
+    db.delete(target); from .group_perms import left; left(db, t.id, uid)
     if t.invite_code:                                                     # sweep 4: a kicked member can't walk back in with the old code
         from .routes_chat import new_code; t.invite_code = new_code()
     audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
@@ -140,6 +144,7 @@ def ban(tid: str, uid: str, b: BanIn | None = None, u: M.User = Depends(current_
     t, target = _moderate(db, tid, uid, u)
     if not db.get(M.User, uid): raise HTTPException(404, "Unknown user")
     if target: db.delete(target)
+    from .group_perms import left; left(db, t.id, uid)
     if not db.get(M.TownBan, (t.id, uid)): db.add(M.TownBan(town_id=t.id, user_id=uid, by=u.id, reason=(b.reason if b else "")))
     audit(db, u.handle, "town.ban", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
@@ -203,7 +208,7 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
     if dur > mx + 0.5: raise HTTPException(400, f"Echoes are up to {mx} seconds")
     if db.scalar(select(func.count()).select_from(M.Echo).where(M.Echo.post_id == p.id, M.Echo.by == u.id)) >= 3: raise HTTPException(429, "Up to 3 Echoes per post")
     e = M.Echo(post_id=p.id, by=u.id, url=b.url, duration_sec=int(round(dur))); db.add(e)
-    if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left an Echo on your Drop", body="10-second voice reaction", route="Comments", params={"id": p.id}))
+    if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left a voice reply on your post", body="10-second voice reaction", route="Comments", params={"id": p.id}))
     db.commit(); return _echo_json(db, e, u)
 
 @router.get("/posts/{pid}/echoes")
@@ -211,7 +216,8 @@ def list_echoes(pid: str, u: M.User = Depends(current_user), db: Session = Depen
     from .routes_feed import viewable_post, blocked_ids
     _on(db, u, "echoes"); p = viewable_post(db, pid, u)
     from .leaving import away_sql
-    rows = list(db.scalars(select(M.Echo).where(M.Echo.post_id == p.id, away_sql(M.Echo.by, u.id)).order_by(M.Echo.at.desc()).limit(100)))   # in the query: hidden echoes no longer use up the 100
+    ok = M.Echo.by.in_([u.id, p.author_id]) if p.audience == "chosen" and p.author_id != u.id else True      # nobody but the author learns who else was chosen
+    rows = list(db.scalars(select(M.Echo).where(M.Echo.post_id == p.id, ok, away_sql(M.Echo.by, u.id)).order_by(M.Echo.at.desc()).limit(100)))   # in the query: hidden echoes no longer use up the 100
     return [_echo_json(db, e, u) for e in rows]
 
 @router.delete("/echoes/{eid}")
@@ -310,7 +316,7 @@ def hood_owner(tid: str, b: HoodOwnerIn, u: M.User = Depends(current_user), db: 
     from .v2common import blocked_between
     if not new or not who or new.role != "admin" or who.suspended or blocked_between(db, u.id, who.id) or gone_for(u, who): raise HTTPException(409, "Pick one of the Hood's admins")
     mem.role, new.role, t.owner_id = "admin", "owner", who.id
-    db.add(M.Notice(user_id=who.id, kind="system", title=f"You now own the Hood {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
+    db.add(M.Notice(user_id=who.id, kind="system", title=f"You now run the local group {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
     from .routes_chat import town_json
     return town_json(db, t, u)
 
@@ -329,8 +335,9 @@ def hood_decide(tid: str, uid: str, decision: str, u: M.User = Depends(current_u
     if not r: raise HTTPException(404, "No pending request")
     db.delete(r)
     from .leaving import gone_for
+    from .campus_buzz import may_enter      # L997: nobody under 18 enters a campus Town
     who = db.get(M.User, r.user_id); was = db.get(M.TownMember, (t.id, r.user_id))
-    joined = decision == "approve" and not was and not db.get(M.TownBan, (t.id, r.user_id)) and not gone_for(u, who)      # banned or gone since asking: not let in
+    joined = decision == "approve" and not was and not db.get(M.TownBan, (t.id, r.user_id)) and not gone_for(u, who) and may_enter(db, t, who)      # banned or gone since asking: not let in
     if joined: db.add(M.TownMember(town_id=t.id, user_id=r.user_id, role="member"))
     from .v2common import chat_notice
     if who and not gone_for(None, who):      # told what really happened: never "Welcome" to somebody who wasn't let in
@@ -349,4 +356,5 @@ def hood_delete_board(tid: str, bid: str, u: M.User = Depends(current_user), db:
     t, _ = _mod(db, tid, u)
     x = db.get(M.TownBoard, bid[:40])
     if not x or x.town_id != t.id: raise HTTPException(404, "Board post not found")
+    from .town_board import forget_post; forget_post(db, x.id)     # L1025: its pin and comments go with it
     db.delete(x); audit(db, u.handle, "town.board_delete", f"{t.id} {bid}"); db.commit(); return {"ok": True}

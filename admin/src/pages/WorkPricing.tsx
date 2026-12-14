@@ -62,9 +62,9 @@ export function WorkPricing() {
     <div className="grid">
       <div className="kpis">
         <Kpi label="Price book" value={`v${book.version}`} sub={`${book.drafts} unpublished draft${book.drafts === 1 ? '' : 's'}`} />
-        <Kpi label="Live work SKUs" value={String(rows.filter(i => i.active).length)} sub={`of ${rows.length}`} />
-        <Kpi label="Outside approved range" value={String(bad.length)} sub={bad.length ? 'disable before go-live' : 'none'} tone={bad.length ? 'bad' : 'good'} />
-        <Kpi label="Candidate fee" value="₹0" sub="always: candidates never pay" tone="good" />
+        <Kpi label="Prices in use" value={String(rows.filter(i => i.active).length)} sub={`of ${rows.length}`} />
+        <Kpi label="Outside approved range" value={String(bad.length)} sub={bad.length ? 'turn these off before launch' : 'none'} tone={bad.length ? 'bad' : 'good'} />
+        <Kpi label="Candidate fee" value="₹0" sub="Always: people looking for work never pay" tone="good" />
       </div>
       {msg ? <p className="small">{msg}</p> : null}
       {bad.length ? <Card title="Needs attention">

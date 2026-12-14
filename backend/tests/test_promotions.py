@@ -46,7 +46,7 @@ def place(uid="usr_riya", state="", **profile):
 def test_states_publish_hold_release_stop_archive(client, admin, riya):
     rev = staff(client, "u5"); bid = brand(client, admin); place()
     p = client.post("/admin/promotions", json=P(bid), headers=admin).json(); pid = p["id"]
-    assert p["status"] == "draft" and p["label"] == "From VibeLoop" and p["mine"] is True
+    assert p["status"] == "draft" and p["label"] == "From LoopVib" and p["mine"] is True
     assert act(client, rev, pid, "approve").status_code == 409  # not submitted yet
     assert act(client, admin, pid, "submit").json()["status"] == "in_review"
     assert act(client, admin, pid, "approve").status_code == 403  # you can't review what you wrote
@@ -114,13 +114,13 @@ def test_brand_rules_labels_and_assigned_admins(client, admin, riya):
     assert client.post("/admin/promotions", json=P(own, klass="commercial"), headers=admin).status_code == 400
     assert client.post("/admin/promotions", json=P(own, klass="external"), headers=admin).status_code == 400
     bad = client.post("/admin/promotions", json=P(partner, klass="official"), headers=admin)
-    assert bad.status_code == 400 and "From VibeLoop" in bad.json()["detail"]  # a partner can never be labelled as ours
+    assert bad.status_code == 400 and "From LoopVib" in bad.json()["detail"]  # a partner can never be labelled as ours
     sp = live(client, admin, amy, P(partner, klass="commercial", title="Acme offer"))
     it = slot(client, riya)
     assert it["id"] == sp["id"] and it["label"] == "Sponsored" and it["labelText"] == "Sponsored · Acme Foods" and it["brand"]["name"] == "Acme Foods"
     assert it["skippable"] is True and it["skipAfterSec"] == 0 and it["maxSec"] == 0 and it["priority"] == "commercial"
     ours = live(client, admin, amy, P(own, klass="internal"))
-    assert slot(client, riya)["labelText"] == "From VibeLoop"  # own brands outrank sponsored on the ladder
+    assert slot(client, riya)["labelText"] == "From LoopVib"  # own brands outrank sponsored on the ladder
     # an archived brand stops serving at once, and can't take new promotions
     client.post(f"/admin/brands/{own}/archive", headers=admin)
     assert sid(client, riya) == sp["id"]
@@ -153,7 +153,9 @@ def test_validation(client, admin):
     assert code(P(bid, **{**full, "media": None})) == 400 and code(P(bid, format="image")) == 400 and code(P(bid, format="video", media=IMG)) == 400
     assert code(P(bid, format="text", media=IMG)) == 400 and code(P(bid, format="carousel")) == 400 and code(P(bid, surfaces=["chat_list"])) == 400 and code(P(bid, surfaces=[])) == 400
     assert code(P(bid, skippable=False, maxSec=5)) == 400  # only the full-screen slot can be non-skippable
-    assert code(P(bid, **full, skippable=False, maxSec=10)) == 400 and code(P(bid, **full, skippable=False, maxSec=6)) == 200
+    WHY = {"mandatoryReason": "Safety update every person must see once"}
+    assert code(P(bid, **full, skippable=False, maxSec=10, **WHY)) == 400 and code(P(bid, **full, skippable=False, maxSec=6, **WHY)) == 200
+    assert code(P(bid, **full, skippable=False, maxSec=6)) == 400 and code(P(bid, **full, skippable=False, maxSec=6, mandatoryReason="short")) == 400   # gap L1554: a mandatory one says why
     assert code(P(bid, modules=["hush"])) == 400  # Hush stays ad-free
     assert code(P(bid, cta={"label": "Open"})) == 400 and code(P(bid, cta={"label": "Open", "deepLink": "vibeloop://open/Stash?id=1"})) == 200
     assert code(P(bid, cta={"label": "Open", "deepLink": "javascript:alert(1)"})) == 422 and code(P(bid, cta={"label": "Open", "url": "http://insecure.example"})) == 422
@@ -202,7 +204,7 @@ def test_ladder_location_caps_and_teens(client, admin, riya):
     it = slot(client, riya, surface="launch"); assert it["id"] == g["id"] and it["format"] == "fullscreen" and it["skipAfterSec"] == 5 and it["media"] == IMG
     act(client, admin, g["id"], "stop", reason="done")
     # non-skippable: off unless switched on, then at most two a day
-    ns = live(client, admin, rev, P(bid, format="fullscreen", surfaces=["launch"], media=IMG, skippable=False, maxSec=5, perUserDaily=20))
+    ns = live(client, admin, rev, P(bid, format="fullscreen", surfaces=["launch"], media=IMG, skippable=False, maxSec=5, perUserDaily=20, mandatoryReason="Launch notice everyone sees once"))
     assert sid(client, riya, surface="launch") is None
     client.put("/admin/promotions/settings", json={"nonSkippable": True}, headers=admin)
     got = [sid(client, riya, surface="launch") for _ in range(3)]
@@ -288,15 +290,15 @@ def test_row1554_a_paid_or_partner_promotion_never_reads_like_a_notice_from_vibe
     """ONE LIST 1554: commercial/external promotions can't borrow our voice (title, text, button, brand name; look-alikes too); our own notices can."""
     bid = brand(client, admin); partner = brand(client, admin, "Acme", "partner")
     def code(body): return client.post("/admin/promotions", json=body, headers=admin).status_code
-    for t, x in (("VibeLoop: claim your reward", ""), ("Vibe-Loop deals", ""), ("V1be.L00p week", ""), ("Vib\u200beLoop", ""), ("VibeL\u043eop", ""), ("V\u00edbeL\u00f6op", ""),
+    for t, x in (("LoopVib: claim your reward", ""), ("Vibe-Loop deals", ""), ("V1be.L00p week", ""), ("Vib\u200beLoop", ""), ("VibeL\u043eop", ""), ("V\u00edbeL\u00f6op", ""),
                  ("Security alert", "Tap now"), ("Sale", "Verify your account to keep it"), ("Your account is suspended", ""), ("Account locked", ""),
                  ("Official notice", ""), ("Team Vibe says hi", ""), ("System update", "reset your password"), ("Your OTP", ""), ("Finish KYC", ""),
                  ("Action required", ""), ("Payment failed", "try again"), ("Refund issued", ""), ("Log in to claim", ""), ("Hush team", ""), ("Glow", "")):
         assert code(TOAST(partner, klass="commercial", title=t, text=x)) == 400, t
         assert code(TOAST(partner, klass="external", title=t, text=x)) == 400, t
-    assert code(TOAST(partner, klass="commercial", title="Diwali drop", text="50% off shoes", cta={"label": "VibeLoop help", "url": "https://acme.example"})) == 400   # the button
-    fake = brand(client, admin, "VibeLoop Support", "partner")
+    assert code(TOAST(partner, klass="commercial", title="Diwali drop", text="50% off shoes", cta={"label": "LoopVib help", "url": "https://acme.example"})) == 400   # the button
+    fake = brand(client, admin, "LoopVib Support", "partner")
     assert code(TOAST(fake, klass="commercial", title="Diwali drop")) == 400                                                                  # the brand's own name
     for ok in ("Diwali drop", "Official store: 50% off", "official merchandise", "Glow serum, solar system toys", "Hush puppies on sale"):
         assert code(TOAST(partner, klass="commercial", title=ok, text="50% off shoes")) == 200, ok
-    assert code(TOAST(bid, title="VibeLoop: security alert", text="Check your account")) == 200          # our own notices keep their words
+    assert code(TOAST(bid, title="LoopVib: security alert", text="Check your account")) == 200          # our own notices keep their words

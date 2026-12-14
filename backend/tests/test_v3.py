@@ -117,7 +117,7 @@ def test_ads_slot_only_for_enabled_slab(client, riya, admin):
     r = client.get("/ads/slot?place=feed", headers=riya).json()
     assert r["ad"] and r["ad"]["label"] == "Sponsored" and r["frequency"] == 8
     assert client.get("/ads/slot?place=explore", headers=riya).json()["ad"] is None  # place not enabled for slab
-    client.put("/admin/ads", headers=admin, json=[*client.get("/admin/ads", headers=admin).json(), {"id": "ad_set", "title": "Our news", "url": "https://example.com/x", "sponsor": "VibeLoop", "places": ["settings"], "active": True}])
+    client.put("/admin/ads", headers=admin, json=[*client.get("/admin/ads", headers=admin).json(), {"id": "ad_set", "title": "Our news", "url": "https://example.com/x", "sponsor": "LoopVib", "places": ["settings"], "active": True}])
     s = lambda: client.get("/ads/slot?place=settings", headers=riya).json()["ad"]; assert s() is None      # off until the admin picks the place  # noqa: E731
     client.put("/admin/ads/slabs", json={"starter": {"enabled": True, "places": ["settings"], "frequency": 8}}, headers=admin); assert s()["id"] == "ad_set"
     assert client.put("/admin/ads/slabs", json={"nope": {"enabled": True}}, headers=admin).status_code == 400
@@ -188,6 +188,7 @@ def test_genz_names_in_config(client, admin):
     assert [i["key"] for i in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
     s = c["languages"]["strings"]; assert s["module.social"] == "Glow" and s["module.chat"] == "Hush" and s["name.store"] == "Kiosk"
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     assert client.get("/app-config?lang=hi").json()["languages"]["strings"]["module.social"] == "ग्लो"
 
 

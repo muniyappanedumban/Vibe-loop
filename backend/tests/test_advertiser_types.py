@@ -23,5 +23,5 @@ def test_normal_then_professional_follows_the_account_mode(client, admin, riya):
 
 
 def test_house_ads_are_labelled(client, admin):
-    r = client.put("/admin/ads", json=[{"title": "VibeLoop tip", "url": "https://vibeloop.app/tips", "sponsor": "VibeLoop"}], headers=admin)
+    r = client.put("/admin/ads", json=[{"title": "LoopVib tip", "url": "https://vibeloop.app/tips", "sponsor": "LoopVib"}], headers=admin)
     assert r.status_code == 200 and all(x["advertiserType"] == "house" for x in client.get("/admin/ads", headers=admin).json())

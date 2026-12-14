@@ -13,6 +13,10 @@ CERT_EVERY = 6 * HOUR
 CERT_DAYS = 14
 
 
+def _tls() -> ssl.SSLContext:
+    """Certificate check context: TLS 1.2 or newer only (CodeQL insecure-protocol)."""
+    c = ssl.create_default_context(); c.minimum_version = ssl.TLSVersion.TLSv1_2; return c
+
 def _a(key: str, firing: bool, severity: str, title: str, detail: str, runbook: str = "Admin → Vitals") -> dict:
     return {"key": key, "firing": bool(firing), "severity": severity, "title": title, "detail": detail[:500], "runbook": runbook}
 
@@ -66,7 +70,8 @@ def _senders(db: Session) -> dict:
 
 def hosts() -> list[str]:
     from .config import PUBLIC_API_URL
-    us = [urlsplit(u) for u in (PUBLIC_API_URL, os.environ.get("SITE_URL", ""))]
+    from .host_aliases import pairs
+    us = [urlsplit(u) for u in (PUBLIC_API_URL, os.environ.get("SITE_URL", ""), *(f"https://{new}" for _, new in pairs()))]
     return list(dict.fromkeys(f"{u.hostname}:{u.port or 443}" for u in us if u.scheme == "https" and u.hostname))
 
 
@@ -74,7 +79,7 @@ def _days_left(host: str) -> int:
     """Days until the certificate ends; 0 when it has ended or isn't valid for this name. OSError: nobody answered."""
     name, port = host.rsplit(":", 1)
     try:
-        with socket.create_connection((name, int(port)), timeout=5) as s, ssl.create_default_context().wrap_socket(s, server_hostname=name) as t: end = t.getpeercert()["notAfter"]
+        with socket.create_connection((name, int(port)), timeout=5) as s, _tls().wrap_socket(s, server_hostname=name) as t: end = t.getpeercert()["notAfter"]
     except ssl.SSLCertVerificationError: return 0
     return max(0, int((ssl.cert_time_to_seconds(end) - time.time()) // 86400))
 
@@ -150,7 +155,7 @@ def mail(db: Session, to: list[str], alerts: list[dict]) -> bool:
     cfg = dict(cfg); db.commit()      # nothing is held while the mail server is asked
     body = "\n\n".join(f"{a['title']}\n{a['detail']}" for a in alerts) + "\n\nOpen the admin console, Vitals."; ok = False
     for x in to[:5]:
-        r = smtp.send_note(cfg, to=x, subject=f"VibeLoop: {alerts[0]['title']}", body=body); ok |= bool(r["ok"])
+        r = smtp.send_note(cfg, to=x, subject=f"LoopVib: {alerts[0]['title']}", body=body); ok |= bool(r["ok"])
         if not r["ok"]: log.error("alert email failed: %s", r["message"])
     return ok
 

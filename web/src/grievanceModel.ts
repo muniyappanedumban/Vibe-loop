@@ -5,13 +5,23 @@ export const SUPPORT_EMAIL = 'support@dendo.store';
 export type GrievanceAnswer = { configured?: boolean; title?: string; body?: string; contacts?: { type?: string; label?: string; value?: string }[]; ackHours?: number; resolveDays?: number };
 export type GrievanceView = { title: string; body: string; contacts: { kind: 'email' | 'phone' | 'link' | 'text'; label: string; value: string; href?: string }[]; times: string; pending: boolean };
 
-export function grievanceView(d: GrievanceAnswer | null | undefined): GrievanceView {
+/** vl5tab: GET /legal/company (Admin > Company & legal details). Used when the grievance page isn't published. */
+export type CompanyAnswer = { supportEmail?: string; grievanceOfficer?: { name?: string; email?: string; postalAddress?: string; phone?: string } };
+const okEmail = (v: unknown): v is string => typeof v === 'string' && /^[^@\s<>]+@[^@\s<>]+\.[A-Za-z]{2,}$/.test(v.trim());
+
+export function grievanceView(d: GrievanceAnswer | null | undefined, co?: CompanyAnswer | null): GrievanceView {
   const times = d && Number.isFinite(d.ackHours) && Number.isFinite(d.resolveDays) ? `We acknowledge within ${d.ackHours} hours and resolve within ${d.resolveDays} days.` : '';
   const contacts = (d?.contacts ?? []).filter(c => typeof c?.value === 'string' && c.value.trim()).map(c => {
     const v = c.value!.trim(), kind = c.type === 'email' ? 'email' : c.type === 'phone' ? 'phone' : /^https:\/\//.test(v) ? 'link' : 'text';
     return { kind, label: (c.label || '').trim() || v, value: v, href: kind === 'email' ? `mailto:${v}` : kind === 'phone' ? `tel:${v.replace(/[^\d+]/g, '')}` : kind === 'link' ? v : undefined } as GrievanceView['contacts'][number];
   });
+  const go = co?.grievanceOfficer, sup = okEmail(co?.supportEmail) ? co!.supportEmail!.trim() : SUPPORT_EMAIL;
+  if ((!d || d.configured !== true || !contacts.length) && go?.name?.trim() && okEmail(go.email)) {
+    const c: GrievanceView['contacts'] = [{ kind: 'email', label: go.email.trim(), value: go.email.trim(), href: `mailto:${go.email.trim()}` }];
+    if (go.phone?.trim()) c.push({ kind: 'phone', label: go.phone.trim(), value: go.phone.trim(), href: `tel:${go.phone.replace(/[^\d+]/g, '')}` });
+    return { title: 'Grievance Officer', body: [go.name.trim(), go.postalAddress?.trim()].filter(Boolean).join(', '), contacts: c, times, pending: false };
+  }
   if (!d || d.configured !== true || !contacts.length)
-    return { title: 'Complaints', body: 'Have a complaint? Send it through Helpdesk or by email.', contacts: [{ kind: 'email', label: 'Support', value: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` }], times, pending: true };
+    return { title: 'Complaints', body: 'Have a complaint? Send it through Helpdesk or by email.', contacts: [{ kind: 'email', label: 'Support', value: sup, href: `mailto:${sup}` }], times, pending: true };
   return { title: (d.title || '').trim() || 'Grievance Officer', body: (d.body || '').trim(), contacts, times, pending: false };
 }

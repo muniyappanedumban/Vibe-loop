@@ -20,7 +20,7 @@ class ActiveDay(Base):
 
 _seen: set[tuple[str, str]] = set(); _seen_day = [""]; _lock = threading.Lock()
 
-# VibeLoop is India-only: activity days follow the IST calendar (Asia/Kolkata, UTC+05:30, no daylight saving), so use
+# LoopVib is India-only: activity days follow the IST calendar (Asia/Kolkata, UTC+05:30, no daylight saving), so use
 # between 00:00 and 05:29 IST counts on the right day. A fixed offset avoids depending on the OS tz database.
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
 

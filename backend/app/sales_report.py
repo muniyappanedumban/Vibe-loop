@@ -1,4 +1,4 @@
-"""Audit C-72: what was sold, by item and by state. Money collected is not VibeLoop's money: `kept` is the platform's own share in the ledger, after
+"""Audit C-72: what was sold, by item and by state. Money collected is not LoopVib's money: `kept` is the platform's own share in the ledger, after
 refunds. Real, confirmed orders only; states with few buyers are folded into "Other", and "Other" takes the
 smallest state shown until it has enough buyers itself: one person's purchases can't be read from it, nor from the total minus the states.
   GET /admin/finance/sales?months&includeTest"""
@@ -42,4 +42,4 @@ def sales(months: int = Query(3, ge=1, le=36), includeTest: bool = False, a: M.U
     audit(db, a.handle, "finance.sales.view", f"months={months} includeTest={includeTest}"); db.commit()
     big = lambda xs: sorted(xs, key=lambda x: -x["collected"])
     return {"unit": "paise", "from": start, "includesTest": includeTest, "byKind": big(items), "byPlan": big(subs), "services": services, "byState": big([{"state": k, **v} for k, v in states.items()]),
-            "note": "Collected is what people paid. Kept is VibeLoop's own share after refunds, GST included; the rest is creators' money or ad money not spent yet. Neither is profit."}
+            "note": "Collected is what people paid. Kept is LoopVib's own share after refunds, GST included; the rest is creators' money or ad money not spent yet. Neither is profit."}

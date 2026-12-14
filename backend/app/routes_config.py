@@ -3,7 +3,7 @@ import jwt, json, hashlib, re
 from typing import Literal
 from fastapi.responses import Response
 from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request, Query
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -57,6 +57,12 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     cfg = {**cfg, "promotions": PSx.public(db)}
     from . import catalog10k as CATx  # CAT10K: server-side on/off for the 10,000-entry catalogue
     cfg = {**cfg, "catalog": CATx.public(db)}
+    from . import simple_places as SPx  # Simple LoopVib: the item on Home and the items under Tools, for this person
+    cfg = {**cfg, "simple": SPx.public(db, cfg.get("features") or {})}
+    from . import clear_sound as CSx  # Clear sound and picture: what this person may use, and the admin's range
+    cfg = {**cfg, "sound": CSx.public(db, cfg.get("features") or {})}
+    from . import rji_label as RLx  # the assistant's name, version, line and "what is new", set by the admin; the one source for app, admin, help and landing
+    cfg = {**cfg, "assistant": RLx.public(db, cfg.get("features") or {})}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
@@ -66,6 +72,11 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .glow_discovery import mood_names
     from .vibemoji_art import hidden, pictures
     cfg = {**cfg, "moods": mood_names(db), "vibemojiHidden": hidden(db), "vibemojiPictures": pictures(db) if (cfg.get("features") or {}).get("vibemojiPictures") is True else {}}
+    from .config import IS_PROD
+    from .feature_registry import STAFF_ONLY as STAFF_AIDS      # not this module's STAFF_ONLY (config sections only staff see), which is used below
+    from .perms import STAFF_ROLES
+    if IS_PROD and not (u and (u.role in STAFF_ROLES or u.role == "owner")):      # showNotReady, demoMode: staff and development aids, never shown to people in production (defaults unchanged)
+        cfg = {**cfg, "features": {**(cfg.get("features") or {}), **dict.fromkeys(STAFF_AIDS, False)}}
     cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
     cfg = {k: v for k, v in cfg.items() if k not in STAFF_ONLY}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
@@ -120,8 +131,8 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.put("/admin/config/{layer_key}")
-def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
-    return save_layer(db, a, layer_key, override, was)
+def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20), why: str | None = Query(None, max_length=300)):
+    return save_layer(db, a, layer_key, override, was, why=(why or "").strip())
 
 def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True, why: str = "", asked_by: str | None = None):
     """asked_by: an approved change of that person, who was checked when asking (config_approval). Returns the 202 answer instead while changes wait for a second person."""
@@ -139,12 +150,13 @@ def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str 
     if not asked_by:
         SG.check(db, a, layer_key, before, override, was)
         if (g := CA.gate(db, a, layer_key, before, override, why)): return g
+    elif layer_key.startswith("plan:"): SG.no_paywall(before, override)      # L1469: an approved change too (vibeloop4 FIX 1): "never" isn't a permission
     from .media_publish import files_in, goes_live
     old = set(files_in(before))
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
         if f not in old: goes_live(db, f, asked_by or a.id, "A picture in the settings")
     db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
-    audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}")
+    audit(db, a.handle, "config.layer_put", (f"{layer_key} v{v} · reason: {why}" if why else f"{layer_key} v{v}")[:200])   # the reason a sensitive switch asks for (Admin Manager V2)
     if commit: db.commit()
     return {"ok": True, "version": v}
 
@@ -217,15 +229,41 @@ def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db:
 def zones_tag(z: dict) -> str: return hashlib.sha256(json.dumps(list(z.items())).encode()).hexdigest()[:16]
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
+@router.get("/admin/zones/at")
+def zone_at(lat: float, lng: float, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Which zone a point on the map falls in, and whether drawn areas are switched on. For the admin map only: no person is looked up."""
+    from . import map_shapes as _MS
+    if not _MS.in_india(lat, lng): raise HTTPException(400, "The point must be inside India")
+    zs = R.zones(db); k = _MS.pick(zs, lat, lng)
+    return {"zone": k, "name": (zs.get(k) or {}).get("name") if k else None, "on": _MS.is_on(R.layers(db))}
+@router.get("/admin/zones/reach")
+def zone_reach(zone: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """How many PIN codes with a known location lie inside a zone's drawn areas (a count; people are not counted or listed)."""
+    from . import map_shapes as _MS
+    from .geo_india import GeoPin
+    z = R.zones(db).get(zone)
+    if not z: raise HTTPException(404, "No such zone")
+    shapes = [s_ for s_ in (z.get("shapes") or []) if _MS.validate(s_) is None]
+    located = db.scalar(select(func.count()).select_from(GeoPin).where(GeoPin.lat.isnot(None))) or 0
+    if not shapes or not located: return {"zone": zone, "pins": 0, "located": located, "on": _MS.is_on(R.layers(db))}
+    lats = [p[0] for s_ in shapes for p in ([[s_["lat"] - s_["km"] / 100, 0], [s_["lat"] + s_["km"] / 100, 0]] if s_["type"] == "circle" else _MS.points_of(s_))]
+    rows = db.execute(select(GeoPin.lat, GeoPin.lng).where(GeoPin.lat.between(min(lats), max(lats))).limit(200000)).all()
+    n = sum(1 for la, ln in rows if ln is not None and any(_MS.contains(s_, la, ln) for s_ in shapes))
+    return {"zone": zone, "pins": n, "located": located, "on": _MS.is_on(R.layers(db))}
 @router.put("/admin/zones")
 def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
-        if set(v.get("countries", [])) - {"IN", "*"}: raise HTTPException(400, f"Zone {k}: VibeLoop is India-only — use states, districts or PIN codes, not other countries")
+        if set(v.get("countries", [])) - {"IN", "*"}: raise HTTPException(400, f"Zone {k}: LoopVib is India-only — use states, districts or PIN codes, not other countries")
         # EM-11 hierarchy: level region|zone|city|town|local_area, parent zone, and states / districts / PIN codes it covers
         if v.get("level", "region") not in R.ZONE_LEVELS: raise HTTPException(400, f"Zone {k}: level is one of {', '.join(R.ZONE_LEVELS)}")
         if v.get("parent") and (v["parent"] not in z or v["parent"] == k): raise HTTPException(400, f"Zone {k}: parent must be another zone in this list")
+        from . import map_shapes as _MS      # drawn map areas: circle, hexagon, polygon (features.mapZones)
+        sh = v.get("shapes", [])
+        if not isinstance(sh, list) or len(sh) > _MS.MAX_SHAPES: raise HTTPException(400, f"Zone {k}: at most {_MS.MAX_SHAPES} map areas")
+        for s_ in sh:
+            if (why := _MS.validate(s_)): raise HTTPException(400, f"Zone {k}: {why}")
         for f in ("states", "districts", "pins"):
             if not isinstance(v.get(f, []), list) or len(v.get(f, [])) > 5000: raise HTTPException(400, f"Zone {k}: {f} must be a list (≤ 5000)")
         if any(not _re.match(r"^[1-9][0-9]{5}$", str(p)) for p in v.get("pins", [])): raise HTTPException(400, f"Zone {k}: PIN codes are 6 digits")
@@ -252,6 +290,7 @@ def get_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 @router.put("/admin/slabs")
 def put_slabs(s: list = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not s or any(not isinstance(x, dict) or not isinstance(x.get("key"), str) or not isinstance(x.get("minFollowers", 0), int) for x in s): raise HTTPException(400, "Each slab needs key and minFollowers")
+    from .legal_rules import check_price_keys; check_price_keys(db, [k for x in s for k in (x["key"], *x.keys())])  # L1446
     db.merge(M.KV(ns="appcfg", key="slabs", value={"items": s})); bump(db); audit(db, a.handle, "config.slabs", ",".join(x["key"] for x in s)); db.commit(); return s
 
 @router.get("/admin/languages")
@@ -260,8 +299,22 @@ def get_langs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 def put_langs(l: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     av = l.get("available")
     if not isinstance(av, list) or not av or any(not isinstance(x, str) or not 2 <= len(x) <= 3 for x in av) or l.get("default") not in av: raise HTTPException(400, "available must list codes and include default")
-    v = {"available": av, "default": l["default"]}
-    db.merge(M.KV(ns="appcfg", key="languages", value=v)); bump(db); audit(db, a.handle, "config.languages", ",".join(av)); db.commit(); return v
+    v = {"available": ["en", *[x for x in dict.fromkeys(av) if x != "en"]], "default": l["default"], "chosen": True}      # English can't be taken off: it is the fallback
+    db.merge(M.KV(ns="appcfg", key="languages", value=v)); bump(db); audit(db, a.handle, "config.languages", ",".join(av)); db.commit(); return R.languages(db)
+
+from pydantic import BaseModel      # noqa: E402
+class LangOn(BaseModel): on: bool
+
+@router.put("/admin/languages/{code}")
+def put_lang_on(code: str, b: LangOn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """One language ON or OFF (owner, 13 Dec). OFF: not offered in the app, and people who chose it read English. English can't be switched off."""
+    if code not in R.ALL_LANGS: raise HTTPException(404, "Unknown language")
+    if code == "en": raise HTTPException(400, "English is always on")
+    db.get(M.KV, ("appcfg", "languages"), with_for_update=True)      # two admins switching two languages at once: neither change is lost
+    was = R.languages(db); on = [c for c in R.ALL_LANGS if c != "en" and (b.on if c == code else c in was["available"])]
+    v = {"available": ["en", *on], "default": was["default"] if was["default"] in on else "en", "chosen": True}
+    db.merge(M.KV(ns="appcfg", key="languages", value=v)); bump(db); audit(db, a.handle, "config.language", f"{code} {'on' if b.on else 'off'}"); db.commit()
+    return {**R.languages(db), "live": R.language_on(db, code)}
 
 
 # ---------------- R67 part 1: effective value, drafts with a reason, the control tree ----------------
@@ -278,7 +331,7 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     ls = R.layers(db); m = R._meta(db)
     p = u.profile or {}
     country = (p.get("country") or "IN").upper()[:2]; lang = (p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
-    if R.english_only(m["layers"]): lang = "en"      # R100: the inspector shows what is served (English while languagePacks is OFF)
+    if R.english_only(m["layers"]) or lang not in m["langs"]["available"]: lang = "en"      # R100: the inspector shows what is served (English while languagePacks is OFF)
     slab = R.slab_for(R.followers(db, u.id), m["slabs"]); zone = R.zone_for(country, m["zones"], u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""

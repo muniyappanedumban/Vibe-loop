@@ -7,3 +7,4 @@ reserve_pool_size = 10
 server_idle_timeout = 300
 ; With PGBOUNCER=1 the app does NOT send the statement_timeout startup option (PgBouncer rejects unknown ones).
 ; Set it per role instead:  ALTER ROLE vibeloop SET statement_timeout = '15s';
+; The same for jit (off: the planner compiled each search for over a second to run it in 3 ms):  ALTER ROLE vibeloop SET jit = off;

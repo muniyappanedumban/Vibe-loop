@@ -8,7 +8,7 @@ export type SealSpec = { kind: SealKind; shape: SealShape; fill: string; fill2?:
 const BASE: Record<SealKind, Omit<SealSpec, 'kind'>> = {
   realmark: { shape: 'hex', fill: '#C8371E', glyph: '#FFFFFF', label: 'Realmark', who: 'Individual' },
   maker: { shape: 'squircle', fill: '#7B3FE4', glyph: '#FFFFFF', label: 'Maker', who: 'Creator' },
-  spotlight: { shape: 'star', fill: '#E0479E', glyph: '#FFFFFF', label: 'Spotlight', who: 'Influencer' },
+  spotlight: { shape: 'star', fill: '#E0479E', glyph: '#FFFFFF', label: 'Starmark', who: 'Influencer' },
   trusted_business: { shape: 'shield', fill: '#1D8A4F', glyph: '#FFFFFF', label: 'Trusted Business', who: 'Business' },
   pro: { shape: 'oct', fill: '#1F3F8F', glyph: '#FFFFFF', label: 'Pro', who: 'Professional' },
   public_voice: { shape: 'diamond', fill: '#B98A12', glyph: '#1A1203', label: 'Public Voice', who: 'Public figure' },

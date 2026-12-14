@@ -13,6 +13,8 @@ def fresh(monkeypatch):
     from app import config
     from app.cache import cache
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    from app import location_gate
+    monkeypatch.setattr(location_gate, "allowed", lambda db, u: True)      # the one place gate is tested in test_location_gate; here it is open
 
 
 def on(monkeypatch, *keys):
@@ -82,3 +84,25 @@ def test_a_yes_can_be_removed_content_after_the_feature_is_switched_off(client, 
     assert client.get("/me/location-consent", headers=riya).json()["choice"] == "approx" and client.put("/me/location-consent", headers=riya, json=yes).status_code == 404
     assert client.put("/me/location-consent", headers=riya, json={"choice": "none", "noticeVersion": "older"}).json()["choice"] == "none"
     with SessionLocal() as db: assert db.get(M.KV, ("ad_loc", "usr_riya")) is None
+
+
+def test_the_place_gate_is_asked_each_time(client, riya, monkeypatch):
+    """vibeloop4: whoever writes or serves a place asks location_gate.allowed(); closed = nothing stored, nothing given to ads."""
+    on(monkeypatch, "location_consent")
+    assert client.put("/me/location-consent", headers=riya, json={"choice": "approx", "noticeVersion": AL.NOTICE_VERSION}).status_code == 200
+    assert point(client, riya).status_code == 200
+    from app import location_gate
+    monkeypatch.setattr(location_gate, "allowed", lambda db, u: False)
+    assert point(client, riya).status_code == 403
+    with SessionLocal() as db: assert AL.for_ads(db, db.get(M.User, "usr_riya")) is None
+
+
+def test_the_point_goes_when_someone_is_no_longer_a_known_adult(client, riya, monkeypatch):
+    on(monkeypatch, "location_consent")
+    assert client.put("/me/location-consent", headers=riya, json={"choice": "approx", "noticeVersion": AL.NOTICE_VERSION}).status_code == 200
+    assert point(client, riya).status_code == 200
+    import app.adult as AD
+    monkeypatch.setattr(AD, "is_known_adult", lambda u, *a, **k: False)
+    with SessionLocal() as db:
+        assert AL.for_ads(db, db.get(M.User, "usr_riya")) is None; db.commit()
+        assert db.get(M.KV, (AL.NS_POINT, "usr_riya")) is None

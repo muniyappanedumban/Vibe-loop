@@ -20,3 +20,14 @@
   contract) so a rollback doesn't need a downgrade.
 - Manual approval step before `alembic upgrade head`. The pre-deploy snapshot is kept for 14 days.
 - App releases: staged rollout in Play Console (5% → 20% → 100%) with a crash-rate gate (Admin → Vitals client crashes).
+
+## Release checklist (every deploy with a migration)
+Script: `backend/scripts/migration_safety.py`. CI runs heads + roundtrip + backup in `deploy-check.yml` (Migration round trip).
+1. `python scripts/migration_safety.py heads`: one head, or stop.
+2. Round trip on a copy, never the live DB: restore last night's dump into a scratch DB, then
+   `MIGRATION_SCRATCH_OK=1 DATABASE_URL=<scratch> python scripts/migration_safety.py roundtrip`.
+3. Backup right before: `DATABASE_URL=<live> python scripts/migration_safety.py backup vibeloop-predeploy-<date>.dump` (keep 14 days).
+4. Deploy (owner approval for production). The api runs `alembic upgrade head` on start.
+5. Smoke: `python scripts/migration_safety.py smoke https://<host>`: `/health/ready` 200 within 5 minutes, then sign-in, feed and chat send.
+6. Rollback if step 5 fails or a trigger above fires: previous good sha + the same compose command; then `alembic downgrade <previous head>`,
+   or `pg_restore --clean --no-owner -d <live> vibeloop-predeploy-<date>.dump` if the downgrade loses data.

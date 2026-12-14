@@ -48,7 +48,8 @@ def test_a_ban_removes_and_keeps_out(client, riya, monkeypatch):
     assert cid not in [g["id"] for g in client.get("/groups/discover", headers=u3).json()["items"]]
     assert client.post(f"/conv/{cid}/members", headers=riya, json={"ids": ["u3"]}).status_code == 403
     assert [b["userId"] for b in client.get(f"/conv/{cid}/bans", headers=riya).json()] == ["u3"]
-    assert client.delete(f"/conv/{cid}/bans/u3", headers=riya).status_code == 200
+    lifted = client.delete(f"/conv/{cid}/bans/u3", headers=riya)
+    assert lifted.status_code == 200
     assert client.post(f"/groups/{cid}/join", headers=u3).status_code == 200
 
 
@@ -69,6 +70,12 @@ ALLOW = {
     "routes_groups.py:_drop": "takes people OUT",
     "routes_chat.py:open_dm": "a 1:1 chat, not a group",
     "routes_chat.py:vault_media": "the person's own vault chat, only themselves in it",
+    "hush_business.py:put_mine": "a Conv(members=[me]) only to run check_message on the card's words; never stored",
+    "vibe_stage.py:save": "a Conv(members=[me]) only to run check_message on the running order's words; never stored",
+    "town_library.py:add": "a Conv(members=[me]) only to run check_message on the link's words; never stored",
+    "one_tap_room.py:one_tap": "a new group with only its creator in it; people come in later through routes_qr, which asks banned()",
+    "routes_chat2.py:self_chat": "the person's own notes-to-self chat, only themselves in it",
+    "vibe_link.py:use": "a 1:1 chat between the link's owner and the person using it, not a group",
     "review_account.py:create": "the store-review demo account's own chats, made by staff",
     "routes_loop_extras.py:lock_loop": "Loop members (a Loop is content, not a group chat)",
     "routes_loop_extras.py:add_member": "Loop members (a Loop is content, not a group chat)",
@@ -115,3 +122,12 @@ def test_a_banned_person_is_refused_by_may_join(client, riya, monkeypatch):
     cid = a_group(client, riya)
     assert client.put(f"/conv/{cid}/bans/u3", headers=riya, json={"reason": "spam"}).status_code == 200
     with SessionLocal() as db: c = db.get(M.Conv, cid); assert may_join(db, c, "u3") is False and may_join(db, c, "u5") is True
+
+
+def test_a_group_note_is_marked_in_the_chat_list(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "publicGroups", True)
+    cid = a_group(client, riya)
+    assert client.put(f"/conv/{cid}/visibility", headers=riya, json={"visibility": "public", "category": "sports"}).status_code == 200
+    row = lambda: next(c for c in client.get("/conv", headers=riya).json() if c["id"] == cid)["last"]
+    assert row()["kind"] == "system"
+    assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "hello all"}).status_code == 200 and "kind" not in row()

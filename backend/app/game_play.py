@@ -11,7 +11,7 @@ waits for the owner's legal check)."""
 import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M

@@ -1,4 +1,4 @@
-// Ads location picker (owner #53): find a place by name, add its state / PIN; radius / map area only when VibeLoop switched it on (R46).
+// Ads location picker (owner #53): find a place by name, add its state / PIN; radius / map area only when LoopVib switched it on (R46).
 // API stubbed in the browser (no backend). Runs twice: radius policy OFF (default) and ON.
 // Usage: node web/test/placeSearch.e2e.mjs <dev base>/ads   (needs playwright)
 import { chromium } from 'playwright';
@@ -35,7 +35,7 @@ ok(!(await p.getByText('Area around a place (radius)').count()) && !(await p.get
 } else {
 ok(await p.getByText('Area around a place (radius)').isVisible() && await p.getByText('Or a map area (corner points)').isVisible(), 'radius ON: radius and map-area pickers shown');
 await p.getByRole('button', { name: 'Around here' }).first().click();
-const range = p.locator('input[type=range]').first(); ok(await range.getAttribute('min') === '15' && await range.getAttribute('max') === '50' && await range.inputValue() === '15', "the slider follows VibeLoop's km limits (15–50) and a place picked starts at 15, not 10");
+const range = p.locator('input[type=range]').first(); ok(await range.getAttribute('min') === '15' && await range.getAttribute('max') === '50' && await range.inputValue() === '15', "the slider follows LoopVib's km limits (15–50) and a place picked starts at 15, not 10");
 }
 await b.close();
 

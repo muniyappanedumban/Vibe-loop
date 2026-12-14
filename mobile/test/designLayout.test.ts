@@ -34,7 +34,8 @@ test('screen titles: Saffron (left, heavy, saffron rule), Clean (left, light), M
   assert.deepEqual([headerLook('saffron', false)!.align, headerLook('saffron', false)!.bar], ['left', '#C2410C']);
   assert.equal(headerLook('clean', true)!.bar, null); assert.equal(headerLook('midnight', true)!.align, 'center');
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
-  assert.match(ui, /const center = hl\?\.align \? hl\.align === 'center' : hv === 'centered' \|\| !\(back && nav\.canGoBack\(\)\);/);
+  assert.match(ui, /const center = hl\?\.align \? hl\.align === 'center' : hv === 'centered' \|\| !showBack;/);
+  assert.match(ui, /const showBack = !!onBack \|\| \(back && nav\.canGoBack\(\)\);/);
 });
 test('dark mode takes the design\'s lighter brand tint (R110 bucket: dark-mode text-primary)', () => {
   const s = readFileSync(new URL('../src/theme/appearance.ts', import.meta.url), 'utf8');
@@ -52,7 +53,7 @@ test('avatars: Saffron rounded squares with a saffron ring, Midnight circles wit
   assert.deepEqual(avatarLook('tiles', 40), { radius: 14, ring: null });
   assert.deepEqual(avatarLook('saffron', 40), { radius: 11, ring: '#C2410C' }); assert.deepEqual(avatarLook('midnight', 40), { radius: 20, ring: '#22D3EE' });
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
-  assert.match(ui, /const rad = al \? al\.radius : size \/ 2;/); assert.equal((ui.match(/borderRadius: al \? rad : size/g) ?? []).length, 2);
+  assert.match(ui, /const rad = radius \?\? \(al \? al\.radius : size \/ 2\);/); assert.equal((ui.match(/borderRadius: al (\|\| radius !== undefined )?\? rad : size/g) ?? []).length, 2);      // R190: a screen's own radius; none = today
 });
 test('layoutFor: no design = today on every key screen; each layout design has its own variant', async () => {
   const { layoutFor } = await import('../src/theme/designLook');

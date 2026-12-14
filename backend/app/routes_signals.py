@@ -14,7 +14,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
-from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .models_signals import PostView

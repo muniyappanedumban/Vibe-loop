@@ -67,6 +67,8 @@ def test_direct_media_limits_are_admin_keys(client, riya, admin):
 
 def test_open_sessions_and_transfer_files_are_admin_keys(client, riya, admin, monkeypatch):
     roomy(monkeypatch)
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "fileTransfers", True)      # Send files has its own switch, OFF
     r = client.put("/admin/config/base", headers=admin, json={"limits": {"uploadOpenSessions": 1, "transferMaxFiles": 2}}); assert r.status_code == 200, r.text
     assert client.post("/uploads", headers=riya, json={"filename": "a.txt", "size": 10}).status_code == 200
     assert client.post("/uploads", headers=riya, json={"filename": "b.txt", "size": 10}).status_code == 429

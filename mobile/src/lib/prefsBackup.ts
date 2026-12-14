@@ -1,4 +1,4 @@
-// Curated 020: the person's app settings as one passphrase-locked file they keep. VibeLoop never gets the file or the passphrase.
+// Curated 020: the person's app settings as one passphrase-locked file they keep. LoopVib never gets the file or the passphrase.
 // Admin switch features.prefsBackup (OFF by default). What may be in it: prefsBackupRule.ts. The lock is the chat backup's (chat/backup.ts).
 import { lockFile, unlockFile } from '../chat/backup';
 import { useSession } from './api';
@@ -19,7 +19,7 @@ import { useHomeWallpaper } from '../theme/homeWallpaper';
 import { APP, cleanPrefs, FORMAT, joinMojis, joinThemes, MAX_FILE, Prefs } from './prefsBackupRule';
 
 export const prefsBackupOn = () => (useConfig.getState().cfg.features as any)?.prefsBackup === true;
-const NOT_THIS = 'This is not a VibeLoop settings backup';
+const NOT_THIS = 'This is not a LoopVib settings backup';
 /** The looks, which are applied when the app starts. Replaced in tests. */
 export const looks = {
   get: async () => ({ ...a11yPrefs(), modes: appearanceChosen(), keyboard: keyboardChoice(), design: await loadDesign(), wallpaper: useHomeWallpaper.getState().value }),
@@ -46,7 +46,7 @@ export async function openPrefsFile(file: string, pass: string): Promise<Prefs> 
 /** `mine`: the account that opened the file. Restarts the app once at the end, so never during a call. */
 export async function applyPrefs(p: Prefs, mine: Scope): Promise<void> {
   const id = useSession.getState().activeId;
-  if (!prefsBackupOn()) throw new Error('VibeLoop has switched this off');
+  if (!prefsBackupOn()) throw new Error('LoopVib has switched this off');
   if (!id || !same(mine)) throw new Error('You changed account. Open the file again.');
   if (inCall()) throw new Error('Finish your call first: the app restarts to apply the settings.');
   useTabPrefs.getState().set(p.tabs); if (p.upload && !useVibeLite.getState().on) useUploadQuality.getState().set(p.upload);   // Vibe Lite lowers it for a while and puts the person's own back

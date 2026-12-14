@@ -21,3 +21,5 @@ export const tagLike = <T extends object>(edited: T, from: object | null | undef
 export const withWas = (path: string, method: string | undefined, body: unknown): string =>
   method === 'PUT' && /^\/admin\/config\/[^/?]+$/.test(path) && body && typeof body === 'object' ? path + was(body) : path;
 export const CHANGED = 'Someone else changed these settings, so nothing was saved. The newest ones are loaded now. Check your change and save again.';
+/** A layer read from somewhere else than the layers list (one person's layer) with the tag the server sent for it. */
+export const withTag = <T extends object>(copy: T, tag: string): T => { tagged = true; return { ...copy, [TAG]: tag }; };

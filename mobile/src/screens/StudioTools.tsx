@@ -1,14 +1,16 @@
 // Studio tools (R130/R132 screens 66-69): save a video in a chosen quality and format, take the sound out of a video, cut a video or a sound.
 // The server makes the new file (backend studio_jobs.py); the original is never changed. Strict OFF: features.studioJobs.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Platform, Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Section, Toggle, useToast } from '../components/UI';
 import { TrimBar } from '../components/TrimBar';
 import { mediaUri } from '../components/AudioPlayer';
+import InAppVideo from '../components/InAppVideo';
 import { call, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { pickMedia } from '../lib/media';
+import { saveUrlToGallery } from '../lib/gallery';
 import { uploadMedia } from '../lib/uploads';
 import { clock, firstPicks, isCut, isVideo, jobBody, needsVideo, nextAsk, problem, seconds, soundBody, TOOL_IDS, waits, type Picks, type Src, type StudioJob, type ToolId, type Tools } from '../lib/studioTools';
 
@@ -34,6 +36,7 @@ function Time({ label, value, onSet }: { label: string; value: number; onSet: (n
 function Open() {
   const ads = useConfig(c => (c.cfg.features as any).adsManager === true && (c.cfg.features as any)['adworks.studioCreatives'] === true);      // R132 screen 74
   const { toast, show } = useToast(); const [info, setInfo] = useState<Tools | null>(null); const [bad, setBad] = useState(''); const [again, setAgain] = useState(0);
+  const [playing, setPlaying] = useState<{ uri: string; title: string } | null>(null);
   const [tool, setTool] = useState<ToolId>('export'); const [src, setSrc] = useState<Src | null>(null); const [p, setP] = useState<Picks | null>(null);
   const [busy, setBusy] = useState(''); const lock = useRef(false); const [shown, setShown] = useState(20); const [jobs, setJobs] = useState<StudioJob[] | null>(null);
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
@@ -68,16 +71,21 @@ function Open() {
     if (no) show(`${$t("app.screens.StudioTools.sound_not_started", "The video has started, but its sound hasn't:")} ${no}`, 'err');
     else show($t("app.screens.StudioTools.started", "Started. You can leave this page; the file waits below.")); asked.current = 0; await list().catch(() => {});
   });
-  const save = (j: StudioJob) => run($t("app.screens.StudioTools.opening", "Opening"), async () => {
-    const r = await call<StudioJob>('GET', `/studio/jobs/${encodeURIComponent(j.id)}`); if (!here.current) return;
-    if (r.view) await Linking.openURL(mediaUri(r.view)); else show($t("app.screens.StudioTools.still_checked", "This file is still being checked. Try again in a moment."), 'err');
-  });
+  const ready = async (j: StudioJob) => { const r = await call<StudioJob>('GET', `/studio/jobs/${encodeURIComponent(j.id)}`); if (!here.current) return null;
+    if (!r.view) show($t("app.screens.StudioTools.still_checked", "This file is still being checked. Try again in a moment."), 'err'); return r.view ? mediaUri(r.view) : null; };
+  const play = (j: StudioJob) => run($t("app.screens.StudioTools.opening", "Opening"), async () => { const uri = await ready(j); if (uri) setPlaying({ uri, title: name(j.type) }); });
+  // Videos and photos go to the phone's gallery; a sound can't live there, so the phone's own share sheet (Save to Files) or the browser takes it.
+  const save = (j: StudioJob) => run($t("app.screens.StudioTools.saving", "Saving"), async () => { const uri = await ready(j); if (!uri) return;
+    const ext = /\.(\w{2,4})(\?|$)/.exec(uri)?.[1] ?? 'mp4', file = `loopvib-${j.id}.${ext}`;
+    if (!/^(m4a|aac|mp3|wav|ogg)$/i.test(ext)) { if (await saveUrlToGallery(uri, file) === 'gallery') show($t("app.screens.StudioTools.saved", "Saved to your phone")); }
+    else if (Platform.OS === 'ios') { const F: any = await import('expo-file-system/legacy'); const out = await F.downloadAsync(uri, F.cacheDirectory + file); if (out.status >= 400) throw new Error($t("app.screens.StudioTools.did_not_work", "That didn't work. Try again.")); await Share.share({ url: out.uri }); }
+    else await Linking.openURL(uri); });
   const set = (x: Partial<Picks>) => setP(v => (v ? { ...v, ...x } : v));
   const why = p && info ? problem(tool, src, p, info.maxSec) : 'file';
   const whyText = !src ? '' : why === 'long' ? $t("app.screens.StudioTools.too_long", "This file is longer than 2 hours.") : why === 'time' ? $t("app.screens.StudioTools.bad_time", "The start must come before the end, and the end inside the file.")
     : why === 'all' ? $t("app.screens.StudioTools.leave_second", "Leave at least a second.") : why === 'quality' ? $t("app.screens.StudioTools.no_quality", "No quality is open to you right now.") : why === 'length' ? $t("app.screens.StudioTools.no_length", "The length of this file isn't known, so it can't be split.") : why === 'short' ? $t("app.screens.StudioTools.too_short", "This file is too short for that many parts.") : '';
 
-  return <View style={{ flex: 1 }}><Screen onRefresh={async () => setAgain(n => n + 1)}>
+  return <View style={{ flex: 1 }}>{playing ? <InAppVideo uri={playing.uri} title={playing.title} onClose={() => setPlaying(null)} /> : null}<Screen onRefresh={async () => setAgain(n => n + 1)}>
     <Header title={$t("app.screens.StudioTools.title", "Studio tools")} sub={$t("app.screens.StudioTools.sub", "Your original is never changed")} />
     {bad ? <Card><Text accessibilityRole="alert" style={T.body}>{bad.trim() || $t("app.screens.StudioTools.no_load", "Studio tools couldn't be loaded.")}</Text><Btn small kind="ghost" title={$t("app.screens.StudioTools.again", "Try again")} onPress={() => setAgain(n => n + 1)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card>
       : !info ? <Text style={T.small}>{$t("app.screens.StudioTools.loading", "Loading")}</Text>
@@ -107,7 +115,7 @@ function Open() {
           {tool !== 'photos' && !isVideo(tool) && p.format !== 'wav' ? <View style={row}>{info.bitrates.map(b => <Chip key={b} label={`${b} kbps`} active={b === p.bitrate} onPress={() => set({ bitrate: b })} />)}</View> : null}
           {isVideo(tool) && info.watermark !== 'none' ? (info.withoutWatermark
             ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.no_watermark", "Without watermark")}</Text><Toggle value={p.plain} onChange={v => set({ plain: v })} label={$t("app.screens.StudioTools.no_watermark", "Without watermark")} /></View>
-            : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.StudioTools.watermark", "The video carries your name and VibeLoop in a corner.")}</Text>) : null}
+            : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.StudioTools.watermark", "The video carries your name and LoopVib in a corner.")}</Text>) : null}
           {tool === 'export' && info.tools.convert_audio ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.also_sound", "Also save the sound")}</Text><Toggle value={p.sound} onChange={v => set({ sound: v })} label={$t("app.screens.StudioTools.also_sound", "Also save the sound")} /></View> : null}
           {ads ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.for_ads", "Offer it in my Ads Manager")}</Text><Toggle value={p.ads} onChange={v => set({ ads: v })} label={$t("app.screens.StudioTools.for_ads", "Offer it in my Ads Manager")} /></View> : null}
           {whyText ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8, color: C.danger }]}>{whyText}</Text> : null}
@@ -117,7 +125,9 @@ function Open() {
     {jobs?.length ? <Section title={$t("app.screens.StudioTools.your_files", "Your files")}>{jobs.slice(0, shown).map(j => <Card key={j.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{name(j.type)}{j.parts ? ` · ${j.part}/${j.parts}` : ''}</Text>
       <Text style={T.small}>{says(j)}{j.size ? ` · ${(j.size / 1_048_576).toFixed(1)} MB` : ''}</Text>
-      {j.status === 'done' ? <Btn small kind="ghost" icon="download" title={$t("app.screens.StudioTools.open_file", "Open to save")} disabled={!!busy} onPress={() => save(j)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>)}
+      {j.status === 'done' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {isVideo(j.type as ToolId) ? <Btn small kind="ghost" icon="play" title={$t("app.screens.StudioTools.play", "Play")} disabled={!!busy} onPress={() => play(j)} /> : null}
+        <Btn small kind="ghost" icon="download" title={$t("app.screens.StudioTools.save_phone", "Save to my phone")} disabled={!!busy} onPress={() => save(j)} /></View> : null}</Card>)}
       {jobs.length > shown ? <Btn small kind="ghost" title={$t("app.screens.StudioTools.more", "Show more")} onPress={() => setShown(n => n + 20)} style={{ alignSelf: 'flex-start' }} /> : null}</Section> : null}
   </Screen>{toast}</View>;
 }

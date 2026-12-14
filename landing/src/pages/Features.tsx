@@ -1,48 +1,54 @@
 import { Linked } from '../components/Linked';
+import { On } from '../lib/siteLook';
 import { Navigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, FeatureCard, Visual, useSeo } from '../components/ui';
 import { FEATURES, featureBySlug } from '../content/features';
 import { ScreenTour } from '../components/ScreenTour';
+import { pathHidden, say, useSiteLook, withText } from '../lib/siteLook';
 
 const GROUPS: { title: string; slugs: string[] }[] = [
   { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'festcraft', 'echo', 'feed-dial'] },
   { title: 'Talk and gather', slugs: ['hush', 'moods', 'hoods', 'vault'] },
+  { title: 'Your everyday', slugs: ['raji', 'my-day', 'travel'] },
   { title: 'You in control', slugs: ['personas', 'wellbeing'] },
 ];
 
 export function FeaturesIndex() {
+  const look = useSiteLook();      // B30
   return (
     <>
       <Crumbs trail={[{ label: 'Features' }]} />
       <section className="container page-hero">
         <span className="eyebrow">Features</span>
-        <h1>Everything you can do on VibeLoop.</h1>
-        <p className="lead">Share in Glow, talk in Hush, make things in Vibeworks and Loops, and gather in Hoods — with privacy and wellbeing tools built into every part.</p>
+        <h1>{say(look, "features.title", "Everything you can do on LoopVib.")}</h1>
+        <p className="lead">{say(look, "features.lead", "Share in Glow, talk in Hush, make things in Create, watch videos, and gather in local groups \u2014 with privacy and wellbeing tools built into every part.")}</p>
       </section>
+      <On part="tour">
       <section className="section section--alt section--tight" aria-labelledby="ftour">
         <div className="container"><h2 id="ftour" style={{ fontSize: '1.5rem', marginBottom: 'var(--s-3)' }}>Take a quick tour</h2><p className="muted">Real screens from the app — tap any one to jump to that feature.</p></div>
         <ScreenTour />
       </section>
-      {GROUPS.map(g => (
+      </On>
+      {GROUPS.filter(g => g.slugs.some(s => !look?.hideFeatures?.includes(s))).map(g => (
         <section key={g.title} className="section section--tight" aria-labelledby={`g-${g.title}`}>
           <div className="container">
             <h2 id={`g-${g.title}`} style={{ fontSize: '1.5rem', marginBottom: 'var(--s-5)' }}>{g.title}</h2>
-            <div className="grid grid--3">{g.slugs.map(s => <FeatureCard key={s} f={featureBySlug(s)!} />)}</div>
+            <div className="grid grid--3">{g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => <FeatureCard key={s} f={withText(look, featureBySlug(s)!)} />)}</div>
           </div>
         </section>
       ))}
-      <CtaBand title="Find your side of VibeLoop." body="One account for Glow, Hush, Loops, Blinks and Hoods." primary={{ to: '/signup', label: 'Join the loop', id: 'features_get_started' }} secondary={{ to: '/safety', label: 'Safety & privacy', id: 'features_safety' }} />
+      <CtaBand title="Find your side of LoopVib." body="One account for Glow, Hush, short videos, stories and local groups." primary={{ to: '/signup', label: 'Join the loop', id: 'features_get_started' }} secondary={{ to: '/safety', label: 'Safety & privacy', id: 'features_safety' }} />
     </>
   );
 }
 
 export function FeatureDetail() {
   const { slug = '' } = useParams();
-  const f = featureBySlug(slug);
+  const look = useSiteLook(); const built = featureBySlug(slug); const f = built ? withText(look, built) : built;      // B30: staff's tagline/summary
   useSeo(f ? `/features/${f.slug}` : '/404');
   if (!f) return <Navigate to="/404" replace />;
-  const related = f.related.map(featureBySlug).filter(Boolean);
+  const related = f.related.filter(s => !pathHidden(look, `/features/${s}`)).map(featureBySlug).filter(Boolean);
   return (
     <>
       <Crumbs trail={[{ to: '/features', label: 'Features' }, { label: f.name }]} />
@@ -51,6 +57,7 @@ export function FeatureDetail() {
           <span className="eyebrow"><Icon name={f.icon} size={16} /> {f.name}</span>
           <h1>{f.tagline}</h1>
           <p className="lead"><Linked text={f.summary} skip={`/features/${f.slug}`} /></p>
+          {f.soon ? <p className="fine"><Icon name="info" size={15} /> {f.name} is being switched on step by step. If you don't see it in the app yet, it has not reached you.</p> : null}
           <p className="muted" style={{ marginTop: 'var(--s-4)' }}><strong>Who it's for:</strong> {f.whoFor}</p>
           <div className="btn-row">
             <CtaLink to="/signup" id={`feature_${f.slug}_get_started`} variant="prism">Join the loop</CtaLink>
@@ -91,18 +98,20 @@ export function FeatureDetail() {
       )}
 
       {f.faq && (
+        <On part="faq">
         <section className="section" aria-labelledby="ffaq">
           <div className="container container--narrow">
             <h2 id="ffaq" style={{ fontSize: '1.6rem', marginBottom: 'var(--s-5)' }}>Questions about {f.name}</h2>
             <Faq items={f.faq.map(x => ({ q: x.q, a: <p>{x.a}</p> }))} />
           </div>
         </section>
+        </On>
       )}
 
       <section className="section section--alt" aria-labelledby="related">
         <div className="container">
           <h2 id="related" style={{ fontSize: '1.6rem', marginBottom: 'var(--s-5)' }}>Related features</h2>
-          <div className="grid grid--3">{related.map(r => <FeatureCard key={r!.slug} f={r!} />)}</div>
+          <div className="grid grid--3">{related.filter(r => !look?.hideFeatures?.includes(r!.slug)).map(r => <FeatureCard key={r!.slug} f={withText(look, r!)} />)}</div>
         </div>
       </section>
     </>

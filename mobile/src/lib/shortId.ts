@@ -1,4 +1,4 @@
-// R138 (owner confirmed, R139): the 5-character VibeLoop ID. The server gives it; the app only reads, shows and searches it.
+// R138 (owner confirmed, R139): the 5-character LoopVib ID. The server gives it; the app only reads, shows and searches it.
 export const SID_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0 O 1 I L
 /** What a person typed, made comparable: capitals, no spaces or dashes. */
 export const normSid = (s: string) => String(s ?? '').toUpperCase().replace(/[\s-]/g, '');

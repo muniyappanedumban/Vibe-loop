@@ -7,7 +7,7 @@ import { DUR } from '../theme/motionTokens';
 import { Btn, Chip } from './UI';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
-import { useReduceMotion } from '../lib/motion';
+import { useStillFor } from '../lib/motion';
 import { tracks, type MotionGroup, type MotionItem } from '../lib/motionTiles';
 
 const SIDE = 92;
@@ -21,7 +21,7 @@ function Tile({ item, clock, on, onPress }: { item: MotionItem; clock: Animated.
 }
 
 export function MotionLibrary({ value, onPick }: { value: string; onPick: (id: string) => void }) {
-  const still = useReduceMotion(); const clock = useRef(new Animated.Value(0)).current;
+  const still = useStillFor('both.motion_library_preview'); const clock = useRef(new Animated.Value(0)).current;
   const [groups, setGroups] = useState<MotionGroup[] | null>(null); const [g, setG] = useState(''); const [bad, setBad] = useState(''); const [again, setAgain] = useState(0);
   useEffect(() => { let live = true; setBad(''); call<{ groups: MotionGroup[] }>('GET', '/studio/motions').then(r => { if (live) { setGroups(r.groups); setG(x => x || r.groups[0]?.id || ''); } }, e => { if (live) setBad(e?.message || ' '); }); return () => { live = false; }; }, [again]);
   useEffect(() => { if (still || !groups) return; clock.setValue(0); const a = Animated.loop(Animated.timing(clock, { toValue: 1, duration: DUR.ambient, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [still, groups, clock]);

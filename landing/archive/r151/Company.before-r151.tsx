@@ -24,11 +24,11 @@ export function Safety() {
       <section className="container page-hero page-hero--split">
         <div>
           <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & trust</span>
-          <h1>You decide who sees you, and how VibeLoop fits into your day.</h1>
-          <p className="lead">Privacy, safety and wellbeing controls are built into every part of VibeLoop — and they're always yours to change.</p>
+          <h1>You decide who sees you, and how LoopVib fits into your day.</h1>
+          <p className="lead">Privacy, safety and wellbeing controls are built into every part of LoopVib — and they're always yours to change.</p>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ mock: 'privacy', alt: 'Illustration of VibeLoop privacy settings' }} eager className="phone--sm" />
+          <Visual v={{ mock: 'privacy', alt: 'Illustration of LoopVib privacy settings' }} eager className="phone--sm" />
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="controls">
@@ -63,8 +63,8 @@ export function Safety() {
 
       <section className="section" aria-labelledby="enc">
         <div className="container container--narrow stack">
-          <H2 id="enc">Security at VibeLoop</H2>
-          <Notice tone="info" title="Staff access">VibeLoop's internal moderation tools are a separate, access-controlled system. They are not part of this website, and public accounts can't reach them.</Notice>
+          <H2 id="enc">Security at LoopVib</H2>
+          <Notice tone="info" title="Staff access">LoopVib's internal moderation tools are a separate, access-controlled system. They are not part of this website, and public accounts can't reach them.</Notice>
           <p className="muted">Nothing online is 100% secure, and we won't pretend otherwise. If you find a security problem, email <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> or use the <Link to="/contact?topic=safety">contact page</Link>.</p>
         </div>
       </section>
@@ -91,8 +91,8 @@ export function About() {
       <section className="container page-hero page-hero--split">
         <div>
           <span className="eyebrow">About</span>
-          <h1>VibeLoop is crafted in Dharmapuri.</h1>
-          <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now VibeLoop, a social app for both sides of your life.</p>
+          <h1>LoopVib is crafted in Dharmapuri.</h1>
+          <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now LoopVib, a social app for both sides of your life.</p>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
           <img src="/brands/proudly-from-dharmapuri.png" alt="Proudly from Dharmapuri" width={360} height={170} style={{ maxWidth: '100%', background: '#fff', borderRadius: 'var(--r-lg)', padding: 'var(--s-4)', border: '1px solid var(--line)' }} />
@@ -114,12 +114,12 @@ export function About() {
             <H2 id="story">Our story</H2>
             <p className="muted">It started at home, in Dharmapuri, with apps that bring a whole town's everyday services together — first food delivery, then rides.</p>
             <p className="muted">Next came <a className="inline-link" href="#nxa">Nxa Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
-            <p className="muted">VibeLoop is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
+            <p className="muted">LoopVib is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
           </div>
           <ol className="timeline" aria-label="Our apps, in order">
             <li><h3>Food delivery</h3><p>Local restaurants, delivered. Built first for Dharmapuri.</p></li>
             <li><h3>Nxa Ride</h3><p>Cabs, autos, bikes, EVs and parcels, with Nxa Ride Partner for drivers.</p></li>
-            <li><h3>VibeLoop</h3><p>Glow, Hush, Loops and Hoods — our social app.</p></li>
+            <li><h3>LoopVib</h3><p>Glow, Hush, Loops and Hoods — our social app.</p></li>
           </ol>
         </div>
       </section>
@@ -149,8 +149,8 @@ export function About() {
               ['Built for more of India', 'Growing across metro, tier-2 and tier-3 cities in South India, starting from home.'],
               ['Cleaner journeys', 'Electric vehicles are already part of Nxa Ride, alongside cabs, autos and bikes.'],
               ['Your language, your network', 'Designing for Indian languages and for mobile networks that aren\'t always fast.'],
-              ['Privacy by design', 'VibeLoop keeps public and private spaces apart, with controls for who sees what.'],
-              ['Wellbeing built in', 'Daily limits, break reminders, bedtime and quiet mode in VibeLoop from day one.'],
+              ['Privacy by design', 'LoopVib keeps public and private spaces apart, with controls for who sees what.'],
+              ['Wellbeing built in', 'Daily limits, break reminders, bedtime and quiet mode in LoopVib from day one.'],
             ].map(([h, p]) => <article key={h} className="card"><h3>{h}</h3><p>{p}</p></article>)}
           </div>
         </div>
@@ -191,7 +191,7 @@ export function About() {
               <div className="section-head">
                 <span className="eyebrow">Philosophy</span>
                 <H2 id="philosophy">How we build</H2>
-                <p>Six principles that run through every product we make, from the first food order in Dharmapuri to VibeLoop.</p>
+                <p>Six principles that run through every product we make, from the first food order in Dharmapuri to LoopVib.</p>
               </div>
               <ol className="principles">
                 {FOUNDER.philosophy.map(p => <li key={p.title}><h3>{p.title}</h3><p>{p.body}</p></li>)}
@@ -235,7 +235,7 @@ export function About() {
             <div className="org__products">
               <p className="org__label">Products</p>
               <ul>
-                <li><Link to="/" className="org__prod"><img src="/vibeloop-mark.svg" alt="" width={40} height={40} /><span><b>VibeLoop</b><small>Social</small></span></Link></li>
+                <li><Link to="/" className="org__prod"><img src="/vibeloop-mark.svg" alt="" width={40} height={40} /><span><b>LoopVib</b><small>Social</small></span></Link></li>
                 {OTHER_APPS.map(a => (
                   <li key={a.id}><Link to={`/products/${a.id}`} className="org__prod"><img src={a.logo} alt="" width={40} height={40} style={{ background: a.logoBg }} /><span><b>{a.name}</b><small>{a.kind}</small></span></Link></li>
                 ))}

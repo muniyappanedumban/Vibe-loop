@@ -1,3 +1,6 @@
+import { svgFace } from '../../theme/skylineFonts';
+import { skyTint } from '../../theme/skylineTheme';
+import { OffNote } from '../../components/OffNote';
 // R77/R79 first playable: Cricket batting, behind-the-batter 2.5D view drawn in code (stadium, pitch in perspective, stumps, bowler,
 // ball with bounce and shadow). Tap anywhere as the ball arrives. Always the hardest level, no difficulty UI. Two innings, 2 overs, 3 wickets.
 // The moving ball IS the game, so it moves even with Reduce Motion; the shot's flight and celebrations are skipped. Switch: chatGames AND game_cricket (OFF).
@@ -6,11 +9,12 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Polygon, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
-import { Screen, Btn } from '../../components/UI';
+import { Screen, Header, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { GameRound } from '../../components/GameRound';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -51,7 +55,7 @@ export function GameCricket({ route, navigation }: any = {}) {
     seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
   const canBat = !matchId || myTurn;
   const moBowl = useMotion('glow.game_cricket_bowl'); const moHit = useMotion('glow.game_cricket_hit'); const moBoundary = useMotion('glow.game_cricket_four_six'); const moWicket = useMotion('glow.game_cricket_wicket'); const moOver = useMotion('glow.game_cricket_over_done'); const moWin = useMotion('glow.game_cricket_win');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Cricket.title", "Cricket")} /><OffNote text={$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
   function finish(s: Shot) {
     if (matchId) { setShot(s); setT(0); setPhase('shot'); seen.current = m.inn[0].balls + m.inn[1].balls + 1; match.send({ tap: tapped.current }).then(ok => { if (!ok) { seen.current = null; setShot(null); setPhase('ready'); } }); return; }
     const n = record(m, s); setShot(s); setM(n); setT(0); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }
@@ -73,9 +77,10 @@ export function GameCricket({ route, navigation }: any = {}) {
     {!matchId && navigation ? <FindPlayer game="cricket" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={match.g} other={other} navigation={navigation} route={route} /> : null}
+    <GameRound game="cricket" />
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
     {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => { const I = m.inn[i]; return <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.batting === i && !m.over ? 2 : 1, borderColor: m.batting === i && !m.over ? '#3E63DD' : C.line, backgroundColor: m.batting === i && !m.over ? '#E8EEFD' : C.surface }}>
+    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => { const I = m.inn[i]; return <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.batting === i && !m.over ? 2 : 1, borderColor: m.batting === i && !m.over ? '#3E63DD' : C.line, backgroundColor: m.batting === i && !m.over ? skyTint('#E8EEFD') : C.surface }}>
       <Text accessibilityLabel={m.batting === i && !m.over ? `${n}, batting` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? <> <Icon name="play" size={13} color="#3E63DD" /></> : null}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{overs(I.balls)} {$t("app.screens.games16.Cricket.of", "of")} {OVERS} {$t("app.screens.games16.Cricket.overs", "overs")}</Text></View>; })}</View>
     <Pressable testID="game-cricket-field" accessibilityRole="button" accessibilityLabel={phase === 'ball' ? 'Swing' : 'Bowl'} onPress={phase === 'ball' ? swing : bowl} style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden' }}>
       <Svg width={W} height={H}>
@@ -103,8 +108,8 @@ export function GameCricket({ route, navigation }: any = {}) {
         <G><Ellipse cx={cx - 34} cy={yB + 30} rx={22} ry={6} fill="#0004" /><Line x1={cx - 42} y1={yB + 28} x2={cx - 40} y2={yB - 8} stroke="#F4F6FB" strokeWidth={8} strokeLinecap="round" /><Line x1={cx - 26} y1={yB + 28} x2={cx - 28} y2={yB - 8} stroke="#F4F6FB" strokeWidth={8} strokeLinecap="round" />
           <Path d={`M${cx - 48},${yB - 8} h28 l-2,-40 h-24 z`} fill={m.batting ? '#E5484D' : '#3E63DD'} /><Circle cx={cx - 34} cy={yB - 60} r={11} fill="#1F2A44" /><Rect x={cx - 44} y={yB - 62} width={20} height={6} rx={2} fill="#9AA7C7" />
           <G transform={`rotate(${batAngle} ${cx - 22} ${yB - 30})`}><Rect x={cx - 24} y={yB - 30} width={8} height={46} rx={3} fill="#E3B76F" stroke="#9C6B2F" strokeWidth={1} /><Rect x={cx - 23} y={yB - 44} width={6} height={16} rx={2} fill="#2B2D6E" /></G></G>
-        {phase === 'shot' && shot ? <SText fontFamily="sans-serif" x={cx} y={H * 0.5} fontSize={shot.kind === 'six' || shot.kind === 'four' || shot.out ? 40 : 22} fontWeight="900" fill={shot.out ? '#FF6B6B' : '#FFFFFF'} stroke="#0008" strokeWidth={1} textAnchor="middle">{shot.out ? 'OUT' : shot.kind === 'six' ? 'SIX' : shot.kind === 'four' ? 'FOUR' : shot.runs ? `${shot.runs}` : '•'}</SText> : null}
-        <SText fontFamily="sans-serif" x={10} y={H - 10} fontSize={11} fill="#fff" opacity={0.85}>{b.speed * 3.6 | 0} {$t("app.screens.games16.Cricket.km_h", "km/h ·")} {b.length} · {b.line === 'wide' ? 'wide of off' : `${b.line} stump`}</SText>
+        {phase === 'shot' && shot ? <SText fontFamily={svgFace() ?? 'sans-serif'} x={cx} y={H * 0.5} fontSize={shot.kind === 'six' || shot.kind === 'four' || shot.out ? 40 : 22} fontWeight="900" fill={shot.out ? '#FF6B6B' : '#FFFFFF'} stroke="#0008" strokeWidth={1} textAnchor="middle">{shot.out ? 'OUT' : shot.kind === 'six' ? 'SIX' : shot.kind === 'four' ? 'FOUR' : shot.runs ? `${shot.runs}` : '•'}</SText> : null}
+        <SText fontFamily={svgFace() ?? 'sans-serif'} x={10} y={H - 10} fontSize={11} fill="#fff" opacity={0.85}>{b.speed * 3.6 | 0} {$t("app.screens.games16.Cricket.km_h", "km/h ·")} {b.length} · {b.line === 'wide' ? 'wide of off' : `${b.line} stump`}</SText>
       </Svg>
     </Pressable>
     <Fx on={moBowl} kind="slide" changesOnly trigger={m.inn[0].balls + m.inn[1].balls}><Fx on={moHit} kind="pop" changesOnly trigger={m.inn[0].runs + m.inn[1].runs}><Fx on={moBoundary} kind="stamp" changesOnly trigger={m.inn[0].log.concat(m.inn[1].log).filter(x => x.kind === 'four' || x.kind === 'six').length}><Fx on={moWicket} kind="wobble" changesOnly trigger={m.inn[0].wkts + m.inn[1].wkts}><Fx on={moOver} kind="slide" changesOnly trigger={Math.floor(m.inn[0].balls / 6) + Math.floor(m.inn[1].balls / 6)}><Fx on={moWin && m.over} kind="rise" changesOnly trigger={m.over}><Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? (m.tie ? 'A tie!' : `${names[m.winner!]} wins!`) : word}</Text></Fx></Fx></Fx></Fx></Fx></Fx>

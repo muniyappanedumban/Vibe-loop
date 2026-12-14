@@ -1,10 +1,11 @@
 // Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
+import { SkyGlyph } from '../components/SkyGlyph';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, LoadError, useToast } from '../components/UI';
-import { SkeletonCard } from '../lib/motion';
+import { Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
@@ -20,9 +21,10 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'sh
 const WHEN = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' } as const;
 
 function JobRow({ j, onPress }: { j: any; onPress: () => void }) {
+  const moVerified = useMotion('both.verified_company');   // R124 (OFF)
   return <Card style={{ marginBottom: 8 }} onPress={onPress}>
     <Text style={T.h3}>{j.title}</Text>
-    <Text style={T.small}>{j.employer?.name ?? ''}{j.employer?.verified ? ' ✓' : ''} · {MODES[j.workMode] ?? j.workMode}{j.location ? ` · ${j.location}` : ''}</Text>
+    <Text style={T.small}>{j.employer?.name ?? ''}{j.employer?.verified ? <> <Fx on={moVerified} kind="stamp"><SkyGlyph name="check" off="✓" size={13} /></Fx></> : ''} · {MODES[j.workMode] ?? j.workMode}{j.location ? ` · ${j.location}` : ''}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
       <Tag label={TYPES[j.jobType] ?? j.jobType} />{j.durationMonths ? <Tag label={`${j.durationMonths} mo`} /> : null}<Tag label={pay(j)} />
     </View>
@@ -120,7 +122,7 @@ export function MyMeetings({ navigation }: any) {
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming'); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { setErr(null); setRows(null); call<any>('GET', `/meetings?when=${tab}`).then(r => { setRows(Array.isArray(r) ? r : r.items); setHost(r.canHost === true); }).catch(e => setErr(e.message)); };
   useEffect(load, [tab]); useEffect(() => navigation?.addListener?.('focus', () => { if (pages) load(); }), [navigation, pages, tab]);
-  const upd = (m: any) => setRows(r => (r ?? []).map(x => x.id === m.id ? m : x));
+  const upd = (m: any) => setRows(r => (r ?? []).map(x => x.id === m.id ? m : x)); const moBooked = useMotion('both.interview_booked');   // R124 (OFF)
   const respond = (id: string, response: 'accept' | 'decline') => call<any>('POST', `/meetings/${id}/respond`, { response }).then(upd).catch(e => show(e.message, 'err'));
   // A new time: the host sets it and everybody answers again; a guest suggests it and the host decides.
   const [moving, setMoving] = useState<string | null>(null); const [time, setTime] = useState(''); const [busy, setBusy] = useState(false);
@@ -136,7 +138,7 @@ export function MyMeetings({ navigation }: any) {
       {pages && host ? <Btn small title={$t("app.screens.Meetings.new", "New meeting")} icon="plus" onPress={() => navigation.navigate('MeetingNew')} style={{ marginBottom: 8 }} /> : null}
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>Nothing scheduled.</Text> :
         rows.map(m => <Card key={m.id} holds style={{ marginBottom: 8 }} onPress={pages ? () => navigation.navigate('MeetingView', { id: m.id }) : undefined}>
-          <Text style={T.h3}>{m.title}</Text>
+          <Fx on={moBooked && m.myResponse === 'accepted'} kind="stamp" trigger={m.myResponse} changesOnly><Text style={T.h3}>{m.title}</Text></Fx>
           <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status !== 'scheduled' ? m.status : m.startsAt + m.durationMin * 60_000 > Date.now() ? 'waiting for an answer' : 'not confirmed'}</Text>
           {m.agenda ? <Text style={[T.small, { marginTop: 4 }]} numberOfLines={3}>{m.agenda}</Text> : null}
           {tab === 'upcoming' && m.status !== 'cancelled' && m.startsAt + m.durationMin * 60_000 > Date.now() ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>

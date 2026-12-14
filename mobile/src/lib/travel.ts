@@ -7,15 +7,15 @@ import { call, online, useSession } from './api';
 export type Side = 'glow' | 'hush';
 export type TravelSwitch = { key: string; title: string; on: boolean };
 export type Mine = Record<Side, TravelSwitch[]>;
-export type TravelItem = { id: string; name: string; kind: string; hours: string; phone: string; site: string; lat: number; lng: number; km?: number };
+export type TravelItem = { id: string; name: string; kind: string; hours: string; phone: string; site: string; lat: number; lng: number; km?: number; more?: { wheels?: number[]; fuel?: string[]; plugs?: string[]; rent?: string } };
 export type TravelView = { place: { id?: string; name: string; area: string; kind?: string; hours?: string; phone?: string; site?: string; lat?: number; lng?: number }; exact: boolean;
   about: { text: string; url: string; of?: string } | null; parts: { key: string; title: string; items: TravelItem[] }[]; canSave: boolean; street: boolean; source: string };
 
-const ALONE = 'view360';   // works without Places and travel
+const ALONE = new Set(['view360', 'travelEmergency']);   // work without Places and travel
 /** What the admin allows. A missing key is off. */
-export const adminOpen = (f: Record<string, unknown>, key: string, side: Side) => [key, ...(key === ALONE ? [] : ['travel'])].every(k => f[k] === true && f[`${side}.${k}`] !== false);
+export const adminOpen = (f: Record<string, unknown>, key: string, side: Side) => [key, ...(ALONE.has(key) ? [] : ['travel'])].every(k => f[k] === true && f[`${side}.${k}`] !== false);
 /** The person's own switch, from the server's list: what the admin closed isn't in it. */
-export const ownOpen = (m: Mine | null, key: string, side: Side) => { const on = (k: string) => !!m?.[side].find(x => x.key === k)?.on; return on(key) && (key === ALONE || on('travel')); };
+export const ownOpen = (m: Mine | null, key: string, side: Side) => { const on = (k: string) => !!m?.[side].find(x => x.key === k)?.on; return on(key) && (ALONE.has(key) || on('travel')); };
 
 export const useTravel = create<{ of: string; mine: Mine | null }>(() => ({ of: '', mine: null }));
 /** Asked once per account and settings version, and only when a switch is on. */

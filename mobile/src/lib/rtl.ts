@@ -12,6 +12,7 @@ export async function syncRtl(lang: string, flagOn: boolean) {
     const d = (globalThis as any).document; if (d?.documentElement) d.documentElement.dir = want ? 'rtl' : 'ltr'; return;
   }
   if (I18nManager.isRTL === want || reloading) return;
+  if (!(await require('../theme/reloadGuard').mayReload())) return;      // asked again at the next settings load
   I18nManager.allowRTL(want); I18nManager.forceRTL(want); reloading = true;
   try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
 }

@@ -14,7 +14,7 @@ import { linkKey } from '../lib/linkKey';
 const openLink = (l?: string | null) => { if (l && /^https:\/\//.test(l)) Linking.openURL(l).catch(() => {}); };
 
 type Upd = { id: string; kind: 'news' | 'offer' | 'event'; text: string; validUntil?: number | null; imageUrl?: string | null; link?: string | null; at: number; live?: boolean; company?: { id: string; name: string; category?: string } };
-const off = (e: any) => (e?.status === 403 ? 'Local business updates aren’t switched on yet.' : e?.message ?? 'Something went wrong');
+const off = (e: any) => (e?.status === 403 ? 'Local business updates are turned off.' : e?.message ?? 'Something went wrong');
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
 
 export function UpdateCard({ u, onCompany }: { u: Upd; onCompany?: (id: string) => void }) {

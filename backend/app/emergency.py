@@ -213,7 +213,7 @@ def view(rid: str, response: Response, a: M.User = Depends(STAFF), _s=Depends(re
     _log(db, rid, a.id, "view", a.role)
     if first:      # the person is told at the opening (not at the approval): who by role, when, why, for how many minutes
         db.add(M.Notice(user_id=r.user_id, kind="security", route="EmergencyInfo", title="Your emergency info was opened",
-                        body=f"By VibeLoop staff ({a.role}) for {r.reason.replace('_', ' ')}, for up to 15 minutes."))
+                        body=f"By LoopVib staff ({a.role}) for {r.reason.replace('_', ' ')}, for up to 15 minutes."))
     audit(db, a.handle, "emergency.view", rid); db.commit()
     d = _read(info) if info else {}
     return {"contacts": d.get("contacts") or [], "bloodGroup": d.get("bloodGroup"), "medicalNotes": d.get("medicalNotes"), "city": d.get("city"),

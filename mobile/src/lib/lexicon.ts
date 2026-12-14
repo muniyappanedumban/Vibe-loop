@@ -1,4 +1,4 @@
-// VibeLoop Lexicon: one unique, modern, single-word name for every screen and section (owner request, 2026-11-27).
+// LoopVib Lexicon: one unique, modern, single-word name for every screen and section (owner request, 2026-11-27).
 // Applied at render time by Header/CHeader through lexName(), so route names, deep links and analytics keys do not change,
 // and a name can be changed again without touching screens. Translations look up the NEW name: key `name.<NewName>` in the
 // language pack (admin → translations). Plain titles are kept on purpose for legal/safety screens (delete account, data
@@ -31,7 +31,7 @@ export const LEXICON: Record<string, string> = {
   "Compliment Cards": "Praisecards",
   "Compliment Shelf": "Praiseshelf",
   "Confession Box": "Confessa",
-  "Control Room": "Cockpit",
+  "Control Room": "VibeControl",   // R168: the owner's names for the settings sections (5 Dec); was Cockpit
   "Countdown Together": "Countalong",
   "Creator Milestones": "Milemarks",
   "Creator Polls Board": "Pollstage",
@@ -75,7 +75,7 @@ export const LEXICON: Record<string, string> = {
   "Hot Take": "Hottake",
   "Hot Take Duels": "Takeoff",
   "House Rules": "Rulebook",
-  "Hush Control Room": "Sanctum",
+  "Hush Control Room": "HushSpace",   // R168; was Sanctum
   "Hush Extras": "Hushplus",
   "Hush Tab": "Hushtab",
   "Hush profile": "Hushself",
@@ -203,17 +203,62 @@ export const TERMS: Record<string, string> = {
   "Remix": "Twist",
   "Streaks": "Flames",
   "Streak": "Flame",
+  // R161 (4 Dec): more words of other platforms; display only
+  "For You": "Mix",
+  "LifeReel": "Yearbook",
+  "Reels": "Flicks",
+  "Reel": "Flick",
+  "Lenses": "Tints",
 };
 
 export const lexName = (title: string) => LEXICON[title] ?? title;
 const TERM_RX = new RegExp(`\\b(${Object.keys(TERMS).join('|')})\\b`, 'g');
-export const lexText = (s: string) => s.replace(TERM_RX, w => TERMS[w] ?? w);
+const lexWords = (s: string) => s.replace(TERM_RX, w => TERMS[w] ?? w);
+/** Skyline ON: a sentence keeps the plain words too (Followers, not Fans), without each caller adding skyName after it. */
+function skyOnNow(): boolean { try { const { useConfig } = require('./config') as typeof import('./config'); return (useConfig.getState().cfg.features as any)?.skyline === true; } catch { return false; } }
+export const lexText = (s: string) => { const t = lexWords(s); return typeof s === 'string' && skyOnNow() ? skyName(t) : t; };
+
+/** Owner, 12 Dec (R190 names): while Skyline is ON, simple everyday English replaces the coined names. Display only: routes,
+ *  keys and analytics keep the old names, and with Skyline OFF nothing changes. Translations use `name.<PlainName>`. */
+export const SKY_NAMES: Record<string, string> = {
+  Hub: 'Home', Drift: 'Find', Roam: 'Find', Flicks: 'Videos', Flick: 'Video', Drops: 'Posts', Drop: 'Post', Blinks: 'Stories', Blink: 'Story', Loops: 'Posts', Loop: 'Post', Hoods: 'Local groups', Hood: 'Local group', Squads: 'Friends', Squad: 'Friends', Clips: 'Videos', Clip: 'Video',
+  Vibes: 'Now', Stream: 'Latest', Glows: 'Cheers', Glints: 'Pinned', Nooks: 'Lounges', Nook: 'Lounge', Pairclips: 'Side by Side',
+  Pairclip: 'Side by Side', Twists: 'Remakes', Twist: 'Remake', Flames: 'Chains', Flame: 'Chain', Mix: 'Picked for You',
+  Yearbook: 'My Year', Tints: 'Looks', Zaps: 'Quick Looks', Zap: 'Quick Look', Whisper: 'Message', Adforge: 'Ads Manager', 'My Stash': 'My Shop', 'Save your Blinks as Glints': 'Pin your stories',
+  Communities: 'Groups', You: 'Me',   // Updates stays "Updates" (owner's Simple plan, 13 Dec): the bar, the page and the plan say one word
+  // owner 12 Dec ("go your recommend"): the last coined labels. Drop became Post on 13 Dec (owner: one word for one thing: Post, Story, Video).
+  Pings: 'Notifications', Seek: 'Search', Stash: 'Saved', 'Save Stack': 'Saved', Streamdial: 'Feed settings', Glowplus: 'More in Glow',
+  Hushplus: 'More in Hush', Kickoff: 'New campaign', 'New Blink': 'New story', 'Stream prefs': 'Feed settings',
+  // owner 13 Dec ("easy for anyone, our own simple names"): the creator area's coined names, in both the Lexicon form and the form some screens still write.
+  Makerspace: 'Creator Studio', Looplab: 'Drafts', 'Loop Lab': 'Drafts', Mindmap: 'What Works', 'Brain Map': 'What Works', Flopfiles: 'Lessons', 'Flop Files': 'Lessons',
+  Bagcheck: 'Earnings', 'Bag Check': 'Earnings', Levelup: 'Learn', 'Level Up': 'Learn', Trendcheck: 'Features', "What's In": 'Features', Cashout: 'Withdraw', Payinfo: 'Payout Details',
+  IconKit: 'Icons', Locker: 'Library', Ideaforge: 'Ideas', 'Idea Engine': 'Ideas', Livelane: 'Live', 'Live Lane': 'Live', Livegate: 'Go Live Check', 'Sound Booth': 'Record Sound',
+  'New Loop': 'New Post', 'Loop Score': 'Post Score', 'LIVE LOOP': 'LIVE POST',
+  // seen on the simulator (13 Dec): the Make area's coined names
+  Vibeworks: 'Create', Memeforge: 'Meme Maker', Kiosk: 'Shop', Soundlab: 'Sounds', Cutroom: 'Video Editor', 'Future Drop': 'Send Later',
+  // vibeloop6's second sweep (13 Dec): the account area's coined titles
+  Footprint: 'Account Activity', Knocks: 'Follow Requests', Guardrail: 'Security', Lingo: 'Language & Region', Voiceup: 'Report', 'Speak Up': 'Report', Echoes: 'Voice Replies', Rename: 'Change @ID',
+  Fans: 'Followers', Fan: 'Follower', Glint: 'Pinned',
+  // owner 13 Dec: the approved name of the temporary-connection feature
+  VibeLink: 'Circuit Mode',
+};
+// Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
+// The list itself is backend/app/data/plain_names.json (served to the admin panel, the Ads website and the landing site at /plain-names);
+// SKY_NAMES and SKY_IN_TEXT are its copy for the app, which must open with no network. test/plainNamesShared.test.ts keeps the two equal.
+export const SKY_IN_TEXT = ['Flicks', 'Flick', 'Blinks', 'Blink', 'Pairclips', 'Pairclip', 'Glints', 'Nooks', 'Nook', 'Zaps', 'Zap', 'Yearbook', 'Tints', 'Adforge', 'Twists', 'Twist', 'Flames', 'Flame', 'Glows', 'Pings', 'Seek', 'Streamdial', 'Glowplus', 'Hushplus', 'Kickoff', 'Makerspace', 'Looplab', 'Mindmap', 'Flopfiles', 'Bagcheck', 'Levelup', 'Trendcheck', 'Cashout', 'Payinfo', 'Ideaforge', 'Livelane', 'Livegate', 'Vibeworks', 'Memeforge', 'Kiosk', 'Soundlab', 'Cutroom', 'Footprint', 'Knocks', 'Guardrail', 'Voiceup', 'Echoes', 'Fans', 'Glint', 'Roam', 'Whisper', 'VibeLink', 'Drops', 'Drop', 'Hoods', 'Hood', 'Squads', 'Squad'];
+const SKY_RX = new RegExp(`\\b(${SKY_IN_TEXT.join('|')})\\b`, 'g');
+// Every other coined name (the Lexicon has ~170) falls back to the plain title it replaced, so Skyline never shows a made-up word
+// that nobody listed here. Whole labels only: "Nudge" or "Orbit" inside a sentence stays as written.
+const SKY_BACK: Record<string, string> = Object.fromEntries(Object.entries(LEXICON).filter(([plain, coined]) => plain !== coined && !(coined in SKY_NAMES)).map(([plain, coined]) => [coined, plain]));
+export const skyTitle = (coined: string, plain?: string) => SKY_NAMES[coined] ?? SKY_BACK[coined] ?? plain ?? coined;
+export const skyName = (s: string) => typeof s !== 'string' ? s : SKY_NAMES[s] ?? SKY_BACK[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
+function useSkyNames() { const { useSwitch } = require('./config') as typeof import('./config'); return useSwitch('skyline'); }
 
 /** Screen title as shown: new Lexicon name, translated when the language pack has `name.<NewName>`. */
 export function useLexTitle(title: string) {
   const { useT } = require('./config') as typeof import('./config');
-  const tr = useT(); const n = lexName(title);
-  return tr(`name.${n}`, n);
+  const tr = useT(); const sky = useSkyNames(); const n = lexName(title); const m = sky ? skyTitle(n, title) : n;
+  return tr(`name.${m}`, m);
 }
 
 /** Core actions (key `ui.action.<id>`). Labels that are exactly one of these get translated by key. */
@@ -227,11 +272,11 @@ export const ACTIONS: Record<string, string> = {
 /** Button / chip / tab label as shown: core action → `ui.action.*`; a Lexicon title → `name.*`; otherwise borrowed words swapped. */
 export function useLexLabel(label: string) {
   const { useT } = require('./config') as typeof import('./config');
-  const tr = useT();
+  const tr = useT(); const sky = useSkyNames();
   if (typeof label !== 'string') return label;
   const a = ACTIONS[label]; if (a) return tr(`ui.action.${a}`, label);
-  const n = LEXICON[label]; if (n) return tr(`name.${n}`, n);
-  return lexText(label);
+  const n0 = LEXICON[label]; if (n0) { const n = sky ? skyTitle(n0, label) : n0; return tr(`name.${n}`, n); }
+  return sky ? skyName(lexText(label)) : lexText(label);
 }
 /** Inline component so lists (Segmented options) can translate without breaking the rules of hooks. */
 export function Lx({ s }: { s: string }) { return useLexLabel(s) as any; }

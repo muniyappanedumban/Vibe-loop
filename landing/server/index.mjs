@@ -1,15 +1,15 @@
-// Production server for the VibeLoop website — zero dependencies (Node ≥ 20).
+// Production server for the LoopVib website — zero dependencies (Node ≥ 20).
 // - Serves the prerendered dist/ with production routing: /path → dist/path/index.html, unknown → 404.html (HTTP 404)
 // - Security headers + Content-Security-Policy (hash of the inline theme script is computed at startup)
 // - gzip / brotli compression and long-lived caching for hashed assets
 // - POST /api/contact: validated, rate-limited, honeypot-protected contact form; stored as JSON lines and optionally
 //   forwarded to a webhook (CONTACT_WEBHOOK_URL)
-// - /api/vibeloop/*: same-origin proxy to the VibeLoop API (VIBELOOP_API_ORIGIN) so web login works without CORS changes
+// - /api/vibeloop/*: same-origin proxy to the LoopVib API (VIBELOOP_API_ORIGIN) so web login works without CORS changes
 // - GET /healthz
 // Env: PORT, HOST, DIST_DIR, DATA_DIR, VIBELOOP_API_ORIGIN, CONTACT_WEBHOOK_URL, ALLOWED_ORIGINS (comma list), TRUST_PROXY=1
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { readFile, stat, appendFile, mkdir } from 'node:fs/promises';
+import { readFile, appendFile, mkdir, open } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, join, normalize, resolve } from 'node:path';
 import { brotliCompressSync, gzipSync, constants as zc } from 'node:zlib';
@@ -78,6 +78,7 @@ function sameOrigin(req, cfg) {
 
 async function handleContact(req, res, cfg) {
   if (req.method !== 'POST') return json(res, 405, { detail: 'Method not allowed' }, { Allow: 'POST' });
+  if (await sectionOff(cfg, 'contact')) return json(res, 404, { detail: 'Not found' });
   if (!sameOrigin(req, cfg)) return json(res, 403, { detail: 'Forbidden' });
   if (!String(req.headers['content-type'] || '').includes('application/json')) return json(res, 415, { detail: 'Send JSON' });
   if (rateLimited(clientIp(req, cfg))) return json(res, 429, { detail: 'Too many messages. Please try again in a few minutes.' }, { 'Retry-After': '600' });
@@ -95,19 +96,36 @@ async function handleContact(req, res, cfg) {
     return json(res, 503, { detail: 'We couldn\'t save your message. Please email us instead.' });
   }
   if (cfg.webhook) {
-    fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `New VibeLoop contact (${record.topic}) from ${record.name} <${record.email}>:\n${record.message}`, record }) })
+    fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `New LoopVib contact (${record.topic}) from ${record.name} <${record.email}>:\n${record.message}`, record }) })
       .catch(err => console.error('[contact] webhook failed', err.message));
   }
   console.log(`[contact] ${record.id} topic=${record.topic}`);
   return json(res, 201, { ok: true, id: record.id });
 }
 
-function proxyApi(req, res, cfg) {
-  if (!cfg.apiOrigin) return json(res, 503, { detail: 'VibeLoop accounts are not connected on this site.' });
+// CodeQL js/request-forgery: the outbound host is only ever the configured API origin (allow-list of one); http(s) only.
+const PROXY_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/legal', '/public/help/ask', '/public/help/ask/status', '/web-properties'];
+export function proxyTarget(path, apiOrigin) {
+  let base;
+  try { base = new URL(apiOrigin); } catch { return null; }
+  if (!['http:', 'https:'].includes(base.protocol)) return null;
+  const s = String(path); const q = s.indexOf('?');
+  const fixed = PROXY_PATHS.find(p => p === (q < 0 ? s : s.slice(0, q)));   // the path is one of our own constants, never the caller's text
+  if (!fixed) return null;
+  const out = new URL(fixed, base.origin);
+  if (q >= 0) out.search = s.slice(q);
+  return out;
+}
+
+async function proxyApi(req, res, cfg) {
+  if (!cfg.apiOrigin) return json(res, 503, { detail: 'LoopVib accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
   const bare = path.split('?')[0];
-  if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && (bare === '/public/legal' || bare === '/web-properties'))) return json(res, 404, { detail: 'Not found' });   // R11; /web-properties: staff's banner, links and search settings for this site (siteLook.ts), the same for everyone1a: the registered business name (GET only)
-  const target = new URL(path, cfg.apiOrigin);
+  if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && /^\/(public\/(legal|help\/ask(\/status)?)|web-properties)$/.test(bare))) return json(res, 404, { detail: 'Not found' });   // R111a: the registered business name; the help box (landingHelpAsk); /web-properties: staff's banner, links and search settings for this site (GET only)
+  const part = { '/auth/login': 'login', '/auth/mfa/verify': 'login', '/auth/signup': 'signup' }[bare];
+  if (part && await sectionOff(cfg, part)) { req.resume(); return json(res, 404, { detail: 'Not found' }); }
+  const target = proxyTarget(path, cfg.apiOrigin);
+  if (!target) return json(res, 404, { detail: 'Not found' });
   const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
   if (req.headers.authorization) headers.authorization = req.headers.authorization;
   const fwd = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { method: req.method, headers, timeout: 15_000 }, r => {
@@ -115,31 +133,88 @@ function proxyApi(req, res, cfg) {
     r.pipe(res);
   });
   fwd.on('timeout', () => fwd.destroy(new Error('timeout')));
-  fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'VibeLoop is having trouble right now. Please try again shortly.' }); });
+  fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' }); });
   req.pipe(fwd);
 }
 
 let cspCache;
-async function csp(cfg) {
+export const _resetCsp = () => { cspCache = undefined; };
+export async function csp(cfg) {
   if (cspCache) return cspCache;
   let hashes = [];
   try {
     const html = await readFile(join(cfg.dist, 'index.html'), 'utf8');
-    hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+    hashes = [...html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script[^>]*>/gi)].filter(m => !/\bsrc\s*=/i.test(m[1] || '')).map(m => [m[0], m[2]]).map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
   } catch { /* no build yet */ }
+  const api = (() => { try { return cfg.apiOrigin ? new URL(cfg.apiOrigin).origin : ''; } catch { return ''; } })();
   return (cspCache = [
-    "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
-    "font-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
+    "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", `img-src 'self' data: ${api}`.trim(),
+    // The pages call the API through this server's own proxy (/api/vibeloop, same origin: VITE_API_BASE_URL=/api/vibeloop in both compose files),
+    // so 'self' covers them. The API origin is added only for a build whose VITE_API_BASE_URL is a full https address.
+    "font-src 'self'", `connect-src 'self' ${api}`.trim(),
+    "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
   ].join('; '));
 }
 
+// R160: pages staff hid in admin Websites (site_look hidePages, landing only). The built files still exist, so the server answers 404 for them and leaves
+// them out of sitemap.xml, as the app does: search engines drop them. Asked from the API at most once a minute; no API, or it fails: the last answer stays.
+export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advertisers', 'about'];
+// Admin Switch Desk (features.landingContact/Login/Signup/Tour/Faq/OtherApps, released, ON): parts the admin switched off. Contact, login and signup
+// are pages too: hidden like the pages above, and their form posts are refused here (the API's own sign-in and sign-up rules still apply to the app).
+export const SECTIONS = ['contact', 'login', 'signup', 'tour', 'faq', 'otherApps'];
+const SECTION_PAGES = ['contact', 'login', 'signup'];
+/** The products behind the admin's main switches, with their pages (same list in src/lib/siteLook.ts). Off: the pages answer 404 and leave the sitemap. */
+export const PRODUCTS = {
+  glow: ['/features/glow', '/features/blinks', '/features/loops', '/features/vibe-studio', '/features/festcraft', '/features/feed-dial', '/creators', '/login/glow'],
+  hush: ['/features/hush', '/features/vault', '/features/moods', '/features/hoods', '/login/hush'],
+  raji: ['/features/raji'],
+  myDay: ['/features/my-day'],
+  ads: ['/advertisers'],
+  adsApp: [],
+  adsWeb: [],
+};
+let hidden = { at: 0, pages: [], off: [], gone: [] };
+/** Is this address inside one of the hidden pages ("features" hides "/features/hush", "features/raji" only itself)? */
+export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').replace(/\\/g, '/').replace(/\/index\.html$/i, ''); return pages.some(h => p === h || p.startsWith(h + '/')); };
+/** Is this part switched off? Asks with hiddenPages (at most once a minute; no answer: the last one stays). */
+export async function sectionOff(cfg, part, now = Date.now()) { await hiddenPages(cfg, now); return hidden.off.includes(part); }
+export async function hiddenPages(cfg, now = Date.now()) {
+  if (!cfg.apiOrigin || now - hidden.at < 60_000) return hidden.pages;
+  hidden.at = now;
+  try {
+    const r = await fetch(`${cfg.apiOrigin}/web-properties`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
+    const j = r.ok ? await r.json() : null; const l = Array.isArray(j) ? j.find(x => x?.key === 'landing')?.look : null;
+    const p = Array.isArray(j) ? j.find(x => x?.key === 'landing') : null;
+    if (r.ok) {
+      hidden.off = (Array.isArray(p?.off) ? p.off : []).filter(x => typeof x === 'string' && SECTIONS.includes(x));
+      hidden.gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter(x => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
+      hidden.pages = [...(Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x)), ...hidden.off.filter(x => SECTION_PAGES.includes(x)), ...hidden.gone.flatMap(k => PRODUCTS[k]).map(x => x.slice(1))];
+    }
+  } catch { /* the last answer stays */ }
+  return hidden.pages;
+}
+export const _resetHidden = () => { hidden = { at: 0, pages: [], off: [], gone: [] }; };
+/** sitemap.xml without the hidden pages' entries. */
+const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */
+export const sitemapWithout = (xml, pages) => !pages.length ? xml
+  : xml.replace(new RegExp(`[ \\t]*<url>(?:(?!</url>)[\\s\\S])*?<loc>[^<]*/(?:${pages.map(esc).join('|')})(?:/[^<]*)?</loc>[\\s\\S]*?</url>[ \\t]*\\n?`, 'g'), '');
+/** llms.txt without the lines that name a hidden page (a link to it or its address). */
+export const llmsWithout = (txt, pages) => !pages.length ? txt
+  : txt.split('\n').filter(line => !new RegExp(`(?:\\]\\(|https?://[^\\s)]*)/(?:${pages.map(esc).join('|')})(?:[/)\\s#?]|$)`).test(line)).join('\n');
+
 const fileCache = new Map();
 async function loadFile(path) {
-  const s = await stat(path).catch(() => null);
-  if (!s?.isFile()) return null;
-  const hit = fileCache.get(path);
-  if (hit && hit.mtime === s.mtimeMs) return hit;
-  const body = await readFile(path);
+  const fh = await open(path, 'r').catch(() => null);     // open first, then ask the open file: no gap between the check and the read
+  if (!fh) return null;
+  let s, body;
+  try {
+    s = await fh.stat();
+    if (!s.isFile()) return null;
+    const hit = fileCache.get(path);
+    if (hit && hit.mtime === s.mtimeMs) return hit;
+    body = await fh.readFile();
+  } finally { await fh.close(); }
   const type = TYPES[extname(path)] || 'application/octet-stream';
   const entry = { body, type, mtime: s.mtimeMs, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   if (COMPRESSIBLE.test(type) && body.length > 1024) {
@@ -151,6 +226,11 @@ async function loadFile(path) {
 }
 
 /** "/x" without slashes (or %2f) at the end and with exactly one at the start. A loop, not a pattern: a pattern takes seconds on an address with thousands of slashes. */
+/** The page address for a request that names the page's file (/features/index.html → /features, /index.html → /); null for anything else. */
+export function pageAddress(pathname) {
+  const m = /^(.*)\/index\.html$/i.exec(pathname);
+  return m ? oneSlash(m[1] + '/') : null;
+}
 export function oneSlash(p) {
   let a = 0, b = p.length;
   while (a < b && (p[a] === '/' || p[a] === '\\')) a++;
@@ -169,8 +249,20 @@ async function serveStatic(req, res, cfg) {
   if (rel.length > 1 && rel.endsWith('/')) {      // the address as it was sent, behind exactly one slash: "/%5Cevil.example/" must never become "/\\evil.example", which a browser reads as another site
     res.writeHead(301, { Location: oneSlash(url.pathname) + url.search }); return res.end();
   }
-  let file = await loadFile(abs) || await loadFile(join(abs, 'index.html'));
+  // A page has one address: /features/index.html goes to /features (the file's own address made the page draw twice, with a script error).
+  const plain = pageAddress(url.pathname);
+  if (plain) { res.writeHead(301, { Location: plain + url.search }); return res.end(); }
+  const hide = await hiddenPages(cfg);
+  let file = isHidden(rel, hide) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
   let status = 200;
+  if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt') && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
+    const body = Buffer.from((rel === '/sitemap.xml' ? sitemapWithout : llmsWithout)(file.body.toString('utf8'), hide));
+    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+  }
+  if (file && hidden.gone.length && file.type.startsWith('text/html')) {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
+    const body = Buffer.from(file.body.toString('utf8').replace('<html', `<html data-off="${hidden.gone.join(' ')}"`));
+    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+  }
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }
   if (!file) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
   const immutable = rel.startsWith('/assets/');
@@ -202,7 +294,7 @@ export function createApp(cfg = config()) {
       const path = (req.url || '/').split('?')[0];
       if (path === '/healthz') return json(res, 200, { ok: true });
       if (path === '/api/contact') return await handleContact(req, res, cfg);
-      if (path.startsWith('/api/vibeloop/')) return proxyApi(req, res, cfg);
+      if (path.startsWith('/api/vibeloop/')) return await proxyApi(req, res, cfg);
       if (path.startsWith('/api/')) return json(res, 404, { detail: 'Not found' });
       return await serveStatic(req, res, cfg);
     } catch (e) {
@@ -214,5 +306,5 @@ export function createApp(cfg = config()) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const cfg = config();
-  createApp(cfg).listen(cfg.port, cfg.host, () => console.log(`VibeLoop website on http://${cfg.host}:${cfg.port} (dist: ${cfg.dist})`));
+  createApp(cfg).listen(cfg.port, cfg.host, () => console.log(`LoopVib website on http://${cfg.host}:${cfg.port} (dist: ${cfg.dist})`));
 }

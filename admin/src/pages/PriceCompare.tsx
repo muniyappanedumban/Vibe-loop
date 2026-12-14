@@ -1,4 +1,4 @@
-/* R143 Price comparison: which shops may send prices, and hiding a product or one shop's offer. The switches are on All Switches.
+/* R143 Price comparison: which shops may send prices, and hiding a product or one shop's offer. The switches are on All switches.
    GET /admin/compare/partners|products|offers, PUT /admin/compare/partners/{id}, PUT …/hidden. Reviews of these products: the Reviews page, "Compared products". */
 import { ask, sure } from '../Ask';
 import { useState } from 'react';
@@ -49,7 +49,7 @@ function Offers({ id }: { id: string }) {
 function Hide({ path, what, hidden, done }: { path: string; what: string; hidden: boolean; done: () => void }) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const go = async () => {
-    const reason = await ask(`Why ${hidden ? 'show' : 'hide'} ${what}? (kept in Paper Trail)`);
+    const reason = await ask(`Why ${hidden ? 'show' : 'hide'} ${what}? (kept in Change history)`);
     if (reason === null) return;
     if (reason.trim().length < 5) { setMsg('At least 5 characters'); return; }
     setBusy(true); setMsg(null);

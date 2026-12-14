@@ -1,0 +1,78 @@
+{
+ "names": [
+  "dendo"
+ ],
+ "rideNames": [
+  "nxa ride",
+  "nexa ride",
+  "nxa",
+  "nexa"
+ ],
+ "facts": {
+  "maker": "It is a Dendo product.",
+  "founder": "Muniyappan Edumban is the Founder and CEO of Dendo.",
+  "founderMore": "He leads Dendo's work to help local businesses and bring easy, technology-based services to growing cities across India. His background is in software development and product strategy.",
+  "company": "Dendo was founded in March 2025. It started with food delivery and is building more services for towns, villages and growing cities in South India.",
+  "personal": "I can't share personal details. You can write to support@dendo.store.",
+  "ride": "NXA Ride is Dendo's ride app. You can book a bike, car or cab, or send a parcel. See nexaride.in.",
+  "products": "These are the apps from Dendo and NXA Ride."
+ },
+ "cards": [
+  {
+   "id": "food",
+   "name": "Dendo",
+   "line": "Food delivery",
+   "play": "com.dendo.update.user",
+   "appStore": "https://apps.apple.com/in/app/dendo/id6754545236"
+  },
+  {
+   "id": "restaurant",
+   "name": "Dendo Restaurant Partner",
+   "line": "For restaurants",
+   "play": "com.dendo.update.store",
+   "appStore": "https://apps.apple.com/in/app/dendo-restaurant-partner/id6754547094"
+  },
+  {
+   "id": "delivery",
+   "name": "Dendo Delivery Partner",
+   "line": "For delivery partners",
+   "play": "com.dendo.update.delivery",
+   "appStore": "https://apps.apple.com/in/app/dendo-delivery-partner/id6754546419"
+  },
+  {
+   "id": "ride",
+   "name": "NXA Ride",
+   "line": "Rides and parcels",
+   "play": "com.nexaride.userapp",
+   "appStore": "https://apps.apple.com/in/app/nexa-ride/id6791447323"
+  },
+  {
+   "id": "ridePartner",
+   "name": "NXA Ride Partner",
+   "line": "For drivers",
+   "play": "com.nexadriver",
+   "appStore": "https://apps.apple.com/app/id6797983546"
+  },
+  {
+   "id": "cravix",
+   "name": "Cravix",
+   "line": "Café favourites, snacks and drinks, delivered.",
+   "play": "",
+   "appStore": ""
+  },
+  {
+   "id": "quick",
+   "name": "Dendo Quick",
+   "line": "Groceries and daily essentials, delivered.",
+   "play": "",
+   "appStore": ""
+  },
+  {
+   "id": "zen",
+   "name": "ZEN",
+   "line": "Electronic accessories and gadgets, delivered to the door.",
+   "play": "",
+   "appStore": ""
+  }
+ ]
+}

@@ -1,3 +1,12 @@
+import { useSimple } from '../lib/simple';
+import { pageSideOpen } from '../lib/sides';
+import { NotifTools } from '../components/NotifTools';
+import { auditWords } from '../lib/auditWords';
+import { SkylinePills } from '../components/SkylinePills';
+import { hushSettings, patchHush } from '../chat/hushPrefs';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
+import { useSkyline } from '../theme/skylineHooks';
+import { useSwitch } from '../lib/config';
 import { NotifTypes } from '../components/PersonRules';
 import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
@@ -10,7 +19,7 @@ import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useRef, useState } from 'react';
 import { inTurn, saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
-import { View, Text, Pressable, Linking } from 'react-native';
+import { View, Text, Pressable, Linking, Platform } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
@@ -35,20 +44,24 @@ import { useVaultForCounts } from '../chat/vault';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
 // A function, not a constant: C's colours change when the Dark appearance is applied after this module loads.
-const KIND_OF = (): Record<string, { icon: any; tint: string }> => ({ comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#0D795C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } });
+const KIND_OF = (): Record<string, { icon: any; tint: string }> => ({ comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: noGreen('#14B88D') }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: noGreen('#14B88D') }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: noGreen('#14B88D') }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: noGreen('#0D795C') }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } });
 const KIND = new Proxy({} as Record<string, { icon: any; tint: string }>, { get: (_, k: string) => KIND_OF()[k] });
 /** R72 (vibeloop8 1df194dd3): the person's quiet hours, right on the Pings screen. The same setting as Hush → Notifications
  *  (GET/PATCH /me/hush-settings quietHours); only on/off here, times stay in Hush settings. Hidden offline or if it can't load. */
 export const quietWords = (q: { on: boolean; from: number; to: number } | null | undefined) => (!q ? '' : q.on ? `${String(q.from).padStart(2, '0')}:00–${String(q.to).padStart(2, '0')}:00` : 'Off');
 function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
   const [q, setQ] = useState<{ on: boolean; from: number; to: number } | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (online()) call<any>('GET', '/me/hush-settings').then(r => r?.quietHours && setQ(r.quietHours)).catch(() => {}); }, []);
+  useEffect(() => { if (online()) hushSettings<any>().then(r => r?.quietHours && setQ(r.quietHours)).catch(() => {}); }, []);
   if (!q) return null;
-  const flip = (v: boolean) => { setBusy(true); call<any>('PATCH', '/me/hush-settings', { quietHours: { on: v } }).then(r => { setQ(r?.quietHours ?? { ...q, on: v }); setN(x => x + 1); }).catch(e => show(e?.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
+  const flip = (v: boolean) => { setBusy(true); patchHush<any>({ quietHours: { on: v } }).then(r => { setQ(r?.quietHours ?? { ...q, on: v }); setN(x => x + 1); }).catch(e => show(e?.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
   return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)}
     right={<Mo motionKey="both.r72_shared_quiet_hours_moon" trigger={n}><Toggle value={q.on} onChange={v => !busy && flip(v)} label={$t("app.screens.System.quiet_hours", "Quiet hours")} /></Mo>} /></Card>;
 }
 export function Notifications({ navigation }: any) {
+  const tintOf = (k: string) => { const t = (KIND[k] ?? KIND.system).tint; return sky && t === C.tangerine ? sky.c.accent : t; };   // Skyline: the navy tangerine token vanished on dark/glass rows
+  const sky = useSkyline('glow');      // R190 Skyline Activity: gradient filter pills and plain rows with a divider; null (switch OFF) = today's chips and cards
+  const skyRow = (unread: boolean) => sky ? { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: sky.c.line, borderRadius: 0, marginBottom: 0, paddingVertical: 10, paddingHorizontal: 8, elevation: 0, shadowOpacity: 0,      // a flat row: Android drew the card's shadow inside it
+    ...(unread ? { borderLeftWidth: 3, borderLeftColor: sky.c.accent, paddingLeft: 9 } : {}) } : null;      // unread: an accent bar, not a border
   useLiveSync();
   const st = useStore(); const soc = useSocial();
   const moNew = useMotion('both.new_notice'); const moSweep = useMotion('both.mark_all_read'); const moDone = useMotion('both.notice_action_done');
@@ -60,32 +73,40 @@ export function Notifications({ navigation }: any) {
   // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
   const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
+  // R72 slice 3 (features.noticeDayHeaders, OFF = one list as before): Today / This week / Earlier above the pings.
+  const daysOn = useSwitch('noticeDayHeaders'); const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const bucket = (at: number) => (at >= midnight.getTime() ? 0 : at >= midnight.getTime() - 6 * 86400000 ? 1 : 2);
+  const dayHead = (g: any[], gi: number) => !daysOn || (gi > 0 && bucket(groups[gi - 1][0].at) === bucket(g[0].at)) ? null
+    : <Mo key={'d' + g[0].id} motionKey="glow.r72_notifications_screen_section_header_stick" now><Text accessibilityRole="header" style={[T.tiny, { marginBottom: 6, marginTop: gi ? 6 : 0 }]}>{[$t("app.screens.System.today", "TODAY"), $t("app.screens.System.this_week", "THIS WEEK"), $t("app.screens.System.earlier", "EARLIER")][bucket(g[0].at)]}</Text></Mo>;
   const names: string[] = navigation.getState?.()?.routeNames ?? []; const opens = (n: any) => (n.route ? canOpen(n.route, names) && !REMOVED.has(n.route) : n.module === 'chat');
   const gone = (id: string) => { useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
   const remove = (id: string) => { if (!online()) return gone(id); call('DELETE', `/notices/${id}`).then(() => gone(id)).catch(e => (e?.status === 404 ? gone(id) : show(`Not removed. ${e.message}`, 'err'))); };
-  const clearRead = () => { const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read pings'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
+  const clearRead = () => { const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read notifications'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
   const loadOlder = () => { const last = every[every.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
+  const PINGS_ACTIONS = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read notifications")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
   return (
     <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-      <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read pings")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>} />
+      <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={sky ? undefined : PINGS_ACTIONS} />
+      {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
       <QuietHoursRow show={show} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
+      {sky ? <SkylinePills sky={sky} options={['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => ({ key: k, label: k[0].toUpperCase() + k.slice(1) }))} value={f} onChange={setF} />
+        : <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>}
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
-      <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>
-      {groups.map(g => g.length >= 3 && !openG[g[0].id] ? (
-        <Fx key={'g' + g[0].id} on={moStack} kind="pop" trigger={g.length}><Pressable onPress={() => setOpenG(o => ({ ...o, [g[0].id]: true }))} accessibilityRole="button" accessibilityLabel={`${g.length} ${g[0].kind} pings, tap to expand`} style={{ marginBottom: 14 }}>
-          <View style={{ position: 'absolute', left: 12, right: 12, top: 8, height: '100%', borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, opacity: 0.6 }} />
-          <Card style={{ padding: 6, paddingHorizontal: 12, borderColor: g.some(n => !n.read) ? C.violet : C.line }}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={(KIND[g[0].kind] ?? KIND.system).tint} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
+      <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>{/* R72: useLeave('glow.r72_notifications_screen_notif_swipe_dismiss') (vl4-r72) when joined: on the ping that leaves, not the list */}
+      {groups.map((g, gi) => <React.Fragment key={'grp' + g[0].id}>{dayHead(g, gi)}{g.length >= 3 && !openG[g[0].id] ? (
+        <Fx key={'g' + g[0].id} on={moStack} kind="pop" trigger={g.length}><Pressable onPress={() => setOpenG(o => ({ ...o, [g[0].id]: true }))} accessibilityRole="button" accessibilityLabel={`${g.length} ${g[0].kind} ${sky ? 'notifications' : 'pings'}, tap to expand`} style={{ marginBottom: sky ? 0 : 14 }}>
+          {sky ? null : <View style={{ position: 'absolute', left: 12, right: 12, top: 8, height: '100%', borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, opacity: 0.6 }} />}
+          <Card style={[{ padding: 6, paddingHorizontal: 12, borderColor: g.some(n => !n.read) ? C.violet : C.line }, ...(sky ? [skyRow(g.some(n => !n.read))!] : [])]}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={tintOf(g[0].kind)} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : sky ? 'notifications' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
         </Pressable></Fx>
       ) : g.map(n => (
-        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (!opens(n)) return; const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
+        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={[{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }, ...(sky ? [skyRow(!n.read)!] : [])]} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (!opens(n)) return; const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={tintOf(n.kind)} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} />
         </Card></Fx>
-      )))}
+      ))}</React.Fragment>)}
       </Fx>
-      {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older pings")} onPress={loadOlder} /> : null}
-      {!list.length ? <Text style={T.small}>{$t("app.screens.System.no_pings_here", "No pings here.")}</Text> : null}
+      {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older notifications")} onPress={loadOlder} /> : null}
+      {!list.length ? <Text style={T.small}>{$t("app.screens.System.no_pings_here", "No notifications here.")}</Text> : null}
     {toast}</Screen>
   );
 }
@@ -93,7 +114,7 @@ export function Notifications({ navigation }: any) {
 import { PushBundles } from '../components/PushBundles';
 /** Push categories for this account (server: /me/push-prefs) — the old device-only toggles were removed (they did nothing). */
 const PUSH_CATS: [string, any, string, string][] = [
-  ['messages', 'chat', 'Messages', 'Hush chats, groups, Hoods'], ['calls', 'live', 'Calls', 'Incoming voice, face and group calls'],
+  ['messages', 'chat', 'Messages', 'Hush chats, groups, local groups'], ['calls', 'live', 'Calls', 'Incoming voice, face and group calls'],
   ['social', 'heart', 'Glow activity', 'Glows, comments, reactions, follows, mentions'], ['money', 'cash', 'Money', 'Props, orders, payouts'],
   ['location', 'pin', 'Location', 'Safe arrival and place alerts'], ['account', 'shield', 'Account & security', 'Sign-ins, security and standing']];
 export function PushPrefsCard() {
@@ -108,9 +129,10 @@ export function PushPrefsCard() {
   if (!p) return <Card><Text style={T.small}>{$t("app.screens.System.loading", "Loading…")}</Text></Card>;
   return (
     <Card>
-      {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
+      {PUSH_CATS.filter(([k]) => (k === 'messages' || k === 'calls' ? pageSideOpen('hush') : k !== 'social' || pageSideOpen('glow'))).map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : ok ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{$t("app.screens.System.saved", "Saved")}</Text> : null}
       <NotifTypes />
+      <NotifTools onReset={setP} />
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
@@ -137,8 +159,12 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
   return deep ? <Section title={title}>{children}</Section> : <CollapsibleSection screen="Settings" id={id} index={i} title={title}>{children}</CollapsibleSection>;
 }
 export function Settings({ route, navigation }: any) {
+  const simple = useSimple();      // Simple LoopVib: the plain words are the title
+  const plainSec: Record<string, string> = { account: $t("app.screens.System.account_security", "Account & security"), privacy: $t("app.screens.System.privacy_data", "Privacy & data"), notifications: $t("app.chat.screens.HushSettings.notifications", "Notifications"), creation: $t("app.screens.System.creation_costs", "Creation & costs"), monetisation: $t("app.screens.System.monetisation", "Monetisation"), audit: $t("app.screens.System.audit_trail_this_device", "Audit trail (this device)") };
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
+  const newAuth = useSwitch('newAuthUI');
   const duetsOn = useConfig(c => (c.cfg.features as any).duets === true);
+  const autoSaveOn = useConfig(c => (c.cfg.features as any).autoSaveOwnPosts === true); const autoSave = useStore(s => (s.settings as any).autoSaveOwn === true);   // owner OK 12 Dec (OFF)
   const trustOn = useConfig(c => { const f = c.cfg.features as any; return f.trust === true && (f.trustVault === true || f.realmark === true); });   // R123
   const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
   useEffect(() => { setEmergencyKept(false); if (emergencyOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/emergency-info').then(r => { if (live && Array.isArray(r?.contacts)) setEmergencyKept(true); }).catch(() => {}); return () => { live = false; }; }, [emergencyOn, meNow]);
@@ -157,18 +183,19 @@ export function Settings({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-        <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
+        <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><Header title={simple ? (sec ? plainSec[sec] : $t("app.screens.Extras.settings", "Settings")) : sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec && !simple ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
         {!sec ? <SectionsToolbar screen="Settings" /> : null}
         {!sec ? <FeedbackPrompt app="glow" /> : null}
         {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <MyShortId onCopied={() => show('ID copied')} />
+            {newAuth ? <Row icon="user" title={$t("app.screens.System.account_hub", "Account")} sub={$t("app.screens.System.account_hub_sub", "Sign-in, security and your data")} onPress={() => navigation.navigate('AccountHub')} /> : null}
             <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
             <Row icon="fingerprint" title="Ask before cash-out" sub="This phone’s fingerprint, face or screen lock, each time. Not asked in a browser." right={<Toggle value={asks} onChange={setAsks} label="Ask before cash-out" />} />
             <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
             {catalogOn(itemId(43, 10, 1), 'glow') ? <Row icon="shield" title="Safety centre" sub="Blocking, reporting, tips and account recovery" onPress={() => navigation.navigate('SafetyCentre')} /> : null}
-            {catalogOn(itemId(54, 2, 1), 'glow') ? <Row icon="compass" title="Quick tour" sub="Five cards on what VibeLoop can do" onPress={() => navigation.navigate('FeatureTour')} /> : null}
+            {catalogOn(itemId(54, 2, 1), 'glow') ? <Row icon="compass" title="Quick tour" sub="Five cards on what LoopVib can do" onPress={() => navigation.navigate('FeatureTour')} /> : null}
             {catalogOn(itemId(54, 4, 1), 'glow') ? <Row icon="spark" title="Replay getting started" sub="Walk through the first steps again" onPress={() => navigation.navigate('GetStarted')} /> : null}
             <Row icon="layers" title={$t("app.screens.System.your_devices", "Your devices")} sub={$t("app.screens.System.where_you_re_signed_in", "Where you're signed in")} onPress={() => navigation.navigate('Devices')} />
             <Row icon="clock" title={$t("app.screens.System.account_activity", "Account activity")} sub={$t("app.screens.System.sign_ins_and_security_changes", "Sign-ins and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
@@ -206,17 +233,19 @@ export function Settings({ route, navigation }: any) {
             <Text style={T.tiny}>{$t("app.screens.System.upload_quality", "UPLOAD QUALITY")}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
             <Text style={[T.small, { marginBottom: 10 }]}>{qualitySub(uq.q, cfgLimits)}. {qualityNote(cfgLimits)}</Text>
+            {autoSaveOn && Platform.OS !== 'web' ? <Row icon="download" title={$t("app.screens.System.auto_save_own", "Save my posts to my gallery")} sub={$t("app.screens.System.auto_save_own_sub", "After a post goes up, keep a copy of its photo or video on this phone")}
+              right={<Toggle value={autoSave} onChange={v => useStore.getState().setSetting('autoSaveOwn' as any, v)} label={$t("app.screens.System.auto_save_own", "Save my posts to my gallery")} />} /> : null}
             {duetsOn ? <Row icon="play" title={$t("app.screens.Duet.duets", "Pairclips")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} onPress={() => navigation.navigate('DuetSettings')} /> : null}
           </Card>
         </Grp> : null}
         {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title={$t("app.screens.System.monetisation", "Monetisation")}>
           <KycStatusCard navigation={navigation} />
           <Card>
-            <Row icon="cash" title={$t("app.screens.System.minimum_payout", "Minimum payout")} sub={$t("app.screens.System.set_by_vibeloop_you_see_it_and_your_bala", "Set by VibeLoop. You see it, and your balance, where you cash out.")} onPress={() => navigation.navigate('Payout')} />
+            <Row icon="cash" title={$t("app.screens.System.minimum_payout", "Minimum payout")} sub={$t("app.screens.System.set_by_vibeloop_you_see_it_and_your_bala", "Set by LoopVib. You see it, and your balance, where you cash out.")} onPress={() => navigation.navigate('Payout')} />
           </Card>
         </Grp> : null}
         {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title={$t("app.screens.System.audit_trail_this_device", "Audit trail (this device)")}>
-          <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
+          <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={auditWords(a.action)} sub={/^[a-z]+-[0-9a-f]{8,}/.test(a.detail) ? ago(a.at) : `${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
         </Grp> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>

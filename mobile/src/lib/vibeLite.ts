@@ -1,6 +1,7 @@
 // Vibe Lite (EM-14-016, EM-18-013/016): one data-saver switch that flips the REAL settings that use data —
 // upload quality → 720p, Hush media auto-download on mobile data → off, video autoplay → never (where the server
 // supports media prefs). Turning it off puts back exactly what you had. Kept on this device.
+import { hushSettings, patchHush } from '../chat/hushPrefs';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession } from './api';
@@ -23,20 +24,20 @@ export const useVibeLite = create<S>((set, get) => ({
     try {
       if (on) {
         if (!online()) return 'Connect once to turn on Vibe Lite';
-        const hush = await call<any>('GET', '/me/hush-settings').catch(() => null);
+        const hush = await hushSettings<any>().catch(() => null);
         const mp = await call<any>('GET', '/me/media-prefs').catch(() => null);  // older servers: no media prefs
         const prev = JSON.parse((await AsyncStorage.getItem(keyFor())) || 'null');
         if (litePlan(prev, true) === 'keep') { set({ on: true }); return null; }   // originals are already kept: never overwrite them with reduced values
         const saved: Saved = { quality: useUploadQuality.getState().q, cellular: hush?.settings?.autoDownload?.cellular ?? null, autoplay: mp?.autoplay ?? null };
         useUploadQuality.getState().set('720p');
-        if (hush) await call('PATCH', '/me/hush-settings', { autoDownload: { cellular: false } }).catch(() => {});
+        if (hush) await patchHush({ autoDownload: { cellular: false } }).catch(() => {});
         if (mp) await call('PUT', '/me/media-prefs', { autoplay: 'never' }).catch(() => {});
         await AsyncStorage.setItem(keyFor(), JSON.stringify({ on: true, saved }));
       } else {
         const raw = JSON.parse((await AsyncStorage.getItem(keyFor())) || 'null'); const s: Saved | undefined = raw?.saved;
         if (s) {
           useUploadQuality.getState().set(s.quality);
-          if (s.cellular !== null) await call('PATCH', '/me/hush-settings', { autoDownload: { cellular: s.cellular } }).catch(() => {});
+          if (s.cellular !== null) await patchHush({ autoDownload: { cellular: s.cellular } }).catch(() => {});
           if (s.autoplay) await call('PUT', '/me/media-prefs', { autoplay: s.autoplay }).catch(() => {});
         }
         await AsyncStorage.removeItem(keyFor());
@@ -52,5 +53,5 @@ onLeave(() => useVibeLite.setState({ on: false }));   // the next account reads 
 // loaded per account: when the saved session is read, and again after every switch
 useSession.persist?.onFinishHydration?.(() => { loadVibeLite(); });
 useSession.subscribe((st, prev) => { if (st.activeId !== prev.activeId) loadVibeLite(); });
-// VibeLoop turns Lite off while it is on → the person's own settings come back at once, not only when Extras is opened
+// LoopVib turns Lite off while it is on → the person's own settings come back at once, not only when Extras is opened
 useConfig.subscribe(c => { if (!(c as any).cfg?.features || (c as any).cfg.features.vibeLite === true) return; if (useVibeLite.getState().on) useVibeLite.getState().set(false); });

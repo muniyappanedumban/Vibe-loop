@@ -1,11 +1,14 @@
 import { FeeLine } from '../components/FeeLine';
+import { liveSheet } from '../theme/liveSheet';
+import { useSkyline } from '../theme/skylineHooks';
+import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { PlanTrial } from '../components/PlanTrial';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
-import { Shine, Steps } from '../lib/motionKit';
+import { Shine, Steps, Mo } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,7 +20,7 @@ import { uploadMedia } from '../lib/uploads';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
-import { useConfig, useT } from '../lib/config';
+import { useConfig, useSwitch, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
 import { RefundRule } from '../components/RefundRule';
@@ -29,7 +32,7 @@ type Product = { id: string; creatorId: string; title: string; desc: string; pri
 type Plan = { trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
 
 function Off({ what }: { what: string }) {   // R114 remark: the money switch's note
-  return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "VibeLoop hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text><Remark feature="money" /></Card></Screen>;
+  return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "LoopVib hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text><Remark feature="money" /></Card></Screen>;
 }
 export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
   try {
@@ -94,7 +97,7 @@ function SellForm({ show, reload, onDone }: { show: (m: string, k?: any) => void
     try {
       const r = made ? await call<any>('PATCH', `/store/products/${made.id}`, { price: paise })
         : await call<any>('POST', '/store/products', { title: title.trim(), desc, price: paise, currency: 'INR', kind: 'digital', mediaUrl: file?.url ?? null, rightsDeclared: !!file && rights });
-      reload(); if (r.priceNote) setMade({ id: r.id, note: r.priceNote }); else { show('Listed in your Kiosk'); onDone(); }
+      reload(); if (r.priceNote) setMade({ id: r.id, note: r.priceNote }); else { show('Listed in your shop'); onDone(); }
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); }
   };
   return <Card style={{ marginBottom: 12 }}>
@@ -113,16 +116,16 @@ function SellForm({ show, reload, onDone }: { show: (m: string, k?: any) => void
 export function Stash({ navigation }: any) {
   const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
   const [adding, setAdding] = useState(false);
-  const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
+  const load = () => { if (!online()) { setErr('Sign in to see the shop.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Off what={tr('name.store', 'Kiosk')} />;
+  if (!on) return <Off what={tr('name.store', 'Shop')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
+      <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
-      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
+      <PayLabel /><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !items.length ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -134,8 +137,8 @@ export function Stash({ navigation }: any) {
             </Pressable>
             <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
               <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
-              {p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
-                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}
+              <Mo motionKey="glow.r72_kiosk_shop_paid_files_stash_item_tuck" trigger={!!p.owned}>{p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
+                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}</Mo>
             </View>
           </Card>); })}
       </View>
@@ -160,6 +163,7 @@ function SubHistory() {
 // R67 no duplicates: the plan itself (see, cancel, resume, change) lives on one screen, My plan (MyPlan.tsx, vibeloop5 7d679c7f).
 
 export function BackstagePass({ navigation, route }: any) {
+  const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const forBiz = route?.params?.type === 'business';
   const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => {
@@ -173,20 +177,20 @@ export function BackstagePass({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={forBiz ? $t("app.screens.BusinessPage.plans", "Business plans") : tr('name.subscription', 'Backstage Pass')} sub={forBiz ? $t("app.screens.BusinessPage.plans_sub", "Optional. You can have one plan at a time, for you or your business.") : $t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
-      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
-      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
+      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint={skyOn ? C.money : noGreen('#0D795C')} title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('BackstagePass')} /></Card></Shine><SubHistory />
+      {plans.length ? <><PayLabel /><PayMethods /></> : null /* nothing to buy: no word about paying */}
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
       {plans.map(p => (
-        <LinearGradient key={p.id} colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
+        <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
-          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
-        </LinearGradient>))}
-      {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
-      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
+          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('BackstagePass')} onError={m => show(m, 'err')} /> : null}
+        </LinearGradient></Mo>))}
+      {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}
+      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_in_rupees", "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
     </Screen>{toast}</View>
   );
 }
@@ -199,7 +203,7 @@ export function Props({ route }: any) {
       <Header title={`${tr('name.tip', 'Props')} for ${c.name.split(' ')[0]}`} sub={$t("app.screens.Money2.a_small_thank_you_straight_to_the_creato", "A small thank-you, straight to the creator")} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[2000, 5000, 10000, 25000].map(a => <Chip key={a} label={`₹${a / 100}`} active={amt === a} onPress={() => setAmt(a)} />)}</View>
       <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Money2.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} /></View>
-      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
+      <PayLabel /><PayMethods />
       <RefundRule creatorId={to} /><FeeLine kind="tip" amount={amt} creatorId={to} />
       <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
@@ -216,11 +220,11 @@ export function CashFlow({ navigation }: any) {
       <Header title={$t("app.screens.Money2.cash_flow", "Cash Flow")} sub={$t("app.screens.Money2.your_real_income_from_paid_orders_only", "Your real income from paid orders only")} />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {[['Props', inc.tips], ['Kiosk', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
+        {[['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
       </View>
       <Eligibility />
       <Card style={{ marginTop: 12 }}>
-        {f.store ? <Row icon="shop" title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.sell_presets_zines_guides", "Sell presets, zines, guides")} onPress={() => navigation.navigate('Stash')} /> : null}
+        {f.store ? <Row icon="shop" title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.sell_presets_zines_guides", "Sell presets, zines, guides")} onPress={() => navigation.navigate('Stash')} /> : null}
         {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub={$t("app.screens.Money2.plans_your_subscription", "Plans & your subscription")} onPress={() => navigation.navigate('BackstagePass')} /> : null}
         {f.tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub={$t("app.screens.Money2.tips_you_ve_sent_received", "Tips you've sent & received")} onPress={() => navigation.navigate('Props')} /> : null}
         <Row icon="cash" title={$t("app.screens.Money2.my_payments", "My payments")} sub={$t("app.screens.Money2.status_receipts_and_retry_for_everything", "Status, receipts and retry for everything you paid")} onPress={() => navigation.navigate('Payments')} />
@@ -231,7 +235,7 @@ export function CashFlow({ navigation }: any) {
 
 /** "Boosts" — sponsored slot, only when the admin enabled ads for this user's slab/zone. Always labelled. */
 // AdSlot moved to components/Sponsored.tsx (SponsoredCard / SponsoredPage): Glow-only, with Why this ad · Hide · Report.
-const s = StyleSheet.create({ plan: { borderRadius: 28, padding: 20, marginBottom: 12 } });
+const s = liveSheet(() => StyleSheet.create({ plan: { borderRadius: 28, padding: 20, marginBottom: 12 } }));
 
 
 /** EM-17-114/115 refund request + status (vibeloop3's #340: /me/refund-requests). Opened with {orderId} to ask. */
@@ -276,11 +280,17 @@ function Eligibility() {
   return (
     <Card style={{ marginTop: 12 }}>
       <Text style={T.h3} accessibilityRole="header">{e.eligible ? 'You can earn on Glow' : 'Not eligible to earn yet'}</Text>
-      {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. You have ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
+      {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. Now: ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
         <Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} />
         <View style={{ flex: 1 }}><Text style={T.body}>{r.need} · <Text style={T.small}>{r.have}</Text></Text>{r.ok ? null : <Text style={T.small}>{r.fix}</Text>}</View>
       </View>)}
       <Text style={[T.small, { marginTop: 6 }]}>{e.note}</Text>
     </Card>
   );
+}
+
+/** Skyline ON: the label in sentence case; OFF = as it was. */
+function PayLabel() {
+  const sky = useSkyline('glow');
+  return <Text style={T.tiny}>{sky ? $t("app.screens.Money2.pay_securely_sky", "Pay securely") : $t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text>;
 }

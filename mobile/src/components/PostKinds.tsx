@@ -1,5 +1,5 @@
 // EM-13-008 Question posts / EM-13-009 Link posts: how they look in the feed. Links are never fetched by the server;
-// we show the domain and open the page outside VibeLoop after a clear label.
+// we show the domain and open the page outside LoopVib after a clear label.
 import { t as $t } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable, Linking } from 'react-native';
@@ -23,7 +23,7 @@ export function LinkCard({ p }: { p: any }) {
   return (
     <View>
       {p.text ? <Text style={[T.body, { marginBottom: 8 }]}>{p.text}</Text> : null}
-      <Pressable onPress={() => Linking.openURL(l.url)} accessibilityRole="link" accessibilityLabel={`Open ${l.domain} outside VibeLoop`}
+      <Pressable onPress={() => Linking.openURL(l.url)} accessibilityRole="link" accessibilityLabel={`Open ${l.domain} outside LoopVib`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 14 }}>
         <Icon name="link" size={22} color={C.violet} />
         <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.domain}</Text><Text style={T.small} numberOfLines={1}>{l.url}</Text></View>

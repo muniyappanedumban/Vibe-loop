@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { placeAllowed } from '../src/lib/motionAllow';
 const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const ROWS = Object.fromEntries(JSON.parse(at('../src/lib/motionCatalogue.json')).map((r: any) => [r.key, r]));
-const s = at('../src/screens/OneTap.tsx'); const PLAYED = ['21', '22', '40', '42', '43', '44', '48', '50', '51', '61', '64'];
+const s = at('../src/screens/OneTap.tsx'); const PLAYED = ['21', '22', '40', '42', '43', '44', '48', '50', '51', '61', '64', '66'];
 test('the connected OneTap motions are exactly these, and the order state really plays its own', () => {
   assert.deepEqual([...new Set([...s.matchAll(/both\.moment_onetap_(\d\d)/g)].map(m => m[1]))].sort(), PLAYED);
   assert.match(s, /<Ev motionKey=\{stateMotion\(o\.app, o\.state\)\} kind="rise" trigger=\{o\.state\}><Text/);

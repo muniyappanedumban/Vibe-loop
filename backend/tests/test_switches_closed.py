@@ -10,7 +10,7 @@ def app(features=None, **k): return FR.apply({**F, **(features or {})}, k.get("r
 
 def test_every_key_the_code_asks_is_registered():
     """Wrappers pass a name on: their own literal arguments count too."""
-    wrap = {"app/routes_post_kinds.py": "_on", "app/routes_v6.py": "need", "app/routes_signature.py": "need", "app/routes_sounds.py": "_on", "app/routes_social2.py": "_on", "app/colour_search.py": "_on", "app/local_ai.py": "_on", "app/game_history.py": "_on"}
+    wrap = {"app/creator_cards.py": "_on", "app/routes_post_kinds.py": "_on", "app/business_notify.py": "_on", "app/glow_admin.py": "_on", "app/glow_lists.py": "_on", "app/glow_creator.py": "_feature", "app/glow_profile.py": "_feature", "app/search_all.py": "_on", "app/voice_bits.py": "_on", "app/biz_tools.py": "_on", "app/group_boost.py": "_on", "app/group_roles.py": "_on", "app/group_stage.py": "_on", "app/group_threads.py": "_on", "app/follow_alerts.py": "_on", "app/routes_v6.py": "need", "app/routes_signature.py": "need", "app/routes_sounds.py": "_on", "app/routes_social2.py": "_on", "app/colour_search.py": "_on", "app/local_ai.py": "_on", "app/biz_tools.py": "_on", "app/game_history.py": "_on", "app/town_board.py": "on", "app/town_polls.py": "on", "app/town_media.py": "on", "app/town_files.py": "on"}
     known, n, loose = FR._known(), 0, []
     for p in sorted(glob.glob("app/**/*.py", recursive=True)):
         for c in ast.walk(ast.parse(open(p).read())):
@@ -23,9 +23,35 @@ def test_every_key_the_code_asks_is_registered():
                 if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
                 elif p == "app/realtime.py" and isinstance(c.args[2], ast.Name) and c.args[2].id == "flag" and any(isinstance(f, ast.FunctionDef) and f.name == "section_on" and f.lineno <= c.lineno <= f.end_lineno for f in ast.walk(ast.parse(open(p).read()))): pass   # only section_on's own pass-through; its callers' literals are checked above
                 else: loose.append(p)
-    assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py", "app/loop_sessions.py", "app/game_history.py", "app/routes_creator_money.py", "app/travel.py"}, loose
+    assert n > 60 and set(loose) == {"app/onetap_requests.py", "app/group_perms.py", "app/shop_ads.py", "app/rji_zero.py", "app/loopvib_business.py", "app/staff_google.py", "app/clear_sound.py", "app/my_day.py", "app/enterprise.py", "app/magic_edit.py", "app/creator_cards.py", "app/vibequest.py", "app/business_notify.py", "app/glow_admin.py", "app/glow_lists.py", "app/glow_creator.py", "app/glow_profile.py", "app/push.py", "app/search_all.py", "app/voice_bits.py", "app/biz_tools.py", "app/biz_tools.py", "app/group_boost.py", "app/group_roles.py", "app/group_stage.py", "app/group_threads.py", "app/follow_alerts.py", "app/public_help_ask.py", "app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py", "app/loop_sessions.py", "app/game_history.py", "app/routes_creator_money.py", "app/travel.py", "app/town_common.py", "app/web_properties.py", "app/rji_ai.py", "app/rji_editor.py", "app/rji_insights.py", "app/my_algorithm.py", "app/rji_tools.py", "app/pulse_score.py"}, loose
+    from app.rji_ai import CATALOGUE
+    from app.rji_tools import TOOLS
+    passed = {c[1] for c in CATALOGUE.values()} | {t[2] for t in TOOLS} | set(re.findall(r'_gate\(db, u, "(\w+)"\)', open("app/rji_tools.py").read()))
+    passed |= {"pulseScore"} | set(re.findall(r'_admin_on\(db, \w+, "(\w+)"\)', open("app/pulse_score.py").read()))
+    assert passed <= known, passed - known      # the names these three pass on
+    from app.clear_sound import MAIN as SOUND, PARTS as SOUND_PARTS
+    from app.my_day import PARTS as DAY_PARTS
+    assert {SOUND, "myDay", *SOUND_PARTS.values()} | {sw for sw, _ in DAY_PARTS.values()} <= known      # clear_sound and my_day pass only these on
+    from app import shop_ads, rji_zero, loopvib_business as LB
+    assert {*shop_ads.SWITCHES.values(), *rji_zero.MAKER_SWITCH.values(), LB.MASTER, *(x[2] for x in LB.PARTS.values())} <= known      # these three ask only their own tables
+    with open("app/group_perms.py") as f: group_names = set(re.findall(r'_on\(db, \w+, "(\w+)"\)', f.read()))
+    assert {"groupPermissions", "hoodPermissions", "groupAddChoice"} | group_names <= known      # group_perms passes these on
+    from app.onetap_requests import KINDS as ONETAP
+    assert set(ONETAP.values()) <= known      # onetap_requests asks only its own kinds
+    from app.enterprise import PARTS
+    assert set(PARTS) | {"entSlabs", "entRequestForm", "entHelp", "entSso"} <= known      # enterprise.on() is asked only these
     from app.loop_sessions import SESSION_MODULES
     assert set(SESSION_MODULES) <= known      # the names loop_sessions passes on
+    from app.public_help_ask import NAME as HELP_ASK
+    from app.push import BIZ_SWITCH
+    from app.vibequest import KEY as QUEST
+    assert QUEST in known      # vibequest passes its one name on
+    from app.staff_google import NAME as STAFF_GOOGLE
+    assert STAFF_GOOGLE in known      # staff_google passes its one name on
+    from app.web_properties import LANDING_PARTS
+    assert set(LANDING_PARTS.values()) <= known      # web_properties.landing_off passes these on
+    assert set(BIZ_SWITCH.values()) <= known      # push passes the R169 notice switches on
+    assert HELP_ASK in known      # public_help_ask passes its one name on
     from app.travel import ALONE, KEYS
     assert set(KEYS) | ALONE <= known      # travel.closed_by passes these on
     for m in re.findall(r'_needs\("([\w.]+)"\)', open("app/routes_creator_money.py").read()): n += 1; assert m in known, m      # routes_creator_money._needs
@@ -37,7 +63,7 @@ def test_every_key_the_code_asks_is_registered():
 
 def test_nobody_reads_a_missing_switch_as_on():
     for p in glob.glob("app/**/*.py", recursive=True):
-        assert not re.search(r'(\["features"\]|\bfeats|\bf)\.get\([^()]+, True\)(?! is True$)', open(p).read()) or p == "app/feature_registry.py", p
+        src = open(p).read(); assert not re.search(r'(\["features"\]|\bfeats|\bf)\.get\([^()]+, True\)(?! is True$)', src) or p == "app/feature_registry.py", p
 
 def test_every_key_the_app_asks_is_registered():
     n, known = 0, FR._known()
@@ -220,7 +246,7 @@ def test_a_whole_branch_nobody_can_read_is_the_safe_side_too(odd, caplog):
     assert _ip_ok("10.0.0.1", UA.get({"security": {"adminIpAllow": "10.0.0.0/8"}}, "security.adminIpAllow")) and _ip_ok("10.0.0.1", UA.get({}, "security.adminIpAllow"))
     assert UA.get({"safety": {"minAge": odd if odd != 5 else "5"}}, "safety.minAge") == 18 and UA.get({"safety": {"minAge": 19}}, "safety.minAge") == 19
     assert any("safety.parentalConsent" in r.getMessage() for r in caplog.records) and not any("echoes" in r.getMessage() for r in caplog.records)
-    for p in ("security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone"):      # would shut out whoever repairs it
+    for p in ("security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "access.requirePhone"):      # would shut out whoever repairs it
         top, k = p.split("."); d = UA.BY_PATH[p]["default"]
         assert UA.get({top: {k: odd if odd is not True else "x"}}, p) is d and UA.get({top: odd}, p) is d, p
 

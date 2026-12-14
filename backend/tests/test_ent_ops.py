@@ -19,15 +19,18 @@ def test_leader_runs_once_and_heartbeats():
 
 def test_stale_job_alert_and_webhook(client, admin, monkeypatch):
     from app import alert_sink as AS
+    from app import safe_links; from app.cache import cache; cache.clear(); real = safe_links.outbound_problem
+    monkeypatch.setattr(safe_links, "outbound_problem", lambda url, private_ok=False: None if "hooks.example" in url else real(url, private_ok))      # R162 still refuses the insecure one below
     assert client.put("/admin/ops/alert-sink", json={"webhookUrl": "http://insecure"}, headers=admin).status_code == 400
     r = client.put("/admin/ops/alert-sink", json={"enabled": True, "webhookUrl": "https://hooks.example/x", "minSeverity": "high"}, headers=admin).json()
     assert r["enabled"] and r["webhookUrl"].endswith("…")
+    jobs._beats.clear()      # a beat left by the test above turns stale by itself on a slow machine
     jobs._beats["t_dead"] = {"at": 0, "interval": 60, "pid": 1}
     sent = []
     db = SessionLocal()
     out = AS.evaluate_and_send(db, post=lambda url, json, timeout: sent.append((url, json)))
     assert any(b["key"] == "jobs_stale" and b["status"] == "firing" and "t_dead" in b["detail"] for b in out)
-    assert AS.evaluate_and_send(db, post=lambda *a, **k: sent.append(1)) == []  # no change → nothing re-sent
+    again = AS.evaluate_and_send(db, post=lambda *a, **k: sent.append(1)); assert again == []  # no change → nothing re-sent
     jobs._beats.pop("t_dead")
     res = AS.evaluate_and_send(db, post=lambda url, json, timeout: sent.append(json))
     assert any(b["key"] == "jobs_stale" and b["status"] == "resolved" for b in res)
@@ -46,6 +49,7 @@ def test_metrics_auth_and_format(client, admin, riya, monkeypatch):
 
 def test_row1488_books_out_of_balance_fire_an_alert(client, admin, monkeypatch):
     """ONE LIST 1488: an unbalanced journal reaches the alert webhook without anybody running a reconcile; balanced again → resolved."""
+    from app import safe_links; from app.cache import cache; cache.clear(); monkeypatch.setattr(safe_links, "outbound_problem", lambda url, private_ok=False: None)      # hooks.example has no address: R162 refuses it, the alert logic is what's tested
     from app import alert_sink as AS, journal as J
     client.put("/admin/ops/alert-sink", json={"enabled": True, "webhookUrl": "https://hooks.example/x", "minSeverity": "high"}, headers=admin)
     issues = [{"kind": "journal_unbalanced", "severity": "error", "orderId": None, "detail": "entry je_x off by 5"}]

@@ -16,7 +16,7 @@ export function PassportImage({ d, accent, title, stats, note, onDone }: { d: an
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={take} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, opacity: 0, zIndex: -1 }}>
     <Svg ref={ref} width={W} height={H} viewBox={`0 0 ${W} ${H}`}><G fontFamily={Platform.OS === 'web' ? 'system-ui, sans-serif' : undefined}>
       <Rect width={W} height={H} fill="#0E1838" /><Rect width={W} height={10} fill={accent} />
-      <SvgText x={28} y={48} fontSize={20} fontWeight="800" fill="#fff">VibeLoop</SvgText><SvgText x={28} y={68} fontSize={12} fill={SOFT}>{title}</SvgText>
+      <SvgText x={28} y={48} fontSize={20} fontWeight="800" fill="#fff">LoopVib</SvgText><SvgText x={28} y={68} fontSize={12} fill={SOFT}>{title}</SvgText>
       {name.map(l => row(l, 26, '#fff', 0, '800'))}{(y += 8, row(d.handle, 13, SOFT, 10))}
       {[d.tagline, d.bio, d.chatBio].filter(Boolean).flatMap((t: string) => cardLines(t, 46, 3)).slice(0, 7).map(l => row(l, 12, SOFT, 2))}
       {stats ? row(stats, 13, '#fff', 0, '700') : null}

@@ -2,7 +2,7 @@
 type F = Record<string, unknown> | null | undefined;
 export const measureOn = (f: F) => f?.['adworks.measure'] === true;
 export const adLibraryOn = (f: F) => f?.['adworks.adLibrary'] === true;
-export type Setup = { hasKey: boolean; pixelId?: string | null; events: string[]; attribution: { clickDays: number; viewDays: number; /** goals with a shorter time, set by VibeLoop */ goals?: Record<string, { clickDays: number; viewDays: number }> }; /** only while adworks.testEvents is on */ tests?: TestEvent[] };
+export type Setup = { hasKey: boolean; pixelId?: string | null; events: string[]; attribution: { clickDays: number; viewDays: number; /** goals with a shorter time, set by LoopVib */ goals?: Record<string, { clickDays: number; viewDays: number }> }; /** only while adworks.testEvents is on */ tests?: TestEvent[] };
 export type TestEvent = { event: string; eventId: string; value: number; source: string; click: boolean | null; problem: string | null; at: number };
 /** What to tell the advertiser about one test event. click: null = it carried no click ID. */
 export const testResult = (t: TestEvent) => t.problem ? `Not accepted: ${t.problem}.` : t.click === false ? 'Arrived, but its ad click ID is wrong or too old.'
@@ -27,4 +27,4 @@ export function siteCode(apiUrl: string, pixelId: string): string {
 </script>`;
 }
 /** Who an ad in the library was shown to, in words. */
-export const shownTo = (t: LibraryAd['targeting']) => [t.countries.length ? t.countries.join(', ') : 'All of India', t.adultsOnly ? 'adults only' : '', t.interests ? 'by interest' : ''].filter(Boolean).join(', ');
+export const shownTo = (t: LibraryAd['targeting']) => [t.countries.length ? t.countries.map(c => c === 'IN' ? 'India' : c).join(', ') : 'All of India', t.adultsOnly ? 'adults only' : '', t.interests ? 'by interest' : ''].filter(Boolean).join(', ');

@@ -70,11 +70,23 @@ def content(db: Session, target: str) -> dict:
     """For staff, when they open a report: the words, the files and whose it is."""
     from .report_target import state
     kind, x = found(db, target)
-    if kind == "status" and x is None and (k := db.get(M.KV, ("mood_held", target[7:]))):      # its writer deleted it after the report: kept until staff decide (moods.py)
-        p = db.get(M.User, k.value.get("user") or ""); m = (k.value.get("media") or {}).get("url")
-        return {"kind": kind, "state": "gone", "text": k.value.get("text") or "", "media": [m] if m else [], "removed": True, "by": {"id": p.id, "handle": p.handle, "name": p.name} if p else None}
+    if kind == "status" and x is None and (k := db.get(M.KV, ("mood_held", target[7:]))): return _held_mood(db, kind, k)
     d = {"kind": kind or None, "state": state(db, target), "text": "", "media": [], "by": None, "removed": False}
     if x is None: return d
+    _fill(d, kind, x)
+    d["text"] = d["text"][:2000]
+    if (w := whose(db, kind, x)) and (p := db.get(M.User, w)): d["by"] = {"id": p.id, "handle": p.handle, "name": p.name}
+    return d
+
+
+def _held_mood(db: Session, kind: str, k) -> dict:
+    """Its writer deleted it after the report: kept until staff decide (moods.py)."""
+    p = db.get(M.User, k.value.get("user") or ""); m = (k.value.get("media") or {}).get("url")
+    return {"kind": kind, "state": "gone", "text": k.value.get("text") or "", "media": [m] if m else [], "removed": True, "by": {"id": p.id, "handle": p.handle, "name": p.name} if p else None}
+
+
+def _fill(d: dict, kind: str, x) -> None:
+    """The words, files and whether it is taken down, by kind."""
     if kind == "post":
         from .layers import post_words
         d |= {"text": "\n".join(w for w in (x.text, post_words(x.canvas)) if w), "removed": bool(x.hidden), "media": list(dict.fromkeys(m for m in (x.media_url, *[s.get("url") if isinstance(s, dict) else s for s in (x.media or [])]) if isinstance(m, str)))}
@@ -82,15 +94,15 @@ def content(db: Session, target: str) -> dict:
     elif kind == "sticker": d["text"] = str({k: v for k, v in (x.config or {}).items() if isinstance(v, (str, list))})
     elif kind in IN_KV: d |= {"text": "\n".join(v for c in ("title", "body", "text") if isinstance(v := (x.value or {}).get(c), str) and v), "removed": x.value.get("status") == "hidden"}
     elif kind == "campaign": d["text"] = x.name if hasattr(x, "name") else x.id
-    else:
-        d["text"] = "\n".join(v for c in ("title", "text", "body") if isinstance(v := getattr(x, c, None), str) and v)
-        if kind == "spark": d |= {"media": [x.media_url] if x.media_url else [], "removed": x.include_ids == []}
-        if kind == "status" and isinstance(x.media, dict) and x.media.get("url"): d["media"] = [x.media["url"]]
-        if kind == "comment": d["removed"] = bool(x.held)
-        if kind == "review": d["removed"] = x.status == "hidden"
-    d["text"] = d["text"][:2000]
-    if (w := whose(db, kind, x)) and (p := db.get(M.User, w)): d["by"] = {"id": p.id, "handle": p.handle, "name": p.name}
-    return d
+    else: _fill_other(d, kind, x)
+
+
+def _fill_other(d: dict, kind: str, x) -> None:
+    d["text"] = "\n".join(v for c in ("title", "text", "body") if isinstance(v := getattr(x, c, None), str) and v)
+    if kind == "spark": d |= {"media": [x.media_url] if x.media_url else [], "removed": x.include_ids == []}
+    if kind == "status" and isinstance(x.media, dict) and x.media.get("url"): d["media"] = [x.media["url"]]
+    if kind == "comment": d["removed"] = bool(x.held)
+    if kind == "review": d["removed"] = x.status == "hidden"
 
 
 # ---------- taking it away, and giving it back ----------
@@ -106,7 +118,7 @@ def kept(db: Session, p: M.Post):
     """Staff looked and it may stay. If only the number of reports had hidden it, it is back."""
     r = db.get(M.KV, (NS, p.id)); a = db.get(M.User, p.author_id)
     if r and (r.value or {}).get("auto") and p.hidden and a and not (a.settings or {}).get("deletedAt") and not db.get(M.KV, ("post_deleted", p.id)):
-        p.hidden = False; tell(db, p.author_id, "Your Drop is back", "It was hidden after some reports. We looked, and it can stay.")
+        p.hidden = False; tell(db, p.author_id, "Your post is back", "It was hidden after some reports. We looked, and it can stay.")
     db.merge(M.KV(ns=NS, key=p.id, value={"kept": M.now_ms()}))
 
 def kept_at(db: Session, pid: str) -> int:
@@ -125,7 +137,7 @@ CHILDREN = re.compile(r"child|minor|under.?age|under.?18|\bkids?\b|\bteen|porn|c
 
 def hidden_by_reports(db: Session, p: M.Post):
     p.hidden = True; db.merge(M.KV(ns=NS, key=p.id, value={"auto": M.now_ms()}))
-    if not any(CHILDREN.search(x or "") for x in db.scalars(select(M.Report.reason).where(M.Report.target.in_(same_target(p.id))).distinct().limit(200))): tell(db, p.author_id, "Your Drop is hidden while we look at it", "Several people reported it. If it's within the House Rules, it comes back.")
+    if not any(CHILDREN.search(x or "") for x in db.scalars(select(M.Report.reason).where(M.Report.target.in_(same_target(p.id))).distinct().limit(200))): tell(db, p.author_id, "Your post is hidden while we look at it", "Several people reported it. If it's within the House Rules, it comes back.")
 
 def tell(db: Session, uid: str | None, title: str, body: str, route: str = "AccountStanding"):
     if uid and db.get(M.User, uid): db.add(M.Notice(user_id=uid, kind="system", title=title, body=body, route=route))
@@ -140,7 +152,7 @@ def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = Fals
     uid = whose(db, kind, x)
     if kind == "user":
         if quiet: return False, "They weren't told, because this is about children. Use Child safety."
-        tell(db, uid, "A heads-up from the VibeLoop team", "Your account was reported and something on it goes against the House Rules. Repeat issues can lead to a suspension.", "AccountStanding")
+        tell(db, uid, "A heads-up from the LoopVib team", "Your account was reported and something on it goes against the House Rules. Repeat issues can lead to a suspension.", "AccountStanding")
         return True, "They were warned. To suspend the account, open it under Users."
     if kind == "campaign": return False, "Nothing was taken down: ads are stopped under Ads."
     if kind == "biz_update":      # as its own route asks (routes_business_buzz.staff_remove)

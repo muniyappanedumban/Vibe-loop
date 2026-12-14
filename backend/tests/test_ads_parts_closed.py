@@ -7,7 +7,8 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 
 PARTS = [("adworks.measure", "get", "/business/measure"), ("adworks.measure", "post", "/business/measure/keys"), 
-         ("adworks.teamRoles", "put", "/org/members/u9"), ("adworks.abTests", "post", "/business/experiments"), ("adworks.audienceReport", "get", "/business/campaigns/c1/audience")]
+         ("adworks.teamRoles", "put", "/org/members/u9"), ("adworks.abTests", "post", "/business/experiments"), ("adworks.audienceReport", "get", "/business/campaigns/c1/audience"),
+         ("adworks.newCampaigns", "post", "/business/campaigns"), ("adworks.newCampaigns", "post", "/business/campaigns/from-package"), ("adworks.walletTopup", "post", "/business/wallet/topup"), ("adworks.team", "post", "/org/members")]
 
 @pytest.mark.parametrize("key,method,path", PARTS, ids=[p[2].split("?")[0] for p in PARTS])
 def test_a_part_of_the_ads_manager_opens_only_with_its_switch(client, riya, monkeypatch, key, method, path):

@@ -1,5 +1,5 @@
 """The order of the Blink tray, and who is in it unasked (R114 port of stories_recs, 7a0fdc288; features.blinkOrder, OFF).
-Yourself, then people you follow or are friends with (not seen yet first), then people you don't know. Who may see a Blink stays blink_rule's answer: this only
+Yourself, then people you follow or are friends with (not seen yet first), then people you don't know, those who post about your interests first, each marked as suggested. Who may see a Blink stays blink_rule's answer: this only
 orders, and leaves strangers out for whoever asked for that. Under-18s get no strangers, and no stranger gets an under-18's Blink:
 following an under-18 doesn't make somebody known to them (being friends does, or being followed back), and nobody gets into an under-18's tray by choosing them."""
 from fastapi import APIRouter, Depends, HTTPException
@@ -32,7 +32,11 @@ def tray(db: Session, u: M.User, sparks: list, v: Viewer) -> list:
     near = lambda s: known(s.author_id) or chose_me(s) or s.chain_id in mine      # noqa: E731
     keep = [s for s in sparks if near(s) or (ok and not is_minor(v.authors.get(s.author_id)))]
     seen = set(db.scalars(select(M.SparkView.spark_id).where(M.SparkView.viewer_id == u.id, M.SparkView.spark_id.in_([s.id for s in keep]))))
-    return sorted(keep, key=lambda s: 0 if s.author_id == u.id else (1 if near(s) else 3) + (s.id in seen))      # sorted keeps newest first inside a group
+    from .stories_recs import shared_interests
+    far = {s.author_id for s in keep if not near(s)}; same = shared_interests(db, u, far)
+    for s in keep: s.suggested = not near(s)      # said in the app: nobody wonders who this is
+    # sorted keeps newest first inside a group; among people I don't know, the ones who post about what I like come first
+    return sorted(keep, key=lambda s: (0, 0) if s.author_id == u.id else (1 + (s.id in seen), 0) if near(s) else (3 + (s.id in seen), -same.get(s.author_id, 0)))
 
 def on(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.User:
     if not feature(db, u, "blinkOrder"): raise HTTPException(404, "Not available")

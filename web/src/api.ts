@@ -1,4 +1,4 @@
-/** Adworks web — API client. Uses the shared VibeLoop identity (/auth/login, /auth/mfa/verify): no second credential system.
+/** Adworks web — API client. Uses the shared LoopVib identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
 import { after401, makeRefresher, sendFresh, type RefreshDeps } from './tokenRefresh';
@@ -60,12 +60,13 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
   if (stepUp) headers['X-Step-Up'] = stepUp;
+  if (path.startsWith('/business/')) headers['X-Platform'] = 'web';      // the admin opens small-shop ads for the app and this website separately
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
     res = await fetch(API_URL + path, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), cache: 'no-store', credentials: 'omit' });
   } catch {
-    throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0);
+    throw new ApiError('Can’t reach LoopVib. Check your connection and try again.', 0);
   }
   const text = await res.text();
   let data: unknown = null;
@@ -86,7 +87,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       const code = (d && typeof d === 'object' ? (d as { code?: unknown }).code : undefined);
       const next = await after401(refreshDeps, refresh, tok, retried, code, path);
       if ('retryWith' in next) return api<T>(path, opts, stepUp, true);
-      if ('offline' in next) throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0);   // still signed in
+      if ('offline' in next) throw new ApiError('Can’t reach LoopVib. Check your connection and try again.', 0);   // still signed in
     }
     throw new ApiError(msg, res.status);
   }
@@ -99,7 +100,7 @@ export async function download(path: string, filename: string, stepUp?: string):
   const began = getToken(); let res: Response;
   try {
     res = await sendFresh(refreshDeps, refresh, path, tok => fetch(API_URL + path, { headers: { Authorization: `Bearer ${tok}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' }), d => !!needOf(401, d));
-  } catch { throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0); }
+  } catch { throw new ApiError('Can’t reach LoopVib. Check your connection and try again.', 0); }
   if (!res.ok) {
     const data = await res.json().catch(() => null), need = needOf(res.status, data);
     if (need && !stepUp) return download(path, filename, await confirmed(need, began));
@@ -113,16 +114,16 @@ export function saveBlob(b: Blob, filename: string) {
 }
 
 // ---------- shapes (as returned by backend/app/routes_advertisers.py, routes_ad_billing.py, routes_ad_creatives.py) ----------
-export interface Advertiser { id: string; advertiserType?: 'normal' | 'professional'; businessName: string; legalName: string; email: string; phone: string; category: string; website: string; address: string;
+export interface Advertiser { id: string; advertiserType?: 'normal' | 'professional'; needsBrand?: boolean; businessName: string; legalName: string; email: string; phone: string; category: string; website: string; address: string;
   taxId: string; representative: string; status: string; reviewNote: string | null; wallet: number; at: number;
   walletHistory?: { kind: string; amount: number; campaignId: string | null; orderId: string | null; note: string; at: number }[];
   /** what this person's workspace role may do (older servers: not sent) */ can?: string[];
-  policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; /** goals the admin switched off for new campaigns */ goalsOff?: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number } } }
+  policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; /** goals the admin switched off for new campaigns */ goalsOff?: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number; map?: { url: string; credit?: string } | null } } }
 export interface Campaign { id: string; name: string; type: string; objective: string; postId: string | null; creative: Record<string, unknown>; pricing: string;
   budget: number; dailyCap: number | null; startAt: number; endAt: number; targeting: Record<string, unknown>; placements: string[]; status: string;
-  reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number }
+  reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number; /** shop_ads.state_of, while adsHold is on */ state?: { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number } }
 export interface Report extends Campaign { reach: number | null; reachNote: string; refunded: number; metricsNote: string; invalid?: { total: number | null; byReason: Record<string, number> }; byDay: { day: string; impressions: number; clicks: number; spend: number }[] }
-export interface Creative { id: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string; view?: string }[]; leadForm?: unknown }
+export interface Creative { id: string; campaignId?: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string; view?: string }[]; leadForm?: unknown }
 export interface Invoice { id: string; number: string; kind: string; month: string; fy: string; gross: number; taxable: number; cgst: number; sgst: number; igst: number; tax: number;
   taxInvoice: boolean; buyerGstin: string; placeOfSupply: string; dueAt: number | null; at: number;
   seller?: { legalName: string; gstin: string; stateCode: string; address: string }; buyer?: { name: string; address: string; gstin: string }; sac?: string;
@@ -131,10 +132,10 @@ export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?:
 export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string }   // stage: vibeloop5 23d605a16 (absent on older servers)
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
-export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad'] as const;   // R90: the last three are OFF until VibeLoop turns them on
+export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad', 'job_ad', 'product_ad', 'service_ad', 'collection_ad'] as const;   // R90: the last three are OFF until LoopVib turns them on
 /** Text-ad templates (server TEXT_STYLES). */
 export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
-export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Join group', 'Order now', 'Install'] as const;
+export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Join group', 'Order now', 'Install', 'See the job'] as const;
 export { GOALS } from './goals';  // R90: the goals list lives in goals.ts (same as the server's ads_goals.OBJECTIVES)
 export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow
 // Owner decision 28 Nov: Hush placements exist behind separate admin switches (default OFF); never in threads, calls or Vault.
@@ -147,6 +148,8 @@ const ist = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'n
 const istDay = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 export const when = (ms: number | null | undefined) => ms ? `${ist.format(ms)} IST` : '—';
 export const day = (ms: number | null | undefined) => ms ? istDay.format(ms) : '—';
+/** A server day ("2026-12-13", an India day) in words. */
+export const dayOf = (d: string) => /^\d{4}-\d\d-\d\d$/.test(d) ? day(Date.parse(`${d}T00:00:00+05:30`)) : d;
 export const num = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString('en-IN');
 
 /** "2026-12-01T09:00" local input in IST → epoch ms, and back. */

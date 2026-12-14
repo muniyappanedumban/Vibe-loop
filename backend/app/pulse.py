@@ -195,3 +195,59 @@ def _retention(db: Session, weeks: int) -> dict:
         if g["size"] < K_MIN: out.append({"week": key, "size": "fewer than %d" % K_MIN}); continue
         out.append({"week": key, "size": g["size"], **{k: (round(g[k][0] / g[k][1], 3) if g[k][1] else None) for k in ("d1", "d7", "d30")}})
     return {"cohorts": out, "note": "share of people from each signup week who used the app on that day after signing up; None = not reached yet"}
+
+
+# ---------- #54 adoption: how many people used each switch-gated feature ----------
+_SEEN: set = set(); _SEEN_LOCK = _th.Lock(); _SEEN_DAY = [""]
+
+
+def note_use(db: Session, uid: str, flag: str):
+    """Called when realtime.feature() lets a signed-in person through a switch. One insert per person, feature and day per process;
+    the table's key keeps it to one row however many processes see it. Never in the way of the request."""
+    d = _day(); k = (flag, uid)
+    with _SEEN_LOCK:
+        if _SEEN_DAY[0] != d: _SEEN.clear(); _SEEN_DAY[0] = d
+        if k in _SEEN or len(_SEEN) > 200_000: return
+        _SEEN.add(k)
+    try:
+        with db.begin_nested():
+            db.execute(text("INSERT INTO feature_use (day, flag, user_id) VALUES (:d, :f, :u) ON CONFLICT DO NOTHING"), {"d": d, "f": flag[:60], "u": uid})
+    except Exception:
+        with _SEEN_LOCK: _SEEN.discard(k)
+
+
+def adoption_sweep(db: Session) -> int:
+    """Drop days older than 35 (the dashboard reads 30)."""
+    cut = _day(M.now_ms() - 35 * DAY)
+    n = db.execute(text("DELETE FROM feature_use WHERE day < :c"), {"c": cut}).rowcount or 0; db.commit(); return n
+
+
+@router.get("/admin/pulse/adoption")
+def adoption(a: M.User = Depends(ANA), db: Session = Depends(get_db)):
+    """People who used each switch-gated feature in the last 7 and 30 India days, with the switch's current state.
+    Fewer than K_MIN people shows as null with "under", so a small feature can't point at a person."""
+    now = M.now_ms(); d7, d30 = _day(now - 6 * DAY), _day(now - 29 * DAY)
+    rows = db.execute(text("""SELECT flag, COUNT(DISTINCT user_id) FILTER (WHERE day >= :d7), COUNT(DISTINCT user_id)
+                              FROM feature_use WHERE day >= :d30 GROUP BY flag"""), {"d7": d7, "d30": d30}).all()
+    from .config_resolver import BASE
+    feats = BASE.get("features", {})
+    try:
+        from .config_resolver import resolve
+        live = resolve(db, None).get("features", {})
+    except Exception:
+        live = feats
+    used = {f: (int(a7), int(a30)) for f, a7, a30 in rows}
+    def k(n): return n if n >= K_MIN else None
+    out = [{"flag": f, "on": bool(live.get(f)), "people7d": k(used.get(f, (0, 0))[0]), "people30d": k(used.get(f, (0, 0))[1]),
+            "under": K_MIN if (0 < used.get(f, (0, 0))[1] < K_MIN) else None} for f in sorted(set(feats) | set(used))]
+    out.sort(key=lambda r: (-(r["people30d"] or 0), r["flag"]))
+    return {"from7": d7, "from30": d30, "minShown": K_MIN, "features": out,
+            "note": "Counted when the server checks a switch for a signed-in person; features the app gates only on the phone are not seen here."}
+
+
+def adoption_loop(stop, every_sec: float = 6 * 3600):
+    from .db import SessionLocal
+    while not stop.wait(every_sec):
+        try:
+            with SessionLocal() as db: adoption_sweep(db)
+        except Exception: __import__("logging").getLogger("pulse").exception("adoption sweep failed")

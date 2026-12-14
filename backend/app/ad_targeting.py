@@ -1,7 +1,7 @@
 """EM-16-026/029/031/032 · More targeting for paid campaigns: language, city, app version, and dayparting (IST).
 
 targeting keys (all optional, all AND-ed with the existing country / zone / interests / adultsOnly):
-  langs        ["ta", "hi", …]           the viewer's app language (profile.lang); unknown → no match
+  langs        ["ta", "hi", …]           the viewer's app language (profile.lang), or one they said they read (ad_people.reads); unknown → no match
   cities       ["Coimbatore", …]         the viewer's own city field (self-declared, case-insensitive); unknown → no match
   appVersion   {"min": "2.4", "max": …}  the app version the slot request carries (X-App-Version); missing → no match
   hours        {"days": ["mon"…], "from": "09:00", "to": "21:00"}   India time (IST) delivery window
@@ -36,9 +36,9 @@ def clean(t: dict) -> dict:
                 or h["from"] >= h["to"] or any(d not in DAYS for d in h.get("days", DAYS)): raise HTTPException(400, "hours: {days?: [mon…sun], from: HH:MM, to: HH:MM} in IST, from < to")
     return t
 
-def allowed(u: M.User, t: dict, now: int, app_version: str | None) -> bool:
+def allowed(u: M.User, t: dict, now: int, app_version: str | None, reads: list[str] = ()) -> bool:
     p = u.profile or {}
-    if t.get("langs") and str(p.get("lang") or "").lower() not in t["langs"]: return False
+    if t.get("langs") and str(p.get("lang") or "").lower() not in t["langs"] and not set(reads) & set(t["langs"]): return False
     if t.get("cities") and (u.city or "").strip().title() not in t["cities"]: return False
     v = t.get("appVersion")
     if v:

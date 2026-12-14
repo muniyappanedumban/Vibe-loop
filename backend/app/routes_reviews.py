@@ -12,7 +12,6 @@ from .security import current_user, require, audit
 from . import config_resolver as R
 from .v2common import are_friends, blocked_between, user_json
 from .blink_rule import removed
-from .leaving import away_ids
 from .routes_feed import blocked_ids
 from .private_account import is_private
 
@@ -24,6 +23,8 @@ EMPTY = {"avg": None, "count": 0, "items": []}
 def readable(db: Session, u: M.User, type_: str, target: str) -> bool:
     """May u see the reviews of this person (vouch) or product? 404 when it isn't there for u at all: gone, switched off, or a block either way with its owner.
     False: a private person u doesn't follow (their Drops are closed to u too). Product reviews ask about the product, not about a private profile: the shop shelf is public."""
+    if type_ == "business": return True   # LoopVib Business step 4: business_more checks the page's own rules (live, closed, blocks) before it asks
+    if type_ == "place": return True      # a public place from the map files: no owner, nobody's profile (travel.py checks it exists and its switch)
     if type_ == "product":
         p = db.get(M.Product, target)
         if not p or (not p.active and p.creator_id != u.id): raise HTTPException(404, "Product not found")
@@ -145,13 +146,14 @@ def delete_mine(rid: str, u: M.User = Depends(current_user), db: Session = Depen
     """Always possible, also when reviews are switched off. One that staff hid loses its words and stays hidden, or it could simply be written again."""
     r = db.get(M.Review, rid)
     if not r or r.author_id != u.id: raise HTTPException(404, "Review not found")
+    if r.type == "business" and (x := db.get(M.KV, ("bizrev_reply", rid))): db.delete(x)      # the business's answer goes with the review it answered
     if r.status == "hidden": r.text = ""
     else: db.delete(r)
     audit(db, u.handle, "review.delete_own", f"{rid} {r.type} {r.target_id}"); db.commit(); return {"ok": True}
 
 # ---------- admin ----------
 @router.get("/admin/reviews")
-def admin_reviews(type: Literal["vouch", "product", "partner"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_reviews(type: Literal["vouch", "product", "partner", "place"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.Review).order_by(M.Review.at.desc()).limit(100)
     if type: q = q.where(M.Review.type == type)
     if status: q = q.where(M.Review.status == status)

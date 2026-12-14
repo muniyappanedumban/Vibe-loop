@@ -1,10 +1,12 @@
 // Earn → Shop links, sessions and shared sales; the same things on the creator's profile and inside a Loop. OFF: features.creatorSales.
+import { AffiliateEntry } from './AffiliateLinks';
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, Row, Screen, Section, Segmented, useToast } from '../components/UI';
 import { RefundRule } from '../components/RefundRule';
+import { FeeLine } from '../components/FeeLine';
 import { call, useSession } from '../lib/api';
 import { linkReady, pct, shareReady, slotReady, slotWhen, whenText, type Part, type ShopLink, type Slot, type Split } from '../lib/creatorMoney';
 import { day, paiseOf, rupees } from '../lib/earnTools';
@@ -55,7 +57,7 @@ function Links({ me, show }: { me: string; show: Show }) {
     {a!.length < 10 ? <Section title={$t("app.screens.CreatorSales.add_a_link", "Add a link")}>
       <Field label={$t("app.screens.CreatorSales.name", "Name")} value={title} onChangeText={setTitle} maxLength={60} /><Field label={$t("app.screens.CreatorSales.address", "Address")} value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={300} placeholder="https://" />
       <Btn title={$t("app.screens.CreatorSales.add_link", "Add link")} disabled={busy} onPress={add} />
-      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.links_note", "What is sold there is between you and the buyer. VibeLoop takes no payment for it.")}</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.links_note", "What is sold there is between you and the buyer. LoopVib takes no payment for it.")}</Text>
     </Section> : <Text style={T.small}>{$t("app.screens.CreatorSales.ten_links", "You can have 10 links.")}</Text>}
   </>;
 }
@@ -103,6 +105,7 @@ function Shares({ me, navigation }: { me: string; navigation: any }) {
   const mine = a!.filter(p => p.creatorId === me);
   return <Section title={$t("app.screens.CreatorSales.share_what_you_earn", "Share what you earn from an item")}>
     {mine.length ? <Card>{mine.map(p => <Row key={p.id} icon="users" title={p.title} onPress={() => navigation.navigate('SaleSplit', { id: p.id })} />)}</Card> : <Text style={T.small}>{$t("app.screens.CreatorSales.no_items", "You have nothing in the Kiosk yet.")}</Text>}
+    <AffiliateEntry navigation={navigation} />
   </Section>;
 }
 
@@ -119,7 +122,7 @@ function SplitOf({ me, route, navigation }: any) {
       const answer = async (yes: boolean) => { if (await send('POST', `/store/products/${id}/split/${yes ? 'accept' : 'decline'}`, yes ? { bps: x.bps } : undefined, yes ? $t("app.screens.CreatorSales.accepted", "Accepted") : $t("app.screens.CreatorSales.declined", "Declined"))) { yes ? load() : navigation.goBack(); } else load(); };
       return <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{pct(x.bps)} {$t("app.screens.CreatorSales.of_the_sales_of", "of what is earned from")} {s.title}</Text>
-        <Text style={[T.body, { marginTop: 6 }]}>{$t("app.screens.CreatorSales.offered_by", "Offered by")} {s.creatorName ?? ''}. {$t("app.screens.CreatorSales.after_fee", "It is counted after VibeLoop’s fee, for new sales only.")}</Text>
+        <Text style={[T.body, { marginTop: 6 }]}>{$t("app.screens.CreatorSales.offered_by", "Offered by")} {s.creatorName ?? ''}. {$t("app.screens.CreatorSales.after_fee", "It is counted after LoopVib’s fee, for new sales only.")}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
           {x.accepted ? <Text style={[T.body, { alignSelf: 'center' }]}>{$t("app.screens.CreatorSales.you_accepted", "You accepted this.")}</Text> : on ? <Btn small title={$t("app.screens.CreatorSales.accept", "Accept")} disabled={busy} onPress={() => answer(true)} /> : null}
           <Btn small kind="ghost" title={x.accepted ? $t("app.screens.CreatorSales.stop_sharing", "Stop my share") : $t("app.screens.CreatorSales.decline", "Decline")} disabled={busy} onPress={() => answer(false)} />
@@ -134,7 +137,7 @@ function SplitOf({ me, route, navigation }: any) {
       if (await put([...s.parts, { userId: u.id, bps: r.body, accepted: false }], $t("app.screens.CreatorSales.asked", "Asked. It starts when they accept."))) { setWho(''); setShare(''); }
     };
     return <>
-      <Text style={[T.body, { marginTop: S.md }]}>{$t("app.screens.CreatorSales.you_keep", "You keep")} {pct(s.creatorKeepsBps)} {$t("app.screens.CreatorSales.of_what_is_earned", "of what is earned after VibeLoop’s fee.")}</Text>
+      <Text style={[T.body, { marginTop: S.md }]}>{$t("app.screens.CreatorSales.you_keep", "You keep")} {pct(s.creatorKeepsBps)} {$t("app.screens.CreatorSales.of_what_is_earned", "of what is earned after LoopVib’s fee.")}</Text>
       <Section title={$t("app.screens.CreatorSales.shared_with", "Shared with")}>
         {s.parts.length ? <Card>{s.parts.map(x => <Row key={x.userId} icon="user" title={`@${(x.handle ?? '').replace(/^@/, '')} · ${pct(x.bps)}`} sub={x.accepted ? $t("app.screens.CreatorSales.has_accepted", "Accepted") : $t("app.screens.CreatorSales.waiting", "Waiting for their answer")}
           right={on ? <Btn small kind="ghost" title={$t("app.screens.CreatorSales.remove", "Remove")} disabled={busy} onPress={() => put(s.parts.filter(y => y !== x), $t("app.screens.CreatorSales.removed", "Removed"))} /> : undefined} />)}</Card> : <Text style={T.small}>{$t("app.screens.CreatorSales.with_nobody", "Nobody. All of it is yours.")}</Text>}
@@ -204,7 +207,7 @@ function Shelf({ creatorId, show, navigation }: { creatorId: string; show: Show;
     {times.length ? <Section title={$t("app.screens.CreatorSales.book_a_session", "Book a session")}>{times.map(x => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{slotWhen(x)}</Text>
       {x.state === 'booked' ? <><Text style={[T.body, { marginTop: 8, color: C.money }]}>{$t("app.screens.CreatorSales.you_booked", "You booked this. Write to them to agree how you meet.")}</Text><Btn small kind="ghost" title={$t("app.screens.CreatorSales.my_sessions", "My sessions")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => navigation.navigate('Coaching')} /></>
         : own || !tips ? <Text style={[T.small, { marginTop: 8 }]}>{rupees(x.price)}</Text>
-        : pick === x.id ? <><RefundRule creatorId={creatorId} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={`${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(x.price)}`} disabled={paying} onPress={() => book(x)} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={paying} onPress={() => setPick(null)} /></View></>
+        : pick === x.id ? <><FeeLine kind="coaching" amount={x.price} creatorId={creatorId} /><RefundRule creatorId={creatorId} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={`${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(x.price)}`} disabled={paying} onPress={() => book(x)} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={paying} onPress={() => setPick(null)} /></View></>
         : x.state === 'held' ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.finish_paying", "Held for you until the payment is finished. Open it again under Payments.")}</Text>
         : <Btn small kind="ghost" title={`${$t("app.screens.CreatorSales.book_for", "Book for")} ${rupees(x.price)}`} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => setPick(x.id)} />}</Card>)}</Section> : null}
     {c && (c.names.length || c.canBeNamed) ? <Section title={$t("app.screens.CreatorSales.thanks_to", "Thanks to")}><Card>

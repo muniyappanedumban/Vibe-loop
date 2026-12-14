@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { API_URL, api, useApi } from '../api';
+import { Calm, CalmSwitch } from '../calmView';
 
 type V = boolean | number; type Cfg = { values: Record<string, V>; ranges: Record<string, { min: number; max: number }> };
 type Rep = { id: string; reason: string; status: string; at: number; state: 'here' | 'held' | 'gone'; kind: string | null; owner: { id: string; name: string; handle: string } | null };
@@ -36,7 +37,7 @@ export function Moods() {
   const decide = (status: 'approved' | 'removed') => go(async () => { await api(`/admin/reports/${open!.id}`, { method: 'PATCH', body: { status, reasonCode: code } }); setOpen(null); setCode(''); setRmsg(status === 'removed' ? 'Mood removed for everyone.' : 'Report closed. The Mood stays.'); setReps(await api<Rep[]>('/admin/moods/reports')); }, setRmsg);
   const limit = (user: string, on: boolean) => go(async () => { setWho(await api<Who[]>('/admin/moods/limited', { method: 'PUT', body: { user, on, reason: lwhy.trim() } })); setName(''); setLwhy(''); setLmsg(on ? 'They can’t post Moods now, and were told.' : 'They can post Moods again.'); }, setLmsg);
   return <div className="grid">
-    {cfg ? <p className="muted">These set what is possible. They never make someone’s private Mood more public. For one plan, group, city or person, use <a href="#/userapp">User App Settings</a> and <a href="#/limits">Feature Dials</a>.</p> : null}
+    {cfg ? <p className="muted">These set what is possible. They never make someone’s private Mood more public. For one plan, group, city or person, use <a href="#/userapp">User App Settings</a> and <a href="#/limits">Limits and groups</a>.</p> : null}
     {!cfg ? null : !c ? <Card title="Settings"><p className="muted">{msg ?? 'Loading…'}</p></Card> : <>
       {GROUPS.map(([title, rows]) => <Card key={title} title={title}>{rows.map(([k, l, sub]) => <div key={k} className="frow"><div className="grow"><b>{l}</b>{sub ? <small className="muted">{sub}</small> : null}</div>
         {c.ranges[k] ? <input type="number" aria-label={l} min={c.ranges[k]!.min} max={c.ranges[k]!.max} value={Number.isNaN(val(k)) ? '' : Number(val(k))} onChange={e => setD({ ...d, [k]: e.target.valueAsNumber })} style={{ width: 100 }} />
@@ -47,8 +48,8 @@ export function Moods() {
       {reps && !reps.length ? <p className="muted small">No reports waiting.</p> : null}
       {reps?.map(r => <div key={r.id} className="frow"><div className="grow"><b>{r.reason}</b><small className="muted">{r.owner ? `${r.owner.name} ${r.owner.handle}` : 'Account not found'} · {r.kind ?? 'Mood'} · {r.state === 'here' ? 'still showing' : r.state === 'held' ? 'ended or deleted; kept for this decision' : 'gone'}</small></div>
         <button className="btn sm ghost" disabled={busy} onClick={() => go(async () => { setCode(''); setOpen(await api<Full>(`/admin/moods/reports/${r.id}`)); }, setRmsg)}>Open</button></div>)}
-      {open ? <div className="mt"><p className="small muted">Opening it was written to the audit log.</p>
-        {open.media ? open.media.kind === 'image' ? <img alt="Reported Mood" src={API_URL + open.media.url} style={{ maxWidth: '100%', maxHeight: 420 }} /> : open.media.kind === 'video' ? <video controls src={API_URL + open.media.url} style={{ maxWidth: '100%', maxHeight: 420 }} /> : <audio controls src={API_URL + open.media.url} /> : null}
+      {open ? <div className="mt"><p className="small muted">Opening it was written to the audit log.</p><CalmSwitch />
+        {open.media ? open.media.kind === 'image' ? <Calm label="reported picture"><img alt="Reported Mood" src={API_URL + open.media.url} style={{ maxWidth: '100%', maxHeight: 420 }} /></Calm> : open.media.kind === 'video' ? <Calm label="reported video"><video controls src={API_URL + open.media.url} style={{ maxWidth: '100%', maxHeight: 420 }} /></Calm> : <audio controls src={API_URL + open.media.url} /> : null}
         {open.text ? <p>{open.text}</p> : null}{open.moji != null ? <p>VibeMoji {open.moji}</p> : null}
         <div className="row">{!st.settings ? <input aria-label="Reason code" placeholder="Reason code" maxLength={20} value={code} onChange={e => setCode(e.target.value)} /> : <select aria-label="Reason code" value={code} onChange={e => setCode(e.target.value)}><option value="">Reason code…</option>{st.settings.moderation.reasons.map(x => <option key={x.code} value={x.code}>{x.code} · {x.label}</option>)}</select>}
           <button className="btn sm ghost" disabled={busy || !code} onClick={() => decide('approved')}>Keep the Mood</button><button className="btn sm danger" disabled={busy || !code} onClick={() => decide('removed')}>Remove for everyone</button><button className="btn sm ghost" onClick={() => setOpen(null)}>Close</button></div></div> : null}

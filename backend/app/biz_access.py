@@ -13,6 +13,8 @@ fresh identity check (step-up) when security.stepUp is on.
   lead_operator      campaigns (read), leads (read/write/export)
   billing_manager    billing (read/write: wallet, recharge, invoices, billing profile), campaigns + reports (read)
   read_only / viewer campaigns, creatives, reports, billing (read)
+  marketing_manager  campaigns + creatives + brands (read/write), reports (read + export), leads (read)   — R169 §9, given while features.partnerHubRoles is on
+  customer_support   leads (read/write), campaigns (read): answers the people who wrote in, never money or reports   — R169 §9, same switch
   manager            = campaign_manager (earlier #292 role) · member = campaigns (read)
 """
 import contextvars, re
@@ -22,7 +24,8 @@ from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 from . import models as M
 
-AD_ROLES = ("campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only")
+AD_ROLES = ("campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only", "marketing_manager", "customer_support")
+NEW_ROLES = ("marketing_manager", "customer_support")      # R169 §9: given only while features.partnerHubRoles is on (OFF); a role given earlier keeps working
 ALL = {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "reports.export",
        "leads.read", "leads.write", "leads.export", "billing.read", "billing.write", "measure.write", "brands.read", "brands.write"}
 GRANTS = {
@@ -33,6 +36,8 @@ GRANTS = {
     "lead_operator": {"campaigns.read", "leads.read", "leads.write", "leads.export", "brands.read"},
     "billing_manager": {"billing.read", "billing.write", "campaigns.read", "reports.read", "brands.read"},
     "read_only": {"campaigns.read", "creatives.read", "reports.read", "billing.read", "brands.read"},
+    "marketing_manager": {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "reports.export", "leads.read", "brands.read", "brands.write"},
+    "customer_support": {"campaigns.read", "leads.read", "leads.write", "brands.read"},
 }
 GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_manager"]; GRANTS["member"] = {"campaigns.read", "brands.read"}
 
@@ -40,6 +45,8 @@ GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_man
 R = re.compile
 RULES = [
     ({"GET"}, R(r"^/business/account$"), "campaigns.read"),
+    ({"GET"}, R(r"^/business/notifications$"), "campaigns.read"),          # R176 35: the business notices (business_notices.py)
+    ({"POST"}, R(r"^/business/notifications/[^/]+/read$"), "campaigns.read"),
     ({"GET"}, R(r"^/business/brands(/[^/]+)?$"), "brands.read"),                       # A01 brands under one advertiser (#490)
     ({"POST", "PUT"}, R(r"^/business/brands(/[^/]+(/archive)?)?$"), "brands.write"),
     ({"POST"}, R(r"^/business/(wallet/topup|billing/recharge)$"), "billing.write"),
@@ -55,10 +62,14 @@ RULES = [
     ({"GET"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.read"),
     ({"POST", "PUT", "DELETE"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.write"),
     ({"GET"}, R(r"^/business/creatives$"), "creatives.read"),                          # the library: every campaign's creatives in one list
+    ({"GET"}, R(r"^/business/campaigns/[^/]+/(billing-events|bill-preview)$"), "billing.read"),   # audit 12 Dec: money pages, not for every campaign reader
+    ({"GET"}, R(r"^/business/ads/options$"), "campaigns.read"),      # small-shop ads (shop_ads)
+    ({"POST"}, R(r"^/business/ads/easy$"), "campaigns.write"),
     ({"GET"}, R(r"^/business/(campaigns(/.*)?|audiences)$"), "campaigns.read"),         # a saved audience is only targeting choices, no people
     ({"POST", "DELETE"}, R(r"^/business/audiences(/[^/]+)?$"), "campaigns.write"),
     ({"POST", "PUT", "PATCH", "DELETE"}, R(r"^/business/campaigns(/.*)?$"), "campaigns.write"),
 ]
+PART = "You work on part of this company. Open the company panel instead"
 STEP_UP = {"billing.write": "payment", "leads.export": "export", "reports.export": "export"}
 
 _need: contextvars.ContextVar[tuple | None] = contextvars.ContextVar("biz_need", default=None)
@@ -82,7 +93,16 @@ class BusinessAccessMiddleware(BaseHTTPMiddleware):
 
 
 def role_in(db: Session, u: M.User):
-    """(advertiser, role) for the owner or a workspace member; (None, None) if neither."""
+    """(advertiser, role) for the owner or a workspace member; (None, None) if neither. Somebody who may see only part of a company (enterprise.py) is neither here:
+    every page that shows the whole business is closed to them unless it asks for membership() and applies their part itself."""
+    a, role = membership(db, u)
+    if a and role != "owner":
+        from .enterprise import limited
+        if limited(db, a.id, u.id, role): return None, None
+    return a, role
+
+def membership(db: Session, u: M.User):
+    """(advertiser, role) as stored, also for somebody with only part of a company. Only /ent uses it, and the messages below."""
     from . import models_ads as A
     a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id))
     if a: return a, "owner"
@@ -94,8 +114,11 @@ def role_in(db: Session, u: M.User):
 def resolve(db: Session, u: M.User):
     """Used by routes_advertisers.my_adv: the business this person may act for, checked against the request's permission."""
     a, role = role_in(db, u)
+    if not a and membership(db, u)[0]: raise HTTPException(403, PART)
     if not a: raise HTTPException(404, "No business account — create one first")
+    from .enterprise import stopped
     ctx = _need.get()
+    if ctx is not None and not ctx[0].endswith(".read") and stopped(db, a.id): raise HTTPException(403, "This company is frozen. Ask LoopVib support.")
     if ctx is None: return a                                   # called outside a /business request (internal use)
     perm, auth, x_step = ctx
     if perm == "owner":

@@ -79,6 +79,7 @@ def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = De
     v = {"id": uid, "orgId": adv.id, "by": u.id, "kind": b.kind, "text": " ".join(b.text.split()), "validUntil": b.validUntil,
          "imageUrl": b.imageUrl, "link": b.link, "at": now}
     db.add(M.KV(ns=NS, key=f"{adv.id}:{uid}", value=v))
+    from .business_notify import update_posted; update_posted(db, u, adv, v)      # R169 s11: followers who said yes (features.bizNotifyUpdates)
     audit(db, u.handle, "org.update_post", f"{adv.id} {uid} {b.kind}"); db.commit()
     return _json(db, v, adv)
 

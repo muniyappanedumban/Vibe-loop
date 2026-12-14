@@ -41,6 +41,7 @@ def put_key(b: KeyIn, u: M.User = Depends(current_user), sid: str | None = Depen
         mx = int(setting(db, "limits.maxDevices", u) or MAX_DEVICES)   # R96: admin value (default 5)
         if not make_room(db, u.id, mx): raise HTTPException(409, f"At most {mx} devices — remove one first")
         db.add(M.DeviceKey(user_id=u.id, device_id=dev, public_key=b.publicKey))
+    db.flush(); from .e2ee_devices import keep_root; keep_root(db, u.id)      # R164: the first device is written down as the root while the device check is on
     db.commit(); return {"ok": True, "deviceId": dev}
 
 @router.delete("/keys/{device_id}")
@@ -56,7 +57,10 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if gone_for(u, t):      # a chat partner needs them; a stranger doesn't
         from .v2common import are_friends
         if not are_friends(db, u.id, t.id) and db.scalar(select(M.Conv.id).where(M.has_member(M.Conv.members, u.id), M.has_member(M.Conv.members, t.id)).limit(1)) is None: raise HTTPException(404, "Unknown user")
-    return [{"deviceId": k.device_id, "publicKey": k.public_key, "at": k.at} for k in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id == t.id).order_by(M.DeviceKey.at.desc()))]
+    from . import e2ee_devices as ED
+    extra = ED.key_rows(db, t.id) if ED.on(db) else {}      # R164: each device's signing key and whether it is confirmed
+    return [{"deviceId": k.device_id, "publicKey": k.public_key, "at": k.at, **({"signKey": extra.get(k.device_id, {}).get("signKey"), "trusted": extra.get(k.device_id, {}).get("trusted", False)} if extra or ED.on(db) else {})}
+            for k in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id == t.id).order_by(M.DeviceKey.at.desc()))]
 
 @router.get("/admin/e2ee")
 def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
@@ -78,6 +82,8 @@ def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:
     from .blink_rule import Viewer
     s = db.get(M.Spark, sid[:40])
     if not s or not Viewer(db, u).sees(s): raise HTTPException(404, "Blink not found")
+    from .reposts import drop_orphans
+    if not drop_orphans(db, u, [s]): raise HTTPException(404, "Blink not found")   # R187 s21: a repost opened by id never shows without its original
     return s
 
 def looks_unseen(u: M.User) -> bool:
@@ -100,7 +106,7 @@ def spark_screenshot(sid: str, u: M.User = Depends(current_user), db: Session = 
     import hashlib
     from .search_v3 import _insert_ignore
     if _insert_ignore(db, "shot_notice", hashlib.sha256(f"spark:{s.id}:{u.id}".encode()).hexdigest(), {"at": M.now_ms()}):
-        db.add(M.Notice(user_id=s.author_id, kind="blink", title=f"{u.name} took a screenshot of your Blink", body="", route="BlinkArchive"))
+        db.add(M.Notice(user_id=s.author_id, kind="blink", title=f"{u.name} took a screenshot of your story", body="", route="BlinkArchive"))
     db.commit(); return {"ok": True}
 
 @router.get("/sparks/{sid}/viewers")
@@ -109,8 +115,8 @@ def spark_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     s = db.get(M.Spark, sid[:40])
     if not s or s.author_id != u.id: raise HTTPException(404, "Blink not found")
     rows = db.execute(select(M.SparkView, M.User).join(M.User, M.User.id == M.SparkView.viewer_id).where(M.SparkView.spark_id == s.id).order_by(M.SparkView.at.desc()).limit(500)).all()
-    from .leaving import away_ids
-    hide = __import__("app.leaving", fromlist=["Away"]).Away(db, u).load(usr.id for _, usr in rows)   # blocked since, by either: neither is shown to the other
+    from .leaving import Away   # the erasure wait and blocks, visible to the door check (leaving_doors RULES)
+    hide = Away(db, u).load(usr.id for _, usr in rows)   # blocked since, by either: neither is shown to the other
     return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows if usr.id not in hide]
 
 def view_counts(db: Session, ids: list[str]) -> dict:
@@ -124,6 +130,7 @@ class SparkReplyIn(BaseModel):
     # vlq #372 rich replies (features.blinkRichReplies, OFF): the same kinds as a chat message, through the chat send path
     kind: Literal["snap", "text", "file", "voice"] | None = None; durationSec: int | None = Field(default=None, ge=1, le=300)
     template: str | None = Field(default=None, max_length=40)
+    module: Literal["hush", "glow"] = "hush"   # simple mode: where a NEW chat belongs; a chat these two already have stays where it is
 @router.post("/sparks/{sid}/reply")
 def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ratelimit import enforce_write; enforce_write("message", u.id, "", db, u)   # sweep: replies are messages, limited like them (guardian consent unchanged)
@@ -132,7 +139,7 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
     if s.author_id == u.id: raise HTTPException(400, "That's your own Blink")
     text = b.text.strip()
     if not text and not b.attachment and not b.template: raise HTTPException(400, "Write something or add a photo or video")
-    c = open_dm(db, u, db.get(M.User, s.author_id)); check_can_send(db, c, u)
+    c = open_dm(db, u, db.get(M.User, s.author_id), b.module); check_can_send(db, c, u)
     ref = {"type": "spark", "id": s.id, "title": s.text[:80], "hue": s.hue}
     if b.kind in ("file", "voice") or (b.kind == "text" and b.template):
         # Rich reply: photo/video/file/GIF (kind file), voice note, or a caption template as text — via the chat send path,
@@ -151,7 +158,7 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
         m = add_message(db, c, u, "snap", text, ref=ref, attachment=make_snap(db, mf, b.attachment.url), expires_at=M.now_ms() + 86_400_000)
-    else: m = add_message(db, c, u, "text", f"Replied to your Blink “{s.text[:60]}”: {text}", ref=ref)
+    else: m = add_message(db, c, u, "text", f"Replied to your story “{s.text[:60]}”: {text}", ref=ref)
     db.commit(); publish_msg(db, c, m)
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}
 

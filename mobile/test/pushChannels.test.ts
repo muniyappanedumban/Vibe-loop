@@ -14,5 +14,5 @@ test('every category the server sends has a channel; nothing here claims Do Not 
   for (const c of cats) assert.ok(CHANNELS.some(x => x.id === c), c);
   const files = (readdirSync(new URL('../src', import.meta.url), { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f)); for (const f of files) assert.doesNotMatch(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), /bypassDnd: *true/, f);
 });
-test('push registers them on Android only, before it asks', () => { const s = readFileSync(new URL('../src/lib/push.ts', import.meta.url), 'utf8'); const i = s.indexOf("const channels = Platform.OS === 'android' ? await makeChannels("); assert.ok(i > 0 && i < s.indexOf('requestPermissionsAsync')); });
+test('push registers them on Android only, before it asks', () => { const s = readFileSync(new URL('../src/lib/push.ts', import.meta.url), 'utf8'); const i = s.indexOf("const channels = Platform.OS === 'android' ? await makeChannels("); assert.ok(i > 0 && i < s.indexOf('permitted(Notifications)')); });
 test('only what was made is reported, in the form the server takes', () => { assert.ok(CHANNELS.length <= 8); for (const c of CHANNELS) assert.match(c.id, /^[a-z_]{1,30}$/); assert.match(readFileSync(new URL('../src/lib/push.ts', import.meta.url), 'utf8'), /provider, \.\.\.\(channels\.length \? \{ channels \} : \{\}\) \}/); });

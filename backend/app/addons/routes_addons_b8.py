@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 8 (Hush) — each switchable in User App Settings (addons.hush.*).
+"""LoopVib add-ons, batch 8 (Hush) — each switchable in User App Settings (addons.hush.*).
 
   Emergency Card   blood group, allergies, meds, contacts — visible only to the Squad friends you pick.
   Remind Them      schedule a ping to a friend at a time with a note; delivered by a background loop; they can snooze or mark done.
@@ -82,9 +82,9 @@ class AwayNote(Base):
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
 def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
-def conv_of(db: Session, cid: str, u: M.User) -> M.Conv:
+def conv_of(db: Session, cid: str, u: M.User, posts: bool = False) -> M.Conv:
     from ..routes_addons import conv_for
-    return conv_for(db, cid, u)
+    return conv_for(db, cid, u, posts=posts)
 def friend_or_400(db: Session, u: M.User, other: str, what: str):
     if other == u.id or not db.get(M.User, other) or not are_friends(db, u.id, other): raise HTTPException(400, f"{what} must be in your Squad (friends)")
 
@@ -246,7 +246,7 @@ def notes_patch(nid_: str, b: NotePatch, u: M.User = Depends(current_user), db: 
     need(db, u, "addons.hush.meetingNotes", "Meeting Notes")
     n = db.get(MeetingNote, nid_)
     if not n: raise HTTPException(404, "Note not found")
-    c = conv_of(db, n.conv_id, u); items = [dict(i) for i in (n.items or [])]
+    c = conv_of(db, n.conv_id, u, posts=bool(b.add) or b.body is not None); items = [dict(i) for i in (n.items or [])]
     if b.tick:
         it = next((i for i in items if i["id"] == b.tick), None)
         if not it: raise HTTPException(404, "Action item not found")
@@ -342,7 +342,7 @@ def kind_send(b: KindIn, u: M.User = Depends(current_user), db: Session = Depend
     if db.scalar(select(KindNote).where(KindNote.from_id == u.id, KindNote.to_id == b.to, KindNote.day == d)): raise HTTPException(409, "You already sent them a kind note today")
     k = KindNote(from_id=u.id, to_id=b.to, day=d, text=b.text.strip()); db.add(k); db.commit()
     s = pair_streak(db, u.id, b.to)
-    push(b.to, f"{u.name} sent you a kind note", b.text.strip()[:100] + (f" · {s}-day streak" if s > 1 else ""), "KindnessStreak")
+    push(b.to, f"{u.name} sent you a kind note", b.text.strip()[:100] + (f" · {s}-day flame" if s > 1 else ""), "KindnessStreak")
     return {**kn_json(db, k, u), "streak": s}
 
 @router.get("/addons/b8/kindness")

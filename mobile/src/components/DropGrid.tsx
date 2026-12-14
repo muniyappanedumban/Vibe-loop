@@ -9,6 +9,7 @@ import { isGone } from '../lib/gone';
 import { creator, useSocial, type Post } from '../store/useSocial';
 import { mediaUri } from '../screens/Studio';
 import { Btn, Screen, Header } from './UI';
+import { MarkOr } from './Mark';
 import { Icon } from './Icon';
 import { Media } from './Lens';
 
@@ -21,7 +22,7 @@ export function DropGrid({ posts, navigation, onRemove }: { posts: Post[]; navig
           {uri ? <Media uri={uri} hue={p.hue} lens={lensOf(p)} h={300} /> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={6}>{p.text}</Text></View>}
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}><Text style={[T.small, { flex: 1 }]} numberOfLines={1}>{who}</Text>
-          {onRemove ? <Pressable onPress={() => onRemove(p)} accessibilityRole="button" accessibilityLabel={$t("app.components.DropGrid.remove", "Remove from saved")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bookmark" size={18} color={C.pink} stroke={3} /></Pressable> : null}</View>
+          {onRemove ? <Pressable onPress={() => onRemove(p)} accessibilityRole="button" accessibilityLabel={$t("app.components.DropGrid.remove", "Remove from saved")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><MarkOr id="VL_SOCIAL_SAVE" size={18} state="active"><Icon name="bookmark" size={18} color={C.pink} stroke={3} /></MarkOr></Pressable> : null}</View>
       </View>; })}
   </View>;
 }

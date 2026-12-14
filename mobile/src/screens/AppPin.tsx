@@ -29,7 +29,7 @@ export function AppPin({ navigation }: any) {
   if (Platform.OS === 'web' || !ready || (!on && !pins)) return <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.AppPin.off", "The app PIN isn't available here.")}</Text></Screen>;
   return (
     <Screen>
-      <Header title={title} sub={$t("app.screens.AppPin.sub", "Open VibeLoop with a PIN of its own instead of your phone's unlock")} />
+      <Header title={title} sub={$t("app.screens.AppPin.sub", "Open LoopVib with a PIN of its own instead of your phone's unlock")} />
       {pins ? <Card><Field label={$t("app.screens.AppPin.current", "Current PIN")} value={cur} onChangeText={digits(setCur)} {...pad} />
         <Btn small kind="ghost" title={$t("app.screens.AppPin.remove", "Remove PIN")} disabled={busy || cur.length < 6} onPress={off} /></Card> : null}
       {on ? <>
@@ -38,7 +38,7 @@ export function AppPin({ navigation }: any) {
           <Field label={$t("app.screens.AppPin.again", "New PIN again")} value={again} onChangeText={digits(setAgain)} {...pad} />
         </Card></Section>
         <Section title={$t("app.screens.AppPin.second_title", "Second PIN (optional)")}><Card>
-          <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.AppPin.second_why", "If someone makes you open VibeLoop, type this PIN instead. The app opens without the chats that have Vibe Lock. To see them again, sign out and sign in. Messages still waiting to be sent in those chats are removed from this phone.")}</Text>
+          <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.AppPin.second_why", "If someone makes you open LoopVib, type this PIN instead. The app opens without the chats that have Vibe Lock. To see them again, sign out and sign in. Messages still waiting to be sent in those chats are removed from this phone.")}</Text>
           <Field label={$t("app.screens.AppPin.second", "Second PIN, 6 digits")} value={second} onChangeText={digits(setSecond)} {...pad} />
           <Row icon="layers" title={$t("app.screens.AppPin.others", "Also sign out this account on my other devices")} right={<Toggle value={out} onChange={setOut} label={$t("app.screens.AppPin.others", "Also sign out this account on my other devices")} />} />
         </Card></Section>

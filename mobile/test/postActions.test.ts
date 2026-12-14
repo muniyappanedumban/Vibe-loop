@@ -21,7 +21,7 @@ const meanwhile = (x: any) => x.st.setState((s: any) => { s.posts.find((p: any) 
 
 test('delete: gone at once, stays gone, one request', async () => {
   const x = setup(); const r = x.acts.remove(x.st.getState().posts[1]); assert.equal(x.ids(), 'ac'); assert.equal(x.feed([P('a'), P('b'), P('c')]), 'ac');
-  x.acts.remove(P('b')); await x.ok(r); assert.deepEqual(x.calls, ['DELETE /posts/b']); assert.equal(x.ids(), 'ac'); assert.equal(x.toasts.at(-1).text, 'Drop deleted');
+  x.acts.remove(P('b')); await x.ok(r); assert.deepEqual(x.calls, ['DELETE /posts/b']); assert.equal(x.ids(), 'ac'); assert.equal(x.toasts.at(-1).text, 'Post deleted');
 });
 test('delete refused: only that Drop returns; a like, a new post and another removal made meanwhile survive', async () => {
   const x = setup(); const r = x.acts.remove(x.st.getState().posts[1]); meanwhile(x); await x.refuse(r);

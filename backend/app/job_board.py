@@ -132,7 +132,10 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
         raise HTTPException(429, f"You can have {most} open jobs")
     j = M.JobPost(owner_id=u.id, title=" ".join(b.title.split()), body=b.body.strip(), place=b.place, district=b.district, pay_text=b.pay,
                   kind=b.kind, status="open" if b.open else "draft")
-    db.add(j); db.flush(); audit(db, u.handle, "jobs.create", j.id); db.commit()
+    db.add(j); db.flush()
+    from . import work_fees as WF
+    if WF.asked(db, u, "fees.jobPostingFee"): audit(db, u.handle, "jobs.fee", f"{j.id} {WF.use_paid_order(db, u, b.orderId, WF.JOBS, 'board_job', j.id, 'job posting fee')}")
+    audit(db, u.handle, "jobs.create", j.id); db.commit()
     return _job_json(j)
 
 

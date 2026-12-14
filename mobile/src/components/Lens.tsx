@@ -1,20 +1,23 @@
 // "Vibe Lenses" — original overlay filters for photos, posts and stories (no third-party filter assets).
 // They are overlays rendered on top of the media, saved with the post as a lens key, so every viewer sees the same look.
 import { picture } from '../lib/picture';
+import { liveSheet } from '../theme/liveSheet';
 import React from 'react';
 import { Dimensions, View, Text, StyleSheet, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { noGreen } from '../theme/skylineTheme';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { VibeMoji } from './VibeMoji';
 import { SlowZoom } from './SlowZoom';
 import { lensFx, PORTRAIT_WINDOW as PW } from '../lib/lensFx';
 import { parseLens } from '../lib/recipe';
+import { defOf, lookStyle } from '../lib/filterCatalog';
 
 // Vibe Lenses (count = LENSES.length; copy elsewhere reads it, never a hardcoded number). `t` = tint overlay, `g` = two-stop gradient wash, `f` = frame; the rest are special renderers below.
 type LensDef = { key: string; name: string; t?: string; g?: [string, string, ...string[]]; f?: string };
 export const LENSES: LensDef[] = [
   { key: 'none', name: 'Raw' }, { key: 'warm', name: 'Golden Hour' }, { key: 'cool', name: 'Monsoon' }, { key: 'noir', name: 'Noir' }, { key: 'neon', name: 'Neon Edge' },
-  { key: 'vintage', name: 'Old Reel' }, { key: 'festival', name: 'Festival' }, { key: 'city', name: 'City Lens' }, { key: 'mood', name: 'Mood Lens' }, { key: 'sparkle', name: 'Sparkle' },
+  { key: 'vintage', name: 'Old Film' }, { key: 'festival', name: 'Festival' }, { key: 'city', name: 'City Tint' }, { key: 'mood', name: 'Mood Tint' }, { key: 'sparkle', name: 'Sparkle' },
   { key: 'chai', name: 'Chai Tone', t: 'rgba(176,112,60,0.28)' }, { key: 'mint', name: 'Mint Haze', t: 'rgba(80,220,180,0.22)' }, { key: 'dusk', name: 'Dusk Drive', g: ['rgba(255,120,80,0.30)', 'rgba(80,60,160,0.35)'] },
   { key: 'blush', name: 'Blush', t: 'rgba(255,150,180,0.24)' }, { key: 'arctic', name: 'Arctic', t: 'rgba(170,220,255,0.30)' }, { key: 'matcha', name: 'Matcha', t: 'rgba(150,190,90,0.26)' },
   { key: 'velvet', name: 'Velvet Night', g: ['rgba(40,20,80,0.15)', 'rgba(20,10,40,0.55)'] }, { key: 'sunburst', name: 'Sunburst', g: ['rgba(255,210,80,0.40)', 'rgba(255,120,60,0.05)'] },
@@ -40,8 +43,18 @@ export type LensKey = string;
 
 export function LensOverlay({ lens, city, moji }: { lens?: string | null; city?: string | null; moji?: number }) {
   const { key, strength } = parseLens(lens);
+  const cat = defOf(key);
+  if (cat) return <CatalogOverlay look={lookStyle(cat, strength)} />;
   const o = <Overlay lens={key} city={city} moji={moji} />;
   return strength < 1 ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: strength }]}>{o}</View> : o;
+}
+/** A catalog look (lib/filterCatalog.ts): colour layers standing in for the CSS filter, a vignette and an existing lens frame. */
+function CatalogOverlay({ look }: { look: ReturnType<typeof lookStyle> }) {
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    {look.layers.map((l, i) => <View key={i} style={[StyleSheet.absoluteFill, l]} />)}
+    {look.vignette > 0 ? <LinearGradient colors={[`rgba(0,0,0,${look.vignette})`, 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', `rgba(0,0,0,${look.vignette})`]} locations={[0, 0.3, 0.7, 1]} style={StyleSheet.absoluteFill} /> : null}
+    {look.frame ? <Overlay lens={look.frame} /> : null}
+  </View>;
 }
 function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: string | null; moji?: number }) {
   const def = LENSES.find(l => l.key === lens);
@@ -61,7 +74,7 @@ function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: stri
     case 'cool': return <LinearGradient pointerEvents="none" colors={['rgba(40,120,255,0.30)', 'rgba(20,200,220,0.12)']} style={StyleSheet.absoluteFill} />;
     case 'noir': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(20,20,24,0.48)' }]} />;
     case 'vintage': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(160,110,50,0.30)', borderWidth: 10, borderColor: 'rgba(250,240,220,0.75)' }]} />;
-    case 'neon': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 4, borderColor: '#2FB67C', borderRadius: 4, shadowColor: '#2FB67C', shadowOpacity: 0.9, shadowRadius: 14 }]} />;
+    case 'neon': return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 4, borderColor: noGreen('#2FB67C'), borderRadius: 4, shadowColor: noGreen('#2FB67C'), shadowOpacity: 0.9, shadowRadius: 14 }]} />;
     case 'festival': return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 100 150" preserveAspectRatio="none">
@@ -99,10 +112,10 @@ export function Media({ uri: full, hue, lens, city, h = 340, radius = 0, childre
     </View>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   filmBar: { position: 'absolute', left: 0, right: 0, height: 22, backgroundColor: '#0E1838', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }, hole: { width: 10, height: 8, borderRadius: 2, backgroundColor: '#F5F5F7' },
   bar: { position: 'absolute', left: 0, right: 0, height: '11%', backgroundColor: '#000' },
   cityTag: { position: 'absolute', bottom: 14, alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.92)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 4 },
   cityT: { fontWeight: '700', letterSpacing: 3, color: '#0E1838' },
   moodSticker: { position: 'absolute', top: 14, right: 14, transform: [{ rotate: '12deg' }] },
-});
+}));

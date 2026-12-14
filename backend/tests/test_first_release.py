@@ -97,7 +97,7 @@ def test_the_resolved_config_says_off_for_everybody_and_the_cache_isnt_changed(c
         monkeypatch.delenv(env); assert any(off(R.resolve(db, u)))
 def test_the_money_flags_are_all_of_them():
     from app.routes_money import FLAGS
-    assert set(F.MONEY) == set(FLAGS)
+    assert set(FLAGS) <= set(F.MONEY) and set(F.MONEY) - set(FLAGS) == {"payouts", "paidLoops"}
 def test_no_order_and_no_payout(client, admin, riya, monkeypatch):
     from app import payouts as PO, routes_money as RM
     monkeypatch.setenv("NO_PAYMENTS", "1")
@@ -136,7 +136,7 @@ def test_the_page_of_an_earlier_order_isnt_given_out_again(client, riya, monkeyp
     with SessionLocal() as db: db.add(M.Order(id="ord_old", user_id="usr_riya", kind="tip", ref_id="u1", creator_id="u1", amount=5000, currency="INR", provider="razorpay", status="created", pay_url="https://pay.test/x")); db.commit()
     from app import routes_money as RM
     def seen():
-        with SessionLocal() as db: return RM.order_json(db.get(M.Order, "ord_old"))["payUrl"]
+        with SessionLocal() as db: return RM.order_json(db.get(M.Order, "ord_old"), db)["payUrl"]
     monkeypatch.delenv("NO_PAYMENTS", raising=False)
     assert client.post("/me/orders/ord_old/retry", headers=riya).json()["payUrl"] == "https://pay.test/x" and seen() and client.get("/me/orders/ord_old", headers=riya).json()["canRetry"] is True
     monkeypatch.setenv("NO_PAYMENTS", "1")

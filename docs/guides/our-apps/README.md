@@ -1,6 +1,6 @@
 # Our apps — setup guide (admin)
 
-Shows other apps (Dendo, NXA Ride, any future product) inside VibeLoop and holds VibeLoop's own latest/minimum version and
+Shows other apps (Dendo, NXA Ride, any future product) inside LoopVib and holds LoopVib's own latest/minimum version and
 store links for the update note. Admin → **Our Apps** (`marketing.read`; edits need `marketing.write`). Every change is a
 proposal; it goes live only after a second staff member approves (a different person, the owner included; the owner can switch this off for Our Apps only). Screenshots come from a
 local demo database with placeholder store ids (`…example`) and demo logos.
@@ -32,8 +32,8 @@ Top corner only, icon-grid style, with an uploaded top-corner image:
 
 (Web build shown, so buttons read "Open link". On Android/iPhone they read "Get it on Google Play" / "Download on the App Store", or your own button text.)
 
-## 4. VibeLoop update info
-*Edit* on the VibeLoop row: store links, latest and minimum version per platform, message. Older apps get a dismissible
+## 4. LoopVib update info
+*Edit* on the LoopVib row: store links, latest and minimum version per platform, message. Older apps get a dismissible
 update note (vibeloop2's UpdateNote reads `/apps/update`); below the minimum it can't be dismissed.
 
 API: `GET /apps/family?platform=android|ios|web`, `POST /apps/family/{id}/open`, `GET /apps/update?platform=&version=`.

@@ -10,7 +10,7 @@ import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
-import { rowShown } from '../lib/meGate';
+import { rowShown, reachableRoutes } from '../lib/meGate';
 import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -25,21 +25,32 @@ export type MeRow = { route: string; label: string; sub?: string; icon?: IconNam
 export type MeSectionDef = { key: string; label: string; icon: IconName; module: 'social' | 'chat'; rows: MeRow[]; enabled?: boolean; order?: number };
 
 export const DEFAULT_SECTIONS: MeSectionDef[] = [
+  { key: 'ads', label: 'Ads Manager', icon: 'chart', module: 'social', rows: [{ route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // its own card, first in Library > Tools (owner: easy to find)
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
-    { route: 'Scheduled', label: 'Scheduled', sub: 'Drops set to go live later', icon: 'clock' },
-    { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved Drops', icon: 'bookmark' },
+    { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
+    { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
+    { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved posts', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
+    { route: 'PrivateLink', label: 'Open a private link', sub: 'A Drop someone shared with you', icon: 'link', needs: 'privateShareLinks' },
+    { route: 'TravelHome', label: 'Travel', sub: 'Map, petrol, hospitals, rental and more', icon: 'compass', needs: 'travelHome' },
     { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
+    { route: 'CityMap', label: 'City view', sub: 'Public places on a map', icon: 'layers', needs: 'travelMap' },
     { route: 'Trips', label: 'Trips', sub: 'Days, stops and friends', icon: 'compass', needs: 'travelTrips' },
     { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },
-    { route: 'MoodDrop', label: 'Mood Drop', sub: "Today's vibe · 24h", icon: 'smile' }] },
+    { route: 'OneTap', label: 'One Tap', sub: 'Ask a shop: flights, hotels, grocery, gifts and more', icon: 'bolt', needs: 'oneTapFlights|oneTapHotels|oneTapGrocery|oneTapGifts|oneTapParcel|oneTapDeals' },
+    { route: 'MyDay', label: 'My Day', sub: 'Your health notes stay on this phone', icon: 'calendar', needs: 'myDay' },
+    { route: 'MoodDrop', label: 'Mood post', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
-    { route: 'CreatorHub', label: 'Creator Studio', sub: 'Looplab, Cutroom, Mindmap & more', icon: 'wand' },
-    { route: 'LiveCamera', label: 'Live Lens', sub: 'Live camera with lenses', icon: 'camera', needs: 'liveCamera' }] },
-  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
-  { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your Drops', icon: 'chart' }] },
+    { route: 'VibeMarket', label: 'VibeMarket', sub: 'Sessions, services and things people offer', icon: 'shop', needs: 'vibeMarket' },
+    { route: 'BusinessHub', label: 'Business', sub: 'Everything for your shop or service', icon: 'shop', needs: 'loopvibBusiness' },
+    { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
+    { route: 'CreatorHub', label: 'Creator Studio', sub: 'Drafts, Video Editor, What Works & more', icon: 'wand' },
+    { route: 'RjiAi', label: 'RAJI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },   // R192: the hub had no way in (vibeloop9 device check, 13 Dec)
+    { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
+  { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Shop · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
+  { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your posts', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
-    { route: 'FollowRequests', label: 'Follow Knocks', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },
+    { route: 'FollowRequests', label: 'Follow requests', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },
     { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'Trust', label: 'Privacy & Safety', sub: 'Blocks, limits, data', icon: 'shield' }] },
   { key: 'help', label: 'Help', icon: 'bulb', module: 'social', rows: [
@@ -49,24 +60,29 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', icon: 'gear' }] },
   // Hush Me
   { key: 'hush-chats', label: 'Chats & storage', icon: 'chat', module: 'chat', rows: [
+    { route: 'HushBusiness', label: 'Hush Business', sub: 'Your private business card, offers and groups', icon: 'users', needs: 'hushBusiness' },
+    { route: 'BizInbox', label: 'Team inbox', sub: 'Answer customers together', icon: 'chat', needs: 'bizInbox' },
+    { route: 'BizChatTools', label: 'Business chat tools', sub: 'Greeting, away, replies, labels, broadcasts', icon: 'chat', needs: 'bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast|bizCatalog|bizBooking' },
+    { route: 'BizOrders', label: 'Orders and bookings', sub: 'With businesses you chat with, and from your customers', icon: 'shop', needs: 'bizCatalog|bizBooking' },
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
     { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' }] },
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [
     { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
-  { key: 'hush-moments', label: 'Zaps', icon: 'camera', module: 'chat', rows: [
-    { route: 'LiveCamera', label: 'Live Lens', sub: 'Camera, lenses and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile' }] },
+  { key: 'hush-moments', label: 'Quick Looks', icon: 'camera', module: 'chat', rows: [
+    { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Quick Looks', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }, { route: 'CreatorTeam', label: 'Creator team', icon: 'users', needs: 'creatorTeams' }, { route: 'ScriptTogether', label: 'Script Together', icon: 'text', needs: 'scriptTogether' }, { route: 'DropSeries', label: 'My series', icon: 'book', needs: 'dropSeries' }, { route: 'StickerStore', label: 'Sticker packs', icon: 'smile', needs: 'stickerStore' }] },
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
+    { route: 'RjiAi', label: 'RAJI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
     { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' },
-    { route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // shown only while ads and money are on (sectionSwitches: OPT_IN_ROUTES)
+    { route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // shown while adsManagerApp is on (sectionSwitches: OPT_IN_ROUTES)
 ];
 
 /** Sections for a module: admin config (menus.meSections) or the defaults; rows filtered by screen switches + features. */
 export function useMeSections(module: 'social' | 'chat', navigation: any): MeSectionDef[] {
   const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = useStrings();
-  let names: string[] = []; try { names = navigation.getParent?.()?.getState?.()?.routeNames ?? navigation.getState?.()?.routeNames ?? []; } catch {}
+  const names = reachableRoutes(navigation);
   const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
@@ -74,8 +90,8 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
 }
 
 /** The section cards on Glow Me / Hush Me. A one-row section opens its screen directly. */
-export function MeSectionCards({ module, navigation, title }: { module: 'social' | 'chat'; navigation: any; title?: string }) {
-  const secs = useMeSections(module, navigation);
+export function MeSectionCards({ module, navigation, title, skip }: { module: 'social' | 'chat'; navigation: any; title?: string; /** simple mode: rows the admin places himself are not listed twice */ skip?: Set<string> }) {
+  const all = useMeSections(module, navigation); const secs = skip ? all.filter(x => !x.rows.every(r => skip.has(r.route))) : all;
   if (!secs.length) return null;  // no rows on: no cards and no empty section header
   const cards = <View style={{ marginTop: S.lg, gap: 8 }}>
     {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: 4 }}>

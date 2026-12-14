@@ -8,7 +8,7 @@ Audit: vibeloop2, 2026-11-27, against develop (Expo SDK 58, React Native 0.88.1)
 | Need | Why | Status |
 |---|---|---|
 | Apple Developer Program account (organisation) | Signing, TestFlight, App Store | **Owner: NOT DONE** |
-| Bundle IDs `app.vibeloop.mobile` and `app.vibeloop.mobile.staging` registered | `app.config.js` switches between them by variant | Owner |
+| Bundle IDs `app.loopvib.mobile` and `app.loopvib.mobile.staging` registered | `app.config.js` switches between them by variant | Owner |
 | Signing certificate + provisioning profiles (or EAS-managed credentials) | Build | Owner |
 | **APNs key (.p8)** uploaded to Expo credentials | `backend/app/push.py` sends through the Expo push service (`exp.host`), which hands iOS pushes to APNs | Owner |
 | Expo/EAS project id | `getExpoPushTokenAsync()` needs it on iOS | Owner (no `eas.json` in the repo yet) |

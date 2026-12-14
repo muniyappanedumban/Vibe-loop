@@ -215,3 +215,17 @@ def test_an_open_session_alone_cannot_put_a_phone_on_the_account(client, riya):
     with SessionLocal() as db: db.execute(update(M.OtpRequest).values(expires_at=M.OtpRequest.expires_at - 60_000)); db.commit()
     assert client.post("/me/phone/confirm", headers=old, json={"code": start(h, "9123456781").json()["demoCode"]}).status_code == 200
     with SessionLocal() as db: assert payout_cooldown(db, "usr_riya") and db.query(M.Notice).filter_by(user_id="usr_riya", title="Your phone number changed").count() == 1
+
+
+def test_require_phone_can_be_saved_and_is_asked_at_sign_in(client, admin):
+    """It was auth.requirePhone: the config has no "auth" group, so the admin could never switch it on. Now access.requirePhone."""
+    from tests.test_trust_safety import cfg
+    from app.cache import cache
+    from app import user_app as UA
+    assert "auth.requirePhone" not in UA.BY_PATH and UA.BY_PATH["access.requirePhone"]["default"] is False
+    assert client.put("/admin/config/base", json={"auth": {"requirePhone": True}}, headers=admin).status_code == 400      # the old name is still refused
+    cfg(client, admin, {"access": {"requirePhone": True}}); cache.clear()
+    s = client.post("/auth/otp/request", json={"identifier": "riya@vibeloop.app"}).json()
+    v = client.post("/auth/otp/verify", json={"identifier": "riya@vibeloop.app", "code": s["demoCode"]}).json()
+    assert v["needsPhone"] is True and v["requirePhone"] is True
+    cfg(client, admin, {"access": {"requirePhone": False}}); cache.clear()

@@ -4,7 +4,8 @@ This keeps the list true both ways: a feature that gets a reader must leave the 
 A reader is the key as a string literal, `features…​.key`, or `features["key"]` outside the files that only DEFINE switches."""
 import json, os, re
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFINE_ONLY = {"config_resolver.py", "feature_registry.py", "user_app.py", "config_seed.py"}
+DEFINE_ONLY = {"config_resolver.py", "feature_registry.py", "user_app.py", "config_seed.py",
+               "defaultFeatures.ts"}      # the app's built-in "ON as shipped" table: it sets starting values and gates nothing (R114: switches with no reader stay not connected)
 
 
 DEFINING = re.compile(r"""BASE\["features"\](\.setdefault|\.update|\[["'][^"']+["']\]\s*=)""")   # a key's own default line is not a reader (vibeloop2 LOW-1)
@@ -27,6 +28,7 @@ OLD_APPS = {"demoMode": "SignIn in released apps up to android-prod-2026120202"}
 
 QUOTED = re.compile(r"""(?=(["'`])((?:glow|hush)\.)?([\w.]+)\1)""")      # lookahead: overlapping quotes are all seen, as re.search per key saw them
 INDEXED = re.compile(r"""features\[["']([\w.]+)["']\]""")
+ALIASED = re.compile(r"""\w\??\.(\w+)\s*[!=]==\s*(?:true|false)\b""")      # the features object under a short name: `f?.adsManagerApp === true` (audit 13 Dec: this shape was missed)
 
 
 def _found(blob: str) -> set[str]:
@@ -44,6 +46,7 @@ def _found(blob: str) -> set[str]:
                 if ch == "." and n: out.add(tok[:n])
             out.add(tok.rstrip("."))
     out |= set(INDEXED.findall(blob))
+    out |= set(ALIASED.findall(blob))
     return out
 
 
@@ -80,6 +83,11 @@ def test_the_scan_finds_readers_and_non_readers():
     assert dead_features({"zzRead", "zzDead", "zzProp", "zzSide"}, 'x = feature(db, u, "zzRead")\nconst on = cfg.features?.zzProp === true\nuseFeature("glow.zzSide")') == ["zzDead"]
 
 
+def test_a_read_through_a_short_name_counts():
+    """The features object held in a variable: mobile/src/ads/section.ts reads `f?.adsManagerApp === true`. A plain field of another object does not count without the comparison."""
+    assert dead_features({"zzAlias", "zzNot", "zzField"}, "const on = f?.zzAlias === true && open;\nif (cfg.zzNot !== false) go();\nconst n = row.zzField + 1;") == ["zzField"]
+
+
 def test_a_parent_of_a_read_key_is_read():
     """vibeloop2 MED: oneTapFood is read and needs oneTap; oneTap is only in the dependency list, yet it is connected."""
     assert dead_features({"zzParent", "zzChild", "zzGrand"}, 'feature(db, u, "zzChild")', {"zzChild": ["zzParent"], "zzParent": ["zzGrand"]}) == []
@@ -89,3 +97,12 @@ def test_a_parent_of_a_read_key_is_read():
 def test_a_default_line_is_not_a_reader():
     assert dead_features({"zzOwn"}, "") == ["zzOwn"]
     assert not DEFINING.search('x = feature(db, u, "zzOwn")') and DEFINING.search('BASE["features"].setdefault("zzOwn", False)')
+
+
+def test_planned_switches_are_not_already_on_the_server():
+    """L1792: a name the server registry knows is a real switch; it must leave PLANNED_SWITCHES (it was shown NOT CONNECTED by mistake)."""
+    import app.main  # noqa: F401
+    from app.feature_registry import registry
+    src = open(os.path.join(ROOT, "admin/src/deadSwitches.ts")).read()
+    planned = set(re.findall(r"^  (\w+): '", src.split("PLANNED_SWITCHES", 1)[1], re.M))
+    assert planned and not planned & {r["key"] for r in registry()}

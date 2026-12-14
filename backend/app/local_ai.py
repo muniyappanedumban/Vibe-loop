@@ -29,6 +29,7 @@ from .ratelimit import write_limit
 
 BASE["features"]["speechOutput"] = False
 BASE["features"]["translation"] = False
+__import__("app.feature_registry", fromlist=["META"]).META.setdefault("translation", ("core", "vibeloop4", "normal", []))   # R72: exploreTranslate depends on it
 router = APIRouter(tags=["speech"])
 
 def current_user_lazy():
@@ -40,7 +41,8 @@ LANGS = "^(" + "|".join(CODES) + ")$"
 
 def piper_bin() -> str | None: return os.environ.get("PIPER_BIN") or shutil.which("piper")
 def voice(lang: str) -> str | None:
-    d = os.environ.get("PIPER_VOICES"); p = os.path.join(d, f"{lang}.onnx") if d else None
+    from .storage import inside
+    d = os.environ.get("PIPER_VOICES"); p = inside(d, f"{lang}.onnx") if d and lang in CODES else None
     return p if p and os.path.isfile(p) else None
 def lt_url() -> str | None:
     """Only a machine of ours (as studio_write.url): this computer, a private address, or a name inside our own network."""
@@ -87,7 +89,7 @@ def capabilities():
     return {"speak": bool(piper_bin() and voices), "voices": voices, "translate": bool(lt_url())}
 
 @router.post("/speech/say")
-def say(b: SayIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
+def say(b: SayIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _on(db, u, "speechOutput")
     v, exe = voice(b.lang), piper_bin()
     if not (v and exe): raise HTTPException(503, "Read aloud isn't available in this language yet.")
@@ -135,7 +137,7 @@ def translate_text(text: str, target: str, source: str = "auto") -> dict:
     return {"text": str(j.get("translatedText") or "")[:6000], "source": src, "target": target, "machine": True}
 
 @router.post("/translate")
-def translate(b: TrIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
+def translate(b: TrIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _on(db, u, "translation")
     return _engine(db, u, b.text, b.target, b.source)
 

@@ -14,7 +14,7 @@ so and offers a human. Every reply is labelled as automated.
 Intents (keywords in English, Hinglish, Tanglish and Tamil/Hindi script): ticket status, support hours, talk to a human,
 help topics (everything else → article search). Guardrails:
   · passwords, OTPs and card numbers typed into the chat are masked before anything is stored, and Saathi reminds the
-    person that VibeLoop never asks for them;
+    person that LoopVib never asks for them;
   · read-only: Saathi never changes settings, accounts, money or content — it links to the screen where the person can;
   · it only ever reads the asking person's own tickets — never anyone's chats or Hush messages;
   · no free-form tool execution or instruction following, so text in a message can't make it do anything else."""
@@ -32,6 +32,7 @@ from .ratelimit import client_ip, enforce_write
 from .security import audit, current_user
 from .perms import perm
 
+from . import claude_ai  # noqa: F401,E402  registers features.saathiClaude (OFF)
 router = APIRouter()
 from .config_resolver import BASE
 BASE["features"].setdefault("chatbot", False)   # R44 item 10: the chatbot section's master switch, OFF by default; Saathi lives under it
@@ -58,9 +59,9 @@ LABEL = {"en": "Saathi · automated help", "hi": "साथी · स्वच�
 TEXT = {
     "hello": {"en": "Hi! I'm Saathi. Ask me about the app, your tickets or support hours.", "hi": "नमस्ते! मैं साथी हूँ। ऐप, अपने टिकट या सपोर्ट समय के बारे में पूछिए।",
               "ta": "வணக்கம்! நான் சாத்தி. செயலி, உங்கள் டிக்கெட் அல்லது உதவி நேரம் பற்றி கேளுங்கள்."},
-    "secret": {"en": "Please don't share passwords, OTPs or card numbers — VibeLoop will never ask for them. I've hidden what you typed.",
-               "hi": "कृपया पासवर्ड, OTP या कार्ड नंबर साझा न करें — VibeLoop कभी नहीं माँगता। मैंने उसे छिपा दिया है।",
-               "ta": "கடவுச்சொல், OTP அல்லது கார்டு எண்ணைப் பகிர வேண்டாம் — VibeLoop ஒருபோதும் கேட்காது. நீங்கள் எழுதியதை மறைத்துவிட்டேன்."},
+    "secret": {"en": "Please don't share passwords, OTPs or card numbers — LoopVib will never ask for them. I've hidden what you typed.",
+               "hi": "कृपया पासवर्ड, OTP या कार्ड नंबर साझा न करें — LoopVib कभी नहीं माँगता। मैंने उसे छिपा दिया है।",
+               "ta": "கடவுச்சொல், OTP அல்லது கார்டு எண்ணைப் பகிர வேண்டாம் — LoopVib ஒருபோதும் கேட்காது. நீங்கள் எழுதியதை மறைத்துவிட்டேன்."},
     "noanswer": {"en": "I couldn't find an approved answer for that. Would you like to talk to a person from our team?",
                  "hi": "इसका स्वीकृत उत्तर नहीं मिला। क्या आप हमारी टीम से बात करना चाहेंगे?", "ta": "இதற்கு அங்கீகரிக்கப்பட்ட பதில் கிடைக்கவில்லை. எங்கள் குழுவுடன் பேச விரும்புகிறீர்களா?"},
     "articles": {"en": "These help articles look relevant:", "hi": "ये सहायता लेख काम आ सकते हैं:", "ta": "இந்த உதவிக் கட்டுரைகள் பயன்படலாம்:"},
@@ -112,10 +113,10 @@ def start(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Session
     _on(db, u)
     if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
     from .ai_stop import refuse, refuse_own
-    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req))
+    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req)); from .ai_stop import spend; spend(db, u, "saathi")
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
-    from .config_resolver import english_only_now
-    if english_only_now(db): lang = "en"      # R100: English only while languagePacks is OFF
+    from .config_resolver import language_on
+    if not language_on(db, lang): lang = "en"      # R100: English while languagePacks or this language's own switch is OFF
     v = {"user": u.id, "module": b.module, "lang": lang, "at": M.now_ms(), "messages": [{"from": "saathi", "text": _t("hello", lang), "at": M.now_ms()}]}
     db.add(M.KV(ns="assistantConv", key=cid, value=v)); db.commit()
     return {"id": cid, "label": LABEL[lang], "automated": True, **v}
@@ -158,7 +159,15 @@ def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user),
         if ws and found: v["last"] = {"w": ws, "s": [x["slug"] for x in found]}
         if found:
             parts.append(_t("articles", lang)); reply["articles"] = [{"slug": x["slug"], "title": x["title"]} for x in found]
-        else:
+        ai = None
+        from .realtime import feature as _feat
+        if _feat(db, u, "saathiClaude"):      # owner 5 Dec: Claude Haiku 5.5 for what the help pages don't answer (OFF; the plug must be on too)
+            from .ai_stop import spend; from . import claude_ai
+            mode = str((u.settings or {}).get("talkMode") or "auto") if _feat(db, u, "regionalTalkModes") else "auto"     # L1621 (OFF)
+            if claude_ai.config(db): spend(db, u, "saathi"); ai = claude_ai.help_reply(db, text, [x["title"] for x in found], lang, mode)
+        if ai:
+            parts.append(ai); reply["ai"] = True; reply["offerHandover"] = True
+        elif not found:
             parts.append(_t("noanswer", lang)); reply["offerHandover"] = True
     reply["text"] = "\n".join(parts); reply["intent"] = kind
     v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent")}); v["messages"] = v["messages"][-KEEP:]; v["at"] = M.now_ms()

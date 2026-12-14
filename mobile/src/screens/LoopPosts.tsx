@@ -1,3 +1,4 @@
+import type { IconName } from '../components/Icon';
 // R155: posts people answer (HelpLoop, LoopMarket, FindBack, ReuseLoop). Server: loop_posts.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,10 +31,12 @@ const statusName = (s: Line['status']) => ({ review: $t(K + 'review', 'Waiting f
 const line = (p: Line) => [p.typeName, p.kind, p.area, p.price ? inr(p.price) : '', p.status === 'open' ? '' : statusName(p.status)].filter(Boolean).join(' · ');
 
 /** The modules the admin has switched on in this section, for Glow Extras and Hush Extras; nothing at all otherwise. */
+/** Each module row gets its own icon so the list reads at a glance. */
+const MODULE_ICON: Record<string, IconName> = { skillSwap: 'spark', companionMatch: 'users', eventPulse: 'calendar', focusRooms: 'clock', learnLive: 'book', volunteerNow: 'heart', shiftConnect: 'compass', liveCart: 'shop', tripCircles: 'pin', lifeSync: 'loops', helpLoop: 'bulb', loopMarket: 'cash', findBack: 'search', reuseLoop: 'archive', loopServices: 'gear', localLoop: 'globe', decisionHub: 'chart', splitNow: 'wallet', approveFlow: 'check', queueLive: 'live', safeCircle: 'shield' };
 export function ModuleLinks({ navigation, side }: { navigation: any; side: Side }) {
   const f = useConfig(s => s.cfg.features); const on = (m: string) => f[m] === true && f[`${side}.${m}`] === true && !(side === 'hush' && GLOW_ONLY.includes(m));
   const rows = [...Object.entries(SESSION_MODULES).map(([m, n]) => [m, n, 'LoopSessions'] as const), ...Object.entries(POST_MODULES).map(([m, n]) => [m, n, 'LoopPosts'] as const), ['queueLive', 'QueueLive', 'QueueLines'] as const, ...(side === 'hush' ? [['safeCircle', 'SafeCircle', 'SafeCircle'] as const] : [])].filter(([m]) => on(m));
-  return rows.length ? <Card style={{ marginBottom: S.md }}>{rows.map(([m, n, r]) => <Row key={m} icon={r === 'LoopPosts' ? 'bulb' : 'calendar'} title={n} onPress={() => navigation.navigate(r, { module: m })} />)}</Card> : null;
+  return rows.length ? <Card style={{ marginBottom: S.md }}>{rows.map(([m, n, r]) => <Row key={m} icon={MODULE_ICON[m] ?? (r === 'LoopPosts' ? 'bulb' : 'calendar')} title={n} onPress={() => navigation.navigate(r, { module: m })} />)}</Card> : null;
 }
 
 function useRun(after: () => void) {
@@ -136,7 +139,7 @@ export function LoopPost({ navigation, route }: any) {
     <Card>{p.photo ? <Photo url={p.photo} h={280} label={p.title} /> : null}
       <Text style={T.body}>{line(p)}</Text><Text style={[T.small, { marginTop: 4 }]}>{p.isOwner ? $t(K + 'yours', 'Your post') : `${p.owner.name} (${p.owner.handle})`}</Text>
       {p.about ? <Text style={[T.body, { marginTop: 10 }]}>{p.about}</Text> : null}
-      {p.price ? <Text style={[T.small, { marginTop: 10 }]}>{$t(K + 'pay', 'VibeLoop doesn’t take or hold this payment. Check the item before you pay.')}</Text> : null}
+      {p.price ? <Text style={[T.small, { marginTop: 10 }]}>{$t(K + 'pay', 'LoopVib doesn’t take or hold this payment. Check the item before you pay.')}</Text> : null}
       {p.isOwner && (active || p.status === 'review') ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {p.status === 'agreed' ? <><Btn small title={$t(K + 'complete', 'Mark as done')} disabled={busy} onPress={() => run(() => post('complete'), $t(K + 'done', 'Done'))} />
           <Btn small kind="ghost" title={$t(K + 'reopen', 'Choose somebody else')} disabled={busy} onPress={() => run(() => post('reopen'))} /></> : null}

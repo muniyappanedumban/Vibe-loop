@@ -68,7 +68,7 @@ def test_erasing_a_player_leaves_no_name_in_a_judged_game(client):
 def test_carrom_takes_a_shot_and_never_a_claim():
     from app.game_rules import Illegal, carrom
     st = carrom.start(["a", "b"])
-    with pytest.raises(Illegal, match="update VibeLoop"): carrom.check(st, "a", {"pocketed": ["w"] * 6})
+    with pytest.raises(Illegal, match="update LoopVib"): carrom.check(st, "a", {"pocketed": ["w"] * 6})
     new, _, res = carrom.check(st, "a", {"x": 0.5, "angle": -1.57, "power": 1.0}); assert res is None and new["log"][-1]["by"] == "a"
 
 

@@ -2,10 +2,10 @@
 import pytest
 from app import safe_links as S
 
-@pytest.mark.parametrize("link", [None, "", "vibeloop://open/Settings", "vibeloop://open/Pro?tab=a", "https://example.org/x", "https://www.example.org:443/"])
+@pytest.mark.parametrize("link", [None, "", "vibeloop://open/Settings", "loopvib://open/Settings", "vibeloop://open/Pro?tab=a", "https://example.org/x", "https://www.example.org:443/"])
 def test_allowed(link): assert S.problem(link, ["bad.in"]) is None
 
-@pytest.mark.parametrize("link", ["vibeloop://open/DeleteAccount", "vibeloop://open/Payout?x=1", "http://example.org", "javascript:alert(1)", "https://1.2.3.4/x", "https://[::1]/", "https://127.1/", "https://0x7f.0.0.1/", "https://0x7f000001/", "https://2130706433/", "vibeloop://open/DeviceApprovals", "vibeloop://open/ChangePassword", "https://u:p@example.org",
+@pytest.mark.parametrize("link", ["vibeloop://open/DeleteAccount", "loopvib://open/DeleteAccount", "vibeloop://open/Payout?x=1", "http://example.org", "javascript:alert(1)", "https://1.2.3.4/x", "https://[::1]/", "https://127.1/", "https://0x7f.0.0.1/", "https://0x7f000001/", "https://2130706433/", "vibeloop://open/DeviceApprovals", "vibeloop://open/ChangePassword", "https://u:p@example.org",
                                   "https://example.org:8443/", "https://localhost/", "https://xn--dndo-0ra.store/", "https://exаmple.org/", "https://a.bad.in/x", "https://bad.in./x", "https://example.org\\@evil.org/", "https://[x/", "/x"])
 def test_refused(link): assert S.problem(link, ["bad.in"])
 

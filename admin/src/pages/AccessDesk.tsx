@@ -10,6 +10,7 @@ import { AccessRequests } from './AccessRequests';
 import { PointsCard } from './PointsCard';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, stateOf, type Credit, type Grant } from '../accessGrants';
+import { loadError } from '../api';
 
 const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : 'no end');
 const MODES: [string, string][] = [['both', 'Glow and Hush'], ['glow', 'Glow'], ['hush', 'Hush']];
@@ -21,7 +22,7 @@ export function AccessDesk() {
   const [ask, setAsk] = useState({ user: '', feature: '', mode: 'glow' }); const [said, setSaid] = useState<string | null>(null);
   const [c, setC] = useState<Credit>({ uid: '', kind: 'credit', amount: '', reason: '' }); const [idem, setIdem] = useState(key);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { try { setItems((await api<{ items: Grant[] }>('/admin/access/grants')).items); } catch (e) { setItems([]); setMsg((e as Error).message); } }, []);
+  const load = useCallback(async () => { try { setItems((await api<{ items: Grant[] }>('/admin/access/grants')).items); } catch (e) { setItems([]); setMsg(loadError(e as Error)); } }, []);
   useEffect(() => { load(); api<{ key: string }[]>('/admin/features/registry').then(r => setFeats(r.map(x => x.key).sort()), () => {}); }, [load]);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const r = grantBody(f, istToMs(ends), Date.now()); if (r.problem) { setMsg(r.problem); return; }

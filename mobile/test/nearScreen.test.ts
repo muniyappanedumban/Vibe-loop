@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { callCounter } from '../src/lib/quietRules';
 import { placeOf, nearScreen, atMost, close } from '../src/lib/nearScreen';
 test('on screen, close to it, far away', () => {
@@ -26,4 +26,9 @@ test('a message is drawn until it is measured and well off the screen', () => {
 });
 test('the end of the last call is told once', () => {
   const c = callCounter(); let n = 0; c.over(() => n++); const a = c.hold(), b = c.hold(); a(); a(); assert.equal(n, 0); b(); b(); assert.equal(n, 1);
+});
+test('a chat row is measured in the list itself, outside swipe-to-reply (inside it y is 0 and a long chat went blank)', () => {
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8'); const row = read('../src/chat/FarRow.tsx'), page = read('../src/chat/screens/Chats.tsx');
+  assert.equal(row.split('near.boxes[id] =').length, 2); assert.ok(row.indexOf('near.boxes[id] =') > row.indexOf('function RowPlace'));
+  assert.match(page, /<RowPlace near=\{near\} id=\{m\.id\}><SwipeToReply/); assert.match(page, /<\/SwipeToReply><\/RowPlace>/);
 });

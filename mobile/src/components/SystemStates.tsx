@@ -4,6 +4,9 @@ import { errCode } from '../lib/errCode';
 // Mounted once in App.tsx. None of them blocks the app: the update note can be dismissed per version, the slow-network
 // pill disappears when requests get fast again, and the error screen offers Try again (remounts the app tree).
 import { MotionArt } from './MotionArt';
+import { Icon, type IconName } from './Icon';
+import { useMotionArt } from '../lib/motion';
+import { C } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -20,7 +23,9 @@ export function reportLatency(ms: number) {
 
 export function SlowNetworkPill() {
   const slow = useNetSpeed(s => s.slow);
-  if (!slow) return null;
+  // Said for a few seconds each time the connection turns slow, then out of the way: it lies over the page's title (14 Dec, looked at on a slow line).
+  const [said, setSaid] = useState(false); useEffect(() => { if (!slow) { setSaid(false); return; } const t = setTimeout(() => setSaid(true), 5000); return () => clearTimeout(t); }, [slow]);
+  if (!slow || said) return null;
   return (
     <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={$t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
       style={{ position: 'absolute', top: 54, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
@@ -49,14 +54,14 @@ export function UpdateNote() {
   if (Platform.OS === 'web' || u === undefined) return null;
   const fb = acc?.latestAppVersion && acc.latestAppVersion !== '0.0.0' && versionLt(APP_VERSION, acc.latestAppVersion)
     ? { updateAvailable: true, required: false, latest: acc.latestAppVersion, url: STORE[Platform.OS] ?? STORE.android, message: acc?.updateMessage } : null;
-  // Our Apps with no VibeLoop release filled in answers latest: null; that must not switch off the access.latestAppVersion note.
+  // Our Apps with no LoopVib release filled in answers latest: null; that must not switch off the access.latestAppVersion note.
   const d = u?.latest ? u : fb;
   if (!d || !d.updateAvailable || !d.latest || (!d.required && hidden === d.latest)) return null;
   const url = d.url && /^https:\/\//.test(d.url) ? d.url : (STORE[Platform.OS] ?? STORE.android);
   const dismiss = () => { setHidden(d.latest); AsyncStorage.setItem('vibeloop.updateDismissed', d.latest).catch(() => {}); };
   return (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: 96, backgroundColor: '#1F1A3D', borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="alert">
-      <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{d.message || (d.required ? 'Please update VibeLoop to keep using it.' : 'A new version of VibeLoop is available.')} ({d.latest})</Text>
+      <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{d.message || (d.required ? 'Please update LoopVib to keep using it.' : 'A new version of LoopVib is available.')} ({d.latest})</Text>
       <Pressable onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="button"><Text style={{ color: '#C8F45A', fontWeight: '800' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable>
       {d.required ? null : <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={$t("app.components.SystemStates.not_now", "Not now")} hitSlop={10}><Text style={{ color: 'rgba(255,255,255,.7)', fontWeight: '700' }}>{$t("app.components.SystemStates.later", "Later")}</Text></Pressable>}
     </View>
@@ -69,7 +74,9 @@ export { errCode } from '../lib/errCode';
 export class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { err: Error | null; key: number }> {
   state = { err: null as Error | null, key: 0 };
   static getDerivedStateFromError(err: Error) { return { err }; }
-  componentDidCatch(err: Error) { try { console.warn('[vibeloop] screen crashed:', err?.message); } catch {} }
+  componentDidCatch(err: Error) { try { console.warn('[vibeloop] screen crashed:', err?.message); } catch {}
+    // a broken design must never keep the app from opening: the next start falls back to the default look (owner, 8 Dec)
+    try { require('../theme/designs').fallbackToDefaultDesign(); } catch {} }
   render() {
     if (!this.state.err) return <React.Fragment key={this.state.key}>{this.props.children}</React.Fragment>;
     return (
@@ -88,16 +95,19 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
 
 /** EM-17-141/142/149: one honest panel for "no permission", "not available" and "nothing here yet", chosen from the
  *  API error status, so screens don't each invent their own wording. */
+const ICON: Record<'empty' | 'forbidden' | 'gone' | 'region' | 'offline' | 'error', IconName> = { empty: 'spark', forbidden: 'lock', gone: 'eye', region: 'globe', offline: 'bolt', error: 'flag' };
 export function StatusPanel({ status, message, onRetry, empty }: { status?: number; message?: string | null; onRetry?: () => void; empty?: string }) {
+  const art = useMotionArt('admin.empty_state_art');      // L26: the admin's picture when uploaded; otherwise a built-in icon for every state
   const kind = empty ? 'empty' : status === 403 ? 'forbidden' : status === 404 || status === 410 ? 'gone' : status === 451 ? 'region' : status === 0 ? 'offline' : 'error';
   const title = { empty: 'Nothing here yet', forbidden: "You don't have access", gone: 'This isn’t available', region: 'Not available in your region', offline: "You're offline", error: 'Something went wrong' }[kind];
   const body = empty ?? ({ forbidden: 'It may be private, or the owner limited who can see it.', gone: 'It may have been removed or expired.', region: 'This isn’t offered where you are yet.', offline: 'Check your connection and try again.', error: message ?? 'Please try again.' } as any)[kind];
   return (
     <View accessibilityRole="summary" style={{ alignItems: 'center', padding: 24 }}>
-      {kind === 'empty' ? <MotionArt slot="admin.empty_state_art" motionKey="admin.empty_state_art" kind="float" style={{ width: 140, height: 110, marginBottom: 10 }} /> : null}
-      <Text style={{ fontSize: 18, fontWeight: '800', textAlign: 'center', color: '#0E1838' }}>{title}</Text>
-      <Text style={{ textAlign: 'center', color: '#5B6178', marginTop: 6 }}>{body}</Text>
-      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: '#6C3BFF', fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
+      {kind === 'empty' && art ? <MotionArt slot="admin.empty_state_art" motionKey="admin.empty_state_art" kind="float" style={{ width: 140, height: 110, marginBottom: 10 }} />
+        : <View accessible={false} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Icon name={ICON[kind]} size={32} color={C.violet} /></View>}
+      <Text style={{ fontSize: 18, fontWeight: '800', textAlign: 'center', color: C.ink }}>{title}</Text>
+      <Text style={{ textAlign: 'center', color: C.inkSoft, marginTop: 6 }}>{body}</Text>
+      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
     </View>
   );
 }

@@ -10,7 +10,6 @@ Admin (analytics perm): GET /admin/search/stats?module=&days=  volume, zero-resu
 Privacy: the log holds the normalised query, a per-day hash of the person (to count distinct searchers, not to identify
 them), result counts and latency — never in private mode, and nothing for restricted words. Kept 90 days."""
 import datetime as dt
-import hashlib, hmac
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -20,7 +19,6 @@ from .db import Base, get_db
 from . import models as M
 from .security import current_user
 from .perms import perm
-from .hmac_keys import subkey
 
 router = APIRouter()
 ANA = perm("analytics")
@@ -45,10 +43,13 @@ class SearchFeedback(Base):
 
 def _who(uid: str) -> str:
     day = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    return hmac.new(subkey("search.who"), f"{day}:{uid}".encode(), hashlib.sha256).hexdigest()[:16]   # its own sub-key (hmac_keys)
+    from .hmac_keys import mac
+    return mac("search.day", f"{day}:{uid}".encode(), 16)      # R162: its own key, not the sign-in secret (the day's ids change once at the switch)
 
 def log(db: Session, u: M.User, out: dict, module: str, ms: int, private: bool):
     if private or out.get("restricted"): return
+    from .adult import is_minor
+    if is_minor(u): return      # L1500: an under-18's searches are not logged, not even under the day's pseudonym
     db.add(SearchLog(module=module, q=out["normalized"], who=_who(u.id), results=len(out["results"]) + len(out["related"]),
                      exact=int(any(x["match"] == "exact" for x in out["results"])), ms=ms))
 
@@ -108,5 +109,9 @@ def list_feedback(module: Literal["glow", "hush"] = "glow", a: M.User = Depends(
     rows = db.scalars(select(SearchFeedback).where(SearchFeedback.module == module).order_by(SearchFeedback.at.desc()).limit(200))
     return [{"q": r.q, "kind": r.kind, "note": r.note, "at": r.at} for r in rows]
 
+def _keep_days(db) -> int:
+    from .glow_limits import lim
+    return lim(db, None, "searchHistoryKeepDays")
+
 def purge_old(db: Session) -> int:
-    n = db.query(SearchLog).filter(SearchLog.at < M.now_ms() - KEEP_DAYS * 86_400_000).delete(synchronize_session=False); return n
+    n = db.query(SearchLog).filter(SearchLog.at < M.now_ms() - _keep_days(db) * 86_400_000).delete(synchronize_session=False); return n

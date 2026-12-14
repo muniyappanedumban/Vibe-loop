@@ -237,6 +237,7 @@ def test_scanner_plug_gets_a_link_it_can_really_open(client, riya, admin, s3, mo
     from app import routes_integrations as RI, routes_trust as T
     real = RI.get_config; seen = {}
     monkeypatch.setattr(RI, "get_config", lambda db, key: {"enabled": True, "url": "http://scanner.test/scan"} if key == "scanner" else real(db, key))
+    from app import safe_links; monkeypatch.setattr(safe_links, "outbound_problem", lambda url, private_ok=False: None)      # scanner.test has no address: R162 would refuse the call this test is about
     class Reply:
         status_code = 200
         def json(self): return {"verdict": "clean", "labels": []}

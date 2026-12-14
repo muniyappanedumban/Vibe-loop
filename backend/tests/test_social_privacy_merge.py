@@ -7,6 +7,8 @@ CHOSEN = {k: v for k, v in APP.items() if k not in ("privateAccount", "teenSpace
 
 
 class DB:
+    info = {}      # a real session has a per-session dict and can read the rules (the registry caches them there)
+    def get(self, *a, **k): return None
     def commit(self): pass
     def refresh(self, *a, **k): pass      # the row lock: tests/test_profile_lock.py
 

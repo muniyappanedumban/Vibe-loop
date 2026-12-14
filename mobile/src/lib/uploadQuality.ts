@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { mediaLimitsMB } from './uploadLoop';
+import { repaired, oneOf } from './prefsRepair';
 
 export type UploadQuality = '720p' | '1080p' | 'original';
 export const UPLOAD_QUALITY: { key: UploadQuality; label: string; sub: string }[] = [
@@ -17,7 +18,7 @@ export const UPLOAD_QUALITY: { key: UploadQuality; label: string; sub: string }[
 ];
 export const qualitySub = (q: UploadQuality, limits?: any) => { const o = UPLOAD_QUALITY.find(x => x.key === q); if (!o) return ''; if (q !== 'original') return o.sub; const m = mediaLimitsMB(limits); return `${o.sub} (${m.photo} MB photo / ${m.video} MB video limit)`; };
 export const useUploadQuality = create<{ q: UploadQuality; set: (q: UploadQuality) => void }>()(persist(set => ({ q: '1080p', set: q => set({ q }) }),
-  { name: 'vibeloop-upload-quality', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ q: s.q }) as any }));
+  { name: 'vibeloop-upload-quality', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ q: s.q }) as any, ...repaired<any>({ q: oneOf(UPLOAD_QUALITY.map(o => o.key)) }) }));
 
 /** Picker options for the current choice. */
 export function pickerQuality(): Pick<ImagePicker.ImagePickerOptions, 'quality' | 'videoExportPreset'> {
@@ -25,5 +26,9 @@ export function pickerQuality(): Pick<ImagePicker.ImagePickerOptions, 'quality' 
   const photo = q === 'original' ? 1 : q === '1080p' ? 0.9 : 0.75;
   if (Platform.OS !== 'ios') return { quality: photo };
   return { quality: photo, videoExportPreset: q === 'original' ? ImagePicker.VideoExportPreset.Passthrough : q === '1080p' ? ImagePicker.VideoExportPreset.H264_1920x1080 : ImagePicker.VideoExportPreset.H264_1280x720 };
+}
+/** Hush "Original quality" (features.chatMultiSend): photos at quality 1, videos passed through, whatever the saved choice. */
+export function originalQuality(): Pick<ImagePicker.ImagePickerOptions, 'quality' | 'videoExportPreset'> {
+  return Platform.OS === 'ios' ? { quality: 1, videoExportPreset: ImagePicker.VideoExportPreset.Passthrough } : { quality: 1 };
 }
 export const qualityNote = (limits?: any) => { const m = mediaLimitsMB(limits); return `Posted videos are rendered to at most 1280 px tall (720p for vertical video). On Android the video file is sent as recorded; 720p/1080p resizing for video works on iPhone. Photos up to ${m.photo} MB, videos up to ${m.video} MB.`; };

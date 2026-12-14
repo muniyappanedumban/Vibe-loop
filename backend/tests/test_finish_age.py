@@ -63,7 +63,7 @@ BAD = {"none": lambda: None, "empty": lambda: "", "word": lambda: "x", "number":
 @pytest.mark.parametrize("door", DOORS)
 def test_refused_and_nothing_is_changed(client, monkeypatch, door, bad):
     uid, go = DOORS[door](client, monkeypatch); born(uid, BAD[bad]()); was = state(uid); r = go()
-    assert r.status_code == 403 and r.json()["detail"] == (SP.NO_DATE if bad not in ("17", "18 tomorrow") else "You need to be at least 18 to use VibeLoop. This sign-up can't be finished.")
+    assert r.status_code == 403 and r.json()["detail"] == (SP.NO_DATE if bad not in ("17", "18 tomorrow") else "You need to be at least 18 to use LoopVib. This sign-up can't be finished.")
     assert "token" not in r.json() and "mfaTicket" not in r.json() and state(uid) == was
     born(uid, ago(18)); r = go(); assert r.status_code == 200 and "token" in r.json(), r.text      # nothing was used up: the same codes
 @pytest.mark.parametrize("door", DOORS)
@@ -147,7 +147,7 @@ def recovery(client, uid):
 def test_a_recovery_by_staff_doesnt_finish_it_either(client, bad):
     """Refused: the ticket stays open, and whoever is signed in stays signed in."""
     u, h = raw(client); go = recovery(client, u); born(u, BAD[bad]()); was = state(u); r = go()
-    assert r.status_code == 403 and r.json()["detail"] in (SP.NO_DATE, "You need to be at least 18 to use VibeLoop. This sign-up can't be finished.") and state(u) == was and was[-1][0][1] == "open"
+    assert r.status_code == 403 and r.json()["detail"] in (SP.NO_DATE, "You need to be at least 18 to use LoopVib. This sign-up can't be finished.") and state(u) == was and was[-1][0][1] == "open"
 def test_a_recovery_of_an_adult_goes_on(client): u, _ = raw(client); go = recovery(client, u); born(u, ago(18)); assert go().status_code == 200 and state(u)[:3] == (True, False, "moved@example.com")
 @pytest.mark.parametrize("value", [None, "2012-01-01"])
 @pytest.mark.parametrize("by", ["change", "recovery"])
@@ -207,7 +207,7 @@ def test_an_older_strangers_isnt_chosen(client, monkeypatch):
 def test_nothing_else_finishes_an_account():
     """Text: everybody under app/ who writes X.verified (anything but False) is named here, and the three that finish a person ask the age before. Not seen: setattr, bulk updates."""
     writes = set(); asks = {("signup_proof.py", "done"), ("routes_recovery.py", "change_confirm"), ("routes_recovery.py", "staff_recover")}
-    other = {("signup_proof.py", "use"), ("auth_otp.py", "check"), ("routes_device_login.py", "decide")}      # a code's row
+    other = {("signup_proof.py", "use"), ("auth_otp.py", "check"), ("routes_device_login.py", "decide"), ("device_qr_pair.py", "decide"), ("auth_otp.py", "phone_first_verify")}      # a code's row (QR sign-in: the OtpRequest row of an existing account, never a new one)
     for p in pathlib.Path(main.__file__).parent.rglob("*.py"):
         for fn in ast.walk(ast.parse(p.read_text())):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)): continue

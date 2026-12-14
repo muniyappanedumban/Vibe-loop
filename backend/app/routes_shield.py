@@ -34,7 +34,7 @@ def checks(db: Session, u: M.User) -> list[dict]:
     out = []
     def add(i, status, title, why, route, field=None): out.append({"id": i, "status": status, "title": title, "why": why, "action": {"route": route, **({"field": field} if field else {})}})
 
-    add("two_step", "ok" if mfa_on(db, u) else "warn", "2-step sign-in", "On: a code from your authenticator is needed on new sign-ins." if mfa_on(db, u)
+    add("two_step", "ok" if mfa_on(db, u) else "warn", "2-step sign-in", ("On: a code from your authenticator is needed on new sign-ins." if u.totp_secret else "On: your two-step PIN is needed on new sign-ins.") if mfa_on(db, u)
         else "Turn it on so a stolen password alone can't open your account.", "Security", "twoFactor")
     bad = db.scalar(select(func.count()).select_from(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id, M.SecurityEvent.at > now - 30 * DAY,
                                                                               M.SecurityEvent.kind.in_(("password_guessing", "suspicious_sign_in", "mfa_failed")))) or 0

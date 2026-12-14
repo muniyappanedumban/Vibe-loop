@@ -13,7 +13,7 @@ import { BrandTools } from './BrandTools';
 import { PromoEdit } from './PromoEdit';
 import type { PromoFull } from '../promoEdit';
 
-type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number;
+type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[] };
 type Brand = { id: string; name: string; slug: string; ownership: string; advertiserId: string | null; website: string; verified: boolean; status: string; admins: string[] };
 type Promo = PromoFull & { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
@@ -77,7 +77,7 @@ function SettingsTab({ go }: { go: Go }) {
   const put = (b: Partial<Settings>) => go(() => api('/admin/promotions/settings', { method: 'PUT', body: b }), 'Saved', s.reload);
   return <Gate rs={[s]}>{() => { const d = s.data!; return <>
     <Card title="Emergency stop" extra={d.killedAt ? <Pill tone="red">Stopped {when(d.killedAt)}</Pill> : <Pill tone="mint">Running</Pill>}>
-      <p className="note">Stops every promotion, in-app message, business ad, “From VibeLoop” promo and Spark Boost at once. Security announcements are never affected.</p>
+      <p className="note">Stops every promotion, in-app message, business ad, “From LoopVib” promo and Spark Boost at once. Security announcements are never affected.</p>
       {d.killedAt
         ? <button className="btn" onClick={() => go(() => api('/admin/promotions/unkill', { method: 'POST' }), 'Resumed', s.reload)}>Resume promotions</button>
         : <button className="btn danger" onClick={async () => await sure('Stop all promotions and ads now?') && go(() => api('/admin/promotions/kill', { method: 'POST' }), 'Stopped', s.reload)}>Stop promotions and ads now</button>}
@@ -87,7 +87,8 @@ function SettingsTab({ go }: { go: Go }) {
       <div className="row"><Toggle on={d.nonSkippable} label="Non-skippable allowed" onClick={() => put({ nonSkippable: !d.nonSkippable })} />
         <span>Allow non-skippable (switching on needs a second person when maker-checker is on)</span></div>
       <div className="row"><label>Max non-skippable seconds <input type="number" min={1} max={6} defaultValue={d.maxNonSkipSec} onBlur={e => +e.target.value !== d.maxNonSkipSec && put({ maxNonSkipSec: +e.target.value })} /></label>
-        <label>Per person per day <input type="number" min={1} max={2} defaultValue={d.nonSkipDailyCap} onBlur={e => +e.target.value !== d.nonSkipDailyCap && put({ nonSkipDailyCap: +e.target.value })} /></label></div>
+        <label>Per person per day <input type="number" min={1} max={2} defaultValue={d.nonSkipDailyCap} onBlur={e => +e.target.value !== d.nonSkipDailyCap && put({ nonSkipDailyCap: +e.target.value })} /></label>
+        <label>Events counted per person, promotion and day <input type="number" min={1} max={20} defaultValue={d.eventCap ?? 20} onBlur={e => +e.target.value !== (d.eventCap ?? 20) && put({ eventCap: +e.target.value })} /></label></div>
     </Card>
     <Card title="Formats">
       {[['Promotion Centre', d.promoFormats], ['Business ads', d.adFormats]].map(([l, fs]) => <div key={l as string}><b className="small">{l as string}</b>
@@ -105,7 +106,7 @@ function BrandsTab({ go }: { go: Go }) {
     <Card title="New brand">
       <div className="row wrap">
         <input placeholder="Name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
-        <select value={f.ownership} onChange={e => setF({ ...f, ownership: e.target.value })}><option value="own">Own (From VibeLoop)</option><option value="partner">Partner</option><option value="external">External (advertiser)</option></select>
+        <select value={f.ownership} onChange={e => setF({ ...f, ownership: e.target.value })}><option value="own">Own (From LoopVib)</option><option value="partner">Partner</option><option value="external">External (advertiser)</option></select>
         {f.ownership === 'external' && <input placeholder="Adworks advertiser id" value={f.advertiserId} onChange={e => setF({ ...f, advertiserId: e.target.value })} />}
         <input placeholder="https://website" value={f.website} onChange={e => setF({ ...f, website: e.target.value })} />
         <label className="row"><input type="checkbox" checked={f.verified} onChange={e => setF({ ...f, verified: e.target.checked })} />Verified</label>

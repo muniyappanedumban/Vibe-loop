@@ -6,7 +6,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadError, Screen, Section, Segmented, Tag, useToast, Remark } from '../components/UI';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
+import { sharedGet } from '../lib/sharedGet';
+/** A creator's tiers: the Join card and the tier list on one profile share ONE call. */
+const tiersOf = <T,>(creatorId: string) => sharedGet<T>(`tiers:${useSession.getState().activeId ?? ''}:${creatorId}`, () => call<T>('GET', `/creators/${creatorId}/tiers`), 3000);
 import { Fx, useMotion } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import { checkout, useMoney } from './Money2';
@@ -57,7 +60,7 @@ function Members() {
 /** On a creator's profile: what can be joined. Nothing when there is nothing. */
 export function JoinTiers({ creatorId, show }: { creatorId: string; show: any }) {
   const on = useMoney(); const [xs, setXs] = useState<Tier[]>([]);
-  useEffect(() => { let live = true; setXs([]); if (on) call<Tier[]>('GET', `/creators/${creatorId}/tiers`).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
+  useEffect(() => { let live = true; setXs([]); if (on) tiersOf<Tier[]>(creatorId).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   if (!on || !xs.length) return null;
   return <Section title={$t("app.screens.Memberships.memberships", "Memberships")}>{xs.map(t => <Ev key={t.id} motionKey="glow.r132_creators_membership_tier" kind="rise"><Card style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} {$t("app.screens.Memberships.for_30_days_paid_once_it_isn_t_renewed_b", "for 30 days, paid once. It isn’t renewed by itself.")}</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t("app.screens.Memberships.you_have_this_one", "You have this one.")}</Text> : <><RefundRule creatorId={creatorId} /><Btn small title={`Join for ${rupees(t.price)}`} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></>}</Card></Ev>)}</Section>;
 }
@@ -67,7 +70,7 @@ export function JoinTiers({ creatorId, show }: { creatorId: string; show: any })
 export function MembersJoinCard({ creatorId, show }: { creatorId: string; show: any }) {
   const features = useConfig(s => s.cfg.features) as any; const money = useMoney(); const [xs, setXs] = useState<TierRow[] | null>(null);
   const on = membersPostsOn(features);   // admin level; the tiers (creator level, memberPosts) decide the rest
-  useEffect(() => { let live = true; setXs(null); if (on) call<TierRow[]>('GET', `/creators/${creatorId}/tiers`).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
+  useEffect(() => { let live = true; setXs(null); if (on) tiersOf<TierRow[]>(creatorId).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   const j = on ? joinToSee(features, xs) : null; if (!j) return null;
   return <Card style={{ marginBottom: S.sm }}>
     <Ev motionKey="glow.r132_creators_exclusive_lock" kind="wobble"><Text style={T.h3}>{$t("app.r105.locked_title", "Members-only posts")}</Text></Ev>

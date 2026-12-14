@@ -3,8 +3,10 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { call, online, useSession } from './api';
-import { screenCapture, nativeBlockAvailable, shouldBlock, shouldDetect, throttle, type Protection } from './screenProtection';
+import { screenCapture, nativeBlockAvailable, shouldBlock, shouldDetect, type Protection } from './screenProtection';
 
+const shotTold = (convId: string) => { if (told.has(convId)) return false; told.add(convId); return true; };   // one quiet line per chat per app run
+const told = new Set<string>();
 let seq = 0;   // each protected screen holds its own key: closing one never lifts another still open underneath
 let cached: { at: number; who: string | null; p: Promise<Protection | null> } | null = null;   // per account: a switch never reuses another's answer
 const protection = () => { const who = useSession.getState().activeId; if (!cached || cached.who !== who || Date.now() - cached.at > 60_000) cached = { at: Date.now(), who, p: online() ? call<Protection>('GET', '/me/screen-protection').catch(() => null) : Promise.resolve(null) }; return cached.p; };
@@ -13,8 +15,8 @@ export const forgetScreenProtection = () => { cached = null; };   // after the p
 export function useScreenGuard(side: 'hush' | 'glow', active = true, convId?: string) {
   useEffect(() => {   // iPhone: detection only. The other person sees "<name> took a screenshot" (server words: detected, not blocked).
     const mod = screenCapture(); if (!active || side !== 'hush' || !convId || Platform.OS !== 'ios' || !mod?.addScreenshotListener) return;
-    let sub: { remove: () => void } | null = null, live = true; const once = throttle(10_000);
-    protection().then(p => { if (live && shouldDetect(p, side, Platform.OS, true)) sub = mod.addScreenshotListener(() => { if (once()) call('POST', `/conv/${convId}/screenshot`).catch(() => {}); }); });
+    let sub: { remove: () => void } | null = null, live = true;
+    protection().then(p => { if (live && shouldDetect(p, side, Platform.OS, true)) sub = mod.addScreenshotListener(() => { if (shotTold(convId)) call('POST', `/conv/${convId}/screenshot`).catch(() => {}); }); });
     return () => { live = false; sub?.remove(); };
   }, [side, active, convId]);
   useEffect(() => {

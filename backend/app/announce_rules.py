@@ -38,7 +38,7 @@ PRIO = {"security": 0, "essential": 1, "official": 2}
 TRIGGERS = ("launch", "login", "switch", "home")
 QUARTER = 90 * 86_400_000
 MAX_ACK_ROWS = 30  # per (announcement, version, account): about ten devices × three actions
-DEEP_LINK = r"^(vibeloop://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?|https://[^\s]+)$"  # same rule as the app
+DEEP_LINK = r"^((?:loopvib|vibeloop)://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?|https://[^\s]+)$"  # same rule as the app
 
 
 class AnnouncementRule(Base):

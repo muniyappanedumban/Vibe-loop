@@ -6,6 +6,7 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Btn, Field, Chip, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { useFeature } from '../lib/config';
+import { LinkCard } from '../components/LinkCard';
 
 export function AskOrShare({ route, navigation }: any) {
   const [mode, setMode] = useState<'question' | 'link'>(route?.params?.mode === 'link' ? 'link' : 'question');
@@ -18,13 +19,14 @@ export function AskOrShare({ route, navigation }: any) {
       .catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={mode === 'question' ? 'Ask a question' : 'Share a link'} sub={mode === 'question' ? 'Answers come in as comments — pin the best one' : 'People see the site name and open it outside VibeLoop'} />
+      <Header title={mode === 'question' ? 'Ask a question' : 'Share a link'} sub={mode === 'question' ? 'Answers come in as comments — pin the best one' : 'People see the site name and open it outside LoopVib'} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
         <Chip label={$t("app.screens.AskOrShare.question", "Question")} active={mode === 'question'} onPress={() => setMode('question')} />
         <Chip label={$t("app.screens.AskOrShare.link", "Link")} active={mode === 'link'} onPress={() => setMode('link')} />
       </View>
       {!on ? <Text style={T.small}>{mode === 'question' ? 'Question posts' : 'Link posts'} {$t("app.screens.AskOrShare.aren_t_switched_on_yet", "aren't switched on yet.")}</Text> : <>
         {mode === 'link' ? <Field label={$t("app.screens.AskOrShare.link_https", "Link (https://…)")} value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={500} /> : null}
+        {mode === 'link' ? <LinkCard url={url} /> : null}
         <Field label={mode === 'question' ? 'Your question' : 'Say something about it'} value={text} onChangeText={setText} multiline maxLength={2200} />
         <Btn style={{ marginTop: 12 }} title={$t("app.screens.AskOrShare.post", "Post")} disabled={busy || !text.trim() || (mode === 'link' && !url.startsWith('https://'))} onPress={post} />
       </>}

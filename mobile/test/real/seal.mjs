@@ -57,4 +57,7 @@ await t('Sealed ON: a photo, a voice note, words, a share and a Blink reply are 
     () => chat.send(to, { text: 'hi' }), () => chat.share(to, 'post', 'x'), () => mayGoPlain(dmWith(useChat.getState().convs, 'p'), 'share')]) await assert.rejects(f(), /wasn't sent/);
     await assert.rejects(chat.replyStatus('s', 'hi', 'p'), /wasn't sent/); assert.equal(asked, 0); assert.equal(out(), 0); assert.deepEqual(posts(), []);
     enqueue({ id: 'old', kind: 'msg', path: '/conv/normal/messages', body: { id: 'old', kind: 'text', text: 'waited' }, label: 'm' }); await wait(50); assert.deepEqual(posts(), []); } finally { strict(false); } });
+await t('Sealed on: "Message yourself" still takes words (nobody to encrypt to), and no other chat does', async () => { const f = useConfig.getState().cfg.features; useConfig.setState(s => ({ cfg: { ...s.cfg, features: { ...s.cfg.features, sealed: true } } }));
+  try { useChat.setState({ convs: [{ ...conv('self', false), self: true, members: [] }, { ...conv('gone', false), members: [] }] }); await chat.send('self', { text: 'milk' }); assert.deepEqual(posts().map(x => x[1]), ['/conv/self/messages']); await assert.rejects(chat.send('gone', { text: 'x' }), /wasn't sent/); assert.equal(posts().length, 1); }
+  finally { useConfig.setState(s => ({ cfg: { ...s.cfg, features: f } })); } });
 console.log(bad ? `${bad} bad` : 'all good'); process.exit(bad ? 1 : 0);

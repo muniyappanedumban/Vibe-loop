@@ -5,14 +5,17 @@ import { useState } from 'react';
 import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { numbersProblem, MOST, type Num } from '../stateNumbers';
 
-type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean };
-type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string };
+type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
+type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; googleKeySet?: boolean; offline?: Off; offlineLimits?: Record<keyof Off, [number, number]> };
+type Off = { radiusKm: number; maxZoom: number; maxTiles: number };
+const OFF_NAMES: Record<keyof Off, string> = { radiusKm: 'Distance from the city centre (km)', maxZoom: 'Deepest map level (higher = more street detail)', maxTiles: 'Most map pictures for one city' };
 
 export function TravelPage() {
   const { Card, Pill, Toggle, Gate } = KIT;
   const r = useApi<View>('/admin/travel');
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [who, setWho] = useState(''); const [sure, setSure] = useState('');
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [who, setWho] = useState(''); const [sure, setSure] = useState(''); const [off, setOff] = useState<Partial<Off>>({});
   const run = async (f: () => Promise<unknown>, ok: string) => {
     if (busy) return;
     setBusy(true); setMsg('');
@@ -21,6 +24,7 @@ export function TravelPage() {
   };
   const flip = (s: Row, side: 'glow' | 'hush' | undefined, on: boolean) =>
     run(() => api('/admin/travel/switch', { method: 'PUT', body: { key: s.key, ...(side ? { side } : {}), on } }), `${s.title}${side ? ` in ${side === 'glow' ? 'Glow' : 'Hush'}` : ''} is ${on ? 'on' : 'off'}`);
+  const reach = (s: Row, v: string) => run(() => api('/admin/travel/audience', { method: 'PUT', body: { key: s.key, who: v } }), `${s.title}: ${v === 'paid' ? 'paid plan only' : 'everyone'}`);
   const file = async (f?: File) => { if (f) await run(async () => api('/admin/travel/places', { method: 'POST', body: JSON.parse(await f.text()) }), 'Places loaded'); };
 
   return <Gate rs={[r]}>{() => {
@@ -29,14 +33,26 @@ export function TravelPage() {
       {msg && <p className="note" role="status">{msg}</p>}
       <Card title="Switches" extra={<Pill tone={all ? 'mint' : 'gray'}>{all ? 'on' : 'off'}</Pill>}>
         <p className="note">Off here means off for everybody. When something is on, each person can still switch it off for themselves, in Glow and in Hush apart. “Everything” must be on for the others to work, except 360°, which works alone.</p>
-        <table><thead><tr><th>What</th><th>Everyone</th><th>In Glow</th><th>In Hush</th></tr></thead><tbody>
-          {r.data!.switches.map(s => <tr key={s.key}><td><b>{s.title}</b></td>
+        <table><thead><tr><th>What</th><th>Everyone</th><th>In Glow</th><th>In Hush</th><th>Who</th></tr></thead><tbody>
+          {r.data!.switches.map(s => <tr key={s.key}><td><b>{s.title}</b>{s.built === false ? <> <Pill tone="gray">not built yet</Pill></> : null}</td>
             <td><Toggle label={`${s.title} for everyone`} on={s.on} onClick={() => flip(s, undefined, !s.on)} /></td>
             <td><Toggle label={`${s.title} in Glow`} on={s.glow} onClick={() => flip(s, 'glow', !s.glow)} /></td>
-            <td><Toggle label={`${s.title} in Hush`} on={s.hush} onClick={() => flip(s, 'hush', !s.hush)} /></td></tr>)}
+            <td><Toggle label={`${s.title} in Hush`} on={s.hush} onClick={() => flip(s, 'hush', !s.hush)} /></td>
+            <td>{r.data!.audience?.[s.key] ? <select aria-label={`Who can use ${s.title}`} value={r.data!.audience[s.key]} disabled={busy}
+              onChange={e => reach(s, e.target.value)}><option value="everyone">Everyone</option><option value="paid">Paid plan only</option></select> : null}</td></tr>)}
         </tbody></table>
+        <p className="note">The map parts (City view, metro, buses, airports, send a place, Google Maps, saved city maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. Google Maps inside the app also needs your own Google key ({r.data!.googleKeySet ? 'entered' : 'not entered'}); Google bills past its free allowance. The plain “Open in Google Maps” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
         <p className="note">For one state, city, plan or language, or a share of people: <a className="link" href="#/registry">Feature registry</a>. Partner keys: <a className="link" href="#/plugs">Plugs</a>.</p>
       </Card>
+      {r.data!.offline ? <Card title="Saved city maps (offline)">
+        <p className="note">How much of a city one phone may keep when “Save a city map on the phone” is on. The pictures come from your map background, so switch it on only if that provider's terms allow saving. A map server of your own has no such limit and no fee per picture.</p>
+        <div className="grid g3">{(Object.keys(OFF_NAMES) as (keyof Off)[]).map(k => { const lim = r.data!.offlineLimits?.[k]; return <label key={k} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}><span>{OFF_NAMES[k]}{lim ? ` (${lim[0]} to ${lim[1]})` : ''}</span>
+          <input type="number" min={lim?.[0]} max={lim?.[1]} value={off[k] ?? r.data!.offline![k]} disabled={busy} onChange={e => setOff({ ...off, [k]: Number(e.target.value) })} /></label>; })}</div>
+        <button className="btn" disabled={busy || !Object.keys(off).length} onClick={() => run(async () => { await api('/admin/travel/offline', { method: 'PUT', body: { ...r.data!.offline!, ...off } }); setOff({}); }, 'Saved city map limits kept')}>Save limits</button>
+      </Card> : null}
+      <StateNumbers run={run} busy={busy} />
+      <Desk run={run} busy={busy} />
+      <Picks run={run} busy={busy} areas={r.data!.areas.map(a => a.area)} />
       <div className="grid g2">
         <Card title="One account">
           <p className="note">Close Places and travel for one account, or open it again. It cannot open what is off for everybody.</p>
@@ -92,5 +108,80 @@ function Notes({ areas }: { areas: string[] }) {
       onClick={() => run(async () => { await api('/admin/travel/notes', { method: 'POST', body: { ...rest, ...(alert ? { hours } : { part }) } }); setF(EMPTY); }, 'Added')}>Add</button></div>
     <Gate rs={[r]}>{() => <table><tbody>{r.data!.items.map(n => <tr key={n.id}><td><b>{n.title}</b><div className="muted">{n.sort === 'alert' ? `Alert until ${new Date(n.until!).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Link'}, {n.area || 'all of India'}</div></td>
       <td className="r"><button className="btn sm danger" disabled={busy} onClick={async () => { if (await areYouSure('Remove this from the area guide?')) run(() => api(`/admin/travel/notes?id=${encodeURIComponent(n.id)}`, { method: 'DELETE' }), 'Removed'); }}>Remove</button></td></tr>)}</tbody></table>}</Gate>
+  </Card>;
+}
+
+
+/* Places people sent (switch "Add a place, report a mistake"). The sender is not shown: staff judge the place. Accept puts a new place on the map;
+   for a mistake it only marks the note as dealt with, and the place's file is corrected by hand. GET /admin/travel/suggestions · PUT /admin/travel/suggestions/{id} */
+type Sent = { id: string; what: 'add' | 'fix'; name: string; kind: string; note: string; lat: number; lng: number; at: number };
+function Desk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
+  const d = useApi<{ items: Sent[]; waiting: number }>('/admin/travel/suggestions');
+  const decide = async (n: Sent, ok: boolean) => { await run(() => api(`/admin/travel/suggestions/${n.id}`, { method: 'PUT', body: { ok } }), ok ? `${n.name}: accepted` : `${n.name}: refused`); d.reload(); };
+  const { Card, Pill } = KIT;
+  if (!d.data) return null;
+  return <Card title="Places people sent" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
+    <p className="note">Nothing here shows on the map until you accept it. Accepting a new place adds it to the map. Accepting a mistake only marks it as dealt with: correct the place in its city file.</p>
+    {d.data.items.length ? <table><thead><tr><th>What</th><th>Place</th><th>Note</th><th>Where</th><th></th></tr></thead><tbody>
+      {d.data.items.map(n => <tr key={n.id}><td>{n.what === 'add' ? 'New place' : 'Mistake'}</td><td><b>{n.name}</b>{n.kind ? ` (${n.kind.replace(/_/g, ' ')})` : ''}</td><td>{n.note}</td>
+        <td><a className="link" href={`https://www.openstreetmap.org/?mlat=${n.lat}&mlon=${n.lng}#map=17/${n.lat}/${n.lng}`} target="_blank" rel="noreferrer">See on a map</a></td>
+        <td><button className="btn sm" disabled={busy} onClick={() => decide(n, true)}>Accept</button> <button className="btn sm ghost" disabled={busy} onClick={() => decide(n, false)}>Refuse</button></td></tr>)}
+    </tbody></table> : <p className="note">No notes are waiting.</p>}
+  </Card>;
+}
+
+
+/* Picked by our team (switch of that name): up to 30 imported places shown as a card when a person's map is near them. Not advertisements.
+   GET/POST /admin/travel/picks · DELETE /admin/travel/picks?id= */
+type Pick = { id: string; name: string; area: string; line: string; gone: boolean };
+function Picks({ run, busy, areas }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean; areas: string[] }) {
+  const { Card, Pill } = KIT;
+  const d = useApi<{ picks: Pick[]; max: number }>('/admin/travel/picks'); const [f, setF] = useState({ name: '', area: '', line: '' });
+  const add = async () => { await run(() => api('/admin/travel/picks', { method: 'POST', body: { ...f, area: f.area || areas[0] } }), `${f.name}: pinned`); setF({ name: '', area: f.area, line: '' }); d.reload(); };
+  if (!d.data) return null;
+  return <Card title="Picked by our team" extra={<Pill tone="gray">{d.data.picks.length} of {d.data.max}</Pill>}>
+    <p className="note">Pin a place from a city file by its exact name. People see it as a card when their map is near it, marked as picked by your team. Nobody pays to be here; advertisements are made in Ads Manager.</p>
+    <div className="row">
+      <select aria-label="City" value={f.area || areas[0] || ''} onChange={e => setF({ ...f, area: e.target.value })}>{areas.map(a => <option key={a} value={a}>{a}</option>)}</select>
+      <input aria-label="Exact name of the place" placeholder="Exact name of the place" value={f.name} maxLength={120} onChange={e => setF({ ...f, name: e.target.value })} />
+      <input aria-label="One line about it" placeholder="One line about it (optional)" value={f.line} maxLength={120} onChange={e => setF({ ...f, line: e.target.value })} />
+      <button className="btn sm" disabled={busy || f.name.trim().length < 2 || !areas.length} onClick={add}>Pin</button>
+    </div>
+    {d.data.picks.length ? <table><thead><tr><th>Place</th><th>City</th><th>Line</th><th></th></tr></thead><tbody>
+      {d.data.picks.map(p => <tr key={p.id}><td><b>{p.gone ? 'No longer in the file' : p.name}</b></td><td>{p.area}</td><td>{p.line}</td>
+        <td><button className="btn sm ghost" disabled={busy} onClick={async () => { await run(() => api(`/admin/travel/picks?id=${encodeURIComponent(p.id)}`, { method: 'DELETE' }), 'Removed'); d.reload(); }}>Remove</button></td></tr>)}
+    </tbody></table> : null}
+  </Card>;
+}
+
+/** Emergency numbers a state has besides the seven national ones. A wrong number here can cost someone time when it matters, so saving asks to check it first. */
+function StateNumbers({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
+  const { Card, Pill } = KIT;
+  const d = useApi<{ numbers: Num[]; states: Record<string, Num[]> }>('/admin/travel/emergency'); const g = useApi<{ code: string; name: string }[]>('/geo/states');
+  const [st, setSt] = useState(''); const [rows, setRows] = useState<Num[]>([]);
+  if (!d.data) return null;
+  const saved = d.data.states, name = (c: string) => g.data?.find(x => x.code === c)?.name ?? c;
+  const pick = (c: string) => { setSt(c); setRows((saved[c] ?? []).map(x => ({ ...x }))); };
+  const change = (i: number, x: Partial<Num>) => setRows(rows.map((r, j) => j === i ? { ...r, ...x } : r));
+  const bad = numbersProblem(rows), same = JSON.stringify(rows) === JSON.stringify(saved[st] ?? []);
+  const save = async () => {
+    const list = rows.map(r => ({ n: r.n.trim(), name: r.name.trim() }));
+    const words = list.length ? `People in ${name(st)} will see: ${list.map(r => `${r.name} ${r.n}`).join(', ')}. Have you checked each number with the state's official site?` : `Remove all numbers of ${name(st)}? The national ones stay.`;
+    if (!await areYouSure(words)) return;
+    await run(async () => { await api('/admin/travel/emergency', { method: 'PUT', body: { state: st, numbers: list } }); setRows(list); d.reload(); }, `${name(st)}: ${list.length ? 'numbers saved' : 'numbers removed'}`);
+  };
+  return <Card title="Emergency numbers by state" extra={<Pill tone="gray">{Object.keys(saved).length} with their own</Pill>}>
+    <p className="note">Everyone sees the national numbers: {d.data.numbers.map(x => `${x.name} ${x.n}`).join(', ')}. They are fixed. Add a state's own numbers here; people see them under the national ones when “Emergency help” is on.</p>
+    <div className="row"><label className="small">State <select aria-label="State for emergency numbers" value={st} onChange={e => pick(e.target.value)}><option value="">Choose a state</option>
+      {(g.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}{saved[x.code]?.length ? ` (${saved[x.code].length})` : ''}</option>)}</select></label></div>
+    {st ? <>
+      {rows.map((r, i) => <div className="row" key={i}>
+        <input aria-label={`Number ${i + 1}`} placeholder="Number" inputMode="numeric" maxLength={11} style={{ width: 130 }} value={r.n} onChange={e => change(i, { n: e.target.value })} />
+        <input aria-label={`Number ${i + 1}: who answers`} placeholder="Who answers" maxLength={40} value={r.name} onChange={e => change(i, { name: e.target.value })} />
+        <button className="btn sm ghost" aria-label={`Remove number ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button></div>)}
+      {bad ? <p className="small" role="alert">{bad}</p> : null}
+      <div className="row"><button className="btn sm ghost" disabled={rows.length >= MOST} onClick={() => setRows([...rows, { n: '', name: '' }])}>Add a number</button>
+        <button className="btn sm" disabled={busy || !!bad || same} onClick={save}>Save {name(st)}</button></div>
+    </> : null}
   </Card>;
 }

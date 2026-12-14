@@ -60,7 +60,9 @@ def _org_seat(db: Session, uid: str) -> bool:
 
 def availability(db: Session, u: M.User) -> dict:
     out = {"general": {"ok": True}}
-    if u.suspended: why = "Not available while the account is restricted"
+    from .realtime import feature
+    if feature(db, u, "accountTypes") is False: why = "Changing to this account type is turned off right now"      # people who have it keep it, and can always go back to General
+    elif u.suspended: why = "Not available while the account is restricted"
     elif not _adult(u): why = "Professional and organisation accounts are for adults (18+). Add your date of birth in Edit profile if it is missing."
     else: why = None
     out["professional"] = {"ok": why is None, **({"reason": why} if why else {})}
@@ -152,6 +154,6 @@ def admin_set(uid: str, b: AdminModeIn, a: M.User = Depends(perm("security")), d
     new = {**cur, "mode": b.mode, "context": "personal" if b.mode == "general" else cur["context"], "changedAt": M.now_ms()}
     from .kvutil import kv_put
     kv_put(db, NS, uid, new)
-    db.add(M.Notice(user_id=uid, kind="system", title="Your account type changed", body=f"The VibeLoop team moved your account to {b.mode}. Reason: {b.reason}"))
+    db.add(M.Notice(user_id=uid, kind="system", title="Your account type changed", body=f"The LoopVib team moved your account to {b.mode}. Reason: {b.reason}"))
     audit(db, a.handle, "admin.account_mode", f"{u.handle} {cur['mode']}→{b.mode} · {b.reason[:120]}"); db.commit()
     return admin_get(uid, a, db)

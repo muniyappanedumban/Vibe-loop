@@ -92,6 +92,7 @@ def test_no_get_route_contains_the_marker(client, riya, admin, who, n, monkeypat
     if who in ("author", "other"): assert ok > 100 // PARTS // 2, (ok, seen)     # this part really got answers; that the walk met the post is checked below
 
 SEEN: dict = {w: {} for w in ("author", "other", "admin", "nobody")}
+AGE_GATES = {"sectionAge", "adultBlock", "signupId", "teenSignup", "idCheck"}
 @pytest.mark.parametrize("who", ["author", "other"])
 def test_the_whole_walk_met_the_post(client, riya, who, monkeypatch, record_property, capsys):
     """The sums the undivided walk asserted: over 100 answers and the post met at least 5 times. Parts not run in this process (xdist, -k) can't be
@@ -101,7 +102,8 @@ def test_the_whole_walk_met_the_post(client, riya, who, monkeypatch, record_prop
     with capsys.disabled(): print(f"\n[edit walk, {who}] checked {ran}")
     if len(SEEN[who]) == PARTS:
         assert sum(o for o, _ in SEEN[who].values()) > 100 and sum(s for _, s in SEEN[who].values()) >= 5, SEEN[who]; return
-    for k in BASE["features"]: monkeypatch.setitem(BASE["features"], k, BASE["features"][k] if isinstance(BASE["features"][k], dict) else True)
+    for k in BASE["features"]:      # the R193 age and ID gates stay at their defaults: on, they rightly keep unproven seeded people out
+        if k not in AGE_GATES: monkeypatch.setitem(BASE["features"], k, BASE["features"][k] if isinstance(BASE["features"][k], dict) else True)
     _seed("usr_riya"); h = riya if who == "author" else login(client, "u1@demo.vibeloop.app"); seen = 0
     for path in ("/posts/pe_shown", "/bootstrap", "/feed/v2?mode=fresh&limit=50", "/feed/v2?kind=video", "/users/usr_riya/posts", "/search?q=pewalk", "/posts/pe_shown/render"):
         x = client.get(path, headers=h); seen += "pe_shown" in x.text or OUT in x.text; assert not _bad(x.text), path

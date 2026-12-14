@@ -1,0 +1,173 @@
+// Ads Manager app screens (read only in this version: nothing here saves, charges or sends).
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Card, Header, Screen, Tag } from '../components/UI';
+import { useSkyline } from '../theme/skylineHooks';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SkylinePills } from '../components/SkylinePills';
+import { ApiError } from '../lib/api';
+import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
+import { Tone, rupees, statusLabel, summarize, toneOf } from './model';
+import { CampaignDetail } from './readScreens';
+import { Fx, useMotion } from '../lib/motion';
+
+const TONE_COLOR: Record<Tone, string> = { ok: C.violet, warn: C.pink, bad: C.pink, muted: C.inkSoft };
+const TONE_BG: Record<Tone, string> = { ok: C.violetSoft, warn: C.pinkSoft, bad: C.pinkSoft, muted: C.track };
+
+function StatusTag({ status }: { status: string }) {
+  const t = toneOf(status);
+  return <Tag label={statusLabel(status).toUpperCase()} color={TONE_COLOR[t]} bg={TONE_BG[t]} />;
+}
+
+function useLoad<T>(fn: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(true);
+  const run = useCallback(() => { setBusy(true); setErr(null); fn().then(setData).catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')).finally(() => setBusy(false)); }, [fn]);
+  useEffect(() => { run(); }, [run]);
+  return { data, err, busy, run };
+}
+
+// R190 Skyline (owner 12 Dec, preview "Ads Manager"): KPI tiles two to a row, campaigns as cards with a spend bar and status
+// filter pills, the wallet as the hero. Switch OFF (sky null): the screens below are unchanged.
+type Sky = NonNullable<ReturnType<typeof useSkyline>>;
+function Kpi({ sky, label, value, sub }: { sky: Sky; label: string; value: string; sub?: string }) {
+  return <View style={{ flexBasis: '47%', flexGrow: 1, minWidth: 140, alignSelf: 'stretch', backgroundColor: sky.c.surface, borderRadius: sky.radius.card, borderWidth: 1, borderColor: sky.c.line, padding: sky.space.l, gap: 2 }}>
+    <Text style={[sky.type.small, { color: sky.c.inkSoft }]} numberOfLines={1}>{label}</Text>
+    <Text style={[sky.type.title, { color: sky.c.ink }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]} numberOfLines={2}>{sub}</Text> : null}</View>;
+}
+function Hero({ sky, label, value, sub }: { sky: Sky; label: string; value: string; sub?: string }) {
+  return <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.card, padding: sky.space.l, gap: 2, marginBottom: sky.space.md }}>
+    <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{label}</Text>
+    <Text style={[sky.type.title, { color: sky.c.onAccent, fontSize: 30 }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    {sub ? <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{sub}</Text> : null}</LinearGradient>;
+}
+function SpendBar({ sky, spent, budget }: { sky: Sky; spent: number; budget: number }) {
+  const f = budget > 0 ? Math.min(1, Math.max(0, spent / budget)) : 0;
+  return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(f * 100) }} style={{ height: 6, borderRadius: 3, backgroundColor: sky.c.surface2, overflow: 'hidden', marginTop: 8 }}>
+    <View style={{ width: `${f * 100}%`, height: 6, borderRadius: 3, backgroundColor: sky.c.accent }} /></View>;
+}
+const FILTERS = [['all', 'All'], ['active', 'Running'], ['review', 'In review'], ['paused', 'Paused']] as const;
+const inFilter = (k: string, st: string) => k === 'all' || (k === 'review' ? st === 'pending' || st === 'changes' : st === k);
+
+function Notice({ text }: { text: string }) {
+  return <Card><Text style={T.body}>{text}</Text></Card>;
+}
+
+export function DashboardScreen() {
+  const account = useLoad<Advertiser>(loadAccount);
+  const campaigns = useLoad<Campaign[]>(loadCampaigns);
+  const s = campaigns.data ? summarize(campaigns.data) : null;
+  const sky = useSkyline('glow'); const moKpi = useMotion('glow.ads_manager_kpis'); const moWallet = useMotion('glow.wallet_top_up');
+  if (sky) return (
+    <Screen>
+      <Header title="Ads Manager" sub={account.data?.businessName} back={false} />
+      {account.err ? <Notice text={account.err} /> : null}
+      {account.data ? <Fx on={moWallet} kind="pop" trigger={account.data.wallet} changesOnly><Hero sky={sky} label="Wallet balance" value={rupees(account.data.wallet)} sub="Prepaid. It pays for ads only." /></Fx> : null}
+      {campaigns.err ? <Notice text={campaigns.err} /> : null}
+      {s ? <Fx on={moKpi} kind="rise" trigger={s.spent}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sky.space.md }}>
+        <Kpi sky={sky} label="Running" value={String(s.active)} sub={`of ${s.total} campaigns`} />
+        <Kpi sky={sky} label="Needs a look" value={String(s.needsAttention)} sub="in review or to change" />
+        <Kpi sky={sky} label="Spent" value={rupees(s.spent)} sub={`${rupees(s.remaining)} left in budgets`} />
+        <Kpi sky={sky} label="Turned down" value={String(s.rejected)} sub="see each note" />
+      </View></Fx> : null}
+    </Screen>
+  );
+  return (
+    <Screen>
+      <Header title="Ads Manager" sub={account.data?.businessName} back={false} />
+      {account.err ? <Notice text={account.err} /> : null}
+      {account.data ? <Card><Text style={T.tiny}>WALLET</Text><Text style={T.h2}>{rupees(account.data.wallet)}</Text></Card> : null}
+      {campaigns.err ? <Notice text={campaigns.err} /> : null}
+      {s ? <View style={{ gap: S.sm }}>
+        <Card><Text style={T.tiny}>RUNNING</Text><Text style={T.h2}>{s.active}</Text><Text style={T.small}>of {s.total} campaigns</Text></Card>
+        <Card><Text style={T.tiny}>NEEDS A LOOK</Text><Text style={T.h2}>{s.needsAttention}</Text><Text style={T.small}>waiting for review or changes</Text></Card>
+        <Card><Text style={T.tiny}>SPENT</Text><Text style={T.h2}>{rupees(s.spent)}</Text><Text style={T.small}>{rupees(s.remaining)} left in budgets</Text></Card>
+      </View> : null}
+    </Screen>
+  );
+}
+
+export function CampaignsScreen() {
+  const campaigns = useLoad<Campaign[]>(loadCampaigns);
+  const [open, setOpen] = useState<string | null>(null);   // R176 row 3 (bg vibeloop4): a campaign opens its detail, read only
+  const pick = open ? campaigns.data?.find(c => c.id === open) : null;
+  const sky = useSkyline('glow'); const [f, setF] = useState<string>('all');
+  if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
+  if (sky) { const rows = campaigns.data ?? []; return (
+    <Screen>
+      <Header title="Campaigns" back={false} />
+      {campaigns.err ? <Notice text={campaigns.err} /> : null}
+      {rows.length ? <SkylinePills sky={sky} value={f} onChange={setF} options={FILTERS.map(([k, l]) => ({ key: k, label: `${l} ${rows.filter(c => inFilter(k, c.status)).length}` }))} /> : null}
+      {campaigns.data && rows.length === 0 ? <Notice text="No campaigns yet. Start one in the web Ads Manager." /> : null}
+      {rows.filter(c => inFilter(f, c.status)).map(c => (
+        <Card key={c.id} onPress={() => setOpen(c.id)}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: sky.space.md }}>
+            <Text style={[sky.type.label, { color: sky.c.ink, flex: 1, fontWeight: '700', fontSize: 16 }]} numberOfLines={1}>{c.name}</Text>
+            <StatusTag status={c.status} />
+          </View>
+          <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2 }]} numberOfLines={1}>{c.objective}</Text>
+          <SpendBar sky={sky} spent={c.spent} budget={c.budget} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+            <Text style={[sky.type.small, { color: sky.c.ink }]}>{rupees(c.spent)} of {rupees(c.budget)}</Text>
+            {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{c.impressions.toLocaleString('en-IN')} seen</Text> : null}
+          </View>
+          {c.reviewNote ? <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 4 }]}>{c.reviewNote}</Text> : null}
+        </Card>
+      ))}
+    </Screen>
+  ); }
+  return (
+    <Screen>
+      <Header title="Campaigns" back={false} />
+      {campaigns.err ? <Notice text={campaigns.err} /> : null}
+      {campaigns.data && campaigns.data.length === 0 ? <Notice text="No campaigns yet. Start one in the web Ads Manager." /> : null}
+      {campaigns.data?.map(c => (
+        <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, open`}><Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text>
+            <StatusTag status={c.status} />
+          </View>
+          <Text style={T.small}>Budget {rupees(c.budget)} · Spent {rupees(c.spent)}</Text>
+          {c.reviewNote ? <Text style={T.small}>{c.reviewNote}</Text> : null}
+        </Card></Pressable>
+      ))}
+    </Screen>
+  );
+}
+
+export function BillingScreen() {
+  const account = useLoad<Advertiser>(loadAccount);
+  const invoices = useLoad<Invoice[]>(loadInvoices);
+  const sky = useSkyline('glow');
+  if (sky) return (
+    <Screen>
+      <Header title="Billing" back={false} />
+      {account.data ? <Hero sky={sky} label="Available" value={rupees(account.data.wallet)} sub="Prepaid. It pays for ads only." /> : null}
+      {account.err ? <Notice text={account.err} /> : null}
+      {invoices.err ? <Notice text={invoices.err} /> : null}
+      {invoices.data && invoices.data.length === 0 ? <Notice text="No invoices yet." /> : null}
+      {invoices.data?.length ? <Card>{invoices.data.map((i, n) => (
+        <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderTopColor: sky.c.line }}>
+          <View style={{ flex: 1 }}><Text style={[sky.type.label, { color: sky.c.ink, fontWeight: '700' }]} numberOfLines={1}>Invoice {i.number}</Text>
+            <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{i.month} · GST included</Text></View>
+          <Text style={[sky.type.label, { color: sky.c.ink, fontWeight: '700' }]}>{rupees(i.gross)}</Text>
+        </View>))}</Card> : null}
+    </Screen>
+  );
+  return (
+    <Screen>
+      <Header title="Billing" back={false} />
+      {account.data ? <Card><Text style={T.tiny}>WALLET</Text><Text style={T.h2}>{rupees(account.data.wallet)}</Text><Text style={T.small}>Prepaid. It pays for ads only.</Text></Card> : null}
+      {account.err ? <Notice text={account.err} /> : null}
+      {invoices.err ? <Notice text={invoices.err} /> : null}
+      {invoices.data && invoices.data.length === 0 ? <Notice text="No invoices yet." /> : null}
+      {invoices.data?.map(i => (
+        <Card key={i.id}>
+          <Text style={T.h3}>{i.number}</Text>
+          <Text style={T.small}>{i.month} · {rupees(i.gross)} (GST {rupees(i.tax)})</Text>
+        </Card>
+      ))}
+    </Screen>
+  );
+}

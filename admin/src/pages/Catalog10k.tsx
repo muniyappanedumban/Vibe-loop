@@ -6,9 +6,10 @@ import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { CATALOG_GROUPS, catalogGroupOf } from '../catalogGroups';
 
 type Sw = { global?: boolean; hush?: boolean; glow?: boolean };
-type Sec = { key: string; name: string; switch: Sw; itemsOff: { hush: number; glow: number } };
+type Sec = { key: string; name: string; switch: Sw; page?: string | null; itemsOff: { hush: number; glow: number } };
 type Mod = { key: string; name: string; switch: Sw; sections: Sec[]; itemsOff: { hush: number; glow: number } };
 type Item = { id: string; title: string; pattern: string; switch: Sw; on: { hush: boolean; glow: boolean } };
 const APPS = ['global', 'hush', 'glow'] as const;
@@ -16,7 +17,7 @@ const APPS = ['global', 'hush', 'glow'] as const;
 export function Catalog10k() {
   const { Card, Pill } = KIT;
   const sum = useApi<{ total: number; catalogue: Sw; modules: Mod[] }>('/admin/catalog10k');
-  const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
+  const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null); const [grp, setGrp] = useState<string | null>(null);
   const [sec, setSec] = useState<{ key: string; items: Item[] } | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const loadSec = async (key: string) => setSec({ key, items: (await api<{ items: Item[] }>(`/admin/catalog10k/section/${key}`)).items });
   const put = async (changes: { key: string; app: string; on: boolean | null }[], confirm?: string) => {
@@ -34,27 +35,30 @@ export function Catalog10k() {
   const killed = sum.data.catalogue.global === false;
   return (
     <div className="grid">
-      <Card title="Entire catalogue" extra={<Pill tone={killed ? 'red' : 'green'}>{killed ? 'EMERGENCY OFF' : 'live'}</Pill>}>
+      <Card title="Entire catalogue" extra={<Pill tone={killed ? 'red' : 'violet'}>{killed ? 'Everything off' : 'On'}</Pill>}>
         <p className="small muted">10,000 entries. An entry is on only when the catalogue, its module and its section are on for that app. Off always wins; Global off overrides Hush and Glow.</p>
         <div className="row mt">{toggles('*', sum.data.catalogue)}
           <button className="btn sm danger" onClick={async () => { if (await ask('Type EMERGENCY to switch every catalogue entry off for everyone') === 'EMERGENCY') put([{ key: '*', app: 'global', on: false }], 'EMERGENCY'); }}>Emergency disable</button>
           <button className="btn sm" onClick={async () => { if (await ask('Type RESET to turn every switch back on') === 'RESET') { await api('/admin/catalog10k/switch?confirm=RESET', { method: 'DELETE' }); sum.reload(); setSec(null); } }}>Reset all</button></div>
         {msg ? <p className="small mt">{msg}</p> : null}
       </Card>
-      <Card title={`Modules (${mods.length})`} extra={<input placeholder="Search modules / sections" value={q} onChange={e => setQ(e.target.value)} />}>
-        <table><thead><tr><th>Module</th><th>Items off (Hush / Glow)</th><th>Switch</th></tr></thead><tbody>
-          {mods.map(m => [
-            <tr key={m.key}><td><button className="btn sm" onClick={() => setOpen(open === m.key ? null : m.key)}>{open === m.key ? '▾' : '▸'}</button> <b>{m.name}</b> <code className="small">{m.key}</code></td>
+      <Card title={`Modules (${mods.length})`} extra={<input aria-label="Search modules and sections" placeholder="Search modules and sections" value={q} onChange={e => setQ(e.target.value)} />}>
+        <table><thead><tr><th>Group, module and section</th><th>Items off (Hush / Glow)</th><th>Switch</th></tr></thead><tbody>
+          {CATALOG_GROUPS.map(([g]) => { const inG = mods.filter(m => catalogGroupOf(m.key) === g); if (!inG.length) return null; const openG = !!q || grp === g;
+            const off = inG.reduce((a, m) => [a[0] + m.itemsOff.hush, a[1] + m.itemsOff.glow], [0, 0]);
+            return [<tr key={g} className="catgroup"><td><button className="btn sm" aria-expanded={openG} onClick={() => setGrp(openG ? null : g)}>{openG ? 'Close' : 'Open'}</button> <b>{g}</b> <span className="muted small">{inG.length} modules</span></td><td>{off[0]} / {off[1]}</td><td /></tr>,
+          ...(!openG ? [] : inG.map(m => [
+            <tr key={m.key}><td style={{ paddingLeft: 20 }}><button className="btn sm" aria-expanded={open === m.key} onClick={() => setOpen(open === m.key ? null : m.key)}>{open === m.key ? 'Close' : 'Open'}</button> <b>{m.name}</b> <code className="small">{m.key}</code></td>
               <td>{m.itemsOff.hush} / {m.itemsOff.glow}</td><td>{toggles(m.key, m.switch)}</td></tr>,
             ...(open === m.key ? m.sections.map(s => (
-              <tr key={s.key}><td style={{ paddingLeft: 32 }}><a href="#" onClick={e => { e.preventDefault(); loadSec(s.key); }}>{s.name}</a> <code className="small">{s.key}</code></td>
-                <td>{s.itemsOff.hush} / {s.itemsOff.glow}</td><td>{toggles(s.key, s.switch)}</td></tr>)) : [])])}
+              <tr key={s.key}><td style={{ paddingLeft: 52 }}><a href="#" onClick={e => { e.preventDefault(); loadSec(s.key); }}>{s.name}</a> <code className="small">{s.key}</code>{s.page && <> · <a href={'#/' + s.page}>Open page</a></>}</td>
+                <td>{s.itemsOff.hush} / {s.itemsOff.glow}</td><td>{toggles(s.key, s.switch)}</td></tr>)) : [])]))]; })}
         </tbody></table>
       </Card>
-      {sec ? <Card title={`Section ${sec.key} — single entries`} extra={<button className="btn sm" onClick={() => setSec(null)}>Close</button>}>
+      {sec ? <Card title={`Single entries in ${sec.key}`} extra={<button className="btn sm" onClick={() => setSec(null)}>Close</button>}>
         <table><thead><tr><th>#</th><th>Entry</th><th>Effective</th><th>Switch</th></tr></thead><tbody>
           {sec.items.map(i => <tr key={i.id}><td><code>{i.id}</code></td><td>{i.title}</td>
-            <td><Pill tone={i.on.hush ? 'green' : 'red'}>Hush {i.on.hush ? 'on' : 'off'}</Pill> <Pill tone={i.on.glow ? 'green' : 'red'}>Glow {i.on.glow ? 'on' : 'off'}</Pill></td>
+            <td><Pill tone={i.on.hush ? 'violet' : 'red'}>Hush {i.on.hush ? 'on' : 'off'}</Pill> <Pill tone={i.on.glow ? 'violet' : 'red'}>Glow {i.on.glow ? 'on' : 'off'}</Pill></td>
             <td>{toggles(i.id, i.switch)}</td></tr>)}
         </tbody></table></Card> : null}
     </div>

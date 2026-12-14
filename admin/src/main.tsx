@@ -1,6 +1,9 @@
+import { startPlainNames } from './plainNames'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import './fonts/fonts.css'
 import './index.css'
+import './looks.css'
 import App from './App.tsx'
 import { API_URL } from './api'
 
@@ -16,3 +19,6 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// The same server switch turns on the Skyline look of this panel (index.css, :root[data-skyline]); off or offline keeps the earlier look.
+void startPlainNames(API_URL).then(on => { if (on) document.documentElement.dataset.skyline = '1' })

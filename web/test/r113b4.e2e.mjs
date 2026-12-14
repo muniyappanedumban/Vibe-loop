@@ -30,7 +30,7 @@ async function page({ old = false, role = 'owner', patch = 200, scheme = 'light'
     if (path === '/business/creatives') { const before = u.searchParams.get('before');   // two pages: 2 creatives, then 1
       return j(before ? { items: [cr(3)], next: null } : { items: [cr(1), cr(2)], next: now - 1000 }); }
     if (path === '/business/campaigns/c0/versions') return j([
-      { action: 'approved', note: '', by: 'VibeLoop review', at: now + 7200e3, snapshot: { ...camp, budget: 250000, status: 'approved', startAt: now + 864e5, targeting: { countries: ['IN'], interests: ['food', 'travel'] } } },
+      { action: 'approved', note: '', by: 'LoopVib review', at: now + 7200e3, snapshot: { ...camp, budget: 250000, status: 'approved', startAt: now + 864e5, targeting: { countries: ['IN'], interests: ['food', 'travel'] } } },
       { action: 'edited', note: 'Bigger budget', by: '@d', at: now + 3600e3, snapshot: { ...camp, budget: 250000, startAt: now + 864e5, targeting: { countries: ['IN'], interests: ['food', 'travel'] } } },
       { action: 'created', note: '', by: '@d', at: now, snapshot: camp }]);
     return j([]); });
@@ -49,7 +49,7 @@ const shot = async (p, n) => { if (shots) await p.screenshot({ path: `${shots}/$
   const pc = calls.find(c => c[0] === 'PATCH'); ok(pc && pc[1] === '/business/leads/l1' && JSON.parse(pc[2]).stage === 'contacted', 'PATCH /business/leads/l1 {stage}');
   ok(await p.locator('tbody .pill.stage').first().textContent() === 'Contacted', 'pill moves to the saved stage');
   await shot(p, '01-leads-owner-stage'); await axe(p, 'leads owner'); await ctx.close(); }
-for (const [code, re] of [[403, /Only the business owner/], [404, /isn’t in your business account/], [422, /isn’t one VibeLoop accepts/]]) {
+for (const [code, re] of [[403, /Only the business owner/], [404, /isn’t in your business account/], [422, /isn’t one LoopVib accepts/]]) {
   const { p, ctx } = await page({ patch: code }); await go(p, '/leads');
   await p.getByLabel(/Change stage of lead/).first().selectOption('lost'); await p.waitForTimeout(200);
   ok(re.test(await p.locator('tbody [role="alert"]').first().textContent() ?? '') && await p.locator('tbody .pill.stage').first().textContent() === 'New', `PATCH ${code}: message inline, pill unchanged`);
@@ -79,7 +79,7 @@ for (const [code, re] of [[403, /Only the business owner/], [404, /isn’t in yo
 for (const scheme of ['light', 'dark']) { const { p, ctx } = await page({ scheme }); await go(p, '/campaigns/c0');
   const rows = p.locator('[data-mscreen="Versions"] tbody tr'); const t = await rows.allTextContents();
   ok(t.length === 3 && t[0].startsWith('approved') && t[2].startsWith('created'), 'versions newest first');
-  ok(t[0].includes('VibeLoop review') && t[1].includes('@d'), '"by" shown as given');
+  ok(t[0].includes('LoopVib review') && t[1].includes('@d'), '"by" shown as given');
   ok(/Status.*active.*approved/.test(t[0]) && !/Budget/.test(t[0]), 'approval step: only status changed');
   ok(/Budget.*₹2,000.00.*₹2,500.00/.test(t[1]) && /Targeting · interests.*food.*food, travel/.test(t[1]) && /Start at.*2 Dec 2026.*IST.*3 Dec 2026.*IST/.test(t[1]), 'edit step: money in ₹, nested targeting, dates in IST');
   ok(/First version/.test(t[2]), 'oldest step: nothing to compare');

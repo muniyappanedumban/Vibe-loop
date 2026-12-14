@@ -16,7 +16,7 @@ from .config_resolver import BASE
 router = APIRouter()
 for _k in ("glowLikes", "glowComments", "glowShares"): BASE["features"].setdefault(_k, True)
 BASE["features"].setdefault("postInteractionControls", False)   # R44 item 6: authors may turn likes/comments off per Drop (new: OFF by default)
-WORDS = {"glowLikes": "Likes are turned off for this Drop", "glowComments": "Comments are turned off for this Drop", "glowShares": "Sharing is turned off right now"}
+WORDS = {"glowLikes": "Likes are turned off for this post", "glowComments": "Comments are turned off for this post", "glowShares": "Sharing is turned off right now"}
 
 
 def _switch(db: Session, u: M.User | None, flag: str) -> bool:

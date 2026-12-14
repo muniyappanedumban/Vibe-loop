@@ -43,7 +43,17 @@ export function byRules(word: string): string {
 }
 
 /** Only plain a–z words of 2–20 letters are offered: names, links, numbers and English-looking text are left alone by the caller's choice. */
-export const isRomanWord = (w: string) => /^[a-z]{2,20}$/i.test(w);
+/** Everyday English words: spelling them in an Indian script letter by letter gives nonsense (Saturday), so nothing is offered. A word that is also Hindi (to, do, me, main, the) is not in here. */
+export const ENGLISH = new Set(('monday tuesday wednesday thursday friday saturday sunday january february march april june july august september october november december today tomorrow yesterday morning afternoon evening night week weekend month year time'
+  + ' minute hour day hello hey bye thanks thank please sorry welcome congrats congratulations happy birthday good great nice best better bad yes no not okay ok and but or if'
+  + ' then because with without from for of on in at by about after before this that these those there here where when what why who how which is are was'
+  + ' were be been have has had will would can could should must may might did does done you your yours we our they them their he she his her him'
+  + ' it its my mine come coming go going get got give take make made see look watch call message send sent phone video photo picture meeting office work working home'
+  + ' school college class exam book food lunch dinner breakfast tea coffee water love like miss know think want need feel tell ask talk speak wait stop start open close help'
+  + ' free busy late early ready new old big small more less much many very really just also only again always never now later soon friend friends family mother father brother'
+  + ' sister baby people everyone someone something anything nothing everything money price buy sell order shop ticket train bus flight car road house room party movie music song game play win'
+  + ' online offline link app group chat post story').split(' '));
+export const isRomanWord = (w: string) => /^[a-z]{2,20}$/i.test(w) && !ENGLISH.has(w.toLowerCase());
 
 /** The suggestion for the word being typed (the last one), or null. */
 export function suggest(text: string, extra: Record<string, string> = {}): { from: string; to: string } | null {

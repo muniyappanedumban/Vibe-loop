@@ -64,7 +64,7 @@ def set_birth(b: BirthIn, u: M.User = Depends(current_user), db: Session = Depen
     if birth_of(u) or (u.profile or {}).get("teen"): raise HTTPException(409, "Your date of birth is set already. If it is wrong, write to us in Speak Up.")
     age = age_of(b.birthDate)
     if age is None: raise HTTPException(400, "Enter a real date of birth (YYYY-MM-DD)")
-    if age < (mn := setting(db, "safety.minAge")): raise HTTPException(403, f"VibeLoop is for people aged {mn} or more. Nothing was saved. If you typed the wrong date, enter it again.")
+    if age < (mn := setting(db, "safety.minAge")): raise HTTPException(403, f"LoopVib is for people aged {mn} or more. Nothing was saved. If you typed the wrong date, enter it again.")
     apply_age(db, u, b.birthDate, age)
     audit(db, u.handle, "me.birth_date", "set"); db.commit()
     return get_birth(u)

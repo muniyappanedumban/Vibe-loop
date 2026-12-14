@@ -71,3 +71,30 @@ def test_new_device_after_failures_is_flagged(client, monkeypatch):
     assert r.status_code == 200
     with SessionLocal() as db:
         assert db.query(M.SecurityEvent).filter_by(user_id=r.json()["user"]["id"], kind="suspicious_sign_in").count() == 1
+
+
+def test_staff_unlock_is_off_by_default_and_needs_security_and_a_pause(client, admin, riya, monkeypatch):
+    """Audit row 41: a security admin can end the pause sooner; OFF by default; only the account's pause, never the network's."""
+    from app import config
+    from app.config_resolver import BASE
+    assert BASE["features"]["atoAdminUnlock"] is False
+    assert client.get("/admin/security/account-locks", params={"identifier": EMAIL}, headers=admin).status_code == 404
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "atoAdminUnlock", True)
+    assert client.get("/admin/security/account-locks", params={"identifier": EMAIL}, headers=riya).status_code in (401, 403)
+    as_ip(monkeypatch, ["1.1.1.1", "2.2.2.2", "3.3.3.3"])
+    for _ in range(ato.ACCOUNT_FAILS):
+        RL.limiter.reset(); assert wrong(client).status_code == 401
+    RL.limiter.reset()
+    st = client.get("/admin/security/account-locks", params={"identifier": " Riya@VibeLoop.app "}, headers=admin).json()
+    assert st["locked"] is True and st["wrongPasswordsLastHour"] >= ato.ACCOUNT_FAILS and st["networksLastHour"] == 3
+    assert client.post("/admin/security/account-locks/unlock", json={"identifier": EMAIL, "reason": "no"}, headers=admin).status_code == 422   # a real reason
+    assert client.post("/admin/security/account-locks/unlock", json={"identifier": EMAIL, "reason": "asked support"}, headers=riya).status_code in (401, 403)
+    r = client.post("/admin/security/account-locks/unlock", json={"identifier": EMAIL, "reason": "asked support by phone"}, headers=admin)
+    assert r.status_code == 200 and r.json()["locked"] is False, r.text
+    assert client.get("/admin/security/account-locks", params={"identifier": EMAIL}, headers=admin).json() | {} == {"identifier": EMAIL, "locked": False, "opensByItselfAfterMinutes": ato.LOCK_MIN, "wrongPasswordsLastHour": 0, "networksLastHour": 0}
+    RL.limiter.reset(); assert client.post("/auth/login", json={"email": EMAIL, "password": DEMO_PASSWORD}).status_code == 200
+    assert client.post("/admin/security/account-locks/unlock", json={"identifier": EMAIL, "reason": "asked support by phone"}, headers=admin).status_code == 404   # not paused now
+    with SessionLocal() as db:
+        from sqlalchemy import select
+        assert db.scalar(select(M.Notice.id).where(M.Notice.user_id == "usr_riya", M.Notice.title == "Password sign-in is open again").limit(1))
+        assert db.scalar(select(M.Audit.id).where(M.Audit.action == "ato.unlock").limit(1))

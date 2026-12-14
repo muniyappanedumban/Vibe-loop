@@ -1,4 +1,7 @@
-// VibeLoop Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
+import { useSwitch } from '../lib/config';
+import { Mo } from '../lib/motionKit';
+import Svg, { Circle } from 'react-native-svg';
+// LoopVib Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
 // Reads: GET /me/earnings (balances), /me/earnings/ledger (paged entries), /me/earn/status (monetization approval),
 //        /me/earnings/statement?month=YYYY-MM (monthly statement). Money from the API is in paise (minor units).
 import { t as $t, useConfig } from '../lib/config';
@@ -10,6 +13,12 @@ import { Screen, Header, Card, Btn, Chip, Row, Section, Segmented, StatStrip, us
 import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
 import { useMoney } from './Money2';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkylinePills } from '../components/SkylinePills';
+import { useAdsEntry } from '../ads/section';
+import { skyHero } from '../theme/skylineTheme';
+// R190 Skyline ON: the cash-out card takes the Skyline hero colour (white text keeps 4.5:1); OFF ('' back) = the dark card as before.
+const skyFill = () => skyHero(['', ''])[0] || null;
 import type { IconName } from '../components/Icon';
 
 type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
@@ -19,7 +28,7 @@ type Status = { status: string; features: Record<string, boolean>; note: string;
 type Statement = { month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>; lines: any[]; note: string };
 
 export const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
-const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Kiosk', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
+const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Shop', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
 const KIND_ICON: Record<string, IconName> = { tip: 'spark', membership: 'user', gift: 'gift', digital: 'download', subscription: 'star', campaign: 'chart', refund: 'undo', adjustment: 'gear', payout: 'send' };
 const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: C.money, held: C.warn, paid: C.violet, requested: C.violet, reversed: C.danger };
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -29,13 +38,15 @@ const shiftMonth = (m: string, d: number) => { const [y, mo] = m.split('-').map(
 export function EarnDashboard(p: any) { const account = useSession(s => s.activeId); return <Dashboard key={account} {...p} />; }
 function Dashboard({ navigation }: any) {
   const [tab, setTab] = useState<'overview' | 'activity' | 'statement'>('overview');
+  const ads = useAdsEntry();      // Ads Manager entry (adsManagerApp ON): sign-up for a new person, the Ads pages for an advertiser
+  const sky = useSkyline('glow');      // R190 Skyline: the three tabs as pills; null (switch OFF) = today's segmented control
   const [bal, setBal] = useState<Balances | null>(null); const [st, setSt] = useState<Status | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
   const load = useCallback(async () => {
     setBusy(true); setErr(null);
     try { const [b, s] = await Promise.all([call<Balances>('GET', '/me/earnings'), call<Status>('GET', '/me/earn/status').catch(() => null)]); setBal(b); setSt(s); }
-    catch (e: any) { setErr(/switched off/i.test(e?.message ?? '') ? 'Earn is switched off right now. Money features open when VibeLoop turns them on in your region.' : (e?.message ?? 'Could not load your earnings')); }
+    catch (e: any) { setErr(/switched off/i.test(e?.message ?? '') ? 'Earn is switched off right now. Money features open when LoopVib turns them on in your region.' : (e?.message ?? 'Could not load your earnings')); }
     finally { setBusy(false); }
   }, []);
   usePulled(() => load());
@@ -44,8 +55,10 @@ function Dashboard({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Earn.earn", "Earn")} sub={$t("app.screens.Earn.real_money_only_every_fee_shown", "Real money only — every fee shown")} />
-        <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />
-        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
+        {ads.show ? <Card style={{ marginBottom: S.md }}><Row icon="chart" title={$t("app.screens.Earn.ads_manager", "Ads Manager")} sub={$t("app.screens.Earn.promote_your_business", "Promote your business")} onPress={() => navigation.navigate(ads.route)} /></Card> : null}
+        {sky ? <SkylinePills sky={sky} options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={k => setTab(k as typeof tab)} />
+          : <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />}
+        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: sky ? sky.c.danger : C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
         {tab === 'activity' ? <Activity /> : null}
@@ -58,6 +71,11 @@ function Dashboard({ navigation }: any) {
 
 function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: Status | null; navigation: any; reload: () => void; show: (m: string, k?: 'ok' | 'err') => void }) {
   const kinds = Object.entries(bal.byKind || {}).filter(([k]) => k !== 'payout').sort((a, b) => b[1] - a[1]);
+  const donutOn = useSwitch('earnDonut'), countOn = useSwitch('earnPayoutCountdown'), sky = useSwitch('skyline');   // R72 slice 3 (OFF = as before); R190: under Skyline money is blue, so a gain also says '+'
+  const [nextAt, setNextAt] = useState<{ at: number; net: number } | null>(null);
+  useEffect(() => { if (!countOn || !bal.pending) return;
+    call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);
+      if (!due.length) return setNextAt(null); const at = due[0].availableAt!; setNextAt({ at, net: due.filter(e => e.availableAt! - at < 86400000).reduce((a, e) => a + e.net, 0) }); }).catch(() => setNextAt(null)); }, [countOn, bal.pending]);
   const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks'), sales = useMoney('creatorSales'); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
   const apply = async () => {
     setApplying(true);
@@ -66,16 +84,18 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   };
   return (
     <View style={{ marginTop: S.md }}>
-      <Card dark>
+      <Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
         <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 38, letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
         <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
         {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>{$t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.")}</Text> : null}
       </Card>
-      <StatStrip style={{ marginTop: S.md }} items={[
+      <StatStrip wrap style={{ marginTop: S.md }} items={[
         { label: 'Pending', value: paise(bal.pending), money: true }, { label: 'Held', value: paise(bal.held), money: true },
         { label: 'Requested', value: paise(bal.payoutRequested), money: true }, { label: 'Paid out', value: paise(bal.paid), money: true }]} />
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Earn.new_earnings_stay_pending_for", "New earnings stay pending for")} {bal.holdDays} {$t("app.screens.Earn.days_refund_window_then_become_available", "days (refund window), then become available. Minimum cash-out")} {paise(bal.minPayout)}.</Text>
+      {countOn && nextAt ? <Mo motionKey="glow.r72_profile_creator_payout_day_countdown" style={{ marginTop: 8 }}><Card><Text style={T.h3}>{(() => { const d = Math.max(1, Math.ceil((nextAt.at - Date.now()) / 86400000)); return (d === 1 ? $t("app.screens.Earn.available_in_1_day", "{amt} becomes available tomorrow") : $t("app.screens.Earn.available_in_n_days", "{amt} becomes available in {n} days")).replace('{amt}', paise(nextAt.net)).replace('{n}', String(d)); })()}</Text>
+        <Text style={T.small}>{new Date(nextAt.at).toLocaleDateString('en-IN')}</Text></Card></Mo> : null}
       <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
       <Row icon="user" title={$t("app.screens.Earn.memberships", "Memberships")} sub={$t("app.screens.Earn.your_tiers_and_members", "Your tiers and members")} onPress={() => navigation.navigate('Memberships', { tab: 'tiers' })} />
@@ -87,7 +107,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <LoopMetrics />
       <FeesCard navigation={navigation} />
       <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
-        <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
+        <Card>{donutOn && kinds.filter(([, v]) => v > 0).length ? <StreamDonut kinds={kinds.filter(([, v]) => v > 0)} /> : null}{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{sky && v > 0 ? '+' : ''}{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
       </Section>
       {st ? (
@@ -174,7 +194,7 @@ function StatementView() {
 }
 
 type Fees = { fees: { kind: string; feePct: number; youKeepPct: number }[]; month: { label: string; earned: number; fee: number; sales: number; refunds: number } };
-/** R137: what VibeLoop keeps of each kind of sale, before anyone pays. Every number is the server's. OFF: features.creatorFees. */
+/** R137: what LoopVib keeps of each kind of sale, before anyone pays. Every number is the server's. OFF: features.creatorFees. */
 function FeesCard({ navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).creatorFees === true); const [f, setF] = useState<Fees | null>(null); const [err, setErr] = useState(false);
   const load = () => { setErr(false); call<Fees>('GET', '/me/earnings/fees').then(setF).catch(() => setErr(true)); };
@@ -189,7 +209,7 @@ function FeesCard({ navigation }: any) {
           {f.fees.map(x => <Row key={x.kind} icon={KIND_ICON[x.kind] ?? 'cash'} title={KIND_LABEL[x.kind] ?? x.kind} sub={`${$t("app.screens.Earn.you_keep", "You keep")} ${x.youKeepPct}%`} right={<Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.fee", "Fee")} {x.feePct}%</Text>} />)}
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Earn.fees_note", "The fee comes out of each sale. The buyer pays nothing extra for it.")}</Text>
         </>}
-        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay VibeLoop and when it renews")} onPress={() => navigation.navigate('Subscription')} />
+        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay LoopVib and when it renews")} onPress={() => navigation.navigate('BackstagePass')} />
       </Card>
     </Section>
   );
@@ -202,8 +222,8 @@ function LoopMetrics() {
   if (!m) return null;
   const pct = (x: number | null) => (x == null ? '—' : `${Math.round(x * 100)}%`);
   return (
-    <Section title={$t("app.screens.Earn.loops_supporters", "Loops & supporters")}>
-      <StatStrip items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
+    <Section title={$t("app.screens.Earn.loops_supporters", "Posts and supporters")}>
+      <StatStrip wrap items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
       <Card style={{ marginTop: 8 }}>
         <Row icon="users" title={$t("app.screens.Earn.paying_supporters", "Paying supporters")} sub={$t("app.screens.Earn.people_who_have_paid_you_at_least_once", "People who have paid you at least once")} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.verifiedRelationships}</Text>} />
         <Row icon="cash" title={$t("app.screens.Earn.cost_per_paying_supporter", "Cost per paying supporter")} sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.costPerVerifiedRelationship == null ? '—' : `₹${(m.costPerVerifiedRelationship / 100).toLocaleString('en-IN')}`}</Text>} />
@@ -211,4 +231,16 @@ function LoopMetrics() {
       </Card>
     </Section>
   );
+}
+
+// R72 slice 3 (features.earnDonut): the same "By stream" numbers as a ring, each stream's share of the positive total.
+const RING = ['#7B3FE4', '#2FB67C', '#FF8A3D', '#FF3D9A', '#3D8BFF', '#F5C542', '#8A8FA3'];
+function StreamDonut({ kinds }: { kinds: [string, number][] }) {
+  const total = kinds.reduce((a, [, v]) => a + v, 0); const r = 44, c = 2 * Math.PI * r; let off = 0;
+  return <Mo motionKey="glow.r72_profile_creator_earning_source_donut" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 8 }}>
+    <Svg width={110} height={110} viewBox="0 0 110 110" accessibilityLabel={kinds.map(([k, v]) => `${KIND_LABEL[k] ?? k} ${Math.round((v / total) * 100)}%`).join(', ')}>
+      {kinds.map(([k, v], i) => { const len = (v / total) * c; const el = <Circle key={k} cx={55} cy={55} r={r} stroke={RING[i % RING.length]} strokeWidth={14} fill="none" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-off} transform="rotate(-90 55 55)" />; off += len; return el; })}
+    </Svg>
+    <View style={{ flex: 1, gap: 4 }}>{kinds.map(([k, v], i) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: RING[i % RING.length] }} /><Text style={T.small}>{KIND_LABEL[k] ?? k} · {Math.round((v / total) * 100)}%</Text></View>)}</View>
+  </Mo>;
 }

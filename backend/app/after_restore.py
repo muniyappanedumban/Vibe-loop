@@ -96,6 +96,7 @@ def loop(stop, every_sec: int = EVERY):
     while not stop.wait(every_sec):
         try:
             with SessionLocal() as db: save(db)
+            with SessionLocal() as db: __import__("app.audit_chain", fromlist=["anchor_if_on"]).anchor_if_on(db)      # R169 6.5: rides this loop, no loop of its own
         except Exception: log.exception("the list of erased accounts wasn't saved")
 
 

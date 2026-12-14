@@ -80,3 +80,15 @@ def test_add_on_lists_hide_them_too(client, gone, mod):     # vibeloop5's P1: th
 def test_people_i_blocked_is_not_filled_by_pending_ones(client, gone):
     viewer, _, _ = gone
     assert RIYA not in [x["id"] for x in client.get("/me/blocked", headers=viewer).json()]
+
+
+def test_friends_no_longer_list_somebody_who_is_leaving_until_they_cancel(client):
+    from app.db import SessionLocal
+    from app import models as M
+    from tests.test_live import person
+    a = person("usr_lf_a"); person("usr_lf_b")
+    with SessionLocal() as db: db.merge(M.Friend(user_id="usr_lf_a", friend_id="usr_lf_b")); db.merge(M.Friend(user_id="usr_lf_b", friend_id="usr_lf_a")); db.commit()
+    ids = lambda: [f["id"] for f in client.get("/friends", headers=a).json()["friends"]]
+    def leave(at):
+        with SessionLocal() as db: u = db.get(M.User, "usr_lf_b"); u.settings = {**(u.settings or {}), "deleteAt": at}; db.commit()
+    assert ids() == ["usr_lf_b"]; leave(M.now_ms() + 86_400_000); assert ids() == []; leave(None); assert ids() == ["usr_lf_b"]

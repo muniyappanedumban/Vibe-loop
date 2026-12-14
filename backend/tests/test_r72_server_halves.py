@@ -64,7 +64,7 @@ def test_quiet_hold_off_keeps_old_behaviour():
 
 def test_handle_check_exists_and_is_yes_no(client):
     r = client.get("/handles/check?h=riya.makes").json()
-    assert set(r) == {"handle", "available", "reason"} and r["available"] is False
+    assert set(r) == {"handle", "available", "reason", "suggestions"} and r["available"] is False
     assert client.get("/handles/check?h=zz_free_handle_9431").json()["available"] is True
 
 

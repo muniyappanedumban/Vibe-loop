@@ -1,0 +1,239 @@
+"""RAJI help and support (owner 12 Dec: "customer support voice call reply … without human help"). features.rjiSupport OFF; catalogue "support"
+is in the Free plan's core.
+
+What it does, honestly: RAJI answers from the Help Centre articles the person's context sees (support_help.resolve: module, platform, language,
+State), ranked by public_help_ask.rank (rules; a model, when on, only rephrases in the person's language). When nothing fits it DRAFTS a support
+ticket (support_desk.create, the real ticket) so a person on the staff can answer; the admin can turn that off and show the contact lines instead
+(support_help.contacts). A voice question is a clip → speech.clip_to_text → the same answer → rji_voice.speech_for, in the language heard.
+There is no "AI phone line": LoopVib has no telephony; support calls happen inside the app (voice turns), said in capabilities.
+  POST /rji/support/ask {question, lang?, module?, voice?}        · POST /rji/support/voice {url, module?}
+  POST /rji/support/ticket {module, category, subject, details}  (gate "support"; the same ticket a person files)
+  GET  /rji/support/capabilities · admin GET/PUT /admin/rji/support {autoTicket, greeting, escalateWords}"""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .kvutil import kv_lock
+from .perms import perm
+from .ratelimit import write_limit
+from .rji_lang import LANGS, base, detect, label
+from .security import audit, current_user
+
+router = APIRouter(tags=["rji"])
+NS = "rji"
+DEFAULTS = {"autoTicket": True, "greeting": {"en": "Hi, RAJI here. I answer from LoopVib's help pages; if I cannot, I open a ticket for our team.",
+                                                              "hi": "नमस्ते, मैं RAJI हूँ। मैं LoopVib के सहायता पृष्ठों से जवाब देता हूँ; न मिले तो हमारी टीम के लिए टिकट खोलता हूँ।",
+                                                              "hi-Latn": "Namaste, RAJI yahan. Main LoopVib ke help pages se jawab deta hoon; na mile to team ke liye ticket kholta hoon."},
+            "escalateWords": ["refund", "money", "paisa", "पैसे", "hacked", "hack", "police", "court", "suicide", "harass", "abuse", "child", "bachcha", "बच्चा"]}
+CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")
+
+def config(db: Session) -> dict:
+    row = db.get(M.KV, {"ns": NS, "key": "support"}); v = dict(row.value or {}) if row else {}
+    return {**DEFAULTS, **v, "greeting": {**DEFAULTS["greeting"], **(v.get("greeting") or {})}}
+
+def _category(q: str) -> str:
+    t = q.lower()
+    for cat, words in (("login", ("login", "otp", "password", "sign in", "signin")), ("payment", ("payment", "refund", "paid", "upi", "paise", "पैसे", "subscription", "plan")),
+                       ("ads_billing", ("ad ", "ads", "campaign", "advert")), ("privacy_help", ("privacy", "data", "delete my", "block", "report")), ("account", ("account", "handle", "name", "verify"))):
+        if any(w in t for w in words): return cat
+    return "technical"
+
+def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None) -> dict:
+    """The best help page for the question in the person's context; `escalate` when the words call for a person first."""
+    from .help_center import _articles, _ctx
+    from .public_help_ask import answer
+    cfg = config(db); ctx = _ctx(module, "app", None, base(lang), getattr(u, "state", None), None, None)
+    out = answer(q, _articles(db, ctx)); out["lang"] = lang; out["label"] = label(lang)
+    out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
+    out["escalate"] = any(w in q.lower() for w in cfg["escalateWords"])
+    if out.get("answer") and lang not in ("en",):
+        from . import rji_models
+        from .rji_ai import gate
+        try:
+            g = gate(db, u, "support", count=False, switches=False)
+            r = rji_models.generate(db, u, g["tier"], [{"from": "system", "text": f"Rephrase this LoopVib help text in {'Hinglish (Hindi in Latin letters)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}, same meaning, no additions."}, {"from": "user", "text": out["answer"]}])
+            if r: out["answer"], out["translated"] = r["text"], r["source"]
+        except Exception: pass
+    return out
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=2, max_length=500); lang: str | None = Field(default=None, max_length=10)
+    module: Literal["glow", "hush"] | None = None; voice: bool = False
+
+def _ask(db: Session, u: M.User, q: str, lang_asked: str | None, module: str | None, voice: bool, heard: str | None = None) -> dict:
+    from .rji_ai import gate, settings_of
+    from .rji_voice import speech_for
+    g = gate(db, u, "support", risk="low"); s = settings_of(db, u); cfg = config(db)
+    lang = lang_asked if lang_asked in LANGS or lang_asked == "hi-Latn" else (heard if heard in LANGS else (detect(q, base(s.get("lang"))) if s.get("autoDetect", True) else base(s.get("lang"))))
+    out = answer_for(db, u, q, lang, module); out["tier"] = g["tier"]; out["greeting"] = cfg["greeting"].get(lang) or cfg["greeting"]["en"]
+    if out["answer"] is None or out["escalate"]:
+        out["next"] = {"ticket": bool(cfg["autoTicket"]), "category": _category(q), "subject": q[:120]}
+        out["say"] = ("This needs a person from our team. I have prepared a ticket; send it and they answer in the app." if out["escalate"] else
+                      "I did not find this in the help pages. I can open a support ticket for our team." if cfg["autoTicket"] else "I did not find this in the help pages. Here are the contact lines.")
+        if not cfg["autoTicket"]:
+            from .support_help import contacts
+            out["contacts"] = contacts(db, getattr(u, "state", None))
+    else: out["say"] = out["answer"]
+    if voice and s["switches"].get("voiceReplies", True): out["speak"] = speech_for(db, u, out["say"][:1500], lang, float(s.get("speechRate") or 1.0))
+    return out
+
+@router.post("/rji/support/ask")
+def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    return _ask(db, u, b.question.strip(), b.lang, b.module, b.voice)
+
+class VoiceIn(BaseModel): url: str = Field(max_length=300); module: Literal["glow", "hush"] | None = None
+
+@router.post("/rji/support/voice")
+def voice(b: VoiceIn, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
+    from .rji_ai import settings_of
+    from .rji_voice import config as vcfg
+    from .speech import clip_to_text
+    s = settings_of(db, u)
+    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
+    text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
+    if not text: return {"heard": "", "answer": None, "say": "I did not catch that. Please try again or type."}
+    return {"heard": text[:500], **_ask(db, u, text, None, b.module, True, heard)}
+
+class TicketIn(BaseModel):
+    module: Literal["glow", "hush"] = "glow"; category: Literal[CATS] = "technical"  # type: ignore[valid-type]
+    subject: str = Field(min_length=4, max_length=120); details: str = Field(min_length=10, max_length=2000)
+
+@router.post("/rji/support/ticket")
+def ticket(b: TicketIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    from .support_desk import NewIn, create
+    if not config(db)["autoTicket"]: raise HTTPException(403, "Tickets through RAJI are off; use the contact lines")
+    gate(db, u, "support", risk="low")
+    t = create(NewIn(module=b.module, category=b.category, subject=b.subject, details=f"[asked RAJI first] {b.details}"[:2000]), req, u, db)
+    audit(db, u.handle, "rji.support.ticket", t.get("ticket") or t.get("id") or ""); db.commit(); return t
+
+@router.get("/rji/support/account")
+def account(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Self-service: the person's OWN account at a glance, for "what's my plan / did my payment go through / any open tickets".
+    Reads only this user's rows and names each source it read, so nothing is hidden or invented. No one else's data, ever."""
+    from sqlalchemy import select as _sel
+    from .rji_ai import gate
+    from . import rji_plans
+    from .rji_lang import inr
+    g = gate(db, u, "support", risk="low", count=False, switches=False)
+    from .rji_ai import settings_of
+    if settings_of(db, u)["switches"].get("accountChecks", True) is False: raise HTTPException(403, "Account checks are off in your RAJI settings")
+    sources = []
+    acc = {"handle": u.handle, "name": u.name, "status": "suspended" if getattr(u, "suspended", False) else "active", "joinedAt": u.created_at}
+    sources.append("your account")
+    plan = rji_plans.sub_json(db, u); sources.append("your RAJI subscription")
+    orders = []
+    for o in db.scalars(_sel(M.Order).where(M.Order.user_id == u.id).order_by(M.Order.at.desc()).limit(5)):
+        orders.append({"id": o.id, "kind": o.kind, "amountText": inr(int(o.amount or 0)), "status": o.status, "at": o.at, "paidAt": o.paid_at, "note": o.note or ""})
+    if orders: sources.append("your orders")
+    tickets, openN = [], 0
+    from .support_desk import SUPPORT_CATS, OPEN_STATES
+    for t in db.scalars(_sel(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.category.in_(SUPPORT_CATS)).order_by(M.Ticket.at.desc()).limit(5)):
+        if t.status in OPEN_STATES: openN += 1
+        tickets.append({"code": t.code, "category": t.category, "status": t.status, "at": t.at})
+    if tickets: sources.append("your support tickets")
+    return {"tier": g["tier"], "account": acc, "plan": plan, "orders": orders, "tickets": tickets, "openTickets": openN,
+            "sources": sources, "note": "This is only your own account. RAJI cannot show anyone else's details. Payments and account deletion still need your own confirmation."}
+
+@router.get("/rji/support/capabilities")
+def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    g = gate(db, u, "support", count=False, switches=False); cfg = config(db)
+    return {"tier": g["tier"], "autoTicket": cfg["autoTicket"], "languages": sorted(LANGS), "greeting": cfg["greeting"],
+            "limits": ["Answers come from LoopVib's help pages in your language; RAJI does not invent policy.", "No phone line: support by voice happens inside the app.",
+                       "Money, safety and legal questions go to a person on the team (a ticket), not to the AI."]}
+
+class CfgIn(BaseModel):
+    autoTicket: bool | None = None
+    greeting: dict[str, str] | None = None; escalateWords: list[str] | None = Field(default=None, max_length=100)
+
+@router.get("/admin/rji/support")
+def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))): return {**config(db), "categories": CATS, "note": "RAJI answers from help pages; what it cannot answer becomes a real ticket (or the contact lines when autoTicket is off)."}
+
+@router.put("/admin/rji/support")
+def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
+    row = kv_lock(db, NS, "support", {}); v = dict(row.value or {})
+    if b.autoTicket is not None: v["autoTicket"] = b.autoTicket
+    if b.greeting is not None: v["greeting"] = {k[:8]: x.strip()[:300] for k, x in b.greeting.items() if x.strip()}
+    if b.escalateWords is not None: v["escalateWords"] = [w.strip().lower()[:40] for w in b.escalateWords if w.strip()][:100]
+    row.value = v; audit(db, staff.handle, "rji.support.config", ",".join(k for k in ("autoTicket", "greeting", "escalateWords") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
+
+
+# ---------------- RAJI help for a company (LoopVib for Enterprise, features.entRji, OFF) ----------------
+# Answers come from two places only: the company's OWN figures, read through the same role and scope rules as its panel (enterprise.ctx_of,
+# branch_where, my_brands), and the published Enterprise help pages (enterprise_help). No model is called, so nothing is made up and nothing
+# is spent. The company comes from the signed-in person's membership, never from the request. OFF = 404.
+ENT_FACTS = (  # (topic, permission as in enterprise.allowed, words that ask for it)
+    ("branches", "campaigns.read", ("branch", "branches", "outlet", "outlets", "store", "stores", "shop", "shops")),
+    ("brands", "brands.read", ("brand", "brands")),
+    ("people", "manage", ("people", "member", "members", "staff", "seat", "seats", "team", "invite", "invites")),
+    ("limits", "billing.read", ("limit", "limits", "spend", "spending", "budget cap")),
+    ("status", "", ("frozen", "freeze", "closed", "status", "active")),
+    ("role", "", ("my role", "my access", "can i", "what can i", "allowed", "my scope")),
+)
+ENT_ASKS = ("how many", "how much", "count", "number of", "total", "kitne", "kitna", "kitni", "ethana", "evvalavu", "what is our", "what are our", "is our", "are we", "list", "show")
+
+def _ent(u: M.User, db: Session):
+    from .enterprise import ctx_of
+    from .realtime import feature
+    if feature(db, u, "rji") is not True: raise HTTPException(404, "Not found")
+    return ctx_of(db, u, "entRji")
+
+def _ent_topic(q: str) -> str | None:
+    import re
+    low = " " + re.sub(r"[^\w ]+", " ", q.lower()) + " "
+    if any(f" {w} " in low for w in ENT_FACTS[5][2]): return "role"
+    if not any(a in low for a in ENT_ASKS): return None             # "how do I add a branch" is a help question, not a figure
+    for topic, _, words in ENT_FACTS:
+        if any(f" {w} " in low for w in words): return topic
+    return None
+
+def _ent_fact(x, topic: str) -> str:
+    from sqlalchemy import func, select
+    from .enterprise import EntBranch, allowed, branch_where, my_brands
+    part = " in the part of the company you look after" if x.scope else ""
+    if topic == "role":
+        s = x.scope; seen = "the whole company" if not s else ", ".join(f"{len(v)} {n}" for n, v in (("brands", s.brand_ids), ("branches", s.branch_ids), ("zones", s.zones)) if v) or "nothing yet (ask the company owner to choose your part)"
+        return f"Your role is {x.role.replace('_', ' ')}. You see {seen}."
+    need = next(n for t, n, _ in ENT_FACTS if t == topic)
+    if need and not allowed(x, need) or topic == "limits" and x.scope: raise PermissionError      # the limits are the whole company's: not for someone who looks after one part
+    if topic == "status": return {"on": "Your company is active.", "frozen": "Your company is frozen. Ask LoopVib support."}.get(x.co.status, "Your company is closed.")
+    if topic == "branches":
+        rows = x.db.execute(select(EntBranch.status, func.count()).where(*branch_where(x)).group_by(EntBranch.status)).all(); n = dict(rows)
+        return f"{sum(n.values())} branches{part}: {n.get('open', 0)} open, {n.get('closed', 0)} closed."
+    if topic == "brands":
+        b = my_brands(x); return f"{len(b)} brands{part}" + (": " + ", ".join(i.name for i in b[:20]) + ("…" if len(b) > 20 else "") if b else "") + "."
+    if topic == "people":
+        from .routes_org import _org, _view
+        v = _view(x.db, x.adv, _org(x.db, x.id), x.role); return f"{len(v['members'])} people, {v['seatsUsed']} of {v['seats']} seats used, {len(v['invites'])} invites waiting."
+    lim = x.co.limits or {}                                          # limits: money is stored in whole paise
+    return (f"Limits: {lim.get('brands', 0)} brands, {lim.get('branches', 0)} branches, {lim.get('people', 0)} people. "
+            f"Monthly spending limit: ₹{int(lim.get('monthlySpend') or 0) // 100:,}" + (". Nothing can be spent until LoopVib finance sets it." if not lim.get("monthlySpend") else "."))
+
+def _ent_pages(db: Session, u: M.User) -> list[dict]:
+    from .enterprise import on
+    if not on(db, u, "entHelp"): return []
+    from .enterprise_help import ent_help
+    return ent_help(u, db)["items"]
+
+@router.get("/ent/rji")
+def ent_rji(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .enterprise import allowed
+    x = _ent(u, db)
+    return {"on": True, "helpPages": len(_ent_pages(db, u)), "topics": [t for t, n, _ in ENT_FACTS if (not n or allowed(x, n)) and not (t == "limits" and x.scope)], "automated": True,
+            "note": "Answers come from your company's own figures and the Enterprise help pages. No AI model writes them."}
+
+class EntAskIn(BaseModel): question: str = Field(min_length=2, max_length=500)
+
+@router.post("/ent/rji/ask")
+def ent_rji_ask(b: EntAskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    from .public_help_ask import answer
+    x = _ent(u, db); q = b.question.strip(); topic = _ent_topic(q)
+    if topic:
+        try: return {"kind": "data", "topic": topic, "answer": _ent_fact(x, topic), "sources": [], "automated": True}
+        except PermissionError: return {"kind": "refused", "topic": topic, "answer": f"Your role ({x.role.replace('_', ' ')}) can't see that. Ask the company owner.", "sources": [], "automated": True}
+    out = answer(q, _ent_pages(db, u))
+    if not out.get("answer"): return {"kind": "none", "answer": None, "sources": [], "contact": True, "automated": True, "say": "I have no help page on that yet. Ask your LoopVib support contact."}
+    return {"kind": "help", **out}

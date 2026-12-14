@@ -1,7 +1,9 @@
-// VibeLoop signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
+import { Lx } from '../lib/lexicon';
+// LoopVib signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
 //  • Streamdial — the user tunes their own For You (Friends to Discover, Calm to Hype).
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
 //  • Echo — 10-second voice reactions on a Drop.
+import { onSpark } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { onLeave } from '../lib/accountScope';
@@ -11,13 +13,15 @@ import { C, S, T, R } from '../theme/tokens';
 import { Icon } from './Icon';
 import { Avatar } from './UI';
 import { call, online } from '../lib/api';
-import { useFeature } from '../lib/config';
+import { useFeature, useConfig } from '../lib/config';
+import { vibeEchoOn } from '../lib/vibeModules';
 import { uploadMedia } from '../lib/uploads';
 import { useVoiceRecorder, VoicePlayer } from '../chat/VoiceNote';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { ago } from '../lib/util';
 import { absUrl } from '../chat/media';
 import { clipSource } from '../lib/showUrl';
+import { useNavigation } from '@react-navigation/native';
 
 // ---------- Streamdial ----------
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -44,7 +48,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
-        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.Signature.streamdial", "Streamdial")}</Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>· you own your algorithm</Text>
+        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.components.Signature.streamdial", "Streamdial")} /></Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>{$t("app.components.Signature.choose_what_you_see", "· choose what you see")}</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
         {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
@@ -53,7 +57,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
         <Pressable onPress={() => save({ ...d, boosts: d.boosts === false })} accessibilityRole="switch" accessibilityState={{ checked: d.boosts !== false }} aria-checked={d.boosts !== false} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
           <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.components.Signature.show_boosted_posts", "Show boosted posts")}</Text><Text style={{ fontWeight: '700', color: d.boosts === false ? C.inkSoft : C.violet }}>{d.boosts === false ? 'Off' : 'On'}</Text>
         </Pressable>
-        <Text style={[T.small, { marginTop: S.md }]}>{$t("app.components.Signature.changes_your_for_you_instantly_only_you_", "Changes your For You instantly. Only you can see this.")}</Text>
+        <Text style={[T.small, { marginTop: S.md }]}>{$t("app.components.Signature.changes_your_for_you_instantly_only_you_", "Changes your Mix instantly. Only you can see this.")}</Text>
       </View> : null}
     </View>
   );
@@ -80,10 +84,11 @@ export function MoodAvatar({ userId, name, hue, size = 36, uri }: { userId?: str
 // ---------- Echo ----------
 export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor: boolean; show: (m: string, k?: 'ok' | 'err') => void }) {
   const on = useFeature('echoes'); const [items, setItems] = useState<any[]>([]); const [busy, setBusy] = useState(false);
+  const chains = useConfig(s => vibeEchoOn(s.cfg.features)); const nav = useNavigation<any>();   // R167-09 (OFF): open an Echo's chain
   const load = () => call<any[]>('GET', `/posts/${postId}/echoes`).then(setItems).catch(() => {});
   useEffect(() => { if (on && online()) load(); }, [postId, on]);
   const rec = useVoiceRecorder(async f => {
-    if (f.durationSec > 10) return show('Echoes are up to 10 seconds', 'err');
+    if (f.durationSec > 10) return show('Voice replies are up to 10 seconds', 'err');
     setBusy(true);
     try { const up = await uploadMedia(f.uri, 'audio/m4a', `echo-${Date.now()}.m4a`); await call('POST', `/posts/${postId}/echoes`, { url: up.url, durationSec: Math.max(1, f.durationSec) }); show('Echo posted'); load(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
@@ -102,6 +107,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
+          {chains ? <Pressable accessibilityRole="button" onPress={() => nav.navigate('EchoChain', { id: e.id })} hitSlop={14} accessibilityLabel={$t("app.components.Signature.echo_chain", "Replies to this Echo")}><Icon name="chevron" size={16} color={C.inkSoft} /></Pressable> : null}
           {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={14} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
     </View>
@@ -115,7 +121,7 @@ export function CanvasAudio({ url, title }: { url: string; title?: string }) {
   return (
     <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause Canvas audio' : 'Play Canvas audio'}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 10, borderRadius: R.md, backgroundColor: C.night }}>
-      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }}><Icon name={st.playing ? 'pause' : 'play'} size={16} color={C.ink} /></View>
+      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }}><Icon name={st.playing ? 'pause' : 'play'} size={16} color={onSpark(C.ink)} /></View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{title || 'Canvas audio'}</Text>
         <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.2)', marginTop: 6 }}><View style={{ width: `${pct}%`, height: 3, borderRadius: 2, backgroundColor: C.lime }} /></View>

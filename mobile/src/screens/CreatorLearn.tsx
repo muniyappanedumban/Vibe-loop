@@ -8,6 +8,8 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Toggle
 import { withParams } from '../components/RouteGuard';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkylinePills } from '../components/SkylinePills';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 
 type Drop = { id: string; text: string };
@@ -24,7 +26,8 @@ function useAct() {
 
 /** The rows of these pages on the Creator tools page. */
 export function LearnRows({ navigation }: any) {
-  return <><Row icon="calendar" title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} onPress={() => navigation.navigate('CreatorPlanner')} />
+  const memory = useConfig(s => (s.cfg.features as any).creatorMemory === true);
+  return <>{memory ? <Row icon="bulb" title={$t("app.screens.CreatorMemory.title", "What worked for me")} sub={$t("app.screens.CreatorMemory.sub", "Your own notes. Only you see them")} onPress={() => navigation.navigate('CreatorMemory')} /> : null}<Row icon="calendar" title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} onPress={() => navigation.navigate('CreatorPlanner')} />
     <Row icon="chart" title={$t("app.screens.CreatorLearn.learn", "What works")} sub={$t("app.screens.CreatorLearn.learn_sub", "Best openings, languages, festivals and partners")} onPress={() => navigation.navigate('CreatorLearn')} /></>;
 }
 
@@ -40,13 +43,14 @@ function SeriesViewScreen({ navigation, route }: any) {
 type Plan = { items: { id: string; date: string; format: string; title: string }[] };
 export function CreatorPlanner() {
   const cal = useGet<Plan>('/me/calendar'); const fm = useGet<{ proven: string[] }>('/me/proven-formats'); const { busy, act, toast } = useAct();
+  const sky = useSkyline('glow');      // R190 Skyline: formats as pills; null (switch OFF) = today's chips
   const [date, setDate] = useState(''); const [title, setTitle] = useState(''); const [format, setFormat] = useState<string | null>(null); const iso = toIsoDate(date);
   const add = () => act(async () => { await call('POST', '/me/calendar', { date: iso, title: title.trim(), format }); setDate(''); setTitle(''); await cal.load(); });
   return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} />
     {fm.d?.proven.length ? <Card style={{ marginBottom: S.md }}>
       <Field label={$t("app.screens.CreatorLearn.date", "Date (DD-MM-YYYY)")} value={date} onChangeText={setDate} maxLength={10} placeholder="24-12-2026" />
       <Field label={$t("app.screens.CreatorLearn.about", "What it's about")} value={title} onChangeText={setTitle} maxLength={80} />
-      <View style={wrap}>{fm.d.proven.map(f => <Chip key={f} label={f} active={format === f} onPress={() => setFormat(f)} />)}</View>
+      {sky ? <SkylinePills sky={sky} options={fm.d.proven.map(f => ({ key: f, label: f }))} value={format ?? ''} onChange={setFormat} /> : <View style={wrap}>{fm.d.proven.map(f => <Chip key={f} label={f} active={format === f} onPress={() => setFormat(f)} />)}</View>}
       <Btn small icon="plus" title={$t("app.screens.CreatorLearn.add", "Add")} disabled={busy || !iso || !format} onPress={add} style={left} /></Card>
       : <LoadState loading={!fm.d && !fm.err} err={fm.err} onRetry={fm.load} empty={$t("app.screens.CreatorLearn.no_formats", "Post at least two Drops of one kind first. Then you can plan more of the kinds people like.")} />}
     {cal.d?.items.length ? <Card>{cal.d.items.map(x => <Row key={x.id} icon="calendar" title={x.title || x.format} sub={`${showIsoDate(x.date)} · ${x.format}`}
@@ -57,13 +61,13 @@ export function CreatorPlanner() {
 
 const script = (k: string) => (k === 'latin' ? $t("app.screens.CreatorLearn.latin", "English letters") : LANG_NAMES[k] ?? k);
 export function CreatorLearn({ navigation }: any) {
-  const open = useGet<{ items: { postId: string; hook: string; engagement: number }[] }>('/me/best-openings'); const lang = useGet<{ overall: Record<string, number> }>('/me/audience-languages');
+  const open = useGet<{ items: { postId: string; hook: string; at?: number; engagement: number }[] }>('/me/best-openings'); const lang = useGet<{ overall: Record<string, number> }>('/me/audience-languages');
   const fest = useGet<{ festivals: Record<string, { postId: string; at: number; text: string }[]> }>('/me/festival-memory'); const team = useGet<{ items: { partner: string; drops: number; last: number }[] }>('/me/collab-memory');
   const langs = Object.entries(lang.d?.overall ?? {}).sort((a, b) => b[1] - a[1]); const fests = Object.entries(fest.d?.festivals ?? {}); const all = [open, lang, fest, team]; const bad = all.find(x => x.err);
   const none = all.every(x => x.d) && !open.d!.items.length && !langs.length && !fests.length && !team.d!.items.length;
   return <Screen><Header title={$t("app.screens.CreatorLearn.learn", "What works")} sub={$t("app.screens.CreatorLearn.learn_from", "From your own Drops. Only you see this")} />
     {bad || none || !all.some(x => x.d) ? <LoadState loading={!bad && !none} err={bad?.err} onRetry={() => all.forEach(x => { if (x.err) x.load(); })} empty={$t("app.screens.CreatorLearn.no_learn", "Post a few more Drops first.")} /> : null}
-    {open.d?.items.length ? <Section title={$t("app.screens.CreatorLearn.openings", "Videos people answered most: watch the first 3 seconds again")}><Card>{open.d.items.map(x => <Row key={x.postId} icon="play" title={name({ text: x.hook })} onPress={() => navigation.navigate('PostDetail', { id: x.postId })} />)}</Card></Section> : null}
+    {open.d?.items.length ? <Section title={$t("app.screens.CreatorLearn.openings", "Videos people answered most: watch the first 3 seconds again")}><Card>{open.d.items.map(x => <Row key={x.postId} icon="play" title={x.hook ? name({ text: x.hook }) : `${$t("app.components.SaveMedia.video", "Video")}, ${x.at ? new Date(x.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}`} onPress={() => navigation.navigate('PostDetail', { id: x.postId })} />)}</Card></Section> : null}
     {langs.length ? <Section title={$t("app.screens.CreatorLearn.languages", "Scripts people comment in")}><Card>{langs.map(([k, n]) => <Row key={k} icon="globe" title={script(k)} sub={`${n} ${$t("app.screens.CreatorLearn.comments", "comments")}`} />)}</Card></Section> : null}
     {fests.length ? <Section title={$t("app.screens.CreatorLearn.festivals", "Your festival Drops")}><Card>{fests.flatMap(([k, ps]) => ps.map(p => <Row key={k + p.postId} icon="spark" title={name(p)} sub={`#${k} · ${new Date(p.at).getFullYear()}`} onPress={() => navigation.navigate('PostDetail', { id: p.postId })} />))}</Card></Section> : null}
     {team.d?.items.length ? <Section title={$t("app.screens.CreatorLearn.partners", "People you made Drops with")}><Card>{team.d.items.map(x => <Row key={x.partner} icon="users" title={x.partner} sub={`${x.drops} ${$t("app.screens.CreatorLearn.drops_count", "Drops")}`} />)}</Card></Section> : null}

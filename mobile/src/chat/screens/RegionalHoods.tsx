@@ -21,7 +21,7 @@ export function RegionalHoods({ navigation, route }: any) {
   const tag = () => st && call('PUT', `/towns/${tagTown}/region`, { state: st, district: district.trim() || null }).then(() => { show('Region saved'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true));
   return (
     <CScreen>
-      <CHeader title={tagTown ? 'Set Hood region' : 'Hoods near you'} />
+      <CHeader title={tagTown ? 'Set local group region' : 'Local groups near you'} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>{states.map(s => <CChip key={s.code} label={s.name} active={st === s.code} onPress={() => { setSt(s.code); load(s.code); }} />)}</View>
       </ScrollView>

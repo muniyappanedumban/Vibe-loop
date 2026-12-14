@@ -72,3 +72,12 @@ def test_staff_can_only_downgrade(client, riya, admin):
     assert client.post(f"/admin/users/{i}/account-mode", headers=admin, json={"mode": "professional", "reason": "no-op attempt"}).status_code == 400
     r = client.post(f"/admin/users/{i}/account-mode", headers=admin, json={"mode": "general", "reason": "fake job posts"}).json()
     assert r["mode"] == "general" and client.get("/me/account-mode", headers=riya).json()["mode"] == "general"
+
+
+def test_admin_can_close_moving_up_but_never_the_way_back(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    assert client.put("/me/account-mode", headers=riya, json={"mode": "professional"}).json()["mode"] == "professional"
+    monkeypatch.setitem(BASE["features"], "accountTypes", False)
+    v = client.get("/me/account-mode", headers=riya).json(); assert v["mode"] == "professional" and "turned off" in v["available"]["professional"]["reason"]      # kept
+    assert client.put("/me/account-mode", headers=riya, json={"mode": "general"}).json()["mode"] == "general"
+    r = client.put("/me/account-mode", headers=riya, json={"mode": "professional"}); assert r.status_code == 403 and "turned off" in r.json()["detail"]

@@ -34,7 +34,7 @@ def test_made_once_and_served(client, admin, riya, post):
 
 def test_a_new_name_makes_a_new_copy(client, admin, post):
     get(client, admin, post); W.run_pending(); old = row()["url"].split("/")[-1]
-    with SessionLocal() as db: r = db.get(M.KV, (W.NS, MID)); r.value = {**r.value, "text": "@before · VibeLoop"}; db.commit()
+    with SessionLocal() as db: r = db.get(M.KV, (W.NS, MID)); r.value = {**r.value, "text": "@before · LoopVib"}; db.commit()
     assert "being prepared" in get(client, admin, post).json()["detail"] and not os.path.exists(os.path.join(render.media_dir(), old)); W.run_pending(); assert get(client, admin, post).json()["burnedIn"]
 
 def test_a_broken_file_stops_after_three_tries(client, admin, post):

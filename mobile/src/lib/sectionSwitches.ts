@@ -1,15 +1,22 @@
 // Owner 30 Nov item 2: every Glow/Hush section shows only when its admin switch is on. One switch system: cfg.features.
 // Route name -> features.<name> (list: .coord/SECTIONS_WITHOUT_SWITCH_vibeloop2.md, confirmed by vibeloop1; meSections and
 // followLists stay core). Account, safety, law and money-owed screens are never listed here. A missing key = on.
+import { routeShown } from './sides';
 export const SECTION_SWITCH: Record<string, string> = {
-  CallLinks: 'callLinks', CallLinkOpen: 'callLinks', GroupInvites: 'groupInvites', QrJoin: 'groupInvites', CollabRequests: 'collabRequests',
+  CallLinks: 'callLinks', CallLinkOpen: 'callLinks', GroupInvites: 'groupInvites', QrJoin: 'groupInvites', SafetyNumber: 'safetyNumbers', CollabRequests: 'collabRequests',
   CreateHub: 'createHub', CreatorTools: 'creatorTools', Duet: 'duets', FeedPrefs: 'feedPrefs', IconKit: 'iconKit', IconKitScreen: 'iconKit',
   LeadFormFill: 'leadForms', Library: 'library', JoinLoop: 'loops', LiveRoom: 'live', Live: 'live', Loops: 'loops', Nearby: 'nearby', Orbit: 'nearby',
   Assessments: 'assessments',
   HoodEvents: 'hoodPlus', PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
   GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiries', BrandEnquiries: 'brandEnquiries', Features: 'catalog',
   Earnings: 'earn', Stash: 'earn', BackstagePass: 'earn', Props: 'earn', CashFlow: 'earn', CreatorInsights: 'insights', Vault: 'keepers',
-  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
+  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', MakerLink: 'makerFromLink', Emergency: 'travelEmergency', PrivateLink: 'privateShareLinks', DesignMaker: 'designMaker', StoryMaker: 'storyMaker', RajiAsk: 'raji01', RajiBusiness: 'rajiBusiness', BusinessHub: 'loopvibBusiness', BusinessCustomers: 'bizCustomers', BusinessNumbers: 'bizNumbers', BusinessReviews: 'bizReviews', BusinessSetup: 'loopvibBusiness', DriveAlerts: 'travelDriveAlerts', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
+  FestivalFlow: 'festivalFlow', FoodieStreets: 'foodieStreets', MostLists: 'mostLists', LookSearch: 'lookSearch', DesiVibes: 'desiVibes',
+  ProfilePreview: 'profilePreview', ThoughtChain: 'thoughtChains',
+  // admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow screens that had only the screens.<route> switch
+  BlinkChain: 'blinkChains', BlinkStickersEdit: 'blinkStickers', LoopDetail: 'loops', Copilot: 'createHub', Blog: 'blog', Scheduled: 'scheduledPosts',
+  Badges: 'profileBadges', Emoji: 'vibeMoji', Memory: 'brainMap', LoveTrail: 'loveTrail', SaveStack: 'saveStack', MoodDrop: 'moodDrop',
+  MediaKit: 'mediaKit', LoopRules: 'loopRules', ContactNote: 'contactNotes', SpokenSearch: 'spokenSearch',
 };
 /** Sections on the list that are not stack routes of their own (tabs, inner pages): their entry points still need hiding. */
 // Tabs are not stack routes: Explore (discover) and the V2 tabs (navV2, already server-driven by features.navV2) are hidden by
@@ -17,7 +24,7 @@ export const SECTION_SWITCH: Record<string, string> = {
 export const SWITCH_NOT_WIRED: string[] = [];  // Explore tab: navItems in lib/config.ts reads features.discover
 export const NEVER_SWITCHED = ['SignIn', 'Onboarding', 'Account', 'Security', 'Privacy', 'MutedAndBlocked', 'Payments', 'Payouts', 'PayoutDetails', 'SupportTickets', 'MeSections', 'FollowList', 'PrivacyDashboard', 'Copyright', 'CopyrightReport', 'Wellbeing', 'Payments', 'PaymentResult'];
 /** Off unless the admin turns them on (owner: location is admin-only), also with an old or missing config. */
-export const DEFAULT_OFF = ['nearby', 'hoodPlus', 'assessments', 'socOriginals'];
+export const DEFAULT_OFF = ['nearby', 'hoodPlus', 'assessments', 'socOriginals', 'festivalFlow', 'foodieStreets', 'mostLists', 'lookSearch', 'desiVibes', 'profilePreview', 'thoughtChains', 'mediaKit', 'loopRules', 'contactNotes', 'spokenSearch'];
 /** First release (owner 30 Nov): 18+, NO ads, NO payments. Ads and money screens are opt-in: unreachable unless the
  *  server explicitly sends every listed feature as true (same rule as useMoney). Own payment history (Payments) and
  *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. So do statements and bought
@@ -25,13 +32,23 @@ export const DEFAULT_OFF = ['nearby', 'hoodPlus', 'assessments', 'socOriginals']
  *  opt-in here; their entry points are hidden while money is off and the server answers them read-only. */
 export const MONEY_STAYS_REACHABLE = ['Payments', 'Payouts', 'PayoutDetails', 'BusinessBilling', 'Earnings', 'CashFlow', 'BackstagePass', 'Props'];
 export const OPT_IN_ROUTES: Record<string, string[]> = {
-  Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
+  // Ads Manager in the app follows its one main switch (Admin > Main switches): off = none of its pages opens, also once money and ads are on.
+  // While payments are closed it is drafts only: the server refuses spending. BusinessBilling (money owed, invoices) is never listed here.
+  ...Object.fromEntries(['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessLeads', 'AdsMore', 'AdsCreatives', 'AdsReports', 'AdsLibrary', 'AdsAi', 'AdsLearn', 'AdsNotifications'].map(r => [r, ['adsManagerApp']])),
+  // RAJI's pages follow the RAJI main switch (RajiAsk has its own switch, which needs it)
+  ...Object.fromEntries(['Ads', 'Ai', 'Create', 'Inbox', 'Integrations', 'Learn', 'Outreach', 'Phone', 'Plans', 'Rules', 'Settings', 'Shield', 'Studio', 'Support', 'Tasks', 'Team', 'Tools', 'Vision', 'Write'].map(r => ['Rji' + r, ['rji']])),
+  RjiAds: ['rji', 'adsManagerApp'],      // RAJI's ad help goes with the Ads Manager
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
+  TravelHome: ['travel', 'travelHome'], TravelList: ['travel', 'travelList'], Trips: ['travel', 'travelTrips'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
+  MyAlgorithm: ['myAlgorithm'],   // my_algorithm.py
+  CompanyPanel: ['enterprise'],   // enterprise.py
+  OneTap: ['oneTap'], OneTapShop: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
+  Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
 };
-export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
+export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { if (!routeShown(route)) return false; const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
 /** Glow/Hush Extras: whether an entry is listed. Its own add-on switch, if it has one, and its section's switch, so a row never leads to a "switched off" page. */
 export const extraShown = (e: { route: string; flag?: string }, addons: any, features: Record<string, boolean> | undefined) => { const [m, k] = (e.flag ?? '').split('.'); return addons?.[m]?.[k] !== false && sectionOn(e.route, features); };
 /** Tab filter: a nav item shows when enabled; Explore (Drift) is the discover section and follows features.discover. */

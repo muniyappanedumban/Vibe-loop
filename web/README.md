@@ -1,7 +1,7 @@
 # Glow Adworks — advertiser web portal (vlq #246)
 
 Self-service web workspace for Glow advertisers. Pure client on the existing APIs — no new backend routes,
-no second sign-in: it uses the shared VibeLoop identity (`/auth/login`, `/auth/mfa/verify`).
+no second sign-in: it uses the shared LoopVib identity (`/auth/login`, `/auth/mfa/verify`).
 
 | Screen (hash route) | API |
 |---|---|

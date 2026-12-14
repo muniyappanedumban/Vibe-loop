@@ -1,4 +1,4 @@
-# VibeLoop website — build static prerendered site, run the zero-dependency Node server.
+# LoopVib website — build static prerendered site, run the zero-dependency Node server.
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

@@ -1,3 +1,5 @@
+import { useSkyline } from '../../theme/skylineHooks';
+import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 6 (Hush) — Check-in Circle · Plan Board · Birthday Buddy · Ride Rota · Decision Dice · Gift Pool.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b6/* and respects addons.hush.* switches (server returns 403 when off).
 import { t as $t } from '../../lib/config';
@@ -36,20 +38,22 @@ const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 
 // ---------------- Check-in Circle ----------------
 const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
-const MOOD_C = ['#E5484D', '#F76B15', '#C9A400', '#30A46C', C.money];
+const MOOD_WORDS = ['Low', 'Meh', 'Okay', 'Good', 'Great'];   // R190: words, not emoji, under Skyline (owner: icons, no emoji)
+const MOOD = ['#E5484D', '#F76B15', '#C9A400', '#30A46C', C.money]; const moodC = (i: number) => i === 3 ? noGreen(MOOD[3]) : MOOD[i];   // R190: no green under Skyline
 type Circle = { prompt: string; day: string; days: string[]; answered: boolean; todayCount: number; members: { user: U; strip: { id?: string | null; day: string; mood: number | null; note: string }[] }[] };
 function CheckInCircleScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Circle>(cid ? `/addons/b6/convs/${cid}/checkins` : null);
   const [mood, setMood] = useState(0); const [note, setNote] = useState(''); const act = useAct(reload, show);
+  const sky = useSkyline('hush');
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B6.check_in_circle", "Check-in Circle")} sub={$t("app.screens.extras.B6.a_daily_how_are_you_for_this_group", "A daily ‘how are you?’ for this group")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
         <Text style={T.h3}>{d.prompt}</Text>
-        <Text style={[T.small, { marginTop: 4 }]}>{d.answered ? 'You checked in today — tap to update.' : `${d.todayCount} checked in so far`}</Text>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.md }}>
-          {MOODS.map((m, i) => <Pressable accessibilityRole="button" key={i} onPress={() => setMood(i + 1)} accessibilityLabel={`Mood ${i + 1} of 5`}
-            style={{ padding: 8, borderRadius: 14, borderWidth: 2, borderColor: mood === i + 1 ? MOOD_C[i] : 'transparent' }}><Text style={{ fontSize: 30 }}>{m}</Text></Pressable>)}
+        <Ev motionKey="hush.r72_squad_moods_hoods_check_in_ring" kind="pop" when={!!d.answered} trigger={d.answered}><Text style={[T.small, { marginTop: 4 }]}>{d.answered ? 'You checked in today — tap to update.' : `${d.todayCount} checked in so far`}</Text></Ev>
+        <View style={{ flexDirection: 'row', justifyContent: sky ? 'flex-start' : 'space-between', flexWrap: sky ? 'wrap' : 'nowrap', gap: sky ? 8 : 0, marginVertical: S.md }}>
+          {sky ? MOOD_WORDS.map((w, i) => <Chip key={i} label={w} active={mood === i + 1} onPress={() => setMood(i + 1)} />) : MOODS.map((m, i) => <Pressable accessibilityRole="button" key={i} onPress={() => setMood(i + 1)} accessibilityLabel={`Mood ${i + 1} of 5`}
+            style={{ padding: 8, borderRadius: 14, borderWidth: 2, borderColor: mood === i + 1 ? moodC(i) : 'transparent' }}><Text style={{ fontSize: 30 }}>{m}</Text></Pressable>)}
         </View>
         <Field value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B6.add_a_note_optional", "Add a note (optional)")} />
         <Btn title={$t("app.screens.extras.B6.check_in", "Check in")} icon="smile" disabled={!mood} onPress={() => act('POST', `/addons/b6/convs/${cid}/checkins`, { mood, note: note.trim() }, 'Checked in').then(() => setNote(''))} />
@@ -59,7 +63,7 @@ function CheckInCircleScreen({ route, navigation }: any) {
       {d.members.map(m => <Card key={m.user?.id} style={{ marginTop: S.sm }}>
         <Text style={T.body}>{m.user?.name ?? 'Member'}</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-          {m.strip.map(s => <View key={s.day} style={{ flex: 1, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: s.mood ? MOOD_C[s.mood - 1] : C.line }}>
+          {m.strip.map(s => <View key={s.day} style={{ flex: 1, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: s.mood ? moodC(s.mood - 1) : C.line }}>
             <Text style={{ fontSize: 14 }}>{s.mood ? MOODS[s.mood - 1] : ''}</Text></View>)}
         </View>
         {m.strip[6]?.note ? <><Text style={[T.small, { marginTop: 6 }]}>“{m.strip[6].note}”</Text>{m.strip[6].id ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B6.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'checkin', id: m.strip[6].id } })} /> : null}</> : null}
@@ -84,7 +88,7 @@ function PlanBoardScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B6.when_dd_mm_yyyy_hh_mm", "When (DD-MM-YYYY HH:MM)")} value={at} onChangeText={setAt} placeholder="24-12-2026 19:00" autoCapitalize="none" />
       <Btn title={$t("app.screens.extras.B6.add_plan", "Add plan")} icon="calendar" disabled={!title.trim() || !at.trim()} onPress={add} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_squad_moods_hoods_plan_card_drag" kind="slide"><Card style={{ marginTop: S.md }}>
       <Text style={T.h3}>{p.title}</Text>
       <Text style={[T.small, { marginTop: 2 }]}>{when(p.startsAt)}{p.place ? ` · ${p.place}` : ''} · by {p.createdBy?.name}</Text>
       <Fx on={moEvent} kind="pop" changesOnly trigger={p.me ?? ''}><View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
@@ -93,7 +97,7 @@ function PlanBoardScreen({ route }: any) {
       </View></Fx>
       {p.rsvps.length ? <Ev motionKey="hush.rsvp" kind="pop" trigger={p.counts.yes}><Text style={[T.small, { marginTop: 8 }]}>{p.rsvps.filter(r => r.answer === 'yes').map(r => r.user?.name).join(', ') || 'No one confirmed yet'}</Text></Ev> : null}
       {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B6.remove", "Remove")} onPress={() => act('DELETE', `/addons/b6/plans/${p.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} /> : null}
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Empty text="No upcoming plans. Add the first one." /> : null}
   </Screen>{toast}</View>;
 }
@@ -122,7 +126,7 @@ function BirthdayBuddyScreen({ route }: any) {
       {d.upcoming.map(b => <Card key={b.user?.id} style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={[T.body, { flex: 1 }]}>{b.user?.name}{b.mine ? ' (you)' : ''} · {b.day} {MONTHS[b.month - 1]}</Text>
-          <Tag label={b.inDays === 0 ? 'TODAY' : b.inDays === 1 ? 'TOMORROW' : `IN ${b.inDays} DAYS`} color={b.inDays <= 1 ? C.pink : C.violet} />
+          <Ev motionKey="hush.r72_hush_extras_birthday_reminder_soft" kind="rise" when={b.inDays <= 1}><Tag label={b.inDays === 0 ? 'TODAY' : b.inDays === 1 ? 'TOMORROW' : `IN ${b.inDays} DAYS`} color={b.inDays <= 1 ? C.pink : C.violet} /></Ev>
         </View>
       </Card>)}
       {!d.upcoming.length ? <Empty text="No birthdays shared in this chat yet." /> : null}
@@ -147,7 +151,7 @@ function RideRotaScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B6.free_seats", "Free seats")} value={seats} onChangeText={t => setSeats(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
       <Btn title={$t("app.screens.extras.B6.i_m_driving", "I’m driving")} icon="compass" disabled={!dest.trim() || !at.trim() || !+seats} onPress={add} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : d.map(r => <Card key={r.id} style={{ marginTop: S.md }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(r => <Ev key={r.id} motionKey="hush.r72_hush_extras_ride_rota_next_slide" kind="slide"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{r.dest}</Text>
         <Tag label={r.closed ? 'CLOSED' : `${r.left}/${r.seats} FREE`} color={r.closed ? C.inkSoft : r.left ? C.money : C.pink} /></View>
       <Text style={[T.small, { marginTop: 2 }]}>{when(r.leavesAt)} · {r.driver?.name} {$t("app.screens.extras.B6.driving", "driving")}</Text>
@@ -155,7 +159,7 @@ function RideRotaScreen({ route }: any) {
       {r.closed ? null : r.isDriver ? <Btn small kind="ink" title={$t("app.screens.extras.B6.close_trip", "Close trip")} onPress={() => ride(r, 'close', 'Trip closed')} style={{ marginTop: 8 }} />
         : r.riding ? <Btn small kind="ghost" title={$t("app.screens.extras.B6.give_up_my_seat", "Give up my seat")} onPress={() => ride(r, 'release', 'Seat released')} style={{ marginTop: 8 }} />
         : <Btn small title={$t("app.screens.extras.B6.claim_a_seat", "Claim a seat")} disabled={!r.left} onPress={() => ride(r, 'claim', 'Seat claimed')} style={{ marginTop: 8 }} />}
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Empty text="No trips yet. Driving somewhere? Post it." /> : null}
   </Screen>{toast}</View>;
 }
@@ -178,7 +182,7 @@ function DecisionDiceScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(x => { const total = x.options.reduce((a, o) => a + o.votes, 0); return <Card key={x.id} style={{ marginTop: S.md }}>
       <Text style={T.h3}>{x.question}</Text>
       <Text style={[T.small, { marginTop: 2 }]}>{x.createdBy?.name} · {ago(x.at)}</Text>
-      {x.result !== null ? <View style={{ marginTop: 10 }}><Tag label={x.method === 'roll' ? 'ROLLED' : 'VOTED'} color="#0D795C" /><Text style={[T.h2, { marginTop: 6 }]}>{x.resultText}</Text></View> : null}
+      {x.result !== null ? <View style={{ marginTop: 10 }}><Tag label={x.method === 'roll' ? 'ROLLED' : 'VOTED'} color={noGreen("#0D795C")} /><Text style={[T.h2, { marginTop: 6 }]}>{x.resultText}</Text></View> : null}
       {x.options.map(o => <Pressable key={o.i} disabled={x.result !== null} onPress={() => act('POST', `/addons/b6/dice/${x.id}/vote`, { option: o.i })}
         accessibilityRole="radio" accessibilityState={{ selected: x.myVote === o.i }} style={{ marginTop: 10 }}>
         <View style={{ flexDirection: 'row' }}><Text style={[T.body, { flex: 1, fontWeight: x.myVote === o.i || x.result === o.i ? '800' : '400' }]}>{x.myVote === o.i ? '● ' : '○ '}{o.text}</Text><Text style={T.small}>{o.votes}</Text></View>
@@ -214,10 +218,10 @@ function GiftPoolScreen({ route, navigation }: any) {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(g => <Card key={g.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{$t("app.screens.extras.B6.for", "For")} {g.forName}</Text>
-        {g.purchased ? <Tag label={$t("app.screens.extras.B6.bought", "BOUGHT")} color="#0D795C" /> : <Tag label={`${g.pct}%`} />}</View>
+        {g.purchased ? <Tag label={$t("app.screens.extras.B6.bought", "BOUGHT")} color={noGreen("#0D795C")} /> : <Tag label={`${g.pct}%`} />}</View>
       {g.idea ? <Text style={[T.small, { marginTop: 2 }]}>{g.idea}</Text> : null}
       <Text style={[T.body, { marginTop: 8 }]}>{cur(g.pledged, g.currency)} {$t("app.screens.extras.B6.of", "of")} {cur(g.target, g.currency)}</Text>
-      <Bar pct={g.pct} color={g.purchased ? C.money : C.violet} />
+      <Ev motionKey="hush.r72_squad_moods_hoods_pool_jar_fill" kind="rise" trigger={g.pct}><Bar pct={g.pct} color={g.purchased ? C.money : C.violet} /></Ev>
       <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B6.organised_by", "Organised by")} {g.organiser?.name}{g.pledges.length ? ` · ${g.pledges.map(p => `${p.user?.name} ${cur(p.amount, g.currency)}`).join(', ')}` : ''}</Text>
       {!g.purchased ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
         <View style={{ flex: 1 }}><Field value={pl[g.id] ?? ''} onChangeText={t => setPl({ ...pl, [g.id]: t })} keyboardType="decimal-pad" placeholder={g.myPledge ? `Yours: ${(g.myPledge / 100).toFixed(0)} — 0 to withdraw` : 'Your pledge'} /></View>

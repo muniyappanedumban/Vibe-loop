@@ -6,7 +6,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 
 type Dispute = { id: string; form: string; owner: string | null; at: number; why: string; billed: boolean; amount: number; reason: string };
-type Settings = { billing: { enabled: boolean; pricePaise: number | null }; joinCaps: { group: number; town: number }; maxFormsPerOwner: number; maxResponsesPerForm: number; notify: boolean; effectivePricePaise: number | null; billingLive: boolean };
+type Settings = { billing: { enabled: boolean; pricePaise: number | null; leadsFree: boolean; chargeWhen: 'after' | 'before' | 'both'; applyFeeOn: boolean; applyFeePaise: number }; joinCaps: { group: number; town: number }; maxFormsPerOwner: number; maxResponsesPerForm: number; notify: boolean; effectivePricePaise: number | null; billingLive: boolean };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -35,13 +35,16 @@ function Price({ can, money }: { can: boolean; money: boolean }) {
   const put = async (body: object) => { setBusy(true); setMsg(''); try { await api('/admin/leads/settings', { method: 'PUT', body: { ...body, reason: why.trim() } }); setE({}); setWhy(''); setMsg('Saved'); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
   return <Gate rs={[r]}>{() => { const s = r.data!; const ready = why.trim().length >= 5 && !busy; const n = (k: string, now: number) => Number(e[k] ?? now);
     const field = (k: string, l: string, now: number | string, off: boolean) => <tr><td><label htmlFor={`lead-${k}`}>{l}</label></td><td className="r"><input id={`lead-${k}`} type="number" min={1} style={{ width: 120 }} disabled={off} value={e[k] ?? now} onChange={x => setE({ ...e, [k]: x.target.value })} /></td></tr>;
-    const save = () => put({ ...('price' in e ? { billing: { pricePaise: e.price ? Math.round(Number(e.price) * 100) : null } } : {}), ...('group' in e || 'town' in e ? { joinCaps: { group: n('group', s.joinCaps.group), town: n('town', s.joinCaps.town) } } : {}),
+    const save = () => put({ ...('price' in e || 'fee' in e ? { billing: { ...('price' in e ? { pricePaise: e.price ? Math.round(Number(e.price) * 100) : null } : {}), ...('fee' in e ? { applyFeePaise: Math.max(0, Math.round(Number(e.fee || 0) * 100)) } : {}) } } : {}), ...('group' in e || 'town' in e ? { joinCaps: { group: n('group', s.joinCaps.group), town: n('town', s.joinCaps.town) } } : {}),
       ...('forms' in e ? { maxFormsPerOwner: n('forms', 0) } : {}), ...('answers' in e ? { maxResponsesPerForm: n('answers', 0) } : {}) });
     return <Card title="Price and limits" extra={<Pill tone={s.billingLive ? 'mint' : 'gray'}>{s.billingLive ? `${rs(s.effectivePricePaise!)} for each valid lead` : 'Leads are free'}</Pill>}>
       {can ? <input aria-label="Reason" style={{ width: '100%' }} placeholder="First write why you change something (5 characters or more)" maxLength={300} value={why} onChange={x => setWhy(x.target.value)} /> : null}
       <div className="row mt"><Toggle label="Charge for valid leads" on={s.billing.enabled} disabled={!ready || !can || !money} onClick={() => put({ billing: { enabled: !s.billing.enabled } })} /><span className="small">Charge for valid leads</span></div>
+      <div className="row mt"><Toggle label="Leads are free" on={s.billing.leadsFree} disabled={!ready || !can || !money} onClick={() => put({ billing: { leadsFree: !s.billing.leadsFree } })} /><span className="small">Leads are free (nothing is charged while on)</span></div>
+      <div className="row mt"><label className="small" htmlFor="lead-when">When to charge</label><select id="lead-when" value={s.billing.chargeWhen} disabled={!ready || !can || !money} onChange={x => put({ billing: { chargeWhen: x.target.value } })}><option value="after">After each valid lead</option><option value="before">Deposit before the form goes live</option><option value="both">Deposit, then each lead after it is used</option></select></div>
+      <div className="row mt"><Toggle label="Fee to answer a form" on={s.billing.applyFeeOn} disabled={!ready || !can || !money} onClick={() => put({ billing: { applyFeeOn: !s.billing.applyFeeOn } })} /><span className="small">Fee to answer a form (never for job applications)</span></div>
       <div className="row mt"><Toggle label="Tell the business about each new lead" on={s.notify} disabled={!ready || !can} onClick={() => put({ notify: !s.notify })} /><span className="small">Tell the business about each new lead</span></div>
-      <table className="mt"><tbody>{field('price', 'Price of a valid lead (₹1 to ₹9)', s.billing.pricePaise == null ? '' : s.billing.pricePaise / 100, !can || !money)}{field('forms', 'Open forms for one business', s.maxFormsPerOwner, !can)}{field('answers', 'Answers to one form', s.maxResponsesPerForm, !can)}
+      <table className="mt"><tbody>{field('price', 'Price of a valid lead (₹1 to ₹9)', s.billing.pricePaise == null ? '' : s.billing.pricePaise / 100, !can || !money)}{field('fee', 'Fee to answer a form (₹)', s.billing.applyFeePaise / 100, !can || !money)}{field('forms', 'Open forms for one business', s.maxFormsPerOwner, !can)}{field('answers', 'Answers to one form', s.maxResponsesPerForm, !can)}
         {field('group', 'People in a Hush group joined through a form', s.joinCaps.group, !can)}{field('town', 'People in a Hood joined through a form', s.joinCaps.town, !can)}</tbody></table>
       {s.effectivePricePaise != null && s.effectivePricePaise !== s.billing.pricePaise ? <p className="note">The price book sets the price now: {rs(s.effectivePricePaise)}.</p> : null}
       {can ? <button className="btn sm mt" disabled={!ready || !Object.keys(e).length} onClick={save}>Save</button> : null}{msg ? <p className="small" role="status">{msg}</p> : null}</Card>; }}</Gate>;
@@ -50,5 +53,20 @@ function Price({ can, money }: { can: boolean; money: boolean }) {
 export function LeadsDesk() {
   const { Gate } = KIT; const me = useApi<{ perms: string[] }>('/admin/me/permissions');
   return <Gate rs={[me]}>{() => { const has = (p: string) => me.data!.perms.includes(p);
-    return <><Disputes can={has('finance.write')} />{has('config.read') ? <Price can={has('config.write')} money={has('finance.write')} /> : null}</>; }}</Gate>;
+    return <><Disputes can={has('finance.write')} />{has('finance.read') ? <Reveals /> : null}{has('config.read') ? <Price can={has('config.write')} money={has('finance.write')} /> : null}</>; }}</Gate>;
+}
+
+/* L1452 masked contact: the switch (features.maskedContact, OFF by default; turned on in Feature centre) and who showed which lead's
+   phone and email, newest first. GET /admin/leads/reveals (finance.read). Staff never see the contact itself. */
+type Reveal = { response: string; form: string | null; formName: string | null; by: string | null; at: number | null };
+function Reveals() {
+  const { Gate } = KIT; const q = useApi<{ on: boolean; items: Reveal[] }>('/admin/leads/reveals?limit=100');
+  return <section className="card"><div className="card-h"><h3>Masked contact</h3></div>
+    <Gate rs={[q]}>{() => <>
+      <p className="muted">{q.data!.on ? 'On: businesses see a lead\'s phone and email only after they choose to show them, and each one is recorded here.'
+        : 'Off: businesses see phone and email as before. Turn on maskedContact in Feature centre to hide them until shown.'}</p>
+      {q.data!.items.length ? <div className="table-wrap"><table><thead><tr><th>When</th><th>Business</th><th>Form</th><th>Lead</th></tr></thead>
+        <tbody>{q.data!.items.map(r => <tr key={r.response}><td>{r.at ? when(r.at) : ''}</td><td>{r.by ? '@' + r.by : ''}</td><td>{r.formName ?? r.form ?? ''}</td><td className="muted">{r.response}</td></tr>)}</tbody></table></div>
+        : <p className="muted">No contact has been shown yet.</p>}
+    </>}</Gate></section>;
 }

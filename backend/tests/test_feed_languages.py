@@ -31,3 +31,10 @@ def test_a_person_chooses_and_the_place_choice_stays(client, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "feedLanguages", False)
     with SessionLocal() as db: assert RK.user_context(db, db.get(M.User, "usr_riya"))["langs"] == set()
     assert put(langs=[]).json()["langs"] == []
+
+
+def test_the_feed_page_knows_which_state_is_used(client, riya):
+    """Seen on a phone: "More posts from my state" could be on for somebody whose state nobody knows."""
+    d = client.get("/me/discovery", headers=riya).json()
+    from app.db import SessionLocal
+    with SessionLocal() as db: assert d["profileState"] == db.get(M.User, "usr_riya").state

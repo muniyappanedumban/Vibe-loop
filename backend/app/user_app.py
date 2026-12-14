@@ -24,8 +24,11 @@ SETTINGS = [
     _s("defaults.glow.privateProfile", "glow", "New profiles are private", "bool", False, help="Default for new accounts; users can change it."),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
+    _s("limits.chatUpiMaxRupees", "hush", "UPI in chat: most one request may ask (₹)", "int", 2000, True, "features.chatUpi. The payer's own UPI app also applies its bank limits.", min=1, max=100000),
     _s("limits.orgDefaultSeats", "global", "Seats a new organisation workspace starts with", "int", 5, True, "Also counts for an organisation that has never saved anything in its workspace.", min=1, max=10000),
     _s("limits.postVideoMaxSec", "glow", "Full video max length (s)", "int", 60, True, "vlq #378: longest 'Full video' Drop after trimming (also the cap for videos in carousels).", min=5, max=3600),
+    _s("limits.spotlightDays", "glow", "Stage: days counted", "int", 7, True, "R164: how far back Stage looks for the most-watched short videos.", min=1, max=30),
+    _s("limits.spotlightSize", "glow", "Stage: videos shown", "int", 20, True, "R164: how many videos Stage shows.", min=5, max=50),
     _s("limits.shortVideoMaxSec", "glow", "Short (Flick) max length (s)", "int", 60, True, "vlq #378: longest Short after trimming; the app's trim slider stops here.", min=5, max=180),
     _s("limits.videoMinSec", "glow", "Video min length (s)", "int", 1, True, "vlq #378: shortest video Drop after trimming.", min=1, max=30),
     _s("limits.blinkVideoMaxSec", "glow", "Blink video max length (s)", "int", 60, True, min=5, max=600),
@@ -39,10 +42,16 @@ SETTINGS = [
     _s("limits.jobVideoMaxSec", "glow", "Job video: max length (s)", "int", 120, True, min=5, max=600),
     _s("limits.otherVideoMaxSec", "glow", "Other video: max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.maxPhotosPerPost", "glow", "Max photos per post", "int", 10, True, min=1, max=20),
+    _s("limits.lowBatteryPct", "glow", "Low-battery mode starts at (%)", "int", 20, True, "Decision 14: features.lowBatteryMode", min=5, max=50),
+    _s("limits.nammaVoiceMaxSec", "glow", "Namma Voice: longest voice post (s)", "int", 60, True, "L992: features.nammaVoice (/namma-voice)", min=5, max=300),
     _s("limits.postTextMax", "glow", "Post caption length (at most 2200)", "int", 2200, True, "R96: admins may lower it under the 2200 ceiling", min=100, max=2200),
     _s("limits.postTagsMax", "glow", "Hashtags per post (at most 20)", "int", 20, True, "R96", min=0, max=20),
     _s("defaults.onboarding.steps", "global", "Onboarding v2 steps (new accounts)", "multi", ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"], True,
        "Untick a step to skip it for new sign-ups. Master switch: feature onboardingV2.", options=["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"]),
+    _s("limits.allowedPhotoFormats", "glow", "Photo formats people may upload", "multi", ["jpg", "png", "webp", "gif"], True,
+       "UX (7 Dec): the server refuses a photo whose format is not switched on here. Default: every format the upload takes today. An empty list refuses every photo upload (the admin's choice).", options=["jpg", "png", "webp", "gif"]),
+    _s("limits.allowedVideoFormats", "glow", "Video formats people may upload", "multi", ["mp4", "mov", "webm"], True,
+       "UX (7 Dec): the server refuses a video whose format is not switched on here. Default: every format the upload takes today. An empty list refuses every video upload (the admin's choice).", options=["mp4", "mov", "webm"]),
     _s("limits.maxDrafts", "glow", "Drafts kept per account (Draftbox)", "int", 50, True, min=1, max=500),
     _s("defaults.glow.schedulePosts", "glow", "Scheduled posts (pick a future publish time)", "bool", True, True, "Off: new posts can't be scheduled; already-scheduled posts still go out."),
     _s("limits.scheduleMaxDays", "glow", "Furthest a post can be scheduled (days)", "int", 30, True, min=1, max=30),
@@ -71,7 +80,11 @@ SETTINGS = [
     _s("limits.edgeRatePerUser10m", "global", "Follows / likes / saves per person per 10 min", "int", 300, True, "Block and restrict are never counted.", min=10, max=100_000),
     _s("limits.edgeRatePerIp10m", "global", "Follows / likes / saves per IP per 10 min", "int", 30000, True, "Many people share one IP: keep high.", min=100, max=10_000_000),
     _s("limits.creditsMaxBalance", "global", "Credits: most one person can hold (points, never money)", "int", 100000, True, "R90 credits (vibeloop5).", min=1, max=10_000_000),
+    _s("limits.voiceCaptionMaxSec", "glow", "Voice caption on a photo Drop: longest (s)", "int", 60, True, "L1166: features.voiceCaption (voice_bits.py).", min=5, max=120),
     _s("limits.uploadOpenSessions", "glow", "Unfinished resumable uploads per person", "int", 20, True, "R96: each reserves disk until finished or the 24 h cleanup.", min=1, max=100),
+    _s("limits.creatorLinksMax", "glow", "Links on a creator profile", "int", 5, True, "L1179: features.multiIdentity (/me/identity/creator)", min=1, max=10),
+    _s("limits.townBoardPosts", "hush", "Posts on a Hood's Tribe Board", "int", 20, True, "L1025: features.townBoard (/towns/{tid}/board/posts)", min=1, max=100),
+    _s("limits.townFileMaxMb", "hush", "Largest file in a Hood's file library (MB)", "int", 25, True, "L1246: features.townFiles (/towns/{tid}/files); never above limits.fileMaxMB", min=1, max=200),
     _s("limits.transferMaxFiles", "glow", "Files per folder transfer", "int", 500, True, "R96.", min=1, max=5000),
     _s("limits.profileVideoMaxSec", "glow", "Profile video max length (s)", "int", 30, True, "R96: the clip on a Glow profile.", min=5, max=120),
     _s("limits.cutroomMaxSec", "glow", "Joined video (Cut Room) max length (s)", "int", 180, True, "R96: total length after joining clips. At most 10 min: the render worker's FFmpeg timeout is fixed, so longer joins could fail.", min=10, max=600),
@@ -91,6 +104,7 @@ SETTINGS = [
     _s("addons.glow.kudosPerDay", "glow", "Kudos each person can give per day", "int", 5, True, min=1, max=100),
     # ---------------- Hush ----------------
     _s("defaults.hush.whoCanMessage", "hush", "Default: who can message", "enum", "everyone", options=AUD3),
+    _s("defaults.hush.tones", "hush", "Tones people can preview in Hush notifications (features.tonePreview)", "multi", ["point", "win"], options=["move", "hit", "dice", "point", "win", "out"]),
     _s("defaults.hush.readReceipts", "hush", "Default: read receipts on", "bool", True),
     _s("defaults.hush.lastSeen", "hush", "Default: who sees last seen", "enum", "everyone", options=AUD3),
     _s("defaults.hush.typing", "hush", "Default: typing indicators on", "bool", True),
@@ -107,7 +121,14 @@ SETTINGS = [
     _s("addons.hush.tab", "hush", "Add-on: Hush Tab (split expenses in chats)", "bool", True, True),
     _s("addons.hush.safeArrival", "hush", "Add-on: Safe Arrival (check-in timer that alerts friends)", "bool", True, True),
     _s("addons.hush.safeArrivalMaxHours", "hush", "Safe Arrival: longest timer (hours)", "int", 12, True, min=1, max=72),
+    _s("limits.copyrightRepeatStrikes", "glow", "Copyright takedowns before the author is flagged as a repeat infringer (0 = off)", "int", 0, True, min=0, max=100),
     _s("limits.maxGroupSize", "hush", "Max group size", "int", 50, True, min=2, max=1024),
+    _s("limits.boostLevel1", "hush", "Group boosts needed for level 1 (with features.groupBoost)", "int", 2, True, min=1, max=10000),
+    _s("limits.boostLevel2", "hush", "Group boosts needed for level 2", "int", 7, True, min=1, max=10000),
+    _s("limits.boostLevel3", "hush", "Group boosts needed for level 3", "int", 14, True, min=1, max=10000),
+    _s("limits.boostTopicsPerLevel", "hush", "Extra group topics each boost level gives", "int", 25, True, min=0, max=1000),
+    _s("limits.boostRolesPerLevel", "hush", "Extra group roles each boost level gives", "int", 5, True, min=0, max=1000),
+    _s("limits.botPerMinute", "hush", "Group bots: messages a minute per bot (with features.groupBots)", "int", 20, True, min=1, max=600),
     _s("limits.fileMaxMB", "hush", "Max chat file size (MB)", "int", 100, True, min=1, max=1024),
     _s("limits.voiceNoteMaxSec", "hush", "Voice note max length (s)", "int", 300, True, min=5, max=300),
     _s("limits.chatVideoMaxSec", "hush", "Chat video / video note max length (s)", "int", 60, True, min=5, max=600),
@@ -121,13 +142,25 @@ SETTINGS = [
     _s("limits.undoWindowMin", "hush", "Unsend window (min)", "int", 60, True, min=0, max=10080),
     # ---------------- Global ----------------
     _s("access.signupOpen", "global", "Sign-up open", "bool", True, True),
-    _s("auth.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
-    _s("limits.otpResendSec", "global", "OTP resend cooldown (s, 0 = off; the rate limiter still applies)", "int", 0, True, min=0, max=600),
+    _s("access.emailRequiredAtSignup", "global", "Sign-up asks for an e-mail address and its code (OFF: the mobile number alone opens a new account; the e-mail is asked for later)", "bool", True, True,
+       "ON is the behaviour before 12 Dec. OFF: an account made with only a number has no way back if the number is lost until it adds an address."),
+    _s("limits.phoneOnlyIdleDays", "global", "A number-only account unused for this many days is not opened from a phone it has never been on; the number starts a new account instead (0 = never)", "int", 180, True,
+       "Mobile numbers are given to new people after a long time unused. Applies only to accounts with no e-mail and no two-step sign-in. The old account is kept; staff can recover it.", min=0, max=3650),
+    _s("limits.handleChangeCooldownDays", "global", "Days between two @ID changes (0 = any time)", "int", 0, True, "The old @ID stays reserved for 30 days either way.", min=0, max=365),
+    _s("access.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
+    _s("limits.smsPerDayTotal", "global", "Sign-in SMS for the whole service per day (0 = no total)", "int", 3000, True, "R162: an SMS costs money; a total stops a flood of new numbers. Reaching it is logged as an error.", min=0, max=1_000_000),
+    _s("limits.perAddressPerMinute", "global", "Requests per network address per minute, every route (0 = off)", "int", 0, True, "R162: a coarse cap in front of the per-route limits. Mobile networks put many people behind one address: keep it high (e.g. 3000).", min=0, max=100_000),
+    _s("limits.aiPerDay", "global", "AI tools: uses per person per day, all tools together (0 = no cap; the hourly rate limit still applies)", "int", 0, True, "AI-area gap L1560: a cost cap on our own AI servers (captions, voice typing, Saathi, Studio Write).", min=0, max=10000),
+    _s("limits.aiPerDayEach", "global", "AI tools: uses per person per day for each tool (0 = no cap)", "int", 0, True, "L1560: one tool can't use up the whole day.", min=0, max=10000),
+    _s("limits.otpResendSec", "global", "OTP resend cooldown (s). 0 = default: no wait at sign-up, 30 s at sign-in. Sign-in never waits less than 15 s; the rate limiter still applies", "int", 0, True, min=0, max=600),
     _s("limits.walletMaxBalance", "global", "Wallet: most credits one person can hold", "int", 100000, True, "R136 wallet credits (separate from Points).", min=1, max=10_000_000),
     _s("limits.walletAdminSingleMax", "global", "Wallet: credits one finance person may add or take at once", "int", 500, True, "R136: above this a second person approves (makerchecker).", min=1, max=1_000_000),
     _s("limits.adLocationDays", "global", "Days the place kept for ads targeting is used before it is deleted", "int", 30, True, "R144: one coarse point per person, overwritten, never a history.", min=1, max=90),
     _s("privacy.pushPreview", "global", "Push previews on Glow (names and words in the notification)", "bool", False, True, "R125: OFF = Glow pushes say only what happened ('New comment'); Hush never shows words. Expo's servers are outside India: turning this on is the owner's decision."),
     _s("fees.companyReviewFee", "global", "Charge for the company verification review", "bool", False, True, "On: a paid review order is needed before an organisation asks to be verified. The fee is asked back when no review happens. Payment never buys approval."),
+    _s("fees.companyReviewRefundText", "global", "Company review fee: words shown before paying", "str", "Pay the company review fee first. If we close your request without reviewing it, the fee is refunded to where you paid from.", True, "Owner decision 1: shown on the verify screen when the fee is asked. The amount is the price in Admin > Prices (Verification).", maxLen=300),
+    _s("fees.jobPostingFee", "global", "Charge for posting a job", "bool", False, True, "R149: on, a paid job-posting order (Admin > Prices, Jobs) is needed to post a job; one order, one posting. Payment never buys approval; candidates never pay."),
+    _s("fees.meetingFee", "global", "Charge for hosting an official meeting", "bool", False, True, "R149: on, a paid meeting order (Admin > Prices, Meetings) is needed to host one; one order, one meeting. Invited people and candidates never pay."),
     _s("security.twoFactor", "global", "Two-factor sign-in (authenticator app)", "bool", True, True, "Off: users can't turn it on and sign-in skips the 2FA step (existing setups are kept)."),
     _s("security.signupBotCheck", "global", "Bot check at sign-up (proof-of-work + honeypot + throwaway email block)", "bool", False, True, "Turn on once the app version that solves /auth/challenge is live; older apps then can't sign up."),
     _s("security.signupPowBits", "global", "Bot check difficulty (bits)", "int", 18, True, "Higher = slower for bots and phones. 18 ≈ under a second on a mid-range phone.", min=12, max=24),
@@ -148,8 +181,19 @@ SETTINGS = [
     _s("privacy.deletionGraceDays", "global", "Days before a deleted account is erased (can cancel meanwhile)", "int", 30, True, min=0, max=90),
     _s("privacy.selfExport", "global", "Users can download their data", "bool", True, True),
     _s("privacy.nominee", "global", "Users can nominate someone to exercise their data rights (DPDP Act s14)", "bool", True, True),
+    _s("privacy.guardNewDays", "global", "How many days an account counts as new for \"hold comments from new accounts\" (B8)", "int", 7, True, min=1, max=90),
     _s("safety.ageGate", "global", "Ask birth date at sign-up", "bool", True, True, "Always on: sign-up asks for a date and 18+ whatever is set here. Keep it on, older apps hide the field when it is off."),
     _s("safety.minAge", "global", "Minimum age to sign up", "int", 18, True, min=18, max=21),
+    _s("safety.signupIdKinds", "global", "ID proofs that open a new account", "multi", ["aadhaar", "pan", "voter_id", "driving_licence", "passport"], True,
+       "Used only while the switch signupId is on (R193). Aadhaar is the masked one only. At least one stays ticked.", options=["aadhaar", "pan", "voter_id", "driving_licence", "passport"]),
+    _s("safety.ageContentAllowed", "global", "Age-marked content that may be shown at all", "multi", ["adult", "alcohol", "gambling", "violence", "dating"], True,
+       "Used while the switch adultBlock is on (R193). An unticked kind is hidden from everyone; a ticked one only from people under the age below.", options=["adult", "alcohol", "gambling", "violence", "dating"]),
+    _s("safety.ageContentMinAge", "global", "Age to see age-marked content", "int", 18, True, min=18, max=21),
+    _s("safety.minAgeGlow", "glow", "Age to use Glow", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.minAgeHush", "hush", "Age to use Hush", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.minAgeBlink", "glow", "Age to use Blink", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.minAgeDrift", "glow", "Age to use Drift (discovery and search)", "int", 18, True, min=16, max=21, help="Used while the switch sectionAge is on. Never below the app's own minimum."),
+    _s("safety.teenSignupAge", "global", "Youngest age to sign up with a guardian's consent", "int", 16, True, min=16, max=18, help="Used only while the switch teenSignup AND guardian consent are both on (R193). Under 18 can't post or message until a parent approves."),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
     _s("safety.moderatorsSpeakUp", "global", "Moderators may decide Speak Up reports", "bool", False, True, "Off: only support staff and the owner decide them. On: moderators can also warn, remove and suspend there, but not answer payment or account tickets."),
@@ -173,6 +217,9 @@ SETTINGS = [
     _s("limits.mentionsNotifyMax", "glow", "@mentions in one post/comment that notify", "int", 10, True, "R96: was MAX_MENTIONS (extra mentions stay as text, unnotified)", min=0, max=50),
     _s("limits.postColoursPerMin", "glow", "Photos given a search colour per minute", "int", 20, True, "G16 colour search; raise it if new photos take long to appear", min=1, max=600),
     _s("limits.groupNotifyWindowMin", "hush", "Minutes between two pushes of one unopened group", "int", 10, True, "Group message push (features.groupMessagePush)", min=1, max=1440),
+    _s("limits.chatMultiSendMax", "hush", "Files sent at once in a chat", "int", 10, True, "L1203: features.chatMultiSend (POST /conv/{cid}/messages/batch)", min=2, max=50),
+    _s("limits.requestMessages", "hush", "Messages a person may send before their message request is accepted (0 = no limit)", "int", 0, True, "Owner 13 Dec: message anyone without waiting; a Vibe reply does not count", min=0, max=20),
+    _s("limits.requestMessagesPerHour", "hush", "Messages an hour to someone who has not replied yet (flood limit)", "int", 20, True, "Owner 13 Dec: protects the receiver; a Vibe reply does not count", min=1, max=200),
     _s("limits.messageTextMax", "hush", "Chat message length (characters; at most 4000)", "int", 4000, True, "R96: admins may lower it; 4000 stays the hard ceiling", min=100, max=4000),
     _s("limits.nameMax", "global", "Display name length (at most 60)", "int", 60, True, "R96: admins may lower it under the 60 ceiling", min=10, max=60),
     _s("limits.bioMax", "glow", "Glow bio length (at most 300)", "int", 300, True, "R96", min=20, max=300),
@@ -185,19 +232,21 @@ SETTINGS = [
     _s("access.maintenance", "global", "Maintenance mode", "bool", False, True, "On: non-staff API calls get 503; the app shows the message."),
     _s("access.maintenanceMessage", "global", "Maintenance message", "str", "We're tuning things up — back soon.", maxLen=200),
     _s("access.readOnly", "global", "Read-only mode", "bool", False, True, "On: everyone can browse and sign in; posting, messaging and payments wait (503). Staff exempt. Gentler than maintenance."),
-    _s("access.readOnlyMessage", "global", "Read-only message", "str", "VibeLoop is read-only for a short while — you can browse, posting will be back soon.", maxLen=200),
+    _s("access.readOnlyMessage", "global", "Read-only message", "str", "LoopVib is read-only for a short while — you can browse, posting will be back soon.", maxLen=200),
     _s("access.minAppVersion", "global", "Minimum app version", "version", "0.0.0", True, "Clients sending X-App-Version below this get 426 when force update is on."),
     _s("access.forceUpdate", "global", "Force update", "bool", False, True),
     _s("access.latestAppVersion", "global", "Latest app version (optional update)", "version", "0.0.0", False, "Apps older than this see a dismissible 'update available' note (EM-17-146). Use Minimum + Force update for required updates."),
-    _s("access.updateMessage", "global", "Optional update message", "str", "A new version of VibeLoop is available.", maxLen=160),
+    _s("access.updateMessage", "global", "Optional update message", "str", "A new version of LoopVib is available.", maxLen=160),
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]
 # R96 (owner: everything admin-controlled) — vibeloop5's lane; defaults equal the old constants, bounds keep them sane
 SETTINGS += [
     _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),
+    _s("limits.bizBroadcastsPerDay", "global", "Broadcasts a business may send a day", "int", 2, True, "R163: against spam", min=1, max=10),
     _s("limits.shopTagsMax", "glow", "Product tags per post", "int", 5, True, "R96: was MAX_TAGS", min=1, max=20),
     _s("limits.bookingHoldMin", "global", "Minutes an unpaid booking holds its slot", "int", 30, True, "R96: was HOLD_MS", min=5, max=240),
+    _s("limits.chosenPeopleMax", "global", "People a Drop can be shared with", "int", 200, True, "Drops and Flicks for chosen people", min=1, max=500),
     _s("limits.adsMaxBrands", "global", "Active brands per business", "int", 20, True, "R96: was MAX_BRANDS", min=1, max=200),
     _s("limits.campaignMaxAudience", "global", "Most people one notification campaign may reach", "int", 200000, True, "R96: was MAX_AUDIENCE (marketing consent still required)", min=100, max=5000000),
     _s("limits.adLeadRetentionDays", "global", "Days ad leads are kept before deletion", "int", 90, True, "R96: was LEAD_DAYS; 90 is the most (DPDP). Lowering it deletes older leads at the next purge, which cannot be undone", min=7, max=90),
@@ -280,6 +329,11 @@ def validate(override: dict) -> str | None:
                 if top == "limits" and isinstance(v, (int, float)) and not isinstance(v, bool): continue  # other agents' numeric limits
                 return f"Unknown setting: {p}"
             if err := check_value(BY_PATH[p], v): return err
+    sf = override.get("safety") if isinstance(override.get("safety"), dict) else {}
+    young = [k for k in ("teenSignupAge", "minAgeGlow", "minAgeHush", "minAgeBlink", "minAgeDrift")
+             if isinstance(sf.get(k), int) and not isinstance(sf.get(k), bool) and sf[k] < 18]
+    if young and sf.get("parentalConsent") is not True:   # owner 12 Dec: under 18 only with verifiable parental consent switched on
+        return f"Ages under 18 ({', '.join('safety.' + k for k in young)}) need safety.parentalConsent switched on"
     return None
 
 def get(cfg: dict, path: str):
@@ -302,8 +356,9 @@ def get(cfg: dict, path: str):
 # A yes/no setting nobody can read: which answer protects people? Named one by one. Those that could shut out the very staff who repair the row
 # (or everybody: apps and senders that aren't there) keep their default, and it is logged. Everything else: off.
 PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
-              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival", "security.atoDetection"}
-KEEP_DEFAULT = {"safety.moderatorsSpeakUp", "safety.pushSandbox", "privacy.pushPreview", "security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
+              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival", "security.atoDetection",
+              "access.emailRequiredAtSignup"}      # unreadable: the e-mail step stays (an account by its number alone has no way back without it)
+KEEP_DEFAULT = {"safety.moderatorsSpeakUp", "safety.pushSandbox", "privacy.pushPreview", "security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "access.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
 def unreadable(path: str):
     from .feature_registry import _tell
     _tell("setting can't be read", path)

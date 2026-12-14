@@ -8,7 +8,7 @@ describe('feature privacy sections', () => {
   it('always shows all three sections, each with the applies-when line, with no network at all', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
     const t = render(<FeaturePrivacy />).container.textContent || '';
-    for (const h of ['Your VibeLoop ID', 'Emergency info (optional)', 'Verification documents (optional seals)']) expect(t).toContain(h);
+    for (const h of ['Your LoopVib ID', 'Emergency info (optional)', 'Verification documents (optional seals)']) expect(t).toContain(h);
     expect((t.match(/Applies when this feature is available to you:/g) || []).length).toBe(3);
     expect(t).toMatch(/call 112/); expect(t).toMatch(/masked Aadhaar/); expect(t).toMatch(/tell you every time it is opened/);
     expect(fetchSpy).not.toHaveBeenCalled(); fetchSpy.mockRestore();

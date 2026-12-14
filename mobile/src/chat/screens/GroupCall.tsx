@@ -1,9 +1,16 @@
+import { skylineOn } from '../../theme/skylineTheme';
+import { LightStatusBar } from '../../components/LightStatusBar';
+import { liveSheet } from '../../theme/liveSheet';
 // Hush group calls (mesh WebRTC, up to limits.groupCallMax people). Signalling: call.group.* over /ws.
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
 import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { rtcConfig } from '../../lib/callIce';
+import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
+import { useSound } from '../../lib/soundPrefs';
+import { useHeadset } from '../../lib/soundNative';
+import { hasControls } from '../../components/SoundControls';
 import { canShareScreen } from '../../lib/canShareScreen';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
@@ -11,12 +18,15 @@ import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
 import { inOneCall, notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput } from 'react-native';
+import { KeyboardAvoidingView, View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput, LayoutAnimation } from 'react-native';
+import { useMotion } from '../../lib/motion';
+import { DUR } from '../../theme/motionTokens';
+import { loudest } from '../speakerRule';
 import { CAvatar } from '../ui';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
-import { feature } from '../../lib/config';
+import { feature, useConfig } from '../../lib/config';
 import { useSocial } from '../../store/useSocial';
 import { callIsReal, callRang, callShown } from '../../lib/vaultState';
 import { joinSfu, SfuHandle, SfuPeer } from '../sfuCall';
@@ -33,7 +43,11 @@ export function startGroupCalls(nav: { navigate: (r: string, p?: any) => void; i
   onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady() && !inOneCall()) { callRang(ev.convId); nav.navigate('GroupCall', { ...ev, ring: true }); } });
 }
 
-export function GroupCall(p: any) { return <GroupRoom key={p.route?.params?.callId ?? 'new'} {...p} />; }   // another group's ring is another call
+/** Outside the call page on purpose: made inside it, every redraw built a new button and the tap on it was lost. */
+const Btn = ({ on, icon, label, onPress, bg }: { on?: boolean; icon: any; label: string; onPress: () => void; bg?: string }) => {  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }}
+      style={[gs.btn, { backgroundColor: bg ?? (on ? '#fff' : 'rgba(255,255,255,.18)') }]}><ChatIcon name={icon} size={26} color={on && !bg ? '#0B1F24' : '#fff'} /></Pressable>); };
+export function GroupCall(p: any) { return <><LightStatusBar /><GroupRoom key={p.route?.params?.callId ?? 'new'} {...p} /></>; }   // L1794: light clock and icons on the dark call   // another group's ring is another call
 function GroupRoom({ navigation, route }: any) {
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
   const prm = route?.params ?? {}; const media: 'audio' | 'video' = prm.media === 'video' ? 'video' : 'audio';
@@ -67,14 +81,18 @@ function GroupRoom({ navigation, route }: any) {
     } catch (e: any) { setErr(e?.message ?? "Couldn't join the bigger call"); }
   };
   const loadRoom = async () => { if (!rooms || !callId.current) return; try { const r = await call<Room & { mode?: string }>('GET', `/calls/group/${callId.current}/room`); setRoom(r); if (r.mode === 'sfu') goSfu(); } catch {} };
+  // R164 stage (features.groupStage, OFF): the host picks speakers; everyone else listens (the server gives listeners nothing to send)
+  const stageOn = feature('groupStage') && rooms; const [stage, setStage] = useState<{ on: boolean; speakers: string[] }>({ on: false, speakers: [] });
+  const setStageTo = async (b: { on: boolean; speakers: string[] }) => { try { setStage(await call('PUT', `/calls/group/${callId.current}/stage`, b)); loadRoom(); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
+  useEffect(() => { const off = onEvent('call.group.stage', ev => { if (ev.callId === callId.current) { setStage({ on: ev.on, speakers: ev.speakers }); loadRoom(); } }); return () => { off(); }; }, []);
   const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
 
   const left = useRef(0);   // left while the camera was still opening: it must not stay on
   const getMedia = async (since: number) => {
     if (local.current) return local.current;
-    if (!RTC?.RTCPeerConnection) throw new Error("This version of VibeLoop can't make calls. Please update it.");
+    if (!RTC?.RTCPeerConnection) throw new Error("This version of LoopVib can't make calls. Please update it.");
     if (since !== left.current) throw new Error('The call has ended');
-    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
+    const s = await RTC.mediaDevices.getUserMedia({ audio: micNow(), video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
     if (since !== left.current || gone.current || phaseRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); throw new Error('Call ended'); }
     local.current = s; redraw(); return s;
   };
@@ -168,6 +186,13 @@ function GroupRoom({ navigation, route }: any) {
   const tell = (st: any) => callId.current && rtSend({ type: 'call.group.status', callId: callId.current, state: st });
   // Screen share (only when the host allows it): swap the camera track for the screen track on every peer, no renegotiation.
   const [sharing, setSharing] = useState(false); const screen = useRef<any>(null);
+  const bgOn = useConfig(c => (c.cfg.features as any)?.callBackground === true); const [bgWorks, setBgWorks] = useState(false); const [blur, setBlur] = useState(false);   // decision 12 (OFF)
+  useEffect(() => { if (bgOn) require('../sfuCall').backgroundWorks().then(setBgWorks); }, [bgOn]);
+  const [backdrop, setBackdrop] = useState<string>('none');   // a picture behind me, drawn in this browser (chat/callBackdrops)
+  const toggleBlur = () => { const on = !blur; sfu.current?.setBackground(on ? 'blur' : 'none').then(() => { setBlur(on); setBackdrop('none'); }).catch((e: any) => setErr(e.message)); };
+  const nextPicture = () => { const B = require('../callBackdrops'); const to: string = B.nextBackdrop(backdrop); const image = to === 'none' ? null : B.backdropUrl(to);
+    if (to !== 'none' && !image) { setErr('This browser can\'t change the background'); return; }
+    sfu.current?.setBackground(image ? { image } : 'none').then(() => { setBackdrop(to); setBlur(false); }).catch((e: any) => setErr(e.message)); };
   const swapVideo = (track: any) => peers.current.forEach(p => p.pc.getSenders?.().filter((x: any) => x.track?.kind === 'video' || (!x.track && track)).forEach((x: any) => x.replaceTrack?.(track)));
   const stopShare = () => { try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; swapVideo(local.current?.getVideoTracks()[0] ?? null); setSharing(false); };
   const toggleShare = async () => {
@@ -190,12 +215,18 @@ function GroupRoom({ navigation, route }: any) {
     if (sfu.current) { sfu.current.setCam(camOff).then(() => { tell({ camOff: !camOff }); setCamOff(!camOff); }).catch((e: any) => setErr(e.message)); return; } local.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); tell({ camOff: !camOff }); setCamOff(!camOff); };
   const others = people.filter(p => p.id !== me); const blockedHere = others.filter(p => blocked.includes(p.id));
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const Btn = ({ on, icon, label, onPress, bg }: { on?: boolean; icon: any; label: string; onPress: () => void; bg?: string }) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }}
-      style={[gs.btn, { backgroundColor: bg ?? (on ? '#fff' : 'rgba(255,255,255,.18)') }]}><ChatIcon name={icon} size={26} color={on && !bg ? '#0B1F24' : '#fff'} /></Pressable>);
   void tick;
+  const [sndCfg, snd] = useSound(); const [sndOpen, setSndOpen] = useState(false); const loudOut = useHeadset() === 'none' && media === 'video';   // clear sound (clearSound, OFF); a big call (onSfu) keeps its own picture rules
+  useEffect(() => { tuneMine(local.current, sndCfg, snd); peers.current.forEach(p => { tuneHeard(p.stream, sndCfg, snd, loudOut); if (!sharing && p.conn === 'connected') tuneCamera(p.pc, sndCfg, snd); }); }, [tick, sndCfg, snd, sharing, loudOut]);
+  // R72 (vibeloop4, both OFF): tiles move smoothly when someone joins or leaves; a thin outline follows who is speaking (direct calls: each peer's own audio level from WebRTC stats, nothing sent anywhere)
+  const [barH, setBarH] = useState(66); const over = 48 + barH + 12;   // the buttons take one row or two: the chat, the host's panel and my picture stay above them
+  const reflowOn = useMotion('hush.r72_hush_calls_tile_reflow'); const outlineOn = useMotion('hush.r72_hush_calls_active_speaker_outline'); const [speaking, setSpeaking] = useState<string | null>(null);
+  useEffect(() => { if (reflowOn) LayoutAnimation.configureNext(LayoutAnimation.create(DUR.base, 'easeInEaseOut', 'opacity')); }, [others.length]);
+  useEffect(() => { if (!outlineOn || onSfu) { setSpeaking(null); return; } let live = true;
+    const t = setInterval(async () => { const lv: [string, number][] = []; for (const [pid, x] of peers.current) { try { const st = await x.pc.getStats(); st.forEach((r: any) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && typeof r.audioLevel === 'number') lv.push([pid, r.audioLevel]); }); } catch {} }
+      if (live) setSpeaking(loudest(lv)); }, 600); return () => { live = false; clearInterval(t); }; }, [outlineOn, onSfu]);
   return (
-    <View style={{ flex: 1, backgroundColor: '#0B1F24', paddingTop: 56 }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: skylineOn() ? '#0C0E24' : '#0B1F24', paddingTop: 56 }}>
       <Text style={gs.title} numberOfLines={1}>{prm.title || 'Group call'}</Text>
       <Ev motionKey="hush.incoming_call" kind="pop" when={phase === 'ring'}><Ev motionKey="hush.connected" kind="pop" when={phase === 'in'} trigger={phase}><Ev motionKey="hush.call_ended" kind="pop" when={phase === 'ended'} trigger={phase}><Text style={gs.sub} accessibilityLiveRegion="polite">
         {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? 'Someone'} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}
@@ -210,24 +241,30 @@ function GroupRoom({ navigation, route }: any) {
             <Text style={gs.name} numberOfLines={1}>{x.name}{sp?.muted ? ' · muted' : ''}{sp?.screen ? ' · screen' : ''}</Text>
             {!sp ? <Text style={gs.conn}>{$t("app.chat.screens.GroupCall.connecting", "connecting…")}</Text> : null}
           </View>; }) : others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && callVideoWorks && !p.camOff;
-          return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
+          return <Ev key={x.id} motionKey="hush.r72_hush_calls_active_speaker_outline" kind="rise" when={speaking === x.id} trigger={speaking === x.id} style={{ width: others.length === 1 ? '80%' : '46%' }}><View style={[gs.tile, { width: '100%' }, speaking === x.id ? { borderWidth: 2, borderColor: '#9EF0C4' } : null]} accessible accessibilityLabel={`${x.name}${speaking === x.id ? ', speaking' : ''}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
             <CallSound stream={p?.stream} />{video ? <CallVideo stream={p!.stream} style={StyleSheet.absoluteFill} /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
             <Text style={gs.name} numberOfLines={1}>{x.name}{p?.hand ? ' · hand raised' : ''}{p?.muted ? ' · muted' : ''}</Text>
             {p && p.conn !== 'connected' ? <Text style={gs.conn}>{p.conn === 'failed' ? "can't connect (network)" : 'connecting…'}</Text> : null}
-          </View>; })}
+          </View></Ev>; })}
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>{$t("app.chat.screens.GroupCall.waiting_for_others_to_join", "Waiting for others to join…")}</Text> : null}
       </ScrollView>
-      {media === 'video' && local.current && callVideoWorks && !camOff ? <CallVideo stream={local.current} style={gs.self} mirror /> : null}
+      {media === 'video' && local.current && callVideoWorks && !camOff ? <CallVideo stream={local.current} style={[gs.self, { bottom: over }]} mirror /> : null}
       {onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.big_call", "Big call")}</Text> : null}
-      {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, borderRadius: 14, padding: 10, maxHeight: 220 }}>
+      {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, marginBottom: over, borderRadius: 14, padding: 10, maxHeight: 220 }}>
         <ScrollView>{lines.length ? lines.map((l, i) => <Text key={i} style={{ color: '#fff', marginBottom: 4 }}><Text style={{ fontWeight: '700', color: '#fff' }}>{l.who}: </Text>{l.text}</Text>) : <Text style={gs.sub}>{$t("app.chat.screens.GroupCall.messages_here_are_only_for_people_in_thi", "Messages here are only for people in this call and aren't saved.")}</Text>}</ScrollView>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><TextInput value={say} onChangeText={setSay} onSubmitEditing={chatSend} placeholder={$t("app.chat.screens.GroupCall.say_something", "Say something")} placeholderTextColor="rgba(255,255,255,.5)" maxLength={300} style={{ flex: 1, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', borderRadius: 10, paddingHorizontal: 10, height: 40 }} />
           <Pressable onPress={chatSend} accessibilityRole="button" style={{ justifyContent: 'center', paddingHorizontal: 12, backgroundColor: '#1DB954', borderRadius: 10 }}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.GroupCall.send", "Send")}</Text></Pressable></View>
       </View> : null}
-      {hostOpen && room?.host && phase === 'in' ? <View style={gs.panel}>
+      {hostOpen && room?.host && phase === 'in' ? <View style={[gs.panel, { bottom: over }]}>
         <ScrollView>
           <Pressable onPress={() => hostDo('PUT', '/lobby', { on: !room.lobby })} accessibilityRole="switch" accessibilityState={{ checked: room.lobby }} style={gs.row}>
             <Text style={gs.rowT}>{$t("app.chat.screens.GroupCall.waiting_room", "Waiting room")}</Text><Text style={gs.rowV}>{room.lobby ? 'On' : 'Off'}</Text></Pressable>
+          {stageOn ? <Pressable onPress={() => setStageTo({ on: !stage.on, speakers: stage.speakers })} accessibilityRole="switch" accessibilityState={{ checked: stage.on }} style={gs.row}>
+            <Text style={gs.rowT}>{$t("app.chat.screens.GroupCall.stage", "Stage: only speakers talk")}</Text><Text style={gs.rowV}>{stage.on ? 'On' : 'Off'}</Text></Pressable> : null}
+          {stageOn && stage.on ? others.map(x => { const sp = stage.speakers.includes(x.id);
+            return <View key={'st' + x.id} style={gs.row}><Text style={gs.rowT} numberOfLines={1}>{x.name}</Text>
+              <Pressable onPress={() => setStageTo({ on: true, speakers: sp ? stage.speakers.filter(i => i !== x.id) : [...stage.speakers, x.id] })} accessibilityRole="button" style={gs.chip}>
+                <Text style={gs.chipT}>{sp ? $t("app.chat.screens.GroupCall.to_listeners", "Move to listeners") : $t("app.chat.screens.GroupCall.to_speakers", "Invite to speak")}</Text></Pressable></View>; }) : null}
           {(room.waiting ?? []).map(id => <View key={id} style={gs.row}><Text style={gs.rowT}>{waitingNames[id] ?? 'Someone'} {$t("app.chat.screens.GroupCall.is_waiting", "is waiting")}</Text>
             <Pressable onPress={() => hostDo('POST', `/admit/${id}`)} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.let_in", "Let in")}</Text></Pressable></View>)}
           {others.map(x => { const pr = room.perms?.[x.id] ?? { mic: true, cam: true, screen: false };
@@ -238,24 +275,27 @@ function GroupRoom({ navigation, route }: any) {
               <Pressable onPress={() => hostDo('POST', `/remove/${x.id}`)} accessibilityRole="button" style={[gs.chip, { backgroundColor: '#E5484D' }]}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.remove", "Remove")}</Text></Pressable></View>; })}
         </ScrollView>
       </View> : null}
-      <View style={gs.bar}>
+      <View style={gs.bar} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))}>
         {phase === 'ring' ? <>
           <Btn icon="phone" label={$t("app.chat.screens.GroupCall.join_call", "Join call")} onPress={go} bg="#1DB954" />
           <Btn icon="close" label={$t("app.chat.screens.GroupCall.not_now", "Not now")} onPress={() => navigation.goBack()} bg="#E5484D" />
         </> : <>
           <Ev motionKey="hush.mute_in_call" kind="pop" trigger={muted}><Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /></Ev>
+          {!onSfu && hasControls(sndCfg, media === 'video') ? <Btn on={sndOpen} icon="tune" label={$t("app.components.SoundControls.title", "Sound")} onPress={() => setSndOpen(true)} /> : null}
           <Ev motionKey="hush.raise_hand" kind="wobble" when={hand} trigger={hand}><Btn on={hand} icon="wave" label={hand ? 'Lower hand' : 'Raise hand'} onPress={raise} /></Ev>
           <Btn on={chatOpen} icon="chats" label={$t("app.chat.screens.GroupCall.call_chat", "Call chat")} onPress={() => setChatOpen(!chatOpen)} />
           {media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
           {rooms && shareWorks && (onSfu || (media === 'video' && RTC?.mediaDevices?.getDisplayMedia)) && (may.screen || sharing) ? <Ev motionKey="hush.screen_share" kind="pop" trigger={sharing}><Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /></Ev> : null}
+          {bgOn && bgWorks && onSfu && media === 'video' && !camOff ? <Btn on={blur} icon="eye" label={blur ? 'Show my background' : 'Blur my background'} onPress={toggleBlur} /> : null}
+          {bgOn && bgWorks && onSfu && media === 'video' && !camOff ? <Btn on={backdrop !== 'none'} icon="image" label={backdrop === 'none' ? 'Picture behind me' : 'Behind me: ' + (require('../callBackdrops').backdropName(backdrop) ?? '')} onPress={nextPicture} /> : null}
           {room?.host ? <Btn on={hostOpen} icon="gear" label={`Host controls${room.waiting?.length ? `, ${room.waiting.length} waiting` : ''}`} onPress={() => setHostOpen(!hostOpen)} /> : null}
           <Btn icon="close" label={$t("app.chat.screens.GroupCall.leave_call", "Leave call")} onPress={() => leave()} bg="#E5484D" />
         </>}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
-const gs = StyleSheet.create({
+const gs = liveSheet(() => StyleSheet.create({
   title: { color: '#fff', fontSize: 22, fontWeight: '700', textAlign: 'center', paddingHorizontal: 20 },
   sub: { color: 'rgba(255,255,255,.75)', fontWeight: '600', textAlign: 'center', marginTop: 4 },
   err: { color: '#FFB4B4', fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 24 },
@@ -270,4 +310,4 @@ const gs = StyleSheet.create({
   rowT: { color: '#fff', fontWeight: '700', flex: 1, minWidth: 100 }, rowV: { color: '#1DB954', fontWeight: '700' },
   chip: { backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }, chipT: { color: '#fff', fontWeight: '700', fontSize: 12 },
   btn: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
-});
+}));

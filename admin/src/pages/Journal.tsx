@@ -1,5 +1,5 @@
 /* The books: every double entry, newest first, with the balance and the check on demand (both read the whole book, so never by themselves).
-   GET /admin/journal|accounts|trial-balance|integrity (finance.read); POST …/{id}/reverse, …/backfill (finance.write, audited). */
+   GET /admin/journal|accounts|trial-balance|integrity (finance.read); POST …/{id}/reverse, …/backfill (finance.write, kept in the history). */
 import { ask, sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';

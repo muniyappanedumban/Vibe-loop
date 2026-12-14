@@ -1,4 +1,5 @@
 import React from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
 import { ZOOMS, nextFlash, zoomStep, type Flash } from '../lib/zapTools';
@@ -18,8 +19,8 @@ export function ZapTools({ lens, zoom, onZoom, flash, onFlash, onGallery, busy }
     </> : null}
   </View>;
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: 16, marginBottom: 14 },
   b: { minWidth: 44, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.45)' },
   t: { color: '#fff', fontWeight: '800', fontSize: 13 },
-});
+}));

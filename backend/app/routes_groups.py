@@ -13,7 +13,7 @@ community. No new table: group settings live in Conv.state["_g"] (Conv.state is 
 Linking is a pointer only: community membership NEVER grants the private chat, and chat membership never joins the
 community. Every change posts a system message and a realtime `conv.updated` to members.
 """
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from typing import Literal
 from sqlalchemy import func, select
@@ -35,7 +35,8 @@ def settings(c: M.Conv) -> dict:
     return {"owner": owner, "admins": admins, "photo": g.get("photo"), "photoBy": g.get("photoBy"), "purpose": g.get("purpose", ""),
             "onlyAdminsPost": bool(g.get("onlyAdminsPost")), "approval": bool(g.get("approval")), "townId": g.get("townId"),
             "slowModeSec": int(g.get("slowModeSec") or 0), "rules": g.get("rules", ""),
-            "onlyAdminsMedia": bool(g.get("onlyAdminsMedia")), "allowDownload": g.get("allowDownload") is not False}
+            "onlyAdminsMedia": bool(g.get("onlyAdminsMedia")), "allowDownload": g.get("allowDownload") is not False,
+            "posters": [a for a in (g.get("posters") or []) if a in c.members], "adders": [a for a in (g.get("adders") or []) if a in c.members], "noViewOnce": bool(g.get("noViewOnce"))}   # group_perms
 
 
 def save(c: M.Conv, g: dict):
@@ -63,10 +64,27 @@ def closed(c: M.Conv) -> bool:
     return bool(g.get("closedAt") or (g.get("endsAt") and M.now_ms() >= g["endsAt"]))
 
 
-def can_post(c: M.Conv, uid: str) -> bool:
-    """Used by send paths: with onlyAdminsPost on, members read but don't post. Nobody posts in a closed group."""
+def can_post(c: M.Conv, uid: str, db: Session | None = None) -> bool:
+    """Used by send paths: with onlyAdminsPost on, members read but don't post. Nobody posts in a closed group. With `db`: people the admins picked
+    post too (features.groupPermissions)."""
     if c.group and closed(c): return False
-    return not (c.group and settings(c)["onlyAdminsPost"] and role(c, uid) not in ("owner", "admin"))
+    if not c.group or role(c, uid) in ("owner", "admin"): return True
+    g = settings(c); return not g["onlyAdminsPost"] or (db is not None and uid in g["posters"] and perms_on(db, uid))
+
+
+def perms_on(db: Session, uid: str) -> bool:
+    from .realtime import feature
+    return bool(feature(db, db.get(M.User, uid), "groupPermissions"))
+
+
+def can_add(db: Session, c: M.Conv, uid: str) -> bool:
+    if role(c, uid) in ("owner", "admin"): return True
+    g = settings(c); return uid in c.members and (not g["approval"] or (uid in g["adders"] and perms_on(db, uid)))
+
+
+def once_ok(db: Session, c: M.Conv, uid: str) -> bool:
+    """The group's admins may leave view-once messages and Quick Looks out of their group."""
+    return not (c.group and settings(c)["noViewOnce"] and perms_on(db, uid))
 
 
 def need_media(db: Session, c: M.Conv, u: M.User, att) -> None:
@@ -95,7 +113,9 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
             "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"], "slowModeSec": g["slowModeSec"], "rules": g["rules"],
             "slowWaitSec": slow_wait(db, c, u.id), "ownerOffer": o if (o := offer(c)) and u.id in (o["to"], o["by"]) else None, "onlyAdminsMedia": g["onlyAdminsMedia"], "allowDownload": g["allowDownload"],
             "openReports": len([r for r in ((c.state or {}).get(G) or {}).get("reports") or [] if not r.get("done")]) if role(c, u.id) in ("owner", "admin") else 0,
-            "roles": {i: role(c, i) for i in c.members},
+            "roles": {i: role(c, i) for i in c.members}, "canPost": can_post(c, u.id, db), "canAdd": can_add(db, c, u.id), "viewOnce": once_ok(db, c, u.id),
+            **({"posters": g["posters"], "adders": g["adders"]} if role(c, u.id) in ("owner", "admin") and perms_on(db, u.id) else {}),
+            "theme": ((c.state or {}).get(G) or {}).get("theme"),      # R167.14 VibeRooms: the theme's id (vibe_rooms)
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
             "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
             "requests": len(((c.state or {}).get(G) or {}).get("requests") or []) if role(c, u.id) in ("owner", "admin") else 0,
@@ -110,8 +130,14 @@ def changed(db: Session, c: M.Conv, u: M.User, text: str):
 
 
 @router.get("/conv/{cid}/group")
-def get_group(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return out(db, group(db, cid, u), u)
+def get_group(cid: str, memberLimit: int | None = Query(None, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """?memberLimit (membersTable on, R164): at most that many members with memberCount, and the roles of those and of every admin; the rest from GET /conv/{id}/members?cards=1."""
+    from .conv_members import table_on
+    if memberLimit and table_on(db, u): db.info["vl_member_cap"] = memberLimit
+    r = out(db, group(db, cid, u), u)
+    if db.info.get("vl_member_cap"):
+        keep = {m["id"] for m in r["members"]} | {u.id, r["owner"], *r["admins"]}; r["roles"] = {i: v for i, v in r["roles"].items() if i in keep}
+    return r
 
 
 class GroupPatch(BaseModel):
@@ -120,6 +146,7 @@ class GroupPatch(BaseModel):
     slowModeSec: int | None = None
     onlyAdminsMedia: bool | None = None; allowDownload: bool | None = None   # team space (features.teamSpaces, OFF). allowDownload: the app hides Save; it can't stop a screenshot
     rules: str | None = Field(default=None, max_length=1000)  # curated #064: house rules shown to newcomers
+    posters: list[str] | None = Field(default=None, max_length=1024); adders: list[str] | None = Field(default=None, max_length=1024); viewOnce: bool | None = None   # group_perms: picked people; view once on or off here
 
 @router.patch("/conv/{cid}/group")
 def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -129,6 +156,13 @@ def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: 
     if {"onlyAdminsMedia", "allowDownload"} & set(d):
         from .realtime import feature
         if not feature(db, u, "teamSpaces"): raise HTTPException(403, "Team spaces are switched off")
+    if d.get("posters") or d.get("adders") or d.get("viewOnce") is False:      # taking them back always works
+        if not perms_on(db, u.id): raise HTTPException(403, "Not enabled")
+    for k in ("posters", "adders"):
+        if k in d:
+            d[k] = list(dict.fromkeys(d[k] or []))
+            if any(i not in c.members for i in d[k]): raise HTTPException(400, "Pick people who are in the group")
+    if (vo := d.pop("viewOnce", None)) is not None: d["noViewOnce"] = not vo
     if "slowModeSec" in d and d["slowModeSec"] not in SLOW: raise HTTPException(400, f"Slow mode must be one of {', '.join(map(str, SLOW))} seconds")
     if d.get("photo") and not (d["photo"].startswith("/media/") or d["photo"].startswith("https://")): raise HTTPException(400, "Photo must be an uploaded image")
     if (d.get("photo") or "").startswith("/media/"):
@@ -146,9 +180,9 @@ class AddIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=256)
 
 @router.post("/conv/{cid}/members")
 def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = group(db, cid, u); g = settings(c)
+    c = group(db, cid, u)
     if closed(c): raise HTTPException(409, "This group has been wrapped up")
-    if g["approval"]: need_admin(c, u)
+    if not can_add(db, c, u.id): need_admin(c, u)
     ids = [i for i in dict.fromkeys(b.ids) if i not in c.members and len(i) <= 40]
     from .public_groups import banned
     if any(banned(db, c.id, i) for i in ids): raise HTTPException(403, "Someone you picked was removed from this group by its admins")   # R44 bans
@@ -164,7 +198,8 @@ def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Sessi
         can_message(db, u, t)
         if any(blocked_between(db, t.id, m) for m in c.members): raise HTTPException(403, f"{t.handle} can't be added to this group")   # sweep 4: never into a chat with someone who blocked them, or whom they blocked
         if prof(t)["who_can_message"] == "friends" and not are_friends(db, u.id, t.id): raise HTTPException(403, f"{t.handle} only accepts messages from friends")
-        st[t.id] = {"request": not are_friends(db, u.id, t.id)}
+        from .group_perms import adding
+        st[t.id] = {"request": adding(db, u, t) or not are_friends(db, u.id, t.id)}      # their own choice (Who can add me to groups)
     c.state = st; c.members = [*c.members, *ids]
     changed(db, c, u, f"{u.name} added {', '.join(x.name.split()[0] for x in users)}"); return out(db, c, u)
 
@@ -185,7 +220,7 @@ def remove_member(cid: str, uid: str, u: M.User = Depends(current_user), db: Ses
 
 def _drop(c: M.Conv, uid: str):
     g = {**((c.state or {}).get(G) or {}), **settings(c)}
-    g["admins"] = [a for a in g["admins"] if a != uid]
+    for k in ("admins", "posters", "adders"): g[k] = [a for a in g[k] if a != uid]
     if g["owner"] == uid:
         rest = [i for i in c.members if i != uid]
         g["owner"] = next((a for a in g["admins"] if a in rest), rest[0] if rest else None)
@@ -398,8 +433,9 @@ def create_room(cid: str, b: RoomIn, u: M.User = Depends(current_user), db: Sess
     if len(pg.get("rooms") or []) >= 50: raise HTTPException(400, "A group can have up to 50 rooms")
     ids = [i for i in dict.fromkeys(b.members) if i != u.id]
     if any(i not in p.members for i in ids): raise HTTPException(400, "Everyone in a room must be in the group")
+    from .group_perms import wants_asking
     r = M.Conv(title=(" ".join(b.title.split()) or "Room")[:80], group=True, members=[u.id, *ids], created_by=u.id,
-               state={u.id: {}, **{i: {} for i in ids}, G: {"owner": u.id, "admins": [a for a in pg["admins"] + [pg["owner"]] if a in ids],
+               state={u.id: {}, **{i: ({"request": True} if wants_asking(db.get(M.User, i)) else {}) for i in ids}, G: {"owner": u.id, "admins": [a for a in pg["admins"] + [pg["owner"]] if a in ids],
                                                             "parent": p.id, "onlyAdminsPost": b.onlyAdminsPost}})
     db.add(r); db.flush()
     pg["rooms"] = [*(pg.get("rooms") or []), r.id]; save(p, pg)
@@ -570,3 +606,55 @@ def resolve(cid: str, rid: str, b: ResolveIn, u: M.User = Depends(current_user),
             from .taken_back import take_back; take_back(db, c.id, [m.attachment])
             changed(db, c, u, f"{u.name} (admin) removed a reported message"); publish_msg(db, c, m, "message.updated"); return {"ok": True, "removed": True}
     db.commit(); return {"ok": True, "removed": False}
+
+
+# R164 L1286 Guest Window (features.guestWindow, OFF): an admin lets somebody into a group for a while (15 minutes to 7 days). The guest is a
+# member with an end time (state[uid].guestUntil); with every rule of adding a member (blocks, "who can message", bans, size, rooms). From the
+# end time on the group is gone for them (routes_chat.get_conv asks), and the next look takes them out, with a system message.
+from .config_resolver import BASE as _GB  # noqa: E402
+from .feature_registry import META as _GM  # noqa: E402
+_GB["features"].setdefault("guestWindow", False); _GM["guestWindow"] = ("hush", "vibeloop2", "normal", [])
+
+
+class GuestIn(BaseModel): uid: str = Field(min_length=1, max_length=40); minutes: int = Field(ge=15, le=7 * 24 * 60)
+
+
+@router.post("/conv/{cid}/guests")
+def add_guest(cid: str, b: GuestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "guestWindow")
+    c = group(db, cid, u); need_admin(c, u)
+    if b.uid in c.members: raise HTTPException(409, "They're already in the group")
+    add_members(cid, AddIn(ids=[b.uid]), u, db)      # every rule of adding somebody; commits
+    try: c = _held(db, c); set_guest_until(c, b.uid, M.now_ms() + b.minutes * 60_000); db.commit()
+    except Exception:      # the end time couldn't be written: no guest stays a member for good
+        db.rollback(); c = _held(db, c); _drop(c, b.uid); db.commit(); raise
+    return out(db, c, u)
+
+
+def set_guest_until(c: M.Conv, uid: str, until: int):
+    st = {k: dict(v) for k, v in (c.state or {}).items()}; st[uid] = {**st.get(uid, {}), "guestUntil": until}; c.state = st
+
+
+def guest_over(c: M.Conv, uid: str) -> bool:
+    until = ((c.state or {}).get(uid) or {}).get("guestUntil")
+    return bool(until) and until <= M.now_ms()
+
+
+def expire_guests(db: Session, c: M.Conv) -> list[str]:
+    """Before anything new goes into a group: guests whose time is over are out first, so nothing new reaches them (no commit here)."""
+    gone = [i for i in list(c.members or []) if guest_over(c, i)]
+    for i in gone: _drop(c, i)
+    if gone:
+        from .session_end import after_commit
+        from .realtime import publish
+        after_commit(db, publish, gone, {"type": "conv.removed", "convId": c.id})      # their app hears it at once, after the commit
+    return gone
+
+
+def end_guest(db: Session, c: M.Conv, uid: str):
+    """The window has closed: out of the group (and its rooms and call), as removing a member does."""
+    if uid not in c.members: return
+    _drop(c, uid); t = db.get(M.User, uid)
+    m = add_message(db, c, db.get(M.User, settings(c)["owner"] or uid) or t, "system", f"{t.name.split()[0] if t else 'A guest'}'s guest time ended"); db.commit()
+    from .realtime import publish
+    publish([uid], {"type": "conv.removed", "convId": c.id}); publish_msg(db, c, m)

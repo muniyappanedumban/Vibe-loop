@@ -132,6 +132,15 @@ def test_audience_k_anonymity_and_ad_library(client, admin, riya, monkeypatch, r
     _set(two["id"], impressions=5, status="active"); a = get(limit=1); b = get(limit=1, before=a["next"]); assert {x["ads"][0]["campaignId"] for x in (a, b)} == {cp["id"], two["id"]} and b["next"] is None
     with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.profile = {k: v for k, v in (x.profile or {}).items() if k != "birthDate"}; db.commit()
     for t in ({"adultsOnly": True}, {"category": "alcohol"}, {"category": "gambling"}): see_(**t); assert cp["id"] not in [x["campaignId"] for x in get()["ads"]], t
+    # gap L1552: the same library signed out, only while adworks.adLibraryPublic is on too; adults-only and restricted ones never show there
+    see_()
+    assert client.get("/public/ads/library").status_code == 404
+    monkeypatch.setitem(BASE["features"], "adworks.adLibraryPublic", True); cache.clear()
+    pub = client.get("/public/ads/library").json()["ads"]; assert cp["id"] in [x["campaignId"] for x in pub]
+    for t in ({"adultsOnly": True}, {"category": "alcohol"}): see_(**t); assert cp["id"] not in [x["campaignId"] for x in client.get("/public/ads/library").json()["ads"]], t
+    see_(); h = client.get("/_site/ad-library").text; assert "Paid for by" in h and "Dosa Corner" in h
+    monkeypatch.setitem(BASE["features"], "adworks.adLibrary", False); cache.clear(); assert client.get("/public/ads/library").status_code == 404
+    assert client.get("/_site/ad-library").status_code == 404
 
 def _set(cid, **k):
     from app import models_ads as A

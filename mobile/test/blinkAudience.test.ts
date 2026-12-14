@@ -33,13 +33,13 @@ test('the outbox shows the words as they are and does not try again by itself', 
   for (const s of [422, 409]) { assert.equal(sendHelp(s, BLINK_NOT_YET), BLINK_NOT_YET); assert.equal(nextDelay(s, 0), null); }
 });
 test('the outbox asks before it uploads or sends, keeps the item, goes on with the next', () => {
-  const o = src('lib/outbox.ts'), i = o.indexOf('blinkChoice(it.path, it.body)'); assert.ok(i > 0 && i < o.indexOf('uploadResumable(it.file') && i < o.indexOf("call<any>('POST', it.path"));
+  const o = src('lib/outbox.ts'), i = o.indexOf('blinkChoice(it.path, it.body, (useConfig'); assert.ok(i > 0 && i < o.indexOf('uploadResumable(it.file') && i < o.indexOf("call<any>('POST', it.path"));
   assert.match(o, /if \(no\) \{ patch\(it\.id, \{ status: 'failed', error: no, errorStatus: 422 \}\); continue; \}/);
 });
-test('the composer offers no choice of people, and every Blink body says who sees it', () => {
-  const s = src('screens/Studio.tsx'); for (const w of ['Only…', 'Hide from', 'hideFrom', 'include:', "'custom'", 'pick.only']) assert.ok(!s.includes(w), w);
-  assert.equal(s.split('...blinkAudience(audience)').length - 1, 3);
+test('every Blink body says who sees it', () => {
+  const s = src('screens/Studio.tsx'); for (const w of ['Only…', 'Hide from', 'hideFrom', "'custom'", 'pick.only']) assert.ok(!s.includes(w), w);
+  assert.equal(s.split('...blinkAudience(audience, chosen)').length - 1, 3);
   const closes = s.split("close={audience !== 'public'}").length - 1, bare = s.split("close: audience !== 'public'").length - 1; assert.deepEqual([closes, bare], [1, 1]);   // the voice Blink, which sends close alone, and the offline demo's own list, which sends nothing
-  assert.match(s, /if \(mode === 'story' && heldChoice\) return show/); assert.match(s, /mode === 'story' && !heldChoice && !tray\.items\.length \? <VoiceBlink/);
+  assert.match(s, /if \(mode === 'story' && heldChoice\) return show/); assert.match(s, /mode === 'story' && !heldChoice && audience !== 'chosen' && !tray\.items\.length \? <VoiceBlink/);
 });
 test('app and server say the same sentence', () => { const py = __RFS(new URL('../../backend/app/routes_media.py', import.meta.url), 'utf8'); assert.ok(py.includes(`BLINK_NOT_YET = "${BLINK_NOT_YET}"`)); });

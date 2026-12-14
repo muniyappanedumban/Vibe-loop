@@ -1,0 +1,36 @@
+// LoopVib simple version (owner, 13 Dec): one chat engine, two inboxes. A chat belongs to the side it was started on (server: convs.module).
+// Pure: no React, no network (test/inbox.test.ts). The one place that decides which inbox a chat is in.
+import { hushUnread } from '../lib/counts';
+
+export type Side = 'hush' | 'glow';
+export type InboxConv = { id: string; title: string; module?: string; group?: boolean; archived?: boolean; request?: boolean; pinned?: boolean; muted?: boolean; folder?: string | null; unread: number;
+  members?: readonly { name?: string; handle?: string }[]; last?: { at: number } | null };
+
+/** Anything not marked as Glow is a Hush chat, so a missing or unknown mark can never show a Hush chat in Glow. */
+export const sideOf = (c: { module?: string }): Side => (c.module === 'glow' ? 'glow' : 'hush');
+/** glowOn = Glow has its own messages (admin). With it off, Glow has no inbox and Hush lists every chat, so none is lost. */
+export const inInbox = (c: { module?: string }, side: Side, glowOn: boolean): boolean => (side === 'glow' ? glowOn && sideOf(c) === 'glow' : !glowOn || sideOf(c) === 'hush');
+
+export type Filter = 'all' | 'unread' | 'groups' | 'pinned' | 'muted' | (string & {});
+export type Pick = { side: Side; glowOn: boolean; shown: (id: string) => boolean; marked: readonly string[]; filter: Filter; q: string; view: 'chats' | 'requests' | 'archived' };
+
+const isNew = (c: InboxConv, marked: readonly string[]) => c.unread > 0 || marked.includes(c.id);      // which rows to show, never a number (numbers: lib/counts.ts)
+const has = (c: InboxConv, q: string) => !q || [c.title, ...(c.members ?? []).flatMap(m => [m.name, m.handle])].some(x => !!x && x.toLowerCase().includes(q));
+/** The rows of one inbox: pinned first, then the newest. A search looks at every chat of this inbox, archived ones too, but never at requests. */
+export function rowsOf<C extends InboxConv>(convs: readonly C[], o: Pick): C[] {
+  const q = o.q.trim().toLowerCase();
+  return convs.filter(c => inInbox(c, o.side, o.glowOn) && o.shown(c.id))
+    .filter(c => (o.view === 'requests' ? !!c.request && !c.archived : !c.request && (o.view === 'archived' ? !!c.archived : !!q || !c.archived)))
+    .filter(c => o.view !== 'chats' || o.filter === 'all' || (o.filter === 'unread' ? isNew(c, o.marked) : o.filter === 'groups' ? !!c.group : o.filter === 'pinned' ? !!c.pinned : o.filter === 'muted' ? !!c.muted : c.folder === o.filter))
+    .filter(c => has(c, q))
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
+}
+/** The number on an inbox's button or tab: unread messages, not counting muted, archived, hidden chats and requests. `vault` null = not read yet: 0. */
+export const unreadOf = (convs: readonly InboxConv[], side: Side, glowOn: boolean, vault: readonly string[] | null): number =>
+  hushUnread(convs, vault, c => inInbox(c, side, glowOn));
+/** Moods, one line per person: the newest first, your own apart. */
+export function moodPeople<S extends { by: string | { id: string }; at: number }>(list: readonly S[], me: string | null | undefined): { mine: S[]; others: S[] } {
+  const own = (s: S) => typeof s.by === 'string' || s.by.id === me; const seen = new Set<string>(); const others: S[] = [];
+  for (const s of [...list].sort((a, b) => b.at - a.at)) { if (own(s)) continue; const id = (s.by as { id: string }).id; if (!seen.has(id)) { seen.add(id); others.push(s); } }
+  return { mine: list.filter(own).sort((a, b) => b.at - a.at), others };
+}

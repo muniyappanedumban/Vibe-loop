@@ -41,9 +41,9 @@ export default function Contact() {
     if (company) { setState({ kind: 'error', message: 'Your message could not be sent.' }); return; }
     if (Date.now() - lastSent.current < COOLDOWN_MS) { setState({ kind: 'error', message: 'Please wait a few seconds before sending another message.' }); return; }
     if (!connected) {
-      // No form backend: hand the message to the visitor's email app, addressed to VibeLoop support. Nothing is sent by us.
-      const topic = TOPICS.find(t => t.value === v.topic)?.label ?? 'VibeLoop';
-      const href = `mailto:${COMPANY.email}?subject=${encodeURIComponent(`VibeLoop: ${topic}`)}&body=${encodeURIComponent(`${v.message.trim()}\n\n— ${v.name.trim()} (${v.email.trim()})`)}`;
+      // No form backend: hand the message to the visitor's email app, addressed to LoopVib support. Nothing is sent by us.
+      const topic = TOPICS.find(t => t.value === v.topic)?.label ?? 'LoopVib';
+      const href = `mailto:${COMPANY.email}?subject=${encodeURIComponent(`LoopVib: ${topic}`)}&body=${encodeURIComponent(`${v.message.trim()}\n\n— ${v.name.trim()} (${v.email.trim()})`)}`;
       setState({ kind: 'mailto', href });
       track({ name: 'form_result', form: 'contact', outcome: 'not_configured' });
       window.location.href = href;
@@ -68,7 +68,7 @@ export default function Contact() {
       <section className="container auth-wrap">
         <div className="stack">
           <span className="eyebrow"><Icon name="mail" size={16} /> Contact</span>
-          <h1 style={{ fontSize: 'clamp(2rem,1.4rem + 2.8vw,3.25rem)', letterSpacing: '-0.04em', lineHeight: 1.08 }}>Talk to the VibeLoop team.</h1>
+          <h1 style={{ fontSize: 'clamp(2rem,1.4rem + 2.8vw,3.25rem)', letterSpacing: '-0.04em', lineHeight: 1.08 }}>Talk to the LoopVib team.</h1>
           <p className="lead">Questions, feedback, partnership ideas or a safety concern — send us a message.</p>
           <dl className="kv">
             <div><dt>Email</dt><dd><a href={`mailto:${config.supportEmail || COMPANY.email}`}>{config.supportEmail || COMPANY.email}</a></dd></div>

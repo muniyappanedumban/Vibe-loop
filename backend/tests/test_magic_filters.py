@@ -17,6 +17,8 @@ def test_every_filter_renders_and_rules(client, riya, admin, monkeypatch, tmp_pa
     for f in magic_filters.FILTERS:
         r = client.post("/media/magic", headers=riya, json={"url": url, "filter": f}); assert r.status_code == 200, (f, r.text)
         assert r.json()["url"] != url and client.get(r.json()["url"], headers=riya).status_code == 200
+        shown = r.json()["view"][r.json()["url"]]      # the phone shows a picture without a sign-in: its short link opens, the plain address doesn't
+        assert client.get(shown).status_code == 200 and client.get(r.json()["url"]).status_code == 404
     assert client.post("/media/magic", headers=admin, json={"url": url, "filter": "noir"}).status_code == 404   # not your photo
     assert client.put("/admin/magic/filters", headers=admin, json={"off": ["sketch"]}).status_code == 200
     assert [f["id"] for f in client.get("/admin/magic/filters", headers=admin).json() if not f["on"]] == ["sketch"]

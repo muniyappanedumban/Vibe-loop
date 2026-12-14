@@ -10,7 +10,8 @@ export function funnelText(f: Funnel): string {
 /** The places worth comparing: only with two or more, best first. */
 export const places = (f: Funnel) => f.byPlacement.length > 1 ? [...f.byPlacement].sort((a, b) => b.responses - a.responses || b.views - a.views) : [];
 
-export const STEPS: [string, string][] = [['new', 'New'], ['contacted', 'Contacted'], ['qualified', 'Qualified'], ['converted', 'Converted'], ['invalid', 'Not valid']];
+export const STEPS: [string, string][] = [['new', 'New'], ['assigned', 'Assigned'], ['contacted', 'Contacted'], ['interested', 'Interested'], ['qualified', 'Qualified'],
+  ['converted', 'Converted'], ['no_interest', 'Not interested'], ['invalid', 'Not valid'], ['closed', 'Closed']];   // R169 §2: the owner's 9 lead statuses
 /** A disputed answer is with our team: the owner can't move it on, or the check would be lost. */
 export const beingChecked = (status: string) => status === 'disputed';
 /** Our team can give money back only for an answer that was charged, and checks each one once. */

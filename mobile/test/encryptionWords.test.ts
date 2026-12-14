@@ -11,7 +11,7 @@ for (const on of [true, false]) for (const group of [true, false]) for (const se
   const s = { on, group, server, key }; const want = on && !group && server && key === 'k';
   test(`chat words ${JSON.stringify(s)}`, () => {
     assert.equal(reallySealed(s), want);
-    if (want) assert.equal(chatWords(s), 'Text is sealed when it can be; END-TO-END above a message shows it.'); else assert.match(chatWords(s), /isn’t end-to-end encrypted/);
+    if (want) assert.equal(chatWords(s), 'Messages here are end-to-end encrypted when both phones can do it. Those ones say END-TO-END above them.'); else assert.match(chatWords(s), /isn’t end-to-end encrypted/);
   });
 }
 test('a missing server answer is not yes', () => assert.equal(reallySealed({ on: true, group: false, server: undefined as any, key: 'k' }), false));

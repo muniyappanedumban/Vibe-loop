@@ -1,3 +1,4 @@
+import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
 import { useEffect, useState } from 'react';
 import { advertiserId } from './shortId';
 import { autosaveOn, dropDrafts } from './draftModel';
@@ -5,6 +6,11 @@ import { Keeping } from './kept';
 import { Grievance } from './grievance';
 import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
+import { pageOn, PAGE_KEYS } from './roleMenu';
+import { Planner } from './Planner';
+import { Company, CompanyRequest } from './company';
+import { companyOn, requestOn, type Me as CompanyMe } from './companyModel';
+import { plannerOn } from './planModel';
 import { useRoute } from './router';
 import { mayOpen } from './roleMenu';
 import { Learn } from './learn';
@@ -21,26 +27,30 @@ import { learnOn } from './learnModel';
 import { looksOn } from './looksModel';
 import { useAppliedLook } from './looks';
 import { Logo } from './brand';
+import { magicOn } from './magicModel';
 import { advertiserTypeOn, showSeal, studioCreativesOn, trustcheckOn } from './trustModel';
 import { TrustcheckPage, TrustedSeal, type TrustAccount } from './trust';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
+import { EasyAd } from './shop';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
   BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
 } from './pages';
 
 // Vibe Reach spec §05 navigation (owner 28 Nov); secondary pages are linked under 'More'.
-const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billbook'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Helpdesk']] as const;
+const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billing'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Helpdesk']] as const;
 const MORE = [['/forms', 'Lead forms'], ['/installs', 'App installs'], ['/compose', 'Post to Glow'], ['/invoices', 'Invoices'], ['/profile', 'Business profile']] as const;
 
+const KNOWN_OFF = ['policy', 'ad-library', 'learn', 'planner', 'ab-tests', 'measure', 'ai', 'trustcheck', 'team', 'leads', 'library', 'create', 'company', 'enterprise'];
 export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
   const route = useRoute();
-  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0]>('/app-config').then(applyMotion).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
-  if (route.startsWith('/hush')) return <HushLanding />;   // separate Hush business landing (no ads)
+  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
+  const boot = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
+  if (route.startsWith('/hush') && !boot.loading && pageOn(boot.data?.features, 'adworks.hushLanding')) return <HushLanding />;   // separate Hush business landing (no ads)
   return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance signedOut /></div></>;   // r.3(2): also for people with no account
 }
 
@@ -52,17 +62,24 @@ function Workspace() {
   const me = useLoad(() => api<{ handle: string; name: string; shortId?: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
   const seg = route.split('/').filter(Boolean);
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
-  const learn = learnOn(cfg.data?.features), measure = measureOn(cfg.data?.features), adLib = adLibraryOn(cfg.data?.features), abTests = portalOn(cfg.data?.features, 'abTests'), appeals = portalOn(cfg.data?.features, 'appeals');
+  const f = cfg.data?.features;      // vibeloop7's audit: each released page has its own switch (pageOn: ON unless the server says false)
+  const learn = learnOn(cfg.data?.features), measure = measureOn(cfg.data?.features), adLib = adLibraryOn(cfg.data?.features), abTests = portalOn(cfg.data?.features, 'abTests'), planner = plannerOn(cfg.data?.features), appeals = portalOn(cfg.data?.features, 'appeals');
   const looks = looksOn(cfg.data?.features); useAppliedLook(looks);   // R114: off by default; the standard look is untouched
   const trust = trustcheckOn(cfg.data?.features), advType = advertiserTypeOn(cfg.data?.features), studio = studioCreativesOn(cfg.data?.features);   // R132: all off by default
   const forms = cfg.data?.features?.leadForms === true;   // R151: no menu item that opens a switched-off page
   const ai = aiOn(cfg.data?.features);   // R71: the AI section is shown only while the admin has it on   // R54 O: shown only while the admin has switched it on
 
+  const entOn = companyOn(cfg.data?.features); const ent = useLoad(() => entOn ? api<CompanyMe>('/ent/me').catch(() => null) : Promise.resolve(null), [entOn]);      // LoopVib for Enterprise (OFF): null = no company panel for this person
+  const limited = !!ent.data?.scope;      // sees part of a company: the whole-business pages are closed to them, the company page is their home
+
   let body;
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
   if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
   else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
-  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">LoopVib has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
+  else if (seg[0] === 'company' && entOn) body = ent.data ? <Company me={ent.data} part={seg[1]} /> : ent.loading ? <Loading rows={4} label="Loading your company" /> : <CompanyRequest f={f} />;
+  else if (seg[0] === 'enterprise' && requestOn(f)) body = <CompanyRequest f={f} />;
+  else if (ent.data && acc.error && !isNoAccount(acc.error)) body = <Company me={ent.data} part={seg[0] === 'company' ? seg[1] : undefined} />;
   else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
   else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;
@@ -70,20 +87,21 @@ function Workspace() {
     const adv = acc.data;
     if (!mayOpen(adv.can, route)) body = <section className="page narrow"><h1>Your role doesn’t include this</h1><p className="muted">Ask the owner of {adv.businessName} if you need it. <a href="#/team">See your role</a></p></section>;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
-    else if (seg[0] === 'compose') body = <Compose />;
-    else if (seg[0] === 'create') body = <CreateHub adv={adv} forms={forms} />;
-    else if (seg[0] === 'audiences') body = <Audiences />;
-    else if (seg[0] === 'forms') body = <LeadForms />;
+    else if (seg[0] === 'compose' && pageOn(f, 'adworks.compose')) body = <Compose />;
+    else if (seg[0] === 'create' && pageOn(f, 'adworks.newCampaigns')) body = <CreateHub adv={adv} forms={forms} />;
+    else if (seg[0] === 'audiences' && pageOn(f, 'adworks.audiences')) body = <Audiences />;
+    else if (seg[0] === 'forms' && forms) body = <LeadForms />;
     else if (seg[0] === 'analytics') body = <Analytics />;
-    else if (seg[0] === 'installs') body = <Installs />;
-    else if (seg[0] === 'team') body = <OrgPage />;
+    else if (seg[0] === 'installs' && pageOn(f, 'adworks.installs')) body = <Installs />;
+    else if (seg[0] === 'team' && pageOn(f, 'adworks.team')) body = <OrgPage />;
+    else if (seg[0] === 'easy') body = <EasyAd adv={adv} />;      // small-shop ads: its own switch (adsEasy)
     else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'duplicate') body = <CampaignDuplicate id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
     else if (seg[0] === 'campaigns') body = <Campaigns adv={adv} />;
-    else if (seg[0] === 'leads') body = <Leads />;
-    else if (seg[0] === 'library') body = <Library studio={studio} />;
+    else if (seg[0] === 'leads' && pageOn(f, 'adworks.leadsInbox')) body = <Leads />;
+    else if (seg[0] === 'library' && pageOn(f, 'adworks.creativeLibrary')) body = <Library studio={studio} magic={magicOn(f)} />;
     else if (seg[0] === 'billing' && seg[1] === 'result') body = <PaymentResult adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'billing') body = <BillingPage adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;
@@ -96,9 +114,12 @@ function Workspace() {
     else if (seg[0] === 'ai' && ai) body = <AiInsights />;
     else if (seg[0] === 'measure' && measure) body = <Measure />;
     else if (seg[0] === 'ab-tests' && abTests) body = <AbTests />;
+    else if (seg[0] === 'planner' && planner) body = <Planner />;      // L1044 (adworks.planner, OFF)
     else if (seg[0] === 'policy' && appeals) body = <PolicyCentre />;
     else if (seg[0] === 'ad-library' && adLib) body = <AdLibrary />;
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
+    // SKYLINE_ON_CHECK #16: a known page whose switch is off says so, instead of quietly showing Overview under its address
+    else if (KNOWN_OFF.includes(seg[0] ?? '')) body = <section className="page narrow"><h1>This page is turned off</h1><p className="muted">LoopVib has switched this part of the Ads Manager off for now.</p><p><a className="btn" href="#/">Go to Overview</a></p></section>;
     else body = <Dashboard adv={adv} />;
   }
   const site = useSiteLook();   // C/79
@@ -109,16 +130,18 @@ function Workspace() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu"><Icon name="menu" size={20} /></button>
-        <span className="brand">{looks && <Logo />}<span>Glow <b>Adworks</b></span></span>
+        <span className="brand"><Logo /><span>LoopVib <b>Ads Manager</b></span></span>
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}{(() => { const id = advertiserId(cfg.data?.features, me.data?.shortId); return id ? <> · <span className="mono" aria-label={`Advertiser ID ${id.split('').join(' ')}`}>ID {id}</span></> : null; })()}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
-        {me.data && <AccountSwitcher current={me.data.handle} />}
+        {me.data && <span className="top-switch"><AccountSwitcher current={me.data.handle} /></span>}
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
-      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
-        {[...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].filter(([p]) => mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Ads Manager">
+        {ent.data && <a href="#/company" aria-current={active === '/company' ? 'page' : undefined} onClick={() => setMenu(false)}>Company</a>}
+        {!limited && [...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
-        {MORE.filter(([p]) => (forms || p !== '/forms') && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {!limited && MORE.filter(([p]) => (forms || p !== '/forms') && (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {me.data && <div className="nav-switch"><AccountSwitcher current={me.data.handle} /></div>}   {/* phones: the business switch lives in the menu (vibeloop3 360 check) */}
         <SiteMenu look={site} />
       </nav>
       <main id="main" tabIndex={-1}>{body}<Grievance /></main>

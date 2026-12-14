@@ -3,11 +3,14 @@ import { lensWith } from './recipe';
 // The last good config is cached so the app still renders offline; built-in defaults apply before first fetch.
 import React from 'react';
 import { create } from 'zustand';
+import { ON_AS_SHIPPED } from './defaultFeatures';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { call, useSession } from './api';
+import { call, useSession, onForgetAccount } from './api';
 import { syncTheme } from '../theme/applyTheme';
 import { navShown } from './sectionSwitches';
+import { skyCopy, skyPacked } from './skyCopy';
+import { setSides } from './sides';
 
 export type NavItem = { key: string; label: string; icon: string; enabled: boolean; order: number };
 export type AppConfig = {
@@ -33,13 +36,13 @@ export type UserAppDefaults = {
 export type UserAppAccess = { signupOpen: boolean; maintenance: boolean; maintenanceMessage: string; minAppVersion: string; forceUpdate: boolean; latestAppVersion?: string; updateMessage?: string };
 /** Numeric keys in cfg.limits (all optional on the client; server defaults in backend/app/user_app.py). */
 export type LimitKey = 'configRefreshMin' | 'shortVideoMaxSec' | 'videoMinSec' | 'postExpiryMinMin' | 'postExpiryMaxDays' | 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
-  | 'maxPhotosPerPost' | 'uploadMaxMB' | 'uploadMaxBytes' | 'photoUploadMaxMB' | 'videoUploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays';
+  | 'maxPhotosPerPost' | 'uploadMaxMB' | 'uploadMaxBytes' | 'photoUploadMaxMB' | 'videoUploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays' | 'chatMultiSendMax' | 'creatorLinksMax' | 'townBoardPosts' | 'townFileMaxMb' | 'nammaVoiceMaxSec' | 'lowBatteryPct';
 const nav = (keys: [string, string, string][]) => keys.map(([key, label, icon], i) => ({ key, label, icon, enabled: true, order: i + 1 }));
 export const DEFAULT_CONFIG: AppConfig = {
   version: 0, resolvedFor: { country: 'IN', zone: 'IN', slab: 'starter', lang: 'en' }, modules: { social: true, chat: true },
   nav: { social: nav([['Home', 'Hub', 'home'], ['Explore', 'Drift', 'compass'], ['Create', 'Make', 'plus'], ['Motion', 'Flicks', 'motion'], ['Profile', 'Me', 'user']]),
          chat: nav([['Chats', 'Hush', 'chats'], ['Friends', 'Squad', 'friends'], ['Vibes', 'Moods', 'vibes'], ['Towns', 'Hoods', 'towns'], ['ChatMe', 'Me', 'me']]) },
-  screens: {}, features: {}, limits: { maxAccounts: 5, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0 },   // no fee until the server says there is one (it is 0 until the owner approves one)
+  screens: {}, features: Object.fromEntries(ON_AS_SHIPPED.map(k => [k, true])), limits: { maxAccounts: 5, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0 },   // no fee until the server says there is one (it is 0 until the owner approves one)
   languages: { default: 'en', available: ['en'], strings: {} }, banner: null,
 };
 export const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', mr: 'मराठी', bn: 'বাংলা',
@@ -60,18 +63,24 @@ export const langNeedsReview = (l: string) => { const m = (useConfig.getState().
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
-export async function loadConfig() {
+useConfig.subscribe(s => setSides(s.cfg.modules));   // Glow or Hush switched off by the admin: rows and tiles of that side go too
+export function loadConfig(): Promise<void> { return require('./sharedGet').sharedGet('app-config', loadConfigNow, 0); }   // 0: share only while in flight, so a foreground or admin-change reload always fetches   // launch + sign-in hydration asked twice at once: one fetch
+async function loadConfigNow() {
   try { const lang = useConfig.getState().cfg.resolvedFor.lang;
     // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
     // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
     const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
-    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); await syncTheme(cfg.theme); }
+    // An ended token gets the signed-out settings with no error (this address answers everyone): renew first; if that can't be done now, keep what we have.
+    if (signedIn) { const A = require('./api'), { tokenOver } = require('./tokenAge'); const tk = () => A.useSession.getState().token;
+      if (tokenOver(tk(), Date.now()) && !(await A.refreshAccess().catch(() => null)) && tk()) return; }      // a new token was given: go on, even if this phone's clock says it is over too
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); await syncTheme(cfg.theme, (cfg.features as any)?.skyline === true); /* R190: a changed Skyline switch reloads once */ require('../theme/skylineTheme').syncSkyline((cfg.features as any)?.skyline === true).catch(() => {}); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
 /** R100 (owner, 2 Dec): English only until a native reviewer signs off each language. Packs apply only with features.languagePacks === true
  *  (OFF by default); until then the picker offers English alone and no pack text is shown, even to someone whose profile says another language. */
 export const langPacksOn = (features: Record<string, unknown> | undefined | null) => features?.languagePacks === true;
 export const offeredLangs = (cfg: Pick<AppConfig, 'features' | 'languages'>): string[] => (langPacksOn(cfg.features as any) ? cfg.languages.available : ['en']);
+export { langsFirst } from './langsFirst';
 export const shownLang = (cfg: Pick<AppConfig, 'features' | 'resolvedFor'>): string => (langPacksOn(cfg.features as any) ? cfg.resolvedFor?.lang ?? 'en' : 'en');
 const packText = (cfg: AppConfig, key: string): string | undefined => (langPacksOn(cfg.features as any) ? cfg.languages.strings[key] : undefined);
 const NO_STRINGS: Record<string, string> = {};
@@ -79,11 +88,22 @@ const NO_STRINGS: Record<string, string> = {};
 export const useStrings = (): Record<string, string> => useConfig(s => (langPacksOn(s.cfg.features as any) ? s.cfg.languages?.strings ?? NO_STRINGS : NO_STRINGS));
 export const useShownLang = (): string => useConfig(s => shownLang(s.cfg));
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */
-export const t = (key: string, fallback: string) => packText(useConfig.getState().cfg, key) ?? fallback;
-export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => packText(cfg, key) ?? fallback; };
-/** Feature flag: unknown keys default ON (base config), admin can switch them off per region / slab. */
-export const useFeature = (key: string) => useConfig(s => s.cfg.features[key] !== false);
-export const feature = (key: string) => useConfig.getState().cfg.features[key] !== false;
+/** One text as shown. While Skyline is ON the coined words in it become the plain names (lib/skyCopy.ts), here, so every screen says the same. */
+const said = (cfg: AppConfig, key: string, fallback: string): string => { const p = packText(cfg, key);
+  if (cfg.features?.skyline !== true) return p ?? fallback;
+  const id = p === undefined || shownLang(cfg) === 'en' ? p ?? fallback : null; if (id === null) return skyPacked(p!, cfg.languages.strings);
+  let v = plainSaid.get(id); if (v === undefined) { v = skyCopy(id); if (plainSaid.size < 8000) plainSaid.set(id, v); } return v; };
+const plainSaid = new Map<string, string>();      // the texts of the app are fixed, so each is worked out once
+export const t = (key: string, fallback: string) => said(useConfig.getState().cfg, key, fallback);
+export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => said(cfg, key, fallback); };
+/** A text that came from the server (an error, a help article): the same plain names as the app's own texts. */
+export const plain = (s: string): string => (useConfig.getState().cfg.features?.skyline === true ? skyCopy(s) : s);
+/** Feature flag: ON only when the config says exactly true; a key it doesn't send reads OFF (admin audit, 5 Dec). Before the first
+ *  /app-config the built-in config carries every switch the server ships ON (defaultFeatures.ts, kept equal to the server by
+ *  backend/tests/test_app_feature_keys.py, which also proves every key read here by name is sent). */
+const flagOn = (s: Pick<S, 'cfg'>, key: string) => s.cfg.features[key] === true;
+export const useFeature = (key: string) => useConfig(s => flagOn(s, key));
+export const feature = (key: string) => flagOn(useConfig.getState(), key);
 export const useScreenOn = (key: string) => useConfig(s => s.cfg.screens[key] !== false);
 // Explore (Drift) is the discover section: its admin switch hides the tab (sectionSwitches covers stack routes).
 export const navItems = (cfg: AppConfig, m: 'social' | 'chat') => [...cfg.nav[m]].filter(n => navShown(n, cfg.features)).sort((a, b) => a.order - b.order);
@@ -101,3 +121,9 @@ export const looksOn = () => (useConfig.getState().cfg.features as any).lookReci
 export const useLooksOn = () => useConfig(s => (s.cfg.features as any).lookRecipes === true);
 /** p: a Drop (recipe inside edit) or a Blink (recipe on it). */
 export const lensOf = (p: any): string | null => lensWith(p?.lens, p?.edit?.recipe ?? p?.recipe, looksOn());
+/** A switch that must be exactly true (missing or anything else = off). R72 slice 3 screen parts use it: off = the screen as before. */
+export const useSwitch = (key: string) => useConfig(s => (s.cfg.features as any)?.[key] === true);
+
+// Signing out (or any way out of an account) loads the config again, so what only staff are given (showNotReady, demoMode) doesn't stay
+// on this phone for whoever uses it next (bg vibeloop4's read of vl2-safetymeta). Switching accounts already reloads it (Me.tsx).
+onForgetAccount(() => { loadConfig().catch(() => {}); });

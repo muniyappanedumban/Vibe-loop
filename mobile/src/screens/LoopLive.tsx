@@ -57,7 +57,7 @@ export function QueueLine({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={d.title} sub={[d.area, d.owner.name].join(' · ')} />
     <Card><Text style={T.h2}>{d.serving ? `${$t(K + 'serving', 'Now')}: ${d.serving}` : $t(K + 'nobody', 'Nobody has been called yet')}</Text>
-      <Text style={[T.small, { marginTop: 4 }]}>{`${$t(K + 'waiting', 'Waiting')}: ${d.waiting}`}{d.open ? '' : ` · ${d.stopped ? $t(K + 'stopped', 'Closed by VibeLoop') : $t(K + 'closed', 'Closed')}`}</Text></Card>
+      <Text style={[T.small, { marginTop: 4 }]}>{`${$t(K + 'waiting', 'Waiting')}: ${d.waiting}`}{d.open ? '' : ` · ${d.stopped ? $t(K + 'stopped', 'Closed by LoopVib') : $t(K + 'closed', 'Closed')}`}</Text></Card>
     {d.isOwner ? <Card style={{ marginTop: S.md }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       <Btn small title={$t(K + 'next', 'Call next')} disabled={busy || (!d.waiting && !d.serving)} onPress={() => next(false)} />
       {d.serving ? <Btn small kind="ghost" title={$t(K + 'missed', 'Didn’t come, call next')} disabled={busy} onPress={() => next(true)} /> : null}
@@ -82,7 +82,7 @@ export function SafeCircle({ navigation }: any) {
   const ask = async () => { if (await confirm({ title: $t(K + 'ask_q', 'Ask your helpers for help?'), message: d!.helpers.map(h => h.name).join(', '), ok: $t(K + 'ask', 'Ask for help'), cancel: $t(K + 'cancel', 'Cancel'), destructive: true })) run(async () => { try { await call('POST', '/safe-circle', { note: note.trim() }); setFailed(false); setNote(''); } catch (e) { setFailed(true); throw e; } }); };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title="SafeCircle" sub={$t(K + 'safe_sub', 'Ask the friends you chose for help')} />
-    <Card style={{ borderColor: C.danger }}><Text style={T.body}>{$t(K + 'not_emergency', 'VibeLoop is not an emergency service and can’t promise that help comes. If you’re in danger, call 112.')}</Text>
+    <Card style={{ borderColor: C.danger }}><Text style={T.body}>{$t(K + 'not_emergency', 'LoopVib is not an emergency service and can’t promise that help comes. If you’re in danger, call 112.')}</Text>
       <Btn small kind="danger" title={$t(K + 'call112', 'Call 112')} onPress={() => { Linking.openURL('tel:112').catch(() => {}); }} style={{ marginTop: 10 }} /></Card>
     {failed ? <Card style={{ marginTop: S.md, borderColor: C.danger }}><Text style={T.h3} accessibilityRole="alert">{$t(K + 'not_sent', 'Not sent. Call 112 or try again.')}</Text></Card> : null}
     {!d ? wait : <>

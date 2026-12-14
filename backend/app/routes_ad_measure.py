@@ -3,8 +3,8 @@
 Conversions come in three ways:
   api    POST /measure/conversions with the advertiser's secret key (X-VL-Key), batches of ≤100 events
   pixel  GET /measure/px.gif?p=<public pixel id>&e=purchase&eid=…&v=…&vlclid=… from the advertiser's website
-  app    POST /ads/app-events by a signed-in VibeLoop user (in-app shops)
-Matching is privacy-safe: a signed VibeLoop click id (vlclid, added to landing URLs) or SHA-256 of a normalised email /
+  app    POST /ads/app-events by a signed-in LoopVib user (in-app shops)
+Matching is privacy-safe: a signed LoopVib click id (vlclid, added to landing URLs) or SHA-256 of a normalised email /
 phone that we compare against our own users' hashes. Raw emails/phones are never accepted. Events are deduplicated by
 eventId per advertiser.
 
@@ -47,7 +47,7 @@ class AdConversion(Base):
     event: Mapped[str] = mapped_column(String(14)); event_id: Mapped[str] = mapped_column(String(80))
     value: Mapped[int] = mapped_column(Integer, default=0)                 # paise
     source: Mapped[str] = mapped_column(String(6))                         # api | pixel | app
-    user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)  # matched VibeLoop user (never teens)
+    user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)  # matched LoopVib user (never teens)
     campaign_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     attribution: Mapped[str] = mapped_column(String(5), default="none")    # click | view | none
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
@@ -191,6 +191,8 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
         return {"eventId": eid, "status": "duplicate"}
     if cid and ev["event"] in ("app_install", "download"):
         from .ad_outcomes import bill, EVENT_KIND; bill(db, db.get(A.Campaign, cid), EVENT_KIND[ev["event"]], cv.id)   # R135 §8
+    if cid:
+        from .ad_outcomes import bill; bill(db, db.get(A.Campaign, cid), "action", cv.id)   # vl5 #44: a cpa campaign pays per accepted conversion (bill() checks the bid)
     return {"eventId": eid, "status": "accepted", "attribution": how, "campaignId": cid}
 
 
@@ -441,22 +443,35 @@ def end_experiment(xid: str, u: M.User = Depends(current_user), db: Session = De
 
 # ---------------- Ad Library ----------------
 def band(v: int, edges: tuple) -> str:
-    lo = 0
+    lo, f = 0, lambda n: re.sub(r"(?<=\d)(?=(\d\d)*\d{3}$)", ",", str(n))      # Indian commas: 1,00,000
     for e in edges:
-        if v < e: return f"{lo}–{e}"
+        if v < e: return f"{f(lo)}–{f(e)}"
         lo = e
-    return f"{lo}+"
+    return f"{f(lo)}+"
 
 @router.get("/ads/library")
 def ad_library(q: str = Query("", max_length=80), before: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Transparency (adworks.adLibrary): ads that were shown in the last 90 days: who paid, when, where, ranges of spend and impressions.
     Nobody sees an ad here that they may not be shown: adults-only and restricted ones need a known adult, as in eligible()."""
+    from .realtime import feature
+    if feature(db, u, "adworks.adLibrary") is not True: raise HTTPException(404, "Not found")
+    return library(db, u, q, before, limit)
+
+
+@router.get("/public/ads/library", dependencies=[Depends(_ip_limit("help_search"))])
+def public_ad_library(q: str = Query("", max_length=80), before: str = Query("", max_length=80), limit: int = Query(30, ge=1, le=50), db: Session = Depends(get_db)):
+    """Gap L1552: the Ad Library for anyone, signed out too (adworks.adLibraryPublic, OFF; needs adworks.adLibrary too). Signed out = not a known
+    adult, so adults-only and restricted ads never show here. The same ranges as inside the app; no viewer data."""
+    from .realtime import feature
+    if feature(db, None, "adworks.adLibrary") is not True or feature(db, None, "adworks.adLibraryPublic") is not True: raise HTTPException(404, "Not found")
+    return library(db, None, q, before, limit)
+
+
+def library(db: Session, u: M.User | None, q: str, before: str, limit: int) -> dict:
     from .adult import is_known_adult
     from .paging import _cursor
-    from .realtime import feature
     from .routes_ad_creatives import AdCreative, cr_json
     from .routes_advertisers import RESTRICTED, norm_cat, prohibited
-    if feature(db, u, "adworks.adLibrary") is not True: raise HTTPException(404, "Not found")
     since, C, V = M.now_ms() - 90 * DAY, A.Campaign, A.Advertiser
     s = select(C, V).join(V, V.id == C.advertiser_id).where(C.status.in_(("active", "completed", "paused")), C.end_at >= since, C.impressions > 0)
     if q.strip(): s = s.where(V.business_name.ilike("%" + re.sub(r"([\\%_])", r"\\\1", q.strip()) + "%", escape="\\"))
@@ -464,7 +479,7 @@ def ad_library(q: str = Query("", max_length=80), before: str = Query("", max_le
     rows = db.execute(s.order_by(C.start_at.desc(), C.id.desc()).limit(limit + 1)).all(); nxt = None
     if len(rows) > limit: rows = rows[:limit]; nxt = f"{rows[-1][0].start_at}:{rows[-1][0].id}"
     cat = lambda c: (c.targeting or {}).get("category")
-    rows = [(c, v) for c, v in rows if not prohibited(cat(c)) and (is_known_adult(u) or not ((c.targeting or {}).get("adultsOnly") or norm_cat(cat(c)) in RESTRICTED))]
+    rows = [(c, v) for c, v in rows if not prohibited(cat(c)) and ((u is not None and is_known_adult(u)) or not ((c.targeting or {}).get("adultsOnly") or norm_cat(cat(c)) in RESTRICTED))]
     by: dict[str, list] = {}
     for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id.in_([c.id for c, _ in rows]), AdCreative.status == "approved")): by.setdefault(x.campaign_id, []).append(x)
     out = []
@@ -475,4 +490,4 @@ def ad_library(q: str = Query("", max_length=80), before: str = Query("", max_le
                     "startAt": c.start_at, "endAt": c.end_at, "placements": c.placements, "creatives": [cr_json(db, x, full=False) for x in crs],
                     "targeting": {"countries": t.get("countries") or [], "adultsOnly": bool(t.get("adultsOnly")), "interests": bool(t.get("interests"))},
                     "spendRange": "₹" + band(c.spent // 100, (1000, 10000, 100000, 1000000)), "impressionsRange": band(c.impressions, (1000, 10000, 100000, 1000000))})
-    return {"ads": out, "next": nxt, "note": "Ads shown on VibeLoop in the last 90 days. Ranges, not exact figures."}
+    return {"ads": out, "next": nxt, "note": "Ads shown on LoopVib in the last 90 days. Ranges, not exact figures."}

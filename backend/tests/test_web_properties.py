@@ -47,3 +47,20 @@ def test_reason_staff_and_unknown(client, admin, riya):
     assert client.put("/admin/web-properties/nope", headers=admin, json=WHY).status_code == 404
     assert client.get("/admin/web-properties", headers=riya).status_code == 403
     assert client.put("/admin/web-properties/webapp", headers=riya, json={"url": APP, **WHY}).status_code == 403
+
+
+def test_a_site_answers_on_its_second_address_only_when_the_deploy_names_it(client, admin, monkeypatch):
+    """LoopVib rename: HOST_ALIASES pairs the old and new address of one site. The switch still decides whether it shows at all."""
+    from app.host_aliases import pairs
+    from app.watch import hosts
+    old, new = "admin-staging.vibeloop.dendoadd.in", "admin-staging.loopvib.dendoadd.in"
+    client.put("/admin/web-properties/webapp", headers=admin, json={**WHY, "url": f"https://{old}/app/", "enabled": True})
+    monkeypatch.delenv("HOST_ALIASES", raising=False); assert gate(client, "webapp", new) == 404
+    monkeypatch.setenv("HOST_ALIASES", f"api.old=,{old}={new},=x"); assert pairs() == [(old, new)]
+    assert gate(client, "webapp", old) == gate(client, "webapp", new) == 204
+    assert gate(client, "webapp", "evil.example") == gate(client, "webapp", "") == 404
+    assert f"{new}:443" in hosts()                                             # its certificate is watched too
+    client.put("/admin/web-properties/webapp", headers=admin, json={**WHY, "url": f"https://{new}/app/", "enabled": True})
+    assert gate(client, "webapp", old) == 204                                  # saved as the new address: the old one still answers
+    client.put("/admin/web-properties/webapp", headers=admin, json={**WHY, "url": f"https://{new}/app/", "enabled": False})
+    assert gate(client, "webapp", old) == gate(client, "webapp", new) == 404

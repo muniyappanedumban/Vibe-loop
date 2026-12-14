@@ -15,7 +15,7 @@ describe('R94 web lane', () => {
       const { unmount } = at(`/login/${space}`);
       const name = space === 'hush' ? 'Hush' : 'Glow';
       expect(screen.getByRole('heading', { level: 1, name: `Log in to ${name}` })).toBeInTheDocument();
-      expect(screen.getByText(/One VibeLoop account works for both/)).toBeInTheDocument();
+      expect(screen.getByText(/One LoopVib account works for both/)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: `Log in to ${other}` })).toHaveAttribute('href', `/login/${other.toLowerCase()}`);
       expect(routes.some(r => r.path === `/login/${space}`)).toBe(true);
       unmount();

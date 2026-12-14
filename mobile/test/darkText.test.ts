@@ -20,3 +20,11 @@ test('text on surfaces that stay light in every theme uses the fixed dark ink (v
   const b = readFileSync(join(root, 'components/BlinkStickers.tsx'), 'utf8'); assert.match(b, /<Text style=\{\{ fontWeight: '700', color: INK_ON_LIGHT \}\}>\{pct\}%/);
   assert.match(readFileSync(join(root, 'theme/tokens.ts'), 'utf8'), /export const INK_ON_LIGHT = '#0E1838';/);
 });
+
+test('a text outside another text has a colour: without one the phone draws it black (local group messages, view-once messages, polls; vibeloop9, 13 Dec)', () => {
+  const INSIDE = ['chat/smart.tsx', 'components/BlinkStickers.tsx', 'components/MojiText.tsx', 'components/SkyGlyph.tsx', 'screens/extras/B6.tsx'];      // pieces of a coloured Text, or an emoji alone
+  const bad = walk(root).filter(p => !INSIDE.some(x => p.endsWith(x))).flatMap(p => readFileSync(p, 'utf8').split('\n').flatMap((l, i) => [...l.matchAll(/<Text(\s[^>]*)?>/g)].flatMap(m => {
+    const before = l.slice(0, m.index); if ((before.match(/<Text\b/g) ?? []).length > (before.match(/<\/Text>/g) ?? []).length) return [];
+    const a = m[1] ?? '', st = /style=\{\{([^}]*)\}\}/.exec(a); return (st && !/color|\.\.\./i.test(st[1]!)) || (!a.includes('=') && !a.endsWith('/')) ? [`${p.slice(root.length)}: ${l.slice(m.index!, m.index! + 70)}`] : []; })));
+  assert.deepEqual(bad.filter(b => !b.startsWith('screens/Hub.tsx: <Text key={j}')), []);
+});

@@ -1,4 +1,4 @@
-/* Questions in VibeLoop's own window instead of the browser's grey one. `if (!await sure('Delete it?')) return;`  `const why = await ask('Why?');` (null: cancelled).  tell('Done') only says it.
+/* Questions in LoopVib's own window instead of the browser's grey one. `if (!await sure('Delete it?')) return;`  `const why = await ask('Why?');` (null: cancelled).  tell('Done') only says it.
    Mounted once in App. One question at a time: a second one waits. Without the window (not mounted) the answer is no. */
 import { useEffect, useRef, useState } from 'react';
 

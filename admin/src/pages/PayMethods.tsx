@@ -33,7 +33,7 @@ export function PayMethods() {
         {tog('Wallets', m.wallet, v => setM({ ...m, wallet: v }))}
         <label className="row small">Minimum payment (₹) <input type="number" min={1} max={10000} value={m.minOrder / 100} onChange={e => setM({ ...m, minOrder: Math.round(Number(e.target.value) * 100) })} /></label>
         <div className="row mt"><button className="btn sm prism" disabled={busy} aria-busy={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
-        <p className="muted small">Hosted payment pages choose the UPI flow themselves; the intent/collect/QR switches steer the app and the sandbox checkout.</p>
+        <p className="muted small">A payment provider's own page picks the UPI way by itself. These three UPI choices are for the payment screen inside the app and for test payments.</p>
       </Card>
       <StoreRules />
     </div>

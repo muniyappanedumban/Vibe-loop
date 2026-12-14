@@ -42,7 +42,8 @@ def _answer(f: M.MediaFile, name: str):
     import os
     from fastapi.responses import FileResponse, StreamingResponse
     from . import routes_media as RM, storage
-    path = os.path.join(RM.MEDIA_DIR, name)
+    path = storage.inside(RM.MEDIA_DIR, name)
+    if path is None: raise NF()
     hdr = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-site"}
     if f.kind not in ("image", "video"): hdr["Content-Disposition"] = 'attachment; filename="file"'
     def bucket():

@@ -58,7 +58,7 @@ function Invitations({ me }: { me: string | null }) {
           <Text style={T.h3}>{i.orgName}</Text>
           <Text style={T.small}>{[roleName(i.role), i.department, date(i.at)].filter(Boolean).join(' · ')}</Text>
           <Text style={T.small}>{$t("app.screens.OrgInvites.invited_by", "Invited by")} {i.by}</Text>
-          <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.OrgInvites.members_see", "If you join, its members see your name and VibeLoop ID.")}</Text>
+          <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.OrgInvites.members_see", "If you join, its members see your name and LoopVib ID.")}</Text>
           {why?.id === i.orgId ? <Text accessibilityRole="alert" style={[T.body, { marginTop: S.sm }]}>{why.text}</Text> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
             <Btn small title={$t("app.screens.OrgInvites.accept", "Accept")} disabled={busy} onPress={() => answer(i, true)} />

@@ -1,5 +1,9 @@
+import { isSimple } from '../../lib/simple';
+import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
+import { patchHush } from '../hushPrefs';
 import { inkOn } from '../../lib/contrast';
+import { useSkyline } from '../../theme/skylineHooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -21,10 +25,14 @@ import { absUrl, useMediaViewer } from '../media';
 import { dmWith, mayGoPlain, sealBy } from '../sealGate';
 import { chat, normStatus, Status, useChat } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
+import { MoodShareButton, MoodInsightsCard } from '../MoodExtras';
 import { VoicePlayer } from '../VoiceNote';
+import { MoodSong } from '../MoodSong';
 import { SignInNeeded } from './Chats';
+import { Mo } from '../../lib/motionKit';
 
-export const audienceName = (a: string) => a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
+// simple version: the same names as the Glow story page (the word list would turn "My Squad" into "My Group", which is not who sees it)
+export const audienceName = (a: string) => isSimple() && (a === 'close' || a === 'friends') ? (a === 'close' ? $t("app.chat.screens.Mood.close_friends", "Close friends") : $t("app.chat.screens.Mood.friends", "Friends")) : a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
   : a === 'selected' ? $t("app.chat.screens.Mood.chosen_people", "Chosen people") : $t("app.chat.screens.Mood.my_squad", "My Squad");
 const hoursText = (n: number) => n === 1 ? $t("app.chat.screens.Mood.1_hour", "1 hour") : `${n} ${$t("app.chat.screens.Mood.hours", "hours")}`;
 const STAGE = '#0B1214';
@@ -40,8 +48,9 @@ function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void
 /** Red, readable on both themes. */
 function RedBtn({ title, icon, onPress, disabled }: { title: string; icon?: ChatIconName; onPress: () => void; disabled?: boolean }) {
   const dark = isDark('chat'); const fg = dark ? '#FFB4A3' : '#B3261E';
+  const sky = useSkyline('hush');   // R190 full rebuild: Skyline danger pill
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }}
-    style={({ pressed }) => ({ minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: dark ? '#3A1C1A' : '#FDEAE7', opacity: disabled ? 0.5 : pressed ? 0.75 : 1 })}>
+    style={({ pressed }) => ({ minHeight: sky ? 50 : 52, borderRadius: sky ? sky.radius.pill : 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: dark ? '#3A1C1A' : '#FDEAE7', opacity: disabled ? 0.5 : pressed ? 0.75 : 1 })}>
     {icon ? <ChatIcon name={icon} size={19} color={fg} fill="transparent" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: 16 }}>{title}</Text></Pressable>;
 }
 function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: string; text: string; btn: string; onPress: () => void }) {
@@ -49,7 +58,7 @@ function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: 
     <Text style={[ct.h3, { fontSize: 18, textAlign: 'center' }]} accessibilityRole="header">{title}</Text><Text style={[ct.small, { textAlign: 'center', marginBottom: S.sm }]}>{text}</Text><CBtn small kind="ghost" title={btn} onPress={onPress} /></View>;
 }
 
-export function StatusView({ navigation, route }: any) {
+function StatusViewInner({ navigation, route }: any) {
   const id: string | undefined = route?.params?.id; const ins = useSafeAreaInsets(); const focused = useIsFocused(); const st = useChat(); const { toast, show } = useCToast();
   const moRep = useMotion('hush.report_sent'); const [reported, setReported] = useState(0); const circleOn = useFeature('moodCircle');
   // The list has it, or it is asked for by itself (a link, Glow, an older one). The answer also has a fresh link to the file.
@@ -90,8 +99,8 @@ export function StatusView({ navigation, route }: any) {
     try { if (sealBy(c)) await beside(); else { await mayGoPlain(c, 'share');      // Cancel ends it here: nothing goes
       await call('POST', `/status/${v!.id}/react`, { moji: m }).catch(e => { if (e instanceof ApiError && [403, 404, 409].includes(e.status)) return beside(); throw e; }); } show($t("app.chat.screens.Mood.reaction_sent", "Reaction sent")); }
     catch (e: any) { setReacted(was); show(e.message, true); } };
-  const [sending, setSending] = useState(false);
-  const reply = () => { const t = r.trim(); if (!t || sending) return; setSending(true); chat.replyStatus(v!.id, t, by.id).then(() => { setR(''); show($t("app.chat.screens.Mood.reply_sent", "Reply sent to your chat")); }).catch(e => show(e.message, true)).finally(() => setSending(false)); };
+  const [sending, setSending] = useState(false); const [replied, setReplied] = useState(0);
+  const reply = () => { const t = r.trim(); if (!t || sending) return; setSending(true); chat.replyStatus(v!.id, t, by.id).then(() => { setR(''); setReplied(n => n + 1); show($t("app.chat.screens.Mood.reply_sent", "Reply sent to your chat")); }).catch(e => show(e.message, true)).finally(() => setSending(false)); };
 
   if (!online()) return <SignInNeeded navigation={navigation} />;
   if (gone === 'ended' && !deleting) return <View style={{ flex: 1 }}><CScreen><CHeader title={$t("app.chat.screens.Mood.moods", "Moods")} />
@@ -131,6 +140,7 @@ export function StatusView({ navigation, route }: any) {
             : (kind === 'image' || kind === 'video') && !ready ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#D5DDE0' }}>{$t("app.chat.screens.Mood.loading", "Loading…")}</Text></View> : null}
         </View>
         {v.text && v.kind !== 'text' ? <Text style={{ color: CC.ink, fontSize: 16, lineHeight: 22 }}>{v.text}</Text> : null}
+        <MoodSong key={v.id} id={v.id} song={(v as any).song} mine={mine} onChange={song => setGot({ ...v, song } as any)} />
         {kind === 'video' && same.length > 1 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><CBtn small kind="ghost" disabled={at <= 0} title={$t("app.chat.screens.Mood.previous", "Previous")} onPress={() => go(-1)} /><CBtn small kind="ghost" disabled={at >= same.length - 1} title={$t("app.chat.screens.Mood.next", "Next")} onPress={() => go(1)} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
           {mine ? <Pressable onPress={() => { loadViews(); setSheet('views'); }} accessibilityRole="button" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, flexShrink: 1 }}><ChatIcon name="eye" size={20} color={CC.ink} fill="transparent" /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: 15, flexShrink: 1 }}>{seen}</Text></Pressable> : <View />}
@@ -138,12 +148,12 @@ export function StatusView({ navigation, route }: any) {
         {mine ? <RedBtn icon="trash" title={$t("app.chat.screens.Mood.delete_mood", "Delete Mood")} disabled={deleting} onPress={() => setSheet('delete')} /> : <>
           {v.canReact !== false ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Mood.react", "React")} ${m}`} accessibilityState={{ selected: reacted === m }} onPress={() => react(m)}
             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: reacted === m ? CC.tealSoft : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
-          {v.canReply !== false ? <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></View> : null}</>}
+          {v.canReply !== false ? <Mo motionKey="glow.r72_blinks_stories_reply_to_blink_sent" trigger={replied}><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></View></Mo> : null}</>}
       </ScrollView></KeyboardAvoidingView>
 
       <Sheet open={sheet === 'delete'} onClose={() => { if (!busy.current) { setSheet(null); setFailed(false); } }}>
         <Text style={[ct.h3, { fontSize: 19 }]} accessibilityRole="header">{failed ? $t("app.chat.screens.Mood.your_mood_wasn_t_deleted", "Your Mood wasn’t deleted") : $t("app.chat.screens.Mood.delete_this_mood", "Delete this Mood?")}</Text>
-        <Text style={[ct.small, { fontSize: 15, lineHeight: 21 }]}>{failed ? $t("app.chat.screens.Mood.check_your_connection", "Check your connection and try again.") : $t("app.chat.screens.Mood.it_disappears_for_everyone", "It disappears for everyone, with its views and reactions. You can’t get it back.")}</Text>
+        <Text style={[ct.small, { fontSize: 15, lineHeight: 22 }]}>{failed ? $t("app.chat.screens.Mood.check_your_connection", "Check your connection and try again.") : $t("app.chat.screens.Mood.it_disappears_for_everyone", "It disappears for everyone, with its views and reactions. You can’t get it back.")}</Text>
         <RedBtn icon="trash" disabled={deleting} title={deleting ? $t("app.chat.screens.Mood.deleting", "Deleting…") : failed ? $t("app.chat.screens.Mood.try_again", "Try again") : $t("app.chat.screens.Mood.delete_mood", "Delete Mood")} onPress={del} />
         <CBtn kind="ghost" disabled={deleting} title={$t("app.chat.screens.Mood.keep_it", "Keep it")} onPress={() => { setSheet(null); setFailed(false); }} />
       </Sheet>
@@ -156,6 +166,7 @@ export function StatusView({ navigation, route }: any) {
       </Sheet>
       <Sheet open={sheet === 'more'} onClose={() => setSheet(null)}>
         {circleOn ? <CBtn kind="ghost" icon="mute" title={$t("app.chat.screens.Mood.mute_their_moods", "Mute their Moods")} onPress={() => call('POST', `/me/mood-mutes/${by.id}`).then(() => { setSheet(null); show($t("app.chat.screens.Mood.muted_unmute_in", "Muted. Unmute in Hush settings, Privacy.")); chat.loadStatuses().catch(() => {}); later(back); }).catch(e => { setSheet(null); show(e.message, true); })} /> : null}
+        {!mine ? <MoodShareButton id={v.id} title={v.text} navigation={navigation} /> : null}
         <RedBtn icon="shield" title={$t("app.chat.screens.Mood.report_this_mood", "Report this Mood")} disabled={reported > 0} onPress={() => call('POST', '/reports', { target: `status:${v.id}`, reason: 'Reported Mood' }).then(() => { setSheet(null); setReported(x => x + 1); show($t("app.chat.screens.Mood.thanks_our_team", "Thanks. Our team will look at this Mood.")); }).catch(e => { setSheet(null); show(e.message, true); })} />
         <CBtn kind="ghost" title={$t("app.chat.screens.Mood.close", "Close")} onPress={() => setSheet(null)} />
       </Sheet>
@@ -182,16 +193,16 @@ export function MoodSettings({ navigation }: any) {
   if (!r) return <CScreen><CHeader title={title} />{err ? <Note icon="globe" title={$t("app.chat.screens.Mood.settings_didn_t_load", "Your settings didn’t load")} text={$t("app.chat.screens.Mood.check_your_connection", "Check your connection and try again.")} btn={$t("app.chat.screens.Mood.try_again", "Try again")} onPress={load} /> : <Text style={ct.small}>{$t("app.chat.screens.Mood.loading", "Loading…")}</Text>}</CScreen>;
   const m = r.mood;
   const save = (p: Partial<MoodChoices>) => { if (busy.current) return; busy.current = true; setPick(null);      // what is shown is always what is saved
-    call<any>('PATCH', '/me/hush-settings', { mood: p }).then(x => { setRules({ ...r, mood: x.settings.mood }); show($t("app.chat.screens.Mood.saved", "Saved")); }).catch(e => show(e.message, true)).finally(() => { busy.current = false; }); };
+    patchHush<any>({ mood: p }).then(x => { setRules({ ...r, mood: x.settings.mood }); show($t("app.chat.screens.Mood.saved", "Saved")); }).catch(e => show(e.message, true)).finally(() => { busy.current = false; }); };
   const whoName = (w: string) => w === 'friends' ? $t("app.chat.screens.Mood.my_squad", "My Squad") : w === 'nobody' ? $t("app.chat.screens.Mood.nobody", "Nobody") : $t("app.chat.screens.Mood.everyone_who_sees_it", "Everyone who sees it");
-  const pill = (s: string) => <View style={{ backgroundColor: CC.tealSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '55%' }}><Text style={{ color: CC.ink, fontWeight: '700' }} numberOfLines={1}>{s}</Text></View>;
+  const pill = (s: string) => <View style={{ backgroundColor: CC.tealSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '60%' }}><Text style={{ color: CC.ink, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>{s}</Text></View>;
   const hours = Math.min(m.hours || r.maxHours, r.maxHours);
   const opts: [string | number, string][] = pick === 'audience' ? ['friends', 'close', ...(r.moodCircle ? ['selected'] : []), 'public'].map(a => [a, audienceName(a)]) : pick === 'hours' ? endChoices(r.maxHours, hours).map(h => [h, hoursText(h)]) : ['everyone', 'friends', 'nobody'].map(a => [a, whoName(a)]);
   const names = { audience: $t("app.chat.screens.Mood.new_moods_are_for", "New Moods are for"), react: $t("app.chat.screens.Mood.who_can_react", "Who can react"), reply: $t("app.chat.screens.Mood.who_can_reply", "Who can reply"), hours: $t("app.chat.screens.Mood.moods_end_after", "Moods end after") };
   const head = (s: string) => <Text style={[ct.small, { fontWeight: '700', marginTop: S.lg, marginBottom: S.sm }]} accessibilityRole="header">{s}</Text>;
   const delAll = () => { if (busy.current) return; busy.current = true; setWait(true);
     call<any>('DELETE', '/me/moods').then(() => { show($t("app.chat.screens.Mood.your_moods_are_deleted", "Your Moods are deleted")); return chat.loadStatuses().catch(() => {}); }).catch(e => show(e.message, true)).finally(() => { busy.current = false; setWait(false); setAsk(false); }); };
-  return <View style={{ flex: 1 }}><CScreen><CHeader title={title} />
+  return <View style={{ flex: 1 }}><CScreen><CHeader title={title} /><MoodInsightsCard />
     {!r.post ? <CCard><Text style={ct.small}>{$t("app.chat.screens.Mood.you_can_t_post", "You can’t post Moods right now.")}</Text></CCard> : null}
     {head($t("app.chat.screens.Mood.who_can_see", "Who can see"))}
     <CCard style={{ paddingVertical: 4 }}>
@@ -215,7 +226,10 @@ export function MoodSettings({ navigation }: any) {
       <ScrollView style={{ flexShrink: 1 }}>{opts.map(([k, n]) => { const on = (pick === 'hours' ? hours : m[pick]) === k;
         return <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => save({ [pick]: k } as any)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: CC.ink, fontSize: 16, fontWeight: on ? '700' : '500' }}>{n}</Text>{on ? <ChatIcon name="check" size={20} color={CC.ink} /> : null}</Pressable>; })}</ScrollView></> : null}</Sheet>
     <Sheet open={ask} onClose={() => { if (!busy.current) setAsk(false); }}><Text style={[ct.h3, { fontSize: 19 }]} accessibilityRole="header">{$t("app.chat.screens.Mood.delete_all_your_moods", "Delete all your current Moods?")}</Text>
-      <Text style={[ct.small, { fontSize: 15, lineHeight: 21 }]}>{$t("app.chat.screens.Mood.they_disappear_for_everyone", "They disappear for everyone, with their views and reactions. You can’t get them back.")}</Text>
+      <Text style={[ct.small, { fontSize: 15, lineHeight: 22 }]}>{$t("app.chat.screens.Mood.they_disappear_for_everyone", "They disappear for everyone, with their views and reactions. You can’t get them back.")}</Text>
       <RedBtn icon="trash" disabled={wait} title={wait ? $t("app.chat.screens.Mood.deleting", "Deleting…") : $t("app.chat.screens.Mood.delete_moods", "Delete Moods")} onPress={delAll} /><CBtn kind="ghost" disabled={wait} title={$t("app.chat.screens.Mood.keep_them", "Keep them")} onPress={() => setAsk(false)} /></Sheet>
     {toast}</View>;
 }
+
+/** L1794: a Mood/Blink plays on black: light clock and icons. */
+export function StatusView(p: any) { return <><LightStatusBar /><StatusViewInner {...p} /></>; }

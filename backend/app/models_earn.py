@@ -1,4 +1,4 @@
-"""VibeLoop Earn tables: creator monetization approval, gift catalog + gifts, creator membership tiers + memberships."""
+"""LoopVib Earn tables: creator monetization approval, gift catalog + gifts, creator membership tiers + memberships."""
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base

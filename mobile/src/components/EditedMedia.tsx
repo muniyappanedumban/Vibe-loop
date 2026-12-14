@@ -10,14 +10,15 @@ import { lensFx, PORTRAIT_WINDOW } from '../lib/lensFx';
 import { SlowZoom } from './SlowZoom';
 
 
-function Vid({ uri, play }: { uri: string; play?: boolean }) {
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = true; if (play) p.play(); });
+function Vid({ uri, play, sound }: { uri: string; play?: boolean; sound?: boolean }) {
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = !sound; if (play) p.play(); });      // silent unless asked (thumbnails, lists)
+  React.useEffect(() => { try { player.muted = !sound; } catch {} }, [player, sound]);
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="fill" nativeControls={false} />;
 }
 
 /** `width` fixes the frame width; height follows the edited aspect (or `height` when given, e.g. fixed feed tiles). */
-export function EditedMedia({ uri, kind = 'image', edit, width, height, srcAr: srcAr0, minAr, radius = 0, play, style, children }: {
-  uri: string; kind?: 'image' | 'video'; edit?: ApiEdit | null; width?: number; height?: number; srcAr?: number; minAr?: number; radius?: number; play?: boolean; style?: ViewStyle; children?: React.ReactNode;
+export function EditedMedia({ uri, kind = 'image', edit, width, height, srcAr: srcAr0, minAr, radius = 0, play, sound, style, children }: {
+  uri: string; kind?: 'image' | 'video'; edit?: ApiEdit | null; width?: number; height?: number; srcAr?: number; minAr?: number; radius?: number; play?: boolean; sound?: boolean; style?: ViewStyle; children?: React.ReactNode;
 }) {
   const [box, setBox] = useState<{ w: number; h: number } | null>(width ? { w: width, h: height ?? 0 } : null);
   const S = edit?.srcAr ?? srcAr0 ?? 1; const c = edit?.crop ?? { x: 0, y: 0, w: 1, h: 1 };
@@ -37,7 +38,7 @@ export function EditedMedia({ uri, kind = 'image', edit, width, height, srcAr: s
       {W ? (<SlowZoom on={!!fx.zoom}>
         <View style={{ position: 'absolute', left, top, width: RW, height: RH, transform: edit?.flip ? [{ scaleX: -1 }] : [] }}>
           <View style={{ position: 'absolute', left: (RW - iw) / 2, top: (RH - ih) / 2, width: iw, height: ih, transform: rot ? [{ rotate: `${rot}deg` }] : [] }}>
-            {kind === 'video' ? <Vid uri={uri} play={play} /> : <>
+            {kind === 'video' ? <Vid uri={uri} play={play} sound={sound} /> : <>
               <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="stretch" blurRadius={fx.blur} accessibilityIgnoresInvertColors />
               {fx.portrait ? <View pointerEvents="none" style={{ position: 'absolute', left: iw * PORTRAIT_WINDOW.left, top: ih * PORTRAIT_WINDOW.top, width: iw * PORTRAIT_WINDOW.width, height: ih * PORTRAIT_WINDOW.height, borderRadius: iw, overflow: 'hidden' }}>
                 <Image source={{ uri }} style={{ position: 'absolute', left: -iw * PORTRAIT_WINDOW.left, top: -ih * PORTRAIT_WINDOW.top, width: iw, height: ih }} resizeMode="stretch" accessibilityIgnoresInvertColors />

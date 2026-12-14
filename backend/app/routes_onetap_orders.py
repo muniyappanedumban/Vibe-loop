@@ -1,4 +1,4 @@
-"""OneTap: orders and rides inside VibeLoop (features.oneTapOrders + oneTapFood / oneTapRide: all OFF; known adults only; by zone through the config layers).
+"""OneTap: orders and rides inside LoopVib (features.oneTapOrders + oneTapFood / oneTapRide: all OFF; known adults only; by zone through the config layers).
 
 PLACE, in this order and no other: (1) no connection -> refused before anything is written. (2) The row is written with the app's own key (ON CONFLICT DO NOTHING) and COMMITTED as "unknown".
 Only who got the row calls. (3) The other server is called WITHOUT any lock. (4) The answer: the person's row first, then the order, read again. A lost answer leaves "unknown": it is asked
@@ -23,6 +23,7 @@ from .perms import perm
 from .adult import is_known_adult
 
 log = logging.getLogger("vibeloop.onetap"); router = APIRouter()
+from .log_safe import one_line
 App = Literal["food", "ride"]
 KEY = {"food": "oneTapFood", "ride": "oneTapRide"}
 RANK = {"unknown": 0, "placed": 1, "accepted": 2, "on_the_way": 3, "done": 9, "cancelled": 9, "refused": 9}
@@ -33,7 +34,17 @@ def on(db: Session, u: M.User, app: str) -> bool:
     return feature(db, u, "oneTapOrders", "glow") is True and (feature(db, u, "oneTapFood", "glow") if app == "food" else feature(db, u, "oneTapRide", "glow")) is True and is_known_adult(u)
 
 def need(db: Session, u: M.User, app: str):
-    if not on(db, u, app): raise HTTPException(404, "Not found")
+    if not on(db, u, app) or not in_area(db, u, app): raise HTTPException(404, "Not found")
+
+def areas(db: Session, app: str) -> list[str]:
+    """The states staff opened this partner in; none listed = everywhere its switch is on. A row nobody can read opens nowhere."""
+    r = db.get(M.KV, ("onetap", "areas")); v = (r.value if r else {})
+    v = v.get(app, []) if isinstance(v, dict) else ["-"]
+    return [str(x) for x in v] if isinstance(v, list) else ["-"]
+
+def in_area(db: Session, u: M.User, app: str) -> bool:
+    """New orders, ride prices and the partner's entry follow the person's state. Orders already placed can still be looked at and asked about."""
+    a = areas(db, app); return not a or (u.state or "").upper() in a
 
 FINAL = ("delivered", "done", "cancelled", "refused")
 
@@ -96,8 +107,8 @@ def place(app: App, b: PlaceIn, u: M.User = Depends(write_limit("post")), db: Se
         db.rollback(); db.execute(update(O).where(O.id == got, O.state == "unknown").values(state="refused", updated_at=M.now_ms(), purge_at=M.now_ms() + _keep_days(db) * DAY)); db.commit()
         raise HTTPException(409, {"message": str(e), **({"total": e.total_minor, "currency": e.currency} if isinstance(e, Changed) else {})})
     except Exception as e:
-        db.rollback(); log.error("onetap %s: no answer (%s)", app, type(e).__name__); o = db.get(O, got, populate_existing=True); return out(o) if o else {"id": got, "state": "gone"}      # unknown: asked by its key
-    o = take(db, got, a); db.commit(); return out(o, True) if o else {"id": got, "state": "gone"}      # erased meanwhile: the other app has it, VibeLoop keeps nothing
+        db.rollback(); log.error("onetap %s: no answer (%s)", one_line(app), type(e).__name__); o = db.get(O, got, populate_existing=True); return out(o) if o else {"id": got, "state": "gone"}      # unknown: asked by its key
+    o = take(db, got, a); db.commit(); return out(o, True) if o else {"id": got, "state": "gone"}      # erased meanwhile: the other app has it, LoopVib keeps nothing
 
 class Spot(BaseModel): lat: float = Field(ge=-90, le=90); lng: float = Field(ge=-180, le=180)
 class RideIn(BaseModel):
@@ -136,7 +147,7 @@ def ask(oid: str, u: M.User = Depends(write_limit("post")), db: Session = Depend
 
 @router.get("/onetap/status")
 def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"apps": [{"app": a, "name": K.name_of(db, a), "connected": bool(K.connector(a).connected)} for a in APPS if on(db, u, a)]}
+    return {"apps": [{"app": a, "name": K.name_of(db, a), "connected": bool(K.connector(a).connected)} for a in APPS if on(db, u, a) and in_area(db, u, a)]}
 
 @router.get("/onetap/orders")
 def mine(before: int | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -147,7 +158,7 @@ def mine(before: int | None = None, u: M.User = Depends(current_user), db: Sessi
 
 @router.delete("/onetap/orders/{oid}")
 def forget(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Away from VibeLoop; the other app keeps its own. One whose result isn't known stays until it is: else it could be ordered twice."""
+    """Away from LoopVib; the other app keeps its own. One whose result isn't known stays until it is: else it could be ordered twice."""
     o = db.get(O, oid, with_for_update=True, populate_existing=True)
     if not o or o.user_id != u.id: raise HTTPException(404, "Not found")
     if RANK.get(o.state, 9) < 9: raise HTTPException(409, "This one isn't finished yet")
@@ -172,6 +183,8 @@ def onetap_loop(stop, every_sec: int = 3600):
     while not stop.wait(every_sec):
         try:
             with SessionLocal() as db: purge(db)
+            from .onetap_requests import purge as requests_purge
+            with SessionLocal() as db: requests_purge(db)
         except Exception as e: log.error("onetap purge failed (%s)", type(e).__name__)
 
 
@@ -183,7 +196,22 @@ def admin_view(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     by: dict = {}
     for app, st, n, p in db.execute(select(O.app, O.state, func.count(), func.count(func.distinct(O.user_id))).group_by(O.app, O.state)): by.setdefault(app, {})[st] = n
     people = dict(db.execute(select(O.app, func.count(func.distinct(O.user_id))).where(O.state.not_in(("unknown", "refused"))).group_by(O.app)).all())
-    return {"apps": [{"app": k, "name": n, "connected": bool(K.connector(k).connected), "counts": by.get(k) if K.connector(k).connected or by.get(k) else None, "people": people.get(k) if by.get(k) else None, "registered": None} for k, n in APPS.items()]}
+    return {"apps": [{"app": k, "name": n, "connected": bool(K.connector(k).connected), "counts": by.get(k) if K.connector(k).connected or by.get(k) else None, "people": people.get(k) if by.get(k) else None, "registered": None, "states": areas(db, k)} for k, n in APPS.items()]}
+
+class AreaIn(BaseModel):
+    states: list[str] = Field(default_factory=list, max_length=60); reason: str = Field(min_length=5, max_length=300)
+
+@router.put("/admin/onetap/{app}/areas")
+def put_areas(app: App, b: AreaIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    """Owner 13 Dec: each partner on or off per state. Its own switch (oneTapFood / oneTapRide) still comes first."""
+    from .geo_india import STATES
+    from .kvutil import kv_lock
+    want = sorted({s.strip().upper() for s in b.states}); bad = [s for s in want if s not in {x[0] for x in STATES}]
+    if bad: raise HTTPException(400, f"Unknown state: {', '.join(bad)}")
+    r = kv_lock(db, "onetap", "areas"); v = dict(r.value) if isinstance(r.value, dict) else {}
+    old = v.get(app, []); v[app] = want; r.value = v
+    audit(db, a.handle, "onetap.areas", f"{app}: {old} -> {want}: {b.reason.strip()}"); db.commit()
+    return {"app": app, "states": want}
 
 @router.get("/admin/onetap/orders")
 def admin_orders(app: App | None = None, state: str | None = Query(default=None, max_length=12), limit: int = Query(50, ge=1, le=100), a: M.User = Depends(READ), db: Session = Depends(get_db)):

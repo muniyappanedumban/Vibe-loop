@@ -44,5 +44,5 @@ deploy/staging/build-apk-local.sh --test-key   # Android debug key; for emulator
 The APK and its SHA-256 are written to `dist-apk/` (git-ignored). The version code defaults to the latest
 "Deploy staging" run number + 1, so the next CI build still installs over it.
 
-A `--test-key` build has a different signature from CI builds. Uninstall `app.vibeloop.mobile.staging` before
+A `--test-key` build has a different signature from CI builds. Uninstall `app.loopvib.mobile.staging` before
 switching between the two.

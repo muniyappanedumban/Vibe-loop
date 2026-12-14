@@ -18,7 +18,7 @@ const on = (k: string) => (x: any) => x.cfg.features.trust === true && x.cfg.fea
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>This isn’t available yet.</Text></Screen>;
 
 export function MyTrust({ navigation }: any) {
-  const vault = useConfig(on('trustVault')), seals = useConfig(on('realmark')); const account = useSession(s => s.activeId); const { toast, show } = useToast();
+  const vault = useConfig(on('trustVault')), seals = useConfig(on('realmark')), prof = useConfig(on('professionPlans')); const account = useSession(s => s.activeId); const { toast, show } = useToast();
   const [d, setD] = useState<{ docs: Doc[]; checks: Check[]; seals: MySeal[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [sure, setSure] = useState<string | null>(null); const [busy, setBusy] = useState(false); const asked = useRef(0);
   const load = () => { if (!vault && !seals) return; if (!online()) { setErr('Connect to the internet to see this.'); return; } const n = ++asked.current; setErr(null);
     Promise.all([vault ? call<Doc[]>('GET', '/me/trust/docs') : [], vault ? call<Check[]>('GET', '/me/trust/checks') : [], seals ? call<MySeal[]>('GET', '/me/trust/seals') : []])
@@ -40,7 +40,8 @@ export function MyTrust({ navigation }: any) {
       {vault ? <><Card style={{ marginBottom: S.sm }}><Text style={T.h3}>My checks</Text>
         {!d.checks.length ? <Text style={T.small}>None yet.</Text> : d.checks.map(c => <React.Fragment key={c.id}><Ev motionKey="glow.r132_trust_check_approved" kind="stamp" when={c.status === 'approved'} trigger={c.status}><Ev motionKey="glow.r132_trust_check_rejected_refund" kind="wobble" when={c.status === 'refused'} trigger={c.status}><Row icon="shield" title={CHECKS.find(x => x.kind === c.kind)?.label ?? c.kind} sub={checkLine(c)}
           right={c.status === 'in_review' ? <Btn small kind="ghost" disabled={busy} title={sure === c.id ? 'Tap again' : 'Withdraw'} onPress={() => twice(c.id, () => act(() => call('POST', `/me/trust/checks/${c.id}/withdraw`), 'Withdrawn'))} /> : undefined} /></Ev></Ev></React.Fragment>)}
-        {seals ? <Btn title="Ask for a seal" style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MyTrustAsk')} /> : null}</Card>
+        {seals ? <Btn title="Ask for a seal" style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MyTrustAsk')} /> : null}
+        {prof ? <Row icon="shield" title="Profession documents" onPress={() => navigation.navigate('ProfessionDocs')} /> : null}</Card>
       <Card><Text style={T.h3}>My documents</Text><Text style={T.small}>Encrypted, and used only for a check you agree to.</Text>
         {d.docs.map(x => <React.Fragment key={x.id}><Ev motionKey="glow.r132_trust_vault_doc_verified" kind="pop" when={x.status === 'accepted'} trigger={x.status}><Ev motionKey="glow.r132_trust_vault_doc_again" kind="wobble" when={x.status === 'reupload'} trigger={x.status}><Ev motionKey="glow.r132_trust_vault_doc_review" kind="rise" when={x.status === 'in_review'} trigger={x.status}><Row icon="lock" title={`${DOCS[x.kind]?.label ?? x.kind}${x.last4 ? ` ending ${x.last4}` : ''}`} sub={sure === x.id ? 'Also stops a check that uses it' : docLine(x)}
           right={<Btn small kind="ghost" disabled={busy} title={sure === x.id ? 'Tap again' : 'Remove'} onPress={() => twice(x.id, () => act(() => call('DELETE', `/me/trust/docs/${x.id}`), 'Removed'))} />} /></Ev></Ev></Ev></React.Fragment>)}
@@ -48,11 +49,12 @@ export function MyTrust({ navigation }: any) {
     </>}{toast}</Screen>;
 }
 
-export function MyTrustDoc({ navigation }: any) {
+export function MyTrustDoc({ navigation, route }: any) {
   const vault = useConfig(on('trustVault')); const account = useSession(s => s.activeId); const { toast, show } = useToast(); const [busy, setBusy] = useState('');
   const empty: Draft = { kind: '', number: '', last4: '', fields: {}, files: [] }; const [d, setD] = useState<Draft>(empty); const [note, setNote] = useState('');
   useEffect(() => { setD(empty); if (vault) call<Catalogue>('GET', '/trust/seals/catalogue').then(c => setNote(c.aadhaarNote ?? '')).catch(() => {}); }, [account, vault]);   // what one account typed or uploaded is never saved by another
   if (!vault) return <Off title="Add a document" />;
+  const only: string[] | undefined = route?.params?.kinds;      // sign-up: only the papers that can open the account
   const k = DOCS[d.kind];
   const add = async (from: 'camera' | 'gallery' | 'pdf') => { if (busy || d.files.length >= 2) return; setBusy('Uploading…'); const who = account;
     try { let f: any; if (from === 'pdf') { const r = await DocumentPicker.getDocumentAsync({ type: TRUST_MIME, copyToCacheDirectory: true }); const a = r.assets?.[0]; f = a && { uri: a.uri, name: a.name, mime: a.mimeType ?? '', size: a.size }; } else f = await pickMedia(from, 'images');
@@ -60,7 +62,7 @@ export function MyTrustDoc({ navigation }: any) {
   const save = async () => { const p = docProblem(d); if (p) return show(p, 'err'); if (busy) return; setBusy('Saving…'); const who = account;
     try { await call('POST', '/me/trust/docs', docBody(d)); if (useSession.getState().activeId !== who) return; setD(empty); navigation.goBack(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
   return <Screen><Ev motionKey="both.r132_screen_doc_upload_enter" kind="rise"><Header title="Add a document" sub="Encrypted. Never shown on your profile." /></Ev>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{Object.entries(DOCS).map(([key, x]) => <Chip key={key} label={x.label} active={d.kind === key} onPress={() => setD({ ...empty, kind: key })} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{Object.entries(DOCS).filter(([key]) => !only?.length || only.includes(key)).map(([key, x]) => <Chip key={key} label={x.label} active={d.kind === key} onPress={() => setD({ ...empty, kind: key })} />)}</View>
     {k ? <Card>
       {d.kind === 'aadhaar' ? <><Text style={T.small}>{note || 'Use only the masked Aadhaar, with just the last 4 digits showing. Never type the full number.'}</Text>
         <Field label="Last 4 digits" value={d.last4} onChangeText={v => setD(x => ({ ...x, last4: v.replace(/\D/g, '').slice(0, 4) }))} keyboardType="number-pad" maxLength={4} /></>

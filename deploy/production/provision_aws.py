@@ -9,7 +9,7 @@ resources by the tag Project=vibeloop + Name and creates only what is missing. N
   SNS vibeloop-prod-alerts -> email (owner confirms the subscription mail) + CloudWatch alarms
 
 Run with credentials for account 012457436392 (AWS MCP run_script, or locally: python provision_aws.py).
-Prints the Elastic IP for the DNS records: api / admin / root of vibeloop.dendoadd.in.
+Prints the Elastic IP for the DNS records: api / admin / root of vibeloop.dendoadd.in and of loopvib.dendoadd.in.
 """
 import json, secrets, string, time
 import boto3
@@ -166,7 +166,8 @@ def main():
 
     db = rds.describe_db_instances(DBInstanceIdentifier=db_id)["DBInstances"][0]
     out.update(db_status=db["DBInstanceStatus"], db_host=(db.get("Endpoint") or {}).get("Address"), media_bucket=media_b, backup_bucket=backup_b,
-               secret=sec_name, alerts_topic=topic, dns={"api.vibeloop.dendoadd.in": ip, "admin.vibeloop.dendoadd.in": ip, "vibeloop.dendoadd.in": ip})
+               secret=sec_name, alerts_topic=topic, dns={"api.vibeloop.dendoadd.in": ip, "admin.vibeloop.dendoadd.in": ip, "vibeloop.dendoadd.in": ip,
+                    "api.loopvib.dendoadd.in": ip, "admin.loopvib.dendoadd.in": ip, "loopvib.dendoadd.in": ip})
     print(json.dumps(out, indent=1))
     return out
 

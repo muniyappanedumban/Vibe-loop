@@ -7,7 +7,7 @@ import { Screen, Header, Card, Row, Section } from '../components/UI';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 
 const TIPS = [
-  'VibeLoop staff never ask for your password, OTP or UPI PIN — in chats, calls or email.',
+  'LoopVib staff never ask for your password, OTP or UPI PIN — in chats, calls or email.',
   'Only open files and links you expected. A message saying "urgent" or "you won" is a common trick.',
   'Turn on two-factor sign-in, and keep your recovery codes somewhere safe and offline.',
   'If someone threatens you or asks for money to keep a photo private, don\'t pay. Block, report, and keep the evidence.',

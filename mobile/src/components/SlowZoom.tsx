@@ -4,11 +4,11 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
 import { ZOOM } from '../lib/lensFx';
-import { useReduceMotion } from '../lib/motion';
+import { useStillFor } from '../lib/motion';
 
 /** Slow Zoom (R52): a gentle push-in and back, looping; still when the person asked for less motion. */
 export function SlowZoom({ on, children }: { on: boolean; children: React.ReactNode }) {
-  const rm = useReduceMotion(); const v = useRef(new Animated.Value(0)).current;
+  const rm = useStillFor('both.slow_zoom'); const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!on || rm) { v.setValue(0); return; }
     const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: ZOOM.ms, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),

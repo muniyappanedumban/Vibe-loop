@@ -29,4 +29,5 @@ def test_saathi_answers_in_english(client, riya, monkeypatch):
 def test_an_admin_turns_the_other_languages_on(client, admin, monkeypatch):
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     assert len(client.get("/app-config?lang=hi").json()["languages"]["available"]) > 1

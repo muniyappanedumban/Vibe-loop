@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 3 (Glow) — each switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 3 (Glow) — each switchable in User App Settings (addons.glow.*).
 
   Local Pulse      short area-tagged updates ("Indiranagar"); browse by area; expire after admin-set hours; reports go to moderation.
   Skill Swap Board "I can teach X / I want to learn Y" listings; matches find complementary listings; swap requests accept/decline.
@@ -432,7 +432,6 @@ def goal_list(user: str | None = None, u: M.User = Depends(current_user), db: Se
         return {"goals": [goal_json(db, g, u) for g in rows]}
     mine = db.scalars(select(Goal).where(Goal.user_id == u.id).order_by(Goal.at.desc()).limit(50)).all()
     from ..v2common import friends_of
-    from ..leaving import leaving_ids
     _f = friends_of(db, u.id); _lv = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db).load(_f); fr = [f for f in _f if f not in _lv]
     friends = db.scalars(select(Goal).where(Goal.user_id.in_(fr)).order_by(Goal.at.desc()).limit(50)).all() if fr else []
     return {"goals": [goal_json(db, g, u) for g in mine], "friends": [goal_json(db, g, u) for g in friends]}

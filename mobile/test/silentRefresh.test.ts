@@ -51,7 +51,7 @@ test('a later expiry refreshes again (single-flight resets after it settles)', a
 test('api.ts uses these helpers and only shows "signed out" after the refresh failed or on the retried call', () => {
   const s = __RFS('src/lib/api.ts', 'utf8');
   assert.match(s, /export const refreshOutcome = singleFlight\(/);
-  assert.match(s, /if \(shouldRefresh\(r\.status, !!token, retried, data\?\.detail\?\.code, path\)\) \{\n\s+const o = await refreshOutcome\(\); if \('token' in o\) return call<T>\(method, path, body, timeoutMs, stepUp, true\);\n\s+if \(gateAfterRefresh\(o, callerId, useSession\.getState\(\)\.activeId\)\) useGate\.setState\(\{ kind: 'session'/);
+  assert.match(s, /if \(shouldRefresh\(r\.status, !!token, retried, data\?\.detail\?\.code, path\)\) \{\n\s+const o = await refreshOutcome\(\); if \('token' in o\) return call<T>\(method, path, body, timeoutMs, stepUp, true, extra\);\n\s+if \(gateAfterRefresh\(o, callerId, useSession\.getState\(\)\.activeId\)\) useGate\.setState\(\{ kind: 'session'/);
   assert.match(s, /!\/\^\\\/\(auth\|login\|otp\)\/\.test\(path\) && retried\) useGate/);
 });
 

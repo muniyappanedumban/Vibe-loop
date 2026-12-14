@@ -1,23 +1,67 @@
 // C/79: the banner, extra links, footer note and search details staff set for this website (admin "Websites", GET /web-properties → look).
 // Nothing set, no API or it fails: the site stays exactly as built. Staff can only add: the menu, the legal links and the credit stay.
+import type React from 'react';
 import { useEffect, useState } from 'react';
 import { config } from '../config';
 
+/** R160: pages staff may hide (admin Websites). Legal, safety, help, contact and sign-in pages always stay. */
+export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advertisers', 'about'];
+/** Is this page hidden by staff? While the answer hasn't come, nothing is hidden. */
+export const pageHidden = (look: SiteLook | null, page: string) => !!look?.hidePages.includes(page) || (SECTION_PAGES.includes(page) && sectionOff(look, page));
+/** Admin Switch Desk (features.landing*, released, ON): parts of this website the admin switched off. While the answer hasn't come, all show. */
+export const SECTIONS = ['contact', 'login', 'signup', 'tour', 'faq', 'otherApps'];
+/** The products behind the admin's main switches, with the pages that belong to each. Off: no menu entry, card, picture or page. Same list in server/index.mjs. */
+export const PRODUCTS: Record<string, string[]> = {
+  glow: ['/features/glow', '/features/blinks', '/features/loops', '/features/vibe-studio', '/features/festcraft', '/features/feed-dial', '/creators', '/login/glow'],
+  hush: ['/features/hush', '/features/vault', '/features/moods', '/features/hoods', '/login/hush'],
+  raji: ['/features/raji'],
+  myDay: ['/features/my-day'],
+  ads: ['/advertisers'],
+  adsApp: [],
+  adsWeb: [],
+};
+const under = (path: string, page: string) => path === page || path.startsWith(page + '/');
+/** Is this address hidden: its page by staff, or its product switched off? */
+export const pathHidden = (look: SiteLook | null, to: string): boolean => {
+  const path = to.split(/[?#]/)[0];
+  return pageHidden(look, path.split('/')[1] ?? '') || Object.entries(PRODUCTS).some(([k, pages]) => sectionOff(look, k) && pages.some(p => under(path, p)));
+};
+const SECTION_PAGES = ['contact', 'login', 'signup'];
+export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
 export type LookLink = { text: string; link: string };
-export type SiteLook = { banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean };
+export type FeatureText = { tagline: string; summary: string };
+export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; enterprise?: true; stores?: { play: string; appStore: string }; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
 export const safeLink = (v: unknown): string => (typeof v === 'string' && /^(\/(?![/\\])[^\s\\"'<>]*|https:\/\/[a-z0-9.-]+(\/[^\s\\"'<>]*)?)$/.test(v) ? v : '');
+/** A store page: only the two official stores, https. The server checks this too. */
+export const storeLink = (v: unknown, host: string): string => {
+  if (typeof v !== 'string' || v.length > 300) return '';
+  try {
+    const u = new URL(v), rest = u.pathname + u.search + u.hash;
+    return u.protocol === 'https:' && u.host === host && !u.username && !u.password && rest.length > 1 && v === `https://${host}${rest}` && /^\/[A-Za-z0-9@._~/%?=&#-]{1,250}$/.test(rest) ? v : '';
+  } catch { return ''; }
+};
 const links = (v: unknown, max: number): LookLink[] => (Array.isArray(v) ? v : []).map(x => ({ text: words(x?.text, 30), link: safeLink(x?.link) })).filter(x => x.text && x.link).slice(0, max);
 
 /** The look of one website in the server's answer, or null. `now`: a banner whose time is over is gone, also on a page that was left open. */
 export function readLook(answer: unknown, site: string, now: number): SiteLook | null {
-  const l = Array.isArray(answer) ? answer.find(p => p?.key === site)?.look : null;
-  if (!l || typeof l !== 'object') return null;
+  const p = Array.isArray(answer) ? answer.find(x => x?.key === site) : null;
+  const off = (Array.isArray(p?.off) ? p.off : []).filter((x: unknown): x is string => typeof x === 'string' && SECTIONS.includes(x));
+  const gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter((x: unknown): x is string => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
+  const slugs = gone.flatMap((k: string) => PRODUCTS[k]).filter((x: string) => x.startsWith('/features/')).map((x: string) => x.slice(10));
+  const sky = p?.skyline === true; const ent = p?.enterprise === true;
+  const l = p?.look && typeof p.look === 'object' ? p.look : off.length || gone.length || sky || ent ? {} : null;
+  if (!l) return null;
   const text = words(l.banner?.text, 160); const until = l.banner?.until;
   return { banner: text && !(typeof until === 'number' && until > 0 && until <= now) ? { text, link: safeLink(l.banner?.link) } : null, header: links(l.header, 4), footer: links(l.footer, 8),
-    note: words(l.note, 200), title: words(l.title, 70), description: words(l.description, 300), hideFromSearch: l.hideFromSearch === true };
+    note: words(l.note, 200), title: words(l.title, 70), description: words(l.description, 300), hideFromSearch: l.hideFromSearch === true,
+    hidePages: (Array.isArray(l.hidePages) ? l.hidePages : []).filter((x: unknown): x is string => typeof x === 'string' && HIDEABLE.includes(x)),
+    ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
+    ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
+    ...(Array.isArray(l.hideFeatures) || slugs.length ? { hideFeatures: [...(Array.isArray(l.hideFeatures) ? l.hideFeatures : []).filter((x: unknown): x is string => typeof x === 'string'), ...slugs] } : {}), off: [...off, ...gone], ...(sky ? { skyline: true } : {}), ...(ent ? { enterprise: true } : {}),
+    ...(storeLink(l.stores?.play, 'play.google.com') || storeLink(l.stores?.appStore, 'apps.apple.com') ? { stores: { play: storeLink(l.stores?.play, 'play.google.com'), appStore: storeLink(l.stores?.appStore, 'apps.apple.com') } } : {}) };
 }
 
 let pending: Promise<SiteLook | null> | null = null;
@@ -25,8 +69,25 @@ function load(): Promise<SiteLook | null> {
   if (!config.apiBaseUrl) return Promise.resolve(null);
   return pending ??= fetch(`${config.apiBaseUrl}/web-properties`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => readLook(j, 'landing', Date.now())).catch(() => null);
 }
+/** R190: <html data-skyline> while the admin has the website's Skyline design on; removed otherwise (tokens.css reads it). */
+export function applySkyline(look: SiteLook | null, root: { dataset: Record<string, string | undefined> } | undefined = typeof document === 'undefined' ? undefined : document.documentElement): void {
+  if (!root) return;
+  if (look?.skyline) root.dataset.skyline = 'on'; else delete root.dataset.skyline;
+}
 export function useSiteLook(): SiteLook | null {
   const [look, setLook] = useState<SiteLook | null>(null);
-  useEffect(() => { let live = true; load().then(l => { if (live) setLook(l); }); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; load().then(l => { if (live) { applySkyline(l); setLook(l); } }); return () => { live = false; }; }, []);
   return look;
 }
+
+/** B30: the landing's own words from admin (site look), else the text as built. Plain text only; the server checks the keys. */
+export const say = (look: SiteLook | null, key: string, built: string): string => look?.texts?.[key] || built;
+/** A feature with staff's tagline/summary where set; hidden features are left out of lists. */
+export const withText = <T extends { slug: string; tagline: string; summary: string }>(look: SiteLook | null, f: T): T => {
+  const t = look?.features?.[f.slug]; return t ? { ...f, tagline: t.tagline || f.tagline, summary: t.summary || f.summary } : f;
+};
+export const shownFeatures = <T extends { slug: string; tagline: string; summary: string }>(look: SiteLook | null, fs: readonly T[]): T[] =>
+  fs.filter(f => !look?.hideFeatures?.includes(f.slug)).map(f => withText(look, f));
+
+/** A part of a page the admin can switch off (SECTIONS): shown while the answer is on its way, and whenever it isn't switched off. */
+export function On({ part, children }: { part: string; children: React.ReactElement }) { return sectionOff(useSiteLook(), part) ? null : children; }

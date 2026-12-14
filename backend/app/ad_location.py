@@ -69,6 +69,8 @@ def post_point(b: PointIn, u: M.User = Depends(current_user), db: Session = Depe
     from .adult import is_known_adult
     c = consent(db, u.id)
     if c.get("choice") not in ("approx", "precise") or not is_known_adult(u): raise HTTPException(403, "Location for ads is off")
+    from .location_gate import allowed
+    if not allowed(db, u): raise HTTPException(403, "Location for ads is off")      # the one place gate (owner 30 Nov), asked each time: nothing stored
     precise = False      # vibeloop5 MED (DPDP s.6 minimisation): nothing uses a precise point today, so none is kept; location_precise does nothing until a precise purpose and the owner's sign-off exist
     lat, lng = round(b.lat, 2), round(b.lng, 2)      # rounded BEFORE anything is written
     db.merge(M.KV(ns=NS_POINT, key=u.id, value={"lat": lat, "lng": lng, "precise": precise, "trigger": b.trigger, "at": M.now_ms()}))   # one row, overwritten
@@ -79,13 +81,18 @@ def for_ads(db: Session, u: M.User) -> tuple[float, float] | None:
     """What ads targeting may use: the coarse point only, only with personalised-ads consent, only while fresh. Never shown to advertisers."""
     from .ads_auction import personalized
     from .realtime import feature
-    if not feature(db, u, "location_consent") or not personalized(u, db): return None
+    from .location_gate import allowed
+    from .adult import is_known_adult
+    if not is_known_adult(u):      # no longer known to be an adult (marked a teen, date of birth changed): the kept point goes now (vibeloop4 point 3)
+        if (r := db.get(M.KV, (NS_POINT, u.id))): db.delete(r); db.flush()
+        return None
+    if not feature(db, u, "location_consent") or not personalized(u, db) or not allowed(db, u): return None
     if consent(db, u.id).get("choice") not in ("approx", "precise"): return None
     r = db.get(M.KV, (NS_POINT, u.id)); v = r.value if r and isinstance(r.value, dict) else None
     if not v: return None
     from .user_app import setting
     days = int(setting(db, "limits.adLocationDays") or KEEP_DAYS)
-    if v.get("at", 0) < M.now_ms() - days * 86_400_000: db.delete(r); return None      # too old: gone
+    if v.get("at", 0) < M.now_ms() - days * 86_400_000: db.delete(r); db.flush(); return None      # too old: deleted with the caller's commit (the slot commits); the hourly sweep catches any that isn't
     return (round(v["lat"], 2), round(v["lng"], 2))
 
 

@@ -80,17 +80,63 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "a One Tap answer (onetap_requests.py, vibeloop3): only the two sides of that request; the buyer's name comes from _names, the notice goes to the buyer alone, only if they said yes, and says nothing of the request": [
+        "POST /onetap/requests/{rid}/answer"],
+    "a shop order's delivery (shop_shipping.py, vibeloop4): only the buyer or the seller of that order; the address is the buyer's own, and the chat note goes into their existing order chat through publish_msg, whose rules hold": [
+        "PUT /biz-orders/{oid}/address", "POST /biz-orders/{oid}/shipped", "POST /biz-orders/{oid}/received"],
+    "creator early access (L1415, early_access.py, vibeloop4): the buyer pays for one Drop; create_order answers with the caller's own order only, and a leaving or blocked author's Drop is never offered": [
+        "POST /posts/{pid}/early-access/buy"],
+    "share groups (chosen_posts.py): the only name written here is the group's own, as its owner typed it; the people are picked() and listed by _people(), which leave out who is leaving": [
+        "PUT /me/share-groups"],
+    "send to my own devices (owner 12 Dec (e), vibeloop9): only the caller's own items between the caller's own devices; 'from' is a device id of the caller, never another person": ["POST /me/handoff"],
+    "Creator Room (L754): the creator opens a private Hush group with their own team; every POST /conv rule holds (blocks, leaving people left out), so the answer is the caller's own group": ["POST /me/team/room"],
+    "one's own sign-up ID check (R193, signup_id.py): /me/signup-id reads only the caller's own documents and profile and answers with the state and the pre-check of their own latest document, never another person": [
+        "GET /me/signup-id"],
+    "the caller's own creator profile and their own polls (tab vibeloop5): /me/identity reads and writes only the caller's identity row; a new Tribe Poll answers with its maker, who is the caller; close answers with no maker (by None); poll settings answer only {who}. Nobody else is named; the poll list hides people who are leaving": [
+        "GET /me/identity", "PUT /me/identity/active", "PUT /me/identity/creator", "POST /towns/{tid}/polls", "POST /towns/{tid}/polls/{pid}/close", "PUT /towns/{tid}/polls/settings"],
+    "download of one chat photo or video (R184 item 1, Save): the requester must already be a member (get_conv); the answer is only the signed file address and the file's own name, never a person (routes_chat2.save_one; the scan reaches publish_msg by a name clash)": [
+        "GET /conv/{cid}/messages/{mid}/download"],
+    "a group's own sticker labels: words and one of our drawings; who added one is a keyed hash, never a person (L736 Inside Joke, tab vibeloop6)": [
+        "GET /conv/{cid}/stickers", "POST /conv/{cid}/stickers", "DELETE /conv/{cid}/stickers/{sid}"],
+    "Ads Manager running-campaign budget (R177, bg vibeloop3, 8 Dec): PUT /business/campaigns/{cid}/budget is a business-role-gated route on the advertiser's own campaign "
+    "(lower: campaigns.write; raise: the owner only). The answer is the campaign's own record; a raise above the admin threshold answers 202 with the approval request, which names the "
+    "business's campaign and the amount, not a person who is leaving. Behind adsBudgetChange (OFF)": [
+        "PUT /business/campaigns/{cid}/budget"],
+    "Ads Manager ad groups (tab vibeloop3): PUT /business/campaigns/{cid}/groups answers the campaign's owner with their own groups, placements, targeting words and their own creatives; nobody else is named": [
+        "PUT /business/campaigns/{cid}/groups"],
+    "Glow Business (R169, tab vibeloop3): the plan tiers are LoopVib's own plans set by staff (plan_json names no person); PUT /business/community answers the business owner with a Town they run themselves (community_of checks owner_id), so nobody else is named": [
+        "GET /business/plan-tiers", "PUT /business/community"],
+    "the person's own capsules: every capsule on these routes is the caller's own (owner_id == the caller), so capsule_json/who names only them; names nobody else (R167-08, tab vibeloop7)": [
+        "GET /vibe-capsules", "POST /vibe-capsules", "POST /vibe-capsules/place", "POST /vibe-capsules/{cid}/arrived"],
+    "the person's own: their avatar picture made for themselves, and their own Zap-count choice; neither names anybody else (tab vibeloop6)": [
+        "POST /me/avatar-maker", "PUT /me/snap-score"],
+    "one search (R165, vibeloop9): people, authors and owners pass here()/away_sql and gone_for (_people, _authors_ok); the only name the checker sees is a travel place's name (_travel), which is a place, not a person": [
+        "GET /search/all"],
+    "seller edits own product; names nobody else (R72 product colours, vibeloop7)": [
+        "PUT /store/products/{pid}/variants"],
     "the person's own Saathi conversation: feedback names nobody, and the learning rows hold help-article words and a keyed hash only (R71, vibeloop2)": [
         "POST /assistant/conversations/{cid}/feedback"],
     "no person's name: price-item names (price book), a staff handle into the audit, the live's own fields without its host (FINAL B, vibeloop2)": [
         "GET /badges/types", "GET /me/service-orders", "GET /me/service-orders/{oid}/receipt", "GET /media/{name}", "GET /pricing", "POST /auth/session/end",
         "POST /live/scheduled", "POST /live/scheduled/{lid}/remind", "POST /live/scheduled/{lid}/start", "POST /me/badges/{t}/apply", "POST /pricing/quote", "POST /pricing/quotes/{qid}/confirm"],
-    "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": ["GET /conv/{cid}/export.pdf",
+    "company budgets, approvals and campaigns (Enterprise, vibeloop4): the names are the company's own brands, branches and campaigns; the one person named is a team member who asked or decided, for the same company's staff, like GET /ent/people": [
+        "GET /ent/approvals", "GET /ent/budgets", "GET /ent/campaigns", "GET /ent/campaigns/{i}", "GET /ent/campaigns/{i}/report", "POST /ent/campaigns", "POST /ent/campaigns/check", "POST /ent/campaigns/{i}/send",
+        "POST /ent/campaigns/{i}/{what}", "POST /ent/deals", "PUT /ent/campaigns/{i}",
+        "POST /ent/payments/{pid}/pay",      # create_order: the caller's own order
+    ],
+    "an ad is charged and the company's budget may reach its limit (enterprise_budgets._alert): the notice to the company names its own brand or branch; the answer to the caller says nothing of it": [
+        "GET /ads/slot", "GET /feed/v2", "POST /ads/campaigns/{cid}/event", "POST /ads/creatives/{crid}/lead", "POST /boosts/seen", "POST /business/campaigns/{cid}/billing-events/{eid}/dispute",
+        "POST /business/promo", "POST /me/orders/{oid}/check", "POST /sandbox/pay/{oid}",
+    ],
+    "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": [
+        "DELETE /call-plans/{mid}", "GET /conv/{cid}/call-plans", "POST /conv/{cid}/call-plans",      # a planned call: a card in the chat, to its members
+        "PUT /conv/{cid}/theme",
+        "DELETE /addons/b15/convs/{cid}/cards/{card_id}", "DELETE /addons/b15/countdowns/{cd_id}", "DELETE /addons/b15/place-notes/{note_id}", "DELETE /addons/b16/lost/{lid}", "DELETE /addons/b16/packing/{pid}", "DELETE /addons/b16/recipes/{rid}", "DELETE /addons/b16/workouts/{wid}", "DELETE /addons/b17/plan-polls/{pid}", "DELETE /addons/b6/convs/{cid}/birthdays", "DELETE /addons/b6/plans/{pid}", "DELETE /addons/b7/chores/{xid}", "DELETE /addons/b7/lends/{lid}", "DELETE /addons/b7/santa/{sid}", "DELETE /addons/b7/trips/{tid}", "DELETE /addons/b7/watch/{wid}", "DELETE /addons/b8/jar/{jid}", "DELETE /addons/b8/notes/{nid_}", "DELETE /addons/b9/budgets/{bid}", "DELETE /addons/b9/confessions/{fid}", "DELETE /addons/b9/shelf/{sid}", "DELETE /addons/pacts/{pid}", "DELETE /addons/tabs/{tid}", "DELETE /conv/{cid}/bans/{uid}", "DELETE /conv/{cid}/boost", "DELETE /loop-chat/requests/{rid}", "DELETE /loop-chat/tasks/{rid}", "GET /conv/{cid}/boost", "GET /conv/{cid}/games", "GET /conv/{cid}/group/extras", "GET /conv/{cid}/group/held", "GET /conv/{cid}/group/modlog", "GET /conv/{cid}/group/reports", "GET /conv/{cid}/group/roles", "GET /conv/{cid}/media", "GET /conv/{cid}/messages", "GET /conv/{cid}/nicknames", "GET /conv/{cid}/planned", "GET /conv/{cid}/threads/{mid}", "GET /conv/{cid}/topics", "GET /conv/{cid}/topics/{tid}/messages", "GET /conv/{cid}/translate", "GET /conv/{cid}/voice-room", "GET /games/{gid}", "POST /addons/b9/confession-boxes/{bid}/notes", "POST /addons/b9/confessions/{fid}/react", "POST /businesses/{biz}/cart/order", "POST /conv/{cid}/archive", "POST /conv/{cid}/batch", "POST /conv/{cid}/boost", "POST /conv/{cid}/catalogue-card", "POST /conv/{cid}/file-request", "POST /conv/{cid}/games", "POST /conv/{cid}/group/held/{hid}", "POST /conv/{cid}/pay-request", "POST /conv/{cid}/upi-request", "GET /upi-requests/{rid}/link", "POST /conv/{cid}/read", "POST /conv/{cid}/screenshot", "POST /games/{gid}/leave", "POST /games/{gid}/move", "POST /games/{gid}/tick", "POST /loop-chat/requests/{rid}", "POST /loop-chat/tasks/{rid}", "POST /me/hush-business/offers", "PUT /addons/b17/convs/{cid}/anniversary/mute", "PUT /conv/{cid}/biz-labels", "PUT /conv/{cid}/bots/{bid}", "PUT /conv/{cid}/group/automod", "PUT /conv/{cid}/group/keywords", "PUT /conv/{cid}/group/members/{uid}", "PUT /conv/{cid}/group/roles", "PUT /conv/{cid}/nickname", "PUT /conv/{cid}/topics", "PUT /conv/{cid}/translate", "PUT /conv/{cid}/voice-room", "PUT /games/{gid}/snapshot","GET /conv/{cid}/export.pdf",
         "DELETE /me/lifereel/shares/{sid}", "DELETE /messages/{mid}", "PATCH /messages/{mid}", "POST /conv/{cid}/group/reports/{rid}/resolve", "POST /conv/{cid}/leave",
         "POST /conv/{cid}/rooms/template", "POST /me/lifereel/shares/{sid}/send", "POST /messages/{mid}/forward", "POST /messages/{mid}/open", "POST /messages/{mid}/pin",
         "POST /messages/{mid}/react", "POST /messages/{mid}/vote", "PUT /conv/{cid}/bans/{uid}"],
     "the person themselves: a sign-in or step-up code to their own address, the accounts on their own phone number, their own profile card, their own held comments (only they see them) (joined-c1, vibeloop8 tab)": [
-        "POST /auth/otp/request", "POST /auth/otp/resend", "POST /me/phone/start", "POST /me/step-up/code", "POST /auth/phone/ask", "POST /auth/phone/known", "POST /auth/phone/open",
+        "POST /auth/otp/request", "POST /auth/otp/resend", "POST /me/phone/start", "POST /me/step-up/code", "POST /auth/phone/ask", "POST /auth/phone/start", "POST /auth/phone/verify", "POST /auth/phone/known", "POST /auth/phone/open",
         "POST /auth/phone/prove", "GET /me/phone/accounts", "POST /me/phone/accounts/{uid}", "DELETE /me/phone/accounts/{uid}", "GET /me/profile-card", "GET /me/profile-card.pdf"],
     "no person's name: counts only (boost reach), the groups and towns the person runs, search words that PEOPLE or more searched with names taken out (search_pause.no_names), erasure of the person's own AI rows (joined-c1, vibeloop8 tab)": [
         "GET /boosts", "GET /boosts/{bid}", "POST /boosts", "POST /boosts/{bid}/stop", "GET /lead-forms/join-targets", "GET /search/trending", "PUT /me/ai", "PUT /settings"],
@@ -111,7 +157,7 @@ KEPT = {
         "DELETE /addons/b14/convs/{cid}/roles/{uid}", "DELETE /addons/b14/messages/{mid}/voice-note", "DELETE /addons/b14/shop/{sid}", "DELETE /addons/b16/convs/{cid}/weather",
         "DELETE /addons/b9/budget-spends/{sid}", "DELETE /addons/b9/convs/{cid}/timezones", "DELETE /addons/b9/pins/{pid}", "GET /addons/b14/convs/{cid}/polls",
         "GET /addons/b14/convs/{cid}/roles", "GET /addons/b14/convs/{cid}/shop", "GET /addons/b14/convs/{cid}/streak", "GET /addons/b14/convs/{cid}/voice-notes",
-        "GET /addons/b14/night-owl", "GET /addons/b14/night-owl/digest", "GET /addons/b14/streaks", "GET /addons/b15/cards", "GET /addons/b15/convs/{cid}/countdowns",
+        "GET /addons/b14/night-owl", "GET /addons/b14/night-owl/digest", "GET /addons/b14/streaks", "GET /addons/b15/convs/{cid}/countdowns",
         "GET /addons/b15/convs/{cid}/gratitude", "GET /addons/b15/convs/{cid}/place-notes", "GET /addons/b15/convs/{cid}/rules", "GET /addons/b16/convs/{cid}/lost",
         "GET /addons/b16/convs/{cid}/night", "GET /addons/b16/convs/{cid}/packing", "GET /addons/b16/convs/{cid}/recipes", "GET /addons/b16/convs/{cid}/weather",
         "GET /addons/b16/convs/{cid}/workouts", "GET /addons/b16/packing/templates", "GET /addons/b16/recipes/saved", "GET /addons/b17/convs/{cid}/anniversary",
@@ -122,7 +168,7 @@ KEPT = {
         "GET /addons/b8/convs/{cid}/notes", "GET /addons/b8/emergency", "GET /addons/b8/emergency/{uid}", "GET /addons/b8/kindness", "GET /addons/b8/kindness/{uid}",
         "GET /addons/b9/confession-boxes/{bid}", "GET /addons/b9/convs/{cid}/budgets", "GET /addons/b9/convs/{cid}/confession-boxes", "GET /addons/b9/convs/{cid}/pins",
         "GET /addons/b9/convs/{cid}/shelf", "GET /addons/b9/convs/{cid}/sprints", "GET /addons/b9/convs/{cid}/timezones", "GET /addons/capsules", "GET /addons/capsules/{cid}",
-        "GET /addons/convs/{cid}/pacts", "GET /addons/convs/{cid}/tabs", "GET /addons/safe-arrival", "PATCH /addons/b14/shop/{sid}", "PATCH /addons/b15/cards/{card_id}",
+        "GET /addons/convs/{cid}/pacts", "GET /addons/convs/{cid}/tabs", "GET /addons/safe-arrival", "PATCH /addons/b14/shop/{sid}",
         "PATCH /addons/b16/packing/{pid}", "PATCH /addons/b7/trips/{tid}", "POST /travel/trips/{tid}/plan", "PATCH /addons/b8/notes/{nid_}", "PATCH /addons/pacts/{pid}", "POST /addons/b14/convs/{cid}/polls",
         "POST /addons/b14/convs/{cid}/shop", "POST /addons/b14/convs/{cid}/shop/clear", "POST /addons/b14/polls/{pid}/close", "POST /addons/b14/polls/{pid}/vote",
         "POST /addons/b15/cards", "POST /addons/b15/convs/{cid}/cards", "POST /addons/b15/convs/{cid}/countdowns", "POST /addons/b15/convs/{cid}/gratitude",
@@ -147,7 +193,7 @@ KEPT = {
     ],
     'Hush: chats, groups, rooms, calls and Orbit among people who are in them together; the name stays there': [
         "DELETE /conv/{cid}/members/{uid}", "GET /calls", "GET /calls/group/active", "GET /conv", "GET /conv/{cid}/group", "GET /conv/{cid}/requests", "GET /conv/{cid}/rooms",
-        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner", "POST /conv/{cid}/owner/answer",
+        "POST /conv/{cid}/photo-chain", "POST /conv/{cid}/group-story", "GET /conv/{cid}/photo-chain/{mid}", "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/messages/batch", "POST /conv/{cid}/owner", "POST /conv/{cid}/owner/answer", "POST /vibe-circle/chat", "POST /rooms/one-tap", "POST /me/hush-business/circles", "POST /conv/{cid}/guests",
         "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community", "PUT /conv/{cid}/wrapup",
     ],
     "shown() asks gone_for about each post's author, also for kept lists (test_public_discover: leaving, erased, suspended)": [
@@ -174,6 +220,8 @@ KEPT = {
         "POST /measure/conversions", "POST /transfers",
     ],
     "not a person: a place, plan, gift, tier, campaign, form, file, brand or Hood has that name; or one's own business": [
+        "PUT /me/hush-business",
+        "GET /sphere",   # R167.2: Hood and place names and counts; no person
         "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/archived", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
         "GET /earn/gifts", "GET /geo/pin/{pin}", "GET /geo/states", "GET /geo/states/{code}/districts", "GET /health/ready", "GET /lead-forms", "GET /me/earn/tiers", "GET /me/gifts",
         "GET /me/memberships", "GET /me/storage/duplicates", "GET /me/storage/large", "GET /me/subscription", "GET /metrics", "GET /money/plans", "GET /promos/slot",
@@ -194,6 +242,7 @@ KEPT = {
         "GET /jobs/{jid}/applications",
     ],
     "_emerging asks gone_for about everyone who could be picked": ["GET /fame"],
+    "the chat with oneself (selfChat): conv_json of a chat whose only member is the person asking": ["POST /conv/self"],
     "held comments under one's own Drops: _waiting leaves out writers who are blocked, leaving or deactivated (away_sql)": ["GET /me/comments/held"],
     "why_not_join asks gone_for about the Loop's owner": ["GET /me/loop-offers"],
     "status_visible asks gone_for about a stranger; friends keep the Mood, as the chat does": ["GET /status/{sid}/mood", "POST /status/{sid}/view"],
@@ -226,7 +275,16 @@ KEPT = {
         "POST /status/{sid}/reply",
     ],
     "one's own workspace": [
+        "GET /ent/people", "GET /ent/activity", "POST /ent/rji/ask",      # the company panel: the same member list as GET /org, the company's own log; RAJI answers with counts
         "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
+    ],
+    "loop_sessions.hidden_from (gone_for per host) before a session is shown (VibeSync)": [
+        "DELETE /loop-sessions/{sid}/items/{iid}", "GET /loop-sessions/{sid}", "POST /loop-sessions", "POST /loop-sessions/{sid}/answer", "POST /loop-sessions/{sid}/ask",
+        "POST /loop-sessions/{sid}/cancel", "POST /loop-sessions/{sid}/feedback", "POST /loop-sessions/{sid}/finish", "POST /loop-sessions/{sid}/items/{iid}",
+        "POST /loop-sessions/{sid}/people/{uid}/attended", "POST /loop-sessions/{sid}/swap",
+    ],
+    "the creators come from _creators (away_sql and blocked_sql chose them); the other names are oneself and groups (bootstrap split, bg vibeloop4)": [
+        "GET /bootstrap",
     ],
     'people() and the other parts ask away_ids': [
         "GET /search/suggest", "GET /search/v2",
@@ -253,11 +311,17 @@ KEPT = {
         "POST /addons/b4/photo-prompt/entries", "POST /addons/b4/recipes", "POST /addons/b5/missions", "POST /addons/b5/missions/{mid}/close", "POST /addons/b5/moodboards",
         "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
     ],
+    "not a person: a company's brands and branches, and the brand of a web campaign": [
+        "GET /ent/brands", "GET /ent/branches", "GET /ent/branches.csv", "GET /ent/dashboard", "POST /ent/branches", "POST /ent/branches/check", "POST /ent/branches/import", "PUT /ent/branches/{bid}",
+        "GET /public/promos/web",
+    ],
     'a public place has a name too': [
-        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places",
+        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
-        "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",
+        "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /myday/subscribe", "POST /store/orders",
+        "POST /f/{code}/fee",      # vl4 lead-form applicant fee: create_order, so may_begin
+        "POST /live/{lid}/ticket/buy",      # L1659 a live ticket: create_order, so may_begin
     ],
     'asked by why_not_join, two calls away (behaviour case)': [
         "POST /loop-invites/join", "POST /loop-invites/look",
@@ -274,6 +338,10 @@ KEPT = {
     'live_spark asks the Blink rule': [
         "POST /sparks/{sid}/reply",
     ],
+    "paid Hood: only the Hood owner's own tier name and price, never a person; the Hood itself is already shown": [
+        "GET /towns/{tid}/paid",
+        "PUT /towns/{tid}/paid",
+    ],
     "reviews: summary() leaves out whoever is away; POST answers one's own": [
         "POST /store/products/{pid}/reviews", "POST /vouches", "POST /compare/products/{pid}/reviews",   # R143: one's own review
     ],
@@ -285,7 +353,7 @@ KEPT = {
         "GET /briefs/{bid}",
         "GET /hiring/employer/dashboard",
         "GET /hiring/employer/jobs",
-        "GET /hiring/jobs",
+        "GET /hiring/jobs", "GET /bridge",
         "GET /hiring/jobs/local",
         "GET /hiring/jobs/{jid}",
         "GET /hiring/me/applications",
@@ -306,4 +374,20 @@ KEPT = {
         "POST /pricing/quotes/{qid}/pay-credits",
         "PUT /hiring/jobs/{jid}",
     ],
+    "R192 RAJI (vibeloop10), each the caller's own or admin/platform-scoped, names no person who is leaving: the admin desk ad overview is banded counts; an ad draft and a budget change are on the admin's own campaign through review; an inbox reply sends to the caller's own chat members (publish_msg); subscribe makes the caller's own order (create_order); a support ticket is raised for the caller themselves. All behind OFF switches": [
+        "GET /rji/ads/overview", "POST /rji/ads/draft", "POST /rji/ads/{cid}/budget", "POST /rji/inbox/{iid}/send", "POST /rji/subscribe", "POST /rji/support/ticket",
+        "POST /rji/agent", "POST /rji/agent/voice",
+        "POST /rji/ask",      # the one Ask RAJI door: the same desk as /rji/agent, and for a company member the counts of /ent/rji/ask
+        "POST /raji/ask",      # names map places and the person's own saved trip budget, never a person
+        "POST /rji/outreach/approve"],      # RAJI Outreach: an approved offer is an ordinary first message through open_dm + send_into, which refuse a person who is leaving (can_message)
+       #      # the super agent: the caller's own account answer and the caller's own support ticket (same code as /rji/support/account and /rji/support/ticket)
+    "next13 (14 Dec), read by vibeloop8. The shared business inbox shows a customer to the team only while leaving.blocked_between says no (a person who is leaving, suspended or erased is gone for it at once); the two people in the chat still see each other, as in any chat. Magic Edit names the @ID of a public post's owner only after the same question. My Day and a place review are the person's own": [
+        "GET /conv/{cid}/team-inbox", "POST /conv/{cid}/team-inbox", "POST /conv/{cid}/team-inbox/answer", "DELETE /conv/{cid}/team-inbox",
+        "GET /biz-inbox", "GET /biz-inbox/{cid}", "GET /biz-inbox/{cid}/log", "POST /biz-inbox/{cid}/reply", "POST /biz-inbox/{cid}/assign",
+        "POST /media/magic-edit/clean", "POST /travel/places/{pid}/reviews",
+        "POST /travel/map/suggest"],      # a note about a public place to the staff desk: names a place, never a person
+    "next16 (14 Dec), read by vibeloop8. Map picks and one's own notes name places. Staff sign-in with Google answers the staff member with their own account. The easy ad, hold and run again answer the business with its own campaign; the estimate answers with a rough count only. A booking and a question to a shop answer with the chat only, and refuse a shop that is leaving (gone_for in _chat); the business bar in a chat shows nothing for one": [
+        "POST /companies/{oid}/reviews",      # next17: one's own review of a business comes back to its writer
+        "GET /travel/map/picks", "POST /towns/{tid}/invite", "POST /towns/{tid}/invite-friends", "GET /travel/browse", "GET /travel/emergency", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
+        "POST /business/campaigns/estimate", "POST /businesses/{biz}/booking", "POST /businesses/{biz}/enquiry"],
 }

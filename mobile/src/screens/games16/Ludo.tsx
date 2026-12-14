@@ -1,3 +1,5 @@
+import { svgFace } from '../../theme/skylineFonts';
+import { OffNote } from '../../components/OffNote';
 // R77 first playable: Ludo, drawn in code (R75 style). Pass-the-phone for 2 or 4; real name on your colour. Switch: chatGames AND game_ludo (OFF).
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
@@ -8,6 +10,7 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { GameRound } from '../../components/GameRound';
 import { useComputer } from '../../lib/useComputer';
 import { GameOpponent } from '../../components/GameOpponent';
 import { C, T, S } from '../../theme/tokens';
@@ -48,7 +51,7 @@ export function GameLudo({ route, navigation }: any = {}) {
   }, [g?.version]);
   const [vs, setVs] = useState(false); const ease = useComputer('ludo', on && vs && !matchId); const bot = vs && !matchId && s.turn > 0 && s.winner == null; const turnOf = useRef(() => {});   // against the computer, every colour but mine is played by it
   useEffect(() => { if (!on || !bot || busy) return; const h = setTimeout(() => turnOf.current(), DUR.emphasis * 2); return () => clearTimeout(h); }, [on, bot, busy, s]);
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><Text style={T.small}>{$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><OffNote text={$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
   if (matchId && !v) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Ludo.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const nameOf = (id: string) => (id === myId ? myName : v && v.players.length === 2 ? other : `${NAME[v?.players.indexOf(id) ?? 0] ?? ''} player`);
   const names = (c: number) => (v ? nameOf(v.players[c]) : c === s.players[0] ? myName : vs ? (s.players.length === 2 ? 'Computer' : `${NAME[c]} computer`) : `${NAME[c]} player`); const mine = !matchId || (g?.status === 'open' && v?.turn === myId); const over = s.winner != null || (!!matchId && g?.status !== 'open');
@@ -69,10 +72,11 @@ export function GameLudo({ route, navigation }: any = {}) {
     {!matchId && navigation ? <FindPlayer game="ludo" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
+    <GameRound game="ludo" />
     <View style={{ borderRadius: 20, overflow: 'hidden', marginBottom: S.sm }}>
       <Svg width={size} height={72} viewBox={`0 0 ${size} 72`}><Defs><LinearGradient id="lb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#3E63DD" /><Stop offset="1" stopColor="#B05CE0" /></LinearGradient></Defs>
         <Rect width={size} height={72} fill="url(#lb)" />{COL.map((c, i) => <Circle key={i} cx={size - 110 + i * 26} cy={36} r={10} fill={c} stroke="#fff" strokeWidth={2} />)}
-        <SText fontFamily="sans-serif" x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">{$t("app.screens.games16.Ludo.ludo", "Ludo")}</SText><SText fontFamily="sans-serif" x={16} y={54} fontSize={12} fill="#fff">{$t("app.screens.games16.Ludo.race_all_four_home", "Race all four home")}</SText></Svg>
+        <SText fontFamily={svgFace() ?? 'sans-serif'} x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">{$t("app.screens.games16.Ludo.ludo", "Ludo")}</SText><SText fontFamily={svgFace() ?? 'sans-serif'} x={16} y={54} fontSize={12} fill="#fff">{$t("app.screens.games16.Ludo.race_all_four_home", "Race all four home")}</SText></Svg>
     </View>
     {matchId ? null : <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}><Chip label="2 players" active={!four} onPress={() => restart(false)} /><Chip label="4 players" active={four} onPress={() => restart(true)} /></View>}
     {matchId ? null : <GameOpponent computer={vs} onChange={x => { setVs(x); restart(four); }} />}

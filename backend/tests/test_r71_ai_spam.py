@@ -37,7 +37,9 @@ def test_off_nothing_on_held_for_author_and_a_broken_check_never_blocks(client, 
     scam = "Earn 5000 daily, investment plan, join t.me/abc"
     r = client.post("/posts/p-spam1/comments", headers=other, json={"text": scam}); assert r.status_code == 200 and r.json()["held"] is False   # OFF
     monkeypatch.setitem(BASE["features"], "ai_spam", True)
-    assert client.post("/posts/p-spam1/comments", headers=other, json={"text": scam}).json()["held"] is True
+    r = client.post("/posts/p-spam1/comments", headers=other, json={"text": scam}).json()
+    assert r["held"] is False      # "the writer isn't told" (module docstring)
+    with SessionLocal() as db: assert db.get(M.Comment, r["comment"]["id"]).held is True      # but it waits for the author
     assert client.post("/posts/p-spam1/comments", headers=other, json={"text": "Super video!"}).json()["held"] is False
     def boom(*a, **k): raise RuntimeError("down")
     monkeypatch.setattr(S.ai, "answer", boom)

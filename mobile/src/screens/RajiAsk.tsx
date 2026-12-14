@@ -1,0 +1,96 @@
+// RAJI 1.0: ask anything basic (owner approved the preview, 13 Dec 2026). Behind features.rji + features.raji01 (OFF) and the person's own switch.
+// Everything shown comes from POST /raji/ask: the app adds no answer of its own.
+import { t as $t } from '../lib/config';
+import { askPlace } from '../lib/placePerm';
+import React, { useEffect, useState } from 'react';
+import { isDefault } from '../lib/assistantLabel';
+import { useAssistant } from '../lib/useAssistant';
+import { View, Text, Linking, Platform } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
+import { call, online } from '../lib/api';
+import { openLinkSafely } from '../lib/linkSafety';
+import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink } from '../lib/raji';
+
+const K = 'app.screens.RajiAsk.';
+export function RajiAsk({ navigation, route }: any) {
+  const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
+  const [st, setSt] = useState<RajiStatus | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
+  const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(load, []);
+  const send = async (q0?: string, at?: { lat: number; lng: number }) => {
+    const q = (q0 ?? txt).trim(); if (busy || !askable(q)) return;
+    setBusy(true); setTxt(''); setTurns(t => [...t, { q }]);
+    try {
+      const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q, ...(at ?? {}) }, 60000);
+      setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
+      if (a.left !== undefined) setSt(s => (s ? { ...s, left: a.left } : s));
+    } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? 'That did not work. Try again.' } : x))); }
+    finally { setBusy(false); }
+  };
+  // "Near me" questions: RAJI asks for the place once; the person taps, the phone's own box asks, and the point goes with that one question only.
+  const withPlace = async (q: string) => {
+    try { const Location = require('expo-location'); const perm = await askPlace(Location);
+      if (!perm.granted) { setErr($t(K + 'no_perm', 'Location is off for LoopVib. Name the town in your question instead.')); return; }
+      const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); await send(q, { lat: +c.coords.latitude.toFixed(4), lng: +c.coords.longitude.toFixed(4) });
+    } catch { setErr($t(K + 'no_fix', "Couldn't find your place. Name the town in your question instead.")); } };
+  const mine = (on: boolean) => call<{ mine: boolean }>('PUT', '/raji/me', { on }).then(r => setSt(s => (s ? { ...s, mine: r.mine } : s))).catch(() => {});
+  if (st && !st.on) return <Screen><Header title={as.name} /><Text style={T.small}>{$t(K + 'off', "RAJI isn't available right now.")}</Text></Screen>;
+  return (
+    <Screen>
+      <Header title={as.label} sub={isDefault(as, 'line') ? $t(K + 'sub', 'Your personal agent, 24/7') : as.line} />
+      {as.whatsNew.length ? <View style={{ marginBottom: 8 }} accessibilityLabel={$t(K + 'whats_new', 'What is new')}><Text style={T.small}>{$t(K + 'whats_new', 'What is new')}</Text>{as.whatsNew.map((w, i) => <Text key={i} style={T.small}>· {w}</Text>)}</View> : null}
+      <LoadState loading={!st && !err} err={err} onRetry={load} />
+      {st ? <>
+        <Card style={{ marginBottom: S.md }}>
+          <Row icon="spark" title={st.label ?? 'RAJI'} sub={st.mine === false ? $t(K + 'mine_off', 'You switched RAJI off. Switch it on to ask.') : leftToday(st.left) || $t(K + 'ready', 'Ask a question in simple words.')}
+            right={<Toggle value={st.mine !== false} onChange={mine} label={$t(K + 'mine', 'RAJI on for me')} />} />
+        </Card>
+        {st.mine === false ? null : <>
+          {turns.length ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
+            {STARTERS.map(q => <Chip key={q} label={q} onPress={() => send(q)} />)}</View>}
+          <View style={{ gap: S.sm, marginBottom: S.md }}>
+            {turns.map((t, i) => <View key={i} style={{ gap: S.xs }}>
+              <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: '#fff' }]}>{t.q}</Text></View>
+              {t.a ? <Card style={{ alignSelf: 'flex-start', maxWidth: '92%' }}>
+                <Text style={T.body} selectable>{t.a.say}</Text>
+                {t.a.kind === 'products' ? (t.a.cards ?? []).map(c => <View key={c.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
+                  <Text style={T.h3}>{c.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{c.comingSoon ? `${c.line} · ${$t(K + 'soon', 'Not out yet')}` : c.line}</Text>
+                  {storeLinks(c).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>{storeLinks(c).map(l => <Btn key={l.label} small kind="ghost" title={l.label} onPress={() => openLinkSafely(l.url)} />)}</View> : null}
+                </View>) : null}
+                {t.a.kind === 'needPoint' ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" disabled={busy} title={$t(K + 'use_place', 'Use my place for this answer')} onPress={() => withPlace(t.q)} /> : null}
+                {t.a.kind === 'emergency' ? <>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{(t.a.numbers ?? []).map(n => <Btn key={n.n} small kind={n.n === '112' ? undefined : 'ghost'} icon="bell" title={`${n.n} · ${n.name}`} onPress={() => { Linking.openURL(`tel:${n.n}`).catch(() => {}); }} />)}</View>
+                  {[...(t.a.hospitals ?? []), ...(t.a.police ?? [])].map(p => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
+                    <Text style={T.h3}>{p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{kmText(p.km)}</Text>
+                    <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p.lat, lng: p.lng })} /></View>)}
+                  {t.a.needPoint ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" disabled={busy} title={$t(K + 'use_place', 'Use my place for this answer')} onPress={() => withPlace(t.q)} /> : null}
+                  {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="shield" title={$t(K + 'emergency_page', 'Open the emergency page')} onPress={() => navigation.navigate('Emergency')} /> : null}</> : null}
+                {t.a.kind === 'directions' ? <>{[t.a.to, ...(t.a.others ?? [])].filter(Boolean).map((p, j) => <View key={p!.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
+                    <Text style={T.h3}>{p!.name}</Text>{p!.km != null ? <Text style={[T.small, { color: C.inkSoft }]}>{kmText(p!.km)}</Text> : null}
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>
+                      <Btn small kind={j ? 'ghost' : 'prism'} icon="send" title={$t(K + 'start', 'Start directions')} onPress={() => t.a!.inMap ? navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng, routeTo: { lat: p!.lat, lng: p!.lng, name: p!.name } })
+                        : Linking.openURL(startLink(Platform.OS, p!)).catch(() => navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng }))} />
+                      <Btn small kind="ghost" icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng })} /></View></View>)}
+                  {!t.a.to && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'open_map', 'Open the map')} onPress={() => navigation.navigate('CityMap')} /> : null}</> : null}
+                {t.a.kind === 'places' ? (t.a.places ?? []).map(p => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
+                  <Text style={T.h3}>{p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{[kmText(p.km), p.hours].filter(Boolean).join(' · ')}</Text>
+                  <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p.lat, lng: p.lng })} /></View>) : null}
+                {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${it.budget.toLocaleString('en-IN')}` : ''}</Text>)}
+                  {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
+                {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
+                {t.a.kind === 'make' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="image" title={$t(K + 'open_maker', 'Open the maker')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
+                {t.a.kind === 'unknown' && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'help', 'Open Help')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}
+                <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{noteUnder(t.a)}</Text>
+              </Card> : t.err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{t.err}</Text>
+                : <Text style={[T.small, { color: C.inkSoft }]} accessibilityLiveRegion="polite">{$t(K + 'thinking', 'Thinking…')}</Text>}
+            </View>)}
+          </View>
+          <Field label={`${$t(K + 'ask', 'Ask RAJI')} (${txt.length}/${RAJI_MAX})`} value={txt} onChangeText={v => setTxt(v.slice(0, RAJI_MAX))} onSubmitEditing={() => send()} returnKeyType="send" />
+          <Btn title={busy ? $t(K + 'thinking', 'Thinking…') : $t(K + 'send', 'Ask')} icon="send" disabled={busy || !online() || !askable(txt) || st.left === 0} onPress={() => send()} />
+        </>}
+      </> : null}
+    </Screen>
+  );
+}

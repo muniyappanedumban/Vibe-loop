@@ -65,14 +65,18 @@ def room_token(cfg: dict, room: str, identity: str, name: str, publish: bool, ad
     if admin: grant = {"room": room, "roomAdmin": True, "roomCreate": True}
     return jwt.encode({"iss": cfg["apiKey"], "sub": identity, "name": name, "nbf": now, "exp": now + ttl, "video": grant}, cfg["apiSecret"], "HS256")
 
-def _http_base(url: str) -> str: return url.replace("wss://", "https://").replace("ws://", "http://").rstrip("/")
+def _http_base(url: str) -> str:
+    """Our own media server may sit on the private network; never this machine or the metadata address (R162)."""
+    from .safe_links import outbound_problem
+    if outbound_problem(url, private_ok=True): raise __import__("httpx").HTTPError("LiveKit URL points at this machine or the metadata address")
+    return url.replace("wss://", "https://").replace("ws://", "http://").rstrip("/")
 
 def close_room(cfg: dict, room: str) -> bool:
     """RoomService.DeleteRoom on the media server: everyone is disconnected. Returns False if the server didn't answer."""
     import httpx
     try:
         r = httpx.post(f"{_http_base(cfg['url'])}/twirp/livekit.RoomService/DeleteRoom", json={"room": room}, timeout=5,
-                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'VibeLoop', False, admin=True, ttl=60)}"})
+                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'LoopVib', False, admin=True, ttl=60)}"})
         return r.status_code < 300
     except httpx.HTTPError:
         return False
@@ -163,7 +167,9 @@ class JoinIn(BaseModel): viewers: int | None = Field(default=None, ge=0, le=10_0
 def join(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); v = _get(db, lid)
     if v.status != "live": raise HTTPException(410, "This live has ended")
-    _may_watch(db, v, u); cfg = _server(db)
+    _may_watch(db, v, u)
+    from .live_tickets import need_ticket; need_ticket(db, v, u, _mod(db, v.id).get("guests", []))      # L1659 a ticketed live
+    cfg = _server(db)
     return {**_live_json(v, db.get(M.User, v.author_id)), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=(u.id == v.author_id or u.id in _mod(db, v.id).get("guests", []))),
             "guest": u.id in _mod(db, v.id).get("guests", [])}
 
@@ -450,7 +456,7 @@ def remove_participant(cfg: dict, room: str, identity: str) -> bool:
     import httpx
     try:
         r = httpx.post(f"{_http_base(cfg['url'])}/twirp/livekit.RoomService/RemoveParticipant", json={"room": room, "identity": identity}, timeout=5,
-                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'VibeLoop', False, admin=True, ttl=60)}"})
+                       headers={"Authorization": f"Bearer {room_token(cfg, room, 'vibeloop-api', 'LoopVib', False, admin=True, ttl=60)}"})
         return r.status_code < 300
     except httpx.HTTPError:
         return False

@@ -74,7 +74,10 @@ def test_handle_rules(client, riya):
     client.put("/admin/kv/reserved/@Brand.X", headers=login(client, "admin@vibeloop.app"), json={"on": True})
     assert reg("brand.x") == 409
     r = client.post("/me/handle", headers=riya, json={"handle": "@riya.new"}); assert r.status_code == 200 and r.json()["handle"] == "@riya.new"
+    adm = login(client, "admin@vibeloop.app"); from app.cache import cache
+    from tests.test_trust_safety import cfg; cfg(client, adm, {"limits": {"handleChangeCooldownDays": 30}}); cache.clear()      # the wait is an admin setting; 0 (any time) by default since 12 Dec
     r = client.post("/me/handle", headers=riya, json={"handle": "riya.newer"}); assert r.status_code == 429 and "again on" in r.json()["detail"]
+    cfg(client, adm, {"limits": {"handleChangeCooldownDays": 0}}); cache.clear()
     assert reg("riya.makes") == 409  # old handle reserved 30 days
     assert client.get("/users/lookup?handle=riya.new", headers=riya).json()["id"] == "usr_riya"
 
@@ -122,7 +125,7 @@ def test_friend_rules(client, riya):
     assert client.post("/friends/request", headers=riya, json={"handle": "kabir.fan"}).status_code == 403
     # labels + unfriend + chat notice
     assert client.patch("/friends/u4", headers=riya, json={"close": True}).json()["close"]
-    assert client.delete("/friends/u6", headers=riya).status_code == 200 and client.delete("/friends/u6", headers=riya).status_code == 404
+    did = client.delete("/friends/u6", headers=riya).status_code == 200 and client.delete("/friends/u6", headers=riya).status_code == 404; assert did
     assert client.post("/pings", headers=riya, json={"to": "u1", "moji": 7, "kind": "heart"}).status_code == 200
     n = client.get("/bootstrap", headers=u(client, "u1")).json()["notices"]
     assert n[0]["module"] == "chat" and "Heart Ping" in n[0]["title"]
@@ -133,12 +136,12 @@ def test_request_gate_and_nobody(client, riya):
     c = client.post("/conv", headers=riya, json={"members": ["u5"]}).json()
     assert not c["request"] and c["awaitingAccept"]
     assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "hi Rohan"}).status_code == 200
-    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 409
+    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 200   # owner 13 Dec: no limit by default
     u5 = u(client, "u5")
     theirs = next(x for x in client.get("/conv", headers=u5).json() if x["id"] == c["id"])
-    assert theirs["request"] and client.post(f"/conv/{c['id']}/messages", headers=u5, json={"text": "yo"}).status_code == 409
-    client.patch(f"/conv/{c['id']}", headers=u5, json={"accept": True})
-    assert client.post(f"/conv/{c['id']}/messages", headers=riya, json={"text": "again"}).status_code == 200
+    assert theirs["request"] and client.post(f"/conv/{c['id']}/messages", headers=u5, json={"text": "yo"}).status_code == 200   # a reply accepts
+    theirs = next(x for x in client.get("/conv", headers=u5).json() if x["id"] == c["id"])
+    assert not theirs["request"]
     assert client.post("/conv", headers=riya, json={"members": ["u5"]}).json()["id"] == c["id"]  # reuse
     client.patch("/me/profile", headers=u(client, "u2"), json={"who_can_message": "nobody"})
     assert client.post("/conv", headers=riya, json={"members": ["u2"]}).status_code == 403
@@ -161,10 +164,10 @@ def test_message_features(client, riya):
     assert client.patch(f"/messages/{m['id']}", headers=u1, json={"text": "hack"}).status_code == 403
     db_do(lambda db: setattr(db.get(M.ChatMsg, m["id"]), "at", M.now_ms() - 16 * 60_000))
     assert client.patch(f"/messages/{m['id']}", headers=riya, json={"text": "late"}).status_code == 409
-    assert client.delete(f"/messages/{m['id']}", headers=riya).json()["deleted"]  # within 60 min
+    did = client.delete(f"/messages/{m['id']}", headers=riya).json(); assert did["deleted"]  # within 60 min
     m2 = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "old"}).json()
     db_do(lambda db: setattr(db.get(M.ChatMsg, m2["id"]), "at", M.now_ms() - 61 * 60_000))
-    assert client.delete(f"/messages/{m2['id']}", headers=riya).status_code == 409
+    did = client.delete(f"/messages/{m2['id']}", headers=riya); assert did.status_code == 409
     # react / star / pin
     r = client.post("/messages/cm_a5/react", headers=riya, json={"moji": 42}).json(); assert {"moji": 42, "by": "me"} in r["reactions"]
     assert client.post("/messages/cm_a5/react", headers=riya, json={"moji": 42}).json()["reactions"] == []
@@ -212,7 +215,7 @@ def test_status_visibility(client, riya):
     r = client.post("/status/st_u1/reply", headers=riya, json={"text": "Where??"}).json(); assert r["conv"]["id"] == "cv_u1"
     assert client.post("/status/st_u1/reply", headers=u2, json={"text": "hi"}).status_code == 404
     s = client.post("/status", headers=riya, json={"kind": "mood", "moji": 5, "audience": "close"}).json(); assert s["by"] == "me"
-    assert client.delete(f"/status/{s['id']}", headers=u2).status_code == 404 and client.delete(f"/status/{s['id']}", headers=riya).status_code == 200
+    did = client.delete(f"/status/{s['id']}", headers=u2).status_code == 404 and client.delete(f"/status/{s['id']}", headers=riya).status_code == 200; assert did
 
 # ---------- towns ----------
 def test_towns(client, riya):
@@ -306,6 +309,7 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert s["resolvedFor"]["zone"] == "IN-SOUTH" and s["banner"]["suggestLang"] == "ta"
     assert [n["key"] for n in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: Hindi only once an admin turns languagePacks on (CE 2 Dec)
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     hi = client.get("/app-config?country=US&lang=hi").json()
     assert hi["resolvedFor"]["country"] == "IN" and hi["nav"]["social"][0]["label"] == "हब"   # India-only (owner, 28 Nov): any country → IN
     assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "IN"
@@ -318,8 +322,8 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.put("/admin/config/base", headers=riya, json={}).status_code == 403
     assert client.put("/admin/config/zone:IN-SOUTH", headers=admin, json={"screens": {"Towns": False}}).json()["version"] == v0 + 1
     assert client.get("/towns", headers=riya).status_code == 403   # screen off → API 403
-    assert client.delete("/admin/config/zone:IN-SOUTH", headers=admin).status_code == 200 and client.get("/towns", headers=riya).status_code == 200
-    assert client.delete("/admin/config/base", headers=admin).status_code == 400
+    did = client.delete("/admin/config/zone:IN-SOUTH", headers=admin); assert did.status_code == 200 and client.get("/towns", headers=riya).status_code == 200
+    did = client.delete("/admin/config/base", headers=admin); assert did.status_code == 400
     assert client.put("/admin/config/country:FR", headers=admin, json={"modules": {"chat": False}}).status_code == 400   # India-only
     # the country layer still enforces switches on the server (kept from the pre-India-only test)
     assert client.put("/admin/config/country:IN", headers=admin, json={"features": {"payouts": False}, "screens": {"Payout": False}}).status_code == 200
@@ -328,13 +332,14 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.post("/payouts", headers=riya, json={"amount": 600, "approvalToken": t}).status_code == 403
     assert client.put("/admin/config/country:IN", headers=admin, json={"modules": {"chat": False}}).status_code == 200
     assert client.get("/conv", headers=riya).status_code == 503
-    assert client.delete("/admin/config/country:IN", headers=admin).status_code == 200 and client.get("/conv", headers=riya).status_code == 200
+    did = client.delete("/admin/config/country:IN", headers=admin); assert did.status_code == 200 and client.get("/conv", headers=riya).status_code == 200
     assert client.put("/admin/slabs", headers=admin, json=[{"key": "all", "minFollowers": 0}]).status_code == 200
     assert client.put("/admin/languages", headers=admin, json={"available": ["en"], "default": "hi"}).status_code == 400
 
 
 def test_config_language_does_not_leak_between_requests(client, admin):
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
+    from app.config_resolver import ALL_LANGS; assert client.put("/admin/languages", headers=admin, json={"available": ALL_LANGS, "default": "en"}).status_code == 200      # each language has its own switch, OFF by default (owner, 13 Dec)
     ta = client.get("/app-config?lang=ta&country=IN").json()
     en = client.get("/app-config?lang=en&country=US").json()
     assert ta["nav"]["social"][0]["label"] != en["nav"]["social"][0]["label"]

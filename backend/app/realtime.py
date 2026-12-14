@@ -612,7 +612,10 @@ def feature(db: Session, u: M.User | None, flag: str, side: str | None = None) -
     ck = ("vl_features", u.id if u else None)
     if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
     from .feature_registry import asked
-    return asked(db.info[ck], flag, side)
+    ok = asked(db.info[ck], flag, side)
+    if ok and u is not None:
+        from .pulse import note_use; note_use(db, u.id, flag)
+    return ok
 
 def _auth(token: str):
     """→ (user_id, ghost, close_code|None)"""
@@ -790,6 +793,10 @@ def handle(uid: str, msg: dict) -> dict | None:
         if not u or u.suspended: return err("auth", "Session ended", t)
         from .review_account import frame_ok
         if not frame_ok(db, uid, msg): return err("not_allowed", "This test account can't do that", t)
+        if t in ("typing", "read", "delivered") or t.startswith("call."):
+            from .calls import ENDS
+            from .v2common import side_off
+            if t not in ENDS and side_off(db, u, "chat"): return err("disabled", "Hush is switched off right now", t)      # main switch; a call that is on can always be hung up
         if t == "typing":
             from .v2common import ghost_now
             if not feature(db, u, "typing"): return err("disabled", "Not enabled", t)

@@ -7,6 +7,7 @@ import { call } from './api';
 import { feature, t as $t } from './config';
 import { landing, tapped } from './pushOpen';
 import { makeChannels } from './pushChannels';
+import { mayTry, permitted, type Try } from './pushTry';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** The address this phone gets its notifications at: kept on the phone only, to tell whose a tapped one is (restacked from 05777c3c for vibeloop5; server 05fce019 sends data.for). */
@@ -18,21 +19,28 @@ Notifications.setNotificationHandler({ handleNotification: async () => ({ should
 /** The phone's own question can be asked once, so it never comes out of the blue: first our words say why (Get started, or once when the app is opened again later). */
 const ASKED = 'vibeloop.pushAsked';
 export const pushAnswered = (): void => { AsyncStorage.setItem(ASKED, '1').catch(() => {}); };
+/** One permission question a day (first start, 14 Dec: two lay on top of each other). Whoever asks marks the time; the other waits a day. */
+const LAST_ASK = 'vibeloop.lastPermissionAsk', DAY = 86_400_000;
+export const askedToday = async (): Promise<boolean> => { const t = Number(await AsyncStorage.getItem(LAST_ASK).catch(() => null)) || 0; return Date.now() - t < DAY; };
+export const markAsked = (): Promise<void> => AsyncStorage.setItem(LAST_ASK, String(Date.now())).catch(() => {});
 async function mayAsk(): Promise<boolean> {
   const p = await Notifications.getPermissionsAsync(); if (p.granted) return true;
   const g = require('./guard'); const at = g.useRoute.getState().name;
   if (!p.canAskAgain || g.quiet() || at === 'GetStarted' || await AsyncStorage.getItem(ASKED)) return false;
-  pushAnswered();
+  // Terms first: never over the Terms page, nor before we know whether it is still to come (14 Dec, first sign-up: this card lay on top of it). Asked the next time the app is opened.
+  const terms = require('./consents').useConsents.getState(); const read = terms.c ?? await terms.load(); if (!read || read.needsConsent.length || g.useRoute.getState().overlay) return false;
+  if (await askedToday()) return false;      // one question a day: the place question came first, this one waits
+  pushAnswered(); await markAsked();
   return confirm({ title: $t('app.lib.push.why_title', 'Get told when it matters?'), message: $t('app.lib.push.why', 'Messages and calls from people you know, replies to your Drops, and sign-in alerts. You choose each type in Settings.'), ok: $t('app.lib.push.allow', 'Allow notifications'), cancel: $t('app.lib.comfortSync.not_now', 'Not now') });
 }
 /** By itself, without anybody asking for it: only when the phone already allows it. */
 export async function registerPushQuietly(): Promise<void> { try { if (Platform.OS !== 'web' && (await Notifications.getPermissionsAsync()).granted) await registerPush(); } catch {} }
 export async function registerPush(): Promise<PushState> {
-  if (!feature('push')) return { ok: false, message: 'Push is switched off by VibeLoop' };
+  if (!feature('push')) return { ok: false, message: 'Push is switched off by LoopVib' };
   if (Platform.OS === 'web') return { ok: false, message: 'Push works in the mobile app' };
   try {
     const channels = Platform.OS === 'android' ? await makeChannels((id, c) => Notifications.setNotificationChannelAsync(id, c as any), { HIGH: Notifications.AndroidImportance.HIGH, DEFAULT: Notifications.AndroidImportance.DEFAULT }) : [];
-    const perm = await Notifications.requestPermissionsAsync(); if (!perm.granted) return { ok: false, message: 'Notifications are off for VibeLoop in system settings' };
+    if (!await permitted(Notifications)) return { ok: false, message: 'Notifications are off for LoopVib in system settings' };
     let token: string | null = null; let provider = 'expo';
     try { token = (await Notifications.getExpoPushTokenAsync()).data; } catch { try { token = (await Notifications.getDevicePushTokenAsync()).data as string; provider = 'fcm'; } catch {} }
     if (!token) return { ok: false, message: 'Notifications can’t be turned on in this version of the app.' };
@@ -42,15 +50,16 @@ export async function registerPush(): Promise<PushState> {
   } catch (e: any) { return { ok: false, message: e?.message ?? 'Could not register for push' }; }
 }
 
-let lastOk: { at: number; of: string | null } = { at: 0, of: null };   // whose notifications this phone gets
-/** Re-register quietly when the app comes to the foreground (at most every 6 h), so a reinstall, a new token or a
+let last: Try = null;   // whose notifications this phone gets, and how the last try went
+/** Re-register quietly when the app comes to the foreground (at most every 6 h, half an hour after a failure), so a reinstall, a new token or a
  *  permission granted later in system settings starts working without the user hunting for a button. */
 export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
   if (Platform.OS === 'web') return;
   const { AppState } = require('react-native');
   const { useSession } = require('./api');
-  const tryReg = () => { const of = useSession.getState().activeId; if (!useSession.getState().token || (lastOk.of === of && Date.now() - lastOk.at < 6 * 3600_000)) return; if (!feature('push')) return;
-    mayAsk().then(yes => (yes ? registerPush() : null)).then(r => { if (r?.ok && useSession.getState().activeId === of) lastOk = { at: Date.now(), of }; }).catch(() => {}); };
+  const tryReg = () => { const of = useSession.getState().activeId; if (!useSession.getState().token || !feature('push') || !mayTry(last, of, Date.now())) return;
+    const mine: Try = last = { of, at: Date.now(), state: 'busy' };
+    mayAsk().then(yes => (yes ? registerPush() : null)).then(r => { if (last === mine) last = { of, at: Date.now(), state: r?.ok ? 'ok' : 'failed' }; }).catch(() => {}); };
   AppState.addEventListener('change', (s: string) => { if (s === 'active') tryReg(); });
   setTimeout(tryReg, 4000);
   useSession.subscribe((s: any, p: any) => { if (s.activeId && s.activeId !== p.activeId) setTimeout(tryReg, 1500); });   // a switch or a sign-in: this phone is that account's now, not in six hours

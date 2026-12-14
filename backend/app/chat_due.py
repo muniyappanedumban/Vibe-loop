@@ -45,6 +45,8 @@ def allowed(db: Session, c: M.Conv | None, u: M.User | None, m: M.ChatMsg) -> st
     from .routes_chat import check_can_send
     from .routes_trust import check_message
     from . import group_tools
+    from .routes_groups import once_ok
+    if m.kind in ("viewonce", "snap") and not once_ok(db, c, u.id): return "no"      # the group's admins turned it off since it was planned
     try:
         check_can_send(db, c, u, but=m.id); check_message(db, u, c, m.text or ""); group_tools.check_send(db, c, u, m.text, bool(m.enc))
     except HTTPException as e: return verdict(e)

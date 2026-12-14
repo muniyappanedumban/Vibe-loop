@@ -110,7 +110,7 @@ export function Blueprint() {
         </tbody></table>
       </Card>
       <Card title="Emergency rollback">
-        <p className="small">Goes back at once to the last-known-good version (or the previous one), for everyone. One person can do this; the reason is audited.</p>
+        <p className="small">Goes back at once to the last-known-good version (or the previous one), for everyone. One person can do this; the reason is kept in the history.</p>
         <div className="row">
           <input placeholder="Reason (at least 5 characters)" maxLength={200} value={reason} onChange={e => setReason(e.target.value)} />
           <button className="btn sm danger" disabled={!okScreen || reason.trim().length < 5} onClick={() => go(async () => {

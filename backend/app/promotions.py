@@ -1,6 +1,6 @@
 """Promotion Centre · unified promotion (owner spec §08 §10 §18 §19, contract §2 §3). One model for every admin-made
 promotion: brand-labelled cards, banners and the full-screen launch item (channel "card"), and in-app messages — toasts,
-banners, cards, popups (channel "inapp"). The older /promos (From VibeLoop) and admin Boosts keep working; paid business
+banners, cards, popups (channel "inapp"). The older /promos (From LoopVib) and admin Boosts keep working; paid business
 ads stay in Adworks (auction) and are not duplicated here.
 
 States (12): draft · in_review · changes_requested · approved · scheduled · live · paused · on_hold · completed ·
@@ -11,8 +11,8 @@ Every content change (edit, rollback) is a new version, is recorded in promotion
 isn't served until approved again. The person who last changed the content can never review it (checked by user id).
 Brands with assigned admins: only they (and the owner) create, change, submit, publish, pause or archive that brand's
 promotions; review, hold/release and Instant Stop stay open to every marketing.write member.
-Labels follow the brand: own brands run as essential/official/internal ("From VibeLoop"); partner and external brands
-only as external ("Partner") or commercial ("Sponsored") — never as "From VibeLoop".
+Labels follow the brand: own brands run as essential/official/internal ("From LoopVib"); partner and external brands
+only as external ("Partner") or commercial ("Sponsored") — never as "From LoopVib".
 
 Serving: priority ladder essential > official > internal > external > commercial, then `priority`, then shown less today.
 Location (ZoneLock): a listed country/state/PIN must match when we know the person's; when we don't, they still get it
@@ -38,18 +38,19 @@ from . import models as M
 from .brands import Brand
 from .security import audit, current_user
 from .perms import perm
+from .ratelimit import ip_limit
 
 router = APIRouter()
 MKT = perm("marketing")
 LADDER = {"essential": 0, "official": 1, "internal": 2, "external": 3, "commercial": 4}
 OWN_CLASSES = ("essential", "official", "internal")
-LABEL = {"essential": "From VibeLoop", "official": "From VibeLoop", "internal": "From VibeLoop", "external": "Partner", "commercial": "Sponsored"}
+LABEL = {"essential": "From LoopVib", "official": "From LoopVib", "internal": "From LoopVib", "external": "Partner", "commercial": "Sponsored"}
 SURFACES = ("home", "explore", "launch", "feed", "flicks", "blinks", "web")
 CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen")  # what the model and the app can really render
 INAPP_FORMATS = ("toast_top", "toast_bottom", "banner", "card", "popup", "fullscreen")
 STATES = ("draft", "in_review", "changes_requested", "approved", "scheduled", "live", "paused", "on_hold", "completed", "rejected", "stopped", "archived")
 EVENT_CAP = 20  # client events of one type, per promotion, per person, per day (= the highest per-person daily cap)
-DEEP = r"^vibeloop://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?$"  # in-app links; same rule as the app
+DEEP = r"^(?:loopvib|vibeloop)://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?$"  # in-app links; same rule as the app
 
 
 class Promotion(Base):
@@ -112,6 +113,9 @@ class Zone(BaseModel):
     # R90: districts (geo_india ids "TN:coimbatore"), include and exclude; a viewer's district comes from their PIN (or profile.district)
     districts: list[District] = Field(default_factory=list, max_length=800)
     excludeDistricts: list[District] = Field(default_factory=list, max_length=800)
+    # Owner 13 Dec: admin-posted promotions on a drawn map area (circle + km, hexagon, polygon: map_shapes). Only while features.mapZones is ON;
+    # a viewer is placed by their profile PIN's post-office location, and a promotion with areas is never shown to someone who cannot be placed.
+    shapes: list[dict] = Field(default_factory=list, max_length=10)
 class PromotionIn(BaseModel):
     brandId: str = Field(min_length=1, max_length=40); channel: str = Field(default="card", pattern="^(card|inapp)$")
     klass: str = Field(default="official", pattern="^(essential|official|internal|external|commercial)$"); priority: int = Field(default=0, ge=-100, le=1000)
@@ -121,6 +125,7 @@ class PromotionIn(BaseModel):
     modules: list[str] = Field(default_factory=lambda: ["glow"], max_length=2)
     segment: Seg = Field(default_factory=Seg); zone: Zone = Field(default_factory=Zone)
     skippable: bool = True; skipAfterSec: int = Field(default=5, ge=0, le=30); maxSec: int = Field(default=0, ge=0, le=60)
+    mandatoryReason: str = Field(default="", max_length=300)      # gap L1554: why people can't skip it; asked of every non-skippable promotion
     perUserDaily: int = Field(default=3, ge=1, le=EVENT_CAP); startAt: int | None = Field(default=None, ge=0); endAt: int | None = Field(default=None, ge=0)
 
 def _lum(c: str) -> float:
@@ -140,13 +145,17 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
     if b.klass not in OWN_CLASSES:   # ONE LIST 1554: a paid or partner promotion never reads like a notice from us (title, text, button, brand name)
         from .system_voice import impersonates
         if (w := impersonates(b.title, b.text, b.cta.label if b.cta else None, br.name if br else None)):
-            _bad(f"A partner or sponsored promotion can't read like a VibeLoop notice (found “{w}”)")
-    if br.ownership != "own" and b.klass in OWN_CLASSES: _bad("Partner and external brands run as external (labelled Partner) or commercial (labelled Sponsored), never as “From VibeLoop”")
+            _bad(f"A partner or sponsored promotion can't read like a LoopVib notice (found “{w}”)")
+    if br.ownership != "own" and b.klass in OWN_CLASSES: _bad("Partner and external brands run as external (labelled Partner) or commercial (labelled Sponsored), never as “From LoopVib”")
     if b.cta and not (b.cta.deepLink or b.cta.url): _bad("The button needs a link: an in-app link (vibeloop://open/…) or an https address")
     if b.cta:
         from .safe_links import need
         need(db, b.cta.deepLink, b.cta.url)
     if b.startAt and b.endAt and b.endAt <= b.startAt: _bad("endAt must be after startAt")
+    from . import map_shapes as _MS
+    for sh in b.zone.shapes:
+        if (why := _MS.validate(sh)): _bad(f"Map area: {why}")
+    if b.zone.shapes and not _MS.is_on(__import__("app.config_resolver", fromlist=["layers"]).layers(db)): _bad("Drawn map areas are switched off (Drawn map areas switch)")
     if b.zone.strict and not (b.zone.states or b.zone.pins or b.zone.districts or b.segment.countries): _bad("Strict location needs countries, states, districts or PINs to match")
     if b.channel == "card":
         if b.format not in CARD_FORMATS: _bad(f"format: {', '.join(CARD_FORMATS)}")
@@ -158,6 +167,7 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
         if b.format == "fullscreen" and not b.media: _bad("A full-screen promotion needs an image or a video")
         if b.format == "text" and b.media: _bad("A text promotion has no media")
         if not b.skippable and (b.format != "fullscreen" or not 1 <= b.maxSec <= 6): _bad("Only a full-screen promotion can be non-skippable, for 1–6 seconds (owner cap)")
+        if not b.skippable and len(b.mandatoryReason.strip()) < 10: _bad("Say why people can't skip this one (at least 10 characters): it is kept with the promotion and shown to reviewers")
     else:
         if b.format not in INAPP_FORMATS: _bad(f"format: {', '.join(INAPP_FORMATS)}")
         if not b.modules or any(m not in ("glow", "hush") for m in b.modules): _bad("modules: glow, hush (at least one)")
@@ -165,7 +175,7 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
         if b.media: _bad("In-app messages don't carry media")
         if not b.skippable: _bad("Only a full-screen promotion can be non-skippable")
         if b.klass not in OWN_CLASSES:
-            if "hush" in b.modules: _bad("Hush stays ad-free — only VibeLoop's own non-commercial messages can show there")
+            if "hush" in b.modules: _bad("Hush stays ad-free — only LoopVib's own non-commercial messages can show there")
             if b.format in ("popup", "fullscreen"): _bad("Partner and sponsored in-app messages are toasts, banners or cards — the full-screen slot for them is the launch promotion")
         if not b.style.dismissible and (b.format in ("popup", "fullscreen") or b.klass not in OWN_CLASSES): _bad("This message must stay dismissible")
         if b.style.colors and contrast(b.style.colors.fg, b.style.colors.bg) < 4.5:
@@ -182,12 +192,12 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     card = b.channel == "card"
     p.brand_id, p.channel, p.klass, p.priority, p.title, p.text, p.format = b.brandId, b.channel, b.klass, b.priority, b.title.strip(), b.text.strip(), b.format
     p.media = b.media.model_dump() if b.media else None; p.cta = b.cta.model_dump(exclude_none=True) if b.cta else None
-    p.style = {} if card else b.style.model_dump(exclude_none=True)
+    p.style = ({"mandatoryReason": b.mandatoryReason.strip()} if not b.skippable else {}) if card else b.style.model_dump(exclude_none=True)
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
     p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly}
     up = lambda xs: sorted({x.upper() for x in xs})  # noqa: E731
     p.zone = {"strict": b.zone.strict, "states": up(b.zone.states), "pins": sorted(set(b.zone.pins)), "excludeStates": up(b.zone.excludeStates), "excludePins": sorted(set(b.zone.excludePins)),
-              "districts": sorted(set(b.zone.districts)), "excludeDistricts": sorted(set(b.zone.excludeDistricts))}
+              "districts": sorted(set(b.zone.districts)), "excludeDistricts": sorted(set(b.zone.excludeDistricts)), **({"shapes": b.zone.shapes} if b.zone.shapes else {})}
     full = card and b.format == "fullscreen"
     p.skippable, p.skip_after_sec, p.max_sec = b.skippable, (b.skipAfterSec if full else 0), (b.maxSec if full else 0)
     p.per_user_daily, p.start_at, p.end_at = b.perUserDaily, b.startAt, b.endAt
@@ -199,8 +209,9 @@ def snap(p: Promotion) -> dict: return {f: getattr(p, f) for f in FIELDS}
 
 def _as_input(p: Promotion) -> PromotionIn:
     return PromotionIn(brandId=p.brand_id, channel=p.channel, klass=p.klass, priority=p.priority, title=p.title, text=p.text, format=p.format, media=p.media, cta=p.cta,
-                       style=p.style or {}, surfaces=p.surfaces or [], screens=p.screens or [], modules=p.modules or ["glow"], segment=p.segment or {}, zone=p.zone or {},
-                       skippable=p.skippable, skipAfterSec=p.skip_after_sec, maxSec=p.max_sec, perUserDaily=p.per_user_daily, startAt=p.start_at, endAt=p.end_at)
+                       style={k: v for k, v in (p.style or {}).items() if k != "mandatoryReason"}, surfaces=p.surfaces or [], screens=p.screens or [], modules=p.modules or ["glow"], segment=p.segment or {}, zone=p.zone or {},
+                       skippable=p.skippable, skipAfterSec=p.skip_after_sec, maxSec=p.max_sec, perUserDaily=p.per_user_daily, startAt=p.start_at, endAt=p.end_at,
+                       mandatoryReason=(p.style or {}).get("mandatoryReason") or ("(kept from before the reason was asked)" if not p.skippable else ""))
 
 def _recheck(db: Session, p: Promotion):
     """Before anything goes (back) live: the stored content must still pass today's rules — the brand may have been
@@ -352,6 +363,13 @@ def district_of(u) -> str:
     return db.info[k]
 
 
+def _in_shapes(db: Session, shapes: list, pin: str, memo: dict) -> bool:
+    """A promotion with drawn areas: shown only while the switch is ON and the viewer's PIN lies inside one of them (fails closed)."""
+    from . import map_shapes as MS, config_resolver as R
+    if "on" not in memo: memo["on"] = MS.is_on(R.layers(db)); memo["pt"] = MS.pin_point(db, pin) if memo["on"] and pin else None
+    pt = memo["pt"]
+    return bool(memo["on"] and pt and any(MS.validate(s) is None and MS.contains(s, pt[0], pt[1]) for s in shapes))
+
 def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, district: str = "") -> bool:
     if hit(state, z.get("excludeStates")): return False
     if pin and pin in (z.get("excludePins") or []): return False
@@ -386,7 +404,7 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
     counts = dict(db.execute(select(PromotionEvent.promotion_id, func.count()).where(
         PromotionEvent.user_id == u.id, PromotionEvent.day == day, PromotionEvent.promotion_id.in_([p.id for p in rows]),
         PromotionEvent.type == ("serve" if channel == "card" else "render")).group_by(PromotionEvent.promotion_id)).all())
-    nonskip_today = None; out = []
+    nonskip_today = None; out = []; _pt: dict = {}      # the viewer's point, looked up at most once and only if a promotion has drawn areas
     for p in rows:
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
         seg = p.segment or {}
@@ -394,6 +412,9 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         if teen and not seg.get("includeTeens", True): continue
         if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
         if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin, district_of(u)): continue
+        if (p.zone or {}).get("shapes") and not _in_shapes(db, p.zone["shapes"], str(prof.get("pin") or "") or pin, _pt): continue      # the PIN on the profile; else the one the app sent
+        from . import rji_match
+        if not rji_match.audience_ok(db, p, u): continue      # R192: a matched audience (hashed phone numbers, floored) only narrows reach
         if counts.get(p.id, 0) >= p.per_user_daily: continue
         if not p.skippable:
             if not s["nonSkippable"] or p.max_sec > s["maxNonSkipSec"]: continue
@@ -423,6 +444,31 @@ def slot(surface: str = Query(..., pattern="^(home|explore|launch|feed|flicks|bl
                      "label": label, "labelText": label if p.klass in OWN_CLASSES else f"{label} · {br.name}",
                      "format": p.format, "title": p.title, "text": p.text, "media": p.media, "cta": p.cta, "skippable": p.skippable,
                      "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass}, "reason": "ladder"}
+
+@router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
+def mirror(db: Session = Depends(get_db)):
+    """Campaign Mirror (41 decisions #32; features.campaignMirror, OFF): a live campaign whose places include "web" is also shown on the
+    public site, never in Hush. The visitor is unknown and may be a child, so a campaign with any audience, age or area rule, one that
+    can't be skipped, or one whose button only opens the app isn't given. Nothing about the visitor is read, stored or counted."""
+    from .realtime import feature
+    from .promo_settings import live, settings as promo_settings
+    if feature(db, None, "campaignMirror") is not True: raise HTTPException(404, "Not found")
+    if not live(db): return {"item": None}
+    s = promo_settings(db); now = M.now_ms(); ok = []
+    from .rji_match import NS as MATCH
+    r = db.get(M.KV, (MATCH, "audiences")); matched = set(((r.value if r else None) or {}).get("ids") or [])      # made for a matched audience: never public
+    for p in db.scalars(select(Promotion).where(Promotion.channel == "card", Promotion.status == "live")):
+        seg = p.segment or {}; z = p.zone or {}
+        if p.id in matched or "web" not in (p.surfaces or []) or effective(p, now) != "live" or not p.skippable or not s["formats"].get(p.format, True): continue
+        if seg.get("countries") or seg.get("adultsOnly") or not seg.get("includeTeens", True) or any(v for k, v in seg.items() if k not in ("countries", "adultsOnly", "includeTeens")): continue
+        if any(v for k, v in z.items() if k != "strict"): continue
+        if p.cta and not str(p.cta.get("url") or "").startswith("https://"): continue
+        br = db.get(Brand, p.brand_id)
+        if br and br.status == "active": ok.append((p, br))
+    if not ok: return {"item": None}
+    p, br = min(ok, key=lambda x: (LADDER[x[0].klass], -x[0].priority, x[0].at)); label = LABEL[p.klass]
+    return {"item": {"id": p.id, "brand": br.name, "label": label if p.klass in OWN_CLASSES else f"{label} · {br.name}", "title": p.title, "text": p.text,
+                     "cta": {"label": p.cta["label"], "url": p.cta["url"]} if p.cta else None}}
 
 @router.get("/inapp/messages")
 def inapp(screen: str = Query(..., max_length=60), module: str = Query("glow", pattern="^(glow|hush)$"), deviceId: str = Query("", max_length=64),
@@ -457,13 +503,13 @@ def events(b: EvIn, req: Request, u: M.User = Depends(current_user), db: Session
     have = {(pid, t): n for pid, t, n in db.execute(select(PromotionEvent.promotion_id, PromotionEvent.type, func.count()).where(
         PromotionEvent.user_id == u.id, PromotionEvent.day == today, PromotionEvent.promotion_id.in_(ids), PromotionEvent.type != "serve")
         .group_by(PromotionEvent.promotion_id, PromotionEvent.type)).all()} if served else {}
-    rows = []
+    rows = []; from .promo_settings import settings as _ps; cap = _ps(db)["eventCap"]      # B16: admin sets it (1–20; 20 as built)
     for e in b.events:
         devs = served.get(e.promoId)
         if e.type == "serve" or e.eventId.startswith("srv") or not devs: continue  # serves (and their ids) are the server's; never served to this person → not counted
         if "" not in devs and e.deviceId not in devs: continue  # a device it wasn't served to
         k = (e.promoId, e.type)
-        if have.get(k, 0) >= EVENT_CAP: continue
+        if have.get(k, 0) >= cap: continue
         have[k] = have.get(k, 0) + 1
         rows.append({"event_id": e.eventId, "promotion_id": e.promoId, "version": e.version, "user_id": u.id, "device_id": e.deviceId, "type": e.type, "kind": e.kind, "day": today, "at": now})
     n = 0

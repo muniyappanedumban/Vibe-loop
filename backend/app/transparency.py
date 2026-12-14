@@ -20,7 +20,7 @@ from .security import audit
 BASE["features"].setdefault("transparencyReport", False)
 router = APIRouter(tags=["transparency"]); site = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute, dependencies=[Depends(site_gate)])
 NS, HALF, FEW = "transparency", r"^20\d{2}-H[12]$", 10
-WORDS = {"violation": "Rule breaking", "collab_dispute": "Disputes between creators", "self_harm": "Self-harm", "child_safety": "Child safety", "intimate_imagery": "Intimate pictures"}
+WORDS = {"deepfake": "Made-up pictures, videos or voices of real people", "violation": "Rule breaking", "collab_dispute": "Disputes between creators", "self_harm": "Self-harm", "child_safety": "Child safety", "intimate_imagery": "Intimate pictures"}
 
 
 def _on(db: Session, u: M.User | None = None) -> bool:
@@ -104,5 +104,5 @@ def _html(half: str, v: dict) -> str:
 def public(req: Request, db: Session = Depends(get_db)):
     rows = sorted(((k.key, k.value) for k in db.scalars(select(M.KV).where(M.KV.ns == NS)) if k.value), reverse=True) if _on(db) else []
     if not rows: return not_found(req)
-    return page(req, "Transparency report · VibeLoop", "How many complaints VibeLoop received and what happened to them, every six months.",
+    return page(req, "Transparency report · LoopVib", "How many complaints LoopVib received and what happened to them, every six months.",
                 "<h1>Transparency report</h1><p>How many complaints we received and what happened to them, every six months.</p>" + "".join(_html(k, v) for k, v in rows), "/transparency")

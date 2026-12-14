@@ -37,7 +37,7 @@ export function DendoFamily({ headingId = 'family-title', title = 'More from Den
         <div className="section-head">
           <span className="eyebrow">The Dendo family</span>
           <h2 id={headingId}>{title}</h2>
-          <p>{intro ?? 'VibeLoop sits alongside the apps Dendo already runs for food delivery, rides and parcels — each one built in Dharmapuri, Tamil Nadu.'}</p>
+          <p>{intro ?? 'LoopVib sits alongside the apps Dendo already runs for food delivery, rides and parcels — each one built in Dharmapuri, Tamil Nadu.'}</p>
         </div>
         <div className="grid grid--3">{DENDO_APPS.filter(only ?? (() => true)).map(a => <ProductCard key={a.id} app={a} />)}</div>
       </div>

@@ -33,12 +33,12 @@ def the_preferences(S):
     for p in [ADULT] + MINORS[:9] + [{"birthDate": "2012-01-01"}]:
         with S() as db: u = db.get(M.User, "u5"); u.profile, u.social = dict(p), {}; db.commit()
         with S() as db:
-            u = db.get(M.User, "u5"); g = R.get_ad_prefs(u); ok = p is ADULT; assert g["personalized"] is False and g["canPersonalize"] is ok and ("date of birth" in g["explain"]) is not ok, p
+            u = db.get(M.User, "u5"); g = R.get_ad_prefs(u, db); ok = p is ADULT; assert g["personalized"] is False and g["canPersonalize"] is ok and ("date of birth" in g["explain"]) is not ok, p
             assert R.put_ad_prefs(R.AdPrefsIn(personalized=False), u, db)["personalized"] is False      # off is always possible
             try: assert R.put_ad_prefs(R.AdPrefsIn(personalized=True), u, db)["personalized"] is True and ok, p
             except HTTPException as e: assert not ok and e.status_code == 403 and "date of birth" in e.detail, p
     with S() as db:
-        u = db.get(M.User, "u5"); u.profile = {"teen": True}; u.social = YES; g = R.get_ad_prefs(u); assert g["personalized"] is False and not g["canPersonalize"] and "under 18" in g["explain"]
+        u = db.get(M.User, "u5"); u.profile = {"teen": True}; u.social = YES; g = R.get_ad_prefs(u, db); assert g["personalized"] is False and not g["canPersonalize"] and "under 18" in g["explain"]
 def adults_only(S):
     keep = R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale
     R.CRV.servable = R.MEAS.allowed = R.ZN.allowed = lambda *a: True; R.BILL.can_spend = lambda *a: 10; R._no_sale = lambda *a: False      # the advertiser is not what is proved here
@@ -90,11 +90,24 @@ def nothing_is_kept_of_who_is_not_known(S):
     assert ME.attribute(None, "ak_adv", None, 0, None) == (None, "none")
     for y, band in ((20, "18-24"), (25, "25-34"), (40, "35-44"), (50, "45-54"), (60, "55+")): assert ME.age_band(who({"birthDate": born(y, -40)})) == band
 def forms_estimates_and_notices(S):
+    """The real test database (vibeloop1, 8 Dec): approved creatives are inserted in a session that is never committed, so
+    they roll back on close and nothing is left behind. for_slot reads them the way it does in production."""
     from app import routes_ad_creatives as C, promo_settings as PS, ad_zones as Z
-    x = N(id="x", cta="Sign up", format="lead_form", lead_form=None); y = N(id="y", cta="Learn more", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f]), lead_form=None); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
+    from app.routes_ad_creatives import AdCreative
+    cid = "cmp_ka_forms_test"; place = sorted(C.FORMAT_PLACEMENTS["lead_form"])[0]
+    feed_fmt = next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f])
+    def creative(cid_, fmt, cta):
+        return AdCreative(id=f"crv_ka_{cta[:4]}", campaign_id=cid, advertiser_id="adv_ka_test", format=fmt, cta=cta, status="approved",
+                          title="", body="", url="", media=[], lead_form={}, safety={})
+    keep, PS.format_on = PS.format_on, lambda *a: True
     try:
-        place = C.FORMAT_PLACEMENTS["lead_form"]; place = sorted(place)[0]; rows = [x]
-        assert C.for_slot(db, N(id="c"), place, who(ADULT)) is x and not any(C.for_slot(db, N(id="c"), place, who(p)) for p in MINORS); rows = [y]; assert C.for_slot(db, N(id="c"), "feed", who({})) is y
+        with S() as db:
+            db.add(creative(cid, "lead_form", "Sign up")); db.flush()
+            assert C.for_slot(db, N(id=cid), place, who(ADULT)) is not None
+            assert not any(C.for_slot(db, N(id=cid), place, who(p)) for p in MINORS)
+        with S() as db:
+            db.add(creative(cid, feed_fmt, "Learn more")); db.flush()
+            assert C.for_slot(db, N(id=cid), "feed", who({})) is not None
     finally: PS.format_on = keep
     # the raw count reaches audience() (buckets, never exact; 277413ea3); the 10-minute count cache is bypassed so each profile is counted
     from app.cache import cache
@@ -139,7 +152,17 @@ def selling_and_leads_need_a_known_adult(S):
 def _code(f):
     try: f(); return None
     except HTTPException as e: return e.status_code
+from contextlib import contextmanager
+@contextmanager
+def _measuring():
+    """Conversion tracking has its own switch now (adworks.measure, OFF): these rules are about what it tells, so it is on here."""
+    from app import routes_ad_measure as ME
+    keep, ME.measures = ME.measures, lambda db, a: True
+    try: yield
+    finally: ME.measures = keep
 def the_persons_rows_are_found(S):
+    with _measuring(): return _the_persons_rows_are_found(S)
+def _the_persons_rows_are_found(S):
     """Rows from before this change name the person in the event id: exported, and taken out by an erasure. Ids are compared whole."""
     from sqlalchemy import select
     from app import models_ads as AD, routes_ad_measure as ME
@@ -196,6 +219,8 @@ def a_click_id_says_nothing(S):
         far = ME.landing("c_ak_adv", db.get(M.User, who), db)["url"]; assert who not in far and hidden(far.split("vlclid=")[1]); db.rollback()
         url = ME.landing("c_ak_adv", db.get(M.User, "u5"), db)["url"]; x = url.split("vlclid=")[1]; assert x.startswith("v2.") and ME.match_user(db, "ak_adv", {"vlclid": x})[0].id == "u5" and ME.match_user(db, "ak_two", {"vlclid": x}) == (None, None)
 def a_list_of_people_teaches_nothing(S):
+    with _measuring(): return _a_list_of_people_teaches_nothing(S)
+def _a_list_of_people_teaches_nothing(S):
     """An advertiser controls every event: answers and reports, called for real, say at most whether 50 people were passed in a month that is over."""
     import hashlib, json, inspect
     from app import routes_ad_measure as ME, models_ads as AD

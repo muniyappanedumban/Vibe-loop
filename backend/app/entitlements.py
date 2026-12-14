@@ -10,7 +10,7 @@ Ledger: LEDGER_KINDS names the separate category of every kind of money (§9/§1
 from sqlalchemy.orm import Session
 from . import models as M
 
-R135_KEYS = ("studio_video", "studio_audio", "hd_export", "uhd_export", "watermark_free", "exclusive_access")
+R135_KEYS = ("studio_video", "studio_audio", "hd_export", "uhd_export", "watermark_free", "exclusive_access", "community_boost")      # community_boost: R164 group boosts (group_boost)
 LEDGER_KINDS = {      # category -> LedgerEntry.kind (<= 14 chars); one category per kind of money, never mixed
     "subscription": "subscription", "studio_sub": "studio_sub", "hd_export": "hd_export", "exclusive": "exclusive",
     "creator_membership": "membership", "creator_fee": "creator_fee", "user_badge": "badge_user", "creator_badge": "badge_creator",
@@ -121,6 +121,10 @@ def ledger_kind(category: str) -> str:
 DEFAULT = {"free": [], "off": []}
 WATERMARK = {"enabled": True, "brand": True, "custom": False, "position": "bottom_right", "opacity": 0.6, "size": 0.12}
 EXPORTS = {"hdPaid": True, "uhdPaid": True}
+# Glow media downloads (media_rights.py). cleanFree: the no-watermark download is free for everyone the author lets save (no purchase).
+# watermarkRequired: a standard download by someone else carries the watermark (False: it doesn't). The author always gets their own
+# file clean. Hush media is never downloadable: there is no key for it.
+DOWNLOADS = {"cleanFree": False, "watermarkRequired": True}
 POSITIONS = ("top_left", "top_right", "bottom_left", "bottom_right", "center")
 
 
@@ -142,6 +146,9 @@ def validate(override: dict) -> str | None:
     x = override.get("exports")
     if x is not None:
         if not isinstance(x, dict) or set(x) - set(EXPORTS) or any(not isinstance(v, bool) for v in x.values()): return "exports has hdPaid and uhdPaid (true/false)"
+    d = override.get("downloads")
+    if d is not None:
+        if not isinstance(d, dict) or set(d) - set(DOWNLOADS) or any(not isinstance(v, bool) for v in d.values()): return "downloads has cleanFree and watermarkRequired (true/false)"
     return None
 
 

@@ -37,7 +37,7 @@ export function RiskFlags() {
   const scan = () => go(async () => { const r = await api<{ newFlags?: number }>('/admin/risk/scan', { method: 'POST' }); return `Checked: ${r.newFlags ?? 0} new`; });
   const decide = async (f: Flag) => { if (act === 'suspend' && !await sure(`Suspend ${f.subjectHandle ?? 'this account'}?`)) return;
     void go(async () => { await api(`/admin/risk/flags/${encodeURIComponent(f.id)}/resolve`, { method: 'POST', body: { action: act, note: note.trim() } }); setOpen(null); setNote(''); return 'Saved'; }); };
-  return <Card title="Fraud flags" extra={<div className="row">
+  return <Card title="Fraud warnings" extra={<div className="row">
     {sum.data ? <>{(['high', 'medium', 'low'] as const).map(s => sum.data!.open[s] ? <Pill key={s} tone={TONE[s]}>{sum.data!.open[s]} {s}</Pill> : null)}<span className="small muted">{sum.data.payoutHolds} payout hold{sum.data.payoutHolds === 1 ? '' : 's'}</span></> : null}
     {can ? <button className="btn sm" disabled={busy} onClick={scan}>Check now</button> : null}
     <button className="btn sm ghost" aria-expanded={limits} onClick={() => setLimits(!limits)}>Limits</button></div>}>
@@ -56,6 +56,6 @@ export function RiskFlags() {
         <small className="muted">{ACTIONS.find(([a]) => a === act)?.[2]}</small>
         <input aria-label="Reason" placeholder="Why (goes in the audit log)" maxLength={300} value={note} onChange={e => setNote(e.target.value)} />
         <div className="row end"><button className={'btn sm ' + (act === 'suspend' ? 'danger' : '')} disabled={busy || note.trim().length < 3} onClick={() => decide(f)}>Save</button><button className="btn sm ghost" onClick={() => setOpen(null)}>Cancel</button></div></div>}</td></tr>)}</tbody></table>
-      : <p className="muted">No flags here.</p>}</Gate>
+      : <p className="muted">No warnings here.</p>}</Gate>
   </Card>;
 }

@@ -1,4 +1,5 @@
 // Voice notes: hold-to-record (expo-audio), sent via the offline-safe outbox; playback with 1×/1.5×/2× speed (Voice Speed).
+import { opening } from '../lib/ownWindow';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -13,14 +14,14 @@ import { useLimit } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
 import { useCovered } from '../components/VaultGate';
 
-export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number }) => void, onError: (m: string) => void) {
-  const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const [on, setOn] = useState(false); const maxSec = useLimit('voiceNoteMaxSec', 300);
+export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number }) => void, onError: (m: string) => void, maxOverride?: number) {
+  const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const [on, setOn] = useState(false); const noteMax = useLimit('voiceNoteMaxSec', 300); const maxSec = maxOverride ?? noteMax;   // L992 Namma Voice passes its own limit
   const covered = useCovered(); const now = useRef({ rec, covered, maxSec, onDone, onError }); now.current = { rec, covered, maxSec, onDone, onError };
   const held = useRef(false); const release = () => { if (held.current) { held.current = false; audio.endRecording(); } };
   useEffect(() => release, []);  // leaving the screen mid-recording gives the speaker back
   const gone = useRef(false); useEffect(() => { gone.current = false; return () => { gone.current = true; stop(false); }; }, []);   // left the screen, also while the recorder was starting: ended, dropped, never sent
   const [{ start, stop }] = useState(() => recordCtl({
-    allow: async () => { const p = await AudioModule.requestRecordingPermissionsAsync(); if (!p.granted && !p.canAskAgain) offInSettings('mic'); return p.granted; },
+    allow: async () => { let p = await AudioModule.getRecordingPermissionsAsync(); if (!p.granted) { opening(); p = await AudioModule.requestRecordingPermissionsAsync(); } if (!p.granted && !p.canAskAgain) offInSettings('mic'); return p.granted; },
     begin: async () => { await audio.beginRecording(); held.current = true; try { const r = now.current.rec; await r.prepareToRecordAsync(); r.record(); } catch (e) { release(); throw e; } },
     end: async () => { try { const r = now.current.rec; await r.stop(); return r.uri; } finally { release(); } },
     drop: uri => { try { new File(uri).delete(); } catch {} },
@@ -38,7 +39,7 @@ export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
       <Pressable accessibilityRole="button" onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), audio.playback().then(() => player.play())))} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={5} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <ChatIcon name={st.playing ? 'mute' : 'mic'} size={18} color={me ? '#fff' : CC.teal} />
+        <Ev motionKey="hush.voice_playback" kind="pop" trigger={st.playing}><ChatIcon name={st.playing ? 'mute' : 'mic'} size={18} color={me ? '#fff' : CC.teal} /></Ev>
       </Pressable>
       <View style={{ flex: 1 }}>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: me ? 'rgba(255,255,255,.3)' : CC.line }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: me ? '#fff' : CC.teal }} /></View>

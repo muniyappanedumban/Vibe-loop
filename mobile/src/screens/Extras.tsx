@@ -1,3 +1,11 @@
+import { MoreTools } from '../components/MoreTools';
+import { hushShown } from '../lib/sides';
+import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
+import { SettingsSimple } from './SettingsSimple';
+import { useSimple } from '../lib/simple';
+import { liveSheet } from '../theme/liveSheet';
+import { Mo } from '../lib/motionKit';
+import { useSwitch } from '../lib/config';
 import { CommentRules } from '../components/PersonRules';
 import { maySignOut } from '../lib/maySignOut';
 import { useGet } from '../lib/useGet';
@@ -29,16 +37,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, ToggleRow, useToast, Field, Bar, Segmented, LoadState, Choices } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
-import { DesignPicker } from '../components/DesignPicker';
 import { TypingThemePick } from '../components/TypingThemePick';
 import { fontChoices, type FontId } from '../theme/fonts';
+import { LowBatteryCard } from '../components/LowBattery';
 import { fontPref, setFont, a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
 import { comfortChanged } from '../lib/comfortSync';
 import { ComfortSyncRow } from '../components/ComfortSyncRow';
 import { SettingsBackupRow } from './SettingsBackup';
-import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
 import { design } from '../theme/designs';
@@ -46,7 +53,7 @@ import { settingsTiles } from '../theme/designLook';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, compact } from '../store/useSocial';
-import { useStore } from '../store/useStore';
+import { useStore, RESETTABLE } from '../store/useStore';
 import { useSession, online, call } from '../lib/api';
 import { readPrivate, savePrivate } from '../lib/privateAccount';
 import { REPORT_CHIPS } from '../lib/report';
@@ -55,6 +62,8 @@ import { signOut, refresh } from '../lib/sync';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssessmentsRow } from './Assessments';
+import { TrustScoreCard } from '../components/OwnScores';
+import { countWord } from '../lib/glowGaps';
 
 export function Emoji({ route }: any) {
   const ins = useSafeAreaInsets();
@@ -63,10 +72,10 @@ export function Emoji({ route }: any) {
   const m = sel ? VIBEMOJI[sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160 }}
+      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.Extras.vibemoji", "VibeMoji")} sub={`${list.length} to choose from`} />
-          <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.packHero}>
+          <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.packHero}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{$t("app.screens.Extras.reaction_set", "Reaction set")}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{offered(REACTIONS, hidden, [REACTIONS[0].id]).map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
           </LinearGradient>
@@ -74,9 +83,9 @@ export function Emoji({ route }: any) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
+          <Mo motionKey="both.r72_shared_emoji_grid_category_jump" trigger={cat} style={s.cellWrap}><Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
             <VibeMoji id={item.id} size={46} />
-          </Pressable>)} />
+          </Pressable></Mo>)} />
       {m ? (
         <View style={s.sheet}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -98,25 +107,30 @@ export function Growth() {
   const { d: year, err, load } = useGet<YearTotals>(live ? '/me/creator/analytics?days=365' : null);
   const { d: best } = useGet<{ slots: { day: string; hour: number; drops: number }[]; caveat?: string }>(live ? '/me/best-times' : null);   // 404 while features.creatorTools is off
   const placesOn = useConfig(x => x.cfg.features.creatorAnalytics === true) && live; const places = useGet<{ states: { state: string; people: number }[] }>(placesOn ? '/me/audience/places' : null);
+  const streakOn = useSwitch('growthStreak');   // R72 slice 3: days in a row with a Drop (OFF = as before)
+  const streak = streakOn ? postingStreak(st.posts.filter(p => p.mine && !(p as any).scheduled).map(p => p.at)) : 0;
   const d = live ? year : ownTotals(st.posts.filter(p => p.mine));
   if (!d) return <Screen><Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const { views, reactions, shares, posts, engagementRate: rate } = d.totals;
   return (
     <Screen onRefresh={live ? load : undefined}>
       <Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} sub={posts ? $t("app.screens.Extras.your_posts_year", "Your posts in the last year") : $t("app.screens.Extras.no_posts_year", "No posts in the last year")} />
+      {streakOn ? <Mo motionKey="both.r72_shared_growth_streak_bar" style={{ marginBottom: 10 }}><Card>
+        <Text style={T.h3}>{streak === 1 ? $t("app.screens.Extras.streak_one", "1 day in a row with a Drop") : $t("app.screens.Extras.streak_n", "{n} days in a row with a Drop").replace('{n}', String(streak))}</Text>
+        <Bar pct={Math.min(100, (streak / 7) * 100)} /><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.streak_how", "Counted from the Drops on this phone. A week is a full bar.")}</Text></Card></Mo> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(reactions)], ['send', 'Shares', compact(shares)], ['users', 'Circle', String(st.following.length)]].map(([i, l, v]) => (
           <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text></Card>))}
       </View>
       {best?.slots.length ? <CollapsibleSection screen="Growth" id="active-hours" index={0} title={$t("app.screens.Extras.active_hours", "Active hours")}>
         <Card><Text style={T.small}>{$t("app.screens.Extras.active_hours_why", "The times you posted that got the most reactions and comments (India time)")}</Text>
-          {best.slots.map(x => <Row key={x.day + x.hour} icon="clock" title={`${x.day} ${String(x.hour).padStart(2, '0')}:00`} sub={`${x.drops} ${x.drops === 1 ? 'Drop' : 'Drops'}`} />)}
+          {best.slots.map(x => <Row key={x.day + x.hour} icon="clock" title={`${x.day} ${String(x.hour).padStart(2, '0')}:00`} sub={`${x.drops} ${x.drops === 1 ? 'post' : 'posts'}`} />)}
           {best.caveat ? <Text style={[T.small, { marginTop: 6 }]}>{best.caveat}</Text> : null}</Card>
       </CollapsibleSection> : null}
       <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title={$t("app.screens.Extras.engagement_rate", "Engagement rate")}>
         <Card><Text style={T.h1}>{rate === null ? '—' : `${(rate * 100).toFixed(1)}%`}</Text><Bar pct={Math.min(100, (rate ?? 0) * 400)} /><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.engagement_how", "(reactions + comments + shares + saves) ÷ views")}</Text></Card>
       </CollapsibleSection>
-      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{d.topPosts.slice(0, 3).map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
+      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{d.topPosts.slice(0, 3).map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${countWord(p.shares, $t("app.glowGaps.share", "share"), $t("app.glowGaps.shares", "shares"))} · ${p.views === 1 ? `1 ${$t("app.glowGaps.view", "view")}` : `${compact(p.views)} ${$t("app.glowGaps.views", "views")}`}`} />)}</CollapsibleSection>
       {placesOn ? <CollapsibleSection screen="Growth" id="audience-map" index={3} title={$t("app.screens.Extras.audience_map", "Audience map")}>
         {places.d ? <Card><Text style={T.small}>{$t("app.screens.Extras.audience_map_how", "Where the people who saw your Drops in the last 28 days live. Shown once 50 people have seen them, for states with 5 or more.")}</Text>
           {places.d.states.map(x => <View key={x.state} style={{ marginTop: 10 }}><Text style={{ fontWeight: '700', color: C.ink }}>{stateName(x.state) ?? x.state} · {x.people}+</Text><Bar pct={x.people / places.d!.states[0].people * 100} /></View>)}
@@ -126,15 +140,15 @@ export function Growth() {
   );
 }
 
-// R44 #6: the person's defaults for new Drops (vibeloop2 d3c20a46). Shown only while VibeLoop offers the switches (available).
+// R44 #6: the person's defaults for new Drops (vibeloop2 d3c20a46). Shown only while LoopVib offers the switches (available).
 function PostDefaults() {
   const [d, setD] = useState<{ likesOff: boolean; commentsOff: boolean; available: boolean } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/post-defaults').then(setD).catch(() => setD(null)); }, []);
   if (!d?.available) return null;
   const put = (k: 'likesOff' | 'commentsOff', v: boolean) => call<any>('PUT', '/me/post-defaults', { [k]: v }).then((r: any) => setD(x => x ? { ...x, ...r, [k]: r?.[k] ?? v } : x)).catch((e: any) => setErr(e?.message ?? 'Not changed'));
   return <>
-    <Row icon="heart" title={$t("app.screens.Extras.new_drops_likes_off", "New Drops: likes off")} sub={$t("app.screens.Extras.your_new_posts_start_with_likes_turned_o", "Your new posts start with likes turned off")} right={<Toggle value={d.likesOff} onChange={v => put('likesOff', v)} label={$t("app.screens.Extras.new_drops_start_with_likes_off", "New Drops start with likes off")} />} />
-    <Row icon="comment" title={$t("app.screens.Extras.new_drops_comments_off", "New Drops: comments off")} sub={$t("app.screens.Extras.your_new_posts_start_with_comments_turne", "Your new posts start with comments turned off")} right={<Toggle value={d.commentsOff} onChange={v => put('commentsOff', v)} label={$t("app.screens.Extras.new_drops_start_with_comments_off", "New Drops start with comments off")} />} />
+    <Row icon="heart" title={$t("app.screens.Extras.new_drops_likes_off", "New posts: likes off")} sub={$t("app.screens.Extras.your_new_posts_start_with_likes_turned_o", "Your new posts start with likes turned off")} right={<Toggle value={d.likesOff} onChange={v => put('likesOff', v)} label={$t("app.screens.Extras.new_drops_start_with_likes_off", "New posts start with likes off")} />} />
+    <Row icon="comment" title={$t("app.screens.Extras.new_drops_comments_off", "New posts: comments off")} sub={$t("app.screens.Extras.your_new_posts_start_with_comments_turne", "Your new posts start with comments turned off")} right={<Toggle value={d.commentsOff} onChange={v => put('commentsOff', v)} label={$t("app.screens.Extras.new_drops_start_with_comments_off", "New posts start with comments off")} />} />
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
   </>;
 }
@@ -160,11 +174,12 @@ export function Trust({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Ev motionKey="both.r132_screen_privacy_enter" kind="rise"><Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_lock_block_shield_comment_guard", "Privacy Lock · Block Shield · Comment Guard")} /></Ev>
-        <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
+        <Ev motionKey="both.r132_screen_privacy_enter" kind="rise"><Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_plain", "Who sees you, blocking and comments")} /></Ev>
+        <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.trustHero}><Icon name="shield" color={sparkOnHero(C.lime)} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
+        <TrustScoreCard />
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.Extras.private_account", "Private account")} sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
-            right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label={$t("app.screens.Extras.private_account", "Private account")} />} />
+            right={live && typeof priv !== 'boolean' ? undefined : <Ev motionKey="both.r132_settings_privacy_toggle" kind="pop" trigger={live ? !!priv : p.privateAccount}><Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label={$t("app.screens.Extras.private_account", "Private account")} /></Ev>} />
           <Row icon="heart" title={$t("app.screens.Extras.hide_reaction_counts", "Hide reaction counts")} sub={$t("app.screens.Extras.others_don_t_see_how_many_reactions_your", "Others don’t see how many reactions your posts have; you still do")} right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label={$t("app.screens.Extras.hide_reaction_counts_from_others", "Hide reaction counts from others")} />} />
           <PostDefaults />
           <CommentRules />
@@ -198,12 +213,12 @@ export function Trust({ navigation }: any) {
 }
 
 const SET_SECTIONS = [
-  { key: 'account', t: 'Account & security', d: 'Profile, two-factor, devices, sessions', icon: 'lock' },
-  { key: 'privacy', t: 'Privacy & data', d: 'Visibility, export, consents, deletion', icon: 'eye' },
-  { key: 'notifications', t: 'Notifications', d: 'Push categories, quiet hours', icon: 'bell' },
-  { key: 'creation', t: 'Creation & costs', d: 'Upload quality', icon: 'wand' },
-  { key: 'monetisation', t: 'Monetisation', d: 'Payout details and minimum', icon: 'wallet' },
-  { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
+  { key: 'account', t: 'VibeID', d: 'Profile, two-factor, devices, sessions', icon: 'lock' },
+  { key: 'privacy', t: 'VibeShield', d: 'Visibility, export, consents, deletion', icon: 'eye' },
+  { key: 'notifications', t: 'VibeNotify', d: 'Push categories, quiet hours', icon: 'bell' },
+  { key: 'creation', t: 'VibeFlow', d: 'Upload quality', icon: 'wand' },
+  { key: 'monetisation', t: 'VibeCreator', d: 'Payout details and minimum', icon: 'wallet' },
+  { key: 'audit', t: 'VibeVault', d: 'Everything you did on this device', icon: 'shield' },
 ];
 function AppLockCard() {  // curated #014
   const l = useAppLock(); const { toast, show } = useToast();
@@ -211,7 +226,7 @@ function AppLockCard() {  // curated #014
   return (
     <Card style={{ marginBottom: 12 }}>
       {toast}
-      <Row icon="lock" title={$t("app.screens.Extras.app_lock", "App lock")} sub={$t("app.screens.Extras.ask_for_your_fingerprint_face_or_phone_p", "Ask for your fingerprint, face or phone passcode to open VibeLoop")} right={<Toggle value={l.on} onChange={v => set({ on: v })} label={$t("app.screens.Extras.app_lock", "App lock")} />} />
+      <Row icon="lock" title={$t("app.screens.Extras.app_lock", "App lock")} sub={$t("app.screens.Extras.ask_for_your_fingerprint_face_or_phone_p", "Ask for your fingerprint, face or phone passcode to open LoopVib")} right={<Toggle value={l.on} onChange={v => set({ on: v })} label={$t("app.screens.Extras.app_lock", "App lock")} />} />
       {l.on ? <Segmented options={[{ key: '0', label: 'Immediately' }, { key: '60', label: '1 min' }, { key: '300', label: '5 min' }, { key: '1800', label: '30 min' }]} value={String(l.afterSec)} onChange={(v: string) => set({ afterSec: Number(v) })} /> : null}
     </Card>
   );
@@ -230,11 +245,14 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
 function MotionCard() {
   const cfg = useConfig(c => c.cfg); const picks = useMyPicks(); const set = useMotionPick(s => s.set); const mods = MOTION_MODS.filter(m => pickShown(cfg, m.key));
   const moPreview = useMotion('both.r132_settings_motion_setting_preview');   // R132 (OFF until the admin): the title moves when a choice changes, so the person sees what they picked
+  const tileOn = cfg.features ? (cfg.features as any).motionPreview === true : false; const [played, setPlayed] = useState(0);   // features.motionPreview (OFF): a tile that plays a sample on tap
   if (!mods.length) return null;
   return (
     <Card style={{ marginBottom: 12 }}>
       <Fx on={moPreview} kind="rise" changesOnly trigger={mods.map(m => picks[m.key]).join()}><Text style={T.h3}>{$t("app.screens.Extras.motion", "Motion")}</Text></Fx>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.motion_phone_wins", "If Reduce Motion is on in your phone, nothing moves, whatever you choose here.")}</Text>
+      {tileOn ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Extras.motion_preview", "Play a motion sample")} onPress={() => setPlayed(n => n + 1)} style={{ alignSelf: 'flex-start', marginBottom: 10 }}>
+        <Mo motionKey="both.r72_shared_motion_preview_tile" trigger={played}><View style={{ width: 72, height: 48, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={T.tiny}>{$t("app.screens.Extras.motion_preview_tap", "Tap")}</Text></View></Mo></Pressable> : null}
       {mods.map(m => (
         <View key={m.key} style={{ marginBottom: 10 }}>
           <Text style={[T.body, { marginBottom: 6 }]}>{m.key === 'chat' ? $t("app.screens.Extras.motion_hush", "Hush") : $t("app.screens.Extras.motion_glow", "Glow")}</Text>
@@ -244,24 +262,34 @@ function MotionCard() {
     </Card>
   );
 }
+/** features.settingsReset (OFF): notifications, quiet hours, render quality and autosave back to the defaults (RESETTABLE). Asks once more first. */
+function ResetCard() {
+  const set = useStore(s => s.setSetting); const [sure, setSure] = useState(false); const [done, setDone] = useState(0);
+  const go = () => { if (!sure) return setSure(true); (Object.keys(RESETTABLE) as (keyof typeof RESETTABLE)[]).forEach(k => set(k as any, RESETTABLE[k] as any)); setSure(false); setDone(n => n + 1); };
+  return <Mo motionKey="both.r72_shared_reset_defaults_rewind" trigger={done}><Card style={{ marginBottom: 12 }}>
+    <Row icon="undo" title={$t("app.screens.Extras.reset_defaults", "Reset to defaults")} sub={$t("app.screens.Extras.reset_defaults_sub", "Notifications, quiet hours, video quality and autosave. Sign-in, privacy and money settings stay as they are.")} />
+    <Btn small kind={sure ? 'danger' : 'ghost'} title={sure ? $t("app.screens.Extras.reset_defaults_sure", "Tap again to reset") : $t("app.screens.Extras.reset_defaults_go", "Reset")} onPress={go} style={{ marginTop: 8 }} />
+  </Card></Mo>;
+}
 function AppearanceCard() {
-  const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
+  const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle'); const moLook = useMotion('both.appearance');   // R124 (OFF)
   const blackOn = useConfig(x => (x.cfg.features as any).amoledTheme === true);   // R90 AMOLED (OFF by default)
   // R114 port of APPEAR-2/3: everything new shows only when the admin turned it on (strict === true; missing = today's card).
   const a = useConfig(x => x.cfg.appearance as any);
   const allowed = (mod: 'social' | 'chat'): string[] => (Array.isArray(a?.modes?.[mod]) ? a.modes[mod] : ['light', 'dark', 'system']);
   const sched = allowed('social').includes('schedule') && allowed('chat').includes('schedule');
   const LBL = (k: string) => k === 'light' ? $t("app.screens.Extras.mode_light", "Light") : k === 'dark' ? $t("app.screens.Extras.mode_dark", "Dark") : k === 'system' ? $t("app.screens.Extras.mode_system", "System")
-    : k === 'black' ? $t("app.screens.Extras.black", "Black") : `${$t("app.screens.Extras.mode_night", "Night")} ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}`;
-  const opts = (mod?: 'social' | 'chat') => [...(mod ? allowed(mod).filter(k => ['light', 'dark', 'system', 'schedule'].includes(k)) : ['light', 'dark', 'system', ...(sched ? ['schedule'] : [])]), ...(blackOn ? ['black'] : [])].map(k => ({ key: k, label: LBL(k) }));
+    : k === 'black' ? $t("app.screens.Extras.black", "Black") : k === 'glass' ? $t("app.screens.Extras.mode_glass", "Glass") : `${$t("app.screens.Extras.mode_night", "Night")} ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}`;
+  // One choice for both: exactly the modes the admin allows in both modules (owner 11 Dec: light, dark and glass; the server lists glass only while Skyline is on).
+  const opts = (mod?: 'social' | 'chat') => [...(mod ? allowed(mod).filter(k => ['light', 'dark', 'system', 'schedule', 'glass'].includes(k)) : ['light', 'dark', 'glass', 'system', 'schedule'].filter(k => allowed('social').includes(k) && allowed('chat').includes(k))), ...(blackOn ? ['black'] : [])].map(k => ({ key: k, label: LBL(k) }));
   const splitOn = a?.split === true;
   const [both, setBoth] = useState(appearanceModes()); const [kb, setKb] = useState(keyboardChoice()); const [draft, setDraft] = useState<any>(null);
   const shown = draft ?? both; const pick = (mod: 'social' | 'chat', v: string) => setDraft({ ...shown, [mod]: v });
   const fix = (v: string) => (blackOn || v !== 'black' ? v : 'dark');
   return (
     <Card style={{ marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></View>
-      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.light_dark_or_follow_your_phone_the_app_", "Light, Dark or follow your phone. The app restarts once to apply it.")}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Fx on={moLook} kind="rise" trigger={shown}><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></Fx></View>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.look_live", "Light, Dark or follow your phone. It changes straight away.")}</Text>
       <Choices options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
       {splitOn ? <View style={{ marginTop: 12 }}>
         <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Extras.glow_and_hush_separately", "Glow and Hush separately")}</Text>
@@ -275,7 +303,7 @@ function AppearanceCard() {
               <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Extras.button", "Button")}</Text></View>
             </View>); })}</View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Btn small title={$t("app.screens.Extras.apply_restarts_once", "Apply (restarts once)")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
+            <Btn small title={$t("app.screens.Extras.apply_look", "Apply")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
             <Btn small kind="ghost" title={$t("app.screens.Extras.cancel", "Cancel")} onPress={() => setDraft(null)} />
           </View>
         </View> : null}
@@ -286,7 +314,7 @@ function AppearanceCard() {
       </> : null}
       <TypingThemePick />
       {a?.wallpapers?.enabled === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
-      <ThemeStudio />
+      {/* R190 (owner 12 Dec): the 11 designs and Theme Studio are retired with Skyline ON; stored picks stay readable */}
       {splitOn || a?.keyboard?.enabled === true || a?.wallpapers?.enabled === true || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}
     </Card>
   );
@@ -310,23 +338,32 @@ function AccessibilityCard() {
     </Card>
   );
 }
-export function SettingsHub({ navigation }: any) {
+export function SettingsHub({ navigation, route }: any) {
+  const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: 8 groups; "All settings" opens this page in full
+  if (simple) return <SettingsSimple navigation={navigation} />;
+  return <SettingsHubFull navigation={navigation} />;
+}
+function SettingsHubFull({ navigation }: any) {
   const maxAcc = useLimit('maxAccounts', 5);   // R96: the admin's number
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow').length > 0);   // R62 (OFF)
+  const vibePulseOn = useConfig(c => (c.cfg.features as any)?.vibePulse === true);   // R167-12, OFF
   const gamesHubOn = useConfig(x => x.cfg.features.chatGames === true);   // R51 (OFF)
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
-  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by VibeLoop → the person's own settings come back   // OFF by default
+  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by LoopVib → the person's own settings come back   // OFF by default
   const feats = useConfig(c => c.cfg.features);
   const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useStrings();
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
   return (
     <Screen>
+      <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}><Header title={$t("app.screens.Extras.control_room", "Control Room")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} /></Mo>
       <SyncCard navigation={navigation} />
-      <Header title={$t("app.screens.Extras.control_room", "Control Room")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} />
       <SettingsFinder navigation={navigation} side="glow" />
+      <MoreTools />
+      {(feats as any).vibeControl === true ? <Card><Row icon="spark" title={$t("app.screens.Extras.vibecontrol", "VibeControl")} sub={$t("app.screens.Extras.vibecontrol_sub", "Every setting of yours, in one place")} onPress={() => navigation.navigate('VibeControl')} /></Card> : null}
       {liteOn ? <LiteCard /> : null}
       <AppLockCard />
       <QuickTapEditor />
+      {(feats as any).settingsReset === true ? <ResetCard /> : null}
       <MyPlansRow navigation={navigation} />
       <SectionsToolbar screen="SettingsHub" />
       <CollapsibleSection screen="SettingsHub" id="settings" index={0} title={$t("app.screens.Extras.settings", "Settings")} summary={SET_SECTIONS.length}>
@@ -335,7 +372,7 @@ export function SettingsHub({ navigation }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />
-      <DesignPicker />
+      <LowBatteryCard />
       <MotionCard />
       <SettingsSearchCard />
       <AccessibilityCard />
@@ -343,9 +380,9 @@ export function SettingsHub({ navigation }: any) {
       <TabEditor />
       <HomeLayoutCard />
       </CollapsibleSection>
-      {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From VibeLoop")}><Card>
+      {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From LoopVib")}><Card>
         {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
-        {menuCfg.filter((it: any) => it.enabled !== false).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
+        {menuCfg.filter((it: any) => it.enabled !== false && !(it.action === 'openHush' && !hushShown())).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
           <Row key={it.key} icon={(it.icon as any) || 'spark'} tint={C.violet} title={strings?.[`menu.settings.${it.key}`] ?? it.label}
             onPress={() => it.action === 'openHush' ? switchModule(navigation, 'chat') : it.url ? openLink(it.url) : it.route && navigation.navigate(it.route)} />)}
       </Card></CollapsibleSection> : null}
@@ -356,10 +393,10 @@ export function SettingsHub({ navigation }: any) {
         {keep('VibeSafe') && safeOn ? <Row icon="shield" tint={C.danger} title={$t("app.screens.Extras.vibe_safe", "Vibe Safe")} sub={$t("app.screens.Extras.scam_warning_signs_reporting_cyber_crime", "Scam warning signs, reporting, cyber-crime help (1930)")} onPress={() => navigation.navigate('VibeSafe')} /> : null}
         {keep('GlowExtras') ? <Row icon="spark" tint={C.violet} title={$t("app.screens.Extras.glow_extras", "Glow Extras")} sub={$t("app.screens.Extras.daily_spark_time_capsules_kudos", "Sparkday, Capsules, Kudos")} onPress={() => navigation.navigate('GlowExtras')} /> : null}
         {keep('Outbox') ? <Row icon="send" tint={C.violet} title={$t("app.screens.Extras.outbox", "Outbox")} sub={$t("app.screens.Extras.offline_posts_messages_uploads", "Offline posts, messages & uploads")} onPress={() => navigation.navigate('Outbox')} /> : null}
-        {keep('Accounts') ? <Row icon="users" tint="#14B88D" title={$t("app.screens.Extras.five_faces", "Five Faces")} sub={`Switch between up to ${maxAcc} @IDs`} onPress={() => navigation.navigate('Accounts')} /> : null}
-        {keep('LanguageRegion') ? <Row icon="globe" tint={C.violet} title={$t("app.screens.Extras.region_lingo", "Region & Lingo")} sub={$t("app.screens.Extras.app_language_country_zone_tier", "App language, country, zone & tier")} onPress={() => navigation.navigate('LanguageRegion')} /> : null}
+        {keep('Accounts') ? <Row icon="users" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.five_faces", "Five Faces")} sub={`Switch between up to ${maxAcc} @IDs`} onPress={() => navigation.navigate('Accounts')} /> : null}
+        {keep('LanguageRegion') ? <Row icon="globe" tint={C.violet} title={$t("app.screens.Extras.region_lingo", "Region & Lingo")} sub={$t("app.screens.Extras.app_language_state", "App language and state")} onPress={() => navigation.navigate('LanguageRegion')} /> : null}
         {keep('Trust') ? <Row icon="shield" tint={C.pink} title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.private_account_block_restrict_comment_g", "Private account, block, restrict, Comment Guard, reports")} onPress={() => navigation.navigate('Trust')} /> : null}
-        {keep('Emoji') ? <Row icon="smile" tint={C.tangerine} title={$t("app.screens.Extras.vibemoji_reaction_pack", "VibeMoji & Reaction Pack")} sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}
+        {keep('Emoji') && sectionOn('Emoji', feats) ? <Row icon="smile" tint={C.tangerine} title={$t("app.screens.Extras.vibemoji_reaction_pack", "VibeMoji & Reaction Pack")} sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="privacy-wellbeing" index={4} title={$t("app.screens.Extras.privacy_wellbeing", "Privacy & wellbeing")}>
@@ -368,13 +405,15 @@ export function SettingsHub({ navigation }: any) {
         {keep('DataUse') ? <Row icon="lock" tint={C.violet} title={$t("app.screens.Extras.what_uses_your_data", "What uses your data")} sub={$t("app.screens.Extras.optional_features_and_whether_their_data", "Optional features and whether their data stays on this phone")} onPress={() => navigation.navigate('DataUse')} /> : null}
         {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title={$t("app.screens.Extras.privacy_dashboard", "Privacy dashboard")} sub={$t("app.screens.Extras.what_we_hold_about_you_devices_who_saw_y", "What we hold about you, devices, who saw your Blinks")} onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
         {growthOn ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_growth", "Creator Growth")} sub={$t("app.screens.Extras.guides_reach_over_time_audience_growth", "Guides, reach over time, audience growth")} onPress={() => navigation.navigate('CreatorGrowth', { mode: 'glow' })} /> : null}
-        {gamesHubOn ? <Row icon="star" tint={C.violet} title={$t("app.screens.Extras.games", "Games")} sub="30 classic and new games" onPress={() => navigation.navigate('GamesHub')} /> : null}
-        {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title={$t("app.screens.Extras.wellbeing", "Wellbeing")} sub={$t("app.screens.Extras.daily_limit_break_reminders_bedtime_quie", "Daily limit, break reminders, bedtime, quiet mode")} onPress={() => navigation.navigate('Wellbeing')} /> : null}
+        {gamesHubOn ? <Ev motionKey="both.r132_settings_gaming_section_open" kind="rise"><Row icon="star" tint={C.violet} title={$t("app.screens.Extras.games", "Games")} sub="30 classic and new games" onPress={() => navigation.navigate('GamesHub')} /></Ev> : null}
+        {keep('Wellbeing') ? <Row icon="clock" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.wellbeing", "Wellbeing")} sub={$t("app.screens.Extras.daily_limit_break_reminders_bedtime_quie", "Daily limit, break reminders, bedtime, quiet mode")} onPress={() => navigation.navigate('Wellbeing')} /> : null}
+        {vibePulseOn ? <Row icon="chart" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.vibe_pulse", "VibePulse")} sub={$t("app.screens.Extras.vibe_pulse_sub", "Your week: what you made, replies, time, focus")} onPress={() => navigation.navigate('VibePulse')} /> : null}
         {keep('FocusModes') ? <Row icon="bell" tint={C.violet} title="Focus modes" sub="Work, study, sleep — hold back notifications" onPress={() => navigation.navigate('FocusModes')} /> : null}
-        {keep('Tasks') ? <Row icon="check" tint="#14B88D" title="Tasks" sub="To-dos, shared lists, reminders" onPress={() => navigation.navigate('Tasks')} /> : null}
+        {keep('Tasks') ? <Row icon="check" tint={noGreen("#14B88D")} title="Tasks" sub="To-dos, shared lists, reminders" onPress={() => navigation.navigate('Tasks')} /> : null}
         {keep('Calendar') ? <Row icon="clock" tint={C.violet} title="Calendar" sub="Plans, birthdays, countdowns, invites" onPress={() => navigation.navigate('Calendar')} /> : null}
         {keep('Timers') ? <Row icon="clock" tint={C.pink} title="Timers" sub="Focus and study sessions, weekly summary" onPress={() => navigation.navigate('Timers')} /> : null}
         {keep('Notes') ? <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} /> : null}
+        {(feats as any)?.flashcards === true ? <Row icon="book" tint={C.violet} title={$t("app.screens.StudyCards.title", "Study cards")} sub={$t("app.screens.StudyCards.sub", "Only you see them")} onPress={() => navigation.navigate('StudyCards')} /> : null}
         {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title="Private chats" sub="PIN for locked chats, hide them, no previews" onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_insights", "Creator insights")} sub={$t("app.screens.Extras.views_engagement_followers_earnings", "Views, engagement, followers, earnings")} onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.Extras.blink_archive_highlights", "Blinkvault & glints")} sub={$t("app.screens.Extras.expired_blinks_profile_highlights_sticke", "Expired Blinks, profile glints, stickers")} onPress={() => navigation.navigate('BlinkArchive')} /> : null}
@@ -385,17 +424,18 @@ export function SettingsHub({ navigation }: any) {
       <Card>
         {keep('Boosts') && sectionOn('Boosts', feats) ? <Row icon="bolt" tint={C.violet} title={$t("app.screens.Extras.my_boosts", "My Boosts")} sub={$t("app.screens.Extras.boosted_drops_blinks_paid_vs_organic_rea", "Boosted Drops & Blinks · paid vs organic reach")} onPress={() => navigation.navigate('Boosts')} /> : null}
         {keep('Business') && sectionOn('Business', feats) ? <Row icon="chart" tint={C.violet} title={$t("app.screens.Extras.ads_manager", "Ads Manager")} sub={$t("app.screens.Extras.promote_your_business_on_glow", "Promote your business on Glow")} onPress={() => navigation.navigate('Business')} /> : null}
-        <Row icon="star" tint={C.violet} title={$t("app.screens.Extras.my_plan", "My plan")} sub={$t("app.screens.Extras.what_you_have_until_when_change_or_cance", "What you have, until when, change or cancel")} onPress={() => navigation.navigate('Subscription')} />
+        <Row icon="star" tint={C.violet} title={$t("app.screens.Extras.my_plan", "My plan")} sub={$t("app.screens.Extras.what_you_have_until_when_change_or_cance", "What you have, until when, change or cancel")} onPress={() => navigation.navigate('BackstagePass')} />
         <Row icon="user" tint={C.violet} title={$t("app.screens.Extras.my_memberships", "My memberships")} sub={$t("app.screens.Extras.creators_you_joined_until_when_cancel", "Creators you joined, until when, cancel")} onPress={() => navigation.navigate('Memberships')} />
         {keep('AccountMode') ? <Row icon="user" tint={C.violet} title={$t("app.screens.Extras.account_mode", "Account mode")} sub={$t("app.screens.Extras.general_professional_or_organisation", "General, Professional or Organisation")} onPress={() => navigation.navigate('AccountMode')} /> : null}
         {keep('FeedPrefs') ? <Row icon="spark" tint={C.violet} title={$t("app.screens.Extras.stream_preferences", "Stream preferences")} sub={$t("app.screens.Extras.interests_dial_hidden_posts_search_histo", "Interests, dial, hidden posts, search history")} onPress={() => navigation.navigate('FeedPrefs')} /> : null}
         {keep('AdPreferences') ? <Row icon="shop" tint={C.violet} title={$t("app.screens.Extras.ad_preferences", "Ad preferences")} sub={$t("app.screens.Extras.personalised_ads_hide_report", "Personalised ads, hide & report")} onPress={() => navigation.navigate('AdPreferences')} /> : null}
+        {(feats as any)?.inviteAttribution === true && keep('InviteLink') ? <Row icon="users" tint={C.violet} title={$t('app.screens.InviteLink.title', 'Invite friends')} sub={$t('app.screens.InviteLink.sub', 'Your own link and code')} onPress={() => navigation.navigate('InviteLink')} /> : null}
         {keep('PostArchive') ? <Row icon="eye" tint={C.violet} title={$t("app.screens.Extras.archive", "Archive")} sub={$t("app.screens.Extras.drops_only_you_can_see", "Drops only you can see")} onPress={() => navigation.navigate('PostArchive')} /> : null}
         {keep('PrivacyCheckup') ? <Row icon="shield" tint={C.violet} title={$t("app.screens.Extras.privacy_safety_checkup", "Privacy & safety checkup")} sub={$t("app.screens.Extras.quick_checks_for_glow_and_hush_one_tap_t", "Quick checks for Glow and Hush, one tap to fix")} onPress={() => navigation.navigate('PrivacyCheckup')} /> : null}
         {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}
         <AssessmentsRow on={feats.assessments === true} navigation={navigation} />
         {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title={$t("app.screens.Extras.collab_requests", "Collab requests")} sub={$t("app.screens.Extras.drops_you_were_tagged_on_as_a_collaborat", "Drops you were tagged on as a collaborator")} onPress={() => navigation.navigate('CollabRequests')} /> : null}
-        {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About VibeLoop")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
+        {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About LoopVib")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
       </Card>
       </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
@@ -407,24 +447,36 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? noGreen('#0D795C') : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
-        <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) { if (!(await maySignOut())) return; await signOut(); } navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />
+        <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) { if (!(await maySignOut())) return; await signOut(); if (useSession.getState().activeId) return navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); } navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />
       </View>
     </Card>
   );
 }
 export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   packHero: { borderRadius: 26, padding: 16, marginBottom: 14 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
-  cell: { flex: 1, aspectRatio: 1, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center', maxWidth: '20%' },
+  // The motion wrapper is the grid cell (it takes the column's width); the tile fills it. With the size on the tile alone the
+  // wrapper shrank to nothing and every VibeMoji drew as a dot.
+  cellWrap: { flex: 1, maxWidth: '20%' },
+  cell: { width: '100%', aspectRatio: 1, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, backgroundColor: C.surface, borderRadius: 28, padding: 18, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 20 },
   secIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   feat: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 },
   fIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   trustHero: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, padding: 18 },
   learnHero: { borderRadius: 26, padding: 20, marginBottom: S.lg },
-});
+}));
+
+/** Days in a row, ending today or yesterday (India time on the phone), with at least one Drop. */
+export function postingStreak(ats: number[]): number {
+  const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+  const have = new Set(ats.map(day)); let n = 0; let t = Date.now();
+  if (!have.has(day(t))) t -= 86400000;
+  while (have.has(day(t))) { n++; t -= 86400000; }
+  return n;
+}

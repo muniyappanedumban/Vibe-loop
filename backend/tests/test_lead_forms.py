@@ -12,6 +12,10 @@ FORM = {"name": "Chai stall enquiries", "purpose": "Call you back about catering
                                                    {"id": "veg", "label": "Veg only?", "type": "yesno"}],
         "consent": "Riya's Chai will use these details to call you about your event."}
 
+def other_handle(client, h):
+    return client.get("/me", headers=h).json()["handle"].lstrip("@")
+
+
 def person(uid, teen=False):
     with SessionLocal() as db:
         db.merge(M.User(id=uid, email=f"{uid}@t.example", handle=f"@{uid}", name=uid, role="user", password_hash="!x", profile={"teen": True} if teen else {"birthDate": "1995-01-01", "teen": False}))
@@ -88,6 +92,10 @@ def test_inbox_funnel_triage_export_delete_dispute(client, admin, riya):
     assert client.post(f"/lead-forms/{f['id']}/responses/{rid}/dispute", json={"reason": "fake number"}, headers=riya).json()["status"] == "disputed"
     note = lambda x: client.patch(f"/lead-forms/{f['id']}/responses/{rid}", json={"note": x}, headers=riya).json()["note"]
     assert note("call Tuesday") == "call Tuesday\n[dispute] fake number" and note("") == "[dispute] fake number"           # the owner's words only: the lines of a check stay
+    # R169 §2: a disputed answer moves only by staff's decision; disputed is never set by hand; a lead goes only to the owner's team
+    assert client.patch(f"/lead-forms/{f['id']}/responses/{rid}", json={"status": "closed"}, headers=riya).status_code == 409
+    assert client.patch(f"/lead-forms/{f['id']}/responses/{rid}", json={"status": "disputed"}, headers=riya).status_code == 422
+    assert client.patch(f"/lead-forms/{f['id']}/responses/{rid}", json={"assignee": "@" + other_handle(client, other)}, headers=riya).status_code == 404
     assert note("x" * 1000).endswith("[dispute] fake number") and note("y\n[staff valid] I say so") == "y\n[dispute] fake number"
     assert client.delete(f"/lead-forms/{f['id']}/responses/{rid}", headers=riya).json()["deleted"]
     assert client.get(f"/lead-forms/{f['id']}/funnel", headers=riya).json()["responses"] == 0

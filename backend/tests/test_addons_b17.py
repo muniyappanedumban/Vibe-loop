@@ -31,17 +31,17 @@ def test_silent_check(client, riya, admin):
     assert [a["id"] for a in client.get("/addons/b17/silent", headers=h).json()["alerts"]] == [c["id"]]
     assert client.get("/addons/b17/silent", headers=outsider).json()["alerts"] == []  # not a helper → sees nothing
     assert client.get("/addons/b17/silent", headers=riya).json()["sent"][0]["answer"] == "need_help"
-    assert client.delete(f"/addons/b17/silent/{c['id']}", headers=riya).status_code == 409  # answered → can't withdraw
+    gone = client.delete(f"/addons/b17/silent/{c['id']}", headers=riya); assert gone.status_code == 409  # answered → can't withdraw
     c2 = client.post("/addons/b17/silent", headers=riya, json={"to": "u4"}).json()
-    assert client.delete(f"/addons/b17/silent/{c2['id']}", headers=h).status_code == 404  # only the asker can withdraw
+    gone = client.delete(f"/addons/b17/silent/{c2['id']}", headers=h); assert gone.status_code == 404  # only the asker can withdraw
     assert client.post(f"/addons/b17/silent/{c2['id']}/reply", headers=outsider, json={"answer": "ok"}).status_code == 404
-    assert client.delete(f"/addons/b17/silent/{c2['id']}", headers=riya).status_code == 200
+    gone = client.delete(f"/addons/b17/silent/{c2['id']}", headers=riya); assert gone.status_code == 200
     cfg(client, admin, {"addons": {"hush": {"silentCheckPerDay": 1}}})
     assert client.post("/addons/b17/silent", headers=riya, json={"to": "u3"}).status_code == 429
     s = client.get("/admin/addons/b17/silent/stats", headers=admin).json(); assert s["asked"] == 1 and s["need_help"] == 1
     assert client.get("/admin/addons/b17/silent/stats", headers=riya).status_code == 403
     off(client, admin, "silentCheck"); assert client.get("/addons/b17/silent", headers=riya).status_code == 403
-    assert client.delete(f"/addons/b17/silent/{c['id']}", headers=riya).status_code == 403
+    gone = client.delete(f"/addons/b17/silent/{c['id']}", headers=riya); assert gone.status_code == 403
     assert client.put("/addons/b17/silent/helpers", headers=o, json={"ids": []}).status_code == 403
 
 def test_shared_notes_pad(client, riya, admin):
@@ -95,7 +95,7 @@ def test_poll_of_plans(client, riya, admin):
     o = u(client, "u1"); p4 = u(client, "u4"); out = u(client, "u2"); cid = "cv_weekend"
     base = f"/addons/b17/convs/{cid}/plan-polls"
     assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [soon()]}).status_code == 422
-    assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [soon(), soon(), soon(48)]}).status_code == 400
+    assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [(same := soon()), same, soon(48)]}).status_code == 400
     assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [soon(-1), soon()]}).status_code == 400
     assert client.post(base, headers=riya, json={"title": "Brunch", "slots": [soon(i) for i in range(1, 6)]}).status_code == 422
     p = client.post(base, headers=riya, json={"title": "Brunch", "place": "Indiranagar", "slots": [soon(48), soon(24), soon(72)]}); assert p.status_code == 200, p.text
@@ -107,8 +107,8 @@ def test_poll_of_plans(client, riya, admin):
     assert client.put(f"/addons/b17/plan-polls/{p['id']}/ticks", headers=out, json={"slots": [0]}).status_code == 404
     assert client.get(base, headers=out).status_code == 404
     assert client.post(f"/addons/b17/plan-polls/{p['id']}/close", headers=o, json={}).status_code == 403
-    assert client.delete(f"/addons/b17/plan-polls/{p['id']}", headers=o).status_code == 403
-    assert client.delete(f"/addons/b17/plan-polls/{p['id']}", headers=out).status_code == 404  # outsider can't probe
+    gone = client.delete(f"/addons/b17/plan-polls/{p['id']}", headers=o); assert gone.status_code == 403
+    gone = client.delete(f"/addons/b17/plan-polls/{p['id']}", headers=out); assert gone.status_code == 404  # outsider can't probe
     assert client.post(f"/addons/b17/plan-polls/{p['id']}/close", headers=out, json={}).status_code == 404
     c = client.post(f"/addons/b17/plan-polls/{p['id']}/close", headers=riya, json={}).json(); assert c["closed"] and c["finalSlot"] == 1
     assert client.put(f"/addons/b17/plan-polls/{p['id']}/ticks", headers=o, json={"slots": [0]}).status_code == 409
@@ -117,7 +117,7 @@ def test_poll_of_plans(client, riya, admin):
     client.post(base, headers=riya, json={"title": "Movie", "slots": [soon(5), soon(6)]})
     assert client.post(base, headers=riya, json={"title": "Game", "slots": [soon(5), soon(6)]}).status_code == 429
     off(client, admin, "pollOfPlans"); assert client.get(base, headers=riya).status_code == 403
-    assert client.delete(f"/addons/b17/plan-polls/{p['id']}", headers=riya).status_code == 403
+    gone = client.delete(f"/addons/b17/plan-polls/{p['id']}", headers=riya); assert gone.status_code == 403
     assert client.put(f"/addons/b17/plan-polls/{p['id']}/ticks", headers=o, json={"slots": []}).status_code == 403
 
 def test_admin_overview_b17(client, admin, riya):

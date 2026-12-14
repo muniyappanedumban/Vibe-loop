@@ -94,7 +94,16 @@ class Txn(Base):
 class Payout(Base):
     __tablename__ = "payouts"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("po"))
-    creator_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); amount: Mapped[float] = mapped_column(Float)
+    creator_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    amount_paise: Mapped[int] = mapped_column(BigInteger)      # integer paise (b4d6f8a0c2e4); queries use this column
+    @property
+    def amount(self) -> float:
+        """Rupees, for display and the API (unchanged shape). Read-only meaning: set it and it is stored as paise, half-up."""
+        return (self.amount_paise or 0) / 100
+    @amount.setter
+    def amount(self, rupees) -> None:
+        from decimal import Decimal, ROUND_HALF_UP
+        self.amount_paise = int((Decimal(str(rupees)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     status: Mapped[str] = mapped_column(String(20), default="pending_review"); token_id: Mapped[str] = mapped_column(String(60))
     reviewed_by: Mapped[str | None] = mapped_column(String(60), nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
@@ -149,7 +158,9 @@ class Post(Base):
     likes_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # R44: the author turned likes off
     comments_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(20))
-    __table_args__ = (Index("ix_posts_author_at", "author_id", "at"),)
+    # scale (vl9 12 Dec): Mood / Interests feeds filter lower(mood|interest) and page newest first; without these a rare tag walked every post
+    __table_args__ = (Index("ix_posts_author_at", "author_id", "at"), Index("ix_posts_lang_at", "lang", "at"),
+                      Index("ix_posts_mood_at", text("lower(mood)"), "at"), Index("ix_posts_interest_at", text("lower(interest)"), "at"))
     text: Mapped[str] = mapped_column(Text); hue: Mapped[int] = mapped_column(Integer, default=200); mood: Mapped[str] = mapped_column(String(30), default="Happy")
     interest: Mapped[str] = mapped_column(String(30), default="Life"); place: Mapped[str | None] = mapped_column(String(120), nullable=True)
     bg: Mapped[str | None] = mapped_column(String(20), nullable=True); slides: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -168,6 +179,7 @@ class Post(Base):
     poll: Mapped[dict | None] = mapped_column(JSON, nullable=True); pinned_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # multi-photo posts: ordered [{url, kind}] of the author's uploads; scheduled posts: publish_at set until published (hidden from others)
     media: Mapped[list | None] = mapped_column(JSON, nullable=True); publish_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    lang: Mapped[str | None] = mapped_column(String(8), nullable=True)   # L1151 Language Pulse: the text's script at create time (language_pulse.detect); older posts None
 
 class PostReaction(Base):
     __tablename__ = "post_reactions"
@@ -280,6 +292,14 @@ class KV(Base):
     ns: Mapped[str] = mapped_column(String(20), primary_key=True); key: Mapped[str] = mapped_column(String(80), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON)
 
+class FeatureUse(Base):
+    """#54 adoption: one row per person, switch-gated feature and India day on which a server check of that switch let them through.
+    Only the fact of use: no content, no counts per person. Old days are dropped after 35 days (pulse.adoption_sweep)."""
+    __tablename__ = "feature_use"
+    __table_args__ = (Index("ix_feature_use_flag_day", "flag", "day"),)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True); flag: Mapped[str] = mapped_column(String(60), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+
 class Announcement(Base):
     __tablename__ = "announcements"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("an"))
@@ -358,6 +378,8 @@ class ChatMsg(Base):
     enc: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v6 E2EE {v,nonce,box,senderKey} — opaque, never logged
     # P02/P18: {"fwd": how often it was passed on (a count, never by whom), "hist": the last 5 earlier texts [{t, at}]}; goes with the text (_no_meta)
     meta: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    thread_root: Mapped[str | None] = mapped_column(String(40), nullable=True)   # R164 threads: the message this reply belongs under (groupThreads)
+    topic: Mapped[str | None] = mapped_column(String(24), nullable=True)         # R164 topics inside one group (groupTopics)
     __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"), Index("ix_chat_messages_meta_sender", "sender", postgresql_where=sql_text("meta IS NOT NULL")))
 
 @event.listens_for(ChatMsg.deleted, "set")
@@ -509,7 +531,7 @@ class UploadSession(Base):
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
 class Promo(Base):
-    """Our own brand promotions (admin controlled), labelled "From VibeLoop"."""
+    """Our own brand promotions (admin controlled), labelled "From LoopVib"."""
     __tablename__ = "promos"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("promo"))
     title: Mapped[str] = mapped_column(String(120)); body: Mapped[str] = mapped_column(String(500), default="")
@@ -892,6 +914,8 @@ Index("ix_notices_at", Notice.at, postgresql_using="brin")
 Index("ix_spark_views_viewer_at", SparkView.viewer_id, SparkView.at)
 Index("ix_chat_messages_send_at", ChatMsg.send_at, postgresql_where=text("send_at IS NOT NULL"))            # asked every 10 seconds: what is due
 Index("ix_chat_messages_sender_at", ChatMsg.sender, ChatMsg.at)      # the spam check of every first message, the storage page
+Index("ix_chat_messages_thread", ChatMsg.conv_id, ChatMsg.thread_root, ChatMsg.at, postgresql_where=text("thread_root IS NOT NULL"))      # R164: one thread, newest last
+Index("ix_chat_messages_topic", ChatMsg.conv_id, ChatMsg.topic, ChatMsg.at, postgresql_where=text("topic IS NOT NULL"))      # R164: one topic of a group
 Index("ix_chat_messages_expires_at", ChatMsg.expires_at, postgresql_where=text("expires_at IS NOT NULL"))
 Index("ix_media_uses_ref_place", MediaUse.ref_id, MediaUse.place)
 Index("ix_users_created_at", User.created_at)
@@ -899,3 +923,19 @@ Index("ix_orders_paid_at", Order.paid_at, postgresql_where=text("paid_at IS NOT 
 Index("ix_subscriptions_order_id", Subscription.order_id)
 Index("ix_subscriptions_status_renews", Subscription.status, Subscription.renews_at)
 Index("ix_speakup_tickets_target_id", Ticket.target_id)
+
+# Scale /search/all (vibeloop6; migration b8d0f2a4c6e9): trigram indexes on what search_all.py matches with LIKE '%q%'. Built after the
+# whole metadata is created (some tables live in other modules); a table or pg_trgm that is missing is skipped.
+SEARCH_ALL_TRGM = [("ix_sparks_text_trgm", "sparks", "lower(text)"), ("ix_convs_title_trgm", "convs", "lower(title)"),
+    ("ix_live_events_title_trgm", "live_events", "lower(title)"), ("ix_job_posts_title_trgm", "job_posts", "lower(title)"),
+    ("ix_job_posts_place_trgm", "job_posts", "lower(place)"), ("ix_ads_title_trgm", "ads", "lower(title)"), ("ix_ads_body_trgm", "ads", "lower(body)"),
+    ("ix_advertisers_name_trgm", "advertisers", "lower(business_name)"), ("ix_advertisers_category_trgm", "advertisers", "lower(category)"),
+    ("ix_store_products_title_trgm", "store_products", "lower(title)"), ("ix_store_products_desc_trgm", "store_products", 'lower("desc")'),
+    ("ix_loop_posts_title_trgm", "loop_posts", "lower(title)"), ("ix_loop_posts_about_trgm", "loop_posts", "lower(about)"),
+    ("ix_marketplace_briefs_title_trgm", "marketplace_briefs", "lower(title)"), ("ix_marketplace_briefs_body_trgm", "marketplace_briefs", "lower(body)")]
+IS_FLICK, IS_AUDIO = "(posts.media_kind = 'video' OR posts.kind = 'motion')", "(posts.kind = 'audio' OR posts.media_kind = 'audio')"
+Index("ix_posts_flick_at", Post.at, postgresql_where=text(IS_FLICK)); Index("ix_posts_audio_at", Post.at, postgresql_where=text(IS_AUDIO))
+for _n, _t, _e in SEARCH_ALL_TRGM:
+    event.listen(Base.metadata, "after_create", DDL(
+        f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') AND to_regclass('{_t}') IS NOT NULL THEN "
+        f"CREATE INDEX IF NOT EXISTS {_n} ON {_t} USING gin ({_e} gin_trgm_ops); END IF; END $$;").execute_if(dialect="postgresql"))

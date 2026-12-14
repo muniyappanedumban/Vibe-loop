@@ -30,10 +30,11 @@ const FEST: Record<string, string[]> = { diwali: ['🪔', '✨', '🎆', '🍬',
   onam: ['🌼', '🛶', '🍌', '🌺', '🐘'], ugadi: ['🌿', '🥭', '🌸', '🎊', '🌞'], eid: ['🌙', '⭐', '🕌', '🍲', '🤲'], wedding: ['💍', '💐', '💖', '🎶', '🥂'], birthday: ['🎂', '🎈', '🎁', '🥳', '🕯️'] };
 const SPOTS: [number, number][] = [[0.12, 0.3], [0.88, 0.3], [0.15, 0.62], [0.85, 0.62], [0.5, 0.36], [0.5, 0.7]];
 
-export function PosterMaker({ navigation }: any) {
+export function PosterMaker({ navigation, route }: any) {
+  const got: { title?: string; detail?: string; from?: string } | undefined = route?.params?.lines;   // Make from a link: the words the page showed, to change freely
   const [tpl, setTpl] = useState<Tpl>(TPLS[0]);
   const [photo, setPhoto] = useState<{ uri: string; mime: string; name: string } | null>(null);
-  const [title, setTitle] = useState(TPLS[0].title); const [detail, setDetail] = useState(TPLS[0].detail); const [from, setFrom] = useState('');
+  const [title, setTitle] = useState((got?.title ?? TPLS[0].title).slice(0, MAX)); const [detail, setDetail] = useState((got ? got.detail ?? '' : TPLS[0].detail).slice(0, MAX)); const [from, setFrom] = useState((got?.from ?? '').slice(0, MAX));
   const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const [emo, setEmo] = useState<string[]>([]);
   // switching template only replaces text you haven't changed yourself
   const choose = (t: Tpl) => { if (title === tpl.title) setTitle(t.title); if (detail === tpl.detail) setDetail(t.detail); setTpl(t); setEmo([]); };
@@ -72,7 +73,7 @@ export function PosterMaker({ navigation }: any) {
       <Field label={`Details — date, time or place (${detail.length}/${MAX})`} value={detail} onChangeText={v => setDetail(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.sat_12_nov_7_pm_our_home", "Sat 12 Nov · 7 pm · Our home")} />
       <Field label={`From (optional, ${from.length}/${MAX})`} value={from} onChangeText={v => setFrom(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.with_love_the_iyers", "With love, the Iyers")} />
       <Btn title={busy ? 'Posting…' : 'Post poster'} icon="send" disabled={busy || !photo || !online() || !title.trim()} onPress={post} />
-      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.PosterMaker.templates_are_vibeloop_s_own_colour_styl", "Templates are VibeLoop's own colour styles. Use your own photos; don't use film stills, celebrity pictures or other apps' designs.")}</Text>
+      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.PosterMaker.templates_are_vibeloop_s_own_colour_styl", "Templates are LoopVib's own colour styles. Use your own photos; don't use film stills, celebrity pictures or other apps' designs.")}</Text>
     </Screen>{toast}</View>
   );
 }

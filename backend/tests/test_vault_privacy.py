@@ -3,7 +3,7 @@ import json
 import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
-from app import models as M, push
+from app import models as M, models_conv_members as CM, push
 from app import vault_privacy as V
 from app.db import SessionLocal
 from tests.conftest import login
@@ -13,7 +13,7 @@ ME, HER, DM, GROUP, SECRET = "usr_riya", "u1", "cv_u1", "cv_weekend", "zebra pla
 
 def eng():
     e = create_engine("sqlite://")
-    for t in (M.Conv, M.Notice, M.User, M.KV): t.__table__.create(e)
+    for t in (M.Conv, M.Notice, M.User, M.KV, CM.ConvMember): t.__table__.create(e)
     return e
 
 

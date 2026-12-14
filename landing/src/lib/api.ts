@@ -1,4 +1,4 @@
-// Typed client for the few VibeLoop API endpoints the public site uses.
+// Typed client for the few LoopVib API endpoints the public site uses.
 // Contracts mirror backend/app/main.py (/auth/signup, /auth/login), routes_security.py (/auth/mfa/verify,
 // /auth/logout). Never logs request bodies — they contain passwords.
 import { config } from '../config';
@@ -17,7 +17,7 @@ const TIMEOUT_MS = 15000;
 function friendly(status: number, detail?: string): string {
   if (detail && typeof detail === 'string' && detail.length < 160) return detail.endsWith('.') ? detail : detail + '.';
   if (status === 429) return 'Too many attempts. Please wait a minute and try again.';
-  if (status >= 500) return 'VibeLoop is having trouble right now. Please try again shortly.';
+  if (status >= 500) return 'LoopVib is having trouble right now. Please try again shortly.';
   return 'Something went wrong. Please check your details and try again.';
 }
 
@@ -36,7 +36,7 @@ export async function post<T>(path: string, body: unknown, opts: { base?: string
   } catch (e) {
     clearTimeout(timer);
     if ((e as Error).name === 'AbortError') throw new ApiError('The request timed out. Check your connection and try again.', 0, 'timeout');
-    throw new ApiError('Couldn\'t reach VibeLoop. Check your connection and try again.', 0, 'network');
+    throw new ApiError('Couldn\'t reach LoopVib. Check your connection and try again.', 0, 'network');
   }
   clearTimeout(timer);
   let data: unknown = null;

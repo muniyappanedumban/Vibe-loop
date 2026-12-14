@@ -13,7 +13,7 @@ test('Aadhaar: only the last 4 digits are asked for and sent, never a number typ
 test('a driving licence (13 digits after the state) is not taken for an Aadhaar; a bare 12-digit number is', () => {
   const l = { kind: 'driving_licence', fields: { name: 'P', dob: '21-08-1998' } }; assert.equal(docProblem(d({ ...l, number: 'TN2920200001234' })), null); assert.match(docProblem(d({ ...l, number: '123412341234' }))!, /Aadhaar/);
 });
-test('a missing field or file is said before anything is sent', () => { assert.match(docProblem(d({ fields: {} }))!, /Name on the PAN/); assert.match(docProblem(d({ files: [] }))!, /photo or PDF/); assert.match(docProblem(d({ number: 'X1' }))!, /ABCDE1234F/); });
+test('a missing field or file is said before anything is sent', () => { assert.match(docProblem(d({ fields: {} }))!, /Name on the PAN/); assert.match(docProblem(d({ files: [] }))!, /photo or PDF/); assert.match(docProblem(d({ number: 'X1' }))!, /ABCPE1234F/); });
 test('what the server said is shown with its reason; only documents still in use can back a check', () => {
   assert.equal(docLine({ id: '1', kind: 'pan', last4: '234F', status: 'refused', reason: 'Blurred', reuploadDue: null, validUntil: null, at: 0 }), 'Not accepted · Blurred');
   assert.match(checkLine({ id: '1', kind: 'realmark', scope: 'both', docs: [], status: 'in_review', reason: null, at: 0, decidedAt: null }), /by a person/); for (const s of ['refused', 'withdrawn', 'expired', 'reupload']) assert.equal(usable({ status: s } as any), false, s);
@@ -31,4 +31,10 @@ test('a small shop: its photo first, then a bill; no number is asked for or sent
   const s = d({ kind: 'shop_proof', number: 'typed before', fields: {}, files: [] }); assert.match(docProblem(s)!, /photo of your shop first, then a bill/); assert.ok(docProblem({ ...s, files: ['a'] }));
   assert.equal(docProblem({ ...s, files: ['a', 'b'] }), null); assert.deepEqual(docBody({ ...s, files: ['a', 'b'] }), { kind: 'shop_proof', fields: {}, files: ['a', 'b'] });
   assert.match(docProblem({ ...s, fields: { legalName: '1234 1234 1234' }, files: ['a', 'b'] })!, /Aadhaar/);
+});
+test('an ID photo is sent as bytes (the app\'s fetch refuses a bare { uri }), sign-up offers only its own papers and shows the reason, and the sample PAN is a valid one', () => {
+  const u = src('lib/trustUpload.ts'), m = src('screens/MyTrust.tsx'), i = src('screens/IdCheck.tsx');
+  assert.match(u, /bytes: \(\) =>/); assert.doesNotMatch(u, /append\('file', \{ uri/);
+  assert.match(i, /navigate\('MyTrustDoc', \{ kinds: s\.kinds \}\)/); assert.match(i, /\{s\.reason\}/); assert.match(m, /only\.includes\(key\)/);
+  assert.match(DOCS.pan.eg!, /^[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]$/);
 });

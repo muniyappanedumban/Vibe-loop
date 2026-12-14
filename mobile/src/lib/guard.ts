@@ -37,9 +37,9 @@ export const openRoute = (route: string, params?: any) => navFn?.(route, params)
 /** "vibeloop://open/<Route>?a=b" or "/open/<Route>" → navigate. https:// URLs open in the browser. Anything else is ignored. */
 export function openLink(link?: string | null) {
   if (!link) return;
-  const qr = link.match(/^vibeloop:\/\/qr\/([A-Za-z0-9_-]{10,64})$/);  // Gatecode invite links
+  const qr = link.match(/^(?:loopvib|vibeloop):\/\/qr\/([A-Za-z0-9_-]{10,64})$/);  // Gatecode invite links
   if (qr && navFn) { navFn('QrJoin', { token: qr[1] }); return; }
-  const m = link.match(/^(?:vibeloop:\/\/|\/)open\/([A-Za-z][A-Za-z0-9]{1,40})(?:\?(.*))?$/);
+  const m = link.match(/^(?:(?:loopvib|vibeloop):\/\/|\/)open\/([A-Za-z][A-Za-z0-9]{1,40})(?:\?(.*))?$/);
   if (m && navFn) { const params = Object.fromEntries(new URLSearchParams(m[2] ?? '').entries()); navFn(m[1], params); return; }
   if (/^https:\/\//.test(link)) {
     // EM-05-019: when the admin set an allow-list (menus.allowedDomains), external links must be on it.

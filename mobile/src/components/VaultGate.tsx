@@ -3,6 +3,7 @@
 // is covered, not unmounted: a draft, a recording or a picked file is kept, and it comes back after the PIN. Nothing under the cover can be seen,
 // touched or read aloud; pop-ups and players close themselves through useCovered().
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { liveSheet } from '../theme/liveSheet';
 import { BackHandler, Keyboard, Platform, View, StyleSheet } from 'react-native';
 import { CC } from '../chat/theme';
 import { chat as chatApi, useChat } from '../chat/useChat';
@@ -58,7 +59,7 @@ export function VaultGate({ screen, params, navigation, children }: { screen: st
     </View>
   );
 }
-const st = StyleSheet.create({ fill: { flex: 1 } });
+const st = liveSheet(() => StyleSheet.create({ fill: { flex: 1 } }));
 
 /** A chat screen is exported only like this, so no route table, tab, split view or second navigator can show it without the gate. */
 export function withVault<P extends { route?: any; navigation?: any }>(screen: string, Comp: React.ComponentType<P>): React.ComponentType<P> {

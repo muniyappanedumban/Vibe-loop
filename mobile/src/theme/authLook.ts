@@ -8,7 +8,7 @@ export type AuthLook = { night: [string, string]; hero: string[]; heroRadius: nu
 const TODAY: AuthLook = { night: ['#24242E', '#0E1838'], hero: ['#1B2F86', '#0B1F24'], heroRadius: 30, blobs: null, align: 'left', moji: true, kicker: false, accent: null };
 const LOOKS: Record<SixName, AuthLook> = {
   // Stage: a dark stage with one strong spotlight colour; squarer cards.
-  stage: { night: ['#06070D', '#14172A'], hero: ['#2746E8', '#1B2A7A', '#06070D'], heroRadius: 22, blobs: ['#2746E8', '#E5488A'], align: 'left', moji: false, kicker: true, accent: null },   // a bold VIBELOOP kicker in place of the emoji row
+  stage: { night: ['#06070D', '#14172A'], hero: ['#2746E8', '#1B2A7A', '#06070D'], heroRadius: 22, blobs: ['#2746E8', '#E5488A'], align: 'left', moji: false, kicker: true, accent: null },   // a bold LOOPVIB kicker in place of the emoji row
   // Tiles: bold electric-blue tiles with a lime spark; square-ish cards.
   tiles: { night: ['#0A0B10', '#181A24'], hero: ['#2442EC', '#12152A'], heroRadius: 26, blobs: ['#2442EC', '#CFF65B'], align: 'left', moji: false, kicker: true, accent: '#CFF65B' },
   // Saffron: warm saffron to deep teal, square corners.

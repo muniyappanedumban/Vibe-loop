@@ -16,7 +16,7 @@ from . import ranking as RK
 from .security import current_user, audit
 from .perms import perm
 from .serial import posts_json
-from .routes_feed import can_see, my_circles, blocked_ids, viewable_post
+from .routes_feed import can_see, my_circles, viewable_post
 
 router = APIRouter()
 from . import content_prefs as _CP  # noqa: E402  FSI-3 content preferences
@@ -38,8 +38,8 @@ def dec(s: str) -> dict:
 
 
 def _base(db: Session, u: M.User):
-    from .routes_schedule import publish_due
-    publish_due(db)
+    from .feed_scale import publish_due_now_and_then
+    publish_due_now_and_then(db)      # scale: the worker's schedule loop publishes; a request only now and then
     from .leaving import blocked_sql
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), blocked_sql(M.Post.author_id, u.id))  # noqa: E712
     return q
@@ -94,6 +94,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         page, nxt = keyset_page(db, u, q, c, size, ctx)
         items = posts_json(db, page, u)
         from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
+        from .adult_posts import hidden_for; hide = hidden_for(db, u, [i.get("id") for i in items])   # R193 18+ block
+        items = [i for i in items if i.get("id") not in hide]
         return {"mode": mode, "items": items, "next": nxt, "rankVersion": None}
 
     t0 = int(c.get("t0") or M.now_ms()); off = int(c.get("off") or 0)
@@ -104,7 +106,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     cands = db.scalars(q.order_by(M.Post.at.desc(), M.Post.id).limit(int(cfg["candidateLimit"]))).all()
     cands = _visible(db, u, cands, ctx)
     ids = [p.id for p in cands]
-    eng = RK.engagement_counts(db, ids); comp = RK.completion_rates(db, ids)
+    eng = RK.engagement_counts(db, ids, cfg); comp = RK.completion_rates(db, ids)
     cands = [p for p in cands if p.author_id == u.id or eng[p.id]["reports"] < cfg["safetyReportThreshold"]]
     RK.attach_states(db, cands, ctx)
     scored = []; feats = {}
@@ -115,6 +117,10 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         if mode == "trending": f["relationship"] = f["interaction"] = f["category"] = 0.0
         feats[p.id] = f
         scored.append((RK.score(f, cfg, ctx), p))
+    if mode in ("foryou", "trending"):
+        from . import pulse_score; scored = pulse_score.apply(db, u, scored, eng, comp, t0)      # 41 decisions #36: staged reach by Pulse Score (features.pulseScore, OFF: unchanged)
+    if mode == "foryou":
+        from . import my_algorithm; scored = my_algorithm.apply(db, u, scored)      # the person's own topics, after the ranking (features.myAlgorithm, OFF: unchanged)
     boosts = {}
     if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
@@ -122,6 +128,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     if mode == "foryou": ranked = RK.with_discovery(ranked, ctx, cfg)  # discovery share first, then the per-author / category caps
     ranked = RK.diversify(ranked, cfg)
     ranked = list({p.id: p for p in ranked}.values())  # never the same post twice in one feed (spec §16)
+    if mode in ("foryou", "circle"): ranked = RK.own_first(ranked, u.id, t0)
     page = ranked[off:off + size]
     nxt = enc({"t0": t0, "off": off + size}) if off + size < len(ranked) else None
     items = posts_json(db, page, u)
@@ -135,6 +142,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             it.update(SB.label(boosts[p.id], u, SB.kind_of(p), seen))
         db.commit()
     from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
+    from .adult_posts import hidden_for; hide = hidden_for(db, u, [i.get("id") for i in items])   # R193 18+ block
+    items = [i for i in items if i.get("id") not in hide]
     return {"mode": mode, "items": items, "next": nxt, "rankVersion": cfg["version"]}
 
 
@@ -180,7 +189,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u); RK.attach_states(db, [p], ctx)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
     w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
-    contrib = {k: w[k] * f.get(k, 0.0) for k in w if k != "skip"}
+    contrib = {k: w[k] * f.get(k, 0.0) for k in w if k != "skip" and not (p.audience == "chosen" and k in ("engagement", "completion"))}      # chosen people: nothing about what others did
     age_h = max(0.0, (M.now_ms() - p.at) / 3_600_000)
     text = {
         "relationship": "You're close friends" if f["relationship"] >= 1.5 else ("You're friends" if p.author_id in ctx["friends"] else "You follow this person"),
@@ -203,9 +212,11 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if p.author_id != u.id and p.audience == "public":
         b = SB.live(db, "post", [p.id]).get(p.id)
         if b and SB.delivering(db) and SB.viewer_ok(db, u, b.author_id, ctx):  # not disclosed while boosts aren't being applied (off / kill switch)
-            boost = {"boosted": True, "kind": b.kind, "text": "The creator boosted this post (paid)" if b.kind == "paid" else "VibeLoop gave this post a boost",
+            boost = {"boosted": True, "kind": b.kind, "text": "The creator boosted this post (paid)" if b.kind == "paid" else "LoopVib gave this post a boost",
                      "note": f"A boost can raise a post's ranking by at most {SB.settings(db)['maxMultiplier']:g}×. It never shows posts to people who couldn't see them otherwise."}
             details.insert(0, {"code": "boost", "text": boost["text"]})
+    from .my_algorithm import why as mine
+    if t := mine(db, u, p): details.append({"code": "mine", "text": t})
     if not details: details = [{"code": "popular", "text": "It's popular in Glow right now"}]
     return {"postId": p.id, "reasons": [d["text"] for d in details], "details": details, "feedDial": dial, "boost": boost,
             "controls": ["Not interested in this post", "See less from this person", f"See less about {p.interest}", "Feed Dial", "Turn off boosted posts"]}
@@ -290,7 +301,7 @@ def get_discovery(u: M.User = Depends(current_user), db: Session = Depends(get_d
     from .realtime import feature
     from .text_lang import LANGS
     d = (u.settings or {}).get("discovery") or {}
-    return {"available": feature(db, u, "locationDiscovery"), "useLocation": d.get("useLocation") is True, "state": d.get("state"),
+    return {"available": feature(db, u, "locationDiscovery"), "useLocation": d.get("useLocation") is True, "state": d.get("state"), "profileState": u.state or None,      # what is used when none was chosen here; neither: the switch does nothing yet
             "languagesAvailable": feature(db, u, "feedLanguages"), "langs": d.get("langs") or [], "languages": [{"code": k, "name": v} for k, v in LANGS.items()],
             "note": "Only your state is used, never an exact place, and only while this is on. Nobody sees where you are."}
 

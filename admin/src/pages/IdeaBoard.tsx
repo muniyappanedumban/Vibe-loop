@@ -1,4 +1,4 @@
-/* Idea board: what people suggest, and what VibeLoop does with it. GET /admin/ideas, POST …/status, …/merge (ideas.py). The person is told by a notice. */
+/* Idea board: what people suggest, and what LoopVib does with it. GET /admin/ideas, POST …/status, …/merge (ideas.py). The person is told by a notice. */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';

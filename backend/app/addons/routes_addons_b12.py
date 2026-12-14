@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 12 (Glow) — public social; each switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 12 (Glow) — public social; each switchable in User App Settings (addons.glow.*).
 
   Fit Check            post an outfit (a photo you uploaded + item list); others rate style / colour / vibe 1–5 (one rating each, changeable).
   Study Notes Exchange share notes (title, subject, text) with your followers; save; upvote; filter by subject.
@@ -477,7 +477,6 @@ def doodle_json(db: Session, d: B12Doodle, u: M.User) -> dict:
 def doodle_day(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_DOO, "Daily Doodle Prompt"); d = day or today()
     if d > today(): raise HTTPException(400, "That day hasn't happened yet")
-    from ..leaving import away_ids
     bl = __import__("app.leaving", fromlist=["Away"]).Away(db, u)   # blocked either way, or leaving (test_leaving_sweep): asked about the people in hand
     q = select(B12Doodle).where(B12Doodle.day == d).order_by(B12Doodle.at.desc()).limit(100)
     if True: q = q.where(personal_sql(B12Doodle.user_id, bl.uid))

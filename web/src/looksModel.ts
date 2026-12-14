@@ -12,7 +12,7 @@ export const LOOK_KEY = 'adworks.look';
 export type Palette = { key: string; name: string; light: string; dark: string; accent2: string };
 export const PALETTES: Palette[] = [
   { key: 'glow', name: 'Glow violet (standard)', light: '#7b3fe4', dark: '#a57cff', accent2: '#ff5aa5' },   // today's colours exactly
-  { key: 'vibeloop', name: 'VibeLoop', light: '#5b4cf5', dark: '#9187f8', accent2: '#2bd9a8' },
+  { key: 'vibeloop', name: 'LoopVib', light: '#5b4cf5', dark: '#9187f8', accent2: '#2bd9a8' },
   { key: 'peacock', name: 'Peacock', light: '#0e717f', dark: '#5ea0a9', accent2: '#2bb39a' },
   { key: 'saffron', name: 'Saffron', light: '#a74d00', dark: '#c48854', accent2: '#f2a81d' },
   { key: 'indigo', name: 'Indigo night', light: '#3f33c9', dark: '#938de1', accent2: '#5b9bff' },

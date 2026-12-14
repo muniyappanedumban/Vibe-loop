@@ -1,13 +1,21 @@
 """266-place motion config: defaults in /app-config, validated keys, admin artwork slots (images only, scanned, scheduled)."""
+import json, pathlib
+
 from app import motion_cfg as MC
 from app.db import SessionLocal
 from app import models as M
 
+# An explicit expected count, changed on purpose (and logged in CHANGED_EXPECTATIONS) whenever motion keys are added.
+# The server catalogue and its mirror file must both equal it, so a key added in one place only fails here.
+CATALOGUE_ROWS = 1376
+MIRROR_ROWS = len(json.loads((pathlib.Path(__file__).resolve().parents[1] / "app" / "data" / "motion_catalogue.json").read_text()))
+assert MIRROR_ROWS == CATALOGUE_ROWS, "app/data/motion_catalogue.json and the expected count differ: log the change in CHANGED_EXPECTATIONS"
+
 
 def test_catalogue_and_defaults(client):
-    assert len(MC.CATALOGUE) == 1363 and len(MC.KEYS) == 1363 and len(MC.SLOTS) >= 10
+    assert len(MC.CATALOGUE) == CATALOGUE_ROWS and len(MC.KEYS) == CATALOGUE_ROWS and len(MC.SLOTS) >= 10
     c = client.get("/app-config").json()["motion"]
-    assert len(c["places"]) == 1363 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
+    assert len(c["places"]) == CATALOGUE_ROWS and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
 
 
 def test_validation(client, admin):
@@ -77,3 +85,9 @@ def test_moments_family_210_keys_all_off():   # R114 port (vibeloop1): the 210 "
     m = [r for r in MC.CATALOGUE if r["key"].startswith("both.moment_")]   # (an older "moments-magic-filters" area exists; these are keyed both.moment_*)
     assert len(m) == 210 and all(r["default"] is False and r["key"].startswith("both.moment_") for r in m)
     assert {r["area"] for r in m} == {"moments-onetap", "moments-worthit", "moments-adsloc"}
+
+
+def test_heavy_motion_on_low_end_phones_is_an_admin_switch_off_by_default(client, admin):
+    """R190 Skyline (preview "Heavy motion on low-end phones"): motion.heavyLowEnd, default OFF; only true/false accepted."""
+    assert MC.DEFAULT["heavyLowEnd"] is False
+    assert MC.validate({"heavyLowEnd": True}) is None and MC.validate({"heavyLowEnd": "yes"}) is not None

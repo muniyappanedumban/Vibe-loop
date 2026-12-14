@@ -1,4 +1,4 @@
-// Original VibeLoop "Glow" icon set — hand-drawn SVG paths on a 24 grid, rendered duotone:
+// Original LoopVib "Glow" icon set — hand-drawn SVG paths on a 24 grid, rendered duotone:
 // a crisp rounded stroke over a soft prism-gradient fill, so every icon carries the Glow module's signature light.
 import React from 'react';
 import { isRtl, DIRECTIONAL } from '../lib/rtl';

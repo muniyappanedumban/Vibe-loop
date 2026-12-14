@@ -22,7 +22,7 @@ export function wayOut(kind: Out, c: Chat, keys: Keys, told = false, opened = fa
   if (typeof c?.sealed !== 'boolean' || typeof c.group !== 'boolean' || typeof c.was !== 'boolean') return { how: 'refuse', words: CHAT_UNKNOWN };
   if (!c.sealed) return !c.was || opened === true ? { how: 'plain' } : { how: 'ask', words: STOPPED };
   if (c.group) return { how: 'refuse', words: 'Group chats can’t be encrypted yet. Nothing was sent.' };
-  if (OPEN.has(kind)) return told === true ? { how: 'plain' } : { how: 'ask', words: 'This isn’t encrypted. VibeLoop’s servers can read it. Send it anyway?' };
+  if (OPEN.has(kind)) return told === true ? { how: 'plain' } : { how: 'ask', words: 'This isn’t encrypted. LoopVib’s servers can read it. Send it anyway?' };
   if (kind === 'scheduled') return { how: 'refuse', words: 'A message for later can’t be encrypted yet. Nothing was saved.' };
   if (!WORDS.has(kind)) return { how: 'refuse', words: 'This can’t be sent encrypted. Nothing was sent.' };
   return keys === 'ready' ? { how: 'seal' } : { how: 'refuse', words: Object.hasOwn(WHY, keys) ? WHY[keys] : WHY.unknown };

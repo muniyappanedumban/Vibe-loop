@@ -1,4 +1,4 @@
-"""How many phones use VibeLoop (GET /admin/installs): numbers only."""
+"""How many phones use LoopVib (GET /admin/installs): numbers only."""
 from app import models as M
 from app.cache import cache
 from app.db import SessionLocal

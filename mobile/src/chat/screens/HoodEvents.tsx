@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { S } from '../../theme/tokens';
 import { CScreen, CHeader, CCard, CBtn, CChip, CInput, CRow, useCToast, ct } from '../ui';
+import { CC } from '../theme';
 import { LoadState } from '../../components/UI';
 import { call } from '../../lib/api';
 import { useConfig } from '../../lib/config';
@@ -57,7 +58,7 @@ export function HoodEvents({ route }: any) {
     {(ev.d?.items ?? []).map(e => <CCard key={e.id} style={{ marginBottom: S.sm }}>
       <Text style={ct.h3}>{e.title}</Text>
       <Text style={ct.small}>{[e.endAt ? `${ist(e.at)} – ${ist(e.endAt)}` : ist(e.at), e.place].filter(Boolean).join(' · ')}</Text>
-      {e.about ? <Text style={{ marginTop: 6 }}>{e.about}</Text> : null}
+      {e.about ? <Text style={{ marginTop: 6, color: CC.ink }}>{e.about}</Text> : null}
       <Text style={[ct.small, { marginTop: 6 }]}>{$t("app.chat.screens.HoodEvents.count", "{going} going · {maybe} maybe").replace('{going}', String(e.going)).replace('{maybe}', String(e.maybe))}</Text>
       {member ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{ANSWERS().map(([k, l]) => <CChip key={k} label={l} active={e.rsvp === k} onPress={() => answer(e, k)} />)}</View> : null}
       {e.mine || mod ? <CBtn small kind={sure === e.id ? 'coral' : 'ghost'} disabled={busy} style={{ marginTop: S.sm }} title={sure === e.id ? $t("app.chat.screens.HoodEvents.remove_sure", "Tap again to remove") : $t("app.chat.screens.HoodEvents.remove", "Remove event")} onPress={() => remove(e)} /> : null}

@@ -40,7 +40,7 @@ def catalogue(db: Session) -> dict:
     return {**SEED, **registered(db), **R.EN_STRINGS, **base}
 
 def _lang(db: Session, lang: str) -> str:
-    if lang not in (R.languages(db).get("available") or []): raise HTTPException(404, "Language isn't offered (add it in Lingo first)")
+    if lang not in R.ALL_LANGS: raise HTTPException(404, "Unknown language")      # a language is translated and reviewed while it is still OFF
     return lang
 
 def _layer_key(lang: str) -> str: return "base" if lang == "en" else f"lang:{lang}"
@@ -123,17 +123,21 @@ def put_keys(b: dict = Body(...), a: M.User = Depends(CFG), db: Session = Depend
     db.merge(M.KV(ns="i18n", key="keys", value=reg)); audit(db, a.handle, "i18n.keys", f"{len(b)} keys"); db.commit()
     return {"keys": len(reg)}
 
+def _pct(n: int, of: int) -> float: return int(1000 * n / of) / 10 if of else 0.0      # rounded down: 100 means all of them
+
 @router.get("/admin/i18n")
 def overview(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     cat = catalogue(db); keys = translatable(cat, db); total = len(keys); langs = R.languages(db)
-    out = []
-    for l in langs.get("available") or []:
+    out = []; en = set(_english()) | set(keys)
+    for l in R.ALL_LANGS:
         if l == "en": continue
-        s = effective(db, l); done = sum(1 for k in keys if s.get(k)); m = pack_meta(db, l); st = key_status(db, l)
+        s = effective(db, l); drafts = set(shipped(l).get("draft") or {}); done = sum(1 for k in keys if s.get(k)); m = pack_meta(db, l); st = key_status(db, l)
         out.append({"lang": l, "translated": done, "total": total, "missing": total - done, "extra": sum(1 for k in s if k not in cat and k not in keys),
                     "machine": sum(1 for k in keys if s.get(k) and status_of(st, m, k) == "machine"),
                     "coverage": round(done / total, 4) if total else None, **m})
-    return {"default": langs.get("default"), "keys": total, "languages": out}
+        have = {k for k in en if s.get(k)}; ok = sum(1 for k in have if status_of(st, m, k) == "reviewed")      # over every text of the app, drafts included
+        out[-1].update({"on": l in langs["available"], "texts": len(en), "translatedPct": _pct(len(have | (drafts & en)), len(en)), "reviewedPct": _pct(ok, len(en))})
+    return {"packsOn": not R.english_only(R.layers(db)), "default": langs.get("default"), "keys": total, "languages": out}
 
 @router.get("/admin/i18n/{lang}")
 def one(lang: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
@@ -221,3 +225,65 @@ def put_meta(lang: str, b: MetaIn, a: M.User = Depends(CFG), db: Session = Depen
     from .routes_config import bump
     bump(db); audit(db, a.handle, "i18n.meta", f"{lang} {b.model_dump(exclude_none=True)}"); db.commit()
     return pack_meta(db, lang)
+
+
+# ---------------------------------------------------------------- native review of the machine drafts (owner yes, 13 Dec). features.langReview OFF.
+# The packs carry machine drafts ("draft") that are served only while features.langDrafts is on. Here a native-speaking staff member, named
+# per language by an admin, reads each draft next to the English and approves it (as it is, or corrected). An approved string is written to the
+# language's own layer with status "reviewed", so it is served whether langDrafts is on or off; an unapproved draft stays behind that switch.
+#   GET  /admin/i18n/{lang}/review?offset&limit   the queue: {reviewer, total, left, items:[{key, english, draft}]}
+#   PUT  /admin/i18n/{lang}/reviewer {userId|null} who reviews this language (a staff account)
+#   POST /admin/i18n/{lang}/review {key, text}     approve one string: only the named reviewer, or the owner
+from .config_resolver import BASE as _BASE                       # noqa: E402
+from .feature_registry import META as _META                      # noqa: E402
+_BASE["features"].setdefault("langReview", False); _META["langReview"] = ("core", "vibeloop10", "normal", [])
+
+def _review_on(db: Session, a: M.User):
+    from .realtime import feature
+    if feature(db, a, "langReview") is not True: raise HTTPException(404, "Not available")
+
+def _english() -> dict:
+    P = _packs()
+    try: return json.loads((pathlib.Path(P.__file__).parent / "_app_strings.json").read_text(encoding="utf-8")) if P else {}
+    except OSError: return {}
+
+def drafts_left(db: Session, lang: str) -> dict:
+    """The pack's machine drafts that no one has approved yet (no string of their own in the language's layer)."""
+    have = strings_of(db, lang); return {k: v for k, v in (shipped(lang).get("draft") or {}).items() if k not in have}
+
+def reviewer_of(db: Session, lang: str) -> str | None: return _kv(db, "reviewers").get(lang)
+
+@router.get("/admin/i18n/{lang}/review")
+def review_queue(lang: str, offset: int = 0, limit: int = 50, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    _review_on(db, a); _lang(db, lang)
+    if lang == "en": raise HTTPException(404, "English is the source text")
+    left = drafts_left(db, lang); en = _english(); keys = sorted(left)[max(0, offset): max(0, offset) + max(1, min(limit, 200))]
+    rid = reviewer_of(db, lang); r = db.get(M.User, rid) if rid else None
+    return {"lang": lang, "reviewer": {"id": r.id, "handle": r.handle} if r else None, "youMayApprove": a.role == "owner" or (rid is not None and rid == a.id),
+            "total": len(shipped(lang).get("draft") or {}), "left": len(left), "items": [{"key": k, "english": en.get(k), "draft": left[k]} for k in keys],
+            "note": "An approved string is served to everyone. A draft that is not approved is shown only while the machine-drafts switch (langDrafts) is on."}
+
+class ReviewerIn(BaseModel): userId: str | None = Field(default=None, max_length=64)
+
+@router.put("/admin/i18n/{lang}/reviewer")
+def put_reviewer(lang: str, b: ReviewerIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    _review_on(db, a); _lang(db, lang)
+    from .perms import is_staff
+    if b.userId is not None:
+        t = db.get(M.User, b.userId)
+        if not t or not is_staff(t): raise HTTPException(422, "The reviewer must be a staff account")
+    m = _kv(db, "reviewers"); m = {k: v for k, v in {**m, lang: b.userId}.items() if v}
+    db.merge(M.KV(ns="i18n", key="reviewers", value=m)); audit(db, a.handle, "i18n.reviewer", f"{lang} {b.userId or 'nobody'}"); db.commit()
+    return {"lang": lang, "reviewer": b.userId}
+
+class ApproveIn(BaseModel): key: str = Field(min_length=1, max_length=80); text: str = Field(min_length=1, max_length=400)
+
+@router.post("/admin/i18n/{lang}/review")
+def approve(lang: str, b: ApproveIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    _review_on(db, a); _lang(db, lang)
+    if a.role != "owner" and reviewer_of(db, lang) != a.id: raise HTTPException(403, "Only the reviewer named for this language approves its strings")
+    if b.key not in (shipped(lang).get("draft") or {}): raise HTTPException(404, "No machine draft for that key")
+    if not b.text.strip(): raise HTTPException(422, "Text is empty")
+    s = strings_of(db, lang); s[b.key] = b.text.strip(); _touch(db, lang, {b.key: "reviewed"})
+    v = _save(db, a, lang, s, "i18n.review", f"approved {b.key}")
+    return {"lang": lang, "key": b.key, "status": "reviewed", "left": len(drafts_left(db, lang)), "configVersion": v}

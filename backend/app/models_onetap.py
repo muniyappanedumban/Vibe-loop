@@ -1,4 +1,4 @@
-"""Orders and rides asked for inside VibeLoop. They are made, paid, cancelled and refunded by the other app; here is only what a person needs to find them again.
+"""Orders and rides asked for inside LoopVib. They are made, paid, cancelled and refunded by the other app; here is only what a person needs to find them again.
 Never here: address, phone, card, money movement, a driver's place. `text_enc` (what was ordered) is encrypted at rest and goes with the person."""
 from sqlalchemy import String, BigInteger, Integer, Text, ForeignKey, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column

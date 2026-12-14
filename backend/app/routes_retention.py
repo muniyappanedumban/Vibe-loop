@@ -172,5 +172,5 @@ def public_policy(db: Session = Depends(get_db)):
     return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history"),
                       *([{"what": "Sign-in and security records", "days": s, "text": f"Deleted after {s} days" + ("" if auto else " (when staff run the clean-up)") + ". The list of your devices stays, without the address."}] if (s := int(p["securityLogsDays"])) else [])],
             "always": ["Posts, chats and your files stay until you delete them or delete your account.",
-                       "Payment and order records are not removed by this clean-up; they follow VibeLoop's money-records rules."],
+                       "Payment and order records are not removed by this clean-up; they follow LoopVib's money-records rules."],
             "dataRequestDays": int(p["dsarDueDays"])}

@@ -130,7 +130,8 @@ def hls_file(mid: str, name: str, db: Session = Depends(get_db)):
     if not FILE_RE.match(name): raise HTTPException(404, "Not found")
     m = _media(db, mid); row = db.get(M.KV, (NS, mid)) if m else None
     if not servable(m, db) or not row or (row.value or {}).get("status") != "done": raise HTTPException(404, "Not found")
-    path = os.path.join(hls_dir(mid), name)
-    if os.path.dirname(os.path.abspath(path)) != os.path.abspath(hls_dir(mid)) or not os.path.isfile(path): raise HTTPException(404, "Not found")
+    from .storage import inside
+    path = inside(hls_dir(mid), name)
+    if path is None or not os.path.isfile(path): raise HTTPException(404, "Not found")
     mime = "application/vnd.apple.mpegurl" if name.endswith(".m3u8") else "video/mp2t"
     return FileResponse(path, media_type=mime, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-site"})

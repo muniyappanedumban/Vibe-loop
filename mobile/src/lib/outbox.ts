@@ -9,6 +9,7 @@ import { call, useSession, ApiError, registerOutboxPurge } from './api';
 import { nextDelay } from './retryPolicy';
 import { waitsForEarlier } from './outOrder';
 import { blinkChoice } from './blinkAudience';
+import { useConfig } from './config';
 import { staleUnsent } from './unsentRules';
 import { uploadResumable, UploadFile, UploadState, UploadPaused, fileSize } from './uploads';
 
@@ -46,7 +47,7 @@ export async function flush() {
     for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && i.status !== 'paused' && !((i.nextAt ?? 0) > Date.now()))) {
       if (!stillMine(it)) break;
       if (waitsForEarlier(it, useOutbox.getState().items)) continue;   // a chat's words arrive in the order they were written
-      const no = blinkChoice(it.path, it.body); if (no) { patch(it.id, { status: 'failed', error: no, errorStatus: 422 }); continue; }   // kept, shown, never sent; its file isn't uploaded either
+      const no = blinkChoice(it.path, it.body, (useConfig.getState().cfg.features as any).blinkChoose === true); if (no) { patch(it.id, { status: 'failed', error: no, errorStatus: 422 }); continue; }   // kept, shown, never sent; its file isn't uploaded either
       const shut = outGate.no(it); if (shut === '') continue; if (shut) { patch(it.id, { status: 'failed', error: shut, errorStatus: 409 }); continue; }   // Retry asks again; it never goes as plain text
       patch(it.id, { status: 'sending', error: undefined });
       let moved = false;
@@ -84,4 +85,4 @@ export const discard = (id: string) => set(s => ({ items: s.items.filter(x => x.
 // Auto-flush on reconnect, foreground and every 10 s.
 NetInfo.addEventListener(st => { const on = !!st.isConnected && st.isInternetReachable !== false; set(() => ({ online: on })); if (on) flush(); });
 AppState.addEventListener('change', s => { if (s === 'active') flush(); });
-setInterval(() => { if (useOutbox.getState().items.length) flush(); }, 10_000);
+setInterval(() => { if (AppState.currentState !== 'background' && useOutbox.getState().items.length) flush(); }, 10_000);   // paused in the background; 'active' flushes on resume (vibeloop8)

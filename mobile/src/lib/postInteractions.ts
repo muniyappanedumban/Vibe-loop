@@ -5,5 +5,5 @@ export type Interactive = { likesOff?: boolean; commentsOff?: boolean };
 export const canLike = (p: Interactive) => p.likesOff !== true;
 export const canComment = (p: Interactive) => p.commentsOff !== true;
 export const controlsOn = (features: Record<string, unknown>) => features.postInteractionControls === true;
-export const LIKES_OFF = 'Likes are turned off for this Drop';
-export const COMMENTS_OFF = 'Comments are turned off for this Drop';
+export const LIKES_OFF = 'Likes are turned off for this post';
+export const COMMENTS_OFF = 'Comments are turned off for this post';

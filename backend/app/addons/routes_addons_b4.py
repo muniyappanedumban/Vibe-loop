@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 4 (Glow) — each switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 4 (Glow) — each switchable in User App Settings (addons.glow.*).
 
   Photo Prompt   staff set a weekly photo theme; people enter one uploaded photo; gallery; a few votes per person per week.
   Mentor Match   list yourself as mentor or mentee by topic; request a mentor; mentor accepts up to a capacity; shared session notes.
@@ -646,7 +646,7 @@ def admin_meetup_cancel(mid: str, a: M.User = Depends(STAFF), db: Session = Depe
     if not m: raise HTTPException(404, "Meetup not found")
     if m.status != "cancelled":
         m.status = "cancelled"
-        for r in db.scalars(select(B4Rsvp).where(B4Rsvp.meetup_id == mid)): push_always(r.user_id, "Meetup cancelled", f"{m.title} was removed by VibeLoop staff", "MeetupBoard")
+        for r in db.scalars(select(B4Rsvp).where(B4Rsvp.meetup_id == mid)): push_always(r.user_id, "Meetup cancelled", f"{m.title} was removed by LoopVib staff", "MeetupBoard")
     audit(db, a.handle, "addons.meetup_cancel", mid); db.commit(); return {"ok": True}
 
 # ---------- admin overview ----------

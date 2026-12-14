@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { REASONS, REASON_TEXT, canApprove, canView, maySeeInfo, minutesLeft, normId, requestProblem, type Req } from '../breakGlass';
+import { loadError } from '../api';
 
 type View = { contacts: { name: string; relation: string; phone: string }[]; bloodGroup?: string | null; medicalNotes?: string | null; city?: string | null; watermark: string; expiresAt: number };
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-');
@@ -16,7 +17,7 @@ export function EmergencyDesk() {
   const [open, setOpen] = useState<{ id: string; v: View } | null>(null); const [now, setNow] = useState(Date.now());
   const [role, setRole] = useState<string | undefined>();
   useEffect(() => { api<{ role: string }>('/admin/me/permissions').then(r => setRole(r.role), () => {}); }, []);
-  const load = useCallback(async () => { try { setItems((await api<{ items: Req[] }>('/admin/emergency/requests')).items); } catch (e) { setItems([]); setMsg((e as Error).message); } }, []);
+  const load = useCallback(async () => { try { setItems((await api<{ items: Req[] }>('/admin/emergency/requests')).items); } catch (e) { setItems([]); setMsg(loadError(e as Error)); } }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, []);
   useEffect(() => { if (open && now >= open.v.expiresAt) setOpen(null); }, [now, open]);   // the window ends: the data leaves the screen
@@ -31,7 +32,7 @@ export function EmergencyDesk() {
     {maySeeInfo(role) ? <Card title="Ask to open emergency info">
       <p className="muted small">Only for a risk to life, a missing person, child safety or a medical emergency. Police and court requests go through Legal orders, not here. A second person approves; the person is told when it is opened.</p>
       <div className="row">
-        <input aria-label="VibeLoop ID" placeholder="VibeLoop ID (5 characters)" maxLength={9} value={f.userShortId} onChange={e => setF({ ...f, userShortId: e.target.value })} />
+        <input aria-label="LoopVib ID" placeholder="LoopVib ID (5 characters)" maxLength={9} value={f.userShortId} onChange={e => setF({ ...f, userShortId: e.target.value })} />
         <select aria-label="Reason" value={f.reason} onChange={e => setF({ ...f, reason: e.target.value })}>{REASONS.map(r => <option key={r} value={r}>{REASON_TEXT[r]}</option>)}</select>
         <input aria-label="Proof reference" placeholder="Proof (ticket, call or case no.)" maxLength={80} value={f.proofRef} onChange={e => setF({ ...f, proofRef: e.target.value })} />
         <input aria-label="Note" placeholder="Note (optional, 300)" maxLength={300} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} />

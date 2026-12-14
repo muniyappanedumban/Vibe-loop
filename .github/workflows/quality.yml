@@ -30,6 +30,10 @@ jobs:
         run: pipx run ruff==0.8.4 check --no-cache --select E9,F63,F7,F82 --output-format github backend
       - name: Every module compiles
         run: python -m compileall -q backend/app
+      - name: The old product name is written nowhere a person can see (LoopVib, owner 13 Dec)
+        run: python scripts/rename_brand.py --check
+      - name: No leftover merge-conflict lines
+        run: if git grep -nE '^(<{7}|[|]{7}|>{7})( |$)' -- . ':!docs'; then echo "::error::a merge conflict marker was left in these files"; exit 1; fi
       # Advisory (owner, 2 Dec): reported on every run, not failing yet; make them blocking once the backlog is cleared.
       - name: ruff, all default rules (advisory)
         continue-on-error: true

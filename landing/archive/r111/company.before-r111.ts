@@ -75,7 +75,7 @@ export const FOUNDER: {
     { title: 'Engineering first', body: 'His road to building products runs through engineering: a B.Tech at Sri Krishna College of Technology, then an M.Tech at PES University. That training shapes how Dendo works. Every product is designed as a complete system, where each person in it — customer, partner, rider or driver — gets the tools they need.' },
     { title: 'Dendo: delivery as a system', body: 'Dendo began with food delivery in Dharmapuri, the first town it served. Instead of a single app, it launched as three that work together: Dendo for customers, Dendo Restaurant Partner for kitchens and Dendo Delivery Partner for riders, with live order updates from the kitchen to the doorstep.' },
     { title: 'Nxa Ride: getting around', body: 'Nxa Ride took the same thinking to travel. Cabs, autos, bikes, electric vehicles and parcels live in one app, with upfront fare estimates and real-time tracking, while Nxa Ride Partner gives drivers their own app to choose their hours and take requests with a tap.' },
-    { title: 'VibeLoop: staying close', body: 'After helping people eat, travel and send things, Dendo built VibeLoop to help them stay close. It keeps the public side, Glow, apart from the private side, Hush. Creators can try ideas in Looplab before posting, and privacy and Wellbeing tools are built into every part of the app.' },
+    { title: 'LoopVib: staying close', body: 'After helping people eat, travel and send things, Dendo built LoopVib to help them stay close. It keeps the public side, Glow, apart from the private side, Hush. Creators can try ideas in Looplab before posting, and privacy and Wellbeing tools are built into every part of the app.' },
   ],
   philosophy: [
     { title: 'Build systems, not single apps', body: 'A product works only when every side of it works — the customer, the restaurant, the rider, the driver, the creator.' },
@@ -95,7 +95,7 @@ export const FOUNDER: {
     { title: 'Streamdial', body: 'Turn parts of your Stream up or down instead of leaving it all to the app.', to: '/features/feed-dial' },
     { title: 'Wellbeing built in', body: 'Daily limits, break reminders, bedtime and quiet mode from day one.', to: '/features/wellbeing' },
   ],
-  built: [['Dendo', '/products/dendo'], ['Dendo Restaurant Partner', '/products/dendo-restaurant-partner'], ['Dendo Delivery Partner', '/products/dendo-delivery-partner'], ['Nxa Ride', '/products/nxa-ride'], ['Nxa Ride Partner', '/products/nxa-ride-partner'], ['VibeLoop', '/']],
+  built: [['Dendo', '/products/dendo'], ['Dendo Restaurant Partner', '/products/dendo-restaurant-partner'], ['Dendo Delivery Partner', '/products/dendo-delivery-partner'], ['Nxa Ride', '/products/nxa-ride'], ['Nxa Ride Partner', '/products/nxa-ride-partner'], ['LoopVib', '/']],
 };
 
 /** Mission statement written for the site at the owner's request (2026-11-26). */

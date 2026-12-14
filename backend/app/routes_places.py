@@ -57,10 +57,10 @@ def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     """Labels that at least PEOPLE visible, public accounts used, counted by person without the asker and whoever is blocked either way; and the asker's own, with their own position.
     A crowd's label is a name only. Any number made of their positions, an average or a middle, can be steered by somebody's own accounts until it tells where one person is."""
     from .private_account import private_rows
-    from .routes_search2 import SCAN
+    from .routes_search2 import SCAN, person_is
     ok = [M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.place.icontains(q, autoescape=True)]  # noqa: E712
     of = [M.Post.id.in_(select(M.Post.id).order_by(M.Post.at.desc()).limit(SCAN)),      # place has no index: other people's labels come from the newest posts
-          M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(select(M.User.id).where(private_rows()))]  # noqa: E712
+          person_is(M.Post.author_id, M.User.suspended == False, ~func.coalesce(private_rows(), False))]  # noqa: E712  asked of each author found, never a list of every private account
     n = func.count(func.distinct(M.Post.author_id))
     labels = [p for p in db.scalars(select(M.Post.place).where(*ok, *of).group_by(M.Post.place).having(n >= PEOPLE).order_by(n.desc(), M.Post.place).limit(LABELS)) if not COORDS.search(p)]
     used: dict = {}
@@ -114,7 +114,10 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
             res = (d.get("results") or [])
             if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True}
         except (httpx.HTTPError, ValueError): pass
-    return {"name": "", "lat": la, "lng": ln, "approximate": True}
+    from .geo_india import nearest_office      # L665: no maps key (or no answer): the nearest imported post office within 15 km, as a name
+    try: office = nearest_office(db, la, ln)
+    except Exception: db.rollback(); office = None      # a database error here must not leave the session in a failed transaction (vibeloop2 read)
+    return {"name": office or "", "lat": la, "lng": ln, "approximate": True, **({"source": "post_office"} if office else {})}
 
 
 @router.get("/places/preview")
@@ -147,7 +150,7 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
            cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Opt-in: public posts tagged with a place within radiusKm (Resonance Radius). Distances rounded to whole km."""
     _on(db, u)
-    from .routes_feed import can_see, blocked_ids
+    from .routes_feed import can_see
     from .serial import area, posts_json
     from .config_resolver import resolve
     try: cap = float((resolve(db, u).get("limits") or {}).get("nearbyMaxKm", 25) or 25)

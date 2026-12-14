@@ -10,8 +10,14 @@ export function FarRow({ near, id, sig, keep, draw }: { near: ReturnType<typeof 
   const away = !close && !keep && !at.grew && at.sig === sig;
   React.useEffect(() => { if (away || !at.h || at.sig === sig) return; const t = setTimeout(() => { at.sig = sig; }, 500); return () => clearTimeout(t); }, [sig, away]);   // changed, but not its height: no onLayout comes
   return <View style={away ? { height: at.h } : null} onLayout={e => {
-    const { y, height: h } = e.nativeEvent.layout; near.boxes[id] = { y, h }; if (away) return;
+    const h = e.nativeEvent.layout.height; if (away) return;
     if (at.sig === sig && Math.abs(h - at.h) > 1) at.grew = true;
     at.sig = sig; at.h = h;
   }}>{away ? null : draw()}</View>;
+}
+
+/** Where the row is in the list. It must be a direct child of the scrolling content: inside any other view (swipe to reply, a motion) y is 0, and a chat
+ *  scrolled past three screens went blank. */
+export function RowPlace({ near, id, children }: { near: ReturnType<typeof nearScreen>; id: string; children: React.ReactNode }) {
+  return <View onLayout={e => { const { y, height: h } = e.nativeEvent.layout; near.boxes[id] = { y, h }; }}>{children}</View>;
 }

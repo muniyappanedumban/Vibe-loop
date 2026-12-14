@@ -4,7 +4,7 @@ POST /admin/demo/seed (owner, only when the money sandbox is on — never in pro
 fills staging so every Ledger screen has something real to show, created through the same code paths as live use:
   • commission launch defaults, the starter gift catalog, monetization approved for two demo creators
   • verified payout details (test PAN / UPI) for those creators
-  • sandbox-paid tips, gifts, a membership and a VibeLoop plan subscription (all test mode)
+  • sandbox-paid tips, gifts, a membership and a LoopVib plan subscription (all test mode)
   • a verified demo advertiser with a sandbox-funded wallet and an approved campaign on its own post
   • one requested payout, so the payout queue isn't empty
 Running it twice adds nothing (every object has a fixed demo id). Real provider keys can be added later; sandbox rows

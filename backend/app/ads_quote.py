@@ -23,6 +23,7 @@ class QuoteIn(BaseModel):
     startAt: int = Field(ge=0); endAt: int = Field(ge=0)
     placements: list[str] = Field(default_factory=lambda: ["feed"], min_length=1, max_length=8)
     targeting: dict = Field(default_factory=dict)       # R82: {zone:{states:[…]}} picks the place rate
+    bid: dict | None = None      # vl5 #44 (adsMoreBids): {"type": cpa|cpe|day|dur, "amount": paise} — what that way of paying costs, with GST
 
 
 def _rs(p: int) -> str: return f"₹{p / 100:,.2f}".replace(".00", "")
@@ -41,8 +42,15 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     # R82: the same price() the approval locks in (place rate for the targeted states + platform fees), so quote == charge.
     from .ad_pricing import price
     from .ad_zones import clean
-    pr = price(pol, clean(b.targeting), db)
-    out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
+    from .ad_pricing import account_types
+    from . import shop_ads as SHOP
+    t = dict(b.targeting)
+    try: SHOP.clean_slots(db, u, t); SHOP.check_days(t, b.startAt, b.endAt)
+    except HTTPException as e: problems.append(str(e.detail)); t.pop("slots", None)
+    from . import ad_people as PPL
+    if PPL.has_place(t) and not PPL.pins_of(db, t): problems.append("LoopVib doesn't know the PIN codes near this place yet, so this ad may reach nobody. Choose PIN codes instead")
+    pr = price(pol, clean(t), db, b.placements, account_types(db, u)); problems += pr["closed"]
+    out = {"surface": pr["surface"], "adjust": pr["adjust"], "pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
            "notes": [], "lines": []}
     cpm = pr["cpm"]
     if b.pricing == "cpm" and cpm <= 0:
@@ -50,19 +58,39 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     elif b.pricing == "cpm":
         spend = min(b.budget, b.dailyCap * days) if (b.dailyCap and days) else b.budget
         if spend < b.budget: problems.append(f"With a daily cap of {_rs(b.dailyCap)} over {days} days it can spend at most {_rs(spend)}")
-        imp = spend * 1000 // cpm
-        out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": imp * 6 // 10, "max": imp}}
+        sp = SHOP.slot_prices(db, u, pol); lo, hi = SHOP.range_of(t, sp, cpm) if sp else (cpm, cpm)      # the price of the times it runs in
+        imp = spend * 1000 // max(1, lo)
+        out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": spend * 1000 // max(1, hi) * 6 // 10, "max": imp, "kind": "estimated"}}
         out["rate"]["base"] = pr["base"]
         out["lines"] = [{"label": f"Price per 1,000 people shown{' · ' + pr['slab']['name'] if pr['slab'] else ''}", "amount": pr["base"]},
+                        *[{"label": f"{'Discount' if a['bps'] < 10000 else 'Adjustment'}: {a['key']} ({(a['bps'] - 10000) / 100:+g}%)", "amount": None} for a in pr["adjust"]],
                         *[{"label": f"{f['name']} ({f['bps'] / 100:g}%)", "amount": f["amount"]} for f in pr["fees"]],
                         {"label": "Total per 1,000", "amount": cpm}, {"label": "Most it can spend", "amount": spend}]
-        out["notes"] = ["The rate is fixed when VibeLoop staff approve the campaign; until then it can change.",
+        if lo != hi or hi != cpm:
+            out["rate"] |= {"min": lo, "max": hi}; out["lines"][-2]["label"] = "Normal price per 1,000, before the time of day"
+            if cpm == pr["base"] and len(out["lines"]) == 3: out["lines"].pop(0)      # one normal price, not the same one twice
+            n = len(out["lines"]) - 1
+            out["lines"][n:n] = [{"label": "You pay at the times you chose, per 1,000" if lo == hi else "You pay at the cheapest time, per 1,000", "amount": lo}, *([] if lo == hi else [{"label": "You pay at the dearest time, per 1,000", "amount": hi}])]
+        if sp and t.get("slots"): out["slots"] = [{"id": x["id"], "name": x["name"], "cpm": cpm * x["bps"] // 10000} for x in sp if x["id"] in t["slots"]["ids"]]
+        out["notes"] = ["The rate is fixed when LoopVib staff approve the campaign; until then it can change.",
                         "Shown counts are an estimate: they depend on who is around and on other ads."]
     else:
         out |= {"rate": None, "perDay": None}
         out["lines"] = [{"label": "Fixed price, taken from your wallet when it starts", "amount": b.budget}]
         out["notes"] = ["The whole amount is taken from your wallet at the start time, after approval."]
     out["lines"].append({"label": "GST included" if out["gst"]["applied"] else "GST", "amount": out["gst"]["tax"]})
+    if b.bid:
+        from . import ad_outcomes as AO
+        t, amt = str(b.bid.get("type") or ""), int(b.bid.get("amount") or 0)
+        UNITS = {"cpa": "Price per action (an accepted conversion)", "cpe": "Price per engagement (first tap or view a day)", "day": "Flat price per day", "dur": "Flat price for the whole run"}
+        if t not in UNITS or not AO.more_on(db): problems.append("This way of paying isn't available")
+        elif amt <= 0: problems.append("Enter a price")
+        else:
+            total = amt * days if t == "day" else amt if t == "dur" else None
+            if total is not None and total > b.budget: problems.append(f"{UNITS[t]} over {days} days comes to {_rs(total)}, more than the budget")
+            out["bid"] = {"type": t, "amount": amt, "label": UNITS[t], "total": total, "gst": _gst(db, total if total is not None else amt)}
+            out["lines"].append({"label": UNITS[t], "amount": amt})
+            if total is not None: out["lines"].append({"label": "Total for the run", "amount": total})
     out |= {"ok": not problems, "problems": problems}
     return out
 
@@ -88,9 +116,13 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     kind = "fixed" if c.pricing == "fixed" else (bid.bid_type if bid else "cpm")
     if kind == "fixed": lines = [{"code": "ads.fixed", "label": "Fixed price", "amount": c.budget, "unit": "campaign"}]
     elif bid: lines = [{"code": f"ads.{kind}", "label": UNIT[kind][1], "amount": bid.max_bid, "unit": UNIT[kind][0]}]
+    elif c.cpm_rate and (c.targeting or {}).get("slotPrices"):      # its price depends on the time of day
+        from .shop_ads import range_of
+        lines = [{"code": "ads.cpm", "label": "Highest price per 1,000 people shown", "amount": range_of(c.targeting, c.targeting["slotPrices"], c.cpm_rate)[1], "unit": UNIT["cpm"][0]}]
     elif c.cpm_rate: lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": c.cpm_rate, "unit": UNIT["cpm"][0]}]      # locked when staff approved it
     else:
-        pr = price(policy(db), c.targeting, db)
+        from .ad_pricing import account_types
+        pr = price(policy(db), c.targeting, db, c.placements, account_types(db, u))
         lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": pr["base"], "unit": UNIT["cpm"][0]}, *({"code": f"ads.fee.{f['id']}", "label": f["name"], "amount": f["amount"], "unit": UNIT["cpm"][0]} for f in pr["fees"])]
     most = c.budget if kind == "fixed" or not c.daily_cap else min(c.budget, c.daily_cap * days); g = _gst(db, most)
     left = max(0, most - c.spent); out = {"type": kind, "targeting": c.targeting, "days": days, "lines": lines, "taxPct": g["rateBps"] / 100, "tax": g["tax"], "taxIncluded": True, "totalMax": most,
@@ -106,3 +138,4 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
             paid = AO.outcomes(db, c.id); k = out["counts"]["billedOn"]; real = {"clicks": c.clicks, "downloads": paid["downloads"], "verifiedInstalls": paid["installs"]}
             out["counts"] = {**{x: real[x] if x == k else None for x in real}, "billedOn": k}
     return out
+

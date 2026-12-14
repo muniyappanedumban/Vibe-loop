@@ -24,11 +24,11 @@ router.include_router(_PX.router)
 log = logging.getLogger("vibeloop.subs")
 FIN = perm("finance")
 DAY = 86_400_000
-PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY, "week": 7 * DAY, "once": 36_500 * DAY}
+PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY, "week": 7 * DAY, "quarter": 91 * DAY, "once": 36_500 * DAY}
 # India pricing spec §3 (vlq #319): plans run 1/7/15/30/90/180/365 days or a custom number of days ("Nd", 1–1095), or
 # "once" (a one-time purchase: no renewal, no expiry). Nothing ever renews by itself; the person pays each renewal.
 import re as _re
-PERIOD_RE = _re.compile(r"^(month|year|week|once|([1-9]\d{0,3})d)$")
+PERIOD_RE = _re.compile(r"^(month|quarter|year|week|once|([1-9]\d{0,3})d)$")
 
 def period_to_ms(period: str | None) -> int:
     p = period or "month"

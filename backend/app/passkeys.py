@@ -112,7 +112,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): retu
 @router.post("/me/passkeys/begin")
 def add_begin(authorization: str = Header(default=""), x_step_up: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rp, _ = _site(db, u); _just_proved(u, authorization, x_step_up, db)
-    return {"challenge": challenge("add:" + u.id), "rp": {"id": rp, "name": "VibeLoop"}, "user": {"id": b64(u.id.encode()), "name": u.handle, "displayName": u.name}, "timeout": TTL * 1000,
+    return {"challenge": challenge("add:" + u.id), "rp": {"id": rp, "name": "LoopVib"}, "user": {"id": b64(u.id.encode()), "name": u.handle, "displayName": u.name}, "timeout": TTL * 1000,
             "pubKeyCredParams": [{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -257}], "attestation": "none",
             "authenticatorSelection": {"residentKey": "required", "requireResidentKey": True, "userVerification": "required"},
             "excludeCredentials": [{"type": "public-key", "id": k["id"]} for k in _live(u, _row(db, u.id))]}

@@ -3,16 +3,19 @@
   python -m app.post_upgrade --check    say what would change, change nothing
 1. convs.last_at: chats still without it (a migration run that was cut off) are filled the same way migration e6f8b0d2c4a5 does it,
    in batches of 500 chats, each its own transaction. Chats with no message stay NULL (they sort by their creation time).
-2. Switches that must stay OFF on a server whatever was saved before (the owner's rule, RELEASE_NOTES_deploy_steps): Game Rewards
+2. Switches that must start OFF on a server whatever was saved before (once per switch, then the owner's) (the owner's rule, RELEASE_NOTES_deploy_steps): Game Rewards
    (gameRewards, rewardBadge, rewardSkin: a lawyer checks them first) and adsOutcomeBilling (pay per lead / install). They are set OFF
-   in the saved base layer only when something there says otherwise, through the same path the admin's money settings use (validated,
-   versioned, audited as "system"), so a second run changes nothing."""
+   in the saved base layer only when something there says otherwise (validated, versioned, in the config history and the audit as
+   "system"), and only the first time: kv deploy/keep_off_done remembers, so a later deploy never undoes an admin's ON."""
 import sys
 import time
 from sqlalchemy import inspect, text
 from .db import SessionLocal, engine
 from . import models as M
 
+# KEEP_OFF is applied ONCE per switch (vibeloop3's read): kv deploy/keep_off_done records when each one was handled, and later deploys
+# leave it alone, so it is the owner's switch from then on (an ON after the lawyer's or the owner's yes stays ON). Writing the base layer
+# here skips settings_guard's second person: the one sanctioned exception (a deploy step, audited and in the config history as "system").
 KEEP_OFF = ("gameRewards", "rewardBadge", "rewardSkin", "adsOutcomeBilling")
 BATCH = 500
 FILL = ("UPDATE convs SET last_at = (SELECT max(m.at) FROM chat_messages m WHERE m.conv_id = convs.id AND m.at <= :now) "
@@ -39,15 +42,22 @@ def keep_off(check: bool) -> list[str]:
     from . import config_resolver as R
     db = SessionLocal()
     try:
-        layers = R.layers(db); base = dict(layers.get("base") or {}); feats = dict(base.get("features") or {})
-        on = [k for k in KEEP_OFF if k in feats and feats[k] is not False]
-        if not on or check: return on
-        base["features"] = {**feats, **dict.fromkeys(on, False)}
-        if err := R.validate_layer("base", base, layers): raise SystemExit(f"post_upgrade: the base layer did not validate: {err}")
-        db.merge(M.KV(ns="config", key="base", value=base))
-        from .routes_config import bump
-        from .security import audit
-        v = bump(db); audit(db, "system", "deploy.keep_off", f"{', '.join(on)} OFF v{v}"); db.commit()
+        done_row = db.get(M.KV, ("deploy", "keep_off_done")); done = dict((done_row.value or {}) if done_row else {})
+        todo = [k for k in KEEP_OFF if k not in done]
+        layers = R.layers(db); before = layers.get("base") or {}; base = dict(before); feats = dict(base.get("features") or {})
+        on = [k for k in todo if k in feats and feats[k] is not False]
+        if check or not todo: return on
+        now = M.now_ms()
+        if on:
+            base["features"] = {**feats, **dict.fromkeys(on, False)}
+            if err := R.validate_layer("base", base, layers): raise SystemExit(f"post_upgrade: the base layer did not validate: {err}")
+            db.merge(M.KV(ns="config", key="base", value=base))
+            from types import SimpleNamespace
+            from .routes_config import _snapshot, bump
+            from .security import audit
+            v = bump(db); _snapshot(db, "base", before, base, SimpleNamespace(handle="system"), v, "deploy.keep_off")      # in the config history, so it can be rolled back
+            audit(db, "system", "deploy.keep_off", f"{', '.join(on)} OFF v{v}")
+        db.merge(M.KV(ns="deploy", key="keep_off_done", value={**done, **dict.fromkeys(todo, now)})); db.commit()      # once per switch: the owner's from now on
         return on
     finally: db.close()
 

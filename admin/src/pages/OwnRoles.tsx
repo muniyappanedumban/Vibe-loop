@@ -1,5 +1,5 @@
 /* Own staff roles (EM-19-020/021): the owner names a role, picks what it may do, and gives it to a person. Others see the list only.
-   GET /admin/custom-roles, /admin/permission-groups (roles.read); PUT/DELETE /admin/custom-roles/{name}, POST /admin/users/{id}/custom-role (owner, confirmed, audited). */
+   GET /admin/custom-roles, /admin/permission-groups (roles.read); PUT/DELETE /admin/custom-roles/{name}, POST /admin/users/{id}/custom-role (owner, confirmed, kept in the history). */
 import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';

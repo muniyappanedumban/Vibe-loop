@@ -1,7 +1,8 @@
+import { pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { Notice } from '../components/ui';
+import { Notice, SiteLink } from '../components/ui';
 import { webAppLink, isAuthConnected } from '../config';
 import { ApiError, auth, isMfa } from '../lib/api';
 import { track } from '../lib/analytics';
@@ -17,8 +18,8 @@ function AuthAside({ mode }: { mode: 'login' | 'signup' }) {
       <h1 style={{ fontSize: 'clamp(2rem,1.4rem + 2.8vw,3.25rem)', letterSpacing: '-0.04em', lineHeight: 1.08 }}>
         {mode === 'login' ? 'Welcome back.' : 'Join the loop.'}
       </h1>
-      <p className="lead">{mode === 'login' ? 'Log in with your VibeLoop email or @ID.' : 'One account for Glow, Hush, Loops and Hoods.'}</p>
-      <p className="muted small">Your VibeLoop account lives in the VibeLoop app. This website has no signed-in area, so it never keeps you signed in here.</p>
+      <p className="lead">{mode === 'login' ? 'Log in with your LoopVib email or @ID.' : 'One account for Glow, Hush, videos and local groups.'}</p>
+      <p className="muted small">Your LoopVib account lives in the LoopVib app. This website has no signed-in area, so it never keeps you signed in here.</p>
     </div>
   );
 }
@@ -26,12 +27,12 @@ function AuthAside({ mode }: { mode: 'login' | 'signup' }) {
 function NotConnected({ mode }: { mode: 'login' | 'signup' }) {
   return (
     <div className="stack">
-      <Notice tone="info" title={mode === 'signup' ? 'Create your account in the VibeLoop app.' : 'Log in from the VibeLoop app.'}>
-        Accounts are created and used in the VibeLoop mobile app, not on this website. Need access or help? Contact our team.
+      <Notice tone="info" title={mode === 'signup' ? 'Create your account in the LoopVib app.' : 'Log in from the LoopVib app.'}>
+        Accounts are created and used in the LoopVib mobile app, not on this website. Need access or help? Contact our team.
       </Notice>
       <div className="btn-row">
-        <Link to="/features" className="btn btn--primary">Explore features</Link>
-        <Link to="/contact?topic=support" className="btn">Contact us</Link>
+        <SiteLink to="/features" className="btn btn--primary">Explore features</SiteLink>
+        <SiteLink to="/contact?topic=support" className="btn">Contact us</SiteLink>
       </div>
     </div>
   );
@@ -39,11 +40,11 @@ function NotConnected({ mode }: { mode: 'login' | 'signup' }) {
 
 /** HGV2-30: separate Hush and Glow entry points into the one signed-in web app (same account, no second login system). */
 export function WebSpaces({ only }: { only?: 'hush' | 'glow' }) {
-  const spaces = (only ? [only] : ['glow', 'hush']) as ('hush' | 'glow')[];
-  if (!webAppLink('glow')) return null;
+  const look = useSiteLook(); const spaces = ((only ? [only] : ['glow', 'hush']) as ('hush' | 'glow')[]).filter(s => !sectionOff(look, s));
+  if (!webAppLink('glow') || !spaces.length) return null;
   return (
-    <div className="stack" aria-label="Use VibeLoop on the web">
-      <p className="caption">Use VibeLoop in your browser with the same account:</p>
+    <div className="stack" aria-label="Use LoopVib on the web">
+      <p className="caption">Use LoopVib in your browser with the same account:</p>
       <div className="btn-row">
         {spaces.map(sp => <a key={sp} className={`btn${only ? ' btn--primary' : ''}`} href={webAppLink(sp)} rel="noopener">{sp === 'hush' ? 'Open Hush on the web' : 'Open Glow on the web'}</a>)}
       </div>
@@ -57,9 +58,9 @@ export function SpaceLogin({ space }: { space: 'hush' | 'glow' }) {
     <section className="container auth-wrap">
       <div className="form-card stack">
         <h1>Log in to {name}</h1>
-        <p className="lead">{space === 'hush' ? 'Your private chats, calls and Hoods.' : 'Your public posts, Flicks and Blinks.'} One VibeLoop account works for both.</p>
+        <p className="lead">{space === 'hush' ? 'Your private chats, calls and local groups.' : 'Your public posts, videos and stories.'} One LoopVib account works for both.</p>
         {webAppLink(space) ? <WebSpaces only={space} /> : <NotConnected mode="login" />}
-        <p className="caption">Using the other side? <Link to={space === 'hush' ? '/login/glow' : '/login/hush'}>Log in to {space === 'hush' ? 'Glow' : 'Hush'}</Link>.</p>
+        {pathHidden(useSiteLook(), space === 'hush' ? '/login/glow' : '/login/hush') ? null : <p className="caption">Using the other side? <SiteLink to={space === 'hush' ? '/login/glow' : '/login/hush'}>Log in to {space === 'hush' ? 'Glow' : 'Hush'}</SiteLink>.</p>}
       </div>
     </section>
   );
@@ -86,7 +87,7 @@ export function Login() {
       if (!/^\d{6,8}$/.test(code.trim())) { setState({ kind: 'error', message: 'Enter the 6-digit code from your authenticator app.' }); return; }
       setState({ kind: 'busy' });
       try { const r = await auth.verifyMfa({ ticket, code: code.trim() }); setTicket(null); setCode(''); await finish(r.token, r.user?.handle); }
-      catch (err) { setState({ kind: 'error', message: (err as ApiError).message }); }
+      catch (err) { const e = err as ApiError; setState({ kind: 'error', message: e.status === 404 ? 'Signing in on the website is turned off right now. Please use the LoopVib app.' : e.message }); }
       return;
     }
     const errs = validateLogin(v); setErrors(errs);
@@ -98,7 +99,8 @@ export function Login() {
       if (isMfa(r)) { setV(s => ({ ...s, password: '' })); setTicket(r.mfaTicket); setState({ kind: 'idle' }); return; }
       await finish(r.token, r.user?.handle);
     } catch (err) {
-      setState({ kind: 'error', message: (err as ApiError).message });
+      const e = err as ApiError;      // 404: sign-in on the website is switched off (landingLogin), also halfway through the second step
+      setState({ kind: 'error', message: e.status === 404 ? 'Signing in on the website is turned off right now. Please use the LoopVib app.' : e.message });
       track({ name: 'form_result', form: 'login', outcome: 'error' });
     }
   }
@@ -109,8 +111,8 @@ export function Login() {
       <div className="form-card">
         {!connected ? <NotConnected mode="login" /> : state.kind === 'done' ? (
           <div role="status" className="stack">
-            <Notice tone="success" title={`Your details are correct${state.handle ? `, ${state.handle}` : ''}.`}>Open the VibeLoop app to continue. This website doesn't keep you signed in, so we've closed the session it opened.</Notice>
-            <Link to="/" className="btn">Back to home</Link>
+            <Notice tone="success" title={`Your details are correct${state.handle ? `, ${state.handle}` : ''}.`}>Open the LoopVib app to continue. This website doesn't keep you signed in, so we've closed the session it opened.</Notice>
+            <SiteLink to="/" className="btn">Back to home</SiteLink>
           </div>
         ) : (
           <form ref={formRef} className="form" noValidate onSubmit={submit}>
@@ -136,7 +138,7 @@ export function Login() {
             )}
             <div aria-live="assertive">{state.kind === 'error' && <Notice tone="error" title="Couldn't log in.">{state.message}</Notice>}</div>
             <button type="submit" className="btn btn--primary btn--block" disabled={busy} aria-busy={busy}>{busy ? <><span className="spinner" aria-hidden="true" /> Checking…</> : 'Log in'}</button>
-            <p className="caption">New here? <Link to="/signup">Create an account</Link>. Forgot your password? Reset it in the app.</p>
+            <p className="caption">New here? <SiteLink to="/signup">Create an account</SiteLink>. Forgot your password? Reset it in the app.</p>
             <WebSpaces />
           </form>
         )}
@@ -171,7 +173,8 @@ export function Signup() {
       setState({ kind: 'done', handle: r.user?.handle ?? '@' + normaliseHandle(v.handle) });
       track({ name: 'form_result', form: 'signup', outcome: 'success' });
     } catch (err) {
-      setState({ kind: 'error', message: (err as ApiError).message });
+      const e = err as ApiError;      // 404: joining on the website is switched off (landingSignup)
+      setState({ kind: 'error', message: e.status === 404 ? 'Joining on the website is turned off right now. Please get the LoopVib app.' : e.message });
       track({ name: 'form_result', form: 'signup', outcome: 'error' });
     }
   }
@@ -183,8 +186,8 @@ export function Signup() {
         {role && <p className="eyebrow" style={{ marginBottom: 'var(--s-4)' }}><Icon name="creator" size={16} /> Creator sign-up</p>}
         {!connected ? <NotConnected mode="signup" /> : state.kind === 'done' ? (
           <div role="status" className="stack">
-            <Notice tone="success" title={`Account created: ${state.handle}`}>Now log in with the VibeLoop app.</Notice>
-            <Link to="/features" className="btn">Explore features</Link>
+            <Notice tone="success" title={`Account created: ${state.handle}`}>Now log in with the LoopVib app.</Notice>
+            <SiteLink to="/features" className="btn">Explore features</SiteLink>
           </div>
         ) : (
           <form ref={formRef} className="form" noValidate onSubmit={submit}>
@@ -223,7 +226,7 @@ export function Signup() {
             </div>
             <div aria-live="assertive">{state.kind === 'error' && <Notice tone="error" title="Account not created.">{state.message}</Notice>}</div>
             <button type="submit" className="btn btn--prism btn--block" disabled={busy} aria-busy={busy}>{busy ? <><span className="spinner" aria-hidden="true" /> Creating account…</> : 'Create account'}</button>
-            <p className="caption">See how we handle your data in <Link to="/privacy">Privacy</Link>. Already have an account? <Link to="/login">Log in</Link>.</p>
+            <p className="caption">See how we handle your data in <SiteLink to="/privacy">Privacy</SiteLink>. Already have an account? <SiteLink to="/login">Log in</SiteLink>.</p>
           </form>
         )}
       </div>

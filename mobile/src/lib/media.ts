@@ -5,12 +5,19 @@ import { useRef, useState } from 'react';
 import { makeTray, type TraySnapshot } from './tray';
 import * as ImagePicker from 'expo-image-picker';
 import { currentUploadMax, UploadFile, uploadMedia } from './uploads';
-import { limit } from './config';
+import { limit, useConfig, t as $t } from './config';
+import { Platform } from 'react-native';
+import { File } from 'expo-file-system';
+import { requireOptionalNativeModule } from 'expo';
+import { smaller, type Shrinker } from './smallPhoto';
+import { opening } from './ownWindow';
 import { offInSettings } from './permission';
-import { pickerQuality } from './uploadQuality';
+import { originalQuality, pickerQuality } from './uploadQuality';
 
 export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number };
 export type PickOpts = {
+  /** camera only: open the front camera (a selfie, L1284) */
+  front?: boolean;
   allow?: 'all' | 'images' | 'videos';
   /** gallery only: how many items may be picked at once (1 = single) */
   max?: number;
@@ -18,6 +25,8 @@ export type PickOpts = {
   maxVideoSec?: number;
   /** native crop at pick time (single photo only), e.g. [1, 1] for avatars */
   aspect?: [number, number];
+  /** Hush "Original quality" (features.chatMultiSend): no re-compression from us */
+  original?: boolean;
 };
 
 export const MAX_VIDEO_SEC = 60;
@@ -40,13 +49,16 @@ function toPicked(a: ImagePicker.ImagePickerAsset, maxVid: number, maxBytes: num
 export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): Promise<PickedMedia[]> {
   const allow = o.allow ?? 'all'; const max = source === 'camera' ? 1 : Math.max(1, o.max ?? 1);
   const mediaTypes: ImagePicker.MediaType[] = allow === 'all' ? ['images', 'videos'] : [allow];
-  if (source === 'camera') { const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) { if (!p.canAskAgain) await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
+  if (source === 'camera') { let p = await ImagePicker.getCameraPermissionsAsync(); if (!p.granted) { opening(); p = await ImagePicker.requestCameraPermissionsAsync(); } if (!p.granted) { if (!p.canAskAgain) await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
   const crop = !!o.aspect && max === 1 && allow === 'images';
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...pickerQuality(), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG
-  const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...(o.original ? originalQuality() : pickerQuality()), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG
+  const tool: Shrinker | null = Platform.OS === 'android' && (useConfig.getState().cfg.features as any)?.photoShrink === true && (opts.quality ?? 1) < 1 ? requireOptionalNativeModule('VlPhoto') : null; const q = opts.quality ?? 1; if (tool) opts.quality = 1;   // 1 = the picker only copies the file
+  opening(); const r = source === 'camera' ? await ImagePicker.launchCameraAsync(o.front ? { ...opts, cameraType: ImagePicker.CameraType.front } : opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets?.length) return [];
-  return r.assets.slice(0, max).map(a => toPicked(a, maxVid, maxBytes));
+  const got = r.assets.slice(0, max);
+  const ready = tool ? await smaller(got, tool, q, $t('app.lib.media.photo_not_opened', 'This photo is too big or damaged, so it can’t be opened on this phone. Try a smaller one.'), u => { try { new File(u).delete(); } catch {} }) : got;
+  return ready.map(a => toPicked(a, maxVid, maxBytes));
 }
 
 /** Single pick (kept for existing callers). Null when cancelled. */
@@ -58,7 +70,7 @@ export async function pickMedia(source: 'gallery' | 'camera', allow: 'all' | 'im
 export type Aspect = 'orig' | '1:1' | '4:5' | '16:9' | '9:16';
 export const ASPECTS: { key: Aspect; label: string; ar?: number }[] = [
   { key: 'orig', label: 'Original' }, { key: '1:1', label: 'Square', ar: 1 }, { key: '4:5', label: 'Portrait', ar: 4 / 5 },
-  { key: '16:9', label: 'Wide', ar: 16 / 9 }, { key: '9:16', label: 'Tall', ar: 9 / 16 }];
+  { key: '16:9', label: 'Wide', ar: 16 / 9 }, { key: '9:16', label: 'Story / Flick 9:16', ar: 9 / 16 }  /* a Story and a Flick cover are the same vertical shape */];
 /** Editor state for one item. cx/cy = centre of the crop (0..1 of the rotated source), zoom 1..3. */
 export type MediaEdit = { aspect: Aspect; zoom: number; cx: number; cy: number; rotate: 0 | 90 | 180 | 270; flip: boolean; filter: string; light: number };
 export const NO_EDIT: MediaEdit = { aspect: 'orig', zoom: 1, cx: 0.5, cy: 0.5, rotate: 0, flip: false, filter: 'none', light: 0 };
@@ -101,6 +113,6 @@ export function useMediaTray(max = 10) {
   /** Per-item edits for the API (null where unedited); null when nothing is edited at all. */
   const apiEdits = (): (ApiEdit | null)[] | null => { const l = t.items.map(x => toApiEdit(x.edit, x.file.width, x.file.height)); return l.some(Boolean) ? l : null; };
   const progress = items.length ? items.reduce((a, x) => a + (x.status === 'done' ? 1 : x.progress), 0) / items.length : 0;
-  return { items, locked, hold: t.hold, isLocked: () => t.locked, add: t.add, addRemote: t.addRemote, remove: t.remove, replace: t.replace, swapRemote: t.swapRemote, current: () => t.items, move: t.move, clear: t.clear, setEdit: t.setEdit, editAll: t.editAll,
+  return { items, locked, hold: t.hold, isLocked: () => t.locked, add: t.add, addRemote: t.addRemote, remove: t.remove, replace: t.replace, swapRemote: t.swapRemote, swapDone: t.swapDone, appendRemote: t.appendRemote, current: () => t.items, move: t.move, clear: t.clear, setEdit: t.setEdit, editAll: t.editAll,
     apiEdits, uploadAll: t.uploadAll, retry: t.retry, progress, full: items.length >= max, max };
 }

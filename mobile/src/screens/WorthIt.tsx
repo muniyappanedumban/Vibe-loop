@@ -8,11 +8,12 @@ import { Screen, Header, Card, Btn, Chip, Field, LoadState, Toggle } from '../co
 import { call, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
+import { MomentArt } from '../components/MomentArt';
 import { sendReport, ReportState, reportWords } from '../lib/report';
 import { barcode, bestPick, cleanLink, Want } from '../lib/worthitRules';
 import { chosenOf, NO_BEST, Product, ratingLine, Reviews, shared, toItem, useCompare } from '../lib/worthitApp';
 
-const SENT = 'Your review is posted', GONE = 'Deleted', BAD_LINK = 'Enter a full https link to the product page', BAD_CODE = 'That barcode doesn’t add up. Please check the digits';
+const SENT = 'Your review is posted', REDONE = 'Your review is changed', GONE = 'Deleted', BAD_LINK = 'Enter a full https link to the product page', BAD_CODE = 'That barcode doesn’t add up. Please check the digits';
 const words = (e: any) => e?.message || 'That did not work. Please try again.';
 /** Loads again when the screen is shown; an older answer never replaces a newer one, and leaving drops it. */
 function useFresh<X>(get: () => Promise<X>, key: string) {
@@ -40,7 +41,7 @@ export function WorthIt({ route, navigation }: any) {
           {p.d.facts.map(f => <Ev key={f.key} motionKey="both.moment_worthit_17" kind="slide"><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 8 }}><Text style={T.small}>{f.key}</Text><Text style={T.body}>{f.value}</Text></View></Ev>)}
           {p.d.code ? <Text style={[T.small, { marginTop: 8 }]}>{`Barcode ${p.d.code}`}</Text> : null}
           {link ? <Btn small kind="ghost" title={`Open ${link.host}`} style={{ marginTop: 12 }} onPress={() => { setNo(null); Linking.openURL(link.url).catch(() => setNo('The page could not be opened.')); }} /> : null}
-          {link ? <Text style={[T.small, { marginTop: 6 }]}>You leave VibeLoop. VibeLoop sells nothing here and doesn’t check that page.</Text> : null}
+          {link ? <Text style={[T.small, { marginTop: 6 }]}>You leave LoopVib. LoopVib sells nothing here and doesn’t check that page.</Text> : null}
           <Saying text={no} bad />
         </Card></Ev>
         <Ev motionKey="both.moment_worthit_25" kind="pop" when={inIt} trigger={inIt}><Ev motionKey="both.moment_worthit_28" kind="wobble" when={!inIt && list.length >= 3}><Btn small kind="ghost" title={inIt ? 'Take out of the comparison' : list.length >= 3 ? 'Three are being compared' : 'Compare'} disabled={!inIt && list.length >= 3} onPress={() => toggle(me, { id, name: p.d!.name })} /></Ev></Ev>
@@ -58,7 +59,7 @@ function ShopPart({ id }: { id: string }) {
   return (
     <Ev motionKey="both.moment_worthit_45" kind="rise" style={{ marginTop: 18 }}>
       <Text accessibilityRole="header" style={T.h3}>Find in a shop</Text>
-      <Text style={[T.small, { marginBottom: 8 }]}>Opens the shop’s own search. You buy there with your own account; VibeLoop gets nothing for it and doesn’t know the price.</Text>
+      <Text style={[T.small, { marginBottom: 8 }]}>Opens the shop’s own search. You buy there with your own account; LoopVib gets nothing for it and doesn’t know the price.</Text>
       {list.map(s => <Btn key={s.id} small kind="ghost" title={`${s.name} (${s.host})`} style={{ marginBottom: 8 }} onPress={() => { setNo(null); Linking.openURL(s.url).catch(() => setNo('The shop could not be opened.')); }} />)}
       <Saying text={no} bad />
     </Ev>
@@ -81,6 +82,7 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
             <Text style={T.body}>{`${x.rating} of 5 · ${x.author?.handle ?? ''}`}</Text>
             {x.gifted ? <Ev motionKey="both.moment_worthit_65" kind="stamp"><Text style={T.small}>Says they got it for free</Text></Ev> : null}
             {x.text ? <Text style={[T.body, { marginTop: 4 }]}>{x.text}</Text> : null}
+            {rep[x.id] === 'sent' ? <MomentArt motionKey="both.moment_worthit_67" /> : null}
             {x.author?.id === me ? <Btn small kind="ghost" title="Delete my review" disabled={busy} onPress={() => run(async () => { await call('DELETE', `/me/reviews/${x.id}`); return GONE; })} />
               : <Btn small kind="ghost" title={reportWords(rep[x.id] ?? 'idle', 'Report', 'Reported')} disabled={(rep[x.id] ?? 'idle') !== 'idle'} onPress={() => sendReport(call, `review:${x.id}`, 'Reported from WorthIt', s => setRep(o => ({ ...o, [x.id]: s })), t => setSaid({ t, bad: true }))} />}
           </Card></Ev>
@@ -89,8 +91,8 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Ev key={n} motionKey="both.moment_worthit_57" kind="pop" when={stars === n} trigger={stars}><Chip label={`${n}`} active={stars === n} onPress={() => setStars(n)} /></Ev>)}</View>
         <Field label="What you found (optional)" value={text} onChangeText={setText} maxLength={1000} multiline />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Toggle value={gifted} onChange={setGifted} label="I got it for free" /><Text style={[T.body, { flex: 1 }]}>I got it for free</Text></View>
-        <Ev motionKey="both.moment_worthit_60" kind="rise" when={said?.t === SENT} trigger={said}><Ev motionKey="both.moment_worthit_64" kind="slide" when={said?.t === GONE} trigger={said}><Saying text={said?.t ?? null} bad={said?.bad} /></Ev></Ev>
-        <Btn title={busy ? 'Working…' : 'Post review'} disabled={busy || !stars} onPress={() => run(async () => { await call('POST', `/posts/${id}/worthit/reviews`, { rating: stars, text: text.trim(), gifted }); setStars(0); setText(''); setGifted(false); return SENT; })} />
+        {said?.t === SENT ? <MomentArt motionKey="both.moment_worthit_60" trigger={said} /> : said?.t === REDONE ? <MomentArt motionKey="both.moment_worthit_63" trigger={said} /> : null}<Ev motionKey="both.moment_worthit_60" kind="rise" when={said?.t === SENT} trigger={said}><Ev motionKey="both.moment_worthit_64" kind="slide" when={said?.t === GONE} trigger={said}><Saying text={said?.t ?? null} bad={said?.bad} /></Ev></Ev>
+        <Btn title={busy ? 'Working…' : 'Post review'} disabled={busy || !stars} onPress={() => run(async () => { await call('POST', `/posts/${id}/worthit/reviews`, { rating: stars, text: text.trim(), gifted }); setStars(0); setText(''); setGifted(false); return mine ? REDONE : SENT; })} />
       </>}
     </Ev>
   );
@@ -115,7 +117,7 @@ export function WorthItCompare({ navigation }: any) {
         <Text accessibilityRole="header" style={T.h3}>What matters to you</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{keys.map(k => { const w = live.find(x => x.key === k); return <Ev key={k} motionKey="both.moment_worthit_38" kind="pop" when={!!w} trigger={w?.better}><Ev motionKey="both.moment_worthit_39" kind="slide" when={!w} trigger={!!w}><Chip label={w ? `${k}: ${w.better}` : k} active={!!w} onPress={() => turn(k)} /></Ev></Ev>; })}</View>
         {!keys.length ? <Text style={T.small}>They state no fact as a number in the same unit, so none can be called best.</Text>
-          : <Ev motionKey="both.moment_worthit_41" kind="stamp" when={!!pick.best} trigger={pick.best?.id}><Ev motionKey="both.moment_worthit_43" kind="wobble" when={!pick.best && live.length > 0} trigger={pick.best ? null : pick.reason}><Card><Text style={T.h3}>{pick.best ? `Best for what you chose: ${pick.best.name}` : NO_BEST[pick.reason]}</Text>{pick.best ? pick.why.map(w => <Ev key={w} motionKey="both.moment_worthit_42" kind="rise"><Text style={T.small}>{w}</Text></Ev>) : null}</Card></Ev></Ev>}
+          : <Ev motionKey="both.moment_worthit_41" kind="stamp" when={!!pick.best} trigger={pick.best?.id}><Ev motionKey="both.moment_worthit_43" kind="wobble" when={!pick.best && live.length > 0} trigger={pick.best ? null : pick.reason}><Card>{pick.best ? <MomentArt motionKey="both.moment_worthit_41" trigger={pick.best.id} /> : null}<Text style={T.h3}>{pick.best ? `Best for what you chose: ${pick.best.name}` : NO_BEST[pick.reason]}</Text>{pick.best ? pick.why.map(w => <Ev key={w} motionKey="both.moment_worthit_42" kind="rise"><Text style={T.small}>{w}</Text></Ev>) : null}</Card></Ev></Ev>}
       </>}
     </Screen>
   );
@@ -124,7 +126,7 @@ export function WorthItCompare({ navigation }: any) {
 export function WorthItEdit({ route, navigation }: any) {
   const id = String(route?.params?.id ?? '');
   const r = useFresh<{ p: Product | null }>(() => call<Product>('GET', `/posts/${id}/worthit`).then(p => ({ p }), (e: any) => { if (e?.status === 404) return { p: null }; throw e; }), id);
-  return <Screen><Header title="The product in this Drop" sub="What you state here is shown as yours" />{r.d ? <EditForm key={id} id={id} p={r.d.p} navigation={navigation} /> : <LoadState loading={!r.err} err={r.err} onRetry={r.load} />}</Screen>;
+  return <Screen><Header title="The product in this post" sub="What you state here is shown as yours" />{r.d ? <EditForm key={id} id={id} p={r.d.p} navigation={navigation} /> : <LoadState loading={!r.err} err={r.err} onRetry={r.load} />}</Screen>;
 }
 function EditForm({ id, p, navigation }: { id: string; p: Product | null; navigation: any }) {
   const [name, setName] = useState(p?.name ?? ''); const [url, setUrl] = useState(p?.url ?? ''); const [code, setCode] = useState(p?.code ?? ''); const [facts, setFacts] = useState(p?.facts ?? []);
@@ -144,6 +146,6 @@ function EditForm({ id, p, navigation }: { id: string; p: Product | null; naviga
     {p ? <Text style={[T.small, { marginTop: 10 }]}>If you change the name, the link or the barcode, earlier reviews are no longer shown: they were about what it was.</Text> : null}
     <Ev motionKey="both.moment_worthit_05" kind="wobble" when={no === BAD_LINK} trigger={no}><Ev motionKey="both.moment_worthit_09" kind="wobble" when={no === BAD_CODE} trigger={no}><Saying text={no} bad /></Ev></Ev>
     <Btn title={busy ? 'Working…' : 'Save'} disabled={busy} style={{ marginTop: 12 }} onPress={save} />
-    {p ? <Btn small kind="ghost" title={sure ? 'Yes, remove the product' : 'Remove the product from this Drop'} disabled={busy} style={{ marginTop: 10 }} onPress={() => (sure ? run(() => call('DELETE', `/posts/${id}/worthit`)) : setSure(true))} /> : null}
+    {p ? <Btn small kind="ghost" title={sure ? 'Yes, remove the product' : 'Remove the product from this post'} disabled={busy} style={{ marginTop: 10 }} onPress={() => (sure ? run(() => call('DELETE', `/posts/${id}/worthit`)) : setSure(true))} /> : null}
   </>;
 }

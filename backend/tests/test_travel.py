@@ -72,7 +72,7 @@ def test_360_stands_alone_and_street_view_needs_a_known_place(client, riya, on, 
     assert client.get(f"/travel/post/{_post(place='My secret corner')}", headers=riya).json()["street"] is False      # never from a person's own position
     from app.cache import cache
     monkeypatch.setitem(BASE["features"], "travel", False); cache.clear()
-    assert [x["key"] for x in client.get("/travel/me", headers=riya).json()["glow"]] == ["view360"]
+    assert [x["key"] for x in client.get("/travel/me", headers=riya).json()["glow"]] == ["view360", "travelEmergency"]      # the help numbers stay too (owner 14 Dec)
 
 
 def test_one_account_closed_and_open_again(client, riya, admin, on):

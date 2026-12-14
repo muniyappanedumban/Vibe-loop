@@ -14,7 +14,7 @@ def send(cfg: dict, *, payout_id: str, amount: int, name: str, email: str | None
     body = {"transfer_id": payout_id, "transfer_amount": round(amount / 100, 2), "transfer_mode": "upi" if vpa else "banktransfer",
             "beneficiary_details": {"beneficiary_id": creator_id[:50], "beneficiary_name": name[:100], "beneficiary_instrument_details": instr,
                                     **({"beneficiary_contact_details": {"beneficiary_email": email}} if email else {})},
-            "transfer_remarks": "VibeLoop creator payout"}
+            "transfer_remarks": "LoopVib creator payout"}
     j = call_create("Cashfree Payouts", lambda: httpx.post(f"{base(cfg)}/transfers", json=body, headers=headers(cfg), timeout=TIMEOUT), "transfer")
     return {"ref": j.get("cf_transfer_id") or payout_id, "status": status_of(j.get("status"))}
 

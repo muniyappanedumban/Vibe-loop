@@ -8,9 +8,9 @@ import { FESTIVALS, festRow, showDay, type FestTheme } from '../festivals';
 const PATH = '/admin/theme/campaigns';
 export function FestivalThemes() {
   const { Card, Pill } = KIT;
-  const [rows, setRows] = useState<FestTheme[] | null>(null); const [zones, setZones] = useState<string[]>([]); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<FestTheme[] | null>(null); const [zones, setZones] = useState<[string, string][]>([]); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [fest, setFest] = useState(FESTIVALS[0][0]); const [first, setFirst] = useState(''); const [last, setLast] = useState(''); const [where, setWhere] = useState<string[]>([]);
-  const load = useCallback(async () => { try { setRows(await api<FestTheme[]>(PATH)); setZones(Object.keys(await api<Record<string, unknown>>('/admin/zones')).sort()); } catch (e) { setMsg((e as Error).message); } }, []);
+  const load = useCallback(async () => { try { setRows(await api<FestTheme[]>(PATH)); setZones(Object.entries(await api<Record<string, { name?: string }>>('/admin/zones')).map(([k, z]) => [k, z.name || k] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]))); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
   const save = async (next: FestTheme[], done: string) => { setBusy(true); setMsg(null);
     try {
@@ -25,19 +25,29 @@ export function FestivalThemes() {
     <p className="muted small">A festival theme adds its colours to Glow on the days you choose (India time), then the normal theme returns. If two are live in the same region, the one higher in the list shows.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <table className="tbl"><thead><tr><th>Festival</th><th>Days</th><th>Regions</th><th>State</th><th /></tr></thead><tbody>
-      {rows.map(r => <tr key={r.key}><td>{r.name ?? r.key}</td><td>{showDay(r.startAt)} to {showDay(r.endAt - 1)}</td><td className="small">{r.zones?.length ? r.zones.join(', ') : 'All India'}</td>
+      {rows.map(r => <tr key={r.key}><td>{r.name ?? r.key}</td><td>{showDay(r.startAt)} to {showDay(r.endAt - 1)}</td><td className="small">{r.zones?.length ? r.zones.map(z => zones.find(x => x[0] === z)?.[1] ?? z).join(', ') : 'All India'}</td>
         <td><Pill tone={state(r) === 'live' ? 'mint' : 'violet'}>{state(r)}</Pill></td>
         <td><span className="row"><button className="btn sm" disabled={busy} onClick={() => save(rows.map(x => (x.key === r.key ? { ...x, enabled: r.enabled === false } : x)), `${r.name ?? r.key}: ${r.enabled === false ? 'on' : 'off'}`)}>{r.enabled === false ? 'Turn on' : 'Turn off'}</button>
           {r.enabled === false ? <button className="btn sm ghost" disabled={busy} onClick={() => save(rows.filter(x => x.key !== r.key), `${r.name ?? r.key} removed`)}>Remove</button> : null}</span></td></tr>)}
       {!rows.length ? <tr><td colSpan={5} className="muted small">No festival themes yet.</td></tr> : null}
     </tbody></table>
     <h4>Add a festival</h4>
-    <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-      <label className="small">Festival <select value={fest} onChange={e => setFest(e.target.value)}>{FESTIVALS.map(f => <option key={f[0]} value={f[0]}>{f[1]}</option>)}</select></label>
-      <label className="small">First day <input type="date" value={first} onChange={e => setFirst(e.target.value)} /></label>
-      <label className="small">Last day <input type="date" value={last} onChange={e => setLast(e.target.value)} /></label>
-      <label className="small">Regions (none = all India) <select multiple value={where} onChange={e => setWhere([...e.target.selectedOptions].map(o => o.value))}>{zones.map(z => <option key={z}>{z}</option>)}</select></label>
-      <button className="btn sm" disabled={busy} onClick={add}>Add, switched off</button>
+    <div className="festform">
+      <label className="lbl" htmlFor="fest-which">Festival</label>
+      <div className="row"><select id="fest-which" value={fest} onChange={e => setFest(e.target.value)}>{FESTIVALS.map(f => <option key={f[0]} value={f[0]}>{f[1]}</option>)}</select>
+        <span className="sw" title="The two colours this festival adds">{(FESTIVALS.find(f => f[0] === fest) ?? FESTIVALS[0]).slice(2).map(c => <i key={c} style={{ background: c }} />)}</span></div>
+      <label className="lbl" htmlFor="fest-first">First day</label>
+      <input id="fest-first" type="date" value={first} onChange={e => setFirst(e.target.value)} />
+      <label className="lbl" htmlFor="fest-last">Last day</label>
+      <input id="fest-last" type="date" value={last} min={first || undefined} onChange={e => setLast(e.target.value)} />
+      <span className="lbl">Where</span>
+      <div className="festwhere" role="group" aria-label="Regions for this festival">
+        <label className="small"><input type="checkbox" checked={!where.length} onChange={() => setWhere([])} /> All India</label>
+        {zones.filter(([, name]) => name !== 'All India').map(([k, name]) => <label key={k} className="small"><input type="checkbox" checked={where.includes(k)} onChange={() => setWhere(where.includes(k) ? where.filter(x => x !== k) : [...where, k])} /> {name}</label>)}
+      </div>
+      <span />
+      <div className="row"><button className="btn sm prism" disabled={busy || !first || !last} onClick={add}>Add festival (starts switched off)</button>
+        <span className="muted small">Days are India time. Switch it on in the list above when it is ready.</span></div>
     </div>
   </Card>;
 }

@@ -1,6 +1,6 @@
 """R90 (owner docs ADV §07/§14, ENT §05/§12): Ads Manager goals, results per goal, admin-set packages and the campaign archive.
 Goals (CampaignIn.objective): reach · engagement · profile_visits · clicks · video_views · leads · followers · app_installs · events.
-Results are counted only from what VibeLoop actually measures; a goal we cannot measure yet says so ("measured": false) instead
+Results are counted only from what LoopVib actually measures; a goal we cannot measure yet says so ("measured": false) instead
 of showing a number:
   reach / impressions / clicks / video_views ← AdEvent (impression, click, view)
   leads        ← lead conversions attributed to this campaign (routes_ad_measure, privacy-safe matching; teens never matched)
@@ -22,10 +22,20 @@ from .db import get_db
 from .security import audit, current_user
 
 router = APIRouter(tags=["ads-goals"])
-OBJECTIVES = ("reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events")
+OBJECTIVES = ("reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions",
+              "sales", "conversions", "products", "app_engagement", "store_visits", "local")      # R191: OFF until the admin offers each (NEW_GOALS)
+NEW_GOALS = OBJECTIVES[9:]      # R169 owner's list: OFF until the admin offers each (policy goalsOn)
 ARCHIVABLE = ("completed", "cancelled", "rejected")
 LABEL = {"reach": "People reached", "engagement": "Taps", "profile_visits": "Taps", "clicks": "Taps", "video_views": "Video views",
-         "leads": "Leads", "followers": "New followers", "app_installs": "App installs", "events": "Event sign-ups"}
+         "leads": "Leads", "followers": "New followers", "app_installs": "App installs", "events": "Event sign-ups",
+         "discovery": "Item views", "enquiries": "Enquiries", "creator_promo": "New followers", "subscriptions": "Subscriptions",
+         "sales": "Purchases", "conversions": "Conversions", "products": "Item views", "app_engagement": "App opens", "store_visits": "Store visits", "local": "People reached nearby"}
+
+
+def goals_off(p: dict) -> list:
+    """The goals not offered now: what the admin switched off, and every new goal the admin hasn't offered yet."""
+    on = set(p.get("goalsOn") or []); off = set(p.get("goalsOff") or []) | {g for g in NEW_GOALS if g not in on}
+    return [g for g in OBJECTIVES if g in off]
 
 
 def check_packages(v) -> list:
@@ -54,7 +64,15 @@ def results(db: Session, c) -> dict:
     elif o == "video_views": n = ev.get("view", 0)
     elif o == "leads": n = conv("lead")
     elif o == "app_installs": n = conv("app_install")
-    elif o == "followers":
+    elif o == "discovery": n = ev.get("click", 0)        # taps that open the item (product, collection ads) or the link
+    elif o == "enquiries": n = ev.get("chat", 0) + conv("lead")      # a chat opened from the ad ("Message us") or a lead form sent
+    elif o == "subscriptions": n = conv("subscribe")              # reported with the advertiser's measurement key, as app installs
+    elif o == "sales": n = conv("purchase")                       # R191: from the advertiser's measurement (purchase events)
+    elif o == "conversions": n = db.scalar(select(func.count()).select_from(AdConversion).where(AdConversion.campaign_id == c.id, AdConversion.attribution != "none")) or 0
+    elif o == "products": n = ev.get("click", 0)                  # taps that open the item, as discovery
+    elif o == "app_engagement": n = conv("first_open")
+    elif o == "local": n = reach                                  # location-targeted reach (targeting does the "local")
+    elif o in ("followers", "creator_promo"):
         adv = db.get(A.Advertiser, c.advertiser_id)
         first = select(A.AdEvent.user_id, func.min(A.AdEvent.at).label("t")).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression").group_by(A.AdEvent.user_id).subquery()
         n = db.scalar(select(func.count()).select_from(M.Edge).join(first, first.c.user_id == M.Edge.user_id)
@@ -63,7 +81,7 @@ def results(db: Session, c) -> dict:
     spent = int(c.spent or 0)
     return {"objective": o, "label": LABEL[o], "measured": measured, "count": n, "costPer": (spent // n) if (measured and n) else None,
             "impressions": ev.get("impression", 0), "reach": reach, "clicks": ev.get("click", 0), "views": ev.get("view", 0), "spent": spent,
-            "note": None if measured else "Not measured yet: VibeLoop can't count this result for ads today."}
+            "note": None if measured else "Not measured yet: LoopVib can't count this result for ads today."}
 
 
 @router.get("/business/campaigns/{cid}/results")

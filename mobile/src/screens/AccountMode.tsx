@@ -9,6 +9,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, ToggleRow, Field, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { MultiIdentity } from './MultiIdentity';
 
 type Scope = { push: boolean; email: boolean; quietHours?: string | null };
 type AM = { mode: 'general' | 'professional' | 'organisation'; platform: 'hush' | 'glow' | 'both' | null; chosen: boolean; context: 'personal' | 'work';
@@ -20,7 +21,7 @@ const MODES: { id: AM['mode']; title: string; sub: string }[] = [
 ];
 
 export function AccountMode({ navigation }: any) {
-  const ads = useConfig(c => (c.cfg.features as any).adsManager === true); const { toast, show } = useToast(); const [am, setAm] = useState<AM | null>(null); const [err, setErr] = useState<string | null>(null);
+  const ads = useConfig(c => (c.cfg.features as any).adsManager === true); const multi = useConfig(c => (c.cfg.features as any).multiIdentity === true); const { toast, show } = useToast(); const [am, setAm] = useState<AM | null>(null); const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [confirm, setConfirm] = useState<Record<string, unknown> | null>(null); const [secret, setSecret] = useState('');
   const load = () => { if (!online()) { setErr('Sign in to change your account mode.'); return; } setErr(null); call<AM>('GET', '/me/account-mode').then(setAm).catch(e => setErr(e.message)); };
   usePulled(() => load());
@@ -38,7 +39,7 @@ export function AccountMode({ navigation }: any) {
   const setScope = (ctx: 'personal' | 'work', k: 'push' | 'email', v: boolean) => am && save({ notifications: { ...am.notifications, [ctx]: { ...am.notifications[ctx], [k]: v } } });
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.AccountMode.account_mode", "Account mode")} sub={$t("app.screens.AccountMode.how_you_use_vibeloop", "How you use VibeLoop")} />
+      <Header title={$t("app.screens.AccountMode.account_mode", "Account mode")} sub={$t("app.screens.AccountMode.how_you_use_vibeloop", "How you use LoopVib")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !am ? <SkeletonCard media={false} /> : (<>
         {!am.chosen ? <Section title={$t("app.screens.AccountMode.which_app_do_you_want", "Which app do you want?")}><Card>
           <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.AccountMode.you_can_switch_between_hush_and_glow_any", "You can switch between Hush and Glow any time.")}</Text>
@@ -55,6 +56,7 @@ export function AccountMode({ navigation }: any) {
           <Field value={secret} onChangeText={setSecret} placeholder={$t("app.screens.AccountMode.password_or_6_digit_code", "Password or 6-digit code")} secureTextEntry />
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title={$t("app.screens.AccountMode.confirm", "Confirm")} disabled={busy || !secret.trim()} onPress={confirmSend} /><Btn small kind="ghost" title={$t("app.screens.AccountMode.cancel", "Cancel")} onPress={() => { setConfirm(null); setSecret(''); }} /></View>
         </Card> : null}
+        {multi ? <MultiIdentity key={am.mode} show={show} /> : null}
         {am.mode !== 'general' ? <Section title={$t("app.screens.AccountMode.context", "Context")}><Card>
           <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.AccountMode.work_context_keeps_work_notifications_se", "Work context keeps work notifications separate.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['personal', 'work'] as const).map(c => <Chip key={c} label={c === 'work' ? 'Work' : 'Personal'} active={am.context === c} onPress={() => save({ context: c })} />)}</View>

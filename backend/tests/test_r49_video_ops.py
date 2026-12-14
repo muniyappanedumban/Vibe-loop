@@ -30,7 +30,7 @@ def test_off_and_the_limit(client, riya, monkeypatch):
         db.merge(M.Post(id="vo_1", author_id="usr_riya", kind="video", text="v", media_kind="video", media_url="/media/x.mp4")); db.commit()
     assert client.post("/posts/vo_1/suggest", headers=riya, json={"kind": "silence"}).status_code == 403
     monkeypatch.setitem(BASE["features"], "videoTimeline", True); monkeypatch.setitem(BASE["features"], "autoEdits", True)
-    assert client.post("/posts/vo_1/suggest", headers=riya, json={"kind": "silence"}).status_code == 402     # free limit 0 by default
+    r = client.post("/posts/vo_1/suggest", headers=riya, json={"kind": "silence"}); assert r.status_code == 402 and "plan" in r.json()["detail"]     # free limit 0 by default
     L = dict(BASE.get("limits") or {}); L["autoEditMinutes"] = 10; monkeypatch.setitem(BASE, "limits", L)
     assert client.post("/posts/vo_1/suggest", headers=riya, json={"kind": "silence"}).json() == {"status": "queued"}
     u = client.get("/me/video/usage", headers=riya).json(); assert u["usedSec"] == 0 and u["heldSec"] == 1   # held, not taken, before it's done

@@ -47,6 +47,9 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"POST"}, r"^/business/experiments$", "adworks.abTests"),
     ({"PUT"}, r"^/org/members/[^/]+$", "adworks.teamRoles"),      # taking somebody out of the team stays open
     (None, r"^/business/campaigns/[^/]+/audience$", "adworks.audienceReport"),
+    ({"POST"}, r"^/business/campaigns(/from-package)?$", "adworks.newCampaigns"),   # 12 Dec sweep: no new campaigns; running ones, edits and reports stay open
+    ({"POST"}, r"^/business/wallet/topup$", "adworks.walletTopup"),   # no new top-ups; balance, bills and invoices stay open
+    ({"POST"}, r"^/org/members$", "adworks.team"),                   # no new team members; removing someone stays open
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
     ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
     (None, r"^/me/not-interested(/.*)?$", "notInterested"),
@@ -66,6 +69,13 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"GET"}, r"^/me/(growth|audience/quality|audience-languages)$", "insights"),
     ({"POST"}, r"^/me/audience/review-request$", "insights"),
     ({"GET"}, r"^/catalog10k/public$", "catalog"),                                         # the Features catalogue section
+    # R185 area masters (owner, 8 Dec): a master OFF refuses NEW actions only. Leaving, archiving, deleting, reading and export stay open.
+    ({"POST"}, r"^/conv$", "messaging"),
+    ({"POST"}, r"^/conv/self$", "messaging"),
+    ({"POST"}, r"^/conv/[^/]+/(messages|messages/batch|planned|pay-request|file-request)$", "messaging"),
+    ({"POST"}, r"^/chats/[^/]+/messages$", "messaging"),
+    ({"POST"}, r"^/conv/[^/]+/(batch|catalogue-card|stickers|games|members|guests|rooms|rooms/template|rooms/[^/]+/join)$", "messaging"),      # new chat content, new people, new rooms, a game started
+    ({"GET"}, r"^/discovery/.*$", "discovery"),
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",
              "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "moodCircle", "richReplies", "hoodWatch", "places"]  # all default ON (see config_resolver.BASE)
@@ -112,7 +122,7 @@ class FeatureGateMiddleware:
         if scope["type"] == "http":
             flags = flags_for(scope["method"], route_path(scope)); h = dict(scope.get("headers") or [])
             from .feature_registry import CLIENT, PLATFORMS
-            plat = h.get(b"x-platform", b"").decode("latin-1")[:10].lower(); CLIENT.set({"platform": plat} if plat in PLATFORMS else None)
+            plat = h.get(b"x-platform", b"").decode("latin-1")[:10].lower(); CLIENT.set({"platform": plat, "version": h.get(b"x-app-version", b"").decode("latin-1")[:12] or None} if plat in PLATFORMS else None)
             if flags:
                 from starlette.concurrency import run_in_threadpool
                 auth = h.get(b"authorization", b"").decode("latin-1")

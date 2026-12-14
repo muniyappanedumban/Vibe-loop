@@ -1,10 +1,10 @@
-# VibeLoop public website — implementation report (2026-11-26)
+# LoopVib public website — implementation report (2026-11-26)
 
 Location: `~/Desktop/dendo/vibeloop-landing-website` (separate folder; the shared `vibeloop` repo was only read, never changed).
 Not a git repo yet, not deployed anywhere.
 
 ## Verified facts vs assumptions
-- Verified: brand = "VibeLoop by Dendo", crafted in Dharmapuri, Tamil Nadu (owner, 2026-11-26). App colours from `mobile/src/theme/tokens.ts`. Feature status from GAP_REGISTER + 2026-11-26 screen baseline (see CONTENT_SOURCES.md). Staging API `api-staging.vibeloop.dendoadd.in` is live (`/health` ok) with strict CORS.
+- Verified: brand = "LoopVib by Dendo", crafted in Dharmapuri, Tamil Nadu (owner, 2026-11-26). App colours from `mobile/src/theme/tokens.ts`. Feature status from GAP_REGISTER + 2026-11-26 screen baseline (see CONTENT_SOURCES.md). Staging API `api-staging.vibeloop.dendoadd.in` is live (`/health` ok) with strict CORS.
 - **Domain not verified.** `vibeloop.app` appears only as placeholder links in seed data, and today it serves a *different* site ("Vibeloop – Topic-first, vibe-driven content spaces", "VL" logo, Cloudflare/S3, last modified Feb 2026). Baseline screenshots: `evidence/baseline-vibeloop.app/`. So no canonical/sitemap is emitted and robots.txt blocks crawling until `VITE_SITE_URL` is set to a confirmed domain.
 - Website logo: `public/vibeloop-mark.svg` is a website variant of the app icon recoloured to the app palette (violet + lime dot) at the owner's request. The app's own icon (pink/orange) is unchanged — decide whether the app icon should match.
 
@@ -61,5 +61,5 @@ Still needed from the owner:
 1. Founder name, role, photo and story (not in any file) — the /about founder section appears automatically once `FOUNDER` in src/content/company.ts is filled.
 2. Legal review of the new privacy policy and terms (governing-law city, grievance officer name if required).
 3. A Dendo company founding year/mission if you want them stated.
-4. VibeLoop's own store links once it's published (the site does not claim it is on the stores).
+4. LoopVib's own store links once it's published (the site does not claim it is on the stores).
 5. Domain for the site (vibeloop.app serves an unrelated site).

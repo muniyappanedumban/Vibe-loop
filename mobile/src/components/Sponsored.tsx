@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { Seals } from './Seals';
 import { AudioPlayer } from './AudioPlayer';
 import { adAreaQuery } from '../lib/adArea';
@@ -13,7 +14,7 @@ import { adButton } from '../lib/adButton';
 import { sendReport, reportWords, ReportState } from '../lib/report';
 import { useFocus } from '../lib/focusView';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, Dimensions, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AdEvent, AdSeen, onScreen, seenOf } from '../lib/adSeen';
 import { VideoClip } from './VideoClip';
@@ -30,11 +31,15 @@ import { useConfig } from '../lib/config';
 import { same, scope } from '../lib/accountScope';
 import { joinResult } from '../lib/publicGroups';
 import { useMoney } from '../screens/Money2';
+import { Fx, useMotion } from '../lib/motion';
+import { MomentArt } from './MomentArt';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
-export type Place = 'feed' | 'explore' | 'settings' | 'flicks' | 'blinks' | HushPlace;
+export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | HushPlace;
 const isHush = (p: Place) => p.startsWith('hush_');
-type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string };
+type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string; /** plain sentences for this viewer, from the server */ why?: string[] };
+/** The kind of device, for ads made for one kind (contract v1 §5). A size, nothing that names the phone. */
+const adForm = () => { const { width, height } = Dimensions.get('window'); return Platform.OS === 'web' && width >= 1024 ? 'computer' : Math.min(width, height) >= 600 ? 'tablet' : 'mobile'; };
 const SESSION = Math.random().toString(36).slice(2, 14);
 const HIDDEN_KEY = 'vibeloop-hidden-ads';
 let hidden: Set<string> | null = null;
@@ -57,7 +62,7 @@ export function useAd(place: Place) {
   useEffect(() => {
     if (!on || (mod === 'chat') !== isHush(place) || !online()) { setAd(null); return; }   // each side only asks for its own places
     let alive = true;
-    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
+    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}${(useConfig.getState().cfg.features as any).adsDevice === true ? `&form=${adForm()}` : ''}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
   }, [on, mod, place, again]);
   return (mod === 'chat') !== isHush(place) ? null : ad;
@@ -120,17 +125,18 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
   const own = useState<'menu' | 'why' | null>(null); const [open, setOpen] = state ?? own; const [why, setWhy] = useState<string | null>(null); const [reported, setReported] = useState<ReportState>('idle'); const [no, setNo] = useState<string | null>(null);
   const K = pal ?? C;   // Hush rows pass the Hush palette
   const fg = dark ? '#fff' : K.ink; const soft = dark ? 'rgba(255,255,255,.8)' : K.inkSoft;
-  const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(`${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
+  const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(ad.why?.length ? `${ad.why.map(w => w.replace(/\.?$/, '.')).join(' ')} Paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}` : `${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
   const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); if (ad.campaignId) call('POST', `/ads/${ad.campaignId}/hide`).catch(() => {}); onHide(); };
   const report = () => { setNo(null); sendReport(call, `ad:${ad.campaignId ?? ad.id}`, 'Reported from a sponsored post', setReported, setNo); };
   const trigger = <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.Sponsored.ad_options", "Ad options")}><Icon name="more" size={20} color={soft} /></Pressable>;
   if (part === 'trigger') return trigger;
   if (part === 'panel') return open ? (
     <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: K.line, backgroundColor: K.bg }}>
+      {open === 'why' ? <View style={{ paddingHorizontal: 12 }}><MomentArt motionKey="both.moment_adsloc_35" size={28} /></View> : null}
       {open === 'why' ? <Text style={[T.small, { color: K.ink, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
         <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.why_this_ad", "Why this ad")}</Text></Pressable>
         <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.hide_this_ad", "Hide this ad")}</Text></Pressable>
-        <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text></Pressable>
+        <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>
         {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
       </>)}
     </View>) : null;
@@ -139,10 +145,11 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
       <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.Sponsored.ad_options", "Ad options")}><Icon name="more" size={20} color={soft} /></Pressable>
       {open ? (
         <View style={[st.menu, dark && { backgroundColor: 'rgba(14,24,56,.92)', borderColor: 'transparent' }]}>
+          {open === 'why' ? <View style={{ paddingHorizontal: 12 }}><MomentArt motionKey="both.moment_adsloc_35" size={28} /></View> : null}
           {open === 'why' ? <Text style={[T.small, { color: fg, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
             <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.why_this_ad", "Why this ad")}</Text></Pressable>
             <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.hide_this_ad", "Hide this ad")}</Text></Pressable>
-            <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text></Pressable>
+            <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>
         {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
           </>)}
         </View>) : null}
@@ -151,9 +158,10 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 }
 
 /** Feed / Explore / Control Room card. Renders nothing without an ad (or in Hush). */
-export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings' }) {
+export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' | 'settings' }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
   const cards = useConfig(s => (s.cfg.features as any).adCards === true);
+  const moLabel = useMotion('glow.sponsored_label'); const moCta = useMotion('glow.ad_card_cta');   // R124: both default OFF in the catalogue
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
@@ -164,17 +172,17 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings
     <View ref={ev.box} collapsable={false}><Card style={{ marginBottom: 16, padding: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
         <View style={st.logo}><Icon name="shop" size={16} color={C.violet} /></View>
-        <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Seals of={ad} /></View><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></View>
+        <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Seals of={ad} /></View><Fx on={moLabel} kind="shimmer"><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></Fx></View>
         <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
       {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /> : null}
-      {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}   {/* plays only on tap: AudioPlayer never autoplays */}
+      {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}{/* plays only on tap: AudioPlayer never autoplays */}
       <View style={[{ padding: 12 }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}
         {cards ? <AdEventLine e={(cr as any)?.event} /> : null}
-        {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /> : null}
+        {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Fx on={moCta} kind="pop" trigger={ad.campaignId ?? ad.id}><Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /></Fx> : null}
         {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }, textAd && { color: ts.fg }]}>{go.under}</Text> : null}
       </View>
     </Card></View>
@@ -211,12 +219,12 @@ export const TEXT_LOOK: Record<string, { bg: string; fg: string; bar?: string }>
   classic: { bg: C.bg, fg: C.ink }, bold: { bg: '#111111', fg: '#ffffff' }, spotlight: { bg: '#6D28D9', fg: '#ffffff' }, minimal: { bg: 'transparent', fg: C.ink },
   announcement: { bg: C.bg, fg: C.ink, bar: '#2563EB' }, offer: { bg: '#FEF3C7', fg: '#422006' }, hiring: { bg: C.bg, fg: C.ink, bar: '#059669' }, event: { bg: '#EEF2FF', fg: '#1E1B4B' },
 };
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 120, backgroundColor: 'rgba(0,0,0,.62)' },   // the label is readable on any picture
   logo: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
   menu: { position: 'absolute', right: 0, top: 26, width: 230, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, zIndex: 20, elevation: 8, shadowColor: '#0E1838', shadowOpacity: 0.15, shadowRadius: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, rowT: { fontWeight: '700' },
-});
+}));
 
 /** A Hush sponsored row (chat list, Moods, Channels): compact, in the Hush look, always labelled Sponsored with the
  *  advertiser's name, and with the same Why this ad · Hide · Report menu. Renders nothing unless the server sent an ad. */
@@ -245,11 +253,11 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
     </View>
   );
 }
-const hst = StyleSheet.create({
+const hst = liveSheet(() => StyleSheet.create({
   wrap: { borderWidth: 1, borderColor: CC.line, borderRadius: 14, marginVertical: 6, overflow: 'hidden', backgroundColor: CC.surface },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
   thumb: { width: 44, height: 44, borderRadius: 10 }, blank: { backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, color: CC.inkSoft }, title: { fontWeight: '700', color: CC.ink }, body: { fontSize: 13, color: CC.inkSoft },
   cta: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: CC.line }, ctaT: { fontWeight: '700', color: CC.ink, fontSize: 13 },
-});
+}));
 

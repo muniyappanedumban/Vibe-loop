@@ -1,6 +1,6 @@
-// All Switches (R94 J3 F1/F2): what a switch really is when no layer sets it, and which feature keys are listed.
+// All switches (R94 J3 F1/F2): what a switch really is when no layer sets it, and which feature keys are listed.
 // The server's registry (/admin/features/registry) is the truth: an unset feature is its code default (almost always OFF), never "ON".
-export type RegRow = { key: string; default: boolean };
+export type RegRow = { key: string; default: boolean; sensitivity?: 'normal' | 'money' | 'protected' };   // sensitivity: the server's registry (feature_registry)
 
 /** A plain features.<key> (not a Hush / Glow side like "glow.x"), as it is set on config layers. */
 export const isPlainKey = (k: string) => !k.includes('.');
@@ -9,7 +9,7 @@ export const isPlainKey = (k: string) => !k.includes('.');
 export function featureKeys(own: readonly string[], reg: RegRow[] | null | undefined): string[] {
   const out = [...own]; const seen = new Set(own);
   for (const r of reg ?? []) if (isPlainKey(r.key) && !seen.has(r.key)) { seen.add(r.key); out.push(r.key); }
-  return out;
+  return out.filter(k => !(k in PLANNED_SWITCHES));   // L1792: switches with no feature behind them stay in deadSwitches.ts, hidden from the lists
 }
 
 /** ON or OFF as the app will see it. A value set on a layer wins; unset = the registry default; not in the registry = OFF (safe). */
@@ -24,10 +24,12 @@ export function registryDefaults(reg: RegRow[] | null | undefined): Record<strin
   return Object.fromEntries((reg ?? []).filter(r => isPlainKey(r.key)).map(r => [r.key, r.default === true]));
 }
 
-import { DEAD_FEATURES } from './deadSwitches';
+import { DEAD_FEATURES, NOT_BUILT, PLANNED_SWITCHES } from './deadSwitches';
 /** R114 / Question 61: features no code reads (kept true by backend/tests/test_dead_switches.py). Shown NOT CONNECTED and can't be switched. */
-export const DEAD: ReadonlySet<string> = new Set(DEAD_FEATURES);
+export const DEAD: ReadonlySet<string> = new Set([...DEAD_FEATURES, ...Object.keys(PLANNED_SWITCHES)]);
+/** Why a NOT CONNECTED switch is there: what it is for and which lane connects it (L1792). */
+export const deadNote = (k: string): string => NOT_BUILT[k] ? `NOT BUILT yet: ${NOT_BUILT[k]}. Changing it does nothing.` : PLANNED_SWITCHES[k] ? `NOT CONNECTED yet: ${PLANNED_SWITCHES[k]}.` : DEAD_NOTE;
 export const DEAD_NOTE = 'NOT CONNECTED: nothing in the server, app or web reads this switch, so changing it would do nothing.';
 
 /** The Games filter: `games`, `game_chess`, `gameRewards`, `brandGames`; not a word that only starts the same way (`gamerTag`). */
-export const isGameSwitch = (k: string): boolean => /^games?(?![a-z])|Games?(?![a-z])/.test(k);
+export const isGameSwitch = (k: string): boolean => /(?:^games?|Games?)(?![a-z])/.test(k);

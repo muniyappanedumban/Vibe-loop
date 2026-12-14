@@ -36,7 +36,7 @@ function SeriesList({ navigation, u: { busy, run } }: any) {
         {s.posts.map((id, i) => <Row key={id} icon="play" title={`Episode ${i + 1}`} onPress={() => navigation.navigate('PostDetail', { id })} />)}
         <Field placeholder={$t("app.screens.CreatorPlan.next_episode", "Next episode")} value={ep} onChangeText={setEp} maxLength={80} />
         <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t("app.screens.CreatorPlan.add_episode", "Add episode")} disabled={busy || !ep.trim()} onPress={() => plan(s, [...s.plan, { title: ep.trim(), note: '' }])} />
-          <Btn small kind="danger" title={sure === s.id ? 'Yes, delete the series' : 'Delete'} disabled={busy} onPress={() => { if (sure !== s.id) return setSure(s.id); run(async () => { await call('DELETE', `/me/series/${s.id}`); load(); }, 'Deleted. Your Drops stay.'); }} /></View></> : null}
+          <Btn small kind="danger" title={sure === s.id ? 'Yes, delete the series' : 'Delete'} disabled={busy} onPress={() => { if (sure !== s.id) return setSure(s.id); run(async () => { await call('DELETE', `/me/series/${s.id}`); load(); }, 'Deleted. Your posts stay.'); }} /></View></> : null}
     </Card>)}
     <Section title={$t("app.screens.CreatorPlan.new_series", "New series")}><Card><Field placeholder={$t("app.screens.CreatorPlan.name_of_the_series", "Name of the series")} value={title} onChangeText={setTitle} maxLength={80} />
       <Btn small title={$t("app.screens.CreatorPlan.create", "Create")} disabled={busy || title.trim().length < 2} onPress={() => run(async () => { await call('POST', '/me/series', { title: title.trim() }); setTitle(''); load(); })} /></Card></Section></>}</>;
@@ -64,7 +64,7 @@ function Reviews({ navigation, u: { busy, run } }: any) {
   const say = (r: Review, status: string) => run(async () => { await call('POST', `/reviews/${r.id}`, { status, note: note[r.id] ?? '' }); load(); }, 'Sent');
   const see = (r: Review) => navigation.navigate('PostDetail', { id: r.postId });
   return <>{wait ?? <>
-    <Section title={$t("app.screens.CreatorPlan.asked_of_you", "Asked of you")}>{a!.toMe.length ? a!.toMe.slice().reverse().map(r => <Card key={r.id} style={{ marginBottom: 10 }}><Row icon="eye" title={`${r.with}’s Drop`} sub={r.note || undefined} onPress={() => see(r)} />
+    <Section title={$t("app.screens.CreatorPlan.asked_of_you", "Asked of you")}>{a!.toMe.length ? a!.toMe.slice().reverse().map(r => <Card key={r.id} style={{ marginBottom: 10 }}><Row icon="eye" title={`${r.with}’s post`} sub={r.note || undefined} onPress={() => see(r)} />
       {r.status === 'open' ? <><Field placeholder={$t("app.screens.CreatorPlan.your_answer", "Your answer (optional)")} value={note[r.id] ?? ''} onChangeText={v => setNote({ ...note, [r.id]: v })} maxLength={1000} multiline /><View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={SAID.approved} disabled={busy} onPress={() => say(r, 'approved')} /><Btn small kind="ghost" title={$t("app.screens.CreatorPlan.ask_for_changes", "Ask for changes")} disabled={busy} onPress={() => say(r, 'changes')} /></View></> : <Text style={T.small}>{SAID[r.status]}</Text>}</Card>) : <Text style={T.small}>{$t("app.screens.CreatorPlan.nobody_asked_you", "Nobody has asked you yet.")}</Text>}</Section>
     <Section title={$t("app.screens.CreatorPlan.your_drops", "Your Drops")}>{a!.byMe.length ? <Card>{a!.byMe.slice().reverse().map(r => <Row key={r.id} icon="eye" title={`${r.with}: ${SAID[r.status]}`} sub={r.reply || undefined} onPress={() => see(r)} />)}</Card> : <Text style={T.small}>{$t("app.screens.CreatorPlan.ask_from_the_menu", "Open the menu of a Drop and choose Drop tools to ask somebody.")}</Text>}</Section></>}</>;
 }
@@ -85,10 +85,10 @@ export function DropTools({ route }: any) {
 }
 
 const WHY: [string, string][] = [['i_am_in_it', 'I am in it'], ['private_info', 'It shows something private'], ['my_content', 'It is mine'], ['outdated', 'It is out of date'], ['other', 'Something else']];
-/** Of somebody else's Drop, from its menu: a polite question. Reporting to VibeLoop stays as it is. */
+/** Of somebody else's Drop, from its menu: a polite question. Reporting to LoopVib stays as it is. */
 export function AskRemoval({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''); const [why, setWhy] = useState(''); const [note, setNote] = useState(''); const { toast, busy, run } = useRun();
-  return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorPlan.ask_them_to_take_it_down", "Ask them to take it down")} sub={$t("app.screens.CreatorPlan.they_see_your_name", "They see your name and decide. To tell VibeLoop, use Report instead.")} /><Card>
+  return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorPlan.ask_them_to_take_it_down", "Ask them to take it down")} sub={$t("app.screens.CreatorPlan.they_see_your_name", "They see your name and decide. To tell LoopVib, use Report instead.")} /><Card>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{WHY.map(([k, l]) => <Chip key={k} label={l} active={why === k} onPress={() => setWhy(k)} />)}</View>
     <Field placeholder={$t("app.screens.CreatorPlan.say_more", "Say more (optional)")} value={note} onChangeText={setNote} maxLength={300} multiline />
     <Btn title={$t("app.screens.CreatorPlan.send", "Send")} disabled={busy || !why} onPress={() => run(async () => { await call('POST', `/posts/${id}/removal-request`, { reason: why, note: note.trim() }); navigation.goBack(); })} /></Card></Screen>{toast}</View>;

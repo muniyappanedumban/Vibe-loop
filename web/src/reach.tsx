@@ -4,7 +4,7 @@
 import { FormCounts, LeadStep, LeadTools } from './leadTools';
 import { formName } from './optional';
 import { useState } from 'react';
-import { api, download, rupees, when, type Advertiser } from './api';
+import { api, ApiError, download, fromIstInput, rupees, toIstInput, when, type Advertiser } from './api';
 import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
@@ -14,7 +14,7 @@ import { useKept } from './kept';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
-    ['/campaigns/new', 'Ad campaign', 'Sponsored post or profile on Glow feed, Explore, Flicks or Blinks. Quick or advanced setup.'],
+    ['/campaigns/new', 'Ad campaign', 'Sponsored post or profile on Glow feed, Explore, short videos or stories. Quick or advanced setup.'],
     ['/compose', 'Post to Glow', 'An ordinary (organic) post from your business — no payment.'],
     ['/installs', 'App install campaign', 'Send people to your app store page; installs are reported only when verified.'],
     ...(forms ? [['/forms', 'Lead form', 'A consented enquiry form you can place in posts, groups, a web link or a QR code.'] as [string, string, string]] : []),
@@ -22,7 +22,7 @@ export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   return (
     <section data-mscreen="CreateHub" className="page">
       <h1>Create</h1>
-      {adv.status !== 'verified' && <div className="notice">You can prepare drafts now. Paying and submitting wait until VibeLoop verifies your business.</div>}
+      {adv.status !== 'verified' && <div className="notice">You can prepare drafts now. Paying and submitting wait until LoopVib verifies your business.</div>}
       <div className="cards">{tiles.map(([to, t, d]) => <button key={to} className="card" style={{ textAlign: 'left' }} onClick={() => go(to)}><h2 style={{ marginTop: 0 }}>{t}</h2><p className="muted small">{d}</p></button>)}</div>
     </section>
   );
@@ -48,14 +48,14 @@ export function Audiences() {
 // ---------------- OneForm lead forms (#269) ----------------
 type Form = { id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null; targetCount?: number | null; refused?: string | null; join?: Join | null };
 type Join = { kind: 'group' | 'town'; refId: string; title?: string };
-type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
+type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number; followUpAt?: number | null; billing?: { billed: boolean; amount: number; reason: string } };
 const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest', 'feedback', 'hiring', 'client_vendor', 'business_meeting', 'app_promotion'];
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
 
 export function LeadForms() {
   const q = useLoad(() => api<Form[]>('/lead-forms'), []);
   const [open, setOpen] = useState<string | null>(null); const [creating, setCreating] = useState(false);
-  if (q.error?.status === 403) return <section data-mscreen="LeadForms" className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">VibeLoop hasn't turned lead forms on for your account yet.</Empty></section>;
+  if (q.error?.status === 403) return <section data-mscreen="LeadForms" className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">LoopVib hasn't turned lead forms on for your account yet.</Empty></section>;
   return (
     <section data-mscreen="LeadForms" className="page">
       <div className="page__head"><h1>Lead forms</h1><button className="btn btn--primary" onClick={() => setCreating(!creating)}>{creating ? 'Close' : 'New form'}</button></div>
@@ -78,15 +78,20 @@ function FormGroup({ id, join, changed }: { id: string; join: Join | null; chang
   const n = useLoad(() => api<Record<string, number>>(`/lead-forms/${id}/invites`), [id]);
   const val = (j: Join | null) => j ? `${j.kind}:${j.refId}` : '';
   const set = (v: string) => a.run(async () => { const i = v.indexOf(':'); await api(`/lead-forms/${id}/join`, { method: 'PUT', body: { join: v ? { kind: v.slice(0, i), refId: v.slice(i + 1) } : null } }); setDone(null); changed(); });
+  const [off, setOff] = useState(false);   // features.leadChat: the server answers 404 while it is off, and the button goes away
+  const makeGroup = () => a.run(async () => {
+    try { const r = await api<{ cap: number }>(`/lead-forms/${id}/auto-group`, { method: 'POST' }); setDone(`Group made · up to ${r.cap.toLocaleString('en-IN')} people`); t.reload(); changed(); }
+    catch (e) { if (e instanceof ApiError && e.status === 404) { setOff(true); return; } throw e; } });
   const invite = () => a.run(async () => { const r = await api<{ queued: number; skipped: Record<string, number> }>(`/lead-forms/${id}/invites`, { method: 'POST', body: { all: true } });
     setDone([`${r.queued} invited`, ...Object.entries(r.skipped).filter(([, k]) => k).map(([w, k]) => `${k} ${SKIPPED[w] ?? w}`)].join(' · ')); n.reload(); });
   return (
     <div data-mscreen="FormGroup" className="card"><h2>Group</h2>
-      <Gate q={t}>{ts => <Field label="People who answer can join" hint={ts.length ? 'Each person chooses. Nobody is added without agreeing.' : 'You don’t run a group or Hood yet.'}><select value={val(join)} disabled={a.busy} onChange={e => set(e.target.value)}><option value="">No group</option>
+      <Gate q={t}>{ts => <Field label="People who answer can join" hint={ts.length ? 'Each person chooses. Nobody is added without agreeing.' : 'You don’t run a group yet.'}><select value={val(join)} disabled={a.busy} onChange={e => set(e.target.value)}><option value="">No group</option>
         {join && !ts.some(x => val(x) === val(join)) ? <option value={val(join)}>A group you no longer run</option> : null}{ts.map(x => <option key={val(x)} value={val(x)}>{x.title}</option>)}</select></Field>}</Gate>
       {join || n.data?.pending ? <div className="row">{join ? <button className="btn" disabled={a.busy} onClick={async () => { if (await ask('Invite everybody who answered this form and agreed to be contacted?', 'Invite')) invite(); }}>Invite people who answered</button> : null}
         {n.data?.pending ? <button className="btn btn--link" disabled={a.busy} onClick={() => a.run(async () => { await api(`/lead-forms/${id}/invites`, { method: 'DELETE' }); setDone(null); n.reload(); })}>Take back open invitations</button> : null}
         {n.data ? <span className="muted small">{`${n.data.pending ?? 0} waiting · ${n.data.accepted ?? 0} accepted · ${n.data.declined ?? 0} declined`}</span> : null}</div> : null}
+      {!join && !off ? <div className="row"><button className="btn btn--link" disabled={a.busy} onClick={makeGroup}>Make a Hush group for this form</button><span className="muted small">You run it; people who answer join only if they agree.</span></div> : null}
       {done ? <p className="small" role="status">{done}</p> : null}<FormError err={a.err} />
     </div>
   );
@@ -115,12 +120,14 @@ function FormBuilder({ done }: { done: () => void }) {
 }
 
 function FormInbox({ id }: { id: string }) {
-  const q = useLoad(() => api<Resp[] | { responses: Resp[] }>(`/lead-forms/${id}/responses`).then(r => Array.isArray(r) ? r : r.responses ?? []), [id]);
+  const [due, setDue] = useState(false);      // L1547: only the follow-ups that are due
+  const q = useLoad(() => api<Resp[] | { responses: Resp[] }>(`/lead-forms/${id}/responses${due ? '?due=true' : ''}`).then(r => Array.isArray(r) ? r : r.responses ?? []), [id, due]);
+  const followUp = (rid: string, at: number) => a.run(async () => { await api(`/lead-forms/${id}/responses/${rid}`, { method: 'PATCH', body: { followUpAt: at } }); q.reload(); });
   const a = useAction(); const [link, setLink] = useState<string | null>(null);
   const triage = (rid: string, status: string) => a.run(async () => { await api(`/lead-forms/${id}/responses/${rid}`, { method: 'PATCH', body: { status } }); q.reload(); });
   return (
     <div data-mscreen="FormInbox" className="card">
-      <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><span className="grow" />
+      <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><label className="small"><input type="checkbox" checked={due} onChange={e => setDue(e.target.checked)} /> Follow-ups due</label><span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
         <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`))}>Export CSV</button>
         {(['xlsx', 'pdf'] as const).map(x => <button key={x} className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.${x}`, `lead-form-${id}.${x}`))}>{x === 'xlsx' ? 'Excel' : 'PDF'}</button>)}
@@ -128,9 +135,11 @@ function FormInbox({ id }: { id: string }) {
       {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
       <FormError err={a.err} />
       <FormCounts id={id} seen={q.data?.length ?? 0} />
-      <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th><th scope="col">Charged</th></tr></thead>
+      <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th><th scope="col">Follow up (IST)</th><th scope="col">Charged</th></tr></thead>
         <tbody>{rs.map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
-          <td style={{ minWidth: 180 }}><LeadStep r={r} busy={a.busy} set={s => triage(r.id, s)} /><LeadTools form={id} r={r} done={q.reload} /></td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
+          <td style={{ minWidth: 180 }}><LeadStep r={r} busy={a.busy} set={s => triage(r.id, s)} /><LeadTools form={id} r={r} done={q.reload} /></td>
+          <td><input type="datetime-local" aria-label="Follow up on" value={r.followUpAt ? toIstInput(r.followUpAt) : ''} disabled={a.busy} onChange={e => e.target.value && followUp(r.id, fromIstInput(e.target.value))} />
+            {r.followUpAt ? <button className="btn btn--link small" disabled={a.busy} onClick={() => followUp(r.id, 0)}>Clear</button> : null}</td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
         : <Empty title="No responses yet" />}</Gate>
     </div>
   );

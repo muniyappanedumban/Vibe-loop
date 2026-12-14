@@ -24,7 +24,7 @@ export function Cheers({ route }: any) {
     <Header title={$t("app.screens.SocOriginals.secret_cheer", "Secret Cheer")} sub={to ? `Send ${route?.params?.name ?? 'them'} a kind word — they won't see it's you` : 'Kind words people sent you'} />
     {to ? <Card><Field value={t} onChangeText={setT} placeholder={$t("app.screens.SocOriginals.say_something_kind", "Say something kind")} maxLength={200} multiline />
       <Btn title={$t("app.screens.SocOriginals.send_cheer", "Send cheer")} disabled={t.trim().length < 3} onPress={send} style={{ marginTop: 8 }} />
-      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.SocOriginals.cheers_are_anonymous_to_the_person_but_v", "Cheers are anonymous to the person, but VibeLoop can see who sent one if it's reported.")}</Text></Card>
+      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.SocOriginals.cheers_are_anonymous_to_the_person_but_v", "Cheers are anonymous to the person, but LoopVib can see who sent one if it's reported.")}</Text></Card>
     : err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <>
       <Card style={{ marginBottom: 10 }}><Row icon="heart" title={$t("app.screens.SocOriginals.receive_cheers", "Receive cheers")} right={<Toggle value={d.on} onChange={v => call('PUT', '/me/cheers', { on: v }).catch(e => show(off(e), 'err')).then(load)} label={$t("app.screens.SocOriginals.receive_cheers", "Receive cheers")} />} /></Card>
       {d.items.length ? d.items.map(c => <Card key={c.id} style={{ marginBottom: 8 }}><Text style={T.body}>{c.text}</Text>

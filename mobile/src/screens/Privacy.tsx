@@ -1,11 +1,13 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { saveText } from '../lib/savePng';
+import { noGreen } from '../theme/skylineTheme';
 import { DetailsForm } from './Winners';
 import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useState } from 'react';
-import { View, Text, ActivityIndicator, Share, Platform } from 'react-native';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
@@ -13,9 +15,11 @@ import { confirmsHandle } from '../lib/confirmHandle';
 import { call, useSession, useGate } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { forgetSealed } from '../chat/sealGate';
+import { deleteMyDay, myDayLeaves } from '../lib/myDayStore';
 import { ago } from '../lib/util';
 import { canServer } from '../lib/capabilities';
-import { useConfig } from '../lib/config';
+import { useConfig, useFeature } from '../lib/config';
+import { Mo } from '../lib/motionKit';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -35,37 +39,39 @@ export function DeleteAccount({ navigation }: any) {
     setBusy(true);
     try {
       const r = await call<any>('POST', '/me/delete', { confirm });
-      const me = useSession.getState().activeId; await signOut(); await forgetSealed(me); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+      const me = useSession.getState().activeId; await signOut(); await forgetSealed(me);
+      if (me) await (r.deleted ? deleteMyDay(me) : r.deleteAt ? myDayLeaves(me, r.deleteAt) : Promise.resolve()).catch(() => {});      // My Day notes are only on this phone
+      navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] });
       if (r.deleted) return;
     } catch (e: any) { if (e?.status === 403 || e?.status === 409) setAskTeam(true); show(e.message, 'err'); } finally { setBusy(false); }
   };
-  // The server may not let people delete it themselves (admin switch, staff accounts): then the VibeLoop team does it.
+  // The server may not let people delete it themselves (admin switch, staff accounts): then the LoopVib team does it.
   const requestDeletion = () => {
     if (busy || !confirmsHandle(confirm, handle)) return;
-    setBusy(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAskTeam(false); setConfirm(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false));
+    setBusy(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the LoopVib team'); setAskTeam(false); setConfirm(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false));
   };
   const cancel = async () => { setBusy(true); try { await call('POST', '/me/deletion/cancel'); show('Deletion cancelled — welcome back'); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave VibeLoop for good")} />
+        <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave LoopVib for good")} />
         {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : d.scheduled ? (
-          <Card style={{ borderColor: C.danger }}>
+          <Mo motionKey="both.r72_shared_delete_steps_plain" now><Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>{$t("app.screens.Privacy.your_account_is_scheduled_for_deletion", "Your account is scheduled for deletion")}</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} {$t("app.screens.Privacy.changed_your_mind_keep_it", "Changed your mind? Keep it.")}</Text>
             {d.waits ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Privacy.there_is", "There is")} {d.waits}. The account stays hidden from others and is erased once that is settled.</Text> : null}
             <Btn title={busy ? 'Working…' : 'Keep my account'} kind="ink" disabled={busy} onPress={cancel} />
-          </Card>
+          </Card></Mo>
         ) : (
           <Card>
             <Text style={T.h3}>{$t("app.screens.Privacy.what_happens", "What happens")}</Text>
-            <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• {d.erasureHeld ? 'Your account is fully erased after a review, within the period the law allows' : `Your account is erased after the grace period (usually ${d.graceDays ?? 30} days)`}. Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, Blinks, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
-            {canDeactivate ? <Btn small kind="ghost" title={$t("app.screens.Privacy.just_need_a_break_deactivate_instead", "Just need a break? Deactivate instead")} icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} /> : null}
+            <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• {d.erasureHeld ? 'Your account is fully erased after a review, within the period the law allows' : `Your account is erased after the grace period (usually ${d.graceDays ?? 30} days)`}. Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, stories, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
+            {canDeactivate ? <Btn small kind="ghost" title={$t("app.screens.Privacy.just_need_a_break_deactivate_instead", "Deactivate instead")} icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} /> : null}
             <Btn small kind="ghost" title={$t("app.screens.Privacy.download_my_data_first", "Download my data first")} icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
             <Btn kind="danger" title={busy ? 'Deleting…' : 'Delete my account'} disabled={busy || confirm.trim().length < 2} onPress={del} />
             {askTeam ? <>
-              <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The VibeLoop team deletes your account after checking the request. This can’t be undone by you.")}</Text>
+              <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The LoopVib team deletes your account after checking the request. This can’t be undone by you.")}</Text>
               <Btn small kind="danger" title={busy ? 'Sending…' : 'Send deletion request'} disabled={busy || !confirmsHandle(confirm, handle)} onPress={requestDeletion} />
             </> : null}
           </Card>
@@ -87,7 +93,7 @@ export function DeactivateAccount({ navigation }: any) {
       const sec = secret.trim(); const body: any = { confirm: confirm.trim() };
       if (sec) /^\d{6}$/.test(sec) ? (body.totp = sec) : (body.password = sec);
       await call('POST', '/me/deactivate', body);
-      await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+      await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] });
     } catch (e: any) { if (e?.status === 403 && !/suspended/i.test(String(e.message))) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
     finally { setBusy(false); }
   };
@@ -97,7 +103,7 @@ export function DeactivateAccount({ navigation }: any) {
       <Header title={$t("app.screens.Privacy.take_a_break", "Take a break")} sub={$t("app.screens.Privacy.deactivate_your_account_for_a_while", "Deactivate your account for a while")} />
       <Card>
         <Text style={T.h3}>{$t("app.screens.Privacy.what_happens", "What happens")}</Text>
-        <Text style={[T.small, { marginTop: 8 }]}>• Your profile, Drops, Blinks and Moods are hidden from everyone.{'\n'}• People can't message, call or follow you, and you get no notifications.{'\n'}• You're signed out on every device.{'\n'}• Nothing is deleted. Sign in again any time to come back as you were.</Text>
+        <Text style={[T.small, { marginTop: 8 }]}>• Your profile, posts, stories and Moods are hidden from everyone.{'\n'}• People can't message, call or follow you, and you get no notifications.{'\n'}• You're signed out on every device.{'\n'}• Nothing is deleted. Sign in again any time to come back as you were.</Text>
         <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
         {need ? <Field label={$t("app.screens.Privacy.password_or_6_digit_authenticator_code", "Password or 6-digit authenticator code")} value={secret} onChangeText={setSecret} secureTextEntry /> : null}
         <Btn kind="ink" title={busy ? 'Working…' : 'Deactivate for now'} disabled={busy || confirm.trim().length < 2} onPress={go} />
@@ -116,17 +122,14 @@ export function MyData() {
       const json = JSON.stringify(d, null, 2);
       const counts = `${d.posts.length} posts · ${d.comments.length} comments · ${d.chats.length} chats · ${d.media.length} files · ${d.securityEvents.length} security events`;
       setSum(counts);
-      let saved = false;
-      if (Platform.OS === 'android') {
-        try {
-          const { Directory } = require('expo-file-system');
-          const dir = await Directory.pickDirectoryAsync();
-          const f = dir.createFile(`vibeloop-${d.account.handle.replace('@', '')}-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
-          await f.write(json); saved = true; show('Saved your data file');
-        } catch { /* user cancelled the folder picker, or saving isn't supported → share instead */ }
-      }
-      if (!saved) await Share.share({ title: 'My VibeLoop data', message: json.length > 90000 ? json.slice(0, 90000) + '\n…(truncated — save to a folder for the full file)' : json });
+      if (await saveText(json, `loopvib-${d.account.handle.replace('@', '')}-${new Date().toISOString().slice(0, 10)}`, 'json')) show($t("app.screens.Privacy.data_saved", "Saved your data file"));
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const graphOn = useFeature('graphExport');   // L1650 (OFF)
+  const graph = async () => {
+    setBusy(true);
+    try { const d = await call<any>('GET', '/me/graph', undefined, 60000); await saveText(d.csv, 'loopvib-people', 'csv'); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
     <View style={{ flex: 1 }}>
@@ -135,8 +138,12 @@ export function MyData() {
         <Card>
           <Text style={T.small}>{$t("app.screens.Privacy.one_json_file_with_your_account_profile_", "One JSON file with your account, profile, settings, posts, comments, Hush chats (encrypted messages stay encrypted), uploads list, devices, security events and appeals. You can download it 3 times per hour.")}</Text>
           <Btn title={busy ? 'Preparing…' : 'Download my data'} icon="download" disabled={busy} onPress={run} style={{ marginTop: 12 }} />
-          {sum ? <Text style={[T.small, { marginTop: 10 }]}>{sum}</Text> : null}
+          {sum ? <Mo motionKey="both.r72_shared_export_ready_tick" now><Text style={[T.small, { marginTop: 10 }]}>{sum}</Text></Mo> : null}
         </Card>
+        {graphOn ? <Card style={{ marginTop: 12 }}>
+          <Text style={T.small}>{$t('app.screens.Privacy.graph_sub', 'A spreadsheet (CSV) of your followers and the people you follow: handle and name only.')}</Text>
+          <Btn kind="ghost" title={$t('app.screens.Privacy.graph_btn', 'Download who I follow')} icon="download" disabled={busy} onPress={graph} style={{ marginTop: 12 }} />
+        </Card> : null}
         <DetailsForm savedOnly />
       </Screen>
       {toast}
@@ -158,7 +165,7 @@ export function AccountStanding({ navigation }: any) {
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const AppealBtn = ({ kind, target = '' }: { kind: string; target?: string }) => !d?.appealsOn ? null : pending(kind, target)
-    ? <Tag label={$t("app.screens.Privacy.appeal_open", "APPEAL OPEN")} color={C.tangerine} bg="#FFF4D6" />
+    ? <Tag label={$t("app.screens.Privacy.appeal_open", "APPEAL OPEN")} color={C.tangerine} bg={C.warnSoft} />
     : <Btn small kind="ghost" title={$t("app.screens.Privacy.appeal", "Appeal")} onPress={() => { setOpen({ kind, target }); setReason(''); }} />;
   return (
     <View style={{ flex: 1 }}>
@@ -168,7 +175,7 @@ export function AccountStanding({ navigation }: any) {
           {signedIn ? <Btn small kind="ghost" title={$t("app.screens.Privacy.try_again", "Try again")} style={{ marginTop: S.sm }} onPress={reload} />
             : <Btn title={$t("app.screens.Privacy.sign_in_with_a_code", "Sign in with a code to appeal")} style={{ marginTop: S.sm }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />}</Card> : <ActivityIndicator color={C.violet} />) : (<>
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
-            <Ev motionKey="both.r72_shared_standing_status_settle" kind="rise" when={!d.suspended && !d.restrictedUntil}><Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
+            <Ev motionKey="both.r72_shared_standing_status_settle" kind="rise" when={!d.suspended && !d.restrictedUntil}><Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : noGreen('#0D795C')}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}
               sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
               right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} /></Ev>
@@ -182,10 +189,10 @@ export function AccountStanding({ navigation }: any) {
               <Field label={$t("app.screens.Privacy.tell_us_why_we_should_look_again_10_char", "Tell us why we should look again (10+ characters)")} value={reason} onChangeText={setReason} multiline placeholder={$t("app.screens.Privacy.what_happened_and_why_it_follows_the_rul", "What happened, and why it follows the rules")} />
               <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ghost" title={$t("app.screens.Privacy.cancel", "Cancel")} onPress={() => setOpen(null)} style={{ flex: 1 }} /><Btn small title={busy ? 'Sending…' : 'Send appeal'} disabled={busy || reason.trim().length < 10} onPress={send} style={{ flex: 1 }} /></View>
             </Card>) : null}
-          {d.appeals.length ? <Section title={$t("app.screens.Privacy.your_appeals", "Your appeals")}><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? '#0D795C' : a.status === 'open' ? C.tangerine : C.inkSoft}
+          {d.appeals.length ? <Section title={$t("app.screens.Privacy.your_appeals", "Your appeals")}><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? noGreen('#0D795C') : a.status === 'open' ? C.tangerine : C.inkSoft}
             title={`${KIND[a.kind] ?? a.kind} · ${a.status === 'open' ? 'under review' : a.status === 'reversed' ? 'reversed' : 'decision kept'}`} sub={[a.note, ago(a.at)].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
-          {!d.suspended && !navigation.canGoBack() ? <Btn title={$t("app.screens.Privacy.continue_to_vibeloop", "Continue to VibeLoop")} style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
-          {d.suspended ? <Btn kind="ghost" title={$t("app.screens.Privacy.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} /> : null}
+          {!d.suspended && !navigation.canGoBack() ? <Btn title={$t("app.screens.Privacy.continue_to_vibeloop", "Continue to LoopVib")} style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
+          {d.suspended ? <Btn kind="ghost" title={$t("app.screens.Privacy.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); }} /> : null}
         </>)}
       </Screen>
       {toast}

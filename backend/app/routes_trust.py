@@ -144,7 +144,8 @@ PURGE_KEEP = {
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
 DETACH = {("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
-          ("loop_session_items", "user_id"): None}      # the host's task, given to them: nobody does it now
+          ("loop_session_items", "user_id"): None,      # the host's task, given to them: nobody does it now
+          ("install_events", "user_id"): None}      # R170: the install record stays, the person is taken off it
 def _clear_sql(t: str, c: str) -> tuple[str, dict]:
     if (t, c) not in DETACH: return f'DELETE FROM "{t}" WHERE "{c}" = :u', {}
     if not DETACH[(t, c)]: return f'UPDATE "{t}" SET "{c}" = NULL WHERE "{c}" = :u', {}
@@ -253,7 +254,10 @@ def purge_user(db: Session, u: M.User, by: str):
 
     names = []
     from .child_safety import media_on_hold
+    from .sticker_store import published_art
+    keep = published_art(db)       # L199: art of a live sticker pack or a live VibeMark stays (drafts go with the person)
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
+        if mf.id in keep: continue
         mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
         if media_on_hold(db, mf.id): mf.scan_note = "child-safety evidence hold"; continue   # kept for the authority (vlq #355)
         names.append(media_name(mf))
@@ -382,7 +386,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
-            "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
+            "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": __import__("app.v2common", fromlist=["x"]).real_email(u.email), "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
             "profile": u.profile or {}, "social": getattr(u, "social", None) or {}, "settings": settings,
             "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden, **_on_photo(p)} for p in posts],
             "comments": [{"id": c.id, "post": c.post_id, "text": c.text, "at": c.at} for c in comments],
@@ -415,7 +419,12 @@ def check_age(db: Session, birth: str | None) -> int | None:
     if not birth: raise HTTPException(400, "Add your date of birth")
     age = age_of(birth)
     if age is None: raise HTTPException(400, "Enter a real date of birth (YYYY-MM-DD)")
-    if age < (mn := max(FR.MIN_AGE, ua(db, "safety.minAge"))): raise HTTPException(403, f"You need to be at least {mn} to use VibeLoop")   # max: an older, lower saved value doesn't count
+    mn = max(FR.MIN_AGE, ua(db, "safety.minAge"))   # max: an older, lower saved value doesn't count
+    from .feature_registry import asked
+    from .config_resolver import resolve
+    if asked(resolve(db, None)["features"], "teenSignup") and ua(db, "safety.parentalConsent"):   # R193 (owner, 12 Dec): 16-17 may join, only with guardian consent ON (their writes wait for it: consent_block)
+        mn = max(16, int(ua(db, "safety.teenSignupAge") or 18))
+    if age < mn: raise HTTPException(403, f"You need to be at least {mn} to use LoopVib")
     return age
 
 def apply_age(db: Session, u: M.User, birth: str | None, age: int | None):
@@ -447,7 +456,7 @@ def appeal_json(a: M.Appeal, u: M.User | None = None) -> dict:
     return d
 
 class AppealIn(BaseModel):
-    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative|item)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
+    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative|item|business)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
 @router.post("/appeals")
 def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     if not ua(db, "safety.appeals"): raise HTTPException(403, "Appeals are closed right now")
@@ -467,6 +476,9 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
     elif b.kind == "item":      # a comment, Mood, Blink, sticker, review, service or add-on text that staff took down
         from .removed_content import item
         if not item(db, u.id, target): raise HTTPException(404, "Nothing of yours with that id was taken down")
+    elif b.kind == "business":      # R169 (vibeloop5 bg): a business account staff refused (features.businessAppeals, OFF); its owner only
+        from .business_appeals import may_appeal
+        if not may_appeal(db, u, target): raise HTTPException(404, "No refused business of yours with that id")
     elif b.kind in ("campaign", "creative"):  # R114 port (#176): a rejected ad (owner of the business only)
         from .campaign_wizard import appeal_target_ok
         if not appeal_target_ok(db, u, b.kind, target): raise HTTPException(404, f"No rejected {b.kind} of yours with that id")
@@ -518,10 +530,12 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): _not_listed(db, m); m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"; __import__("app.near_copies", fromlist=["decided"]).decided(db, m.id)
         elif ap.kind in ("campaign", "creative"):
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal
+        elif ap.kind == "business":
+            from .business_appeals import reverse; reverse(db, ap.target, a.handle)      # back to review (pending), never verified by an appeal
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
     sec_event(db, u, "appeal_decided", ap.status); audit(db, a.handle, f"appeal.{ap.status}", f"{ap.id} {ap.kind} {ap.target}"); db.commit()
     from .privacy_act import told_later; told_later(moved, u.id)
-    notify(u.id, "Your appeal was reviewed", "We reversed our decision." if ap.status == "reversed" else "We kept our decision. Open VibeLoop for details.")
+    notify(u.id, "Your appeal was reviewed", "We reversed our decision." if ap.status == "reversed" else "We kept our decision. Open LoopVib for details.")
     return appeal_json(ap, u)
 
 # =====================================================================
@@ -547,7 +561,7 @@ def flag(db: Session, u: M.User, kind: str, detail: str, restrict_hours: int = 2
         event(db, u, "restricted", kind)
     audit(db, "system", f"spam.{kind}", f"{u.handle} {detail[:120]}")
 
-def check_message(db: Session, u: M.User, c: M.Conv, text: str):
+def check_message(db: Session, u: M.User, c: M.Conv, text: str, broadcast: bool = False):
     """Called before a chat message is stored. Raises 403/429; may add a spam flag + restriction (committed even on refusal)."""
     if u.role in STAFF_ROLES: return
     assert_not_restricted(u)
@@ -562,7 +576,7 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
             if started >= ua(db, "spam.newAccountDmPerHour"):
                 db.add(M.SpamFlag(user_id=u.id, kind="new_account_burst", detail=f"{started} new chats in 1 h")); db.commit()
                 raise HTTPException(429, "New accounts can start only a few chats per hour — try again later")
-    n = ua(db, "spam.bulkSameText"); t = (text or "").strip()
+    n = 0 if broadcast else ua(db, "spam.bulkSameText"); t = (text or "").strip()      # a business broadcast (R163) has its own daily cap
     if n and len(t) >= 8:
         same = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.text == t, M.ChatMsg.at > now - 10 * 60_000, M.ChatMsg.conv_id != c.id))
         if same + 1 >= n:
@@ -661,6 +675,8 @@ def scan_media(db: Session, mid: str) -> str | None:
     body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": scan_link(media_name(mf))}
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
     db.commit()      # nothing is held while the scanner is asked
+    from .safe_links import outbound_problem
+    if outbound_problem(cfg.get("url"), private_ok=True): log.error("scanner URL points at this machine or the metadata address: not called"); return None      # stays pending → manual queue
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
     mf = db.get(M.MediaFile, mid, populate_existing=True)

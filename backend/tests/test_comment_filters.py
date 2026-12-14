@@ -39,4 +39,5 @@ def test_the_choice_is_saved_and_a_comment_is_held(client, riya, monkeypatch):
         for x, y in (("u4", "usr_riya"), ("usr_riya", "u4")):
             if (f := db.get(M.Friend, (x, y))): db.delete(f)
         db.commit()
-    r = client.post("/posts/cf_p/comments", headers=hdr(client, "u4"), json={"text": "nice"}); assert r.status_code == 200 and r.json()["held"] is True, r.text
+    r = client.post("/posts/cf_p/comments", headers=hdr(client, "u4"), json={"text": "nice"}); assert r.status_code == 200 and r.json()["held"] is False, r.text   # the writer isn't told (only guard words are)
+    with SessionLocal() as db: assert db.get(M.Comment, r.json()["comment"]["id"]).held is True      # but it waits for the author

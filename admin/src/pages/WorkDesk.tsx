@@ -2,7 +2,7 @@
    - Organisations (business accounts with a team): verify or reject, change seats. /admin/orgs (finance perm); you can't decide your own.
    - Professional profiles: verify or reject the badge. /admin/pro-verifications (moderation perm); you can't decide your own.
    - Job posts (released app): waiting for review or reported. /admin/hiring/jobs (moderation perm).
-   Every decision needs a note, is audited and tells the person. */
+   Every decision needs a note, is kept in the history and tells the person. */
 import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';

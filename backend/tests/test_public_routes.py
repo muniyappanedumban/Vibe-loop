@@ -5,6 +5,15 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /sealed-sender/key",      # L1514 sealed sender (sealedSender OFF): the server's public verify key, the same for everyone; nothing private in it
+    "POST /sealed-sender/deliver/{uid}",      # L1514: no sign-in BY DESIGN (the server must not learn the sender); needs the recipient's access key (hash compared), IP rate limit, the same 401 for every failure, inbox capped
+    "GET /auth/staff/google/config",      # staff sign-in with Google (staffGoogleSignIn OFF): on or off and the public client id for the button; never the allowed list
+    "POST /auth/staff/google",      # same: the sign-in itself. Google's signed answer, the allowed list and a staff account; login limit by IP; gives only a second-step ticket, never a session
+    "POST /auth/qr-pair",      # owner 12 Dec (e) QR sign-in (qrPair OFF): the computer asking to be signed in has no session yet; otp_request limit by IP; answers only a random id + secret
+    "POST /auth/qr-pair/poll",      # same: needs the secret from the ask (hash compared), otp_verify limit; a session only after the phone approved
+    "GET /q/{code}",      # ad QR scan (routes_ad_qr): a printed code opened by anyone's camera; only a redirect to the campaign destination, or 404
+    "POST /bot/send",      # R164 group bots (groupBots OFF): a bot token instead of a sign-in (HMAC compared in constant time), only to groups that added the bot, owner must still be here, limits.botPerMinute per bot
+    "GET /app/pinning",      # owner decision 5 (vl4-packages): the signed list of certificate pins, read at launch before sign-in; limited per network address (NET_LIMITS "pinning") and cached for a minute
     "POST /auth/phone/ask",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); the same answer for any account typed
     "POST /auth/phone/known",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); names only accounts this phone holds a key of
     "POST /auth/phone/open",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); one held key, used up
@@ -18,7 +27,13 @@ PUBLIC = {
     "GET /l/{code}",
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
+    "POST /public/site/visit",      # website page opens: site name and path only, nothing about the visitor; counted only while features.siteVisits is on; per-IP limit (routes_site_visits)
+    "GET /public/help/ask", "GET /public/help/ask/status", "POST /public/help/ask/vote",      # owner 4 Dec: the website help box, answers from published help only, nothing about the asker; 404 while off; per-IP limit (public_help_ask)
+    "GET /public/ads/library",      # gap L1552: ads shown in the last 90 days, ranges only, adults-only and restricted ones left out; 404 while off; per-IP limit (routes_ad_measure)
+    "GET /public/promos/web",      # owner 41 decisions #32: one open-to-all campaign for the public site, nothing about the visitor read or kept; 404 while off; per-IP limit (promotions.mirror)
+    "GET /public/myday/recipes/{slug}",      # My Day: a shared recipe, only one a named person checked, no energy numbers, nothing about the sharer; 404 while off (my_day.py)
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
+    "GET /legal/company",      # Company & legal details: published by law (IT Rules 2021 / DPDP): business name, grievance officer name, email, postal address, support email, court city, refund policy; never the registered address, CIN, nodal contact or a private phone (legal_settings.public_company, test_company_legal)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
     "GET /auth/google/config",      # what a sign-in screen needs to show the Google button: on/off and the public client id, the same for everyone (google_signin)
@@ -28,6 +43,9 @@ PUBLIC = {
     "GET /_site/.well-known/assetlinks.json",
     "GET /_site/@{handle}",
     "GET /_site/about",
+    "GET /public/myday/recipes/{slug}",      # a checked, published recipe of our own, for the website (features.myDay OFF)
+    "GET /text-styles/files/{key}.ttf",      # the bundled open-licence fonts, the same file for everybody; never a person's own font
+    "GET /_site/ad-library",      # gap L1552: the public Ad Library page, not found while off
     "GET /_site/b/{oid}",
     "GET /_site/blog",
     "GET /_site/blog/{slug}",
@@ -46,6 +64,7 @@ PUBLIC = {
     "GET /_site/manifest.webmanifest",
     "GET /_site/og.png",
     "GET /_site/p/{pid}",
+    "GET /_site/qr/{token}",      # where an invite link lands: one button that opens the app, the same page for every well-formed code (R164)
     "GET /_site/robots.txt",
     "GET /_site/safety",
     "GET /_site/search",
@@ -64,7 +83,9 @@ PUBLIC = {
     "GET /errors/catalog",
     "GET /f/{code}",
     "GET /geo/pin/{pin}",
+    "GET /geo/districts/{did}/pins",      # 84a3b6ee9: the PIN codes of one district for the place picker; public reference data, no person
     "GET /geo/states",
+    "GET /geo/districts/{did}/pins",      # public India Post PIN list of one district, paged; same IP limit "geo" as its siblings, no person data
     "GET /geo/states/{code}/districts",
     "GET /geo/zones-of",
     "GET /glow/brand-drops",
@@ -94,6 +115,7 @@ PUBLIC = {
     "GET /support/help/popular",
     "GET /support/help/search",
     "GET /support/help/{slug}",
+    "GET /plain-names",      # wording only: the list of plain names for the websites (data/plain_names.json), empty while Skyline is off
     "GET /web-properties",      # #310: only websites an admin switched on AND gave an address (key, label, url)
     "GET /web-properties/gate",      # #310: the edge (Caddy forward_auth) asks it before serving a website; 204 or 404, nothing else
     "POST /account-recovery",
@@ -106,6 +128,12 @@ PUBLIC = {
     "POST /auth/otp/request",
     "POST /auth/otp/resend",
     "POST /auth/otp/verify",
+    "POST /auth/phone/start",
+    "POST /auth/phone/verify",
+    "GET /handles/random",
+    "GET /public/learn-route/categories",
+    "POST /auth/password-forgot",
+    "POST /auth/password-forgot/reset",
     "POST /auth/refresh",
     "POST /auth/register",
     "POST /auth/register/verify",

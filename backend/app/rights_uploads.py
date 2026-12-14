@@ -65,7 +65,7 @@ def check_declaration(db: Session, u: M.User, d: DeclIn | None):
     if not d.agree: raise HTTPException(400, "Confirm that you have the right to share this sound")
     if d.kind in ("licensed", "permission") and not (d.licenseName.strip() and (d.evidenceRef.strip() or d.kind == "licensed")): raise HTTPException(400, "Add the licence (and proof of permission)")
     from .rights import is_nc, is_nd
-    if is_nc(d.licenseName): raise HTTPException(400, "NonCommercial licences (CC BY-NC) can't be shared on VibeLoop")
+    if is_nc(d.licenseName): raise HTTPException(400, "NonCommercial licences (CC BY-NC) can't be shared on LoopVib")
     if is_nd(d.licenseName): raise HTTPException(400, "NoDerivatives licences (CC BY-ND) can't be shared — sounds get trimmed and remixed")
 
 def on_sound_created(db: Session, u: M.User, sound, d: DeclIn | None):

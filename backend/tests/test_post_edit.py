@@ -25,3 +25,18 @@ def test_edit_post_media(client, riya):
     t = client.post("/posts", headers=riya, json={"kind": "thought", "text": "hm"}).json()
     assert client.patch(f"/posts/{t['id']}", headers=riya, json={"media": [{"url": c}]}).status_code == 400
     assert client.patch(f"/posts/{t['id']}", headers=riya, json={"text": "hmm", "audience": "circle"}).json()["text"] == "hmm"
+
+
+def test_edit_keeps_the_caption_length_and_long_thoughts(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    t = client.post("/posts", headers=riya, json={"kind": "thought", "text": "short"}).json()
+    assert client.patch(f"/posts/{t['id']}", headers=riya, json={"text": "x" * 2201}).status_code == 422      # longThoughts OFF
+    monkeypatch.setitem(BASE["limits"], "postTextMax", 100); cache.clear()
+    assert client.patch(f"/posts/{t['id']}", headers=riya, json={"text": "x" * 101}).status_code == 422
+    assert client.patch(f"/posts/{t['id']}", headers=riya, json={"text": "x" * 100}).status_code == 200
+    monkeypatch.setitem(BASE["features"], "longThoughts", True); cache.clear()
+    assert client.patch(f"/posts/{t['id']}", headers=riya, json={"text": "x" * 3000}).status_code == 200
+    cache.clear()

@@ -1,6 +1,7 @@
 // Duets (EM-13-052, API on the server's the duet branch): record or pick your own video to play side by side with a
 // public video Drop. The server checks permission (author + account switch, no teens, no duet of a duet) and joins the
 // two clips in the render worker; until that's done the feed plays both clips side by side.
+import { useConfig } from '../lib/config';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -14,11 +15,11 @@ import { Ev } from '../lib/motionEvent';
 import { mediaUri } from './Studio';
 import { VideoClip } from '../components/VideoClip';
 
-const why = (e: any) => e?.status === 503 ? 'Pairclips are switched off right now.' : e?.status === 403 ? 'The creator doesn\'t allow pairclips on this video.' : e?.status === 404 ? 'This video isn\'t available.' : e?.message ?? 'Something went wrong';
+const why = (e: any) => e?.status === 503 ? 'Side by Side are switched off right now.' : e?.status === 403 ? 'The creator doesn\'t allow pairclips on this video.' : e?.status === 404 ? 'This video isn\'t available.' : e?.message ?? 'Something went wrong';
 
 /** Side-by-side player for a duet Drop that hasn't been rendered yet. Returns null for anything else. */
 export function DuetPlayer({ post, h = 360 }: { post: any; h?: number }) {
-  const e = post?.edit; if (!e?.duetOf || e.rendered || !e.duetMediaUrl || !post.mediaUrl) return null;
+  const e = post?.edit; if (!e?.duetOf || e.rendered || !e.duetMediaUrl || !post.mediaUrl || e.duetLayout === 'stitch') return null;   // a stitch plays as one video once it is made
   const top = e.duetLayout === 'top';
   return (
     <View style={{ flexDirection: top ? 'column' : 'row', height: h, gap: 2, backgroundColor: '#000', borderRadius: 14, overflow: 'hidden' }}>
@@ -30,15 +31,15 @@ export function DuetPlayer({ post, h = 360 }: { post: any; h?: number }) {
 
 export function Duet({ navigation, route }: any) {
   const pid: string = route?.params?.id; const { toast, show } = useToast();
-  const [layout, setLayout] = useState<'side' | 'top'>('side'); const [text, setText] = useState(''); const [busy, setBusy] = useState<string | null>(null);
+  const [layout, setLayout] = useState<'side' | 'top' | 'stitch'>('side'); const stitchOn = useConfig(s => (s.cfg.features as any).stitch === true); const [secs, setSecs] = useState(3); /* R164 stitch (OFF) */ const [text, setText] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const [duets, setDuets] = useState<any[] | null>(null);
   useEffect(() => { call<{ items: any[] }>('GET', `/posts/${pid}/duets`).then(r => setDuets(r.items)).catch(() => setDuets(null)); }, [pid]);
   const make = async (src: 'camera' | 'gallery') => {
     try {
       const m = await pickMedia(src, 'videos'); if (!m) return;
       setBusy('Uploading…'); const up = await uploadMedia(m.uri, m.mime, m.name, p => setBusy(`Uploading ${Math.round(p * 100)}%`));
-      setBusy('Posting…'); const d = await call<any>('POST', `/posts/${pid}/duet`, { mediaUrl: up.url, text: text.trim(), layout });
-      show('Pairclip posted'); navigation.replace?.('PostDetail', { id: d.id }) ?? navigation.goBack();
+      setBusy('Posting…'); const d = await call<any>('POST', `/posts/${pid}/duet`, { mediaUrl: up.url, text: text.trim(), layout, ...(layout === 'stitch' ? { stitchSec: secs } : {}) });
+      show('Side by Side posted'); navigation.replace?.('PostDetail', { id: d.id }) ?? navigation.goBack();
     } catch (e: any) { show(why(e), 'err'); } finally { setBusy(null); }
   };
   return (
@@ -46,9 +47,11 @@ export function Duet({ navigation, route }: any) {
       <Header title={$t("app.screens.Duet.duet", "Pairclip")} sub={$t("app.screens.Duet.your_video_next_to_theirs", "Your video next to theirs")} />
       <Card style={{ marginBottom: 10 }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Duet.layout", "Layout")}</Text>
-        <Ev motionKey="glow.duet_split" kind="slide" trigger={layout}><View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+        <Ev motionKey="glow.duet_split" kind="slide" trigger={layout}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
           <Chip label={$t("app.screens.Duet.side_by_side", "Side by side")} active={layout === 'side'} onPress={() => setLayout('side')} /><Chip label={$t("app.screens.Duet.top_and_bottom", "Top and bottom")} active={layout === 'top'} onPress={() => setLayout('top')} />
+        {stitchOn ? <Chip label={$t("app.screens.Duet.stitch", "Theirs first, then mine")} active={layout === 'stitch'} onPress={() => setLayout('stitch')} /> : null}
         </View></Ev>
+        {layout === 'stitch' && stitchOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 10 }}><Text style={T.small}>{$t("app.screens.Duet.stitch_secs", "Seconds of theirs:")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={secs === n} onPress={() => setSecs(n)} />)}</View> : null}
         <Field value={text} onChangeText={setText} placeholder={$t("app.screens.Duet.say_something_optional", "Say something (optional)")} maxLength={300} />
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <Btn title={$t("app.screens.Duet.record", "Record")} icon="camera" disabled={!!busy} onPress={() => make('camera')} /><Btn kind="ghost" title={$t("app.screens.Duet.pick_a_video", "Pick a video")} disabled={!!busy} onPress={() => make('gallery')} />
@@ -65,7 +68,7 @@ export function Duet({ navigation, route }: any) {
 /** Settings → who can duet my videos (account-wide; teens are always off on the server). */
 export function DuetSettings() {
   const saved = useStore(s => (s.settings as any).allowDuets !== false); const [allow, setAllow] = useState(saved); const { toast, show } = useToast();
-  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => { useStore.setState(s => ({ settings: { ...s.settings, allowDuets: v } as any })); show(v ? 'Pairclips allowed' : 'Pairclips turned off'); }).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
+  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => { useStore.setState(s => ({ settings: { ...s.settings, allowDuets: v } as any })); show(v ? 'Side by Side allowed' : 'Side by Side turned off'); }).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Duet.duets", "Pairclips")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} />

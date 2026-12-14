@@ -28,3 +28,6 @@ export function stateForPin(pin: string): string | null {
   const p3 = pin.slice(0, 3); if (BY3[p3]) return BY3[p3]; if (JH.has(p3)) return 'JH';
   const p2 = Number(pin.slice(0, 2)); return BY2.find(([a, b]) => p2 >= a && p2 <= b)?.[2] ?? null;
 }
+
+/** The state dropdown's search: by name or code, case-insensitive; empty query = all. Pure, tested. */
+export const filterStates = (q: string) => { const k = q.trim().toLowerCase(); return k ? IN_STATES.filter(x => x.name.toLowerCase().includes(k) || x.code.toLowerCase() === k) : IN_STATES; };

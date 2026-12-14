@@ -1,5 +1,6 @@
 // Curated 034: one reminder a day when unread Hush messages may need an answer. Worked out on this phone when the app is left, from messages already on it;
 // the reminder says nothing about them, and nothing is sent. Admin switch features.importantDigest (OFF) and the person's own choice (off).
+import { permitted } from '../lib/pushTry';
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { onForgetAccount, useSession } from '../lib/api';
@@ -23,7 +24,7 @@ async function plan() {
   const st = useChat.getState(), v = vaultNow(), now = Date.now(), mine = scope(), n = turn;
   if (!anyImportant(brief(st.convs, st.msgs, c => shownChat(v, c), st.profile?.handle ?? '', useSocial.getState().blocked, now))) return;
   const token = await ownToken(); if (!same(mine) || n !== turn) return;
-  await Notifications.scheduleNotificationAsync({ identifier: ID, content: { title: 'VibeLoop', body: $t("app.chat.importantDigest.body", "Some messages may need an answer."), data: { route: 'HushCatchUp', ...(token ? { for: mark(token, id) } : {}) } },
+  await Notifications.scheduleNotificationAsync({ identifier: ID, content: { title: 'LoopVib', body: $t("app.chat.importantDigest.body", "Some messages may need an answer."), data: { route: 'HushCatchUp', ...(token ? { for: mark(token, id) } : {}) } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: nextAt(hour, now), channelId: 'messages' } as any }).catch(() => {});
   if (!same(mine) || n !== turn) await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
 }
@@ -34,4 +35,4 @@ export function startImportantDigest(): () => void {
 }
 onLeave(() => { cancel(); }); onForgetAccount(() => { cancel(); });
 /** Before it is turned on: may this phone show reminders? */
-export const mayRemind = async (): Promise<boolean> => Platform.OS !== 'web' && (await Notifications.requestPermissionsAsync().catch(() => null))?.granted === true;
+export const mayRemind = async (): Promise<boolean> => Platform.OS !== 'web' && (await permitted(Notifications).catch(() => false));

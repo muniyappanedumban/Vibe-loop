@@ -7312,5 +7312,85 @@
   },
   "cfgKey": "ads.r132_ads_manager_web_advertiser_id_copy",
   "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserVerify",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A verified check lands softly.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_advertiser_verify",
+  "cfgArea": "r132-ads"
+ },
+ {
+  "key": "ads-manager-web.campaignStep",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The current step marker fades in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_campaign_step",
+  "cfgArea": "r132-ads"
+ },
+ {
+  "key": "ads-manager-web.campaignStatus",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The campaign status pill slides in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_campaign_status",
+  "cfgArea": "r132-ads"
+ },
+ {
+  "key": "ads-manager-web.analyticsBars",
+  "area": "ads-manager-web",
+  "screen": "Analytics",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The analytics totals rise in turn.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_analytics_bars",
+  "cfgArea": "r132-ads"
  }
 ]

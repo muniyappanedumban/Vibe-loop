@@ -51,7 +51,6 @@ def set_visibility(cid: str, b: VisIn, u: M.User = Depends(current_user), db: Se
 def discover(q: str = Query("", max_length=60), category: Literal[CATEGORIES] | None = None, before: int | None = Query(None, ge=0),  # type: ignore[valid-type]
              limit: int = Query(30, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    from .routes_feed import blocked_ids
     from .routes_groups import settings
     s = select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", M.Conv.id.not_in(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id)))  # noqa: E712
     if category: s = s.where(M.Conv.category == category)

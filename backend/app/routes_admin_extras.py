@@ -54,7 +54,7 @@ class WarnIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 def warn_user(uid: str, b: WarnIn, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
-    db.add(M.Notice(user_id=u.id, kind="system", title="A warning from VibeLoop's safety team", body=f"{b.reason.strip()} Repeated problems can lead to limits on your account. You can appeal from Settings → Account standing.", route="AccountStanding"))
+    db.add(M.Notice(user_id=u.id, kind="system", title="A warning from LoopVib's safety team", body=f"{b.reason.strip()} Repeated problems can lead to limits on your account. You can appeal from Settings → Account standing.", route="AccountStanding"))
     audit(db, a.handle, "user.warn", f"{uid} {b.reason[:120]}"); db.commit()
     return {"ok": True}
 

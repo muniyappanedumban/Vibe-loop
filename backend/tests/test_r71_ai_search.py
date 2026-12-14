@@ -30,7 +30,7 @@ def test_clicks_need_a_shown_result_counted_once_without_ids_or_text(client, riy
         tok = S.token(u, "kovai", [{"type": "people", "id": "usr_x"}, {"type": "people", "id": "usr_y"}])
     assert client.post("/search/click", headers=riya, json={"token": tok, "pos": 1}).json() == {"ok": False}   # OFF
     monkeypatch.setitem(BASE["features"], "ai_search", True)
-    assert client.post("/search/click", headers=riya, json={"token": tok[:-2] + "00", "pos": 1}).status_code == 400   # forged
+    assert client.post("/search/click", headers=riya, json={"token": tok[:-1] + ("0" if tok[-1] != "0" else "1"), "pos": 1}).status_code == 400   # forged
     assert client.post("/search/click", headers=riya, json={"token": tok, "pos": 5}).status_code == 400              # not shown there
     for _ in range(3): assert client.post("/search/click", headers=riya, json={"token": tok, "pos": 1}).json() == {"ok": True}
     with SessionLocal() as db:

@@ -150,12 +150,15 @@ def test_ads_desk_list_returns_ad_campaigns_not_notification_campaigns(client, a
     assert client.get("/admin/ad-campaigns", headers=riya).status_code == 403
 
 
-def test_row1449_no_age_or_gender_targeting_for_any_ad(client, admin, riya):      # ONE LIST 1449: jobs ads included, nobody can aim by age or gender
+def test_row1449_no_age_or_gender_targeting_for_jobs(client, admin, riya):      # ONE LIST 1449; since 14 Dec other ads may choose, behind switches that start OFF
     on(client, admin); business(client, admin, riya); fund(client, riya, 300000); pid = post(client, riya)
-    for bad in ({"ageMin": 25}, {"ages": [18, 30]}, {"gender": "female"}, {"genders": ["m"]}):
-        r = client.post("/business/campaigns", headers=riya, json={"name": "Hiring", "type": "sponsored_post", "postId": pid, "placements": ["feed"],
-                        "pricing": "cpm", "budget": 100000, "dailyCap": 50000, "startAt": M.now_ms(), "endAt": M.now_ms() + 7 * 86_400_000, "targeting": {"countries": ["IN"], "category": "jobs", **bad}})
-        assert r.status_code in (400, 422) and "Unsupported targeting" in r.text and next(iter(bad)) in r.text, (bad, r.text[:120])
+    def ask(bad):
+        return client.post("/business/campaigns", headers=riya, json={"name": "Hiring", "type": "sponsored_post", "postId": pid, "placements": ["feed"],
+                           "pricing": "cpm", "budget": 100000, "dailyCap": 50000, "startAt": M.now_ms(), "endAt": M.now_ms() + 7 * 86_400_000, "targeting": {"countries": ["IN"], "category": "jobs", **bad}})
+    for bad in ({"ageMin": 25}, {"ages": [18, 30]}, {"genders": ["m"]}):
+        r = ask(bad); assert r.status_code in (400, 422) and "Unsupported targeting" in r.text and next(iter(bad)) in r.text, (bad, r.text[:120])
+    for bad in ({"gender": "women"}, {"age": {"min": 25, "max": 40}}):      # the switches are OFF; test_shop_people proves a jobs ad is refused with them ON too
+        r = ask(bad); assert r.status_code == 400 and "turned off by LoopVib" in r.text, (bad, r.text[:120])
     ok = client.post("/business/campaigns", headers=riya, json={"name": "Hiring", "type": "sponsored_post", "postId": pid, "placements": ["feed"], "pricing": "cpm", "budget": 100000,
                      "dailyCap": 50000, "startAt": M.now_ms(), "endAt": M.now_ms() + 7 * 86_400_000, "targeting": {"countries": ["IN"], "category": "jobs"}})
     assert ok.status_code == 200, ok.text[:160]      # the same jobs ad without age/gender is accepted: the refusals above are about those keys only

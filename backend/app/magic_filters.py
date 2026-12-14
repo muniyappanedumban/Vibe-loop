@@ -54,7 +54,9 @@ class OffIn(BaseModel): off: list[str] = Field(default_factory=list, max_length=
 def set_off(b: OffIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     bad = [x for x in b.off if x not in FILTERS]
     if bad: raise HTTPException(400, f"Unknown filter {bad[0]}")
-    db.merge(M.KV(ns="magic_filters", key="off", value={"off": sorted(set(b.off))})); audit(db, a.id, "magic.filters_off", ",".join(b.off)); db.commit()
+    from .kvutil import kv_lock
+    kv_lock(db, "magic_filters", "off").value = {"off": sorted(set(b.off))}      # locked: no lost update against PUT /admin/filters
+    audit(db, a.handle, "magic.filters_off", ",".join(b.off)); db.commit()
     return {"off": sorted(set(b.off))}
 
 def vf(name: str, strength: float) -> str:
@@ -63,6 +65,7 @@ def vf(name: str, strength: float) -> str:
 
 class MagicIn(BaseModel):
     url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); filter: str = Field(max_length=20); strength: float = Field(default=0.7, ge=0.2, le=1.0)
+    use: str | None = Field(default=None, pattern=r"^(post|blink|chat|ads)$"); pay: int = Field(default=0, ge=0, le=100_000)      # from the Magic Edit screen: its place, its day's count
 
 @router.post("/media/magic")
 def apply(b: MagicIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -73,16 +76,25 @@ def apply(b: MagicIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not mf or mf.owner_id != u.id: raise HTTPException(404, "Photo not found")
     if mf.kind != "image" or mf.view_once: raise HTTPException(400, "Magic filters work on your own photos")
     if not render.FFMPEG: raise HTTPException(503, "Photo tools aren't available right now")
+    got = None
+    if b.use:
+        from . import magic_edit as ME
+        got = ME.take(db, u, "filters", ME.gate(db, u, "filters", b.use), b.use, 1, b.pay)
     db.commit()      # nothing is held while the file is fetched and FFmpeg works
     src = render.path_of(b.url)
-    if not src: raise HTTPException(404, "Photo not found")
+    if not src:
+        if got: ME.give_back(db, u.id, got)
+        raise HTTPException(404, "Photo not found")
     tmp = os.path.join(render.media_dir(), f"magic-{secrets.token_hex(6)}.jpg")
     filt = vf(b.filter, b.strength); graph = "-filter_complex" if "[" in filt else "-vf"
     try: render.run([render.FFMPEG, "-y", "-v", "error", "-i", src, graph, f"scale='min(4096,iw)':-1,{filt}" if graph == "-vf" else f"[0:v]scale='min(4096,iw)':-1,{filt}", "-frames:v", "1", "-q:v", "3", tmp])
-    except RuntimeError as e: import logging; logging.getLogger("vibeloop.magic").warning("magic filter failed: %s", e); raise HTTPException(422, "Couldn't apply that filter to this photo")
+    except RuntimeError as e: import logging; logging.getLogger("vibeloop.magic").warning("magic filter failed: %s", e); got and ME.give_back(db, u.id, got); raise HTTPException(422, "Couldn't apply that filter to this photo")
     finally: render.release(src)
     out, url = render._new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)
-    out.public = False; db.commit()
+    out.public = False
+    if got: ME.done(db, u.id, got)
+    db.commit()
     from . import storage
     storage.commit(os.path.join(render.media_dir(), url.split("/")[-1]), url.split("/")[-1], "image/jpeg")
-    return {"url": url, "filter": b.filter, "strength": b.strength}
+    from .media_links import view      # private until it is posted: the owner's own short link to look at it
+    return {"url": url, "filter": b.filter, "strength": b.strength, "view": view(db, url, u.id)}

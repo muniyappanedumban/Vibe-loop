@@ -1,6 +1,6 @@
 /* R136 item 6 + EM-19: one staff member's admin access limits. Modules and zones always apply; the other limits apply only while
    features.staff_scopes is ON. Each limit is "as today" (unset), on, or off: an unset limit never takes a right away. The owner is never
-   limited; nobody sets their own. Saving asks you to confirm it's you and is audited with your reason. */
+   limited; nobody sets their own. Saving asks you to confirm it's you and is kept in the history with your reason. */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -26,7 +26,7 @@ export function StaffAccess() {
       setEnds(msToIst(v.endsAt)); setWho(h); } catch (e) { setMsg((e as Error).message); } };
   const save = async () => { if (!who) return; const endsAt = istToMs(ends); const r = scopeBody({ ...s, endsAt }, zones, camps, why, Date.now());
     if (r.problem) { setMsg(r.problem); return; } setBusy(true); setMsg(null);
-    try { await api(`/admin/staff/${encodeURIComponent(who.id)}/scope`, { method: 'PUT', body: r.body }); setWhy(''); await open(who); setMsg(`Saved for ${who.handle} (audited)`); }
+    try { await api(`/admin/staff/${encodeURIComponent(who.id)}/scope`, { method: 'PUT', body: r.body }); setWhy(''); await open(who); setMsg(`Saved for ${who.handle} (kept in the history)`); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const tri = (k: keyof Scope) => <select aria-label={String(k)} value={String(s[k])} onChange={e => setS({ ...s, [k]: e.target.value === 'null' ? null : e.target.value === 'true' })}>
     {TRI.map(([v, l]) => <option key={String(v)} value={String(v)}>{l}</option>)}</select>;

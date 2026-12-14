@@ -14,13 +14,18 @@ KEYS="PII_INDEX_KEY MEDIA_LINK_KEY HMAC_ROOT_KEY JWT_SECRET OTP_SECRET APPROVAL_
 
 # The value of KEY in the env file: the last KEY=... line, without "export ", surrounding quotes or a trailing CR.
 value_of() {
-  sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$1=//p" "$ENV_FILE" | tail -n 1 | tr -d '\r' | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+  raw="$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$1=//p" "$ENV_FILE" | tail -n 1 | tr -d '\r')"
+  case "$raw" in
+    \"*\"*) printf '%s' "$raw" | sed -e 's/^"\([^"]*\)".*$/\1/' ;;          # "quoted": what is inside the quotes
+    \'*\'*) printf '%s' "$raw" | sed -e "s/^'\([^']*\)'.*\$/\1/" ;;
+    *) printf '%s' "$raw" | sed -e 's/[[:space:]]\{1,\}#.*$//' -e 's/[[:space:]]*$//' ;;   # unquoted: no inline " # comment", no trailing blanks
+  esac
 }
 
 fail=0
 for k in $KEYS; do
   v="$(value_of "$k")"
-  if [ -z "$v" ]; then echo "preflight: $k is not set"; fail=1
+  if [ -z "$v" ]; then echo "preflight: $k is not set (write it as $k=value, with no spaces around =)"; fail=1
   elif [ "${#v}" -lt "$MIN" ]; then echo "preflight: $k is shorter than $MIN characters"; fail=1
   fi
 done

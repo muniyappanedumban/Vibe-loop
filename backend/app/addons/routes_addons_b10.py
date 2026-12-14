@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 10 (Glow) — each one switchable in User App Settings (addons.glow.*).
+"""LoopVib add-ons, batch 10 (Glow) — each one switchable in User App Settings (addons.glow.*).
 
   Sunrise Notes      write a short note tonight; the server schedules it for tomorrow's sunrise (your chosen time + UTC offset);
                      it shows on your profile for 24 hours.
@@ -316,7 +316,7 @@ def admin_relay_delete(rid: str, a: M.User = Depends(STAFF), db: Session = Depen
 @router.delete("/admin/addons/b10/relays/links/{lid}")
 def admin_relay_link_delete(lid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if l := db.get(B10RelayLink, lid):
-        l.line = "(removed by VibeLoop staff)"  # keep the position so the chain stays intact
+        l.line = "(removed by LoopVib staff)"  # keep the position so the chain stays intact
     audit(db, a.handle, "addons.b10_relay_link_remove", lid); db.commit(); return {"ok": True}
 
 # =====================================================================

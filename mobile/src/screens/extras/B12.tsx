@@ -1,3 +1,4 @@
+import { niceDay } from '../../lib/niceDay';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -16,6 +17,7 @@ import { uploadMedia } from '../../lib/uploads';
 import { pickMedia } from '../../chat/media';
 import { mediaUri } from '../Studio';
 import type { AddonEntry } from './B2';
+import { Mo } from '../../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
 const DAY = 86_400_000;
@@ -92,7 +94,7 @@ export function FitCheckPost({ route, navigation }: any) {
       </Card></CollapsibleSection>
       {d.mine ? <Btn kind="danger" title={$t("app.screens.extras.B12.delete_fit", "Delete fit")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/fits/${id}`).then(() => navigation.goBack()), 'Deleted')} />
         : <CollapsibleSection screen="FitCheckPost" id="rate" index={1} title={d.myRating ? 'Change your rating' : 'Rate this fit'}><Card>
-          {CATS.map(c => <View key={c.k}><Text style={T.small}>{c.label}</Text><Chips>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} active={cur(c.k) === n} onPress={() => setR({ ...r, [c.k]: n })} />)}</Chips></View>)}
+          {CATS.map(c => <View key={c.k}><Text style={T.small}>{c.label}</Text><Mo motionKey="glow.r72_glow_extras_fit_rating_stars" trigger={cur(c.k)}><Chips>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} active={cur(c.k) === n} onPress={() => setR({ ...r, [c.k]: n })} />)}</Chips></Mo></View>)}
           <Btn title={busy ? 'Saving…' : 'Save rating'} disabled={busy || !cur('style') || !cur('colour') || !cur('vibe')}
             onPress={() => run(() => call('PUT', `/addons/b12/fits/${id}/rating`, { style: cur('style'), colour: cur('colour'), vibe: cur('vibe') }), 'Rating saved')} />
         </Card></CollapsibleSection>}
@@ -185,7 +187,7 @@ export function PetCorner({ navigation }: any) {
       <Card>
         {d.pets.map(p => <Row key={p.id} icon="smile" title={`${p.name}${p.mine ? ' (yours)' : ''}`} sub={`${cap(p.species)} · ${p.owner?.name ?? ''} · ${p.likes} likes`} onPress={() => open(p)}
           right={p.mine ? undefined : <Toggle on={p.liked} label={`${p.liked ? 'Liked' : 'Like'} ${p.likes}`} a11y={`Glow ${p.name}`} onPress={() => run(() => call('POST', `/addons/b12/pets/${p.id}/like`))} />} />)}
-        {!d.pets.length ? <Empty text={fol ? 'You’re not following any pets yet.' : 'No pets here yet.'} /> : null}
+        {!d.pets.length ? <Mo motionKey="glow.r72_glow_extras_pet_paw_trail"><Empty text={fol ? 'You’re not following any pets yet.' : 'No pets here yet.'} /></Mo> : null}
       </Card>
     </>}
   </Screen>{toast}</View>;
@@ -246,8 +248,8 @@ export function LocalDealsBoard() {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
         {d.items.map(x => <View key={x.id}>
-          <Row icon="shop" title={`${x.shop} · ${x.area}`} sub={`${x.text} · ${left(x.expiresAt)} · ${x.user?.name ?? ''}`}
-            right={x.mine ? <Tag label={`▲ ${x.upvotes}`} /> : <Toggle on={x.upvoted} label={`${x.upvoted ? '▲' : '△'} ${x.upvotes}`} a11y="Upvote deal" onPress={() => run(() => call('POST', `/addons/b12/deals/${x.id}/upvote`))} />} />
+          <Mo motionKey="glow.r72_glow_extras_deal_expiry_ticker" trigger={x.expiresAt}><Row icon="shop" title={`${x.shop} · ${x.area}`} sub={`${x.text} · ${left(x.expiresAt)} · ${x.user?.name ?? ''}`}
+            right={x.mine ? <Tag label={`▲ ${x.upvotes}`} /> : <Toggle on={x.upvoted} label={`${x.upvoted ? '▲' : '△'} ${x.upvotes}`} a11y="Upvote deal" onPress={() => run(() => call('POST', `/addons/b12/deals/${x.id}/upvote`))} />} /></Mo>
           {!x.mine ? (x.reported ? <Text style={T.tiny}>{$t("app.screens.extras.B12.reported_thanks", "REPORTED — thanks")}</Text> : reporting === x.id
             ? <Chips>{REASONS.map(r => <Chip key={r} label={cap(r)} onPress={() => run(() => call('POST', `/addons/b12/deals/${x.id}/report`, { reason: r }).then(() => setReporting(null)), 'Reported — our team will check it')} />)}<Chip label={$t("app.screens.extras.B12.cancel", "Cancel")} onPress={() => setReporting(null)} /></Chips>
             : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B12.report_deal", "Report deal")} onPress={() => setReporting(x.id)}><Text style={T.tiny}>{$t("app.screens.extras.B12.report", "Report")}</Text></Pressable>) : null}
@@ -271,10 +273,10 @@ export function DailyDoodlePrompt() {
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => new Date(Date.now() - i * DAY).toISOString().slice(0, 10));
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.daily_doodle", "Daily Doodle")} sub={$t("app.screens.extras.B12.one_word_a_day_draw_it_snap_it_share_it", "One word a day — draw it, snap it, share it")} />
-    <Chips>{days.map((x, i) => <Chip key={x} label={i === 0 ? 'Today' : x.slice(5)} active={(day ?? days[0]) === x} onPress={() => setDay(i === 0 ? null : x)} />)}</Chips>
+    <Chips>{days.map((x, i) => <Chip key={x} label={i === 0 ? 'Today' : niceDay(x, false)} active={(day ?? days[0]) === x} onPress={() => setDay(i === 0 ? null : x)} />)}</Chips>
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
-        <Text style={T.tiny}>{d.today ? "TODAY'S WORD" : `WORD FOR ${d.day}`}</Text><Text style={[T.h1, { marginTop: 6 }]}>{d.word}</Text>
+        <Text style={T.tiny}>{d.today ? "TODAY'S WORD" : `WORD FOR ${d.day}`}</Text><Mo motionKey="glow.r72_glow_extras_doodle_prompt_scribble" trigger={d.word}><Text style={[T.h1, { marginTop: 6 }]}>{d.word}</Text></Mo>
       </Card>
       {d.today ? <Card style={{ marginTop: S.md }}>
         {d.mine ? <>
@@ -310,7 +312,7 @@ export function CreatorMilestones({ navigation }: any) {
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{$t("app.screens.extras.B12.your_progress", "YOUR PROGRESS")}</Text>
         <Text style={[T.h2, { marginTop: 4 }]}>{d.progress.followers.toLocaleString('en-IN')} {$t("app.screens.extras.B12.fans", "Fans")}</Text>
-        <Bar pct={d.progress.pct} />
+        <Mo motionKey="glow.r72_profile_creator_milestone_trail_step"><Bar pct={d.progress.pct} /></Mo>
         <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${d.progress.next.toLocaleString('en-IN')}` : 'Every milestone unlocked'}</Text>
       </Card>
       {d.mine.length ? <CollapsibleSection screen="CreatorMilestones" id="your-cards" index={0} title={$t("app.screens.extras.B12.your_cards", "Your cards")}><Card>{d.mine.map(m => <Row key={m.id} icon="trophy" title={m.label} sub={`${m.congrats} congrats · ${ago(m.at)}`} onPress={() => open(m)} />)}</Card></CollapsibleSection> : null}

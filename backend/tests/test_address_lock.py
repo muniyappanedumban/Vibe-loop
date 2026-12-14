@@ -82,16 +82,17 @@ def test_the_order_stands_in_the_code():
     """Only hold takes the address, first; who calls hold has locked nothing before. (Text: it sees a lock taken in the same function, not one in a function it calls.)"""
     app = pathlib.Path(SP.__file__).parent; callers = set()
     for p in sorted(app.rglob("*.py")):
-        for f in ast.walk(ast.parse(p.read_text())):
+        src = p.read_text()      # PV is skipped only where it is product_variants (bg vibeloop8)
+        for f in ast.walk(ast.parse(src)):
             if not isinstance(f, ast.FunctionDef): continue
             calls = [(n.lineno, n.col_offset, getattr(n.func, "attr", getattr(n.func, "id", "")), n) for n in ast.walk(f) if isinstance(n, ast.Call)]
             if any(c[2] == "one_at_a_time" for c in calls): assert (p.name, f.name) == ("signup_proof.py", "hold")
-            mine = [c for c in calls if c[2] == "hold" and c[3].args and getattr(c[3].args[0], "id", "") == "db" and getattr(getattr(c[3].func, "value", None), "id", "") != "ai_spam"]   # ai_spam.hold (R71 comment spam hold, Mac line) is another hold
+            mine = [c for c in calls if c[2] == "hold" and c[3].args and getattr(c[3].args[0], "id", "") == "db" and getattr(getattr(c[3].func, "value", None), "id", "") not in ("ai_spam", *(("PV",) if "import product_variants as PV" in src else ()))]      # PV.hold (product_variants): the last pieces of a colour held for an open payment page, not an address   # ai_spam.hold (R71 comment spam hold, Mac line) is another hold
             if not mine: continue
             callers.add((p.name, f.name)); first = min(c[:2] for c in mine)
             locks = [c[:2] for c in calls if c[2] == "with_for_update" or any(k.arg == "with_for_update" for k in c[3].keywords)]
             assert not [x for x in locks if x < first], (p.name, f.name)
-    assert callers == {("auth_otp.py", "register_verify"), ("google_signin.py", "google_sign_in"), ("own_email.py", "_held"), ("routes_identity.py", "otp_verify"), ("routes_recovery.py", "change_confirm"),
+    assert callers == {("auth_otp.py", "register_verify"), ("google_signin.py", "google_sign_in"), ("own_email.py", "_held"), ("own_email.py", "confirm"), ("routes_identity.py", "_otp_candidates"), ("routes_recovery.py", "change_confirm"),
                        ("routes_recovery.py", "staff_recover"), ("routes_security.py", "mfa_verify")}, callers
 
 @only_pg
@@ -99,7 +100,7 @@ def test_the_order_stands_in_the_code():
 def test_google_looks_again_after_it_waited(client, monkeypatch, what):
     go = google(client, monkeypatch)
     with SessionLocal() as db: first = db.query(M.User).filter_by(email=V).one().id
-    if what == "late": second = made(client)["user"]["id"]
+    second = made(client)["user"]["id"] if what == "late" else None
     def meanwhile(db):
         u = db.get(M.User, first)
         if what == "suspended": u.suspended = True
@@ -111,9 +112,12 @@ def test_google_looks_again_after_it_waited(client, monkeypatch, what):
     else: assert r.status_code in (401, 403) and "token" not in r.json(), r.text   # refused either way; develop's Google sign-in answers 403 "Account suspended" for a suspended account
 
 # every function that gives an address to an account or calls it proved, and why it is right beside the lock
-KNOWN = {("auth_otp.py", "register_verify"): "holds", ("routes_identity.py", "otp_verify"): "holds", ("google_signin.py", "google_sign_in"): "holds", ("routes_security.py", "mfa_verify"): "holds",
+KNOWN = {("auth_otp.py", "register_verify"): "holds", ("routes_identity.py", "_otp_finish"): "holds (otp_verify calls _otp_candidates, which holds, before the code and before _otp_finish)", ("google_signin.py", "google_sign_in"): "holds", ("routes_security.py", "mfa_verify"): "holds",
          ("routes_recovery.py", "change_confirm"): "holds", ("routes_recovery.py", "staff_recover"): "holds", ("own_email.py", "confirm"): "holds (by _held)",
-         ("signup_proof.py", "proved"): "called by the doors", ("signup_proof.py", "confirmed"): "called by the second step", ("routes_trust.py", "purge_user"): "an erasure: the address becomes nobody's, 2 and 3 only"}
+         ("signup_proof.py", "proved"): "called by the doors", ("signup_proof.py", "confirmed"): "called by the second step", ("routes_trust.py", "purge_user"): "an erasure: the address becomes nobody's, 2 and 3 only",
+         ("auth_otp.py", "finish_phone_only"): "a number-only account (access.emailRequiredAtSignup off): it writes a placeholder nobody can receive at (<random>@phone.vibeloop.invalid), never a person's address, and never calls it proved",
+         ("enterprise.py", "ask"): "a company request's own contact address (ent_requests.email), never an account's",
+         **{("magic_edit.py", f): "its own done() (an edit that was paid for is finished), not an address" for f in ("bake", "clean", "fix_text", "settle_job", "sizes")}}
 def test_a_new_door_is_written_down():
     """Assigned to .email or .email_verified of anything, setattr with one of them, or one of the proving calls. Not seen: an UPDATE written in SQL or with update()."""
     app = pathlib.Path(SP.__file__).parent; out = set()

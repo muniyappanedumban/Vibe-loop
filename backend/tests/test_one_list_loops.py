@@ -89,4 +89,7 @@ def test_row1671_a_restricted_persons_comment_waits_for_the_author(client, riya)
     pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "comments welcome"}).json()["id"]
     assert client.post(f"/posts/{pid}/comments", headers=u1, json={"text": "first!"}).json()["held"] is False
     client.post("/edges/restrict/u1", headers=riya)
-    assert client.post(f"/posts/{pid}/comments", headers=u1, json={"text": "second, friendly words"}).json()["held"] is True
+    r = client.post(f"/posts/{pid}/comments", headers=u1, json={"text": "second, friendly words"}).json()
+    assert r["held"] is False      # L1045 Quiet Restrict: the writer can't tell
+    from app.db import SessionLocal; from app import models as M
+    with SessionLocal() as db: assert db.get(M.Comment, r["comment"]["id"]).held is True      # but it waits for the author

@@ -16,6 +16,18 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
+
+
+_LBL = set("abcdefghijklmnopqrstuvwxyz0123456789-")
+def _host_ok(host: str) -> bool:
+    """A public DNS name, checked label by label without a regex (CodeQL ReDoS): letters, digits and inner hyphens, 1-63 each; the last is
+    2-24 letters or an xn-- name."""
+    parts = host.split(".")
+    if len(parts) < 2: return False
+    for p in parts[:-1]:
+        if not (1 <= len(p) <= 63) or not set(p) <= _LBL or p[0] == "-" or p[-1] == "-": return False
+    t = parts[-1]
+    return (2 <= len(t) <= 24 and t.isascii() and t.isalpha()) or (t.startswith("xn--") and 6 <= len(t) <= 63 and set(t) <= _LBL)
 from .ratelimit import write_limit
 from .perms import perm
 from .adult import is_known_adult
@@ -42,7 +54,7 @@ def clean_url(raw: str) -> tuple[str, str]:
     if "@" in host or ":" in host: raise bad
     try: host = host.encode("idna").decode("ascii").lower()
     except UnicodeError: raise bad
-    if len(host) > 253 or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24}|xn--[a-z0-9-]{2,59})", host) or host.rsplit(".", 1)[-1] in LOCAL: raise bad
+    if len(host) > 253 or not _host_ok(host) or host.rsplit(".", 1)[-1] in LOCAL: raise bad
     if host in SHORT or host.removeprefix("www.") in SHORT: raise HTTPException(400, "Short links don't show where they go. Paste the link of the product page itself")
     return "https://" + host + (tail.split("#", 1)[0] or "/"), host
 
@@ -107,7 +119,7 @@ def put_product(pid: str, b: ProductIn, u: M.User = Depends(write_limit("post"))
     url, host = clean_url(b.url) if b.url and b.url.strip() else (None, None); code = clean_code(b.code) if b.code and b.code.strip() else None
     db.get(M.User, u.id, with_for_update=True, populate_existing=True)      # the person's row first, as an erasure takes it
     r = kv_lock(db, NS, pid, {}); old = r.value if isinstance(r.value, dict) else {}
-    if old.get("off"): raise HTTPException(403, "The product on this post was taken away by VibeLoop")
+    if old.get("off"): raise HTTPException(403, "The product on this post was taken away by LoopVib")
     mark = mark_of(name, url, code)
     r.value = {"owner": u.id, "name": name, "url": url, "host": host, "code": code, "facts": [f.model_dump() for f in b.facts], "mark": mark, "at": M.now_ms()}
     audit(db, u.handle, "worthit.put", f"{pid} {'changed' if old.get('mark') not in (None, mark) else 'same' if old else 'new'}"); db.commit(); return out(r.value)

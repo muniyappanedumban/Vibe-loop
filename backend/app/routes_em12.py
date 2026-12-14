@@ -21,7 +21,34 @@ def check_handle(req: Request, h: str = Query(min_length=1, max_length=40), db: 
     from .ratelimit import client_ip; enforce("handle_check", ip=client_ip(req))
     p = handle_problem(db, h)
     if p and p[1] == TAKEN and "handle" in __import__("app.signup_proof", fromlist=["begun_again"]).begun_again(db, req, h): p = None      # their own sign-up, left halfway
-    return {"handle": "@" + bare_handle(h), "available": p is None, "reason": p[1] if p else None}
+    out = {"handle": "@" + bare_handle(h), "available": p is None, "reason": p[1] if p else None}
+    if p and p[0] == 409: out["suggestions"] = suggest_handles(db, h)      # taken or reserved: three free ones near it
+    return out
+
+
+ALNUM = "abcdefghjkmnpqrstuvwxyz23456789"      # no 0/o, 1/l/i: read aloud and typed without mistakes
+
+def suggest_handles(db: Session, raw: str, n: int = 3) -> list[str]:
+    """Free @IDs close to the one asked for: the same word with a short ending. Each is checked by the sign-up's own rule (handle_problem)."""
+    import secrets
+    base = "".join(c for c in bare_handle(raw) if c.isalnum() or c in "._")[:16].rstrip("._") or "user"
+    out: list[str] = []
+    for i in range(12):
+        tail = (f"{secrets.randbelow(90) + 10}", f"_{secrets.randbelow(90) + 10}", f".{secrets.choice(ALNUM)}{secrets.choice(ALNUM)}")[i % 3]
+        c = base + tail
+        if c not in out and handle_problem(db, c) is None: out.append(c)
+        if len(out) >= n: break
+    return ["@" + c for c in out]
+
+@router.get("/handles/random")
+def random_handle(req: Request, db: Session = Depends(get_db)):
+    """A free @ID of 5 letters and digits, to take as it is (owner, 12 Dec). Always starts with a letter."""
+    import secrets
+    from .ratelimit import client_ip; enforce("handle_check", ip=client_ip(req))
+    for _ in range(20):
+        c = secrets.choice(ALNUM[:23]) + "".join(secrets.choice(ALNUM) for _ in range(4))
+        if handle_problem(db, c) is None: return {"handle": "@" + c}
+    raise HTTPException(503, "Try again")
 
 
 class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)

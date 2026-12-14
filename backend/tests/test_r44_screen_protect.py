@@ -69,7 +69,7 @@ def test_iphone_screenshot_tells_the_others_only_while_in_force(client, riya, mo
     assert client.post(f"/conv/{cid}/screenshot", headers=riya).status_code == 403          # not offered: not in force
     admin(monkeypatch, "hush", True); limiter.reset()
     assert client.post(f"/conv/{cid}/screenshot", headers=riya).status_code == 200
-    assert client.post(f"/conv/{cid}/screenshot", headers=riya).status_code == 429          # one per 10 s
+    assert client.post(f"/conv/{cid}/screenshot", headers=riya).status_code == 200          # a repeat is answered without a second notice (test_screenshot_quiet)
     with SessionLocal() as db:
         from sqlalchemy import select
         n = db.scalars(select(M.Notice).where(M.Notice.user_id == "u2", M.Notice.kind == "screenshot")).all()

@@ -1,3 +1,5 @@
+import { svgFace } from '../../theme/skylineFonts';
+import { OffNote } from '../../components/OffNote';
 // R77 first playable: Chess, full rules (lib/games16/chess), pass-the-phone. Board and pieces are our own drawings (react-native-svg).
 // Tap a piece to see its moves, tap a square to move. Switch: chatGames AND game_chess (OFF).
 // R79: vs the computer = the server's chess_ai at the hardest level (no level picker); the server judges every move. Pass-the-phone stays.
@@ -11,6 +13,7 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { GameRound } from '../../components/GameRound';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession, call, online } from '../../lib/api';
@@ -73,7 +76,7 @@ export function GameChess({ route, navigation }: any = {}) {
   const white = !matchId || cpu?.players?.[0] === myId || cpu?.state?.colour?.[myId ?? ''] === 'w'; const vsCpu = !!cpu || !!matchId; const s: Chess = vsCpu ? fromServer(cpu?.state) : local; const setS = setLocal;
   const names = matchId ? (white ? [myName, other] : [other, myName]) : [myName, vsCpu ? $t("app.screens.games16.Chess.computer", "Computer") : 'Friend'];
   const moMove = useMotion('glow.game_chess_piece_move'); const moCapture = useMotion('glow.game_chess_capture'); const moCheck = useMotion('glow.game_chess_check'); const moMate = useMotion('glow.game_chess_mate'); const moCastle = useMotion('glow.game_chess_castle'); const moPromote = useMotion('glow.game_chess_promote');   // hooks before the early return
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><Text style={T.small}>{$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><OffNote text={$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
   if (matchId && !cpu) return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><Text style={T.small}>{msg ?? 'Loading…'}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Chess.try_again", "Try again")} onPress={loadMatch} /> : null}</Screen>;
   const st = status(s); const over = st === 'checkmate' || st === 'stalemate' || st === 'draw50' || (vsCpu && cpu?.status !== 'open');
   const hints = sel != null ? targets(s, sel) : [];
@@ -92,6 +95,7 @@ export function GameChess({ route, navigation }: any = {}) {
     {!matchId && cpu?.status !== 'open' && navigation ? <FindPlayer game="chess" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={cpu} other={other} navigation={navigation} route={route} /> : null}
+    <GameRound game="chess" />
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]}>{!cpu ? 'Loading…' : cpu.status !== 'open' ? 'This match is over.' : s.white === white ? 'Your turn' : `Waiting for ${other}`}</Text> : <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={vsCpu ? 'prism' : 'ghost'} title={vsCpu ? $t("app.screens.games16.Chess.playing_the_computer", "Playing the computer") : $t("app.screens.games16.Chess.play_the_computer", "Play the computer")} disabled={busy || vsCpu} onPress={startCpu} />
       <Btn small kind={vsCpu ? 'ghost' : 'prism'} title={$t("app.screens.games16.Chess.pass_the_phone", "Pass the phone")} disabled={busy || (vsCpu && cpu?.status === 'open')} onPress={() => { setCpu(null); setSel(null); }} />
@@ -103,8 +107,8 @@ export function GameChess({ route, navigation }: any = {}) {
       <Svg width={size} height={size}>
         {Array.from({ length: 64 }, (_, i) => { const { x, y } = xy(i); const dark = (i % 8 + Math.floor(i / 8)) % 2 === 0;
           return <Rect key={`q${i}`} x={x} y={y} width={u} height={u} fill={i === sel ? PICK : i === king ? '#E5484D' : lastSq.includes(i) ? (dark ? '#C9A24A' : '#EBD48A') : dark ? DARK : LIGHT} onPress={() => tap(i)} />; })}
-        {Array.from({ length: 8 }, (_, f) => <SText key={`f${f}`} fontFamily="sans-serif" x={(white ? f : 7 - f) * u + u - 9} y={size - 4} fontSize={10} fill="#5C3A21">{'abcdefgh'[f]}</SText>)}
-        {Array.from({ length: 8 }, (_, r) => <SText key={`r${r}`} fontFamily="sans-serif" x={3} y={(white ? 7 - r : r) * u + 12} fontSize={10} fill="#5C3A21">{r + 1}</SText>)}
+        {Array.from({ length: 8 }, (_, f) => <SText key={`f${f}`} fontFamily={svgFace() ?? 'sans-serif'} x={(white ? f : 7 - f) * u + u - 9} y={size - 4} fontSize={10} fill="#5C3A21">{'abcdefgh'[f]}</SText>)}
+        {Array.from({ length: 8 }, (_, r) => <SText key={`r${r}`} fontFamily={svgFace() ?? 'sans-serif'} x={3} y={(white ? 7 - r : r) * u + 12} fontSize={10} fill="#5C3A21">{r + 1}</SText>)}
         {s.b.map((p, i) => (p ? <G key={`p${i}`} onPress={() => tap(i)}><Piece p={p} {...xy(i)} u={u} /></G> : null))}
         {hints.map(i => { const { x, y } = xy(i); return s.b[i] ? <Circle key={`h${i}`} cx={x + u / 2} cy={y + u / 2} r={u * 0.44} fill="none" stroke={HINT} strokeWidth={3} opacity={0.6} onPress={() => tap(i)} />
           : <Circle key={`h${i}`} cx={x + u / 2} cy={y + u / 2} r={u * 0.15} fill={HINT} opacity={0.45} onPress={() => tap(i)} />; })}

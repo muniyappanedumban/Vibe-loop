@@ -179,6 +179,7 @@ def test_durations_trials_and_no_auto_renew(client, riya, admin):
     assert n == 0                                                                                    # nothing was charged
     from app.routes_subs import period_to_ms, DAY
     assert period_to_ms("7d") == 7 * DAY and period_to_ms("365d") == 365 * DAY and period_to_ms("once") >= 100 * 365 * DAY
+    assert period_to_ms("quarter") == 91 * DAY      # L593: quarterly plans
 
 
 def test_plan_unlocks_only_its_features(client, riya, admin):

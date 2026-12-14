@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
 from . import models as M
 
-DEFAULTS = {"enabled": False, "gstin": "", "stateCode": "33", "rateBps": 1800, "legalName": "VibeLoop", "address": ""}  # 33 = Tamil Nadu
+DEFAULTS = {"enabled": False, "gstin": "", "stateCode": "33", "rateBps": 1800, "legalName": "LoopVib", "address": ""}  # 33 = Tamil Nadu
 DEFAULTS["gstLegalName"] = "DENDO"   # gstLegalName (owner R111b): the GST-registered seller name on invoices; finance-only, maker-checker (PUT /admin/gst/settings)
 def _states() -> dict[str, str]:
     """GST state codes for all 28 states and 8 UTs, from the ONE list in geo_india.STATES (ONE LIST 1481; was 12 states here,
@@ -106,13 +106,17 @@ def snapshot(db: Session, source: str, ref: str, gross: int, party_id: str | Non
     from .gst_series import assign; assign(db, t.ref, "inv", t.at or M.now_ms(), test_mode)   # R82: OFF until the owner turns numbering on
     return t
 
-def credit_note(db: Session, orig_ref: str, ref: str, gross_back: int) -> TaxSnapshot | None:
+def credit_note(db: Session, orig_ref: str, ref: str, gross_back: int, earlier: list[str] | None = None) -> TaxSnapshot | None:
     """Refund of part of a taxed supply: reverses the tax proportionally at the ORIGINAL rate and place of supply
     (negative amounts). None when the original wasn't taxed or this credit note already exists."""
     o = db.scalar(select(TaxSnapshot).where(TaxSnapshot.ref == orig_ref))
     if not o or not o.gross or gross_back <= 0 or db.scalar(select(TaxSnapshot.id).where(TaxSnapshot.ref == ref)): return None
-    part = lambda v: v * gross_back // o.gross  # noqa: E731
-    cgst, sgst, igst = part(o.cgst), part(o.sgst), part(o.igst)
+    # audit 12 Dec: each tax is what the refunds so far should have taken back, less what the earlier credit notes (earlier: their refs) did.
+    # Rounding each refund down by itself left a paisa or two of tax unreversed after a full refund in parts.
+    before = list(db.scalars(select(TaxSnapshot).where(TaxSnapshot.ref.in_(earlier)))) if earlier else []
+    done = min(o.gross, gross_back - sum(t.gross for t in before))               # credit notes hold negative amounts
+    part = lambda v, got: max(0, v * done // o.gross - got)  # noqa: E731
+    cgst, sgst, igst = part(o.cgst, -sum(t.cgst for t in before)), part(o.sgst, -sum(t.sgst for t in before)), part(o.igst, -sum(t.igst for t in before))
     t = TaxSnapshot(source="refund", ref=ref[:80], party_id=o.party_id, buyer_gstin=o.buyer_gstin, place_of_supply=o.place_of_supply, gross=-gross_back,
                     taxable=-(gross_back - cgst - sgst - igst), rate_bps=o.rate_bps, cgst=-cgst, sgst=-sgst, igst=-igst, test_mode=o.test_mode)
     db.add(t); db.flush(); keep_seller(db, t.ref)

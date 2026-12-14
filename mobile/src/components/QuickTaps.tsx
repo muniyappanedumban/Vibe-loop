@@ -1,15 +1,18 @@
 // Vibe Tap (EM-14-008): up to 5 quick-action shortcuts on Home, chosen by you (Settings → Quick taps). Saved in your
 // account settings (PUT /settings quickTaps), so they follow you to other devices. Only routes from this list are allowed.
-import { t as $t } from '../lib/config';
+import { pageSideOpen } from '../lib/sides';
+import { t as $t, useConfig } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Card, Chip } from './UI';
 import { Icon } from './Icon';
+import { useSkyline } from '../theme/skylineHooks';
+import { Lx, skyName } from '../lib/lexicon';
 import { useStore } from '../store/useStore';
 
 export const TAPS: { key: string; label: string; icon: any; route: string; params?: any }[] = [
-  { key: 'drop', label: 'New Drop', icon: 'image', route: 'NewPost' },
+  { key: 'drop', label: 'New post', icon: 'image', route: 'NewPost' },
   { key: 'blink', label: 'New Blink', icon: 'spark', route: 'NewPost', params: { mode: 'story' } },
   { key: 'photo', label: 'Quick photo', icon: 'camera', route: 'NewPost', params: { camera: true } },
   { key: 'voice', label: 'Quick voice', icon: 'mic', route: 'Audio' },
@@ -21,19 +24,23 @@ export const TAPS: { key: string; label: string; icon: any; route: string; param
   { key: 'kiosk', label: 'Kiosk', icon: 'shop', route: 'Stash' },
   { key: 'prefs', label: 'Stream prefs', icon: 'spark', route: 'FeedPrefs' },
   { key: 'insights', label: 'Insights', icon: 'chart', route: 'CreatorInsights' },
+  // roadmap M94 quick shortcuts: a note (Notes & plans, only while it is on) and the privacy settings in one tap
+  { key: 'note', label: 'Quick note', icon: 'calendar', route: 'MyPlans' },
+  { key: 'privacy', label: 'Privacy', icon: 'shield', route: 'Settings', params: { section: 'privacy' } },
 ];
 const DEFAULT = ['drop', 'search', 'saved', 'studio'];
 const MAX = 5;
-export const useQuickTaps = () => { const v = useStore(s => (s.settings as any).quickTaps) as string[] | undefined; return (Array.isArray(v) ? v : DEFAULT).filter(k => TAPS.some(t => t.key === k)).slice(0, MAX); };
+export const useQuickTaps = () => { const v = useStore(s => (s.settings as any).quickTaps) as string[] | undefined; const plansOn = useConfig(c => (c.cfg.features as any).myPlans === true);
+  return (Array.isArray(v) ? v : DEFAULT).filter(k => TAPS.some(t => t.key === k) && (k !== 'note' || plansOn)).slice(0, MAX); };   // a note needs Notes & plans on
 
 export function QuickTapBar({ navigation }: { navigation: any }) {
-  const keys = useQuickTaps(); if (!keys.length) return null;
+  const sky = useConfig(c => (c.cfg.features as any).skyline === true); const glass = useSkyline('glow')?.glass; const keys = useQuickTaps(); if (!keys.length) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: S.sm }} accessibilityLabel={$t("app.components.QuickTaps.quick_taps", "Quick taps")}>
       {keys.map(k => { const t = TAPS.find(x => x.key === k)!; return (
-        <Pressable key={k} onPress={() => navigation.navigate(t.route, t.params)} accessibilityRole="button" accessibilityLabel={t.label}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
-          <Icon name={t.icon} size={15} color={C.violet} /><Text style={[T.small, { color: C.ink, fontWeight: '600' }]}>{t.label}</Text>
+        <Pressable key={k} onPress={() => navigation.navigate(t.route, t.params)} accessibilityRole="button" accessibilityLabel={sky ? skyName(t.label) : t.label}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: glass ? glass.fill : C.surface, borderWidth: 1, borderColor: glass ? glass.line : C.line }}>
+          <Icon name={t.icon} size={15} color={C.violet} /><Text style={[T.small, { color: C.ink, fontWeight: '600' }]}><Lx s={t.label} /></Text>{/* APK 215: a label drawn as bare text skipped the plain-names list (Seek, Save Stack) */}
         </Pressable>); })}
       <Pressable onPress={() => navigation.navigate('SettingsHub')} accessibilityRole="button" accessibilityLabel={$t("app.components.QuickTaps.edit_quick_taps", "Edit quick taps")} hitSlop={6} style={{ paddingHorizontal: 12, paddingVertical: 8 }}><Icon name="more" size={18} color={C.inkSoft} /></Pressable>
     </ScrollView>
@@ -41,13 +48,14 @@ export function QuickTapBar({ navigation }: { navigation: any }) {
 }
 
 export function QuickTapEditor() {
-  const keys = useQuickTaps(); const setSetting = useStore(s => s.setSetting);
+  const keys = useQuickTaps(); const setSetting = useStore(s => s.setSetting); const plansOn = useConfig(c => (c.cfg.features as any).myPlans === true);
   const toggle = (k: string) => { const next = keys.includes(k) ? keys.filter(x => x !== k) : keys.length >= MAX ? keys : [...keys, k]; setSetting('quickTaps' as any, next as any); };
+  if (!pageSideOpen('glow')) return null;      // quick taps sit on Glow's Home
   return (
     <Card style={{ marginBottom: 12 }}>
       <Text style={T.h3}>{$t("app.components.QuickTaps.quick_taps", "Quick taps")}</Text>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.components.QuickTaps.up_to", "Up to")} {MAX} {$t("app.components.QuickTaps.shortcuts_on_your_home_tap_to_add_or_rem", "shortcuts on your Home. Tap to add or remove; they show in the order you pick.")}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TAPS.map(t => <Chip key={t.key} label={t.label} active={keys.includes(t.key)} onPress={() => toggle(t.key)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TAPS.filter(t => t.key !== 'note' || plansOn).map(t => <Chip key={t.key} label={t.label} active={keys.includes(t.key)} onPress={() => toggle(t.key)} />)}</View>
     </Card>
   );
 }

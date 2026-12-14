@@ -75,7 +75,7 @@ def problems(db: Session, a: MediaAsset) -> list[str]:
     for lic in [a.license_name] + [x.get("license", "") for x in (a.composition, a.recording) if x]:
         if is_nc(lic):
             if a.perm_commercial: out.append(f"{lic} is NonCommercial — commercial permission can't be granted")
-            if s["platformCommercial"]: out.append(f"{lic} is NonCommercial — rejected for commercial use (VibeLoop is a commercial platform)")
+            if s["platformCommercial"]: out.append(f"{lic} is NonCommercial — rejected for commercial use (LoopVib is a commercial platform)")
         if is_nd(lic):
             if a.perm_edit: out.append(f"{lic} is NoDerivatives — edit permission can't be granted")
             if a.type in EDITED_TYPES: out.append(f"{lic} is NoDerivatives — rejected for editing ({a.type}s are edited in the app)")

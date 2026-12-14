@@ -1,7 +1,7 @@
-# Deploying the VibeLoop website
+# Deploying the LoopVib website
 
 The site is a prerendered static build (`dist/`) served by a zero-dependency Node server (`server/index.mjs`)
-that also provides the contact-form backend and an optional same-origin proxy for VibeLoop web log-in.
+that also provides the contact-form backend and an optional same-origin proxy for LoopVib web log-in.
 
 ## Quick start (Docker)
 ```bash

@@ -38,6 +38,8 @@ def connect(cfg: dict, timeout: float = 15):
     """The one way to open an SMTP session for a config — used by the OTP sender and by Admin → Plugs → SMTP → Test, so the
     test checks exactly what a real send does. Implicit TLS on 465, STARTTLS when tls is on, then login if a username is set."""
     host, port, mode = cfg["host"], int(cfg.get("port") or 587), tls_mode(cfg)
+    from ..safe_links import outbound_problem
+    if (why := outbound_problem(host)): raise ConnectionRefusedError(f"SMTP host refused: {why}")      # L1524: every send, not only the admin test (a mail service outside, never a port inside our network)
     ctx = ssl.create_default_context()
     from ..db_held import slow; slow("the mail server")
     with (smtplib.SMTP_SSL(host, port, context=ctx, timeout=timeout) if mode == "ssl" else smtplib.SMTP(host, port, timeout=timeout)) as s:
@@ -48,8 +50,9 @@ def connect(cfg: dict, timeout: float = 15):
 
 def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
     """A plain notice in fixed words: no link, no code."""
+    if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
     m = EmailMessage()
-    m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
+    m["From"] = formataddr((cfg.get("fromName") or "LoopVib", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
     m["To"], m["Subject"] = to, subject
     m.set_content(body)
     try:
@@ -59,14 +62,15 @@ def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
         return {"ok": False, "message": type(e).__name__}
 
 
-KINDS = {"own_email": "Somebody signed in with a phone asks to add this address to their VibeLoop account. If that isn't you, do nothing and give this code to nobody.\n\n"}
+KINDS = {"campus": "Somebody asks to join their college community on LoopVib (Campus Buzz) with this address. If that isn't you, do nothing and give this code to nobody.\n\n", "own_email": "Somebody signed in with a phone asks to add this address to their LoopVib account. If that isn't you, do nothing and give this code to nobody.\n\n"}
 
 def send_email_otp(cfg: dict, *, to: str, name: str, code: str, kind: str = "") -> dict:
+    if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
     m = EmailMessage()
-    m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
-    m["To"], m["Subject"] = to, f"{code} is your VibeLoop code"
-    m.set_content(f"Hi {name or 'there'},\n\n{KINDS.get(kind, '')}Your VibeLoop code is {code}. It expires in 5 minutes and works once.\n"
-                  "If you didn't ask for it, ignore this email — never share the code with anyone.\n\n— VibeLoop")
+    m["From"] = formataddr((cfg.get("fromName") or "LoopVib", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
+    m["To"], m["Subject"] = to, f"{code} is your LoopVib code"
+    m.set_content(f"Hi {name or 'there'},\n\n{KINDS.get(kind, '')}Your LoopVib code is {code}. It expires in 5 minutes and works once.\n"
+                  "If you didn't ask for it, ignore this email — never share the code with anyone.\n\n— LoopVib")
     try:
         with connect(cfg) as s: s.send_message(m)
         return {"ok": True, "message": "sent"}

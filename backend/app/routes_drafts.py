@@ -5,6 +5,8 @@
                                another device: if the server copy is newer you get 409 with the current draft
                                (pass force=true to overwrite). Each save bumps `version`.
   DELETE /me/drafts/{id}
+  PATCH  /me/drafts/{id}       {name}: its own name (features.draftsManage, OFF); "" takes it away. The version stays: nothing in it changed.
+  POST   /me/drafts/{id}/copy  a second draft with the same content (features.draftsManage); the same limit as any new one
 
 A Studio project (R135 3) is a draft of kind "studio": body {title, clips: [{url, start, end, ...}], ...}. GET /me/drafts?kind=studio lists them; the plain
 list leaves them out, so an older app's Draftbox never shows one. They need features.studioJobs (OFF), have their own count, and every clip must be the person's own file.
@@ -19,11 +21,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
+from .config_resolver import BASE
 from .db import Base, get_db
+from .feature_registry import META
 from . import models as M
 from .security import current_user
 
 router = APIRouter()
+BASE["features"].setdefault("draftsManage", False); META.setdefault("draftsManage", ("glow", "vibeloop7", "normal", ["drafts"]))      # R187 §17: name and copy a draft, OFF
 MAX_BODY = 64 * 1024
 ID_RE = re.compile(r"^[\w-]{3,40}$")
 
@@ -71,7 +76,7 @@ def _clean(body: dict) -> tuple[dict, str]:
     if isinstance(b.get("clips"), list): b["clips"] = [{**c, "url": plain(c.get("url"))} for c in b["clips"] if isinstance(c, dict)][:200]
     raw = json.dumps(b, ensure_ascii=False)
     if len(raw.encode()) > MAX_BODY: raise HTTPException(413, "Draft is too large (64 KB max)")
-    title = str(b.get("text") or b.get("caption") or b.get("title") or "").strip().replace("\n", " ")[:120]
+    title = str(b.get("draftName") or b.get("text") or b.get("caption") or b.get("title") or "").strip().replace("\n", " ")[:120]
     return b, title
 
 
@@ -100,6 +105,8 @@ def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Sess
     d = db.get(Draft, did, with_for_update=True)      # two devices at once: the second sees the first one's version
     if d and d.user_id != u.id: raise HTTPException(404, "Draft not found")
     if d and (d.kind == "studio") != (b.kind == "studio"): raise HTTPException(409, "This ID is already used")
+    if d and isinstance(named := (d.body or {}).get("draftName"), str) and "draftName" not in body:      # the composer doesn't know the name: it stays
+        body, title = _clean({**body, "draftName": named})
     if d:
         if b.baseVersion is not None and b.baseVersion < d.version and not b.force:
             return JSONResponse({"detail": "This draft was changed on another device", "current": dj(d, db)}, status_code=409)
@@ -111,6 +118,31 @@ def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Sess
         try: db.flush()
         except IntegrityError: db.rollback(); return save_draft(did, b, u, db)      # saved on another device at this moment: now it is there
     db.commit(); return dj(d, db)
+
+
+def _mine(db: Session, u: M.User, did: str) -> Draft:
+    from .realtime import feature
+    if feature(db, u, "draftsManage") is not True: raise HTTPException(404, "Not available")
+    d = db.get(Draft, did[:40], with_for_update=True)
+    if not d or d.user_id != u.id: raise HTTPException(404, "Draft not found")
+    return d
+
+
+class NameIn(BaseModel): name: str = Field(max_length=80)
+
+
+@router.patch("/me/drafts/{did}")
+def rename_draft(did: str, b: NameIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    d = _mine(db, u, did); name = " ".join(b.name.split()); body = {k: v for k, v in (d.body or {}).items() if k != "draftName"}
+    d.body, d.title = _clean({**body, "draftName": name} if name else body); db.commit(); return dj(d, db)
+
+
+@router.post("/me/drafts/{did}/copy")
+def copy_draft(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    import secrets
+    d = _mine(db, u, did); body = dict(d.body or {})
+    if isinstance(body.get("draftName"), str): body["draftName"] = f"{body['draftName'][:73]} (copy)"
+    return save_draft(f"dr_{secrets.token_hex(8)}", DraftIn(kind=d.kind, body=body, device=d.device), u, db)
 
 
 @router.delete("/me/drafts/{did}")

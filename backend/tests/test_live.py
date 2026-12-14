@@ -62,6 +62,8 @@ def test_close_room_calls_the_media_server(monkeypatch):
     class R: status_code = 200
     def post(url, json, timeout, headers): seen.update(url=url, body=json, auth=headers["Authorization"]); return R()
     import httpx; monkeypatch.setattr(httpx, "post", post)
+    from app import safe_links      # R162 checks where the media server is; live.example.test is a test name that resolves nowhere, so this test stubs only that look-up
+    monkeypatch.setattr(safe_links, "outbound_problem", lambda url, **k: None if "live.example.test" in url else "not the test server")
     assert L.close_room(CFG, "live_x") is True
     assert seen["url"] == "https://live.example.test/twirp/livekit.RoomService/DeleteRoom" and seen["body"] == {"room": "live_x"}
     assert jwt.decode(seen["auth"][7:], CFG["apiSecret"], algorithms=["HS256"])["video"]["roomAdmin"] is True

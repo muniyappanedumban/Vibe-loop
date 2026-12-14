@@ -63,7 +63,7 @@ test('seal shows only with the switch on and a server-confirmed trusted business
 });
 test('Trustcheck route and nav exist only behind the switches', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  assert.match(app, /seg\[0\] === 'trustcheck' && \(trust \|\| advType\)/); assert.match(app, /trust \|\| advType \? \[\['\/trustcheck'/); assert.match(app, /<Library studio=\{studio\} \/>/);
+  assert.match(app, /seg\[0\] === 'trustcheck' && \(trust \|\| advType\)/); assert.match(app, /trust \|\| advType \? \[\['\/trustcheck'/); assert.match(app, /<Library studio=\{studio\} magic=\{magicOn\(f\)\} \/>/);
 });
 import { trustcheckBody, vaultFromServer, liveDocIds, needsFromServer, slabPricesFromCatalogue, latestTrustcheck, hasTrustedSeal } from '../src/trustModel.ts';
 test('server contract §12: vault docs map to table states, best state per document', () => {

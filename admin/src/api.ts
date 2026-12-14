@@ -19,6 +19,10 @@ export interface SearchResult { users: ApiUser[]; posts: { id: string; text: str
   promos?: { id: string; title: string; active: boolean; placement: string[] }[]; uploads?: { id: string; name: string | null; kind: string; mime: string; size: number }[] }
 export type KV<T = Record<string, unknown>> = Record<string, T>;
 
+/** What a page shows when its data would not load. A bare "Not found" from the server means the part is switched off
+ *  (switched-off parts answer exactly like a page that does not exist), so the page says that and where the switch is. */
+export const SWITCHED_OFF = 'This part is switched off on the server. Turn it on in Switch desk to use it.';
+export const loadError = (e: Error): string => /^not (found|available)$/i.test(e.message.trim()) ? SWITCHED_OFF : e.message;
 export class ApiError extends Error {
   status: number; retryAfter: number | null; code = '';   // the server's own code in the body, when it sends one
   constructor(message: string, status: number, retryAfter: number | null = null) { super(message); this.status = status; this.retryAfter = retryAfter; }
@@ -77,7 +81,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   try {
     res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
   } catch {
-    throw new ApiError('VibeLoop can’t be reached right now. Check your connection and try again.', 0);
+    throw new ApiError('LoopVib can’t be reached right now. Check your connection and try again.', 0);
   }
   const text = await res.text();
   let data: unknown = null;
@@ -106,7 +110,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
         throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);  // another person's sign-in now: never retried as them
       }
       const t = await refreshOnce();
-      if (t === OFFLINE) throw new ApiError('VibeLoop isn’t answering right now. You are still signed in; try again.', 0);
+      if (t === OFFLINE) throw new ApiError('LoopVib isn’t answering right now. You are still signed in; try again.', 0);
       if (t) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
     }
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
@@ -139,6 +143,12 @@ export async function login(email: string, password: string): Promise<{ mfaTicke
   setSession(r.token!, r.user!, r.refreshToken);
   return {};
 }
+/** Staff sign-in with Google (features.staffGoogleSignIn, OFF): the server checks Google's answer, the allowed list and the staff role, and always asks the second step. */
+export async function loginStaffGoogle(idToken: string): Promise<{ mfaTicket?: string }> {
+  const r = await api<{ mfaRequired?: boolean; mfaTicket?: string }>('/auth/staff/google', { method: 'POST', body: { idToken } });
+  if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
+  throw new ApiError('Sign in with your password and the second step.', 403);      // never a session without the second step
+}
 /** #352: when password sign-in is paused (429, account under password guessing), staff sign in with an emailed code. */
 export async function requestCode(email: string) {
   await api('/auth/otp/request', { method: 'POST', body: { identifier: email } });
@@ -165,7 +175,7 @@ export function useApi<T>(path: string | null) {
   useEffect(() => {
     if (!path) { setLoading(false); return; }
     let live = true; setLoading(true);
-    api<T>(path).then(d => { if (live) { setData(d); setError(null); } }, e => { if (live) setError((e as Error).message); }).finally(() => live && setLoading(false));
+    api<T>(path).then(d => { if (live) { setData(d); setError(null); } }, e => { if (live) setError(loadError(e as Error)); }).finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [path, n]);
   const reload = useCallback(() => setN(x => x + 1), []);

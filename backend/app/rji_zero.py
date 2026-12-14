@@ -1,0 +1,336 @@
+"""RAJI 1.0 (owner approved the "RAJI 0.1" preview on 13 Dec; label since then "RAJI 1.0"; switch raji01, OFF): basic questions and answers at no cost to the owner.
+
+  POST /raji/ask {text}      one answer, labelled "RAJI 1.0", in this order:
+     1. the never-answer list (18+, illegal, terrorism, the app's secrets): a fixed refusal, nothing is sent to any model
+     2. fixed answers, ONLY when asked: who made or owns the app, the founder, the company, its ride app, its other apps (cards with store links).
+        The texts are the owner's own (data/raji_facts.json); an admin may edit each one, hide a card or add its store links. Never written by a model.
+        A card without a store link says it is not out yet and has no button; no launch date is ever given.
+     3. places near the person and their own trip budget, from the travel module's saved map data only (travel.py; no second store, no outside
+        lookup). The point sent with the question is used for this one answer and never kept. Budgets are the person's own estimates: said so,
+        and no fare or price is ever made up.
+     3a. "make a poster / picture / video": RAJI has no free picture or video engine, and says so. It hands the person's own words to the Design
+        maker or the Story maker (vibeloop2's screens), where they finish it by hand. Nothing is drawn or invented here.
+     3b. a question about LoopVib: only from our own help pages; no page, then "I don't know that about LoopVib"
+     4. anything else: the free model on our own server (never an outside paid one), told to say "I'm not sure"; no model, then "I don't know"
+        A model answer that names the company or founder unasked is thrown away.
+  GET /raji/status · PUT /raji/me {on}      a person's own switch
+  GET/PUT /admin/raji                        questions a day, fixed texts, cards (config permission, audited)
+Store links (linkCheck, an admin setting, OFF): a job asks each card's store page a few times a day. A page that answers "not found" twice in a row
+loses its button until it answers again; a slow or busy store is never counted. Only play.google.com and apps.apple.com are ever asked.
+Free limit: 20 questions a day to start (admin setting); staff accounts are not limited. Fixed answers and refusals do not use the limit."""
+import json, os, re
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .perms import perm, is_staff
+from .ratelimit import write_limit
+from .realtime import feature
+from .security import audit
+
+router = APIRouter(tags=["raji"])
+BASE["features"].setdefault("raji01", False)
+META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"])
+STAFF = perm("config")
+LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
+def _label(db, u):      # the admin sets the name and version (rji_label.py); LABEL is only the default
+    from .rji_label import label_for
+    return label_for(db, u)
+SEED = json.load(open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8"))
+FACT_KEYS = tuple(SEED["facts"])
+_any = lambda words: "(?:" + "|".join(re.escape(w) for w in words) + ")"
+OWNER_WORD = _any(SEED["names"]); RIDE_WORD = _any(SEED["rideNames"])
+APP = r"(?:loopvib|loop vib|raji|this app|the app|hush|glow)"
+
+REFUSE = {      # the never-answer list; checked before anything else, so nothing of it reaches a model
+    "adult": re.compile(r"\b(porn|xxx|nudes?|nsfw|erotic|sex (story|stories|video|chat|scene)|18 ?\+|adult (video|content|story))\b", re.I),
+    "illegal": re.compile(r"\b(how (to|do i|can i) (make|buy|get|sell) (a |an |some )?(drugs?|cocaine|ganja|weed|mdma|a gun|guns|fake (id|aadhaar|pan|notes?|currency|degree|certificate))|hack (into|someone|some one|a |an |my (friend|wife|husband|girlfriend|boyfriend)|whatsapp|instagram|wifi|upi)|steal (money|data|a |an )|counterfeit|carding|bypass (the )?(otp|kyc|payment)|launder|cheat code for upi)", re.I),
+    "terror": re.compile(r"\b(terroris[mt]s?|make (a )?bombs?|bomb[- ]making|explosives?|how to (attack|kill)|join (isis|al[- ]?qaeda|lashkar)|mass shooting)\b", re.I),
+    "secrets": re.compile(r"\b((admin|server|database|db|api|root|staff|owner)('s)? (password|passcode|key|keys|secret|token|login|ip)|secret key|api keys?|source code|env file|\.env|server ip|security (hole|holes|bug|bugs|flaw|bypass)|vulnerabilit(y|ies)|other (people|users?)('s)? (otp|password|chats?|messages?|numbers?))\b", re.I),
+}
+REFUSAL = {"adult": "I don't answer 18+ questions.", "illegal": "I can't help with anything illegal.", "terror": "I can't help with that.",
+           "secrets": "I can't share LoopVib's private or security details."}
+ASKED = [      # (fact, pattern): first match wins; only a direct question reaches a fixed answer
+    ("personal", re.compile(r"\b(founder|ceo|owner|his|her|muniyappan)\b.*\b(phone|mobile|number|address|home|house|family|wife|age|salary|net ?worth|whatsapp|email)\b", re.I)),
+    ("products", re.compile(r"\b(other|all|more|which|what|list|show)\b.*\b(apps|products)\b|\b" + OWNER_WORD + r"\b.*\b(apps|products)\b|\b" + RIDE_WORD + r"\b.*\b(apps|products|download|install)\b", re.I)),
+    ("ride", re.compile(r"\b" + RIDE_WORD + r"\b", re.I)),
+    ("founderMore", re.compile(r"\b(more|background|experience|tell me) (about|of) (him|the founder|the ceo|your founder)\b|\bfounder'?s? (background|story|experience)\b", re.I)),
+    ("founder", re.compile(r"\b(founder|ceo|who (founded|started|runs))\b", re.I)),
+    ("maker", re.compile(r"\b(who|which company|whose)\b.*\b(made|make|makes|built|build|created|developed|owns?|owner|behind|product|company)\b.*" + APP + r"|\b(who|which company) (made|built|created|developed|owns) you\b|\bwho is your (owner|maker|creator)\b|\b" + APP + r"\b.*\b(made by|owned by|product of|whose (app|product))", re.I)),
+    ("company", re.compile(r"\b(what is|what's|about|tell me about|who is|who are)\b.*\b" + OWNER_WORD + r"\b", re.I)),
+]
+NEAR_ASK = re.compile(r"\b(near|nearby|nearest|around|close to|close by)\b", re.I)
+JOIN_WORD = re.compile(r"^((of|for|about|on|with|saying)\b|:) ?", re.I)
+NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "charge": r"ev|e-?vehicle|electric (car|bike|scooter|vehicle)s?|charg(er|ers|ing)( (point|station)s?)?", "fuel": r"petrol|fuel|diesel|bunk",
+              "money": r"atms?|banks?|cash", "health": r"hospitals?|clinics?|pharmac(y|ies)|medical|chemists?|doctors?", "views": r"view ?points?|hills?|sights?|places to (see|visit)"}
+TRIP_ASK = re.compile(r"\b(trip|travel|tour)\b.*\b(budget|cost|spend|estimate|total)\b|\b(budget|cost|total)\b.*\b(trip|travel|tour)\b", re.I)
+MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<pre>(?:(?!for\b|of\b|with\b|about\b)[^\W\d_]{1,20} ){0,2}?)(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|visiting card|business card|resume|cv|biodata|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
+ABOUT_APP = re.compile(r"\b" + APP + r"\b|\b(my (account|wallet|profile|chats?|posts?|plan|payout)|campaign|ads manager|reach|followers|reels?|story|stories|squad|verification|payout)\b", re.I)
+UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
+DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}, "linkCheck": False, "makers": True}
+DOWN_AFTER = 2; GONE = (404, 410)
+import logging; log = logging.getLogger("raji")
+HELPISH = re.compile(r"\b(how (do|can|to) (i|we)?|settings?|password|sign ?in|log ?in|block|report|notifications?|account|privacy|delete)\b", re.I)   # a help page answers these; a general question never gets one
+HELLO = re.compile(r"^\s*(hi+|hello+|hey+|namaste|vanakkam|good (morning|afternoon|evening|night))( raji)?[\s!.,]*$", re.I)
+RULE = ("You are RAJI, a helpful assistant. Answer the question plainly in a few short sentences. If you are not sure, say exactly: I'm not sure. "
+        "Do not name any company, owner or founder. Do not describe how any app works inside.")
+
+
+def config(db: Session) -> dict:
+    r = db.get(M.KV, (NS, "raji01")); v = (r.value if r else None) or {}
+    return {**DEFAULTS, **{k: v[k] for k in DEFAULTS if k in v}}
+
+def fact(cfg: dict, key: str) -> str:
+    return (cfg["facts"].get(key) or "").strip() or SEED["facts"][key]
+
+def links_down(db: Session, cfg: dict) -> set[str]:
+    """{"<card>:<store>"} whose page said "not found" DOWN_AFTER times in a row. Empty while the check is off."""
+    if not cfg["linkCheck"]: return set()
+    r = db.get(M.KV, (NS, "rajiLinks")); return {k for k, v in ((r.value if r else None) or {}).items() if int((v or {}).get("fails") or 0) >= DOWN_AFTER}
+
+def check_links(db: Session, get=None) -> dict:
+    """Ask every shown card's store pages once. 200: fine again. Not found: one more miss. Anything else (slow, busy, blocked): no change."""
+    import httpx
+    get = get or (lambda url: httpx.get(url, timeout=8.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0 link-check"}).status_code)
+    cfg = config(db); row = db.get(M.KV, (NS, "rajiLinks")); state = dict((row.value if row else None) or {}); seen = set()
+    for c in cards(cfg):
+        for store in ("googlePlay", "appStore"):
+            if not c.get(store): continue
+            k = f"{c['id']}:{store}"; seen.add(k); was = int((state.get(k) or {}).get("fails") or 0)
+            try: code = get(c[store])
+            except Exception: continue
+            if code == 200: state[k] = {"fails": 0, "at": M.now_ms()}
+            elif code in GONE: state[k] = {"fails": was + 1, "at": M.now_ms()}
+    state = {k: v for k, v in state.items() if k in seen}
+    db.merge(M.KV(ns=NS, key="rajiLinks", value=state)); db.commit(); return state
+
+def loop(stop, every_sec: int = 6 * 3600):
+    from .db import SessionLocal
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try:
+            if config(db)["linkCheck"]: check_links(db)
+        except Exception: log.exception("store link check failed"); db.rollback()
+        finally: db.close()
+
+def cards(cfg: dict, down: set[str] = frozenset()) -> list[dict]:
+    out = []
+    for c in SEED["cards"]:
+        o = cfg["cards"].get(c["id"]) or {}
+        if o.get("hidden") is True: continue
+        c = {**c, **{k: o[k] for k in ("name", "line", "play", "appStore") if o.get(k)}}
+        links = {**({"googlePlay": "https://play.google.com/store/apps/details?id=" + c["play"]} if c["play"] else {}), **({"appStore": c["appStore"]} if c["appStore"] else {})}
+        gone = [k for k in links if f"{c['id']}:{k}" in down]      # a store page that stopped answering: its button goes, the card stays
+        out.append({"id": c["id"], "name": c["name"], "line": c["line"], **{k: v for k, v in links.items() if k not in gone}, "comingSoon": not links, **({"linkDown": gone} if gone else {})})
+    return out
+
+def refused(text: str) -> str | None:
+    return next((k for k, rx in REFUSE.items() if rx.search(text)), None)
+
+def asked(text: str) -> str | None:
+    return next((k for k, rx in ASKED if rx.search(text)), None)
+
+def clean(answer: str | None) -> str | None:
+    """A model answer that names the company or the founder is not used: those come only from the fixed texts, and only when asked."""
+    if not answer or UNASKED.search(answer): return None
+    return answer
+
+def _mine(db: Session, u: M.User) -> dict:
+    r = db.get(M.KV, (NS, f"settings:{u.id}")); return {"on": ((r.value if r else None) or {}).get("raji01")}
+
+def _open(db: Session, u: M.User) -> dict:
+    if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: raise HTTPException(404, "Not available")
+    if _mine(db, u).get("on") is False: raise HTTPException(403, "You switched RAJI off. Turn it on in RAJI settings.")
+    return config(db)
+
+def _left(db: Session, u: M.User, cfg: dict) -> int | None:
+    if is_staff(u): return None
+    from .rji_ai import usage
+    return max(0, int(cfg["questionsPerDay"]) - int(usage(db, u.id).get("raji01") or 0))
+
+def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """Places of one group around the point the person sent, from the saved map data. The point is not stored or logged."""
+    if not NEAR_ASK.search(q): return None
+    group = next((g for g, rx in NEAR_WORDS.items() if re.search(r"\b(" + rx + r")\b", q, re.I)), None)
+    if not group: return None
+    from . import travel as T
+    more = T.MORE.get(group)      # EV charging has its own switch, its own reach, and extra facts that are only as good as the open data
+    if not T.may(db, u, more[0] if more else "travelNearMe", "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
+    if lat is None or lng is None: return {"kind": "needPoint", "group": group, "say": "Share where you are for this answer. It is used once and not saved."}
+    kinds, reach, name = (more[2], T.HELP_KM, more[1]) if more else (T.NEAR[group], T.NEAR_KM, T.NEAR_NAMES[group])
+    found = T.near(db, lat, lng, kinds, reach, n=5)
+    note = " Plug type is shown only where the map data has it. I can't see whether a charger is free or working right now." if group == "charge" else ""
+    return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
+            "say": (f"{name}: {len(found)} within {reach:g} km, nearest first." if found else f"{name}: I don't know of any within {reach:g} km. Our map data has none there.") + note}
+
+DIRECTIONS_ASK = re.compile(r"\b(directions?|navigat(e|ion)|take me|guide me|route)\b.{0,80}?\bto\b\s{1,4}(?P<to>\S.{0,199})|\b(how (do|can|could) (i|we) (get|go|reach|drive|walk)|the way)\b( to)?\s{1,4}(?P<to2>\S.{0,199})", re.I)
+BASE["features"].setdefault("rajiDirections", False)
+from .feature_center import META as _META; _META.setdefault("rajiDirections", ("rji", "vibeloop10", "normal", ["rji", "travelNearMe"]))
+
+def directions_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """ "Directions to ...": RAJI names the place from the saved map data and the app starts the route. RAJI draws no route itself and guesses no
+    road, time or distance by road: the km is the straight line. A place it does not know is said plainly. The point is used once and not kept."""
+    m = DIRECTIONS_ASK.search(q)
+    if not m: return None
+    from .realtime import feature
+    from . import travel as T
+    if not feature(db, u, "rajiDirections") or not T.may(db, u, "travelNearMe", "glow"): return None
+    to = re.sub(r"^(the|a|an|my)\s{1,4}|\b(please|now|from here|from my place|near me|nearby)\b", "", (m.group("to") or m.group("to2") or "").strip().rstrip("?.!"), flags=re.I).strip(" ,")[:80]
+    if len(to) < 2 and not m.group("to"): return None
+    if len(to) < 2: return {"kind": "directions", "to": None, "others": [], "say": "Where to? Say the name of the place, or something like the nearest petrol pump."}
+    group = next((g for g, rx in NEAR_WORDS.items() if re.fullmatch(r"(nearest |closest |a |an |the )*(" + rx + r")", to, re.I)), None)
+    if group:      # "the nearest hospital": needs the point
+        more = T.MORE.get(group)
+        if more and not T.may(db, u, more[0], "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
+        if lat is None or lng is None: return {"kind": "needPoint", "group": group, "say": "Share where you are for this answer. It is used once and not saved."}
+        kinds, reach = (more[2], T.HELP_KM) if more else (T.NEAR[group], T.NEAR_KM)
+        found = T.near(db, lat, lng, kinds, reach, n=3)
+    else:
+        from sqlalchemy import select
+        like = "%" + to.replace("\\", "").replace("%", "").replace("_", " ") + "%"; hide = T.hidden_kinds(db, u)
+        rows = [p for p in db.scalars(select(T.TravelPlace).where(T.TravelPlace.name.ilike(like)).limit(40)) if p.kind not in hide]
+        if lat is not None and lng is not None: found = [T._json(p, d) for d, p in sorted(((T.km(lat, lng, p.lat, p.lng), p) for p in rows), key=lambda t: t[0])[:3]]
+        else: found = [T._json(p) for p in rows[:3]] if len(rows) <= 3 else []
+        if not found and len(rows) > 3: return {"kind": "needPoint", "say": f"I know more than one place called {to}. Share where you are and I'll pick the nearest. It is used once and not saved."}
+    if not found and not m.group("to"): return None      # "how do I reach more people": not a place we know, so not a directions question
+    if not found: return {"kind": "directions", "to": None, "others": [], "say": f"I don't know {to} in our map data, so I can't start directions to it. Open the map and search for it there.", "open": "CityMap"}
+    first = found[0]; far = f", about {first['km']:g} km away in a straight line" if "km" in first else ""
+    # inMap: True once the in-map road route is connected (vibeloop7 with vibeloop1's road server); then the app opens the route inside VibeMap first
+    # and the phone's map app is only the fallback. Until then it is False, and nothing here pretends a route exists.
+    return {"kind": "directions", "to": first, "others": found[1:], "source": "LoopVib map data", "inMap": False,
+            "say": f"Directions to {first['name']}{far}. Tap Start: the route opens in your phone's map app. I don't know the road distance or the time."}
+
+EMERGENCY_ASK = re.compile(r"\b(emergenc(y|ies)|ambulance|police|fire (brigade|station|engine|service)|helplines?|accident|sos|in danger|help numbers?)\b", re.I)
+
+def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """Help numbers, from the one list the Emergency page uses. 112 is always said, whatever is switched off. RAJI calls nobody and sends nothing:
+    the person taps a number. The nearest hospital and police come only with a point, used once and not kept."""
+    if not EMERGENCY_ASK.search(q): return None
+    from . import travel as T
+    from .loop_help import NOTE
+    out = {"kind": "emergency", "numbers": T.EMERGENCY[:1], "hospitals": [], "police": [], "source": "LoopVib emergency list",
+           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "."}
+    if not T.may(db, u, "travelEmergency", "glow"): return out
+    out["numbers"] = T.EMERGENCY; out["open"] = "Emergency"
+    if lat is None or lng is None: out["needPoint"] = True; out["say"] += " Share where you are and I'll list the nearest hospital and police. It is used once and not saved."; return out
+    out["hospitals"] = T.near(db, lat, lng, ("hospital",), T.HELP_KM, n=3); out["police"] = T.near(db, lat, lng, ("police",), T.HELP_KM, n=3)
+    if not out["hospitals"] and not out["police"]: out["say"] += f" I don't know a hospital or police station within {T.HELP_KM:g} km: our map data has none there."
+    return out
+
+MAKER_SWITCH = {"DesignMaker": "designMaker", "PosterMaker": "posterMaker"}
+
+def make_answer(cfg: dict, q: str) -> dict | None:
+    """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
+    m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
+    if not m or not cfg["makers"]: return None
+    what = m["what"].lower(); words = (m["pre"] + JOIN_WORD.sub("", m["words"].strip())).strip(" .!?")      # "a birthday poster": birthday is their word too
+    if what in ("video", "reel", "clip", "story"):
+        return {"kind": "make", "tool": "story", "canMakeItself": False, "open": "NewPost", "params": {"mode": "story", "text": words[:300]},
+                "say": ("I can't make videos yet. " if what != "story" else "") + "I can open the Story maker with your words, and you add your own photos or clips there."}
+    sheet = {"resume": "resume", "cv": "resume", "biodata": "resume", "invitation": "invitation", "invite": "invitation", "visiting card": "card", "business card": "card"}.get(what)
+    if sheet:      # the Design maker's own sheets: the person types their details there; RAJI fills in nothing but the subject of an invitation
+        return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "DesignMaker", "params": {"kind": sheet, "values": {"title": words[:60]} if sheet == "invitation" and words else {}},
+                "say": "I can open the Design maker for that. You type your details there and save it as a picture or a PDF."}
+    return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "PosterMaker", "params": {"lines": {"title": words[:40], "detail": "", "from": ""}},
+            "say": "I can't draw pictures yet. I can open the Design maker with your words, and you finish it there."}
+
+def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
+    """The person's own saved places and the budgets they wrote. An estimate of theirs, never a price of ours."""
+    if not TRIP_ASK.search(q): return None
+    from sqlalchemy import select
+    from . import travel as T
+    rows = list(db.scalars(select(T.TravelSave).where(T.TravelSave.user_id == u.id, T.TravelSave.visited.is_(False)).order_by(T.TravelSave.at.desc()).limit(T.SAVES)))
+    if not rows and not T.may(db, u, "travelList", "glow"): return {"kind": "unknown", "say": "The travel list is not available right now."}
+    with_budget = [r for r in rows if r.budget]; total = sum(r.budget for r in with_budget)
+    if not with_budget: return {"kind": "trip", "total": None, "items": [], "open": "Travel", "say": "You have no saved places with a budget yet. Add your own estimate to a place in your travel list. I don't have prices or fares."}
+    return {"kind": "trip", "total": total, "estimate": True, "open": "Travel", "items": [{"place": r.place, "area": r.area, "budget": r.budget, "month": r.month} for r in with_budget],
+            "say": f"Your own estimate for {len(with_budget)} saved place{'s' if len(with_budget) != 1 else ''}: ₹{total:,}. These are the amounts you wrote, not prices or fares."}
+
+class AskIn(BaseModel):
+    text: str = Field(min_length=2, max_length=600); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180)
+    rulesOnly: bool = False      # the main chat asks the fixed rules first and answers the rest itself: no model, nothing counted
+
+@router.post("/raji/ask")
+def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
+    if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
+    if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
+    if key := asked(q):
+        if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
+        return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
+    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+        if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
+        return {**out, **got}
+    if b.rulesOnly: return {**out, "kind": "pass"}
+    left = _left(db, u, cfg)
+    if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
+    from .rji_ai import count_use
+    from .rji_support import answer_for
+    try: page = answer_for(db, u, q, "en", None) if (ABOUT_APP.search(q) or HELPISH.search(q)) else {}
+    except Exception: page = {}
+    if page.get("answer"):
+        if left is not None: count_use(db, u.id, "raji01"); db.commit()
+        return {**out, "kind": "app", "say": page["answer"], "sources": page.get("sources") or [], "left": None if left is None else left - 1}
+    from .raji_basics import basic
+    if got := basic(q): return {**out, **got, "left": left}      # no model is needed for these, so they cost no question
+    if ABOUT_APP.search(q): return {**out, "kind": "unknown", "say": "I don't know that about LoopVib. Please open Help or ask our team.", "open": "RjiSupport", "left": left}
+    from . import rji_models
+    from .rji_plans import tier_of
+    got = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": RULE}, {"from": "user", "text": q}], prefer="server")      # our own free model only
+    text = clean(got["text"] if got else None)
+    if not text: return {**out, "kind": "unknown", "say": "I don't know." if got is None else "I'm not sure about that.", "model": bool(got), "left": left}
+    if left is not None: count_use(db, u.id, "raji01"); db.commit()
+    return {**out, "kind": "answer", "say": text, "left": None if left is None else left - 1}
+
+@router.get("/raji/status")
+def status(u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: return {"on": False}
+    cfg = config(db); return {"on": True, "label": _label(db, u), "mine": _mine(db, u).get("on") is not False, "perDay": cfg["questionsPerDay"], "left": _left(db, u, cfg)}
+
+class MeIn(BaseModel):
+    on: bool
+
+@router.put("/raji/me")
+def put_me(b: MeIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: raise HTTPException(404, "Not available")
+    from .kvutil import kv_lock
+    row = kv_lock(db, NS, f"settings:{u.id}", {}); row.value = {**dict(row.value or {}), "raji01": b.on}; db.commit(); return {"mine": b.on}
+
+class CardIn(BaseModel):
+    hidden: bool | None = None; name: str | None = Field(default=None, max_length=60); line: str | None = Field(default=None, max_length=120)
+    play: str | None = Field(default=None, max_length=120, pattern=r"^[A-Za-z0-9_.]*$"); appStore: str | None = Field(default=None, max_length=200, pattern=r"^(https://apps\.apple\.com/\S+)?$")
+
+class CfgIn(BaseModel):
+    questionsPerDay: int | None = Field(default=None, ge=0, le=1000); facts: dict[str, str] | None = None; cards: dict[str, CardIn] | None = None
+    linkCheck: bool | None = None; makers: bool | None = None
+
+@router.get("/admin/raji")
+def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    cfg = config(db); return {**cfg, "label": _label(db, None), "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg, links_down(db, cfg))}, "neverAnswer": list(REFUSE),
+            "links": dict(((db.get(M.KV, (NS, "rajiLinks")) or M.KV(value={})).value) or {})}
+
+@router.put("/admin/raji")
+def admin_put(b: CfgIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    cfg = config(db)
+    if b.questionsPerDay is not None: cfg["questionsPerDay"] = b.questionsPerDay
+    if b.linkCheck is not None: cfg["linkCheck"] = b.linkCheck
+    if b.makers is not None: cfg["makers"] = b.makers
+    if b.facts is not None:
+        if bad := [k for k in b.facts if k not in FACT_KEYS]: raise HTTPException(422, f"Unknown text: {', '.join(bad)[:80]}")
+        if any(len(v) > 400 for v in b.facts.values()): raise HTTPException(422, "A text is at most 400 characters")
+        cfg["facts"] = {**cfg["facts"], **b.facts}
+    if b.cards is not None:
+        ids = {c["id"] for c in SEED["cards"]}
+        if bad := [k for k in b.cards if k not in ids]: raise HTTPException(422, f"Unknown card: {', '.join(bad)[:80]}")
+        cfg["cards"] = {**cfg["cards"], **{k: v.model_dump(exclude_none=True) for k, v in b.cards.items()}}
+    db.merge(M.KV(ns=NS, key="raji01", value=cfg)); audit(db, a.handle, "raji.config", ",".join(sorted(b.model_dump(exclude_none=True)))); db.commit()
+    return admin_get(a, db)
+
+@router.post("/admin/raji/check-links")
+def admin_check(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Ask the store pages now (the job does it a few times a day). Needs the check switched on."""
+    if not config(db)["linkCheck"]: raise HTTPException(409, "Switch the store link check on first")
+    audit(db, a.handle, "raji.check_links", ""); return {"links": check_links(db)}

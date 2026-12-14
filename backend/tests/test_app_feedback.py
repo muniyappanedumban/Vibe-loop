@@ -1,4 +1,4 @@
-"""The "How is VibeLoop for you?" question (CAT10K M054.A09): rarely asked, per app, and nobody can be found from an answer."""
+"""The "How is LoopVib for you?" question (CAT10K M054.A09): rarely asked, per app, and nobody can be found from an answer."""
 import pytest
 from sqlalchemy import select
 from app import catalog10k, config_resolver as R, models as M, routes_app_feedback as F

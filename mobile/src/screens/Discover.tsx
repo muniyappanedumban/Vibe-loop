@@ -1,4 +1,12 @@
 import { t as $t } from '../lib/config';
+import { useSimple } from '../lib/simple';
+import { SoundModeBar } from '../components/SoundControls';
+import { liveSheet } from '../theme/liveSheet';
+import { Lx } from '../lib/lexicon';
+import { spotlightOn } from './Spotlight';
+import { vibeIdOn } from './VibeId';
+import { constellationOn } from './Constellation';
+import { vibeTraceOn, vibeCapsuleOn, vibeArchiveOn, vibeFlowOn, vibeSphereOn, vibeBridgeOn } from '../lib/vibeModules';
 import { lensOf } from '../lib/config';
 import { useLiveSync } from '../lib/sync';
 // Drift — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
@@ -10,19 +18,36 @@ import { OutboxBanner } from './OutboxScreen';
 import { SponsoredCard } from '../components/Sponsored';
 import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Chip } from '../components/UI';
+import { Screen, Chip, Row } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { useSocial } from '../store/useSocial';
-import { useT } from '../lib/config';
+import { useT, useConfig } from '../lib/config';
 import { loadExplorePage, exploreEmpty, type ExploreState } from '../lib/explorePages';
 import { PromoSlot } from '../components/PromoSlot';
 import { GlowFinds } from '../components/GlowFinds';
+import { WorldWindow } from '../components/WorldWindow';
+import { TileExtras, ExplorePeek, ExploreSuggestions } from '../components/ExploreParts';
+import { useSwitch } from '../lib/config';
+import { LanguagePulse } from '../components/LanguagePulse';
+import { NammaVoice } from '../components/NammaVoice';
+import { MatchVibes } from '../components/MatchVibes';
+import { useMotion } from '../lib/motion';
+import { SearchEntry } from '../components/SearchEntry';
+import { useSkyline } from '../theme/skylineHooks';
+import { searchLook } from '../lib/searchSkyline';
 
 export function Explore({ navigation }: any) {
-  useLiveSync();
-  const so = useSocial(); const tr = useT(); const [tag, setTag] = useState<string | null>(null);
+  const sk = searchLook(useSkyline('glow'));   // R190 Skyline (OFF = today's look)
+  useLiveSync(); const spot = useConfig(s => spotlightOn(s.cfg.features));   // R164 (OFF)
+  const vid = useConfig(s => vibeIdOn(s.cfg.features)); const stars = useConfig(s => constellationOn(s.cfg.features));   // R167-01, R167-04 (OFF)
+  const trace = useConfig(s => vibeTraceOn(s.cfg.features)); const caps = useConfig(s => vibeCapsuleOn(s.cfg.features)); const arch = useConfig(s => vibeArchiveOn(s.cfg.features)); const flowOn = useConfig(s => vibeFlowOn(s.cfg.features));   // R167-07/08/10/15 (OFF)
+  const sphere = useConfig(s => vibeSphereOn(s.cfg.features)); const bridge = useConfig(s => vibeBridgeOn(s.cfg.features));   // R167-02, R167-19 (OFF)
+  const lr1 = useSwitch('learnRoute'), lr2 = useSwitch('learnRouteMobile'), lr3 = useSwitch('learnRouteGlow');   // R186: Learn Route on the Find page (OFF)
+  const so = useSocial(); const tr = useT(); const [tag, setTag] = useState<string | null>(null); const [railSwipes, setRailSwipes] = useState(0);
+  const peekOn = useSwitch('explorePeek'); const [peek, setPeek] = useState<any>(null); const [lift, setLift] = useState<{ id: string; n: number }>({ id: '', n: 0 });   // R72 slice 3 parts (OFF = as before)
+  const tiltOn = useMotion('glow.r72_glow_feed_card_tilt_on_scroll'); const [tilt, setTilt] = useState(0); const tiltAt = React.useRef(0);
   // VibeReach T2: server-side trending tags for your state (GET /trends/regional, vibeloop3 #185). Falls back to the
   // tags counted from posts already on this phone when the server doesn't have it yet or you're offline.
   const [reg, setReg] = useState<{ state: string | null; tags: { key: string; pinned?: boolean }[] } | null>(null);
@@ -41,6 +66,7 @@ export function Explore({ navigation }: any) {
   };
   useEffect(() => { loadPage(true); }, [pkey]);
   // A first page too short to scroll never reaches onEndReached: while the grid ends above the bottom of the screen, load the next page.
+  const simple = useSimple(); const [more, setMore] = useState(false); const extras = spot || vid || stars || trace || caps || arch || flowOn || sphere || bridge;
   const { height: winH } = useWindowDimensions(); const [gridBottom, setGridBottom] = useState(0);   // measured: does the grid end above the screen's bottom?
   const autoN = React.useRef({ key: '', n: 0 });   // at most 3 automatic pages per tag, so a server that repeats a cursor can't loop us
   useEffect(() => { if (autoN.current.key !== pkey) autoN.current = { key: pkey, n: 0 };
@@ -49,32 +75,54 @@ export function Explore({ navigation }: any) {
   const exploreHasMore = paged ? !pg.done : false;   // "all caught up" only after the server's last page (never offline)
   const grid = (paged ? pg.items as typeof so.posts : so.posts).filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (paged || !tag || (p.tags ?? []).includes(tag) || '#' + (p.interest ?? '').toLowerCase() === tag));
   return (
-    <Screen onEndReached={() => { if (exploreHasMore && !pg.err) loadPage(); }} onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null, loadPage(true)])}>
-      <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
-      <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>{$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")}</Text></Pressable>
+    <Screen onScrollY={tiltOn ? (y => { const b = Math.floor(y / 400); if (b !== tiltAt.current) { tiltAt.current = b; setTilt(n => n + 1); } }) : undefined} onEndReached={() => { if (exploreHasMore && !pg.err) loadPage(); }} onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null, loadPage(true)])}>
+      <Text style={[T.h1, { marginBottom: S.md }, sk ? { fontFamily: sk.title.fontFamily, color: sk.title.color } : null]}><Lx s={tr('nav.Explore', 'Drift')} /></Text>
+      {sk ? null : <View style={{ alignItems: 'flex-end', marginTop: -S.md }}><SearchEntry navigation={navigation} from="explore" /></View>}{/* Skyline: the search bar below is the one search control */}
+      <Pressable onPress={() => navigation.navigate('Search')} style={sk ? sk.bar : s.search} accessibilityRole="search"><Icon name="search" size={18} color={sk ? sk.icon : C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}><Lx s={$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")} /></Text></Pressable>
+      <SoundModeBar navigation={navigation} />
+      {/* Simple: posts first; the other pages wait behind one row */}
+      {simple && extras ? <Row icon="compass" title={more ? $t("app.screens.Discover.less", "Show less") : $t("app.screens.Discover.more_to_explore", "More to explore")} onPress={() => setMore(v => !v)} /> : null}
+      {!simple || more ? <>
       <GlowFinds navigation={navigation} />
+      {lr1 && lr2 && lr3 && online() ? <Row icon="book" title={$t("app.learn.LearnRoute.title", "Learn Route")} sub={$t("app.learn.LearnRoute.sub", "Find a place or a course to learn")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
+      {spot ? <Row icon="star" title={$t("app.screens.Spotlight.title", "Stage")} sub={$t("app.screens.Spotlight.sub", "Most-watched short videos")} onPress={() => navigation.navigate('Spotlight')} /> : null}
+      {vid ? <Row icon="user" title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} onPress={() => navigation.navigate('VibeId')} /> : null}
+      {stars ? <Row icon="users" title={$t("app.screens.Constellation.title", "Constellation")} sub={$t("app.screens.Constellation.sub", "People who share your interests")} onPress={() => navigation.navigate('Constellation')} /> : null}
+      {trace ? <Row icon="fingerprint" title={$t("app.screens.VibeTrace.title", "Trace")} sub={$t("app.screens.VibeTrace.sub", "Your moments, only for you")} onPress={() => navigation.navigate('VibeTrace')} /> : null}
+      {caps ? <Row icon="clock" title={$t("app.screens.VibeCapsules.title", "Capsules")} sub={$t("app.screens.VibeCapsules.sub", "Words for your future self")} onPress={() => navigation.navigate('VibeCapsules')} /> : null}
+      {arch ? <Row icon="archive" title={$t("app.screens.VibeArchive.title", "Archive")} sub={$t("app.screens.VibeArchive.sub", "Everything you keep, together")} onPress={() => navigation.navigate('VibeArchive')} /> : null}
+      {flowOn ? <Row icon="compass" title={$t("app.screens.VibeFlow.title", "Flow")} sub={$t("app.screens.VibeFlow.sub", "A journey through your interests")} onPress={() => navigation.navigate('VibeFlow')} /> : null}
+      {sphere ? <Row icon="pin" title={$t("app.screens.VibeSphere.title", "Sphere")} sub={$t("app.screens.VibeSphere.sub", "Friends, Hoods and places around you")} onPress={() => navigation.navigate('VibeSphere')} /> : null}
+      {bridge ? <Row icon="link" title={$t("app.screens.VibeBridge.title", "Bridge")} sub={$t("app.screens.VibeBridge.sub", "Jobs, shifts, skills and collabs in one place")} onPress={() => navigation.navigate('VibeBridge')} /> : null}
+      </> : null}
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
-        <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
-      </ScrollView>
+      <Mo motionKey="glow.r72_discover_search_category_rail_bounce" trigger={railSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: S.sm, marginBottom: S.md }} onScrollEndDrag={() => setRailSwipes(n => n + 1)}>
+        <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : sk ? t.replace(/^#/, '') : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
+      </ScrollView></Mo>
+      <WorldWindow navigation={navigation} home={reg?.state} />
+      <LanguagePulse navigation={navigation} />
+      <NammaVoice />
+      <MatchVibes />
+      <ExploreSuggestions navigation={navigation} />
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />
       <SponsoredCard place="explore" />
       <View style={s.grid} onLayout={e => setGridBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {grid.map((p, i) => (
-          <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} accessibilityLabel={p.text}>
+          <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Mo motionKey="glow.r72_glow_feed_card_tilt_on_scroll" trigger={tilt}><Mo motionKey="glow.r72_discover_search_explore_tile_hover_lift" trigger={lift.id === p.id ? lift.n : 0}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} onLongPress={peekOn ? () => { setLift(l => ({ id: p.id, n: l.n + 1 })); setPeek(p); } : undefined} accessibilityLabel={p.text}>
             <Mo motionKey="glow.r72_glow_feed_image_blur_up"><Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={i % 7 === 0 ? 250 : 124} radius={4}>
               {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={s.badge}><Icon name="play" size={12} color="#fff" /></View> : null}
             </Media></Mo>
-          </Pressable></Rise>))}
+          </Pressable></Mo></Mo><TileExtras p={p} /></Rise>))}
       </View>
       {paged && pg.err && grid.length ? <Pressable onPress={() => { setPg(x => ({ ...x, err: undefined })); setTimeout(() => loadPage(), 0); }} accessibilityRole="button" style={{ paddingVertical: S.md, alignItems: 'center' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Discover.couldn_t_load_more_retry", "Couldn't load more · Retry")}</Text></Pressable> : null}
       {!grid.length ? <Text style={T.small}>{tag ? 'Nothing for this tag yet.' : 'Nothing to drift through yet. Check back soon.'}</Text> : paged && pg.done ? <Mo motionKey="glow.r72_glow_feed_seen_all_caught_up"><Text style={[T.small, { textAlign: 'center', marginTop: S.lg }]}>{$t("app.screens.Discover.you_re_all_caught_up", "You're all caught up")}</Text></Mo> : null}
+      {peekOn && peek ? <ExplorePeek p={peek} navigation={navigation} onClose={() => setPeek(null)} /> : null}
     </Screen>
   );
 }
-const s = StyleSheet.create({
+const s = liveSheet(() => StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, marginBottom: S.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 }, cell: { width: '32.6%' }, big: { width: '65.6%' },
   badge: { position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 8, padding: 3 },
-});
+}));

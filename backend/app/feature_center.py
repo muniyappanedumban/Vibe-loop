@@ -2,7 +2,7 @@
 
 A feature's id is its own switch: a features.<key>, or the setting of an add-on ("addons.glow.vibeMeter"). resolve() (config_resolver) asks narrow()
 for every viewer, so every server check of a switch follows the rules, not only the app. A rule only takes away; no rule = as before.
-Order (spec section 6), the first "no" wins: legal, the feature's own switch, disabled, status, denied, audience, region, platform, mode, plan, own choice.
+Order (spec section 6), the first "no" wins: legal, the feature's own switch, disabled, status, denied, audience, region, business (category or id, R169), platform, mode, plan, own choice.
 Allow and block lists are the access_grants rows (access.py, features.access_v2): a block always counts; an allow passes audience, region and plan.
 Rules are one versioned document: KV appcfg/featureRules, the last versions in featureRulesLog."""
 import copy, functools, json, os, re
@@ -33,8 +33,9 @@ QUIET = {"hiddenVault", "vaultTap", "duressPin", "chatLock", "emergency_info", "
 LAYOUT, PREF = "ext_layout", "access_pref"
 ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "access_v2", "extensions", "addons.hush.safeArrival", "addons.hush.emergencyCard",
              "staff_scopes", "adNumbersFloor", "duressPin", "vaultTap", "screenProtection", "chatPrivacyMode", "chatSafety", "sealedGroups", "sealedOnly", "followRequests", "emailOldAddress",
-             "emergency_info", "location_consent", "aiLabels", "ai_abuse", "ai_spam", "safetySignals", "safeCircle", "deviceBlock", "supportRules", "adworks.appeals"}
-ABOUT_PEOPLE = ("minAge", "audience", "regions", "notRegions", "cities", "notCities", "plans")
+             "emergency_info", "location_consent", "aiLabels", "ai_abuse", "ai_spam", "safetySignals", "safeCircle", "deviceBlock", "supportRules", "adworks.appeals", "businessAppeals", "reportDeepfake",   # reportDeepfake: a report reason; once the admin opens it, no person rule may take it away (tab vibeloop4)
+             "safetyNumbers", "sealedCache", "webKeyWrap"}      # E2EE protections of the person themselves: the admin switch turns them on or off for all, no person rule takes them from one
+ABOUT_PEOPLE = ("minAge", "audience", "regions", "notRegions", "cities", "notCities", "plans", "bizCategories", "notBizCategories", "bizIds", "notBizIds")
 
 
 # ---------------------------------------------------------------- what there is
@@ -45,6 +46,15 @@ def inventory() -> dict:
         with open(os.path.join(os.path.dirname(__file__), "data", "feature_inventory.json"), encoding="utf-8") as f: d = json.load(f)
     except FileNotFoundError: return {}
     return {k: v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
+
+@functools.lru_cache(maxsize=1)
+def switch_lines() -> dict:
+    """Easy admin (13 Dec): a plain name and one line on what people notice, for the switches Part A's list does not describe.
+    {id: {name, line, ready?}}, written from what the code does; ready false = registered but not built, or no screen uses it (data/switch_lines.json). Part A's list wins where it has the switch."""
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "data", "switch_lines.json"), encoding="utf-8") as f: d = json.load(f)
+    except FileNotFoundError: return {}
+    return {k: v for k, v in d.items() if isinstance(v, dict) and v.get("name") and v.get("line")} if isinstance(d, dict) else {}
 
 @functools.lru_cache(maxsize=1)
 def addons() -> dict:
@@ -69,14 +79,33 @@ def about(key: str, rule: dict | None = None) -> dict:
         m = re.match(r"(?:Add-on: )?([^(]+?) *(?:\((.*)\))?$", s["label"]); name, purpose = (m[1], m[2] or "") if m else (s["label"], "")
     cat = (rule or {}).get("category") or inv.get("category")
     if mod := MODULES.get(key): name = mod[0]      # R155
-    return {"id": key, "name": inv.get("name") or name, "purpose": inv.get("purpose") or purpose, "place": inv.get("place"),
+    if (ln := switch_lines().get(key)) and not (inv.get("purpose") or purpose):
+        name, purpose = (name if name != key else ln["name"]), ln["line"]
+    return {"id": key, "name": inv.get("name") or name, "purpose": inv.get("purpose") or purpose, "place": inv.get("place"), **({"notReady": True} if (ln or {}).get("ready") is False else {}),
             "category": cat if cat in CATEGORIES else "utility" if key in addons() else "core",
             **({"module21": True, "builtOn": mod[1], "built": key in FUNCTIONS, "functions": FUNCTIONS.get(key, {})} if mod else {})}
 
 
 # ---------------------------------------------------------------- the check
 def rules_of(db: Session) -> dict:
-    r = db.get(M.KV, ("appcfg", "featureRules")); return readable(r.value if r else None)
+    r = db.get(M.KV, ("appcfg", "featureRules")); old = db.get(M.KV, ("appcfg", LEGACY_TOGGLE))
+    return with_legacy(readable(r.value if r else None), old.value if old else None)
+
+LEGACY_TOGGLE = "featureUserToggle"      # R44's own store of "people may switch it off"; now only read, as a rule's userOff (AD7)
+
+def with_legacy(rules: dict, legacy) -> dict:
+    """AD7: one source for "people may switch it off themselves": a rule's userOff. A key the old Switch Desk store allowed, whose rule
+    says nothing of userOff, reads as userOff true (migrated on read; the next Switch Desk write moves it into the rule and drops it there)."""
+    if not isinstance(legacy, dict) or not legacy: return rules
+    out = dict(rules)
+    for k, x in legacy.items():
+        r = out.get(k, {})
+        if isinstance(x, dict) and x.get("allowed") is True and k in ids() and isinstance(r, dict) and "userOff" not in r: out[k] = {**r, "userOff": True}
+    return out
+
+def switchable(stored, legacy) -> list[str]:
+    """/app-config userToggles: what the admin let people switch off for themselves (add-ons, which may be by default, only where a rule says so)."""
+    return sorted(k for k, r in with_legacy(readable(stored), legacy).items() if isinstance(r, dict) and "userOff" in r and may_switch_off(k, r))
 
 def readable(v) -> dict: return {k: r for k, r in ((v.get("rules") if isinstance(v, dict) else None) or {}).items()}
 
@@ -114,6 +143,12 @@ class Viewer:
     def prefs(self) -> dict:
         r = self.db.get(M.KV, (PREF, self.u.id)) if self.own else None; return r.value if r and isinstance(r.value, dict) else {}
     @functools.cached_property
+    def business(self):
+        """R169 (vibeloop5 bg): the business this person owns, asked only when a rule names business categories or ids. One per owner: the database
+    holds that (unique advertisers.owner_id), so there's no "which one". Team members (biz_access) are not the business: rules decide what a PERSON gets."""
+        from . import models_ads as A
+        return self.db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == self.u.id)) if self.u else None
+    @functools.cached_property
     def plan(self) -> str:
         from .config_resolver import plan_of
         return plan_of(self.db, self.u)
@@ -122,40 +157,151 @@ class Viewer:
         if mode: return x.get(mode)
         return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
 
+USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeStage", "vibeCapsulePlace"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
+# Admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow switches the code reads but META had no owner for.
+# Each stays at its BASE default (setdefault: never changes a released ON, unset ones start OFF), the app keeps reading `=== true`.
+GLOW7 = ("algorithmGuide audienceGrowth audioPosts autoEdits blinkChains blinkChoose canvasPosts captionExport captionGuide competitions creatorAnalytics "
+         "creatorGrowth creatorTools darkroom drafts dswitch duets feedDial followRequests glowComments glowLikes glowShares learningCentre lifeReel linkPosts "
+         "loopBattles loopExtras magicFilters mediaViewer moodRing notInterested personas postInteractionControls questionPosts savedSearches scheduledLive "
+         "shoppingTags smartFilters sfAnimatedText sfAutoTime sfCustomTemplates sfDate sfFestival sfMood sfMultilingual sfSmartText sfTime sfWeather sfWeatherInfo "
+         "sounds statuses stickerStudio swipeWorlds topicFollow trendcheck videoGuide videoRender videoTimeline watchEvents").split()
+LATE_ON = {"glowComments", "glowLikes", "glowShares"}      # interactions.py loads later and sets these ON (released app); a False here first would win
+for _k in GLOW7:
+    if _k not in LATE_ON: BASE["features"].setdefault(_k, False)
+    META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
+# Screen sweep (vibeloop7): Glow screens of the released app (android-prod-2026120202) that had only screens.<route>; ON like
+# the released app, now an admin switch each (app: sectionSwitches.SECTION_SWITCH; entry rows: lib/useSection).
+GLOW7_SCREENS = {"scheduledPosts": "Scheduled", "profileBadges": "Badges", "vibeMoji": "Emoji", "brainMap": "Memory", "loveTrail": "LoveTrail", "saveStack": "SaveStack", "moodDrop": "MoodDrop"}
+for _k in GLOW7_SCREENS: BASE["features"].setdefault(_k, True); META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
+# Moved to Glow from vibeloop2's audit answer (vibeloop1, 5 Dec): registry row only, BASE untouched (some load ON later, as released).
+for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
+GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
+# Main app login and account redesign (owner order, 7 Dec): the new screens ship behind this switch, OFF, so nothing changes for users.
+BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
+# Owner, 12 Dec: sign-in and sign-up open on the mobile number; the SMS code, date of birth and name follow, the @ID is chosen last (auth_otp /auth/phone/*). OFF until the owner has seen it on a phone.
+BASE["features"].setdefault("phoneFirstSignup", False); META.setdefault("phoneFirstSignup", ("core", "vibeloop2", "normal", []))
+BASE["features"].setdefault("addEmailReminder", False); META.setdefault("addEmailReminder", ("core", "vibeloop2", "normal", []))   # the day-after "add your email" card on Home, for accounts made by a number alone
+# Roadmap M52 recent files: my documents across chats, newest first. OFF until approved.
+BASE["features"].setdefault("recentFiles", False); META.setdefault("recentFiles", ("hush", "vibeloop7", "normal", []))
+# Roadmap M52 share permission: a sender can ask that a file they send isn't forwarded. OFF until approved.
+BASE["features"].setdefault("fileSharePermission", False); META.setdefault("fileSharePermission", ("hush", "vibeloop7", "normal", []))
+# One-off repair, staff-run: older frames of chosen-people Blink Chains get the chain's people and a private file. Changes stored data: OFF until the owner approves.
+BASE["features"].setdefault("chainFrameRepair", False); META.setdefault("chainFrameRepair", ("glow", "vibeloop7", "normal", []))
+# L1567 group stories: a Blink for one Hush group that its members can add to (a Blink Chain for chosen people). OFF until approved.
+BASE["features"].setdefault("groupStories", False); META.setdefault("groupStories", ("hush", "vibeloop7", "normal", ["blinkChains", "blinkChoose"]))
+# L1567 friend badges: a flame and the day count beside a friend with a Chat Flame of 3+ days (Hush chat list). OFF until approved.
+BASE["features"].setdefault("flameBadges", False); META.setdefault("flameBadges", ("hush", "vibeloop7", "normal", ["addons.hush.chatStreak"]))
+# L1648 (register): my Drops' moods over time. OFF until approved.
+BASE["features"].setdefault("moodTimeline", False); META.setdefault("moodTimeline", ("glow", "vibeloop7", "normal", []))
+# L1567 (register): a push when a Chat Flame ends tonight. OFF until approved.
+# L1531 (register): proven reports of sealed Hush messages (message franking). OFF until approved.
+# L1514 (register): sealed sender: the server delivers sealed Hush messages without learning who sent them. OFF until approved.
+# Owner item 12 Dec (register): pinch zoom and fit/fill while a video plays in the media viewer. OFF until approved.
+# Owner 12 Dec (register): cinematic sign-in hero (moving light, bobbing moji, Sign in / Create account inside the hero). OFF until approved.
+BASE["features"].setdefault("signinCinema", False); META.setdefault("signinCinema", ("both", "vibeloop3", "normal", []))
+BASE["features"].setdefault("chatLayoutV2", False); META.setdefault("chatLayoutV2", ("hush", "vibeloop3", "normal", []))   # owner 12 Dec: messenger layout in Hush chats
+BASE["features"].setdefault("viewerVideoZoom", False); META.setdefault("viewerVideoZoom", ("glow", "vibeloop7", "normal", ["mediaViewer"]))
+BASE["features"].setdefault("sealedSender", False); META.setdefault("sealedSender", ("hush", "vibeloop7", "high", ["e2ee"]))
+BASE["features"].setdefault("bootstrapBundle", False); META.setdefault("bootstrapBundle", ("core", "vibeloop7", "normal", []))
+BASE["features"].setdefault("callBackground1to1", False); META.setdefault("callBackground1to1", ("hush", "vibeloop7", "normal", []))
+BASE["features"].setdefault("callBeauty", False); META.setdefault("callBeauty", ("hush", "vibeloop7", "normal", []))
+BASE["features"].setdefault("messageFranking", False); META.setdefault("messageFranking", ("hush", "vibeloop7", "high", ["e2ee"]))
+BASE["features"].setdefault("flameExpiryPush", False); META.setdefault("flameExpiryPush", ("hush", "vibeloop7", "normal", ["addons.hush.chatStreak"]))
+# R187 s21: repost a public Blink, crediting the original (owner rule via the coordinator, 11 Dec). OFF until approved.
+BASE["features"].setdefault("blinkReposts", False); META.setdefault("blinkReposts", ("glow", "vibeloop7", "normal", []))
+# L1270 (register): a photo chain in a chat, replies are photos. OFF until approved.
+BASE["features"].setdefault("photoReplyChain", False); META.setdefault("photoReplyChain", ("hush", "vibeloop7", "normal", ["chatPhotos"]))
+# L1159 (register): react to a friend's Drop with a selfie, sent privately in Hush. OFF until approved.
+BASE["features"].setdefault("postReactionSelfie", False); META.setdefault("postReactionSelfie", ("glow", "vibeloop7", "normal", []))
+# L673 (register): switch a live voice call to video (needs callsV2 for the renegotiation). OFF until approved.
+BASE["features"].setdefault("callVideoUpgrade", False); META.setdefault("callVideoUpgrade", ("hush", "vibeloop7", "normal", ["calls", "callsV2"]))
+# L184 (register): share a Mood into a chat, and insights on my Moods. Both OFF until approved.
+BASE["features"].setdefault("sharedMoods", False); META.setdefault("sharedMoods", ("hush", "vibeloop7", "normal", ["statuses"]))
+BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsights", ("hush", "vibeloop7", "normal", ["statuses"]))
+# R187 / owner order (7 Dec): the modern Hush chat list (appLayoutV2 section 1). OFF: the classic list stays.
+BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
+# Simple LoopVib (owner 13 Dec): an easy app for everyone. OFF = today's app, unchanged. A person can turn "More tools" on for themselves (settings.moreTools).
+BASE["features"].setdefault("simpleMode", False); META.setdefault("simpleMode", ("both", "vibeloop2", "normal", []))
+for _mk in ("designMaker", "storyMaker", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
+for _mk in ("storyMap", "storyTimeline", "storyQuiz", "storyComic"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop6", "normal", ["storyMaker"]))   # owner 14 Dec: what a story can become, OFF (its video: maker_video.py)
+# R187 publish rules (per-destination media rules in the new post flow): OFF until approved.
+BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
+MAGIC = {"magicEdit", "magicErase", "magicTextRemove", "magicTextFix", "magicSizes", "magicOwnMark", "magicFonts", "magicIcons", "magicOwnFonts", "magicPicture", "magicChange"}      # owner 13 Dec: each person may switch these off for themselves
+USER_OFF |= MAGIC
+USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
+
+
 def may_switch_off(key: str, rule: dict) -> bool:
     """Whether people may switch it off for themselves: add-ons yes, the rest only where the admin says so."""
-    return not essential(key) and rule.get("userOff", key.startswith("addons.")) is True
+    return not essential(key) and rule.get("userOff", key.startswith("addons.") or key in USER_OFF) is True
 
-def why(key: str, rule, v: Viewer, mode: str | None = None) -> str | None:
-    """The first reason this viewer can't use it, or None. The feature's own switch was asked before. mode: the section, when it is known."""
-    if essential(key): return None
-    if not isinstance(rule, dict): return "disabled"      # nobody can read it
-    u, mode = v.u, side(key) or mode or (v.client.get("mode") if v.client.get("mode") in SIDES else None)
-    if rule.get("minAge"):
-        from .adult import birth_of, is_minor
-        from .routes_trust import age_of
-        b = birth_of(u) if u else None
-        if not b or age_of(b) < rule["minAge"] or (rule["minAge"] >= 18 and is_minor(u)): return "legal"      # no date of birth: not old enough
-    if rule.get("enabled") is False: return "disabled"
+def _too_young(rule: dict, u) -> bool:
+    from .adult import birth_of, is_minor
+    from .routes_trust import age_of
+    b = birth_of(u) if u else None
+    return not b or age_of(b) < rule["minAge"] or (rule["minAge"] >= 18 and is_minor(u))      # no date of birth: not old enough
+
+
+def _status_closed(rule: dict, u) -> bool:
     st = rule.get("status", "active")
-    if st != "active":
-        from .perms import STAFF_ROLES
-        if st not in STAFF_ONLY or not u or u.role not in STAFF_ROLES: return "status"
-    listed = v.on_list(key, mode)
-    if listed == "deny": return "denied"
-    if listed != "allow":
-        if _audience(rule.get("audience") or {}, v): return "audience"
-        city = ((u.city if u else "") or "").strip().lower()
-        if _place(v.zone, rule.get("regions"), rule.get("notRegions")) or _place(city, rule.get("cities"), rule.get("notCities")): return "region"
-    if rule.get("platforms") and v.client.get("platform") and v.client["platform"] not in rule["platforms"]: return "platform"
+    if st == "active": return False
+    from .perms import STAFF_ROLES
+    return st not in STAFF_ONLY or not u or u.role not in STAFF_ROLES
+
+
+def _who_and_where(rule: dict, v: Viewer, u) -> str | None:
+    """Audience, then region or city: asked only when this person isn't on the feature's allow list."""
+    if _audience(rule.get("audience") or {}, v): return "audience"
+    city = ((u.city if u else "") or "").strip().lower()
+    if _place(v.zone, rule.get("regions"), rule.get("notRegions")) or _place(city, rule.get("cities"), rule.get("notCities")): return "region"
+    return None
+
+
+def _mode_closed(rule: dict, mode: str | None) -> bool:
     m = rule.get("modes") or {}
-    if (m.get(mode) is False) if mode else (m.get("glow") is False and m.get("hush") is False): return "mode"
+    return (m.get(mode) is False) if mode else (m.get("glow") is False and m.get("hush") is False)
+
+
+def _plan_closed(rule: dict, v: Viewer, u, listed) -> bool:
     a = rule.get("audience") or {}
     plans = {**({"free": False} if a.get("freePlan") is False else {}), **(rule.get("plans") or {})}
     if listed != "allow" and (a.get("paidPlan") is False or False in plans.values()):
-        if not u or (v.plan and a.get("paidPlan") is False) or plans.get(v.plan or "free") is False: return "plan"
+        if not u or (v.plan and a.get("paidPlan") is False) or plans.get(v.plan or "free") is False: return True
+    return False
+
+
+def why(key: str, rule, v: Viewer, mode: str | None = None) -> str | None:
+    """The first reason this viewer can't use it, or None. The feature's own switch was asked before. mode: the section, when it is known.
+    The reasons are asked in this order, and the first one counts (complexity backlog split, no change in behaviour)."""
+    if essential(key): return None
+    if not isinstance(rule, dict): return "disabled"      # nobody can read it
+    u, mode = v.u, side(key) or mode or (v.client.get("mode") if v.client.get("mode") in SIDES else None)
+    if rule.get("minAge") and _too_young(rule, u): return "legal"
+    if rule.get("enabled") is False: return "disabled"
+    if _status_closed(rule, u): return "status"
+    listed = v.on_list(key, mode)
+    if listed == "deny": return "denied"
+    if listed != "allow" and (no := _who_and_where(rule, v, u)): return no
+    if any(rule.get(k) for k in BIZ_LEVELS) and _biz_off(v, rule): return "business"
+    if rule.get("platforms") and v.client.get("platform") and v.client["platform"] not in rule["platforms"]: return "platform"
+    if _mode_closed(rule, mode): return "mode"
+    if _plan_closed(rule, v, u, listed): return "plan"
     if v.own and may_switch_off(key, rule) and _off(v.prefs.get(key), mode, rule.get("startsOff") is True): return "pref_off"
     return None
+
+BIZ_LEVELS = ("bizCategories", "notBizCategories", "bizIds", "notBizIds")
+BASE["features"].setdefault("featureRulesBusiness", False); META["featureRulesBusiness"] = ("core", "vibeloop5", "normal", ["extensions"])
+
+
+def _biz_off(v: "Viewer", rule: dict) -> bool:
+    """Levels by business category and by business id (R169), while features.featureRulesBusiness is on. Off, an only-list closes the feature
+    (switching it off never opens a feature wider than the admin set) and never-lists are not asked.
+    Only lists (bizCategories, bizIds) keep out everybody without a business; never lists (notBiz…) only the businesses they name."""
+    from .realtime import feature
+    if not feature(v.db, None, "featureRulesBusiness"): return bool(rule.get("bizCategories") or rule.get("bizIds"))      # vibeloop4 FIX 1: OFF never widens: an only-list closes, never-lists are ignored
+    b = v.business; cat = ((b.category if b else "") or "").strip().lower()
+    if _place(cat if b else None, [x.lower() for x in rule["bizCategories"]] if rule.get("bizCategories") else None, [x.lower() for x in rule.get("notBizCategories") or []]): return True
+    return _place(b.id if b else None, rule.get("bizIds"), rule.get("notBizIds"))
 
 def _place(mine, only, never) -> bool: return (only is not None and mine not in only) or mine in (never or [])
 
@@ -175,10 +321,26 @@ def _audience(a: dict, v: Viewer) -> bool:
     if not {"general", "creators", "businesses"} & set(kinds): return False
     return all(a.get(k) is False for k in v.info["kinds"])      # somebody who is both gets in with either
 
-def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None) -> dict:
-    """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache."""
+def lifts(k: str, v: Viewer, modules: dict, own_off, mode: str | None = None) -> bool:
+    """AD6: an "allow" on a person's list (access_v2) turns ON, for them only, a registered feature whose own switch is OFF (a beta).
+    AD8: add-ons too (by their setting id, addons.<side>.<name>), and a per-section (PAIRED) key one section at a time: mode is the
+    section asked for (an allow for glow lifts glow.<key>, for hush hush.<key>, for both both).
+    Never: an essential or never-lifted key, their own OFF (person layer), a closed module. why() still asks legal (minAge), the rule's
+    enabled, status, deny, mode, platform and their own choice; holds, emergency stops, modes, rollouts and parents come after, in
+    feature_registry.apply, and close it again."""
+    from . import feature_registry as FR
+    if not v.listed or k not in ids() or essential(k) or k in FR.NEVER_LIFTED or k in (own_off or ()): return False
+    from .settings_guard import money_switches
+    if k.split(".")[-1] in money_switches(): return False      # money switches are never lifted by a grant (finance decides them)
+    mod = None if k.startswith("addons.") else FR.module_of(k)
+    return v.on_list(k, side(k) or mode) == "allow" and not (mod and mod in modules and modules[mod] is not True)
+
+def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None, own_off=None, legacy=None) -> dict:
+    """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache.
+    own_off: features (and addons.<side>.<name>) this person's own layer (user:<id>) turned off; an allow never turns those on.
+    legacy: the old featureUserToggle store (with_legacy)."""
     f = cfg["features"]; v = Viewer(db, u, f, (cfg.get("resolvedFor") or {}).get("zone"), client)
-    rules = readable(stored); keys = set(rules)
+    rules = with_legacy(readable(stored), legacy); keys = set(rules)
     if v.listed: keys |= set(v.info["lists"])
     if v.own: keys |= set(v.prefs)      # what starts off has a rule, so it is in already
     if not keys: return cfg
@@ -186,7 +348,16 @@ def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None
     for k in keys:
         bits = k.split(".")
         box, name = (a[bits[1]], bits[2]) if k.startswith("addons.") and len(bits) == 3 and bits[1] in SIDES else (f, k)
-        if box.get(name) is not True: continue
+        if box.get(name) is not True:
+            mods, r = cfg.get("modules") or {}, rules.get(k, {})
+            if k in PAIRED:      # AD8: section by section; a section the admin closed (glow.<key> false) stays closed
+                opened = [s for s in SIDES if f.get(f"{s}.{k}") is not False and lifts(k, v, mods, own_off, s) and not why(k, r, v, s)]
+                if opened:
+                    f[k] = True
+                    for s in SIDES:
+                        if s not in opened: f[f"{s}.{k}"] = False
+            elif lifts(k, v, mods, own_off) and not why(k, r, v): box[name] = True
+            continue
         if why(k, rules.get(k, {}), v): box[name] = False
         elif k in PAIRED:
             for s in SIDES:
@@ -231,7 +402,8 @@ def _own_switches(db: Session, u: M.User | None, client: dict | None = None) -> 
     """(every feature by its own switch, holds, modes and rollouts, but without the rules; the resolved config)"""
     from . import config_resolver as R, feature_registry as FR
     cfg = R.resolve(db, u, narrow=False, client=client)
-    f, _ = FR.apply(cfg["features"], FR.rollouts(db), FR.holds(db), u.id if u else None, FR.modes(db), cfg.get("modules") or {}, client)
+    rolls = FR.rollouts(db)
+    f, _ = FR.apply(cfg["features"], rolls, FR.holds(db), u.id if u else None, FR.modes(db), cfg.get("modules") or {}, client, FR.where_for(db, u, rolls))
     from .first_release import overlay
     f = overlay({**cfg, "features": f})["features"]
     return {**{k: f.get(k) is True for k in f}, **{k: ((cfg.get("addons") or {}).get(k.split(".")[1]) or {}).get(k.split(".")[2]) is True for k in addons()}}, cfg
@@ -239,12 +411,17 @@ def _own_switches(db: Session, u: M.User | None, client: dict | None = None) -> 
 def check(db: Session, u: M.User, key: str, mode: str | None = None) -> dict:
     client = {"mode": mode} if mode else None; on, cfg = _own_switches(db, u, client); rule = rules_of(db).get(key, {})
     if u.suspended or (u.settings or {}).get("deletedAt"): code = "legal"
-    elif not on.get(key): code = "switch_off"
+    elif not on.get(key):      # AD7: off for everybody, but an allow grant may turn it on for this person (lifts)
+        from .config_resolver import own_off, user_layer
+        v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); sides = [mode] if mode else ([None] if key not in PAIRED else list(SIDES))
+        up = [s for s in sides if lifts(key, v, cfg.get("modules") or {}, own_off(user_layer(db, u.id)), s)]
+        code = "switch_off" if not up else next((c for s in up if (c := why(key, rule, v, s))), None) or "granted"
+        if code == "granted" and not may(db, u, key, mode): code = "switch_off"      # a hold, an emergency stop, a closed section or a parent closed it again
     else: code = why(key, rule, Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client)) or "ok"
     if code == "ok" and not key.startswith("addons."):      # a feature it depends on may be closed
         from .config_resolver import resolve
         if resolve(db, u, client=client)["features"].get(key) is not True: code = "switch_off"
-    return {"id": key, "mode": mode, "allowed": code == "ok", "why": code}
+    return {"id": key, "mode": mode, "allowed": code in ("ok", "granted"), "why": code, **({"lift": "allow_grant"} if code == "granted" else {})}
 
 
 def _need(db: Session, u: M.User) -> None:
@@ -342,6 +519,8 @@ class Rule(Strict):
     regions: list[str] | None = Field(default=None, min_length=1, max_length=200); userOff: bool | None = None; startsOff: bool | None = None
     notRegions: list[str] | None = Field(default=None, min_length=1, max_length=200); cities: list[str] | None = Field(default=None, min_length=1, max_length=200); notCities: list[str] | None = Field(default=None, min_length=1, max_length=200)
     minAge: int | None = Field(default=None, ge=13, le=99); plans: dict[str, bool] | None = Field(default=None, max_length=20)
+    bizCategories: list[str] | None = Field(default=None, min_length=1, max_length=100); notBizCategories: list[str] | None = Field(default=None, min_length=1, max_length=100)
+    bizIds: list[str] | None = Field(default=None, min_length=1, max_length=500); notBizIds: list[str] | None = Field(default=None, min_length=1, max_length=500)
     limits: dict[str, int] | None = Field(default=None, max_length=20); functions: dict[str, bool] | None = Field(default=None, max_length=40)
 REASON = Field(min_length=5, max_length=300)
 class RuleIn(Strict): rule: Rule; was: dict; reason: str = REASON      # was: this feature's rule as the page had it
@@ -362,6 +541,23 @@ def _closed(db: Session) -> dict:
 def back_on(closed: dict, want) -> set:
     """Of these, what the latest bulk OFF that closed any of them closed. What somebody switched off alone, or an earlier bulk OFF closed, stays off."""
     mine = {k: closed[k] for k in want if k in closed}; last = max(mine.values(), default=None); return {k for k, v in mine.items() if v == last}
+
+def set_user_off(db: Session, a: M.User, key: str, allowed: bool, reason: str) -> None:
+    """AD7: Switch Desk's "people may switch it off" (PUT /admin/features/user-toggle) writes the rule's userOff, a new rules version.
+    Drops the key from the old store. Commits."""
+    from .feature_registry import _kv, _put
+    if key not in ids(): raise HTTPException(404, "Unknown feature")
+    if allowed and essential(key): raise HTTPException(400, f"{key} is essential: people can't switch it off")
+    from .settings_guard import hold_settings
+    hold_settings(db)      # a rules save at the same moment waits instead of being lost
+    _, rules = _doc(db); r = dict(shown(rules.get(key)))
+    if allowed or key.startswith("addons."): r["userOff"] = allowed
+    else: r.pop("userOff", None)
+    if r: rules[key] = r
+    else: rules.pop(key, None)
+    old = _kv(db, LEGACY_TOGGLE)
+    if key in old: old.pop(key); _put(db, LEGACY_TOGGLE, old)
+    _save(db, a, rules, reason, f"{key}: people may switch it off" if allowed else f"{key}: people may not switch it off")
 
 def shown(r) -> dict: return {} if r is None else r if isinstance(r, dict) else {"enabled": False}      # a rule nobody can read closes its feature (why)
 
@@ -472,3 +668,24 @@ def check_one(user: str = Query(max_length=40), id: str = Query(max_length=80), 
     if not u: raise HTTPException(404, "Account not found")
     if id not in ids(): raise HTTPException(404, "Unknown feature")
     audit(db, a.handle, "feature.check", f"{user} {id} {mode or ''}"); db.commit(); return check(db, u, id, mode)
+# M22 (register): several photos/videos sent as one album (a grid in the chat). OFF until approved.
+BASE["features"].setdefault("chatAlbums", False); META.setdefault("chatAlbums", ("hush", "vibeloop2", "normal", ["chatMultiSend"]))
+# L304 (register): regional calendar, the admin festival themes coming up in the picked state. OFF until approved.
+BASE["features"].setdefault("regionalCalendar", False); META.setdefault("regionalCalendar", ("glow", "vibeloop2", "normal", ["festivalFlow"]))
+# L1621 (register): regional conversation modes, Saathi talks in English, Hinglish, Tanglish or the language's own script. OFF.
+BASE["features"].setdefault("regionalTalkModes", False); META.setdefault("regionalTalkModes", ("core", "vibeloop2", "normal", ["saathiClaude"]))
+# R172/R183 (owner OK 12 Dec: expo-contacts): pick numbers from the phone's contacts on Find by number, only on tap. OFF.
+BASE["features"].setdefault("contactsPicker", False); META.setdefault("contactsPicker", ("core", "vibeloop2", "normal", ["contactMatch"]))
+# Owner OK 12 Dec (expo-media-library): copy one's own post to the phone gallery after upload, when the person turns it on. OFF.
+BASE["features"].setdefault("autoSaveOwnPosts", False); META.setdefault("autoSaveOwnPosts", ("glow", "vibeloop2", "normal", ["mediaDownloads"]))
+# Owner 12 Dec (#35): per state. OFF = all India. place_rules.py
+BASE["features"].setdefault("placeLanguages", False); META.setdefault("placeLanguages", ("core", "vibeloop2", "normal", []))
+BASE["features"].setdefault("placePayouts", False); META.setdefault("placePayouts", ("money", "vibeloop2", "high", ["earn"]))
+# Owner decision 14 (12 Dec, expo-battery): low-battery mode, at limits.lowBatteryPct or the phone's power saver: no video autoplay, motion still. OFF.
+BASE["features"].setdefault("lowBatteryMode", False); META.setdefault("lowBatteryMode", ("core", "vibeloop7", "normal", []))
+# Owner decision 13 (12 Dec, expo-speech-recognition): voice-note transcript made on the phone, on-device only; server transcript as fallback. OFF.
+BASE["features"].setdefault("phoneTranscripts", False); META.setdefault("phoneTranscripts", ("hush", "vibeloop7", "normal", []))
+# Owner decision 12 (12 Dec, @livekit/track-processors): blur or replace the background on video calls (web group calls for now). OFF.
+BASE["features"].setdefault("callBackground", False); META.setdefault("callBackground", ("hush", "vibeloop7", "normal", []))
+# Owner decision 11 (12 Dec, expo-gl): beauty looks on photos (smooth skin, portrait blur, face light), baked on the phone. OFF.
+BASE["features"].setdefault("beautyFilters", False); META.setdefault("beautyFilters", ("glow", "vibeloop7", "normal", []))

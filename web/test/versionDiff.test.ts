@@ -30,12 +30,12 @@ test('objects and object arrays are summarised readably', () => {
 });
 test('newest first: each step against the older one; the oldest has nothing to compare', () => {
   const vs: Version[] = [
-    { action: 'approved', note: '', by: 'VibeLoop review', at: at + 2, snapshot: { ...base, status: 'approved' } },
+    { action: 'approved', note: '', by: 'LoopVib review', at: at + 2, snapshot: { ...base, status: 'approved' } },
     { action: 'created', note: 'first', by: '@d', at, snapshot: base },
   ];
   const w = withDiffs(vs);
   assert.deepEqual(w[0].changes?.map(c => `${c.field}:${c.before}>${c.after}`), ['status:draft>approved']);
   assert.equal(w[1].changes, null);
-  assert.equal(w[0].by, 'VibeLoop review');
+  assert.equal(w[0].by, 'LoopVib review');
 });
 test('a missing snapshot compares as nothing', () => assert.deepEqual(diffSnapshots(null, base), []));

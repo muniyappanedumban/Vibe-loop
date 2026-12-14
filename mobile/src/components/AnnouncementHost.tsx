@@ -11,13 +11,14 @@ import { C, S, T } from '../theme/tokens';
 import { Btn } from './UI';
 import { Icon } from './Icon';
 import { call, online, useSession } from '../lib/api';
+import { useOutbox } from '../lib/outbox';
 import { deviceId } from '../lib/device';
 import { quiet, useRoute, openLink, claim, release } from '../lib/guard';
 
 type Ann = { id: string; version: number; title: string; body: string; media?: string | null; cta?: { label: string; deepLink?: string; url?: string } | null;
   priority: 'security' | 'essential' | 'official'; requireAck: boolean; display: 'modal' | 'banner'; once?: string; expiresAt?: number | null };
 const RANK = { security: 0, essential: 1, official: 2 } as const;
-const TONE = { security: { bg: '#FDE8EA', fg: '#B42318', label: 'SECURITY' }, essential: { bg: '#FFF4DB', fg: '#8A5A00', label: 'IMPORTANT' }, official: { bg: '#E8ECFF', fg: '#2541B2', label: 'FROM VIBELOOP' } };
+const TONE = { security: { bg: '#FDE8EA', fg: '#B42318', label: 'SECURITY' }, essential: { bg: '#FFF4DB', fg: '#8A5A00', label: 'IMPORTANT' }, official: { bg: '#E8ECFF', fg: '#2541B2', label: 'FROM LOOPVIB' } };
 let dead = false;
 
 export async function fetchAnnouncements(trigger: 'launch' | 'login' | 'switch' | 'home'): Promise<Ann[]> {
@@ -31,6 +32,10 @@ export function AnnouncementHost() {
   const [queue, setQueue] = useState<Ann[]>([]); const [busy, setBusy] = useState(false); const seen = useRef(new Set<string>()); const lastUser = useRef<string | null>(null);
   const pull = (t: 'launch' | 'login' | 'switch' | 'home') => fetchAnnouncements(t).then(list => setQueue(q => [...q, ...list.filter(a => !seen.current.has(a.id + ':' + a.version) && !q.some(x => x.id === a.id))]));
   useEffect(() => { if (!active) return; pull(lastUser.current && lastUser.current !== active ? 'login' : 'launch'); lastUser.current = active; }, [active]);
+  // L348 Universal Reach Queue: a phone that was offline asks again when it reconnects; the server still decides expiry and eligibility,
+  // and what was already seen is not shown twice.
+  const net = useOutbox(x => x.online); const wasOff = useRef(false);
+  useEffect(() => { if (!net) { wasOff.current = true; return; } if (wasOff.current && active) { wasOff.current = false; pull('launch'); } }, [net]);
   const firstModule = useRef(true);
   useEffect(() => { if (firstModule.current) { firstModule.current = false; return; } if (active) pull('switch'); }, [module]);
   useEffect(() => { if (active && (route === 'Home' || route === 'Chats')) pull('home'); }, [route === 'Home' || route === 'Chats']);

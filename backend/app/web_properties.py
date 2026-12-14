@@ -19,6 +19,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Resp
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
+from .host_aliases import same_site
 from .perms import perm
 from .security import audit
 
@@ -84,11 +85,42 @@ def put_one(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessi
 def public_list(db: Session = Depends(get_db)):
     """What the public may see: only websites that are switched on and have an address."""
     from .site_look import shown      # look: banner, links, search details; absent while staff set nothing
-    return [{"key": p["key"], "label": p["label"], "url": p["url"], **({"look": v} if (v := shown(db, p["key"])) else {})} for p in state(db).values() if live(p)]
+    off = landing_off(db); gone = landing_modules_off(db); sky = landing_skyline(db); ent = landing_enterprise(db)
+    return [{"key": p["key"], "label": p["label"], "url": p["url"], **({"look": v} if (v := shown(db, p["key"])) else {}), **({"off": off} if p["key"] == "landing" and off else {}), **({"modulesOff": gone} if p["key"] == "landing" and gone else {}), **({"skyline": True} if p["key"] == "landing" and sky else {}), **({"enterprise": True} if p["key"] == "landing" and ent else {})}
+            for p in state(db).values() if live(p)]
+
+
+LANDING_PARTS = {"contact": "landingContact", "login": "landingLogin", "signup": "landingSignup", "tour": "landingTour", "faq": "landingFaq", "otherApps": "landingOtherApps"}
+
+
+def landing_off(db: Session) -> list[str]:
+    """The landing website's parts the admin switched off (Switch Desk); the site hides them and its server refuses their forms."""
+    from .realtime import feature
+    return [part for part, k in LANDING_PARTS.items() if feature(db, None, k) is False]
+
+def landing_modules_off(db: Session) -> list[str]:
+    """The products the admin has switched off (the main switches, and My Day). The public website then doesn't show them: no menu entry, card,
+    picture or page. "ads" = neither the app's Ads Manager nor its website is on."""
+    from . import config_resolver as R
+    cfg = R.resolve(db, None); f, m = cfg["features"], cfg["modules"]; web = live(state(db).get("adsPortal") or {"enabled": False, "url": None}); app = f.get("adsManagerApp") is True
+    on = {"glow": m.get("social") is True, "hush": m.get("chat") is True, "raji": f.get("rji") is True, "myDay": f.get("myDay") is True,
+          "ads": app or web, "adsApp": app, "adsWeb": web}
+    return [k for k, v in on.items() if not v]
+
+def landing_enterprise(db: Session) -> bool:
+    """The website's Enterprise page (it links to the request form on the Ads Manager website): only while enterprise AND entRequestForm are ON. Default OFF."""
+    from .enterprise import on      # the same rule as the form's own routes: Ads Manager not off, enterprise on, entRequestForm on
+    return on(db, None, "entRequestForm")
+
+def landing_skyline(db: Session) -> bool:
+    """R190: the website wears the Skyline design only while the admin has both skyline and landingSkyline ON."""
+    from .realtime import feature
+    return feature(db, None, "landingSkyline") is True and feature(db, None, "skyline") is True
+
 
 @router.get("/web-properties/gate", include_in_schema=False)
 def gate(prop: str = Query(..., max_length=20), x_forwarded_host: str = Header(default=""), host: str = Header(default=""), db: Session = Depends(get_db)):
     p = state(db).get(prop)
     want = (x_forwarded_host or host).split(",")[0].strip().lower().split(":")[0]
-    if not p or not live(p) or urlparse(p["url"]).hostname != want: raise HTTPException(404, "Not found")
+    if not p or not live(p) or not same_site(urlparse(p["url"]).hostname, want): raise HTTPException(404, "Not found")
     return Response(status_code=204, headers={"Cache-Control": "no-store"})

@@ -1,6 +1,6 @@
 """R155 SafeCircle: ask your own helpers for help, see who answered, and say when you're fine. Nothing public, and nothing new under it:
 the helpers are Silent Check's (friends the person picked), the call goes out by its call_for_help, with its retries. A location is only ever shared by the person, in Orbit.
-VibeLoop is not an emergency service: every answer carries that line and 112.
+LoopVib is not an emergency service: every answer carries that line and 112.
   GET /safe-circle · POST /safe-circle {note} · POST /safe-circle/{id}/answer {status: coming|here} (a helper) · POST /safe-circle/{id}/end"""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -14,7 +14,7 @@ from .security import current_user
 
 router = APIRouter(tags=["safe-circle"])
 AGAIN, DAY = 600_000, 86_400_000      # after 10 minutes a second call goes out again: retries of the first one end after an hour
-NOTE = "VibeLoop is not an emergency service and can't promise that help comes. If you're in danger, call 112."
+NOTE = "LoopVib is not an emergency service and can't promise that help comes. If you're in danger, call 112."
 
 
 class HelpAnswer(Base):
@@ -91,7 +91,7 @@ def answer(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     else: db.add(HelpAnswer(check_id=cid, user_id=u.id, status=b.status))
     db.commit()
     # whoever stands next to them may read their locked screen: no name, nothing about help
-    if new: queue(c.target_id, "addon", "New message", "Open VibeLoop to see it", {"route": "SafeCircle", "params": {}, "must": True})
+    if new: queue(c.target_id, "addon", "New message", "Open LoopVib to see it", {"route": "SafeCircle", "params": {}, "must": True})
     return {"ok": True}
 
 @router.post("/safe-circle/{cid}/end")

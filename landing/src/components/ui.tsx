@@ -1,9 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, type LinkProps } from 'react-router-dom';
 import { Icon } from './Icon';
 import type { Feature, Visual as VisualT } from '../content/features';
 import { track } from '../lib/analytics';
 import routesMeta from '../content/routes.json';
+import { pathHidden, useSiteLook } from '../lib/siteLook';
+import { skyShot } from '../lib/skyShots';
 
 /** Sets title / description / robots on client-side navigation. The prerender step writes the same tags into static HTML. */
 export function useSeo(path?: string) {
@@ -11,7 +13,7 @@ export function useSeo(path?: string) {
   const p = path ?? pathname;
   useEffect(() => {
     const m = routesMeta.find(r => r.path === p);
-    document.title = m?.title ?? 'Page not found — VibeLoop';
+    document.title = m?.title ?? 'Page not found — LoopVib';
     const set = (sel: string, attr: string, val: string) => { const el = document.head.querySelector(sel); if (el) el.setAttribute(attr, val); };
     if (m) { set('meta[name="description"]', 'content', m.description); set('meta[property="og:title"]', 'content', m.title); set('meta[property="og:description"]', 'content', m.description); }
     set('meta[name="robots"]', 'content', m && m.index ? 'index,follow' : 'noindex,follow');
@@ -21,19 +23,27 @@ export function useSeo(path?: string) {
 export function CtaLink({ to, id, children, variant = 'primary', size, className = '' }: { to: string; id: string; children: ReactNode; variant?: 'primary' | 'prism' | 'secondary' | 'ghost-night'; size?: 'sm'; className?: string }) {
   const { pathname } = useLocation();
   const cls = ['btn', variant !== 'secondary' && `btn--${variant}`, size && `btn--${size}`, className].filter(Boolean).join(' ');
+  if (pathHidden(useSiteLook(), to)) return null;      // a page staff hid, or a product that is switched off
   return <Link to={to} className={cls} onClick={() => track({ name: 'cta_click', id, path: pathname })}>{children}</Link>;
 }
 
+/** A link to a page of this website. While that page is hidden (by staff, or its product is switched off) only the words stay; with `drop` nothing stays. */
+export function SiteLink({ drop, ...p }: LinkProps & { drop?: boolean }) {
+  return pathHidden(useSiteLook(), String(p.to)) ? (drop ? null : <>{p.children}</>) : <Link {...p} />;
+}
+
 export function ArrowLink({ to, children }: { to: string; children: ReactNode }) {
+  if (pathHidden(useSiteLook(), to)) return null;
   return <Link to={to} className="link-arrow">{children}<Icon name="arrow" size={16} /></Link>;
 }
 
 export function Phone({ shot, eager, className = '' }: { shot: { src: string; alt: string }; eager?: boolean; className?: string }) {
+  const src = skyShot(shot.src, useSiteLook()?.skyline === true);   // R190: the Skyline picture while the website's Skyline is on
   return (
     <div className={`phone ${className}`}>
       <picture>
-        {shot.src.endsWith('.jpg') && <source type="image/webp" srcSet={shot.src.replace(/\.jpg$/, '.webp')} />}
-        <img src={shot.src} alt={shot.alt} width={390} height={844} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} />
+        {src.endsWith('.jpg') && <source type="image/webp" srcSet={src.replace(/\.jpg$/, '.webp')} />}
+        <img src={src} alt={shot.alt} width={390} height={844} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} />
       </picture>
     </div>
   );
@@ -58,6 +68,7 @@ export function FeatureCard({ f }: { f: Feature }) {
       </div>
       <h3>{f.name}</h3>
       <p>{f.tagline}</p>
+      {f.soon ? <p className="fine">Coming step by step</p> : null}
       <span className="card__more" aria-hidden="true">Learn more <Icon name="arrow" size={15} /></span>
     </Link>
   );
@@ -122,12 +133,13 @@ export function ShotStage({ it, eager }: { it: Shot; eager?: boolean }) {
   return (
     <span className="shot-stage">
       <span className="shot-glow" aria-hidden="true" />
-      <Visual v={{ src: `/screens/${it.file}.jpg`, alt: `${it.title} in VibeLoop: ${it.caption}` }} eager={eager} />
+      <Visual v={{ src: `/screens/${it.file}.jpg`, alt: `${it.title} in LoopVib: ${it.caption}` }} eager={eager} />
       {it.tag && <span className="shot-tag" aria-hidden="true">{it.icon && <Icon name={it.icon} size={14} />}{it.tag}</span>}
     </span>
   );
 }
-export function ShotGallery({ items }: { items: Shot[] }) {
+export function ShotGallery({ items: all }: { items: Shot[] }) {
+  const look = useSiteLook(); const items = all.filter(i => !i.to || !pathHidden(look, i.to));
   return (
     <div className="shot-grid">
       {items.map(it => (

@@ -9,6 +9,8 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadState, Remark } from '../components/UI';
 import { call } from '../lib/api';
 import { Ev } from '../lib/motionEvent';
+import { MomentArt } from '../components/MomentArt';
+import { OneTapAsk } from './OneTapAsk';
 import { addPage, mayAsk, mayForget, nameOf as nameOfRule, namesFrom, OneTapOrder, orderLine, stateWord, total } from '../lib/onetapRules';
 
 /** The order's word moves once when its state changes while you look; each state has its own switch. */
@@ -22,6 +24,7 @@ export function OneTap() {
   const [apps, setApps] = useState<App[] | null>(null); const [d, setD] = useState<Mine | null>(null);
   const [err, setErr] = useState<string | null>(null); const [refused, setRefused] = useState(false); /* R114: the switch note only on the server 403 */ const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null); const [sure, setSure] = useState<string | null>(null);
+  const [asks, setAsks] = useState(false);   // One Tap requests to LoopVib shops are on: they stand first, and an empty partner part isn't shown under them
   const turn = useRef(0); const working = useRef(false);
   const load = useCallback(async () => {
     const t = ++turn.current; setErr(null); setRefused(false);
@@ -50,28 +53,29 @@ export function OneTap() {
   const linked = (app: string) => apps?.some(a => a.app === app && a.connected) === true;
   return (
     <Screen>
-      <Header title="OneTap" sub={$t("app.screens.OneTap.sub", "Orders from our partner apps")} />
-      {!d || !apps ? <><LoadState loading={!err} err={err} onRetry={load} />{err && refused ? <Remark feature="oneTapOrders" /> : null}</> : <>
+      <Header title="OneTap" sub={asks ? $t("app.screens.OneTap.sub_asks", "Ask shops on LoopVib") : $t("app.screens.OneTap.sub", "Orders from our partner apps")} />
+      <OneTapAsk shown={setAsks} />
+      {asks && d && apps && !apps.length && !d.items.length ? null : !d || !apps ? <><LoadState loading={!err} err={err} onRetry={load} />{err && refused ? <Remark feature="oneTapOrders" /> : null}</> : <>
         {err ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: 10 }]}>{`${err} What you see may be old.`}</Text> : null}
         {apps.map(a => (
           <Card key={a.app} style={{ marginBottom: 10 }}>
             <Text style={T.h3}>{a.name}</Text>
-            <Ev motionKey="both.moment_onetap_21" kind="pop" when={a.connected} trigger={a.connected}><Ev motionKey="both.moment_onetap_22" kind="slide" when={!a.connected} trigger={a.connected}><Text style={T.small}>{a.connected ? 'Connected' : `${a.name} isn't connected to VibeLoop yet. Please use the ${a.name} app.`}</Text></Ev></Ev>
+            <Ev motionKey="both.moment_onetap_21" kind="pop" when={a.connected} trigger={a.connected}><Ev motionKey="both.moment_onetap_22" kind="slide" when={!a.connected} trigger={a.connected}><Text style={T.small}>{a.connected ? 'Connected' : `${a.name} isn't connected to LoopVib yet. Please use the ${a.name} app.`}</Text></Ev></Ev>
           </Card>
         ))}
         <Text accessibilityRole="header" style={[T.h3, { marginTop: 8 }]}>My orders and rides</Text>
-        <Text style={[T.small, { marginBottom: 10 }]}>{orderLine(d.count, d.unknown)}</Text>
+        {d.count > 0 ? <MomentArt motionKey="both.moment_onetap_66" trigger={d.count} size={28} /> : null}<Text style={[T.small, { marginBottom: 10 }]}>{orderLine(d.count, d.unknown)}</Text>
         {d.items.map(o => (
           <Ev key={o.id} motionKey="both.moment_onetap_64" kind="rise"><Card style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={T.h3}>{nameOf(o.app)}</Text><Ev motionKey={stateMotion(o.app, o.state)} kind="rise" trigger={o.state}><Text style={T.body}>{stateWord(o.state)}</Text></Ev>
+              <Text style={T.h3}>{nameOf(o.app)}</Text><MomentArt motionKey={stateMotion(o.app, o.state)} trigger={o.state} /><Ev motionKey={stateMotion(o.app, o.state)} kind="rise" trigger={o.state}><Text style={T.body}>{stateWord(o.state)}</Text></Ev>
             </View>
             <Text style={T.small}>{[dateTime(o.at), total(o), o.ref ?? ''].filter(Boolean).join(' · ')}</Text>
             {o.text ? <Text style={[T.body, { marginTop: 6 }]}>{o.text}</Text> : null}
             {said?.id === o.id ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }]}>{said.text}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               {mayAsk(o, linked(o.app)) ? <Btn small kind="ghost" title={busy === o.id ? 'Asking…' : `Ask ${nameOf(o.app)}`} disabled={!!busy} onPress={() => ask(o)} /> : null}
-              {mayForget(o) ? <Btn small kind="ghost" title={sure === o.id ? 'Remove it from VibeLoop' : 'Remove'} disabled={!!busy} onPress={() => (sure === o.id ? forget(o) : setSure(o.id))} /> : null}
+              {mayForget(o) ? <Btn small kind="ghost" title={sure === o.id ? 'Remove it from LoopVib' : 'Remove'} disabled={!!busy} onPress={() => (sure === o.id ? forget(o) : setSure(o.id))} /> : null}
             </View>
             {sure === o.id ? <Text style={[T.small, { marginTop: 6 }]}>{`${nameOf(o.app)} keeps its own record. Press again to remove it here.`}</Text> : null}
           </Card></Ev>

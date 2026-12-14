@@ -41,7 +41,7 @@ export function AccessRequests() {
     catch (e) { if ((e as { status?: number }).status === 404) setOff(true); else setMsg((e as Error).message); } }, [get]);
   useEffect(() => { setRows(null); load(); }, [load]);
   useEffect(() => { api<Policy[]>('/admin/access/policies').then(setRules).catch(() => setRules([])); }, []);
-  if (off) return <Card title="Access requests"><p className="muted">Access requests are off. Turn them on in All Switches.</p></Card>;
+  if (off) return <Card title="Access requests"><p className="muted">Access requests are off. Turn them on in All switches.</p></Card>;
   const more = async () => { setBusy(true); try { const r = await get(next!); setRows([...(rows ?? []), ...r.items]); setNext(r.next); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const decide = async (r: Ask, action: 'approve' | 'reject') => {
     const reason = (await ask(`Why ${action} this? @${r.user.handle} will read it.`) ?? '').trim(); if (!reason) return;

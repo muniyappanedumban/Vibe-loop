@@ -75,3 +75,11 @@ test('outcome bids say they are billed at the full bid, never "most you pay" (vi
   const src = (await import('node:fs')).readFileSync(new URL('../src/outcomes.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /Most you pay per/); assert.match(src, /FULL_BID_NOTE/);
 });
+
+test('#44: the four new ways to pay are offered only while adsMoreBids is on, and a saved one stays listed', async () => {
+  const m = await import('../src/outcomeModel.ts');
+  assert.deepEqual(m.offeredBids({}), m.BASE_BIDS);
+  assert.deepEqual(m.offeredBids({ adsMoreBids: true }), [...m.BASE_BIDS, 'cpa', 'cpe', 'day', 'dur']);
+  assert.ok(m.offeredBids({}, 'day').includes('day'));
+  for (const t of m.MORE_BIDS) assert.ok(m.BID_LABEL[t] && m.MORE_NOTE[t]);
+});

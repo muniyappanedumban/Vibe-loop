@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 
 HANDLE_RE = re.compile(r"^[a-z0-9._]{3,20}$")
-RESERVED = {"admin", "support", "vibeloop", "staff", "root", "help", "security", "official", "mod", "moderator"}
+RESERVED = {"admin", "support", "vibeloop", "loopvib", "staff", "root", "help", "security", "official", "mod", "moderator"}
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$")
 MAX_ACCOUNTS_PER_EMAIL = 5
 DAY = 86_400_000
@@ -31,13 +31,25 @@ def handle_problem(db: Session, raw: str, for_user: M.User | None = None) -> tup
     if held and (not for_user or held.user_id != for_user.id): return 409, "That @ID was recently released and is reserved for 30 days"
     return None
 
+def moved_to(db: Session, raw: str) -> M.User | None:
+    """Whoever had this @ID and changed it within the 30 days it stays reserved (owner, 12 Dec: old profile links lead to the new @ID). After that the @ID is free for anybody, so nothing."""
+    h = bare_handle(raw)
+    if not HANDLE_RE.match(h): return None
+    hc = db.scalar(select(M.HandleChange).where(M.HandleChange.old == "@" + h, M.HandleChange.at > M.now_ms() - 30 * DAY).order_by(M.HandleChange.at.desc()).limit(1))
+    return db.get(M.User, hc.user_id) if hc else None
+
 def find_by_handle(db: Session, raw: str) -> M.User | None:
     h = bare_handle(raw)
     if not HANDLE_RE.match(h): return None
     return db.scalar(select(M.User).where(M.User.handle == "@" + h))
 
+def real_email(e: str | None) -> str:
+    """The address to show or hand on: empty for an account made by its number alone (its column holds auth_otp.NOMAIL's placeholder)."""
+    return "" if (e or "").lower().endswith("@phone.vibeloop.invalid") else (e or "")
+
 def mask_email(e: str) -> str:
     local, _, dom = (e or "").partition("@")
+    if dom.lower() == "phone.vibeloop.invalid": return ""      # an account made by its number alone (auth_otp.NOMAIL): there is no address to show, anywhere
     return f"{local[:1]}***@{dom}" if dom else "***"
 
 def mask_ip(ip: str) -> str:
@@ -47,7 +59,10 @@ def mask_ip(ip: str) -> str:
 
 def prof(u: M.User) -> dict:
     from .private_account import is_private
-    return {**PROFILE_DEFAULTS, **(u.profile or {}), "social_private": is_private(u)}   # one truth: either of the two switches (private_account.py)
+    from .settings_registry import held      # VibeControl: an admin rule that holds wins over the stored choice
+    p = {**PROFILE_DEFAULTS, **(u.profile or {}), "social_private": is_private(u)}
+    p["who_can_message"] = held(u, "profile.who_can_message", p["who_can_message"])
+    return p   # one truth: either of the two switches (private_account.py)
 
 def ghost_now(u: M.User) -> bool:
     """Hidden now: always (ghost_hours), or in the hours the person chose (ghost_at). The switch ghostSchedule decides only who may choose hours: what was chosen goes on hiding."""
@@ -62,6 +77,7 @@ def ghost_now(u: M.User) -> bool:
 from contextvars import ContextVar
 UNLOCK: ContextVar[str] = ContextVar("vl_chat_unlock", default="")  # the private-chat PIN's token (X-Private-Unlock) of the request being answered
 METHOD: ContextVar[str] = ContextVar("vl_method", default="GET")  # of the request being answered
+PATH: ContextVar[str] = ContextVar("vl_path", default="")  # its path
 VIEWER: ContextVar[dict | None] = ContextVar("vl_viewer", default=None)  # {"id", "lsv"} of the signed-in caller
 ASKED: ContextVar[str | None] = ContextVar("vl_asked", default=None)  # the add-on whose switch this request asked last (user_app.setting)
 MODULE: ContextVar[str] = ContextVar("vl_module", default="social")
@@ -129,14 +145,29 @@ def photo_rule(u: M.User) -> str:
 def photo_visible(u: M.User, friends: set | None = None) -> bool:
     """Hush photoVisibility: may the current viewer see u's chat photo? Lists pass `friends` (see photo_friends) to avoid a query each."""
     w = photo_rule(u)
-    if w == "everyone": return True
     v = VIEWER.get()
     if v and v["id"] == u.id: return True
+    if v and v["id"] in photo_hidden_from(u): return False      # R163 "except these people", whatever the rule says
+    if w == "everyone": return True
     if w == "nobody" or not v: return False
     if friends is not None: return u.id in friends
     from sqlalchemy.orm import object_session
     db = object_session(u)
     return bool(db) and are_friends(db, u.id, v["id"])
+
+def photo_hidden_from(u: M.User):
+    """hush.photoHideFrom: people who never see this person's chat photo. Unreadable: hidden from everybody (user_json HideAll)."""
+    from .user_json import HideAll
+    h = ((u.settings or {}).get("hush") or {}).get("photoHideFrom")
+    return HideAll() if h is not None and not (isinstance(h, list) and all(isinstance(x, str) for x in h)) else HideAll() if h and "*" in h else set(h or [])
+
+def publish_as(publish, uids, evt: dict, key: str, u: M.User) -> None:
+    """A realtime frame that carries u's user_json (made in u's own request, so u's photo is in it) under `key`: the people on u's
+    hush.photoHideFrom get the same frame without the photo. publish is realtime.publish (passed in: no import cycle)."""
+    hid = photo_hidden_from(u); uids = list(uids or [])
+    them = [i for i in uids if i in hid]; rest = [i for i in uids if i not in hid]
+    if rest: publish(rest, evt)
+    if them: publish(them, {**evt, key: {**(evt.get(key) or {}), "avatar": None}})
 
 def glow_photo(u: M.User, friends: set | None = None) -> str | None:
     """Photo for Glow content: the Glow one, else the Hush one only for people its photoVisibility allows."""
@@ -283,5 +314,19 @@ def glow_off(db: Session, u: M.User) -> bool:
     from .config_resolver import resolve
     return resolve(db, u)["modules"].get("social") is not True or stop_row(db, "social")
 
+# What a shared search may show from each side: with a side off its results are left out, people and the rest still come.
+SIDE_RESULTS = {"social": {"posts", "flicks", "blinks", "hashtags", "tags", "tag", "loops", "audio"}, "chat": {"hoods", "hood", "groups"}}
+
+def sides_shut(db: Session, u: M.User | None) -> set[str]:
+    """The result kinds of every side the admin switched off."""
+    from .config_resolver import resolve
+    m = resolve(db, u)["modules"]
+    return {k for side, kinds in SIDE_RESULTS.items() if m.get(side) is not True for k in kinds}
+
 def need_glow(db: Session, u: M.User) -> None:      # 403, not 503: the app would send a 503 again and again
     if glow_off(db, u): raise HTTPException(403, "Glow is switched off right now")
+
+def side_off(db: Session, u: M.User | None, side: str) -> bool:
+    """For what doesn't come in by an address (live frames): the side is switched off, or stopped by the platform."""
+    from .config_resolver import resolve
+    return resolve(db, u)["modules"].get(side) is not True or bool(stop_row(db, side))

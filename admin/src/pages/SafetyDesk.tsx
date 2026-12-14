@@ -1,5 +1,5 @@
 /* R132 screens 61-63 (vibeloop2's safety_rules.py; features.safetyRules OFF): alerts, what to do with the account, and the rules.
-   Alerts are listed without their content; opening one needs a reason and is audited. Rules can only be made stricter. */
+   Alerts are listed without their content; opening one needs a reason and is kept in the history. Rules can only be made stricter. */
 import { sure } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
@@ -33,7 +33,7 @@ export function SafetyDesk() {
     const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) }; const cr = base.contentRules ?? {};
     const next = { ...(cr.rules ?? {}) }; for (const [c, per] of Object.entries(draft)) next[c] = { ...(next[c] ?? {}), ...per };
     await api('/admin/config/base', { method: 'PUT', body: { ...base, contentRules: { ...cr, rules: next, ...(warn === null ? {} : { warningsBeforeSuspend: warn }), ...(fresh === null ? {} : { newAccountDays: fresh }) } } });
-    setDraft({}); setWarn(null); setFresh(null); await load(); setMsg('Saved (versioned, audited)'); });
+    setDraft({}); setWarn(null); setFresh(null); await load(); setMsg('Saved (versioned, kept in the history)'); });
   const dirty = warn !== null || fresh !== null || Object.keys(draft).length > 0;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}

@@ -22,7 +22,7 @@ export function SettingsBackup() {
   const on = useOn(); const { toast, show } = useToast(); const [busy, setBusy] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState(''); const [pass, setPass] = useState('');
   const [got, setGot] = useState<Prefs | null>(null); const mine = useRef<Scope>(scope());
-  if (!on) return <Screen><Header title={$t("app.screens.SettingsBackup.back_up_my_settings", "Back up my settings")} /><NotReady always feature="Settings backup" why="VibeLoop hasn't turned this on yet." /></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.SettingsBackup.back_up_my_settings", "Back up my settings")} /><NotReady always feature="Settings backup" why="LoopVib hasn't turned this on yet." /></Screen>;
   const run = async (words: string, f: () => Promise<void>) => {
     setBusy(words); await new Promise(r => setTimeout(r, 30));   // let the words show: locking keeps the phone busy for a few seconds
     try { await f(); } catch (e: any) { if (!/cancel/i.test(e?.message ?? '')) show(e?.message ?? 'That didn’t work. Please try again.', 'err'); } finally { setBusy(''); }
@@ -43,7 +43,7 @@ export function SettingsBackup() {
   const phone = Platform.OS !== 'web';
   return (
     <Screen>
-      <Header title={$t("app.screens.SettingsBackup.back_up_my_settings", "Back up my settings")} sub={$t("app.screens.SettingsBackup.a_locked_file_you_keep_vibeloop_never_ge", "A locked file you keep. VibeLoop never gets it.")} />
+      <Header title={$t("app.screens.SettingsBackup.back_up_my_settings", "Back up my settings")} sub={$t("app.screens.SettingsBackup.a_locked_file_you_keep_vibeloop_never_ge", "A locked file you keep. LoopVib never gets it.")} />
       {!phone ? <Card><Text style={T.body}>{$t("app.screens.SettingsBackup.settings_backup_works_in_the_phone_app", "Settings backup works in the phone app.")}</Text></Card> : got ? <Card>
         <Text style={T.h3}>{$t("app.screens.SettingsBackup.your_saved_settings", "Your saved settings")}</Text><Text style={T.small}>{date(got.madeAt)}</Text>
         <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.SettingsBackup.your_looks_text_size_motion_tabs_and_upl", "Your looks, text size, motion, tabs and upload quality change to the saved ones. Saved favourites are added to yours. The app restarts once.")}</Text>
@@ -55,7 +55,7 @@ export function SettingsBackup() {
           <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.SettingsBackup.includes_your_looks_text_size_motion_tab", "Includes your looks, text size, motion, tabs, upload quality and favourites. Never your chats, contacts, photos or sign-in.")}</Text>
           <Field label={$t("app.screens.SettingsBackup.passphrase", "Passphrase")} value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" />
           <Field label={$t("app.screens.SettingsBackup.passphrase_again", "Passphrase again")} value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" />
-          <Text style={[T.small, { color: C.inkSoft, marginBottom: 8 }]}>{$t("app.screens.SettingsBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file, not even VibeLoop.")}</Text>
+          <Text style={[T.small, { color: C.inkSoft, marginBottom: 8 }]}>{$t("app.screens.SettingsBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file, not even LoopVib.")}</Text>
           <Btn title={busy || 'Save and choose where'} disabled={!!busy || !p1} onPress={save} />
         </Card>
         <Card>

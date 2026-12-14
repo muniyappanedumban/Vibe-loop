@@ -29,7 +29,7 @@ export function Premieres({ navigation }: any) {
     <Header title={$t("app.screens.Premieres.premieres", "Premieres")} sub={$t("app.screens.Premieres.watch_together_at_the_same_moment", "Watch together, at the same moment")} right={<Btn small kind="ghost" title={make ? 'Close' : 'Plan one'} icon={make ? 'close' : 'plus'} onPress={() => setMake(!make)} />} />
     {make ? <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{$t("app.screens.Premieres.your_video", "Your video")}</Text>
-      {mine.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.sm }}>{mine.map(p => <Chip key={p.id} label={(p.text || 'Video').slice(0, 30)} active={pick === p.id} onPress={() => setPick(p.id)} />)}</View> : <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public video Drops yet.' : null} />}
+      {mine.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.sm }}>{mine.map(p => <Chip key={p.id} label={(p.text || 'Video').slice(0, 30)} active={pick === p.id} onPress={() => setPick(p.id)} />)}</View> : <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public video posts yet.' : null} />}
       <Text style={T.h3}>{$t("app.screens.Premieres.starts_in", "Starts in")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.sm }}>{[1, 3, 24].map(x => <Chip key={x} label={x === 24 ? '1 day' : `${x} h`} active={h === x} onPress={() => setH(x)} />)}</View>
       <Btn small title={$t("app.screens.Premieres.plan_premiere", "Plan premiere")} disabled={busy || !pick} onPress={create} /></Card> : null}

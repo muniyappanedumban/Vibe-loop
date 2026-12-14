@@ -13,5 +13,14 @@ test('menu items are matched by key, so moving one does not mark them all', () =
 });
 test('a layer that was not there, and an emptied part', () => {
   assert.deepEqual(diff(null, { modules: { chat: false } }), [{ path: 'modules › chat', a: 'Not set', b: 'OFF' }]);
-  assert.deepEqual(diff({ tags: ['a'] }, { tags: [] }), [{ path: 'tags', a: '["a"]', b: '[]' }]);
+  assert.deepEqual(diff({ tags: ['a'] }, { tags: [] }), [{ path: 'tags', a: 'a', b: 'None' }]);
+});
+
+import { plainPath } from '../src/settingsDiff.ts';
+test('the review list names a setting in plain words', () => {
+  assert.equal(plainPath('features.mapZones'), 'Switch: Map zones');
+  assert.equal(plainPath('limits.maxPhotosPerPost'), 'Limit: Max photos per post');
+  assert.equal(plainPath('defaults.glow.privateProfile'), 'Starting value: Glow, Private profile');
+  assert.equal(plainPath('somethingElse.value_here'), 'Something else, Value here');
+  assert.equal(plainPath('Defaults › glow › private profile'), 'Starting value: Glow, Private profile');
 });

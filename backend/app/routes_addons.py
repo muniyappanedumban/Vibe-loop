@@ -1,4 +1,4 @@
-"""VibeLoop add-ons, batch 1 — each one switchable in User App Settings (addons.glow.* / addons.hush.*).
+"""LoopVib add-ons, batch 1 — each one switchable in User App Settings (addons.glow.* / addons.hush.*).
 
 Glow
   Daily Spark   one question per day; everyone answers once; cheer answers you like. Staff set questions (else a pool rotates).
@@ -137,7 +137,7 @@ def admin_spark_remove(aid: str, a: M.User = Depends(STAFF), db: Session = Depen
 # Glow · Time Capsules
 # =====================================================================
 def capsule_json(db: Session, c: M.Capsule, me: M.User) -> dict:
-    sealed = c.unlock_at > M.now_ms()
+    sealed = c.unlock_at > M.now_ms() or __import__("app.vibe_capsule_place", fromlist=["waiting"]).waiting(db, c)     # R167-08: a place capsule stays sealed until the app says "I'm here"
     return {"id": c.id, "title": c.title, "audience": c.audience, "unlockAt": c.unlock_at, "at": c.at, "sealed": sealed, "mine": c.owner_id == me.id,
             "owner": who(db, c.owner_id), "text": None if sealed else c.text, "mediaUrl": None if sealed else c.media_url,
             "view": {} if sealed or c.owner_id != me.id else __import__("app.media_links", fromlist=["view"]).view(db, c.media_url, c.owner_id)}
@@ -205,14 +205,11 @@ def kudos_give(b: KudosIn, u: M.User = Depends(current_user), db: Session = Depe
 def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.kudos", "Kudos")
     week = M.now_ms() - 7 * DAY
-    from .routes_feed import blocked_ids
-    from .leaving import away_ids
     from .leaving import away_sql   # blocked either way, or leaving (blocked_ids ⊆ away_ids): kept out in the query, so they don't use up the 20 places (vibeloop2 NIT)
     board = db.execute(select(M.Kudos.to_id, func.count()).where(M.Kudos.at > week, away_sql(M.Kudos.to_id, u.id)).group_by(M.Kudos.to_id).order_by(func.count().desc()).limit(20)).all()
     got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id, away_sql(M.Kudos.from_id, u.id)).order_by(M.Kudos.at.desc()).limit(50)).all()
     mine = dict(db.execute(select(M.Kudos.kind, func.count()).where(M.Kudos.to_id == u.id).group_by(M.Kudos.kind)).all())
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
-    from .leaving import away_ids
     hide = __import__("app.leaving", fromlist=["Away"]).Away(db, u).load([i for i, _ in board] + [k.from_id for k in got]); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
     return {"kinds": KUDOS, "left": max(0, on(db, u, "addons.glow.kudosPerDay") - used),
             "board": [{"user": who(db, uid), "count": n} for uid, n in board],
@@ -222,13 +219,24 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 # =====================================================================
 # Hush · Pacts
 # =====================================================================
-def conv_for(db: Session, cid: str, u: M.User, takes_away: bool = False) -> M.Conv:
+_OWN = ("/rules/ack", "/settled", "/anniversary/mute")      # one's own answer or setting: nothing is put before the others
+
+def _puts_in_chat() -> bool:
+    """A new card, poll or list made in the chat itself (/addons/.../convs/{cid}/..., /loop-chat/{cid}/...); an answer to one that is there has its own id."""
+    from .v2common import METHOD, PATH
+    p = PATH.get(); return METHOD.get() in ("POST", "PUT") and ("/convs/" in p or ("/loop-chat/" in p and not any(f"/loop-chat/{x}/" in p for x in ("tasks", "requests", "tabs")))) and not p.endswith(_OWN)
+
+
+def conv_for(db: Session, cid: str, u: M.User, takes_away: bool = False, posts: bool = False) -> M.Conv:
     """takes_away: this call ends or settles something and puts nothing new before the other one. Asked for at the route, where it can be seen."""
     from .routes_chat import get_conv
     from .v2common import ASKED, METHOD, blocked_between
     c = get_conv(db, cid, u)
     from .private_chats import reading; reading(db, u, c)
     # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Reading, deleting and settling: still possible.
+    if c.group and not takes_away and (posts or _puts_in_chat()):      # "only admins post" holds for every add-on too
+        from .routes_groups import can_post
+        if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")
     if not takes_away and not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id):
         raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
     if not takes_away and METHOD.get() != "DELETE" and (k := ASKED.get()):      # R152: the admin can close an add-on for one kind of chat
@@ -264,7 +272,7 @@ def pact_update(pid: str, b: PactPatch, u: M.User = Depends(current_user), db: S
     need(db, u, "addons.hush.pacts", "Pacts")
     p = db.get(M.Pact, pid)
     if not p: raise HTTPException(404, "Pact not found")
-    conv_for(db, p.conv_id, u, takes_away=bool(b.remove and not (b.add or b.toggle or b.title)))  # members only
+    conv_for(db, p.conv_id, u, takes_away=bool(b.remove and not (b.add or b.toggle or b.title)), posts=bool(b.add or b.title))  # members only
     items = [dict(i) for i in (p.items or [])]
     if b.add and b.add.strip():
         if len(items) >= 100: raise HTTPException(400, "A Pact holds up to 100 items")

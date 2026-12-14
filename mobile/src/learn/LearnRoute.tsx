@@ -1,0 +1,106 @@
+// R186 Learn Route screens in the app: categories → listings (search, free/paid) → details with Navigate / Open course.
+// Every call is decided on the server (learnRoute + learnRouteMobile and the part switches); a closed one shows "not available".
+import React, { useCallback, useEffect, useState } from 'react';
+import { Linking, Text, View } from 'react-native';
+import { S, T } from '../theme/tokens';
+import { Btn, Card, Chip, Field, Header, Screen, Tag } from '../components/UI';
+import { ApiError, call } from '../lib/api';
+import { LANG_NAMES, t as $t } from '../lib/config';
+import { hushShown } from '../lib/sides';
+import { actions, listingsPath, PRICE_WORD, routeLink, withoutStop, withStop, type LrCategory, type LrListing } from './learnRouteModel';
+
+function useGet<T>(path: string | null) {
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => { if (!path) return; setErr(null); call<T>('GET', path).then(setData).catch((e: unknown) =>
+    setErr(e instanceof ApiError && e.status === 404 ? $t("app.learn.LearnRoute.not_available", "Learn Route isn’t available here yet.") : e instanceof ApiError ? e.message : $t("app.learn.LearnRoute.offline", "Couldn’t load. Check your connection."))); }, [path]);
+  useEffect(load, [load]);
+  return { data, err, load };
+}
+
+const Note = ({ text }: { text: string }) => <Card><Text style={T.body}>{text}</Text></Card>;
+/** A part with its own switch (saved, my route): a closed one answers 404 and simply isn't drawn. */
+function usePart<T>(path: string) {
+  const [data, setData] = useState<T | null>(null);
+  const load = useCallback(() => { call<T>('GET', path).then(setData).catch(() => setData(null)); }, [path]);
+  useEffect(load, [load]);
+  return { data, load };
+}
+type Plan = { stops: LrListing[]; route?: string };
+
+export function LearnRouteHome({ navigation }: any) {
+  const q = useGet<{ items: LrCategory[] }>('/learn-route/categories');
+  return <Screen>
+    <Header title={$t("app.learn.LearnRoute.title", "Learn Route")} sub={$t("app.learn.LearnRoute.sub", "Find a place or a course to learn")} />
+    {q.err ? <Note text={q.err} /> : !q.data ? null : !q.data.items.length ? <Note text={$t("app.learn.LearnRoute.none", "Nothing here yet.")} /> :
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+        {q.data.items.map(c => <Chip key={c.id} label={c.name} onPress={() => navigation.navigate('LearnRouteList', { id: c.id, name: c.name })} />)}
+      </View>}
+    <SavedAndRoute navigation={navigation} />
+  </Screen>;
+}
+
+function SavedAndRoute({ navigation }: any) {
+  const saved = usePart<{ items: LrListing[] }>('/learn-route/saved'); const plan = usePart<Plan>('/learn-route/plan');
+  useEffect(() => navigation?.addListener?.('focus', () => { saved.load(); plan.load(); }), [navigation, saved.load, plan.load]);
+  const link = routeLink(plan.data);
+  return <>
+    {saved.data?.items.length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>{$t("app.learn.LearnRoute.saved", "Saved")}</Text>
+      {saved.data.items.map(l => <Text key={l.id} style={[T.body, { marginTop: S.xs }]} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>{l.name}</Text>)}</Card> : null}
+    {plan.data?.stops.length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>{$t("app.learn.LearnRoute.my_route", "My route")}</Text>
+      {plan.data.stops.map((l, i) => <Text key={l.id} style={[T.body, { marginTop: S.xs }]} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>{i + 1}. {l.name}</Text>)}
+      {link ? <Btn small kind="prism" title={$t("app.learn.LearnRoute.open_route", "Open the route in Maps")} onPress={() => { Linking.openURL(link).catch(() => undefined); }} style={{ marginTop: S.sm }} /> : null}</Card> : null}
+  </>;
+}
+
+export function LearnRouteList({ navigation, route }: any) {
+  const { id, name } = route?.params ?? {};
+  const [text, setText] = useState(''); const [q, setQ] = useState(''); const [price, setPrice] = useState<'' | LrListing['price']>('');
+  const r = useGet<{ items: LrListing[] }>(id ? listingsPath(id, q, price) : null);
+  return <Screen>
+    <Header title={name ?? $t("app.learn.LearnRoute.title", "Learn Route")} />
+    <Field label={$t("app.learn.LearnRoute.search", "Search")} value={text} onChangeText={setText} onSubmitEditing={() => setQ(text)} returnKeyType="search" />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.sm }}>
+      {(['', 'free', 'paid'] as const).map(p => <Chip key={p || 'all'} label={p ? PRICE_WORD[p] : $t("app.learn.LearnRoute.all", "All")} active={price === p} onPress={() => setPrice(p)} />)}
+    </View>
+    {r.err ? <Note text={r.err} /> : !r.data ? null : !r.data.items.length ? <Note text={$t("app.learn.LearnRoute.nothing_found", "Nothing found.")} /> :
+      r.data.items.map(l => <Card key={l.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, alignItems: 'center' }}>
+          <Text style={[T.h3, { flexShrink: 1 }]}>{l.name}</Text><Tag label={PRICE_WORD[l.price]} />{l.featured ? <Tag label={$t("app.learn.LearnRoute.featured", "Featured")} /> : null}
+        </View>
+        {l.summary ? <Text style={T.small}>{l.summary}</Text> : null}
+        {l.kind === 'physical' && l.address ? <Text style={T.small}>{l.address}</Text> : null}
+      </Card>)}
+  </Screen>;
+}
+
+/** Save, and add to My route: each shows only while its part is on (the server answers 404 otherwise). */
+function KeepButtons({ l }: { l: LrListing }) {
+  const saved = usePart<{ items: LrListing[] }>('/learn-route/saved'); const plan = usePart<Plan>('/learn-route/plan');
+  const isSaved = !!saved.data?.items.some(x => x.id === l.id); const ids = plan.data?.stops.map(x => x.id) ?? []; const inPlan = ids.includes(l.id);
+  return <>
+    {saved.data ? <Btn small kind="ghost" title={isSaved ? $t("app.learn.LearnRoute.unsave", "Remove from saved") : $t("app.learn.LearnRoute.save", "Save")}
+      onPress={() => { call(isSaved ? 'DELETE' : 'PUT', `/learn-route/saved/${encodeURIComponent(l.id)}`).then(saved.load).catch(() => undefined); }} /> : null}
+    {plan.data && l.kind === 'physical' ? <Btn small kind="ghost" title={inPlan ? $t("app.learn.LearnRoute.remove_stop", "Remove from my route") : $t("app.learn.LearnRoute.add_stop", "Add to my route")}
+      onPress={() => { call('PUT', '/learn-route/plan', { stops: inPlan ? withoutStop(ids, l.id) : withStop(ids, l.id) }).then(plan.load).catch(() => undefined); }} /> : null}
+  </>;
+}
+
+export function LearnRouteDetail({ navigation, route }: any) {
+  const r = useGet<LrListing>(route?.params?.id ? `/learn-route/listings/${encodeURIComponent(route.params.id)}` : null);
+  const l = r.data;
+  const word = { navigate: $t("app.learn.LearnRoute.navigate", "Navigate"), app: $t("app.learn.LearnRoute.open_app", "Open in the app"), open: $t("app.learn.LearnRoute.open_course", "Open course") };
+  return <Screen>
+    <Header title={l?.name ?? $t("app.learn.LearnRoute.title", "Learn Route")} />
+    {r.err ? <Note text={r.err} /> : !l ? null : <Card>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}><Tag label={PRICE_WORD[l.price]} />{l.priceText ? <Tag label={l.priceText} /> : null}</View>
+      {l.description ? <Text style={[T.body, { marginTop: S.sm }]}>{l.description}</Text> : null}
+      {l.address ? <Text style={[T.small, { marginTop: S.sm }]}>{l.address}</Text> : null}
+      {l.languages.length ? <Text style={T.small}>{l.languages.map(x => (LANG_NAMES as Record<string, string>)[x] ?? x).join(' · ')}</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
+        {actions(l).map(a => <Btn key={a.kind} small kind={a.kind === 'navigate' ? 'prism' : 'ghost'} title={word[a.kind]} onPress={() => { Linking.openURL(a.url).catch(() => a.kind === 'app' && l.open ? Linking.openURL(l.open) : undefined); }} />)}
+        <KeepButtons l={l} />
+        {l.share && hushShown() ? <Btn small kind="ghost" icon="send" title={$t("app.chat.screens.Chats.send_learn", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'learn', id: l.id, title: l.name })} /> : null}
+      </View>
+    </Card>}
+  </Screen>;
+}

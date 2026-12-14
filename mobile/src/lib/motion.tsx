@@ -21,11 +21,17 @@ recount(); onPlainChange(recount);
 AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });
 const here = (m: unknown) => (m === 'chat' ? 'chat' as const : 'social' as const);
-export const reduceMotion = () => allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);
+export const reduceMotion = () => safeMode() || allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);   // L1776 safe mode: still
 /** The one setting every motion helper reads (motionRules.allStill). */
 export function useReduceMotion(): boolean {
   const phone = usePhoneStill(); const picks = useMyPicks(); const side = useSession(s => here(s.module));
   return useConfig(s => allStill(s.cfg, side, picks, phone));
+}
+/** R165: an animation that played before the per-place switches existed. Still when useReduceMotion says so, and ALSO when the admin
+    turned its own place off (cfg.motion.places[key] === false). With no admin entry this is exactly useReduceMotion(): today's behaviour. */
+export function useStillFor(key: string): boolean {
+  const rm = useReduceMotion(); const off = useConfig(s => adminStill(s.cfg, key));
+  return rm || off;
 }
 /** The phone's Reduce Motion, plain mode or the theme's switch alone: useMotion adds the rest per place, by the place's own side. */
 function usePhoneStill() {
@@ -40,11 +46,11 @@ const ND = true;  // native driver for transform / opacity
 /** Tappable with a springy press (scale 0.96) — use for cards, tiles and big buttons. One element, so layout styles
  *  (flex, margins, width) behave exactly like a plain Pressable. */
 const APressable = Animated.createAnimatedComponent(Pressable);
-export function PressScale({ children, style, scaleTo = 0.96, ...p }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; children?: React.ReactNode }) {
+export function PressScale({ children, style, scaleTo = 0.96, dim = false, ...p }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; /** also fade a little while pressed (a motion place decides) */ dim?: boolean; children?: React.ReactNode }) {
   const s = useRef(new Animated.Value(1)).current; const rm = useReduceMotion();
   const to = (v: number) => { if (rm) return; Animated.spring(s, { toValue: v, useNativeDriver: ND, speed: SPRING.press.speed, bounciness: v === 1 ? SPRING.press.bounciness : 0 }).start(); };
   return (
-    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} onPress={p.onPress ? (e: any) => { buzz(); p.onPress?.(e); } : undefined} style={[style as any, { transform: [{ scale: s }] }]}>
+    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} onPress={p.onPress ? (e: any) => { buzz(); p.onPress?.(e); } : undefined} style={[style as any, { transform: [{ scale: s }] }, dim ? { opacity: s.interpolate({ inputRange: [scaleTo, 1], outputRange: [0.7, 1], extrapolate: 'clamp' }) } : null]}>
       {children}
     </APressable>
   );
@@ -58,7 +64,7 @@ export function FadeInUp({ children, index = 0, delay = 0, distance = 14, style 
 }
 
 /** Number that counts up to `value` (formats with `format`). Instant under Reduce Motion. */
-export function CountUp({ value, format = (n: number) => String(Math.round(n)), duration = 900, style }: { value: number; format?: (n: number) => string; duration?: number; style?: StyleProp<TextStyle> }) {
+export function CountUp({ value, format = (n: number) => String(Math.round(n)), duration = 900, style, fit }: { value: number; format?: (n: number) => string; duration?: number; style?: StyleProp<TextStyle>; fit?: boolean }) {
   const rm = useReduceMotion(); const [n, setN] = useState(rm ? value : 0); const from = useRef(0);
   useEffect(() => {
     if (rm || !Number.isFinite(value)) { setN(value); from.current = value; return; }
@@ -66,7 +72,7 @@ export function CountUp({ value, format = (n: number) => String(Math.round(n)), 
     Animated.timing(a, { toValue: value, duration, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => { from.current = value; });
     return () => { a.removeListener(id); a.stopAnimation(); };
   }, [value, rm]);
-  return <Text style={style}>{format(n)}</Text>;
+  return <Text style={style} {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true } : null)}>{format(n)}</Text>;
 }
 
 /** Skeleton block with a soft pulse — use instead of spinners while content loads. */
@@ -135,12 +141,15 @@ export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; l
 // (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
 import CATALOGUE from './motionCatalogue.json';
 import { placeAllowed, type Row } from './motionAllow';
+import { lowEndNow } from './deviceClass';
 import { allStill, type MotionPicks } from './motionRules';
 import { useSession } from './api';
 const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
-export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
+export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks, lowEndNow(cfg)); }
 import { useConfig } from './config';
 import { myPicks, useMyPicks } from './motionPick';
+import { adminStill } from './motionAllow';
+import { safeMode } from './recovery';
 export function useMotion(key: string): boolean {
   const rm = usePhoneStill(); const picks = useMyPicks();
   return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes

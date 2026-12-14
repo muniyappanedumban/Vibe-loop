@@ -20,11 +20,11 @@ export function DialogHost({ hush }: { hush: boolean }) {
   const reply = (v: unknown) => { if (Date.now() - since > 400) answer(top, v); };      // a double tap on the last question doesn't answer this one unread
   const no = () => reply(top.cancelValue);
   const card = (
-      <Pressable key={top.id} {...HOLDS} onAccessibilityEscape={no} accessibilityLabel="Cancel" onPress={no} style={{ flex: 1, backgroundColor: 'rgba(8,10,24,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <Pressable key={top.id} {...HOLDS} onAccessibilityEscape={no} accessibilityLabel="Close" onPress={no} style={{ flex: 1, backgroundColor: 'rgba(8,10,24,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Fx on={mo} kind="pop" trigger={top} style={{ width: 360, maxWidth: '100%' }}>
           <Pressable {...HOLDS} onPress={() => {}} style={{ backgroundColor: P.bg, borderRadius: 24, padding: 22, borderWidth: 1, borderColor: P.line }}>
             <Text accessibilityRole="header" accessibilityLiveRegion="assertive" style={{ fontSize: 19, fontWeight: '800', color: P.ink }}><Lx s={top.title} /></Text>
-            {top.message ? <ScrollView style={{ maxHeight: 300, marginTop: 8 }}><Text style={{ fontSize: 15, lineHeight: 21, color: P.soft }}><Lx s={top.message} /></Text></ScrollView> : null}
+            {top.message ? <ScrollView style={{ maxHeight: 300, marginTop: 8 }}><Text style={{ fontSize: 15, lineHeight: 22, color: P.soft }}><Lx s={top.message} /></Text></ScrollView> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
               {top.buttons.map(b => {
                 const bg = b.kind === 'secondary' ? P.bg : b.kind === 'destructive' ? C.danger : P.primary;

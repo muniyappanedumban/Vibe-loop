@@ -58,6 +58,8 @@ def test_deny_and_unknown_handle_never_approves(client, riya, admin):
 
 def test_smtp_adapter(monkeypatch):
     from app.providers import smtp
+    import app.safe_links as SL
+    monkeypatch.setattr(SL, "outbound_problem", lambda url, private_ok=False: None)   # the host check looks the name up (DNS): this test is about the adapter, not the lookup (CI has no smtp.test)
     sent = []
     class FakeSMTP:
         def __init__(self, *a, **k): pass
@@ -67,7 +69,7 @@ def test_smtp_adapter(monkeypatch):
         def login(self, u, p): sent.append(("login", u))
         def send_message(self, m): sent.append(m)
     monkeypatch.setattr(smtp.smtplib, "SMTP", FakeSMTP)
-    cfg = {"enabled": True, "host": "smtp.test", "port": 587, "username": "u", "password": "p", "fromEmail": "no-reply@vibeloop.test", "fromName": "VibeLoop", "tls": "starttls"}
+    cfg = {"enabled": True, "host": "smtp.test", "port": 587, "username": "u", "password": "p", "fromEmail": "no-reply@vibeloop.test", "fromName": "LoopVib", "tls": "starttls"}
     assert smtp.send_email_otp(cfg, to="a@example.com", name="A", code="123456")["ok"]
     m = sent[-1]; assert sent[0] == "tls" and ("login", "u") in sent and "123456" in m["Subject"] and m["To"] == "a@example.com" and "no-reply@vibeloop.test" in m["From"]
 
@@ -82,3 +84,11 @@ def test_smtp_config_plug_wins_over_env(monkeypatch):
     assert smtp.config(None)["host"] == "plug.test"
     monkeypatch.setattr(RI, "get_config", lambda db, k: None)
     assert smtp.config(None)["host"] == "env.test"        # no plug at all → dev fallback
+
+
+def test_smtp_host_that_cannot_be_found_is_refused(monkeypatch):
+    """The host check still runs for every send (L1524): an address that doesn't resolve is refused, never sent."""
+    from app.providers import smtp
+    cfg = {"enabled": True, "host": "no-such-host.invalid", "port": 587, "fromEmail": "no-reply@vibeloop.test", "tls": "starttls"}
+    r = smtp.send_email_otp(cfg, to="a@example.com", name="A", code="123456")
+    assert r["ok"] is False

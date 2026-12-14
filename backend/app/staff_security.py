@@ -80,10 +80,14 @@ def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
     t = db.get(M.User, uid); return bool(t and (t.state or "").upper() not in zones)
 
 # A record in the path -> whose it is. Order matters: the first that fits.
-RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
+RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/posts/", "pid", lambda: (M.Post, "author_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
            ("/admin/case-files/person/", "cid", lambda: (M.User, "id")), ("/admin/case-files/ticket/", "cid", lambda: (M.Ticket, "reporter_id")),
            ("/admin/case-files/org/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
            ("/admin/advertisers/", "aid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")), ("/admin/orgs/", "oid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
+           ("/admin/ent/companies/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),      # a company's id is its advertiser's id
+           ("/admin/travel/suggestions/", "sid", lambda: (__import__("app.travel", fromlist=["TravelSuggestion"]).TravelSuggestion, "user_id")),      # a place somebody sent: not decided by the sender
+           ("/admin/magic-edit/people/", "handle", lambda: (M.User, "id")),      # named by @ID
+           ("/admin/ent/requests/", "rid", lambda: (__import__("app.enterprise_models", fromlist=["EntRequest"]).EntRequest, "user_id")),
            ("/admin/leads/responses/", "rid", lambda: (__import__("app.routes_leadforms", fromlist=["LeadResponse"]).LeadResponse, "user_id")),
            ("/admin/ledger/creators/", "cid", lambda: (M.User, "id")), ("/admin/earn/creators/", "cid", lambda: (M.User, "id")), ("/admin/books/statements/", "cid", lambda: (M.User, "id")),
            ("/admin/onetap/orders/", "oid", lambda: (__import__("app.models_onetap", fromlist=["OneTapOrder"]).OneTapOrder, "user_id")), ("/admin/subscriptions/", "sid", lambda: (M.Subscription, "user_id")),
@@ -109,50 +113,82 @@ BODY_PEOPLE = ("userId", "user_id", "uid", "creatorId")
 def people_named(db: Session, request: Request, path: str) -> set[str]:
     """Everyone a staff request is about: named in the path, the query or the body, or the owner of the record it names."""
     q, p = request.query_params, request.path_params
-    out = {p.get("uid"), q.get("user"), q.get("userId")}
     body = getattr(request, "_json", None)      # FastAPI has read the body before it asks who is calling
     body = body if isinstance(body, dict) else {}
+    out = _named_directly(db, p, q, body, path)
+    orders = {body["orderId"]} if isinstance(body.get("orderId"), str) else set()      # a set, so an orderId in the body never takes the place of the record's own
+    out |= _money_people(db, p, path, orders)
+    out |= _record_owners(db, p, body, path)
+    out |= _approval_people(db, p, path, orders)
+    if orders := {o for o in orders if isinstance(o, str)}: out |= set(db.scalars(select(M.Order.user_id).where(M.Order.id.in_(orders))))
+    return out - {None, ""}
+
+
+def _named_directly(db: Session, p, q, body: dict, path: str) -> set:
+    """The person in the path, the query or the body, and the owner of the record the path names (RECORDS: the first that matches)."""
+    out = {p.get("uid"), q.get("user"), q.get("userId")}
     out |= {body.get(k) for k in BODY_PEOPLE if isinstance(body.get(k), str)}
     for start, name, of in RECORDS:
         if path.startswith(start) and p.get(name):
-            m, col = of(); out.add(db.scalar(select(getattr(m, col)).where(m.id == str(p[name])))); break
-    orders = {body["orderId"]} if isinstance(body.get("orderId"), str) else set()      # a set, so an orderId in the body never takes the place of the record's own
-    def refund(rid):
-        from .models_recon import Refund
-        orders.add(db.scalar(select(Refund.order_id).where(Refund.id == str(rid))))
-    if path.startswith("/admin/money/refunds/") and p.get("rid"): refund(p["rid"])
+            m, col = of(); same = m.handle == "@" + str(p[name]).lstrip("@")[:60] if name == "handle" else m.id == str(p[name])
+            out.add(db.scalar(select(getattr(m, col)).where(same))); break
+    return out
+
+
+def _refund_order(db: Session, rid) -> str | None:
+    from .models_recon import Refund
+    return db.scalar(select(Refund.order_id).where(Refund.id == str(rid)))
+
+
+def _money_people(db: Session, p, path: str, orders: set) -> set:
+    """Refunds and disputes add their order (its buyer is looked up once at the end); a risk flag names its subject and the author."""
+    out: set = set()
+    if path.startswith("/admin/money/refunds/") and p.get("rid"): orders.add(_refund_order(db, p["rid"]))
     if path.startswith("/admin/money/disputes/") and p.get("did") and (d := db.get(M.KV, ("disputes", str(p["did"])))): orders.add((d.value or {}).get("orderId"))
-    if path.startswith("/admin/safety/alerts/") and p.get("aid") and (al := db.get(M.KV, ("safety_alert", str(p["aid"])[:40]))): out.add((al.value or {}).get("uid"))
     if path.startswith("/admin/risk/flags/") and p.get("fid"):
         from .routes_risk import RiskFlag
         if f := db.get(RiskFlag, str(p["fid"])): out |= {f.subject_id if f.subject_type in ("user", "creator") else None, (f.evidence or {}).get("authorId")}
+    if path.startswith("/admin/ads/billing-events/") and p.get("eid"):
+        from .models_ads import Advertiser
+        from .ad_outcomes import AdBillingEvent
+        out.add(db.scalar(select(Advertiser.owner_id).join(AdBillingEvent, AdBillingEvent.advertiser_id == Advertiser.id).where(AdBillingEvent.id == str(p["eid"]))))
+    return out
+
+
+def _record_owners(db: Session, p, body: dict, path: str) -> set:
+    """Records kept in KV or tickets that name a person: safety alerts, ideas, cheer reports, business updates, Speak Up and support tickets."""
+    out: set = set()
+    if path.startswith("/admin/safety/alerts/") and p.get("aid") and (al := db.get(M.KV, ("safety_alert", str(p["aid"])[:40]))): out.add((al.value or {}).get("uid"))
     if path.startswith("/admin/ideas/"):      # the idea board; "into": the one it is combined with
         for i in (p.get("iid"), body.get("into")):
             if isinstance(i, str) and (r := db.get(M.KV, ("idea", i[:80]))): out.add((r.value or {}).get("by"))
     if path.startswith("/admin/cheers/reports/") and p.get("cid") and (r := db.get(M.KV, ("cheer", "reports"))):
         out |= {i.get("from") for i in (r.value or {}).get("items", []) if i.get("cheer") == p["cid"]}
     if path.startswith("/admin/business-updates/") and (r := db.get(M.KV, ("biz_update", str(p.get("bid"))[:80]))): out.add((r.value or {}).get("by"))
-    if path.startswith("/admin/ads/billing-events/") and p.get("eid"):
-        from .models_ads import Advertiser
-        from .ad_outcomes import AdBillingEvent
-        out.add(db.scalar(select(Advertiser.owner_id).join(AdBillingEvent, AdBillingEvent.advertiser_id == Advertiser.id).where(AdBillingEvent.id == str(p["eid"]))))
+    if path.startswith("/admin/match-vibes/") and p.get("mid") and p.get("msg") and (r := db.get(M.KV, ("matchmsg", f"{str(p['mid'])[:24]}:{str(p['msg'])[:20]}"))):
+        out.add((r.value or {}).get("by"))      # the writer of a match-room message staff remove (the ban names its person in the body: userId)
     if path.startswith("/admin/speakup/") and body.get("action") and (t := db.get(M.Ticket, str(p.get("tid") or ""))):
         from .routes_speakup import target_info
         out.add((target_info(db, t) or {}).get("userId"))      # the action hits the reported person, not only the reporter
     if path.startswith("/admin/support/tickets/"):
         for k in ("other", "into"):
             if isinstance(body.get(k), str): out.add(db.scalar(select(M.Ticket.reporter_id).where(M.Ticket.id == body[k])))
-    if path.startswith("/admin/approvals/requests/") and p.get("rid"):      # what a second person is asked to approve is about somebody too
-        from .makerchecker import ApprovalRequest
-        r = db.get(ApprovalRequest, str(p["rid"])); w = r.payload if r and isinstance(r.payload, dict) else {}
-        out |= {w.get(k) for k in BODY_PEOPLE if isinstance(w.get(k), str)}; orders.add(w.get("orderId"))
-        if r and r.target.startswith("payout."): out.add(db.scalar(select(M.Payout.creator_id).where(M.Payout.id == str(w.get("pid")))))
-        if r and r.target.startswith("refund.") and w.get("rid"): refund(w["rid"])
-        if r and r.target == "ads.credit":
-            from .models_ads import Advertiser
-            out.add(db.scalar(select(Advertiser.owner_id).where(Advertiser.id == str(w.get("aid")))))
-    if orders := {o for o in orders if isinstance(o, str)}: out |= set(db.scalars(select(M.Order.user_id).where(M.Order.id.in_(orders))))
-    return out - {None, ""}
+    return out
+
+
+def _approval_people(db: Session, p, path: str, orders: set) -> set:
+    """What a second person is asked to approve is about somebody too: the people and the order in its payload, a payout's creator,
+    a refund's order, an advertiser's owner."""
+    if not (path.startswith("/admin/approvals/requests/") and p.get("rid")): return set()
+    from .makerchecker import ApprovalRequest
+    r = db.get(ApprovalRequest, str(p["rid"])); w = r.payload if r and isinstance(r.payload, dict) else {}
+    out = {w.get(k) for k in BODY_PEOPLE if isinstance(w.get(k), str)}; orders.add(w.get("orderId"))
+    if r and r.target.startswith("payout."): out.add(db.scalar(select(M.Payout.creator_id).where(M.Payout.id == str(w.get("pid")))))
+    if r and r.target.startswith("refund.") and w.get("rid"): orders.add(_refund_order(db, w["rid"]))
+    if r and r.target == "ads.credit":
+        from .models_ads import Advertiser
+        out.add(db.scalar(select(Advertiser.owner_id).where(Advertiser.id == str(w.get("aid")))))
+    return out
 
 # Records that name a person but aren't limited by state (RECORDS): whose a case is, so nobody decides their own.
 CASES = (("/admin/spam/", "fid", lambda: (M.SpamFlag, "user_id")), ("/admin/incidents/", "iid", lambda: (M.Incident, "user_id")), ("/admin/media/", "mid", lambda: (M.MediaFile, "owner_id")),
@@ -181,7 +217,7 @@ def case_of(db: Session, path: str, p) -> set:
         from .routes_blink_stickers import BlinkSticker
         who.add(db.scalar(select(M.Spark.author_id).join(BlinkSticker, BlinkSticker.spark_id == M.Spark.id).where(BlinkSticker.id == str(p["stid"]))))
     from .gif_library import NS as GIFS
-    for start, ns, key in (("/admin/gifs/", GIFS, p.get("gid")), ("/admin/themes/", "themes", str(p.get("code") or "").upper()[:16])):
+    for start, ns, key in (("/admin/gifs/", GIFS, p.get("gid")), ("/admin/text-styles/fonts/", "ownfont_file", str(p.get("fid") or "")[:40]), ("/admin/themes/", "themes", str(p.get("code") or "").upper()[:16])):
         if path.startswith(start) and key and (r := db.get(M.KV, (ns, str(key)[:80]))): who.add((r.value or {}).get("owner"))
     return who - {None, ""}
 
@@ -223,7 +259,7 @@ LISTS = {"Payout": "creator_id", "PayoutHold": "creator_id", "CreatorKyc": "crea
 PEOPLE_PAGES = """users reports reports/{} search payouts payouts/send-screen kyc appeals privacy privacy/consents privacy/queue speakup speakup/queue support/queue money/orders money/orders.csv money/refunds
  money/refund-requests ledger subscriptions trust/queue trust/docs otp identity incidents"""      # narrowed: LISTS, or the route itself
 SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles zones zones/history slabs languages pages pages/{} user-app/schema kv/{} config/layers config/tree theme/campaigns theme/presets designs/looks
- features/registry features/modes features/switch/{} feature-schedules academy/lessons academy/lessons/{} ads/brand-safety ads/policy ads/slabs app-family assistant/faq assistant/settings badges/types boosts/settings
+ features/registry features/modes features/switch/{} feature-schedules academy/lessons academy/lessons/{} ads/brand-safety ads/policy ads/fee-places-check ads/slabs app-family assistant/faq assistant/settings badges/types boosts/settings
  catalog10k catalog10k/item/{} catalog10k/section/{} connect earn/settings earn/gifts games/tuning glow/discovery glow/premiere glow/trails gst/settings help/categories help/{}/rules i18n i18n/{} kyc/settings
  leads/settings legal media/presets moments money/billing-rules money/country-pricing money/methods money/plans money/plans/{}/meta money/settings money/recon/settings motion/assets motion/catalogue
  notice-words onboarding/art prices/ranges promotions/settings quality/availability quality/crash-free ranking/config retention/policy risk/settings safety/rules safety/words safety/now search/restricted search/sensitive
@@ -356,7 +392,7 @@ def get_scope(uid: str, u: M.User = Depends(perm("security")), db: Session = Dep
     _owner_or_security(u); s = scope(db, uid); s.pop("set", None); return {"userId": uid, **s, "enforced": scopes_on(db)}
 
 @router.put("/admin/staff/{uid}/scope")
-def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change", always=True))):
     _owner_or_security(u)
     from .perms import STAFF_ROLES
     t = db.get(M.User, uid)
@@ -378,7 +414,7 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
 class BreakGlassIn(BaseModel): reason: str = Field(min_length=10, max_length=500); minutes: int = Field(default=30, ge=5, le=BG_MAX_MIN)
 
 @router.post("/admin/break-glass")
-def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+def break_glass(b: BreakGlassIn, u: M.User = Depends(perm()), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change", always=True))):
     if u.role != "security_admin": raise HTTPException(403, "Emergency access is for security admins")
     if not u.totp_secret: raise HTTPException(403, "Turn on two-factor sign-in first")
     until = M.now_ms() + b.minutes * 60_000

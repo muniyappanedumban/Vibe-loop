@@ -4,6 +4,12 @@ import hashlib, io, zipfile
 from app import models as M, transfer_limits as TL
 from app.db import SessionLocal
 from tests.conftest import login
+import pytest
+from app.config_resolver import BASE
+
+@pytest.fixture(autouse=True)
+def switch_on(request, monkeypatch):
+    if "off_by_default" not in request.node.name: monkeypatch.setitem(BASE["features"], "fileTransfers", True)
 
 TXT = b"hello transfer\n"
 
@@ -65,3 +71,23 @@ def test_parallel_uploads_cannot_overshoot_quota(client, riya, admin, monkeypatc
         codes = list(ex.map(lambda i: client.post("/uploads", headers=riya, json={"filename": f"p{i}.zip", "size": 200_000_000}).status_code, range(8)))
     assert codes.count(200) == 5 and codes.count(413) == 3, codes
     assert client.get("/me/transfer-limits", headers=riya).json()["reserved"] == 1_000_000_000
+
+
+def test_off_by_default_the_routes_are_gone(client, riya):
+    assert BASE["features"]["fileTransfers"] is False
+    assert client.post("/transfers", headers=riya, json={"name": "x", "files": [{"path": "a.txt", "size": 3}]}).status_code == 404
+    assert client.get("/transfers", headers=riya).status_code == 404 and client.get("/transfers/tr_x", headers=riya).status_code == 404
+    gone = client.delete("/transfers/tr_x", headers=riya); assert gone.status_code == 404
+    assert client.get("/me/transfer-limits", headers=riya).status_code == 200      # reading one's limits is not the transfer
+
+
+def test_my_list_is_mine_newest_first_and_says_how_long_a_link_lives(client, riya):
+    a = client.post("/transfers", headers=riya, json={"name": "first", "files": [{"path": "a.txt", "size": 3}]}).json()["id"]
+    b = client.post("/transfers", headers=riya, json={"name": "second", "files": [{"path": "b.txt", "size": 3}]}).json()["id"]
+    items = client.get("/transfers", headers=riya).json()["items"]
+    assert [x["id"] for x in items][:2] in ([b, a], [a, b]) and {x["name"] for x in items} >= {"first", "second"} and items[0]["complete"] is False
+    other = login(client, "u1@demo.vibeloop.app")
+    assert not {a, b} & {x["id"] for x in client.get("/transfers", headers=other).json()["items"]}
+    assert client.get(f"/transfers/{a}", headers=riya).json()["viewSec"] == 300
+    stop = client.delete(f"/transfers/{a}", headers=riya); assert stop.json()["cancelled"] is True
+    mine = [x for x in client.get("/transfers", headers=riya).json()["items"] if x["id"] == a]; assert mine[0]["cancelled"] is True

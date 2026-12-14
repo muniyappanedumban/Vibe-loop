@@ -3,7 +3,7 @@
 Read-only audit by vibeloop2, 2026-11-27, against develop. **Rule from the spec: nothing is "done" without evidence.** Each row is EXISTS (code + tests),
 PARTIAL, or MISSING. The spec says *reuse, don't duplicate engines* — so the plan extends these, it does not add a second ad system.
 
-## What VibeLoop already has (reuse these)
+## What LoopVib already has (reuse these)
 | Engine | Code | Covers |
 |---|---|---|
 | **Adworks** (self-serve ads) | `routes_advertisers.py`, `models_ads.py` | business accounts, manual verification, prepaid wallet, draft→review→approve, Glow-only delivery, labelled "Sponsored", adults-only + teen protection |
@@ -11,7 +11,7 @@ PARTIAL, or MISSING. The spec says *reuse, don't duplicate engines* — so the p
 | **Formats + creative review** | `routes_ad_creatives.py` (ADS-2) | image, video ≤60 s, carousel 2–10, blink (full-screen), placement per format, brand safety review |
 | **Measurement** | `routes_ad_measure.py` (ADS-3) | conversions (API/pixel/app, idempotent `event_id`), attribution, A/B, reach & frequency, Ad Library |
 | **Billing (India)** | `routes_ad_billing.py` (ADS-4) | GST invoices, credit notes, spend limits, recharge |
-| **Own-brand promos** | `routes_promos.py` | "From VibeLoop" banners/cards/video/splash, country/zone/state targeting, priority, window, `promos` kill flag |
+| **Own-brand promos** | `routes_promos.py` | "From LoopVib" banners/cards/video/splash, country/zone/state targeting, priority, window, `promos` kill flag |
 | **Admin Boosts** | `routes_ads.py` | admin-made sponsored items by creator slab, `/ads/slot` |
 | **Spark Boost** | `spark_boost.py` (#101) | pay/award reach for one post, always "Boosted" |
 | **Notification campaigns** | `campaigns.py` (ADMIN-7) | four-eyes approval, schedule, segment (country/state/teens/creators), in-app notice + push via `push.queue` (prefs + quiet hours), 1/user/24 h throttle, 200k cap, opened stats |

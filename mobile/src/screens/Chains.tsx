@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { liveSheet } from '../theme/liveSheet';
 import { clipSource } from '../lib/showUrl';
 import { FixedFooter, FooterHost } from '../components/UI';
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
@@ -23,9 +24,10 @@ import { useFeature } from '../lib/config';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { rtSend, onEvent } from '../lib/realtime';
 import { ago } from '../lib/util';
+import { Mo } from '../lib/motionKit';
 
 // ---------- Blink Chain: frames from friends play back-to-back as one group story ----------
-export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Blink Chain');
+export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Story chain');
 function BlinkChainScreen({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
   const [i, setI] = useState(0); const [prog, setProg] = useState(0); const [held, setHeld] = useState(false);
@@ -143,16 +145,16 @@ export function Personas({ navigation }: any) {
           <Row icon={k === 'close' ? 'heart' : 'shop'} tint={k === 'close' ? C.pink : C.violet} title={k === 'close' ? 'Inner Circle face' : 'Work face'}
             sub={k === 'close' ? 'Only your Inner Circle sees this name and bio' : `People on your work list (${d.workIds.length}) see this`}
             right={<Toggle value={k === 'close' ? closeOn : workOn} onChange={v => (k === 'close' ? setCloseOn(v) : setWorkOn(v))} label={`${k} face`} />} />
-          {(k === 'close' ? closeOn : workOn) ? <><Field label={$t("app.screens.Chains.name", "Name")} value={face(k).name} onChangeText={v => set(k, { name: v })} maxLength={60} placeholder={k === 'close' ? 'e.g. Riyu' : 'e.g. Riya K. · Creator'} />
-            <Field label={$t("app.screens.Chains.bio", "Bio")} value={face(k).bio} onChangeText={v => set(k, { bio: v })} maxLength={300} multiline /></> : null}
+          {(k === 'close' ? closeOn : workOn) ? <Mo motionKey="glow.r72_glow_extras_persona_card_swap" now><Field label={$t("app.screens.Chains.name", "Name")} value={face(k).name} onChangeText={v => set(k, { name: v })} maxLength={60} placeholder={k === 'close' ? 'e.g. Riyu' : 'e.g. Riya K. · Creator'} />
+            <Field label={$t("app.screens.Chains.bio", "Bio")} value={face(k).bio} onChangeText={v => set(k, { bio: v })} maxLength={300} multiline /></Mo> : null}
         </Card>))}
       <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Chains.add_people_to_your_work_list_from_their_", "Add people to your work list from their profile (“Show my work face”).")}</Text>
     </Screen><FixedFooter><Btn style={{ flex: 1 }} title={$t("app.screens.Chains.save_personas", "Save Personas")} icon="check" onPress={save} /></FixedFooter>{toast}</FooterHost>
   );
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   progBg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }, progFg: { height: 3, backgroundColor: '#fff' },
   center: { position: 'absolute', top: '32%', left: 24, right: 24, alignItems: 'center' }, text: { color: '#fff', fontSize: 28, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
   bottom: { position: 'absolute', left: 20, right: 20 },
-});
+}));

@@ -27,16 +27,20 @@ def test_friends_talk_freely(client):
     assert not [c for c in client.get("/conv", headers=b).json() if c["id"] == cid][0]["request"]
 
 
-def test_others_send_one_request_until_accepted(client):
+def test_others_send_one_request_until_accepted(client, monkeypatch):
+    from app import user_app
+    real = user_app.setting
+    monkeypatch.setattr(user_app, "setting", lambda db, k, u=None, mode=None: 1 if k == "limits.requestMessages" else real(db, k, u, mode))   # admin set 1
     a, b = person("usr_mr_c"), person("usr_mr_d")
     cid = dm(client, a, "usr_mr_d").json()["id"]
     assert send(client, a, cid).status_code == 200
-    assert send(client, a, cid, "second").status_code == 409                       # one message until accepted
+    assert send(client, a, cid, "second").status_code == 409                       # admin limit 1 until accepted
     mine = [c for c in client.get("/conv", headers=b).json() if c["id"] == cid][0]
     assert mine["request"] is True
-    assert send(client, b, cid, "reply").status_code == 409                        # accept first
-    assert client.patch(f"/conv/{cid}", headers=b, json={"accept": True}).status_code == 200
-    assert send(client, b, cid, "reply").status_code == 200 and send(client, a, cid, "thanks").status_code == 200
+    assert send(client, b, cid, "reply").status_code == 200                        # owner 13 Dec: replying accepts
+    mine = [c for c in client.get("/conv", headers=b).json() if c["id"] == cid][0]
+    assert mine["request"] is False
+    assert send(client, a, cid, "thanks").status_code == 200
 
 
 def test_friends_only_nobody_and_blocks_refuse(client):

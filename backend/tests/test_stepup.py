@@ -31,7 +31,7 @@ def test_email_code_step_up(client, riya, admin):
 
 
 def test_scoped_codes(client, riya):
-    owned = {"grp1"}
+    owned = {"grp1"}; real = stepup._SCOPES.get("group_admission")      # the groups module's own rule, put back below
     stepup.register_scope("group_admission", lambda db, u, t: t in owned and u.handle == "@riya.makes", lambda db, u, t: {"joined": t})
     try:
         other = login(client, "u1@demo.vibeloop.app"); third = login(client, "u2@demo.vibeloop.app")
@@ -51,3 +51,4 @@ def test_scoped_codes(client, riya):
         assert client.post("/codes", headers=riya, json={"scope": "sensitive_content", "targetId": "x"}).status_code == 409   # not registered yet
     finally:
         stepup._SCOPES.pop("group_admission", None)
+        if real: stepup._SCOPES["group_admission"] = real

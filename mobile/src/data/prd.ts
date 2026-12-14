@@ -28,7 +28,7 @@ Paid-only Loop option controlled by creator|NewLoop
 Seasonal and festival-themed Loop templates|NewLoop
 Temporary gift access to a Loop|
 Low-effort reaction filter|FanReact
-Private highlight reel of best reactions|
+Private best-of of your top reactions|
 Fan private notes on drafts (visible only to them)|
 Minimum Loop Score threshold set by creator|NewLoop
 Failed content auto-moves to Learning Archive|Archive

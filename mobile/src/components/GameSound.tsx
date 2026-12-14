@@ -1,4 +1,4 @@
-// Short sounds for the games, made for VibeLoop (assets/sounds). features.gameSounds (OFF) and the person's own switch. Whether an iPhone on silent plays them follows lib/audioSession.
+// Short sounds for the games, made for LoopVib (assets/sounds). features.gameSounds (OFF) and the person's own switch. Whether an iPhone on silent plays them follows lib/audioSession.
 import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';

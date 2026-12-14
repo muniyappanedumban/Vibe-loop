@@ -6,7 +6,7 @@ import { T } from '../theme/tokens';
 import { Chip } from './UI';
 import { call, online } from '../lib/api';
 import { useStore } from '../store/useStore';
-import { GROUPS, MAGIC, magicLayers, swapLook, templateLayer, type Group } from '../lib/magicLooks';
+import { GROUPS, MAGIC, magicLayers, placed, swapLook, templateLayer, type Group } from '../lib/magicLooks';
 import { autoFill, type SfTemplate } from '../lib/smartFilters';
 import type { Layer } from '../lib/layers';
 
@@ -25,11 +25,11 @@ export function MagicPick({ mode, list, onChange, before, max, teenPublic, place
   useEffect(() => { if (!admin || !online()) return; let live = true; call<any>('GET', `/smart-filters?mode=${mode}&lang=${lang}`).then(r => { if (live) setSf(r); }).catch(() => {}); return () => { live = false; }; }, [admin, mode, lang]);
   if (!own && !(admin && sf?.templates?.length)) return null;
   const put = (key: string, next: Layer[], lens?: string) => {
-    const off = on === key && before.current.some(l => list.includes(l)); const out = swapLook(list, before.current, off ? [] : next, max);
+    const off = on === key && list.some(l => placed(l, before.current)); const out = swapLook(list, before.current, off ? [] : next, max);
     if (!out) return onError($t("app.components.MagicPick.full", "No room for this look. Remove something first."));
     before.current = off ? [] : next; setOn(off ? null : key); onChange(out); if (lens) onLens(off ? 'none' : lens);
   };
-  const w = words(), g = groupName(); const still = before.current.some(l => list.includes(l)); const auto = autoFill(sf?.switches ?? {});
+  const w = words(), g = groupName(); const still = list.some(l => placed(l, before.current)); const auto = autoFill(sf?.switches ?? {});
   const fill = { name, city: place.split(',')[0]?.trim() || null, now: Date.now(), auto };
   const groups = GROUPS.map(x => <Chip key={x} label={g[x]} active={group === x} onPress={() => setGroup(x)} />);   // in the camera (dark) they stay on one line, so the words on the photo stay free
   return <View style={{ marginTop: 12, marginBottom: 10 }}>

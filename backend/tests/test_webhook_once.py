@@ -19,8 +19,8 @@ def paid(oid):
 
 
 def test_a_repeated_event_is_counted_once_and_asks_nobody(rzp, monkeypatch):
-    oid = order("created", ref="pl_once"); asked, held = [], []
-    def link_paid(cfg, ref): asked.append(ref); held.append(db_held.held()); return 4900
+    oid = order("created", ref="pl_once"); asked, held = [], []; left = list(db_held.held())      # a session a test before this one left open is not ours
+    def link_paid(cfg, ref): asked.append(ref); held.append([s for s in db_held.held() if not any(s is o for o in left)]); return 4900
     monkeypatch.setattr(razorpay, "link_paid", link_paid); body, h = _signed("razorpay", oid); n = marks()
     assert send(body, h)["status"] == "paid" and held == [[]]
     was = paid(oid); assert send(body, h) == {"ok": True, "duplicate": True} and len(asked) == 1 and marks() == n + 1 and paid(oid) == was

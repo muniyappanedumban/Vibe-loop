@@ -2,7 +2,7 @@
 
 /me/creator/analytics  your Glow posts over a window: views, reactions, comments, shares, saves, engagement rate,
                        top posts, follower growth, real earnings (verified-paid orders only).
-/me/privacy/dashboard  what VibeLoop holds about you and who could see it: data counts per category, privacy settings
+/me/privacy/dashboard  what LoopVib holds about you and who could see it: data counts per category, privacy settings
                        in plain words, active sessions, recent security events, who viewed your recent Blinks.
 """
 from fastapi import APIRouter, Depends, Query
@@ -91,6 +91,29 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
         "securityEvents": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in events],
         "blinkViews": [{"id": s.id, "text": s.text[:60], "at": s.at, "viewers": views.get(s.id, 0)} for s in recent],
         "actions": {"download": "GET /me/export", "deleteAccount": "POST /me/delete", "sessions": "Settings → Security → Sessions"},
-        "notes": ["Private (end-to-end encrypted) chat content is not readable by VibeLoop and is not listed here, only counted.",
-                  "Who-viewed counts are shown only for your Blinks, which already tell you who viewed them."],
+        "notes": ["Private (end-to-end encrypted) chat content is not readable by LoopVib and is not listed here, only counted.",
+                  "Who-viewed counts are shown only for your stories, which already tell you who viewed them."],
     }
+
+
+@router.get("/me/moods/timeline")
+def mood_timeline(weeks: int = Query(12, ge=1, le=52), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """L1648 (features.moodTimeline, OFF): how the moods I tag my own Drops with change over time, week by week (India time).
+    Only my own Drops; counts only; nothing about anybody else."""
+    from datetime import datetime, timedelta, timezone
+    from fastapi import HTTPException
+    from .realtime import feature
+    if not feature(db, u, "moodTimeline"): raise HTTPException(403, "The mood timeline is turned off")
+    ist = timedelta(minutes=330); now = datetime.now(timezone.utc) + ist
+    monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    first = monday - timedelta(weeks=weeks - 1)
+    since = int((first - ist).timestamp() * 1000)
+    rows = db.execute(select(M.Post.mood, M.Post.at).where(M.Post.author_id == u.id, M.Post.at >= since)).all()
+    weeks_out = [{"week": (first + timedelta(weeks=i)).date().isoformat(), "moods": {}} for i in range(weeks)]
+    for mood, at in rows:
+        i = int(((datetime.fromtimestamp(at / 1000, timezone.utc) + ist) - first).days // 7)
+        if 0 <= i < weeks and mood: weeks_out[i]["moods"][mood] = weeks_out[i]["moods"].get(mood, 0) + 1
+    totals: dict = {}
+    for w in weeks_out:
+        for k, n in w["moods"].items(): totals[k] = totals.get(k, 0) + n
+    return {"weeks": weeks_out, "totals": totals}

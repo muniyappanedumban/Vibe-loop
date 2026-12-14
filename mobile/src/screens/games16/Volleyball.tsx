@@ -1,3 +1,5 @@
+import { svgFace } from '../../theme/skylineFonts';
+import { OffNote } from '../../components/OffNote';
 // R77 Volleyball (vibeloop6): 2 vs 2, you + a teammate against two computer players, drawn in code (react-native-svg): sand court,
 // lines, net with posts, our own player figures, a striped ball with its shadow (height = shadow gap). Rules/flight: lib/games16/volleyball.
 // Jump at the net to block their attack, or before a spike to hit harder.
@@ -36,7 +38,7 @@ function Player({ x, y, w, h, colour, far, glow, label, up = 0 }: { up?: number;
     <Path d={`M${px - s * 0.62},${py - s * 0.95} Q${px},${py - s * 1.7} ${px + s * 0.62},${py - s * 0.95}`} fill="#2B1B10" />
     <Line x1={px - s * 0.75} y1={py} x2={px - s * 1.3} y2={py + (far ? s : -s)} stroke="#D9A07A" strokeWidth={s * 0.3} strokeLinecap="round" />
     <Line x1={px + s * 0.75} y1={py} x2={px + s * 1.3} y2={py + (far ? s : -s)} stroke="#D9A07A" strokeWidth={s * 0.3} strokeLinecap="round" />
-    {label ? <SText x={px} y={py + s * 2.6} fill="#3A2A12" fontSize={10} fontFamily="sans-serif" textAnchor="middle">{label}</SText> : null}
+    {label ? <SText x={px} y={py + s * 2.6} fill="#3A2A12" fontSize={10} fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{label}</SText> : null}
   </G>;
 }
 
@@ -60,7 +62,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on, playing]);
   const moServe = useMotion('glow.game_volleyball_serve'); const moSpike = useMotion('glow.game_volleyball_spike'); const moPoint = useMotion('glow.game_volleyball_point'); const moWin = useMotion('glow.game_volleyball_win'); const moBlock = useMotion('glow.game_volleyball_block'); const moTurn = useMotion('glow.game_volleyball_rotation');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><OffNote text={$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
   const p = ballAt(s); const mine = canTouch(s, 0); const serving = !s.ball && s.server === 0 && (!s.four || s.four.srv === 0) && s.winner == null;
   const doShot = (k: Shot) => { const aim = s.pl[2].x + s.pl[3].x > 1 ? 0.12 : 0.88; put.current(play(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
@@ -100,8 +102,8 @@ export function GameVolleyball({ route, navigation }: any = {}) {
             <Path d="M-8,0 Q0,-6 8,0" fill="none" stroke="#2F6FDB" strokeWidth={2} /><Path d="M-6,5 Q0,0 6,5" fill="none" stroke="#F2C230" strokeWidth={2} />
           </G>
         </G> : null}
-        {matchId ? null : inLines($t("app.screens.games16.Volleyball.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person."), W < 250 ? 2 : 1).map((x, i) => <SText key={i} x={W - 10} y={16 + i * 12} fill="#5A4420" fontSize={10} fontFamily="sans-serif" textAnchor="end">{x}</SText>)}
-        <SText x={10} y={H - 12} fill="#5A4420" fontSize={11} fontFamily="sans-serif">{s.ball && s.ball.side === 0 ? `Touches: ${s.touches} of 3` : ''}</SText>
+        {matchId ? null : inLines($t("app.screens.games16.Volleyball.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person."), W < 250 ? 2 : 1).map((x, i) => <SText key={i} x={W - 10} y={16 + i * 12} fill="#5A4420" fontSize={10} fontFamily={svgFace() ?? 'sans-serif'} textAnchor="end">{x}</SText>)}
+        <SText x={10} y={H - 12} fill="#5A4420" fontSize={11} fontFamily={svgFace() ?? 'sans-serif'}>{s.ball && s.ball.side === 0 ? `Touches: ${s.touches} of 3` : ''}</SText>
       </Svg>
     </View>
     <View onLayout={fit.under}>
