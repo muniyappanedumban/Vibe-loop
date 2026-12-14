@@ -104,7 +104,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     from . import maker_video
     now = M.now_ms(); return {**{t: status(db, u, t, now) for t in TOOLS}, "fromLink": feature(db, u, "makerFromLink"), "video": feature(db, u, "storyVideo") and tool_on(db, u, "story"),
-            "raji": {t: maker_video.raji_may(db, u, t) for t in TOOLS}, "outputs": outputs(db, u)}
+            "raji": {t: maker_video.raji_may(db, u, t) for t in ("design", "story")}, "outputs": outputs(db, u)}
 
 class UseIn(BaseModel):
     """payPaise: the price the person was shown and said yes to; nothing is ever spent without it. idem: one per finished item, so a repeat of the same request pays once."""
