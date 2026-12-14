@@ -25,6 +25,7 @@ HUSH_DEFAULTS = {
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
+    "doubleTap": True, "pullReply": True,   # chat_gestures.py: used only while the admin has the switch on
     "mood": {"post": True, "audience": "friends", "hours": 0, "glow": False, "city": False, "seen": True, "react": "everyone", "reply": "everyone"},   # moods.py; hours 0 = as long as allowed
 }
 QUIET_DEFAULT = {"on": False, "from": 22, "to": 7, "tzOffsetMin": 330}
@@ -85,6 +86,7 @@ class HushPatch(BaseModel):
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
+    doubleTap: bool | None = None; pullReply: bool | None = None
     blockScreenshots: bool | None = None   # R44 item 3: only while the admin offers it (screen_protect)
 
 @router.get("/me/hush-settings")

@@ -1529,6 +1529,7 @@ from . import drop_series; app.include_router(drop_series.router)  # gap L850 cr
 from . import sticker_store; app.include_router(sticker_store.router)  # gap L199 sticker store (features.stickerStore, OFF; no packs until the admin uploads art)
 from . import vibe_forge; app.include_router(vibe_forge.router)  # R167-06 VibeForge roles: may_edit() for co-editing (features.vibeForge, OFF)
 from . import loop_seasonal  # noqa: F401  festival Loop templates follow the admin festival theme (features.loopSeasonal, OFF)
+from . import chat_gestures  # noqa: F401  double tap and pull to reply (chatDoubleTap, chatPullReply), OFF
 from . import r171_make  # noqa: F401  R171 Make/camera/editor switches (tab vibeloop6), all OFF
 from . import looks_meta  # noqa: F401  registry rows + per-person off for look switches (admin-switch audit)
 from . import low_battery  # noqa: F401  low-battery mode switch (features.lowBatteryMode, OFF)
