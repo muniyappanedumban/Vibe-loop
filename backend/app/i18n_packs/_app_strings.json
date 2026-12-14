@@ -8754,6 +8754,7 @@
   "app.components.SoundControls.clean_note": "Less background noise for the other person.",
   "app.components.SoundControls.off": "Off",
   "app.components.SoundControls.strong": "Strong",
+  "app.components.SoundControls.strong_restart": "Strong starts after you close the app and open it again.",
   "app.components.SoundControls.volume": "Call volume",
   "app.components.SoundControls.softer": "Softer",
   "app.components.SoundControls.louder": "Louder",

@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
 import { modeNow, nudge, stepVolume, volumeLimit, volumeNow, watchTune, withMode, MIN_VOLUME, type SoundCfg, type SoundPrefs, type Tone } from '../lib/clearSound';
 import { setSound, useSound } from '../lib/soundPrefs';
-import { can, knowsHeadset, openMicModes, useHeadset } from '../lib/soundNative';
+import { can, knowsHeadset, openMicModes, setStrong, strongWaits, useHeadset } from '../lib/soundNative';
 import { Btn, Chip, Segmented, ToggleRow } from './UI';
 import { ChatIcon } from '../chat/ChatIcon';
 import { MoModal } from '../lib/motion';
@@ -30,13 +30,14 @@ export function Bands({ eq, onChange }: { eq: number[]; onChange: (eq: number[])
 export function SoundControls({ c, p, speaker = false, live = false, video = true, place = 'call' }: { c: SoundCfg; p: SoundPrefs; speaker?: boolean; live?: boolean; video?: boolean; place?: 'call' | 'watch' | 'all' }) {
   const now = volumeNow(c, p, speaker), top = volumeLimit(c.range, speaker); const web = Platform.OS === 'web';
   const h = useHeadset(); const call = place !== 'watch', watch = place !== 'call' && !!c.watch && can.watch; const w = watchTune(c, p, h), wTop = volumeLimit(c.range, h === 'none');
+  React.useEffect(() => { setStrong(c, p); }, [c, p.clean]);   // kept by the phone for its next start: Travel mode and the admin switch count too
   const wStep = (by: 1 | -1) => setSound({ ...p, watchVolume: Math.max(MIN_VOLUME, Math.min(wTop, w.volume + by * c.range.volumeStep)) });
   return <View style={{ gap: S.lg }}>
     {c.modes ? <Choice title={$t(K + 'mode', 'Sound mode')} note={p.mode === 'travel' ? $t(K + 'travel_note', 'For trains, buses and bikes: strongest clean-up, louder speech.') : undefined} value={p.mode} onChange={m => setSound(withMode(p, m))}
       options={[{ key: 'normal', label: $t(K + 'normal', 'Normal') }, { key: 'headphones', label: $t(K + 'headphones', 'Headset') }, { key: 'travel', label: $t(K + 'travel', 'Travel') }]} /> : null}
     {c.modes && c.headset && knowsHeadset ? <View style={{ gap: S.xs }}>{place === 'all' ? <ToggleRow label={$t(K + 'auto_headset', 'Use Headset mode when one is connected')} value={p.auto} onChange={v => setSound({ ...p, auto: v })} /> : null}
       {h !== 'none' && modeNow(c, p, h) === 'headphones' ? <Text accessibilityLiveRegion="polite" style={T.small}>{$t(K + 'headset_on', 'A headset is connected: Headset mode is on.')}</Text> : null}</View> : null}
-    {c.calls && call ? <Choice title={$t(K + 'clean', 'Clean my voice')} note={live && !web && !(c.strong && can.calls) ? $t(K + 'next_call', 'A change here starts with your next call.') : $t(K + 'clean_note', 'Less background noise for the other person.')} value={p.clean} onChange={v => setSound({ ...p, clean: v })}
+    {c.calls && call ? <Choice title={$t(K + 'clean', 'Clean my voice')} note={c.strong && p.clean === 'strong' && strongWaits() ? $t(K + 'strong_restart', 'Strong starts after you close the app and open it again.') : live && !web && !(c.strong && can.calls) ? $t(K + 'next_call', 'A change here starts with your next call.') : $t(K + 'clean_note', 'Less background noise for the other person.')} value={p.clean} onChange={v => setSound({ ...p, clean: v })}
       options={[{ key: 'off', label: $t(K + 'off', 'Off') }, { key: 'normal', label: $t(K + 'normal', 'Normal') }, { key: 'strong', label: $t(K + 'strong', 'Strong') }]} /> : null}
     {c.calls && c.strong && call && live && can.micModes && p.clean === 'strong' ? <Btn small kind="ghost" title={$t(K + 'isolation', 'Choose Voice Isolation')} onPress={openMicModes} /> : null}
     {c.notes && place === 'all' ? <View style={{ gap: S.xs }}><ToggleRow label={$t(K + 'notes', 'Clean my voice notes')} value={p.notes} onChange={v => setSound({ ...p, notes: v })} />

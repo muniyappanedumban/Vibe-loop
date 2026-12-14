@@ -1,6 +1,7 @@
 // Clear sound and picture (owner approved 13 Dec): the admin's limits hold, and with the switch off nothing differs from today.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { PREFS, cleanPrefs, micAsk, cameraAsk, volumeNow, stepVolume, withMode, qualityFor, fromRji, nudge, flat, pictureSteps, watchTune, modeNow, type SoundCfg } from '../src/lib/clearSound.ts';
 
 const range = { volumeMax: 200, headphonesMax: 150, volumeStep: 10, volumeStart: 100, pictureMax: 100, pictureStep: 25 };
@@ -49,4 +50,13 @@ test('a connected headset picks its mode, unless the person chose another or sai
 });
 test('own equaliser values are kept only when they are five whole numbers', () => {
   assert.deepEqual(cleanPrefs({ own: [99, 0, 0, 0, -99] }).own, [8, 0, 0, 0, -8]); assert.deepEqual(cleanPrefs({ own: [1, 2] }).own, [0, 0, 0, 0, 0]);
+});
+
+test('Android: without Strong, calls keep react-native-webrtc\'s own audio untouched', () => {
+  const dir = 'modules/loopvib-sound/android/src/main/java/app/loopvib/sound/', mod = readFileSync(dir + 'LoopvibSoundModule.kt', 'utf8'), mic = readFileSync(dir + 'CallMic.kt', 'utf8');
+  assert.equal((mod.match(/CallMic\.install\(/g) ?? []).length, 1); assert.match(mod, /if \(CallMic\.wanted\(context\)\) CallMic\.install\(context\)/);
+  assert.match(mic, /getBoolean\("strong", false\)/); assert.equal((mic.match(/audioDeviceModule = /g) ?? []).length, 1); assert.match(mic, /onWebRtcAudioRecordStart\(\) \{ if \(strong\)/);
+});
+test('Strong is asked of the phone only when the admin allows it and the person chose it', () => {
+  assert.match(readFileSync('src/lib/soundNative.ts', 'utf8'), /N\.setStrong\(!!c\?\.calls && !!c\.strong && p\.clean === 'strong'\)/);
 });
