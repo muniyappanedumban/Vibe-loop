@@ -12,6 +12,8 @@ import { Fx, useMotion } from '../lib/motion';
 import { openPaymentResult } from './Payments';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native';
+import { CampaignLevels, LookPick } from '../ads/levels';
+import { lookCreative, lookProblem, type Look } from '../lib/adLevels';
 import { RadiusMap, RadiusPick, useCircle } from '../components/RadiusMap';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
@@ -149,7 +151,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   // admin price per placement when the server sends one (policy.placementPrices: { place: { cpm|perDay paise } })
   const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
-  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const tray = useMediaTray(1);
+  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const [look, setLook] = useState<Look | null>(null), tray = useMediaTray(look === 'carousel' ? 10 : 1);
   // R153: 'Customer enquiries' (a message or a form) and where the ad runs. Both OFF until an admin switches them on.
   const forms = useConfig(x => (x.cfg.features as any).adLeadForm === true), asks = useConfig(x => (x.cfg.features as any).adEnquiries === true) && !(acct.d?.policy?.goalsOff ?? []).includes('leads'), placed = useConfig(x => (x.cfg.features as any).adArea === true);
   const [enq, setEnq] = useState<Enquiry>({ how: 'chat', fields: ['name', 'phone'], privacyUrl: '' }); const leads = asks && objective === 'leads';
@@ -157,18 +159,19 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const km = Math.min(Math.max(wish, rp?.minKm ?? 1), rp?.maxKm ?? 100), where = placed ? area(cities, at, km) : {}; const townsNo = placed && !at ? townsProblem(cities) : null;
   const more = anyWho(o), [who, setWho] = useState(NO_WHO), narrow = more ? whoBody(at && placed ? { ...who, areas: [] } : who, o!) : {};      // small-shop ads: age, device, languages, hours; each part OFF until the admin opens it
   const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : OBJECTIVES;
+  const looks = !leads && o?.on.formatPage ? o.looks ?? [] : [], picked = look && looks.includes(look) ? look : null, lookNo = picked ? lookProblem(picked, tray.items.map(i => i.file.kind), places, title, body) : null;
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
-  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || (kind === 'learn' ? !!lrId : !!postId)), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))), true][step];
+  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || (kind === 'learn' ? !!lrId : !!postId)), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))) && !lookNo, true][step];
   const create = async (submit: boolean) => {
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
     try {
-      let mediaUrl: string | undefined; if (tray.items.length) mediaUrl = (await tray.uploadAll())[0];
+      const urls = tray.items.length ? await tray.uploadAll() : [], mediaUrl: string | undefined = urls[0];
       const now = Date.now(); const start = now + 5 * 60_000;
       const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind === 'learn' ? 'profile_promotion' : kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
         startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...where, ...narrow }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}), ...(kind === 'learn' && lrId ? { learnRouteId: lrId } : {}) } });
       // the message button or the form is its own part of the ad, reviewed too. If it can't be added, the draft is taken away again: it would run without its button.
-      if (leads) { try { const cr = await call<any>('POST', `/business/campaigns/${c.id}/creatives`, enquiryCreative(enq, { title: title.trim(), body: body.trim() }, mediaUrl ?? '')); if (submit) await call('POST', `/business/creatives/${cr.id}/submit`); }
+      if (leads || picked) { try { const cr = await call<any>('POST', `/business/campaigns/${c.id}/creatives`, picked ? lookCreative(picked, { title, body, cta, url }, urls) : enquiryCreative(enq, { title: title.trim(), body: body.trim() }, mediaUrl ?? '')); if (submit) await call('POST', `/business/creatives/${cr.id}/submit`); }
         catch (e: any) {
           const gone = await call('DELETE', `/business/campaigns/${c.id}`).then(() => true).catch(() => false); if (gone) throw e;
           show(e.message, 'err'); setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700); return;      // the answer was lost and it is there after all: go on from that one, never a second
@@ -233,6 +236,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         <Segmented options={[{ key: '3', label: '3 days' }, { key: '7', label: '7 days' }, { key: '14', label: '14 days' }, { key: '30', label: '30 days' }]} value={String(days) as any} onChange={(v: any) => setDays(Number(v))} />
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Business.starts_after_approval_billed_per_1_000_i", "Starts after approval · billed per 1,000 impressions from your ad wallet.")}</Text>
       </>) : step === 4 ? (<>
+        {looks.length ? <LookPick open={looks} look={picked} onLook={setLook} problem={lookNo} /> : null}
         <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} />
         <Field label={$t("app.screens.Business.text", "Text")} value={body} onChangeText={setBody} maxLength={200} multiline />
         <Field label={$t("app.screens.Business.button", "Button")} value={cta} onChangeText={setCta} maxLength={30} />
@@ -323,6 +327,7 @@ export function BusinessCampaign({ route }: any) {
             : <Text style={T.small}>{$t("app.screens.Business.no_delivery_yet", "No delivery yet.")}</Text>}
           <Text style={[T.small, { marginTop: 8 }]}>{c.metricsNote}</Text>
         </Card>
+        {id ? <CampaignLevels id={id} budget={c.budget} ended={['cancelled', 'completed'].includes(c.status)} /> : null}
         {toSend ? <BillCard b={bill} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
           {toSend ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy || !bill.ready} onPress={() => act('submit')} /> : null}

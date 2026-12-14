@@ -19,7 +19,7 @@ const idOf = encodeURIComponent;
 
 /** What the admin opened for shops. undefined: still asking; null: nothing (off, or an older server), so today's screens stay as they are. */
 export function useAdOptions(): AdOptions | null | undefined {
-  const uid = useSession(s => s.activeId), any = useConfig(s => { const f = s.cfg.features as any; return ['adsEasy', 'adsHold', 'adsSlots', 'adsAge', 'adsGender', 'adsDevice', 'adsReadLang', 'adsSmallZones'].some(k => f?.[k] === true); });
+  const uid = useSession(s => s.activeId), any = useConfig(s => { const f = s.cfg.features as any; return ['adsEasy', 'adsHold', 'adsSlots', 'adsAge', 'adsGender', 'adsDevice', 'adsReadLang', 'adsSmallZones', 'adsDayReports', 'adsFormatPage', 'adGroups'].some(k => f?.[k] === true); });
   const [o, setO] = useState<AdOptions | null | undefined>(undefined);
   useEffect(() => { if (!any || !uid || !online()) return setO(null); let live = true; setO(undefined); call<AdOptions>('GET', '/business/ads/options').then(r => { if (live) setO(r?.on ? r : null); }, () => { if (live) setO(null); }); return () => { live = false; }; }, [any, uid]);
   return o;
