@@ -58,15 +58,22 @@ if (typeof g.addEventListener === 'function') {               // web build
 }
 
 // Why the app closed last time, when Android says it was not the person (plugins/lastExit writes the file; older builds have none).
-export function tellLastExit() {
-  if (Platform.OS !== 'android' || !useSession.getState().apiUrl) return;
+// The file goes only after the server has it: a phone without internet, or an app that closes again at once, tells it next time.
+let telling = false;
+export async function tellLastExit() {
+  const { apiUrl } = useSession.getState(); if (Platform.OS !== 'android' || !apiUrl || telling) return;
+  telling = true;
   try {
     const { File, Paths } = require('expo-file-system'); const f = new File(Paths.document, 'vl-last-exit.json'); if (!f.exists) return;
-    const x = exitLine(JSON.parse(f.textSync())); f.delete(); if (!x) return;
-    const e = new Error(x.message); e.name = 'LastExit'; e.stack = x.stack; report(e, true);
-  } catch {}
+    let phone = ''; try { const D = require('expo-device'); phone = [D.brand, D.modelName].filter(Boolean).join(' '); } catch {}      // the make and model only, never the name a person gave the phone
+    let x = null; try { x = exitLine(JSON.parse(f.textSync()), phone); } catch {}
+    if (!x) { f.delete(); return; }
+    const r = await fetch(`${apiUrl}/client-errors`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ source: 'mobile', message: `LastExit: ${x.message}`, stack: x.stack, appVersion: APP_VERSION, platform: `${Platform.OS} ${Platform.Version ?? ''}`.trim(), fatal: true, ...(sessionId ? { sessionId } : {}) }) });
+    await r.text(); if (r.ok || r.status === 422) f.delete();
+  } catch {} finally { telling = false; }
 }
-setTimeout(tellLastExit, 6000);
+for (const ms of [1200, 15_000]) setTimeout(tellLastExit, ms);      // early: an app that closes in its first seconds never reached a later one
 
 // Count the first session once the app module loads, and later ones on return from the background.
 setTimeout(startSession, 0);
