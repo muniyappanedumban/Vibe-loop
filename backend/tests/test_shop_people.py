@@ -61,7 +61,10 @@ def test_age_and_gender_reach_only_adults_who_told_us_and_agreed(client, admin, 
     change(c, targeting={"age": {"min": 25, "max": 40}}); client.put("/me/ad-preferences", headers=v, json={"personalized": False}); assert shown(client, v) is None
     person(client, v, birthDate="2012-01-01"); assert shown(client, v) is None and client.put("/me/ads-about", headers=v, json={"gender": "woman"}).status_code == 403
 
-def test_the_ad_choices_page_says_what_ads_use(client, riya):
+def test_the_ad_choices_page_says_what_ads_use(client, admin, riya):
+    client.put("/admin/ads/policy", json={"personalization": False}, headers=admin); x = client.get("/me/ad-preferences", headers=riya).json()["explain"]
+    assert "off for everybody" in x and "your age" not in x and "languages" in x      # the admin has them off: only what is still used is said
+    client.put("/admin/ads/policy", json={"personalization": True}, headers=admin)
     x = client.get("/me/ad-preferences", headers=riya).json()["explain"]; assert all(w in x for w in ("your age", "woman or a man", "approximate area", "languages", "device"))
 
 def test_device_and_language(client, admin, run, sw):
