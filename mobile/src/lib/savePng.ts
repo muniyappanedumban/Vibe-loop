@@ -1,4 +1,5 @@
-// Saves a PNG made on this device. Web: a download. iPhone: the share sheet, which has "Save Image". Android: the person picks the folder.
+// Saves a PNG made on this device. Web: a download. iPhone: the share sheet, which has "Save Image". Android: a picture or
+// video goes to the gallery; without that permission, and for a PDF or text, the person picks the folder.
 import { Platform, Share } from 'react-native';
 
 /** false = the person closed the sheet or the folder picker. */
@@ -17,6 +18,10 @@ async function put(data: string, b64: boolean, name: string, ext: string, mime: 
   const how = b64 ? { encoding: 'base64' } : undefined;
   const { File, Directory, Paths } = require('expo-file-system');
   if (Platform.OS === 'android') {
+    if (/^(image|video)\//.test(mime)) {
+      const g = new File(Paths.cache, `${name}-${Date.now()}.${ext}`);
+      try { await g.write(data, how); await require('./gallery').toGallery(g.uri); return true; } catch { /* no access given, or an odd phone: a folder still works */ } finally { try { g.delete(); } catch { /* not written */ } }
+    }
     let dir: any; try { dir = await Directory.pickDirectoryAsync(); } catch { return false; }
     await dir.createFile(`${name}.${ext}`, mime).write(data, how); return true;
   }
