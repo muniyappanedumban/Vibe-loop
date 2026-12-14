@@ -5,6 +5,7 @@ import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
+import RajiLabelCard from './RajiLabelCard';
 import RajiBusinessCard from './RajiBusinessCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
@@ -124,6 +125,7 @@ export function RjiAi() {
           <tr><td>Off for this person</td><td className="muted">{(person.admin.off ?? []).join(', ') || 'nothing'} (the Free plan's core cannot be taken from one person)</td></tr>
         </tbody></table></>}
     </Card>}
+    {tab === 'Overview' && <RajiLabelCard />}
     {tab === 'Models' && <PaidAiCard />}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>
       <p className="muted">Order: the person's own key or the external provider (off until the owner approves the spend) → the LoopVib server model (Ollama, open models, CPU) → rules. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>

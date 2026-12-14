@@ -13,6 +13,8 @@ import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
+import { isDefault } from '../lib/assistantLabel';
+import { useAssistant } from '../lib/useAssistant';
 import { useNavigation } from '@react-navigation/native';
 import { View, ScrollView, Linking, Platform } from 'react-native';
 import { Screen, Header, Btn, Chip, Field, Row, ToggleRow, Tag, useToast, LoadState } from '../components/UI';
@@ -45,6 +47,7 @@ const rupees = (m: number) => m ? `₹${(m / 100).toLocaleString('en-IN')}` : '�
 function useSky() { const sky = useSkyline('glow'); return { sky, accent: sky?.c.accent ?? C.violet, ink: sky?.c.ink ?? C.ink, soft: sky?.c.inkSoft ?? C.inkSoft, surface: sky?.c.surface ?? C.surface, radius: sky?.radius.card ?? 16 }; }
 
 export function RjiAi({ navigation }: any) {
+  const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
   const rjiOn = useConfig(x => (x.cfg.features as any).rji === true); const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiChat === true);
   const k = useSky(); const { toast, show } = useToast();
   const bizOn = useConfig(c => (c.cfg.features as any).rajiBusiness === true);   // RAJI for business (OFF)
@@ -91,7 +94,7 @@ export function RjiAi({ navigation }: any) {
     {rjiOn ? <Btn title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}</Screen>;
   const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.RjiAi.rji_ai", "RAJI")} sub={$t('app.screens.RjiAi.sub', 'Your personal agent, 24/7 · automated · never shares passwords, OTPs or card numbers')}
+    <Header title={isDefault(as, 'name') ? $t("app.screens.RjiAi.rji_ai", "RAJI") : as.name} sub={isDefault(as, 'line') ? $t('app.screens.RjiAi.sub', 'Your personal agent, 24/7 · automated · never shares passwords, OTPs or card numbers') : `${as.line} · ${$t('app.screens.RjiAi.sub_safe', 'automated · never shares passwords, OTPs or card numbers')}`}
       right={<Chip label={tier[0].toUpperCase() + tier.slice(1)} active color={k.accent} onPress={() => navigation.navigate('RjiPlans')} />} />
     {wake === 'listening' ? <Tag label={$t('app.screens.RjiAi.wake_listening', 'Listening for “Hello RAJI” on this phone')} color={k.accent} bg={k.surface} /> : wake === 'unavailable' ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiAi.wake_unavailable', 'This phone cannot listen for “Hello RAJI” on its own. Use the Speak button.')}</Text> : null}
     {st?.stopped ? <Tag label={$t("app.screens.RjiAi.paused_by_vibeloop", "Paused by LoopVib")} color={C.pink} bg={C.dangerSoft} /> : null}

@@ -2,6 +2,8 @@
 // Everything shown comes from POST /raji/ask: the app adds no answer of its own.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
+import { isDefault } from '../lib/assistantLabel';
+import { useAssistant } from '../lib/useAssistant';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
@@ -11,6 +13,7 @@ import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnde
 
 const K = 'app.screens.RajiAsk.';
 export function RajiAsk({ navigation, route }: any) {
+  const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
   const [st, setSt] = useState<RajiStatus | null>(null); const [err, setErr] = useState<string | null>(null);
   const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); };
@@ -32,10 +35,11 @@ export function RajiAsk({ navigation, route }: any) {
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); await send(q, { lat: +c.coords.latitude.toFixed(4), lng: +c.coords.longitude.toFixed(4) });
     } catch { setErr($t(K + 'no_fix', "Couldn't find your place. Name the town in your question instead.")); } };
   const mine = (on: boolean) => call<{ mine: boolean }>('PUT', '/raji/me', { on }).then(r => setSt(s => (s ? { ...s, mine: r.mine } : s))).catch(() => {});
-  if (st && !st.on) return <Screen><Header title="RAJI" /><Text style={T.small}>{$t(K + 'off', "RAJI isn't available right now.")}</Text></Screen>;
+  if (st && !st.on) return <Screen><Header title={as.name} /><Text style={T.small}>{$t(K + 'off', "RAJI isn't available right now.")}</Text></Screen>;
   return (
     <Screen>
-      <Header title="RAJI" sub={$t(K + 'sub', 'Your personal agent, 24/7')} />
+      <Header title={as.label} sub={isDefault(as, 'line') ? $t(K + 'sub', 'Your personal agent, 24/7') : as.line} />
+      {as.whatsNew.length ? <View style={{ marginBottom: 8 }} accessibilityLabel={$t(K + 'whats_new', 'What is new')}><Text style={T.small}>{$t(K + 'whats_new', 'What is new')}</Text>{as.whatsNew.map((w, i) => <Text key={i} style={T.small}>· {w}</Text>)}</View> : null}
       <LoadState loading={!st && !err} err={err} onRetry={load} />
       {st ? <>
         <Card style={{ marginBottom: S.md }}>

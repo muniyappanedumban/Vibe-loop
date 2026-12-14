@@ -35,7 +35,11 @@ router = APIRouter(tags=["raji"])
 BASE["features"].setdefault("raji01", False)
 META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"])
 STAFF = perm("config")
-LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
+LABEL = "RAJI 1.0"; NS = "rji"
+def _label(db, u):      # the admin sets the name and version (rji_label.py); LABEL is only the default
+    from .rji_label import label_for
+    return label_for(db, u)
+#      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
 SEED = json.load(open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8"))
 FACT_KEYS = tuple(SEED["facts"])
 _any = lambda words: "(?:" + "|".join(re.escape(w) for w in words) + ")"
@@ -195,7 +199,7 @@ class AskIn(BaseModel):
 
 @router.post("/raji/ask")
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
-    cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": LABEL}
+    cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
     if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
     if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
     if key := asked(q):
@@ -226,7 +230,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
 @router.get("/raji/status")
 def status(u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: return {"on": False}
-    cfg = config(db); return {"on": True, "label": LABEL, "mine": _mine(db, u).get("on") is not False, "perDay": cfg["questionsPerDay"], "left": _left(db, u, cfg)}
+    cfg = config(db); return {"on": True, "label": _label(db, u), "mine": _mine(db, u).get("on") is not False, "perDay": cfg["questionsPerDay"], "left": _left(db, u, cfg)}
 
 class MeIn(BaseModel):
     on: bool
@@ -247,7 +251,7 @@ class CfgIn(BaseModel):
 
 @router.get("/admin/raji")
 def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    cfg = config(db); return {**cfg, "label": LABEL, "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg, links_down(db, cfg))}, "neverAnswer": list(REFUSE),
+    cfg = config(db); return {**cfg, "label": _label(db, None), "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg, links_down(db, cfg))}, "neverAnswer": list(REFUSE),
             "links": dict(((db.get(M.KV, (NS, "rajiLinks")) or M.KV(value={})).value) or {})}
 
 @router.put("/admin/raji")
