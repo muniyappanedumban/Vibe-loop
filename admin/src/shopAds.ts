@@ -44,3 +44,13 @@ export function slotsProblem(slots: Slot[], minMinutes: number): string | null {
   }
   return null;
 }
+
+/** A different price on some days, typed as "sat 150, sun 150" (% of normal). Shown from, and read into, dayBps. Pure. */
+export const daysText = (d?: Record<string, number>): string => DAYS.filter(k => d && d[k] != null).map(k => `${k} ${percentOf(d![k])}`).join(', ');
+export function daysOf(text: string): Record<string, number> | null {
+  const out: Record<string, number> = {};
+  for (const part of text.split(',').map(x => x.trim().toLowerCase()).filter(Boolean)) {
+    const m = /^([a-z]{3})\s+(\S+)$/.exec(part); const b = m ? bpsOf(m[2]) : null;
+    if (!m || b === null || !(DAYS as readonly string[]).includes(m[1]) || m[1] in out) return null; out[m[1]] = b; }
+  return out;
+}
