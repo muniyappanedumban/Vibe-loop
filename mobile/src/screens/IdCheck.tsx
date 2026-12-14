@@ -7,7 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
-import { call, useGate } from '../lib/api';
+import { call, useGate, useSession } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { t as $t } from '../lib/config';
 
@@ -37,6 +37,6 @@ export function IdCheck({ navigation }: any) {
     {busy ? <Btn kind="ghost" title={$t('app.screens.IdCheck.refresh', 'Check again')} onPress={load} />
       : <Btn title={$t('app.screens.IdCheck.upload', 'Add my ID proof')} onPress={() => navigation.navigate('MyTrustDoc', { kinds: s.kinds })} />}
     <Text style={[T.small, { marginTop: S.md }]}>{$t('app.screens.IdCheck.privacy', 'Stored encrypted. Never shown on your profile. For Aadhaar, use the masked one with only the last 4 digits.')}</Text>
-    <Btn kind="ghost" title={$t('app.screens.IdCheck.sign_out', 'Sign out')} onPress={async () => { await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ marginTop: S.sm }} />
+    <Btn kind="ghost" title={$t('app.screens.IdCheck.sign_out', 'Sign out')} onPress={async () => { await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); }} style={{ marginTop: S.sm }} />
   </Screen>;
 }

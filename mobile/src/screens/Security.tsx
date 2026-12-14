@@ -13,7 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { Fx, useMotion } from '../lib/motion';
 import { signOut } from '../lib/sync';
 import { useConfig } from '../lib/config';
@@ -151,7 +151,7 @@ export function Devices({ navigation }: any) {
   };
   const out = async (s: Ses) => {
     setBusy(true);
-    try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); return; } show(`Signed out ${s.device}`); reload(); }
+    try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); return; } show(`Signed out ${s.device}`); reload(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show(r.revoked === 1 ? 'Signed out 1 other device' : `Signed out ${r.revoked} other devices`); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
