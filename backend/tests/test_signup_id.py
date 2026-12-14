@@ -118,3 +118,17 @@ def test_a_phone_photo_fits_and_a_returned_paper_says_why(client, admin, riya, c
     with SessionLocal() as db: x = db.query(TrustDoc).filter(TrustDoc.user_id == "usr_riya").one(); x.status, x.reason = "reupload", "The 4th letter is wrong"; db.commit()
     s = client.get("/me/signup-id", headers=riya).json()
     assert s["state"] == "refused" and "4th letter" in s["reason"]
+
+
+def test_staff_see_who_waits_and_the_list_empties_as_they_decide(client, admin, riya, clean):
+    """A sign-up sends a document, not a check, so the check queue never showed it: staff had to know the person's id."""
+    up = lambda h=admin: client.get("/admin/trust/signups", headers=h)      # noqa: E731
+    assert up().json() == {"on": False, "items": [], "next": None} and up(riya).status_code == 403
+    switch(client, admin, True); doc = lambda: client.post("/me/trust/docs", headers=riya, json={"kind": "voter_id", "number": "ABC1234567", "fields": {"name": "Somebody Else"}}).json()["id"]      # noqa: E731
+    did = doc(); assert up().json()["items"] == []      # an old account that keeps a document isn't waiting
+    waiting(); x = up().json()["items"]; assert [(i["docId"], i["userId"], i["kind"]) for i in x] == [(did, "usr_riya", "voter_id")]
+    assert {c["check"]: c["ok"] for c in x[0]["checks"]}["name_matches"] is False and "Somebody" not in str(x) and "4567" not in str(x)
+    seen = client.get("/admin/trust/docs?user=usr_riya", headers=admin).json()[0]["seen"]
+    assert client.post(f"/admin/trust/docs/{did}/decide", headers=admin, json={"action": "refuse", "reason": "The name is not yours", "seen": seen}).status_code == 200 and up().json()["items"] == []
+    again = doc(); assert [i["docId"] for i in up().json()["items"]] == [again]
+    assert client.post(f"/admin/trust/docs/{again}/decide", headers=admin, json={"action": "accept", "reason": "", "seen": 1}).status_code == 200 and up().json()["items"] == [] and client.get("/me/signup-id", headers=riya).json()["state"] == "open"
