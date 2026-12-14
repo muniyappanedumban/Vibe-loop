@@ -23,7 +23,7 @@ def work():
     with SessionLocal() as db: S.run_studio(db)
 
 def test_deleting_the_voice_sample_deletes_the_recording(client, riya):
-    p = media("svoice1"); sample("svoice1"); assert client.delete("/rji/studio/voice-sample", headers=riya).status_code == 200 and kv("voicesample:usr_riya") is None and not os.path.exists(p)
+    p = media("svoice1"); sample("svoice1"); r = client.delete("/rji/studio/voice-sample", headers=riya); assert r.status_code == 200 and kv("voicesample:usr_riya") is None and not os.path.exists(p)
     with SessionLocal() as db: assert db.get(M.MediaFile, "svoice1") is None
     p = media("svoice2", public=True); sample("svoice2"); client.delete("/rji/studio/voice-sample", headers=riya); assert os.path.exists(p)      # it is in a post too: that one stays
 
@@ -42,7 +42,7 @@ def test_the_admins_daily_limit_holds(client, admin, riya):
 
 def test_a_clip_deleted_while_it_is_made_leaves_nothing(client, riya, monkeypatch):
     media("sface1", "image", "f.jpg"); job("rs_del1"); made = []
-    def clip(photo, wav, srt, out, sec): open(out, "wb").write(b"v"); made.append(out); assert client.delete("/rji/studio/jobs/rs_del1", headers=riya).status_code == 200
+    def clip(photo, wav, srt, out, sec): open(out, "wb").write(b"v"); made.append(out); r = client.delete("/rji/studio/jobs/rs_del1", headers=riya); assert r.status_code == 200
     monkeypatch.setattr(S, "_ffmpeg_clip", clip); work(); assert made and not os.path.exists(made[0]) and kv("studio:usr_riya:rs_del1") is None
 
 def test_a_clip_cut_off_by_a_restart_is_tried_once_more_then_fails(client, monkeypatch):
