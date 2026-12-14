@@ -3,7 +3,7 @@
 // followLists stay core). Account, safety, law and money-owed screens are never listed here. A missing key = on.
 import { routeShown } from './sides';
 export const SECTION_SWITCH: Record<string, string> = {
-  CallLinks: 'callLinks', CallLinkOpen: 'callLinks', GroupInvites: 'groupInvites', QrJoin: 'groupInvites', SafetyNumber: 'safetyNumbers', CollabRequests: 'collabRequests',
+  CallLinks: 'callLinks', CallSummary: 'callSummaryShare', CallLinkOpen: 'callLinks', GroupInvites: 'groupInvites', QrJoin: 'groupInvites', SafetyNumber: 'safetyNumbers', CollabRequests: 'collabRequests',
   CreateHub: 'createHub', CreatorTools: 'creatorTools', Duet: 'duets', FeedPrefs: 'feedPrefs', IconKit: 'iconKit', IconKitScreen: 'iconKit',
   LeadFormFill: 'leadForms', Library: 'library', JoinLoop: 'loops', LiveRoom: 'live', Live: 'live', Loops: 'loops', Nearby: 'nearby', Orbit: 'nearby',
   Assessments: 'assessments',

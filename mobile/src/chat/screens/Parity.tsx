@@ -374,7 +374,7 @@ const make_cs = () => StyleSheet.create({ btn: { width: 72, height: 72, borderRa
 export function CallLog({ navigation }: any) {
   const vault = useVaultView(); const convs = useChat(s => s.convs); useEffect(() => { chat.ensure(); }, []);
   const simple = useSimple(); const missedOn = useConfig(s => (s.cfg.features as any).callMissedLabel === true) || simple; const swipeOn = useConfig(s => (s.cfg.features as any).callLogSwipe === true) || simple; const [fresh, setFresh] = useState(false); const friends = useChat(s => s.friends); const swipeMo = useMotion('hush.r72_hush_calls_call_back_slide');   // R72 (OFF)
-  const more = useConfig(s => (s.cfg.features as any).callFilters === true); const [kind, setKind] = useState<CallKind>('all'); const [end, setEnd] = useState(true); const [busy, setBusy] = useState(false);
+  const sumOn = useConfig(s => (s.cfg.features as any).callSummaryShare === true); const more = useConfig(s => (s.cfg.features as any).callFilters === true); const [kind, setKind] = useState<CallKind>('all'); const [end, setEnd] = useState(true); const [busy, setBusy] = useState(false);
   const [all, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const turn = useRef(0);
   const load = (k: CallKind, last?: string) => {
     if (!online()) { setErr('Offline'); return; }
@@ -396,6 +396,7 @@ export function CallLog({ navigation }: any) {
         <CIconBtn size={44} name="video" label={`${$t("app.chat.screens.Parity.video_call_to", "Video call")}: ${f.name}`} onPress={() => navigation.navigate('Call', { peer: f, media: 'video' })} /></View>} />)
         : <><Text style={[ct.small, { marginBottom: 8 }]}>{$t("app.chat.screens.Parity.call_add_first", "Add people first, then you can call them.")}</Text><CBtn small title={$t("app.chat.screens.Parity.find_people", "Find people")} onPress={() => navigation.navigate('HushFriendsPage')} /></>}</CCard> : null}
       <CallsTop navigation={navigation} />
+      {sumOn ? <CCard style={{ marginBottom: 12 }}><CRow icon="board" title={$t("app.chat.CallSummary.title", "Call summaries")} onPress={() => navigation.navigate('CallSummary')} /></CCard> : null}
       {more || plans ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{(more ? CALL_KINDS : CALL_KINDS.slice(0, 1)).map(k => <CChip key={k} label={names[k]} active={k === kind && !soonOnly} onPress={() => { setPlanned(false); setKind(k); }} />)}
         {plans ? <CChip label={$t('app.chat.CallsTop.planned', 'Planned')} active={soonOnly} onPress={() => setPlanned(true)} /> : null}</View> : null}
       {soonOnly ? <PlannedCalls navigation={navigation} /> : null}
