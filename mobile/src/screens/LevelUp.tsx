@@ -27,7 +27,7 @@ const ALL_LESSONS: { id: string; track: string; t: string; d: string; mins: numb
   { id: 'm1', track: 'Earn', t: 'Stash, Backstage Pass & Props', d: 'When LoopVib switches money on in your region', mins: 3, icon: 'wallet', route: 'CashFlow' },
 ];
 export function Learn({ navigation }: any) {
-  const both = hushShown() && glowShown(); const LESSONS = ALL_LESSONS.filter(l => (both || !['s2', 's3'].includes(l.id)) && (hushShown() || l.track !== 'Hush') && (!l.route || routeShown(l.route)));
+  const both = hushShown() && glowShown(); const LESSONS = ALL_LESSONS.filter(l => (both || !['s2', 's3'].includes(l.id)) && (hushShown() || l.track !== 'Hush') && (glowShown() || l.id !== 'p2') && (hushShown() || l.id !== 'p1') && (!l.route || routeShown(l.route)));
   const st = useSocial(); const done = LESSONS.filter(l => st.lessons.includes(l.id)).length; const tracks = Array.from(new Set(LESSONS.map(l => l.track)));
   return (
     <Screen>

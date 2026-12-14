@@ -17,7 +17,7 @@ const ALL: { title: string; body: string; cta: string; go: (n: any) => void }[] 
 ];
 
 export function FeatureTour({ navigation }: any) {
-  const both = useConfig(s => sideOpen(s.cfg.modules, 'social') && sideOpen(s.cfg.modules, 'chat')); const CARDS = both ? ALL : ALL.slice(1);   // the first card is about the two sides
+  const both = useConfig(s => sideOpen(s.cfg.modules, 'social') && sideOpen(s.cfg.modules, 'chat')); const glow = useConfig(s => sideOpen(s.cfg.modules, 'social')); const CARDS = ALL.slice(both ? 0 : glow ? 1 : 3);   // the first card is about the two sides, the next two about Glow
   const [i, setI] = useState(0); const c = CARDS[i]; const last = i === CARDS.length - 1;
   return (
     <Screen>

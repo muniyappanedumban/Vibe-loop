@@ -6937,6 +6937,7 @@
   "app.screens.Studio.close_friends": "Close friends",
   "app.screens.Studio.only_me": "Only me",
   "app.screens.Studio.everyone_why": "Anyone in LoopVib and on the LoopVib website can see it.",
+  "app.screens.Studio.schedule": "Schedule",
   "app.screens.Studio.tool_later": "Schedule, or send to a chat",
   "app.components.ChosenPicker.nobody": "Nobody found",
   "app.screens.CompanyPanel.active": "Running",

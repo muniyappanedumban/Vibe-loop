@@ -2,6 +2,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { SIDE_ROUTES, noticeShown, landOn, routeSideOpen, setSides, sideOfRoute, sideOpen } from '../src/lib/sides.ts';
 import { NEVER_SWITCHED, sectionOn } from '../src/lib/sectionSwitches.ts';
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+import { unreadNotices } from '../src/lib/counts.ts'; import { entryShown } from '../src/lib/settingsSearch.ts';
 
 test('a person always lands on a side that is on', () => {
   assert.equal(landOn({ social: true, chat: true }, 'social'), 'social'); assert.equal(landOn({ social: false, chat: true }, 'social'), 'chat');
@@ -36,4 +37,10 @@ test('notices of a closed side are gone; safety, account and money ones stay', (
   assert.equal(noticeShown({ module: 'chat', kind: 'message' }), false); assert.equal(noticeShown({ module: 'social', kind: 'like', route: 'ChatRoom' }), false);
   assert.ok(noticeShown({ module: 'chat', kind: 'security' }) && noticeShown({ module: 'chat', kind: 'payment' }) && noticeShown({ module: 'chat', kind: 'safety', route: 'SafeArrival' }) && noticeShown({ module: 'social', kind: 'like', route: 'PostDetail' }));
   setSides({ social: true, chat: true });
+});
+test('what speaks about a closed side goes too: the notice number, the passport, lessons, tour and settings', () => {
+  setSides({ social: false, chat: true }); const N = [{ module: 'social', kind: 'reaction', read: false }, { module: 'social', kind: 'security', read: false }];
+  assert.equal(unreadNotices(N as any, []), 1); setSides({ social: true, chat: false });
+  const e = (id: string, route: string) => ({ id, t: id, route, side: 'glow' }) as any; assert.deepEqual([e('a', 'HushSecurity'), e('b', 'ChatMain'), e('c', 'HushPrivacy'), e('d', 'Devices')].filter(x => entryShown(x, {})).map(x => x.id), ['c', 'd']);
+  setSides({ social: true, chat: true }); assert.equal(unreadNotices(N as any, []), 2);
 });

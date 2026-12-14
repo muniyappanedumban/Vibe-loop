@@ -1,4 +1,4 @@
-import { hushShown } from '../lib/sides';
+import { glowShown, hushShown } from '../lib/sides';
 import { OffNote } from '../components/OffNote';
 import { liveSheet } from '../theme/liveSheet';
 // Creator Passport (features.creatorPassport, OFF; port of 0eaca4566): a card to share one's profile, Glow, Hush or both. Never looks like an ID: the card says so.
@@ -22,7 +22,7 @@ export const usePassportOn = () => useConfig(s => (s.cfg.features as any).creato
 
 export function Passport() {
   const on = usePassportOn(); const account = useSession(s => s.activeId); const { toast, show } = useToast();
-  const [v, setV] = useState<Variant>('glow'); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
+  const [pick, setV] = useState<Variant>('glow'); const v: Variant = !hushShown() ? 'glow' : !glowShown() ? 'hush' : pick; const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
   useEffect(() => { setD(null); setErr(null); if (!on || !online()) return; let live = true;
     call<any>('GET', `/me/profile-card?variant=${v}`).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(e.message); }); return () => { live = false; }; }, [v, on, account, n]);
   const kinds: Record<Variant, string> = { glow: $t("app.screens.Passport.glow", "Glow creator card"), hush: $t("app.screens.Passport.hush", "Hush card"), combined: $t("app.screens.Passport.both_card", "Hush + Glow card") };
@@ -35,7 +35,7 @@ export function Passport() {
   return <Screen>
     <Header title={$t("app.screens.Passport.title", "Creator Passport")} sub={$t("app.screens.Passport.sub", "A card to share your profile")} />
     {!on || !online() ? <OffNote text={$t("app.screens.Passport.off", "This isn’t available right now.")} /> : <>
-      {!hushShown() ? null : <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />}
+      {!hushShown() || !glowShown() ? null : <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />}
       {!d ? <LoadState loading={!err} err={err} onRetry={() => setN(x => x + 1)} /> : <>
         <View style={[s.card, { borderTopColor: ACCENT[v] }]}>
           <Text style={s.brand}>LoopVib</Text><Text style={s.soft}>{kinds[v]}</Text>
