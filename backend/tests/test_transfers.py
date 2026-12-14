@@ -77,7 +77,7 @@ def test_off_by_default_the_routes_are_gone(client, riya):
     assert BASE["features"]["fileTransfers"] is False
     assert client.post("/transfers", headers=riya, json={"name": "x", "files": [{"path": "a.txt", "size": 3}]}).status_code == 404
     assert client.get("/transfers", headers=riya).status_code == 404 and client.get("/transfers/tr_x", headers=riya).status_code == 404
-    assert client.delete("/transfers/tr_x", headers=riya).status_code == 404
+    gone = client.delete("/transfers/tr_x", headers=riya); assert gone.status_code == 404
     assert client.get("/me/transfer-limits", headers=riya).status_code == 200      # reading one's limits is not the transfer
 
 
@@ -89,5 +89,5 @@ def test_my_list_is_mine_newest_first_and_says_how_long_a_link_lives(client, riy
     other = login(client, "u1@demo.vibeloop.app")
     assert not {a, b} & {x["id"] for x in client.get("/transfers", headers=other).json()["items"]}
     assert client.get(f"/transfers/{a}", headers=riya).json()["viewSec"] == 300
-    assert client.delete(f"/transfers/{a}", headers=riya).json()["cancelled"] is True
+    stop = client.delete(f"/transfers/{a}", headers=riya); assert stop.json()["cancelled"] is True
     assert next(x for x in client.get("/transfers", headers=riya).json()["items"] if x["id"] == a)["cancelled"] is True

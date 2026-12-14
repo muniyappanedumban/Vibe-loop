@@ -325,7 +325,7 @@
 },
 "storyVideo": {
 "name": "Story slides as a video",
-"line": "Turns story slides into one video of 60 seconds at most, without sound. Made on our own server."
+"line": "Turns story slides into one video of 60 seconds at most, silent or with a sound from our own library. Made on our own server."
 },
 "fileTransfers": {
 "name": "Send files by link",
