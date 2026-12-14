@@ -141,7 +141,7 @@ def open_now(hours: str, now: tuple[int, int] | None = None) -> bool | None:
     if not h: return None
     if h == "24/7": return True
     if now is None: t = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))); now = (t.weekday(), t.hour * 60 + t.minute)
-    day, mins = now; hit: bool | None = None
+    day, mins = now; prev = (day - 1) % 7; today: bool | None = None; spill = False      # spill: last night's hours that run past midnight
     for rule in (r.strip() for r in h.split(";") if r.strip()):
         m = re.fullmatch(r"(?:([a-z]{2}(?:\s*[-,]\s*[a-z]{2})*)\s+)?(off|closed|\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}(?:\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})*)", rule)
         if not m: return None
@@ -152,13 +152,13 @@ def open_now(hours: str, now: tuple[int, int] | None = None) -> bool | None:
                 ab = re.split(r"\s*-\s*", part)
                 if any(x not in _DAYS for x in ab): return None
                 a, b = _DAYS.index(ab[0]), _DAYS.index(ab[-1]); days |= {(a + i) % 7 for i in range((b - a) % 7 + 1)}
-        if day not in days: continue
-        if m.group(2) in ("off", "closed"): hit = False; continue
-        hit = False
-        for rng in m.group(2).split(","):
-            (a1, a2), (b1, b2) = (x.strip().split(":") for x in rng.split("-")); a, b = int(a1) * 60 + int(a2), int(b1) * 60 + int(b2)
-            if (a <= mins < b) if a < b else (mins >= a or mins < b): hit = True
-    return hit
+        shut = m.group(2) in ("off", "closed"); spans = []
+        if not shut:
+            for rng in m.group(2).split(","):
+                (a1, a2), (b1, b2) = (x.strip().split(":") for x in rng.split("-")); spans.append((int(a1) * 60 + int(a2), int(b1) * 60 + int(b2)))
+        if day in days: today = any((a <= mins < b) if a < b else mins >= a for a, b in spans)      # a later rule for the same day wins, as in the data's own rules
+        if prev in days: spill = any(a > b and mins < b for a, b in spans)
+    return True if spill else today
 
 class Filter(BaseModel):
     km: float | None = None; open: bool = False; h24: bool = False; wheels: int | None = None; fuel: str | None = None; plug: str | None = None; rent: bool = False
@@ -207,11 +207,18 @@ def find(db: Session, label: str, at: tuple[float, float] | None) -> TravelPlace
     best = min(rows, key=lambda p: km(*at, p.lat, p.lng), default=None)
     return best if best and km(*at, best.lat, best.lng) <= 3 else None
 
+def hidden_kinds(db: Session, u: M.User, sides: tuple = ("glow",)) -> set:
+    """Kinds this person must not be given anywhere (search, saved city, trip stops): those of a group with its own switch (rental, chargers,
+    night, public) that is closed for them on every side asked, unless another open part shows the same kind (vibeloop6, 14 Dec)."""
+    seen = lambda sw: any(may(db, u, sw, s) for s in sides)
+    shown = {k for sw, ks in KINDS.items() if seen(sw) for k in ks} | ({k for ks in NEAR.values() for k in ks} if seen("travelNearMe") else set()) | {k for sw, _, ks in MORE.values() if seen(sw) for k in ks}
+    return {k for _, _, ks in MORE.values() for k in ks} - shown
+
 def search(db: Session, u: M.User, q: str, n: int = 6) -> list[dict]:
     """For the place picker: imported places whose name begins like this."""
     q = " ".join(q.lower().split())
     if len(q) < 2 or not may(db, u, "travel", "glow"): return []
-    rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind != "area").order_by(TravelPlace.name).limit(n))
+    rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind.not_in({"area", *hidden_kinds(db, u)})).order_by(TravelPlace.name).limit(n))
     return [{"name": p.name, "address": p.area, "lat": p.lat, "lng": p.lng, "placeId": None, "source": "vibeloop"} for p in rows]
 
 def details(db: Session, u: M.User, label: str, at: tuple[float, float] | None, side: str) -> dict:
@@ -350,7 +357,7 @@ def map_offline(area: str = Query(min_length=1, max_length=80), side: Side = "gl
     if not mid[2]: raise HTTPException(404, "No such city")
     rules = offline_rules(db); pack = offline_pack(float(mid[0]), float(mid[1]), rules)
     if not pack["count"]: raise HTTPException(409, "This city is too large to save with the present limit")
-    rows = db.execute(select(TravelPlace).where(TravelPlace.area == area, TravelPlace.kind != "area").order_by(TravelPlace.name).limit(500)).scalars().all()
+    rows = db.execute(select(TravelPlace).where(TravelPlace.area == area, TravelPlace.kind.not_in({"area", *hidden_kinds(db, u, (side,))})).order_by(TravelPlace.name).limit(500)).scalars().all()
     return {"area": area, "tiles": tiles, "mid": {"lat": round(float(mid[0]), 4), "lng": round(float(mid[1]), 4)}, "radiusKm": rules["radiusKm"], **pack,
             "places": [{"id": p.id, "name": p.name, "kind": p.kind, "lat": p.lat, "lng": p.lng} for p in rows]}
 

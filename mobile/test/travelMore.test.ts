@@ -49,3 +49,7 @@ test('travel home: each button has a place to go, and a link can only open a lay
   assert.equal(crumbLine({ state: { code: 'KL', name: 'Kerala' } }), 'All India › Kerala');
   const h = src('src/screens/TravelHome.tsx'); assert.doesNotMatch(h, /expo-location|requestForegroundPermissions/);      // never asks for the person's place
 });
+test('the chosen group leads the one-row list', async () => {
+  const { activeFirst } = await import('../src/lib/cityMap.ts'); const g = [{ key: 'food' }, { key: 'fuel' }, { key: 'rental' }];
+  assert.deepEqual(activeFirst(g, 'near:rental').map(x => x.key), ['rental', 'food', 'fuel']); assert.deepEqual(activeFirst(g, 'places').map(x => x.key), ['food', 'fuel', 'rental']);
+});

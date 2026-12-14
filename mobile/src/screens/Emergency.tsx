@@ -27,7 +27,7 @@ export function Emergency({ route, navigation }: any) {
       const a = await call<Answer>('GET', `/travel/emergency?side=${side}&lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}`); take(a, true); setNear(a);
     } catch (e: any) { show(e?.status ? e.message : $t(K + 'no_net', "Couldn't look nearby. The numbers above still work."), 'err'); } finally { setBusy(false); } };
   if (!open) return <Screen><Header title={$t(K + 'title', "Emergency help")} /><Text style={T.small}>{$t(K + 'off', "This page isn't available right now. In an emergency, call 112.")}</Text></Screen>;
-  const place = (p: TravelItem, icon: 'shield' | 'heart') => <Row key={p.id} icon={icon} title={p.name} sub={[far(p.km), p.phone].filter(Boolean).join(' · ')} onPress={() => p.phone ? ring(p.phone) : navigation.navigate('CityMap', { side, lat: p.lat, lng: p.lng })} />;
+  const place = (p: TravelItem, icon: 'shield' | 'heart') => <Row key={p.id} icon={icon} title={p.name} sub={[far(p.km), p.phone || $t(K + 'no_phone', "no phone number in the map data")].filter(Boolean).join(' · ')} onPress={p.phone ? () => ring(p.phone) : undefined} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', "Emergency help")} sub={$t(K + 'sub', "Tap a number to call. These numbers work without internet.")} />
     <Card style={{ paddingVertical: 4 }}>{kept.numbers.map(x => <Row key={x.n} icon={x.n === '112' ? 'shield' : 'bell'} tint={x.n === '112' ? C.danger : undefined} title={`${x.n} · ${x.name}`} onPress={() => ring(x.n)} />)}</Card>

@@ -274,6 +274,8 @@ def test_open_now_is_only_said_for_plain_hours():
     assert T.open_now("24/7") is True and T.open_now("") is None and T.open_now("sunrise-sunset") is None and T.open_now("Mo-Fr 09:00-17:00; PH off", mon10) is None
     assert T.open_now("09:00-21:00", mon10) is True and T.open_now("09:00-21:00", sun23) is False
     assert T.open_now("Mo-Sa 09:00-21:00; Su off", mon10) is True and T.open_now("Mo-Sa 09:00-21:00; Su off", sun23) is False
+    late = "Mo-Sa 18:00-02:00; Su off"      # vibeloop8: Monday 01:00 is Sunday night, and Sunday is off
+    assert T.open_now(late, (0, 60)) is False and T.open_now(late, (6, 60)) is True and T.open_now(late, (6, 1200)) is False and T.open_now(late, (0, 1200)) is True and T.open_now("18:00-02:00", (2, 60)) is True
     assert T.open_now("18:00-02:00", sun23) is True and T.open_now("Sa,Su 10:00-12:00, 22:00-23:30", sun23) is True and T.open_now("Sa,Su 10:00-12:00", mon10) is None
 
 def test_emergency_page(client, riya, admin, on):

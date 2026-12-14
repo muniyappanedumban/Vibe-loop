@@ -9736,5 +9736,7 @@
   "app.screens.TravelHome.all_india": "All India",
   "app.screens.TravelHome.close": "Close",
   "app.screens.TravelHome.browse_none": "Nothing listed here yet.",
-  "app.screens.TravelHome.source": "Towns and villages come from India Post's open list. Small hamlets may be missing."
+  "app.screens.TravelHome.source": "Towns and villages come from India Post's open list. Small hamlets may be missing.",
+  "app.screens.Emergency.no_phone": "no phone number in the map data",
+  "app.screens.CityMap.pick_city": "Pick a city to see places, or zoom in"
 }

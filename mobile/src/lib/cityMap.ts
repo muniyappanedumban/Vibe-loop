@@ -147,3 +147,5 @@ export const startLayer = (want: unknown, i: { layers: string[]; near?: { key: s
 export type Crumb = { state?: { code: string; name: string }; district?: { id: string; name: string } };
 export const browseUrl = (side: string, c: Crumb) => `/travel/browse?side=${side}${c.district ? `&district=${encodeURIComponent(c.district.id)}` : c.state ? `&state=${c.state.code}` : ''}`;
 export const crumbLine = (c: Crumb) => ['All India', c.state?.name, c.district?.name].filter(Boolean).join(' › ');
+/** The chosen group first, the rest in the server's order. */
+export const activeFirst = <G extends { key: string }>(groups: G[], layer: string): G[] => [...groups.filter(g => nearLayer(g.key) === layer), ...groups.filter(g => nearLayer(g.key) !== layer)];
