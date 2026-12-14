@@ -20,7 +20,7 @@ READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
            "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks",
-           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelSheet"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelSheet", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -47,8 +47,12 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelLocal": "Local guide: food to try, tickets, timings, gate hours, permits, safety and where to book, by state and district, only as your staff wrote it with its source and the day they checked it (owner 14 Dec)",
          "travelRoadNotes": "Road reports: people say a road is closed, flooded or jammed. Shown only when a second person says the same or your staff confirm it, and gone by itself after some hours (owner 14 Dec)",
          "travelSheet": "Trip sheet: a trip as a PDF to keep without internet, with its stops, costs, local rules and emergency numbers (owner 14 Dec)",
+         "travelStreets": "Search streets, shops and areas by name while typing, each with its area and town in words (owner 15 Dec; from the imported open map data, small lanes may be missing)",
+         "travelForYou": "Places for you: places picked from the subjects a person chose, liked, saved and follows in Glow, each with its reason. Each person is asked once, can turn it off and clear it; adults only; Hush is never read (owner 15 Dec)",
+         "travelAsk": "Ask for a place in plain words, also through RAJI: a kind of place near a street or area. What the map can't know (quiet, cheap) is said, never guessed (owner 15 Dec)",
+         "travelEverywhere": "VibeMap where a place is written: posts, shops, events, plans, jobs, meetings, Learn Route (owner 15 Dec)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks", "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelMap3d", "travelFilter", "travelHome", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks", "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelMap3d", "travelFilter", "travelHome", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -70,7 +74,7 @@ EMERGENCY = [{"n": "112", "name": "All emergencies"}, {"n": "108", "name": "Ambu
 HELP_KM = 25.0
 # Road alerts (owner 13 Dec 2026): points only, from the same imported open-data files. A speed limit or a one-way belongs to a stretch of road, not a point, so neither is here.
 ROAD = ("speed_camera", "speed_breaker", "toll", "check_post", "animal_crossing")
-ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v} | set(ROAD) | {k for v in MORE.values() for k in v[2]} | {"clinic", "police"}
+ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v} | set(ROAD) | {k for v in MORE.values() for k in v[2]} | {"clinic", "police", "street"}
 Side = Literal["glow", "hush"]
 REACH = {"travelWays": 5.0, "travelHelp": 5.0}   # km; the others 2
 SHOWN, SAVES = 10, 300
@@ -226,7 +230,10 @@ def search(db: Session, u: M.User, q: str, n: int = 6) -> list[dict]:
     """For the place picker: imported places whose name begins like this."""
     q = " ".join(q.lower().split())
     if len(q) < 2 or not may(db, u, "travel", "glow"): return []
-    rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind.not_in({"area", *hidden_kinds(db, u)})).order_by(TravelPlace.name).limit(n))
+    if may(db, u, "travelStreets", "glow"):      # streets and areas by name, said in words: every place picker of the app and the Ads website asks here
+        from .travel_search import lookup
+        return [{"name": x["name"], "address": ", ".join(v for v in (x["what"], x["where"]) if v), "lat": x["lat"], "lng": x["lng"], "placeId": None, "source": "vibeloop"} for x in lookup(db, u, q, None, "glow", n)]
+    rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind.not_in({"area", *hidden_kinds(db, u), *(() if may(db, u, "travelStreets", "glow") else ("street",))})).order_by(TravelPlace.name).limit(n))
     return [{"name": p.name, "address": p.area, "lat": p.lat, "lng": p.lng, "placeId": None, "source": "vibeloop"} for p in rows]
 
 def details(db: Session, u: M.User, label: str, at: tuple[float, float] | None, side: str) -> dict:
@@ -302,7 +309,7 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []),
             "more": [{"key": k, "name": name} for k, (sw, name, _) in MORE.items() if may(db, u, sw, side)],
             "filter": ({"wheels": list(WHEELS), "fuel": list(FUELS), "plugs": list(PLUGS)} if may(db, u, "travelFilter", side) else None), "emergency": may(db, u, "travelEmergency", side), "home": may(db, u, "travelHome", side), "tilt": may(db, u, "travelMap3d", side), "reviews": may(db, u, "travelReviews", side),
-            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side), "history": may(db, u, "travelHistory", side), "picks": may(db, u, "travelPicks", side),
+            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side), "streets": may(db, u, "travelStreets", side), "forYou": may(db, u, "travelForYou", side), "ask": may(db, u, "travelAsk", side), "history": may(db, u, "travelHistory", side), "picks": may(db, u, "travelPicks", side),
             "route": may(db, u, "travelRoute", side) and bool(__import__("app.trip_route", fromlist=["router_url"]).router_url()), "cost": may(db, u, "travelCost", side), "roadNotes": may(db, u, "travelRoadNotes", side), "local": may(db, u, "travelLocal", side),
             "suggest": [{"kind": k, "name": SUGGEST_KINDS[k]} for k in SUGGEST_KINDS] if may(db, u, "travelSuggest", side) else []}
 
@@ -472,7 +479,7 @@ _AREAS: dict = {"at": 0, "rows": []}
 def areas(db: Session) -> list[dict]:
     """The areas and how many places each has. Only an import changes them: kept for a minute, and forgotten here at once after one."""
     if M.now_ms() - _AREAS["at"] > 60_000:
-        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind != "area", TravelPlace.area != PEOPLE_AREA).group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
+        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind.not_in(("area", "street")), TravelPlace.area != PEOPLE_AREA).group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
         _AREAS.update(at=M.now_ms(), rows=[{"area": a, "places": n} for a, n in rows])
     return _AREAS["rows"]
 
@@ -613,6 +620,8 @@ class MoreIn(BaseModel):
     """Only what the shop or the open data gave. Nothing here is ever filled in by us."""
     wheels: list[Literal[2, 3, 4]] = Field(default_factory=list, max_length=3); fuel: list[Literal["petrol", "diesel", "electric", "cng"]] = Field(default_factory=list, max_length=4)
     plugs: list[Literal["ccs2", "type2", "socket", "swap", "chademo"]] = Field(default_factory=list, max_length=5); rent: str = Field("", max_length=60)
+    part: str = Field("", max_length=60)      # the part of the town a street or place is in, only as the open data has it (15 Dec)
+    road: str = Field("", max_length=80); floor: str = Field("", max_length=20)
 class PlaceIn(BaseModel):
     more: MoreIn | None = None
     id: str = Field(min_length=2, max_length=24, pattern=r"^[\w:-]+$"); name: str = Field(min_length=1, max_length=120); kind: str
@@ -695,7 +704,7 @@ def home(side: Side = "glow", u: M.User = Depends(current_user), db: Session = D
     from .map_shapes import map_name
     mapped = may(db, u, "travelMap", side)
     return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "local", "cost", "list", "trips")) and (k != "drive" or may(db, u, "travelRoadAlerts", side))],
-            "search": mapped and may(db, u, "travelVillages", side), "cities": areas(db) if mapped else []}
+            "search": mapped and may(db, u, "travelVillages", side), "streets": mapped and may(db, u, "travelStreets", side), "forYou": mapped and may(db, u, "travelForYou", side), "ask": mapped and may(db, u, "travelAsk", side), "cities": areas(db) if mapped else []}
 
 @router.get("/travel/browse")
 def browse(state: str = Query("", max_length=4), district: str = Query("", max_length=90), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

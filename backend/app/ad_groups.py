@@ -1,5 +1,5 @@
 """L1549 ad groups (features.adGroups, OFF). A campaign's creatives can be put in groups; a group only NARROWS the campaign, never widens it:
-its own on/off, a subset of the campaign's placements, and its own language / city / hours / interest choices on top of the campaign's.
+its own on/off, a subset of the campaign's placements, its own language / city / hours / interest choices, its own place (a circle) and its own budget for a day, on top of the campaign's (15 Dec).
 Budget, pricing, review and billing stay with the campaign (one engine); a creative in no group runs as before. Kept in KV ad_groups/<campaign id>.
 
   GET /business/campaigns/{cid}/groups      campaigns.read
@@ -44,6 +44,10 @@ def creative_ok(db: Session, c: A.Campaign, crid: str, place: str, u: M.User, no
     from .adult import is_known_adult
     if t.get("cities") and not is_known_adult(u): return False
     if not AT.allowed(u, t, now, db.info.get("app_version")): return False
+    if t.get("radius"):      # its own circle: the same checks as a campaign's (known adults, their area or PIN code, never who said no)
+        from . import ad_people as PPL
+        if not is_known_adult(u) or not (PPL._near(t, db.info.get("viewer_at")) or PPL._pin_near(db, u, t)): return False
+    if g.get("dayCap") and left_today(db, c, crid, _day(now)) == 0: return False
     if t.get("interests"):
         from .ads_auction import personalized
         from .interests import for_ads
@@ -51,10 +55,23 @@ def creative_ok(db: Session, c: A.Campaign, crid: str, place: str, u: M.User, no
     return True
 
 
+def _day(now: int) -> str:
+    from .activity import today
+    return today(now)
+
+def left_today(db: Session, c: A.Campaign, crid: str | None, d: str) -> int | None:
+    """Paise the ad's group may still spend today; None = no group or no budget of its own."""
+    if not crid or not on(db): return None
+    g = next((x for x in groups(db, c.id) if crid in (x.get("creatives") or [])), None)
+    if not g or not g.get("dayCap"): return None
+    from .ad_parts import spent_by
+    return max(0, int(g["dayCap"]) - spent_by(db, c.id, g["creatives"], d))
+
+
 class GroupIn(BaseModel):
     id: str | None = Field(default=None, max_length=20); name: str = Field(min_length=1, max_length=60); on: bool = True
     placements: list[str] = Field(default_factory=list, max_length=12); targeting: dict = Field(default_factory=dict)
-    creatives: list[str] = Field(default_factory=list, max_length=50)
+    creatives: list[str] = Field(default_factory=list, max_length=50); dayCap: int | None = Field(default=None, ge=100, le=100_000_000)      # paise
 
 
 class GroupsIn(BaseModel):
@@ -85,8 +102,12 @@ def put_groups(cid: str, b: GroupsIn, u: M.User = Depends(current_user), db: Ses
         seen_id.add(gid)
         if any(p not in (c.placements or []) for p in g.placements): raise HTTPException(400, f"{g.name}: a group can only use the campaign's own placements")
         t = dict(g.targeting)
-        if set(t) - {"langs", "cities", "hours", "interests"}: raise HTTPException(400, f"{g.name}: a group can choose languages, cities, hours and interests")
-        ints = t.pop("interests", None); t = AT.clean(t)
+        if set(t) - {"langs", "cities", "hours", "interests", "radius"}: raise HTTPException(400, f"{g.name}: a group can choose languages, cities, hours, interests and a place")
+        ints = t.pop("interests", None); spot = t.pop("radius", None); t = AT.clean(t)
+        if spot:
+            from .routes_advertisers import check_radius
+            t["radius"] = check_radius(db, spot)
+        if g.dayCap and g.dayCap > c.budget: raise HTTPException(400, f"{g.name}: the budget for a day can't be more than the campaign's budget")
         if ints is not None:
             if not isinstance(ints, list) or len(ints) > 20 or any(not isinstance(x, str) or not 1 <= len(x.strip()) <= 40 for x in ints): raise HTTPException(400, f"{g.name}: interests, up to 20 words")
             t["interests"] = sorted({x.strip().lower() for x in ints})
@@ -94,7 +115,7 @@ def put_groups(cid: str, b: GroupsIn, u: M.User = Depends(current_user), db: Ses
         if set(crs) - mine: raise HTTPException(400, f"{g.name}: only this campaign's creatives")
         if set(crs) & seen_cr: raise HTTPException(400, "A creative can be in one group only")
         seen_cr |= set(crs)
-        out.append({"id": gid, "name": g.name.strip(), "on": g.on, "placements": sorted(set(g.placements)), "targeting": t, "creatives": crs})
+        out.append({"id": gid, "name": g.name.strip(), "on": g.on, "placements": sorted(set(g.placements)), "targeting": t, "creatives": crs, **({"dayCap": g.dayCap} if g.dayCap else {})})
     db.merge(M.KV(ns=NS, key=c.id, value={"groups": out})); db.info.pop(("adgroups", c.id), None)
     audit(db, u.handle, "ads.groups", f"{c.id}: {len(out)} groups, {sum(1 for g in out if g['on'])} on"); db.commit()
     return {"groups": out}

@@ -1,6 +1,7 @@
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 17 (Hush) — Silent Check · Shared Notes Pad · Group Anniversary · Poll of Plans.
 // Every screen talks to /addons/b17/* — the server enforces each switch (addons.hush.*), membership, friendship and every rule.
+import { OnMap } from '../../components/OnMap';
 import { SkyGlyph } from '../../components/SkyGlyph';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Ev } from '../../lib/motionEvent';
@@ -220,6 +221,7 @@ function PollOfPlansScreen({ route }: any) {
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text>
         {p.closed ? <Tag label={$t("app.screens.extras.B17.locked_in", "LOCKED IN")} color={noGreen("#0D795C")} /> : <Tag label={`${p.responded} REPLIED`} />}</View>
       <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{$t("app.screens.extras.B17.by", "by")} {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
+      <OnMap place={p.place} side="hush" />
       {p.slots.map(s => { const final = p.finalSlot === s.i; const best = !p.closed && p.best === s.i; const mine = p.myTicks.includes(s.i);
         return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }} aria-checked={mine}
           style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: final || best ? 2 : 1, borderColor: final ? C.money : best ? C.violet : C.line, opacity: p.closed && !final ? 0.5 : 1 }}>

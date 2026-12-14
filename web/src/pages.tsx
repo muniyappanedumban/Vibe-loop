@@ -12,6 +12,7 @@ import { defaultName } from './optional';
 import { Tickets } from './support';
 import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
+import { LookPick, WhatWorked } from './levels';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
 import { leadRow } from './csv';
 import { LeadChatBtn } from './leadChat';
@@ -625,6 +626,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <p><a href="#/campaigns" className="back-link"><Icon name="back" size={14} /> Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a> · <span className="muted small">ID {c.id}</span> <CopyButton text={c.id} label="Copy ID" /></p>
         <div className="page__head"><h1>{c.name} <Status s={statusOf(c)} /></h1>
           <div className="row">
+            {shows(shop.data, 'groups') ? <button className="btn" onClick={() => go(`/campaigns/${id}/groups`)}>Ad groups</button> : null}
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}
             {!hold && ['approved', 'active'].includes(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('pause')}>Pause</button>}
@@ -647,6 +649,7 @@ export function CampaignDetail({ id }: { id: string }) {
         </div>
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
         <BudgetChange c={c} done={q.reload} />
+        <WhatWorked id={c.id} />
         <GoalResult id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
@@ -775,6 +778,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : isJob && !(f.jobId ?? '').trim() ? 'Give the ID of an open job of your business.'
     : f.format === 'product_ad' && shopIds.length !== 1 ? 'Give the ID of one item of your store.' : f.format === 'collection_ad' && (shopIds.length < 2 || shopIds.length > 6) ? 'Give 2–6 item IDs of your store.'
     : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : null;
+  const opts = useLoad(loadOptions, []), looks = shows(opts.data, 'formatPage');
   const a = useAction();
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
@@ -794,8 +798,9 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}), ...(isJob ? { jobId: (f.jobId ?? '').trim() } : {}), ...(f.format === 'product_ad' ? { productId: shopIds[0] } : {}), ...(f.format === 'collection_ad' ? { productIds: shopIds } : {}), ...(isService ? { serviceId: (f.serviceId ?? '').trim() } : {}) } });
       sent(); done();
     }); }}>{kept}
+      {looks ? <LookPick now={f.format} on={x => opts.data?.looks ? opts.data.looks.includes(x) : !formats.data || formatOn(formats.data, x)} pick={x => setF({ ...f, format: x, cta: ctaFor(x, f.cta) })} title={f.title} body={f.body} cta={f.cta} photo={f.media.find(m => m.local)?.local} /> : null}
       <div className="grid2">
-        <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>
+        {looks ? null : <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>}
         <Field label="Button" hint={f.format === 'click_to_chat' ? 'Click-to-chat ads always use “Message us”.' : isGroup ? 'Group invites always use “Join group”.' : undefined}><select value={f.cta} disabled={f.format === 'click_to_chat' || isGroup} onChange={e => setF({ ...f, cta: e.target.value })}>{CTAS.filter(x => x === f.cta || (x !== 'Join group' && x !== 'Message us')).map(x => <option key={x}>{x}</option>)}</select></Field>
         <div><Field label={isBanner ? 'Banner line *' : 'Headline'} hint={isBanner ? '2–40 characters' : undefined}><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={headMax} required={isBanner} aria-describedby="cf-head-count" /></Field>
           <span id="cf-head-count" className={`counter${hc.near ? ' counter--near' : ''}`} aria-live="polite">{hc.text}</span></div>
@@ -815,7 +820,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       {isGroup && <Field label="Group ID *" hint="The ID of a public group you own or admin. The ad stops if the group goes private or you stop running it."><input value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })} maxLength={40} required /></Field>}
       {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
       {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}
-      {(f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
+      {!looks && (f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
         {(!isText || f.url) && <span key={f.cta} className="btn btn--primary">{f.cta}</span>}</div>}
       {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
         <div className={`drop${over ? ' drop--over' : ''}`} onDragOver={e => { if (up.busy) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={() => setOver(false)}

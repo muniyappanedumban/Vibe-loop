@@ -379,6 +379,8 @@ def _own_creative(db: Session, u: M.User, crid: str) -> tuple[A.Advertiser, A.Ca
 
 def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: CreativeIn):
     media = [{k: v for k, v in (m or {}).items() if k in ("mediaId", "headline", "url")} for m in b.media]
+    from .shop_ads import look_for
+    if (cr not in db or cr.format != b.format) and not look_for(db, db.get(M.User, a.owner_id), b.format): raise HTTPException(403, "This way to show an ad isn't open for your kind of business yet")
     validate(db, a.owner_id, b.format, media, b)
     if b.format == "job_ad" and any((c.targeting or {}).get(k) for k in ("age", "gender")): raise HTTPException(400, "A job ad can't choose an age or a gender. Take that out of the campaign first")
     from .ad_people import nameless; nameless(c.targeting or {}, b.format, b.cta, [b.url, *(m.get("url") for m in media)])

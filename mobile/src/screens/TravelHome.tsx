@@ -6,6 +6,8 @@ import { Pressable, Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { PlaceFind } from '../components/PlaceFind';
+import { Found } from '../lib/placeFind';
 import { call } from '../lib/api';
 import { Side, useTravelOn } from '../lib/travel';
 import { Crumb, HOME_ICON, HomeInfo, VILLAGE_ZOOM, Village, browseUrl, crumbLine, findable, homeTarget, villageLine } from '../lib/cityMap';
@@ -32,7 +34,8 @@ export function TravelHome({ route, navigation }: any) {
     <Header title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} />
     <LoadState loading={!info && !err} err={err} onRetry={load} />
     {info ? <>
-      {mapOn ? <View style={{ marginBottom: S.md }}>
+      {mapOn && info.streets ? <PlaceFind side={side} at={null} ask={!!info.ask} onPick={(f: Found) => navigation.navigate('CityMap', { side, lat: f.lat, lng: f.lng, zoom: VILLAGE_ZOOM, place: f })} onErr={m => show(m, 'err')} />
+      : mapOn ? <View style={{ marginBottom: S.md }}>
         <Field placeholder={info.search ? $t(K + 'find', "City, town, village or PIN code") : $t(K + 'find_city', "City")} value={q} onChangeText={(v: string) => { setQ(v); setFound(null); }} onSubmitEditing={find} returnKeyType="search" />
         {cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{cities.map(c => <Chip key={c.area} icon="pin" label={c.area} onPress={() => navigation.navigate('TravelGuide', { area: c.area, side })} />)}</View> : null}
         {info.search && findable(q) && !found ? <Btn small kind="ghost" icon="search" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={finding ? '…' : $t(K + 'find_go', "Find")} disabled={finding} onPress={find} /> : null}

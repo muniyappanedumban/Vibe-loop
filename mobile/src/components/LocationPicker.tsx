@@ -3,6 +3,8 @@
 // area name is shown; a searched public place (a park, a café) keeps its real coordinates. The Maps key never leaves the
 // server — search/preview go through /places/*. Without a key the server falls back to places already used on LoopVib
 // and previews 404, so MapPreview shows a plain location card instead of a map.
+import { useNavigation } from '@react-navigation/native';
+import { useVibeMapEverywhere } from './OnMap';
 import { t as $t } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import { MoModal } from '../lib/motion';
@@ -33,14 +35,15 @@ export function MapPreview({ lat, lng, name, h = 150, zoom = 14 }: { lat: number
       .catch(() => null).then(d => { previews.set(k, d); if (live) setUri(d); });
     return () => { live = false; };
   }, [k]);
-  const open = () => lat != null && lng != null && Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`);
+  const inApp = useVibeMapEverywhere('glow'), nav = useNavigation<any>();
+  const open = () => lat != null && lng != null && (inApp ? nav.navigate('CityMap', { side: 'glow', lat, lng, zoom: 16 }) : Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`));
   return (
     <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={`${name} — open in maps`} style={{ borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.violetSoft }}>
       {uri ? <Image source={{ uri }} style={{ width: '100%', height: h }} resizeMode="cover" accessibilityIgnoresInvertColors />
         : uri === undefined ? <View style={{ height: h, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.violet} /></View>
         : <View style={{ height: Math.min(h, 84), flexDirection: 'row', alignItems: 'center', paddingHorizontal: S.lg, gap: S.md }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}><Icon name="pin" size={20} color={C.violet} /></View>
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{name}</Text><Text style={T.small}>{lat != null ? 'Tap to open in your maps app' : 'Location name only'}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{name}</Text><Text style={T.small}>{lat != null ? inApp ? $t("app.components.OnMap.see", "See on VibeMap") : 'Tap to open in your maps app' : 'Location name only'}</Text></View>
           </View>}
     </Pressable>
   );

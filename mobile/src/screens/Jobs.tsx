@@ -1,5 +1,6 @@
 // Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
+import { OnMap } from '../components/OnMap';
 import { SkyGlyph } from '../components/SkyGlyph';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
@@ -74,6 +75,7 @@ export function JobDetail({ route, navigation }: any) {
       <Header title={j.title} sub={`${j.employer?.name ?? ''}${j.employer?.verified ? ' ✓ verified' : ''}`} />
       <Card style={{ marginBottom: 10 }}>
         <Text style={T.small}>{MODES[j.workMode]}{j.location ? ` · ${j.location}` : ''}{j.state ? `, ${j.state}` : ''} · {TYPES[j.jobType]}{j.durationMonths ? ` · ${j.durationMonths} months` : ''}</Text>
+        {j.workMode === 'remote' ? null : <OnMap place={[j.location, j.state].filter(Boolean).join(', ')} />}
         <Text style={T.small}>{pay(j)} · {j.expMin}{j.expMax != null ? `–${j.expMax}` : '+'} yrs · {j.vacancies} opening{j.vacancies > 1 ? 's' : ''} · apply by {new Date(j.deadlineAt).toLocaleDateString('en-IN')}</Text>
         {j.skills?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{j.skills.map((s: string) => <Tag key={s} label={s} />)}</View> : null}
         <Text style={[T.body, { marginTop: 10 }]}>{j.description}</Text>
