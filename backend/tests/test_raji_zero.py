@@ -183,3 +183,32 @@ def test_hello_is_greeted_and_a_general_question_never_gets_a_help_page(client, 
     assert r["kind"] == "unknown" and r["say"] == "I don't know." and seen == []          # no model here: an honest "I don't know", not an unrelated page
     r = client.post("/raji/ask", headers=riya, json={"text": "how do I change my password?"}).json()
     assert r["kind"] == "app" and seen == ["how do I change my password?"]
+
+
+def test_ev_charging_and_emergency_answers_are_plain_and_honest(client, riya, admin, raji, on):
+    """vibeloop1, 14 Dec: Travel and VibeMap answers from our own data only; "I don't know" when the data has nothing; 112 always."""
+    from app.cache import cache
+    at = {"lat": 9.967, "lng": 76.24}
+    assert client.post("/admin/travel/places", headers=admin, json={"area": "Testpur", "places": [
+        {"id": "ev1", "name": "Testpur Charge Point", "kind": "charging_station", "lat": 9.9672, "lng": 76.2402}, {"id": "hp1", "name": "Testpur Hospital", "kind": "hospital", "lat": 9.9675, "lng": 76.2405},
+        {"id": "pl1", "name": "Testpur Police Station", "kind": "police", "lat": 9.9680, "lng": 76.2410}]}).status_code == 200
+    # switches off: EV is closed, the emergency answer still says 112 and nothing else
+    for k in ("travelChargers", "travelEmergency"): assert client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": False}).status_code == 200
+    cache.clear()
+    r = client.post("/raji/ask", headers=riya, json={"text": "ev charging near me", **at}).json(); assert r["kind"] == "unknown" and "places" not in r
+    r = ask(client, riya, "ambulance number please").json()
+    assert r["kind"] == "emergency" and [n["n"] for n in r["numbers"]] == ["112"] and "112" in r["say"] and "not an emergency service" in r["say"] and "open" not in r
+    for k in ("travelChargers", "travelEmergency"): assert client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": True}).status_code == 200
+    cache.clear()
+    r = ask(client, riya, "nearest ev charger").json(); assert r["kind"] == "needPoint" and r["group"] == "charge"
+    r = client.post("/raji/ask", headers=riya, json={"text": "EV charging station near me", **at}).json()
+    assert r["kind"] == "places" and [p["name"] for p in r["places"]] == ["Testpur Charge Point"] and "can't see whether a charger is free" in r["say"]
+    r = client.post("/raji/ask", headers=riya, json={"text": "charging point nearby", "lat": 20.5, "lng": 80.5}).json()
+    assert r["places"] == [] and "I don't know of any" in r["say"]
+    r = ask(client, riya, "emergency help numbers").json()
+    assert r["kind"] == "emergency" and [n["n"] for n in r["numbers"]][:3] == ["112", "108", "101"] and r["open"] == "Emergency" and r["needPoint"] is True and r["hospitals"] == []
+    r = client.post("/raji/ask", headers=riya, json={"text": "I had an accident", **at}).json()
+    assert [p["name"] for p in r["hospitals"]] == ["Testpur Hospital"] and [p["name"] for p in r["police"]] == ["Testpur Police Station"] and "112" in r["say"]
+    r = client.post("/raji/ask", headers=riya, json={"text": "police helpline", "lat": 20.5, "lng": 80.5}).json()
+    assert r["hospitals"] == [] and r["police"] == [] and "I don't know a hospital or police station" in r["say"]
+    assert raji == []      # never a model

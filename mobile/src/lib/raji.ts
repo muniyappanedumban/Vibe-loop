@@ -1,8 +1,8 @@
 // RAJI 1.0 (owner approved the preview, 13 Dec 2026): what POST /raji/ask answers and the small rules for showing it.
 // The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
 export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
-export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip' | 'make'; say: string; params?: any; group?: string;
-  places?: RajiPlace[]; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string;
+export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip' | 'make' | 'emergency'; say: string; params?: any; group?: string;
+  places?: RajiPlace[]; numbers?: { n: string; name: string }[]; hospitals?: RajiPlace[]; police?: RajiPlace[]; needPoint?: boolean; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string;
   cards?: RajiCard[]; sources?: { slug: string; title: string }[]; open?: string; left?: number | null };
 export type RajiPlace = { id: string; name: string; kind: string; hours?: string | null; phone?: string | null; lat: number; lng: number; km?: number };
 export type RajiStatus = { on: boolean; label?: string; mine?: boolean; perDay?: number; left?: number | null };
@@ -36,7 +36,7 @@ export type RuleLine = { text: string; label: string; actions: { label: string; 
 export function ruleLine(a: any, q: string): RuleLine | null {
   if (!a || a.kind === 'pass' || typeof a.say !== 'string' || !a.say) return null;
   const actions = a.kind === 'make' && a.open ? [{ label: 'Open', route: a.open, params: a.params }]
-    : ['products', 'places', 'needPoint', 'trip'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX) } }]
+    : ['products', 'places', 'needPoint', 'trip', 'emergency'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX) } }]
     : a.open ? [{ label: 'Open', route: a.open }] : [];
   return { text: a.say, label: a.label ?? 'RAJI', actions };
 }
