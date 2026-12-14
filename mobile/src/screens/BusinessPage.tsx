@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, ToggleRow, Tag, Avatar, LoadState, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, ToggleRow, Tag, Avatar, LoadState, useToast, Chip } from '../components/UI';
+import { closedDays } from '../lib/businessSetup';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { usePages } from '../lib/businessPages';
@@ -16,8 +17,8 @@ import { useSkyline } from '../theme/skylineHooks';
 import { SkylineProfileCard } from '../components/SkylineProfileCard';
 export { usePages };
 
-type Page = { live: boolean; handle: string; about: string; logo?: string | null; cover?: string | null; hours?: Day[] | null; showPhone?: boolean; showAddress?: boolean; removed?: { reason: string; hold?: boolean } | null };
-type Mine = { orgId: string; name: string; myRole: string; verified: boolean; suspended: boolean; page: Page | null; handleFrom: number | null };
+type Page = { live: boolean; handle: string; about: string; logo?: string | null; cover?: string | null; hours?: Day[] | null; showPhone?: boolean; showAddress?: boolean; category?: string; buttons?: Record<string, boolean> | null; closed?: string[] | null; removed?: { reason: string; hold?: boolean } | null };
+type Mine = { orgId: string; name: string; myRole: string; verified: boolean; suspended: boolean; page: Page | null; handleFrom: number | null; category?: string; categories?: string[] };
 const DAYS = () => [$t('app.screens.BusinessPage.mon', 'Monday'), $t('app.screens.BusinessPage.tue', 'Tuesday'), $t('app.screens.BusinessPage.wed', 'Wednesday'), $t('app.screens.BusinessPage.thu', 'Thursday'), $t('app.screens.BusinessPage.fri', 'Friday'), $t('app.screens.BusinessPage.sat', 'Saturday'), $t('app.screens.BusinessPage.sun', 'Sunday')];
 const manages = (r: string) => r === 'owner' || r === 'admin';
 
@@ -60,8 +61,8 @@ export function BusinessHome({ navigation }: any) {
 
 export function BusinessPageEdit({ navigation }: any) {
   const { toast, show } = useToast(); const [b, setB] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null); const [f, setF] = useState<Page | null>(null);
-  const [days, setDays] = useState<string[]>(Array(7).fill('')); const [busy, setBusy] = useState(false); const sending = useRef(false);
-  const load = () => { setErr(null); call<Mine>('GET', '/org/page').then(r => { setB(r); setF({ live: true, handle: '', about: '', ...Object.fromEntries(Object.entries(r.page ?? {}).filter(([, v]) => v != null)) } as Page); setDays(Array.from({ length: 7 }, (_, i) => showDay(r.page?.hours?.[i]))); }).catch(e => setErr(e.message)); };
+  const [days, setDays] = useState<string[]>(Array(7).fill('')); const [busy, setBusy] = useState(false); const sending = useRef(false); const [closed, setClosed] = useState('');
+  const load = () => { setErr(null); call<Mine>('GET', '/org/page').then(r => { setB(r); setF({ live: true, handle: '', about: '', ...Object.fromEntries(Object.entries(r.page ?? {}).filter(([, v]) => v != null)) } as Page); setDays(Array.from({ length: 7 }, (_, i) => showDay(r.page?.hours?.[i]))); setClosed((r.page?.closed ?? []).join(', ')); }).catch(e => setErr(e.message)); };
   useEffect(load, []);
   const title = $t('app.screens.BusinessPage.your_page', 'Your business page');
   if (!b || !f) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
@@ -71,8 +72,9 @@ export function BusinessPageEdit({ navigation }: any) {
   const save = async () => {
     const hours = days.map(readDay); const bad = hours.findIndex(x => x === undefined);
     if (bad >= 0) return show(`${DAYS()[bad]}: ${$t('app.screens.BusinessPage.hours_bad', 'write the hours like 9:00-18:00')}`, 'err');
+    const shut = closedDays(closed); if (shut === null) return show($t('app.screens.BusinessPage.closed_bad', 'Write a closed day like 2026-12-25'), 'err');
     if (sending.current) return; sending.current = true; setBusy(true);
-    try { await call('PUT', '/org/page', { live: f.live, handle: f.handle, about: f.about, logo: f.logo ?? null, cover: f.cover ?? null, showPhone: !!f.showPhone, showAddress: !!f.showAddress, hours: hours.some(Boolean) ? hours : null }); navigation.goBack(); }
+    try { await call('PUT', '/org/page', { category: f.category ?? b.category ?? 'other', closed: shut, buttons: { message: !!f.buttons?.message, call: !!f.buttons?.call && !!f.showPhone, directions: !!f.buttons?.directions && !!f.showAddress }, live: f.live, handle: f.handle, about: f.about, logo: f.logo ?? null, cover: f.cover ?? null, showPhone: !!f.showPhone, showAddress: !!f.showAddress, hours: hours.some(Boolean) ? hours : null }); navigation.goBack(); }
     catch (e: any) { show(e.message, 'err'); } finally { sending.current = false; setBusy(false); }
   };
   const pic = (k: 'logo' | 'cover', label: string) => <Card style={{ marginBottom: 8 }}><Text style={T.h3}>{label}</Text>
@@ -92,6 +94,13 @@ export function BusinessPageEdit({ navigation }: any) {
     <Btn small kind="ghost" title={$t('app.screens.BusinessPage.copy_monday', 'Use Monday for every day')} onPress={() => setDays(Array(7).fill(days[0]))} style={{ alignSelf: 'flex-start', marginBottom: 8 }} />
     {b.myRole === 'owner' ? <Toggle label={$t('app.screens.BusinessPage.phone', 'Show the phone number of my account')} value={!!f.showPhone} onChange={v => setF({ ...f, showPhone: v })} /> : null}
     {b.myRole === 'owner' ? <Toggle label={$t('app.screens.BusinessPage.address', 'Show the address we verified')} value={!!f.showAddress} onChange={v => setF({ ...f, showAddress: v })} /> : null}
+    <Field label={$t('app.screens.BusinessPage.closed', 'Closed days (holidays)')} value={closed} onChangeText={setClosed} placeholder="2026-12-25, 2027-01-26" maxLength={700} />
+    <Text style={[T.h3, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.kind', 'Kind of business')}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{(b.categories ?? []).map(k => <Chip key={k} label={k.charAt(0).toUpperCase() + k.slice(1)} active={(f.category ?? b.category) === k} onPress={() => setF({ ...f, category: k })} />)}</View>
+    <Text style={[T.h3, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.buttons', 'Buttons on your page')}</Text>
+    <ToggleRow label={$t('app.screens.BusinessPage.b_message', 'Message')} value={!!f.buttons?.message} onChange={v => setF({ ...f, buttons: { ...(f.buttons ?? {}), message: v } })} />
+    {f.showPhone ? <ToggleRow label={$t('app.screens.BusinessPage.b_call', 'Call')} value={!!f.buttons?.call} onChange={v => setF({ ...f, buttons: { ...(f.buttons ?? {}), call: v } })} /> : null}
+    {f.showAddress ? <ToggleRow label={$t('app.screens.BusinessPage.b_directions', 'Directions')} value={!!f.buttons?.directions} onChange={v => setF({ ...f, buttons: { ...(f.buttons ?? {}), directions: v } })} /> : null}
     {b.verified ? null : <Text style={T.small}>{$t('app.screens.BusinessPage.contact_later', 'Phone and address are shown to people once your business is verified.')}</Text>}
     <Btn title={$t('app.screens.BusinessPage.save', 'Save')} disabled={busy || f.handle.length < 3} onPress={save} style={{ marginTop: 10 }} />
   </Screen>{toast}</View>;
@@ -103,7 +112,13 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
   const follow = () => { if (busy) return; setBusy(true); call('PUT', `/companies/${id}/follow`, { on: !p.following }).then(onChanged).catch((e: any) => show(e.message, 'err')).finally(() => setBusy(false)); };
   const today = p.hours?.[(new Date(Date.now() + 5.5 * 3600_000).getUTCDay() + 6) % 7];
   const sky = useSkyline('glow');      // R190 Skyline: the company page top uses the profile card; null (switch OFF) = today's card
-  const contact = <>{p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
+  // LoopVib Business step 1: the buttons the business chose. The server lists Call and Directions only with a shown number and address behind them.
+  // Message is drawn once the business chat has a way in for customers (Hush business lane); until then it is not shown at all.
+  const has = (k: string) => Array.isArray(p.buttons) && p.buttons.includes(k);
+  const buttons = (has('call') && p.phone) || (has('directions') && p.address) ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+    {has('call') && p.phone ? <Btn small title={$t('app.screens.BusinessPage.b_call', 'Call')} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
+    {has('directions') && p.address ? <Btn small kind="ghost" title={$t('app.screens.BusinessPage.b_directions', 'Directions')} onPress={() => { Linking.openURL(`https://www.openstreetmap.org/search?query=${encodeURIComponent(p.address)}`).catch(() => {}); }} /> : null}</View> : null;
+  const contact = <>{p.closedToday ? <Text style={[T.small, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.closed_today', 'Closed today')}</Text> : null}{buttons}{p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
     {p.address ? <Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text> : null}
     <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></>;
   if (sky) return <View style={{ marginBottom: 8 }}>

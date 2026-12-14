@@ -223,6 +223,8 @@ import { RajiBusiness } from '../RajiBusiness';
 Object.assign(ADDON_SCREENS, { RajiBusiness })      // RAJI for business 1.0: tools hub, description, reply draft, brief (features.rajiBusiness, OFF)
 import { BusinessHub } from '../BusinessHub';
 Object.assign(ADDON_SCREENS, { BusinessHub })      // LoopVib Business: the one way in (features.loopvibBusiness, OFF)
+import { BusinessSetup } from '../BusinessSetup';
+Object.assign(ADDON_SCREENS, { BusinessSetup });
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)

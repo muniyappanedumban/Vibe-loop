@@ -48,10 +48,19 @@ def resolve(db: Session, ref: str, u: M.User) -> str:
     h = bare_handle(ref); r = db.get(M.KV, (HANDLES, h)); oid = (r.value or {}).get("biz") if r else None
     return oid if oid and page(db, oid).get("handle") == h else ""
 
-def open_now(hours: list | None, now: datetime | None = None) -> bool | None:
-    """Monday first, India time. A day that closes earlier than it opens runs past midnight."""
+# LoopVib Business step 1 (owner 14 Dec): what kind of business it is, the buttons under its name, and the days it stays shut.
+# The kind of business is the one the business account already has (routes_advertisers.CATEGORIES): one list, one place it is kept.
+BUTTONS = ("message", "call", "directions")
+
+def closed_today(closed: list | None, now: datetime | None = None) -> bool:
+    return (now or datetime.now(IST)).strftime("%Y-%m-%d") in (closed or [])
+
+def open_now(hours: list | None, now: datetime | None = None, closed: list | None = None) -> bool | None:
+    """Monday first, India time. A day that closes earlier than it opens runs past midnight. A day the business marked shut is shut."""
     if not hours or not any(hours): return None
-    now = now or datetime.now(IST); t = now.strftime("%H:%M"); d = now.weekday(); today, before = hours[d], hours[d - 1]
+    now = now or datetime.now(IST)
+    if closed_today(closed, now): return False
+    t = now.strftime("%H:%M"); d = now.weekday(); today, before = hours[d], hours[d - 1]
     if today and (today["open"] <= t < today["close"] if today["open"] < today["close"] else t >= today["open"]): return True
     return bool(before and before["close"] < before["open"] and t < before["close"])
 
@@ -68,15 +77,19 @@ def visible(db: Session, adv: A.Advertiser | None, u: M.User) -> dict | None:
 
 def public_json(db: Session, adv: A.Advertiser, p: dict, u: M.User, verified: bool) -> dict:
     n = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == FOLLOW, M.Edge.target == adv.id)) or 0
-    out = {"handle": "@" + p["handle"], "about": p.get("about") or "", "logo": p.get("logo"), "cover": p.get("cover"), "hours": p.get("hours"), "openNow": open_now(p.get("hours")),
+    out = {"handle": "@" + p["handle"], "about": p.get("about") or "", "logo": p.get("logo"), "cover": p.get("cover"), "hours": p.get("hours"), "openNow": open_now(p.get("hours"), closed=p.get("closed")),
+           "category": adv.category or "other", "closedToday": closed_today(p.get("closed")), "closed": [d for d in p.get("closed") or [] if d >= datetime.now(IST).strftime("%Y-%m-%d")][:10],
            "followers": n, "following": db.get(M.Edge, (u.id, FOLLOW, adv.id)) is not None}
     # Nobody types a phone number or an address here, it could be a stranger's: the number is the owner's own, proved by code, the address the one staff checked.
     owner = db.get(M.User, adv.owner_id)
     from .routes_org import _org
     from .glow_business import community_of
     out["community"] = community_of(db, adv, u)      # R169: the business's Town, while its Glow setting allows it
-    return {**out, "phone": owner.phone if verified and p.get("showPhone") and owner and owner.phone_verified else None,
-            "address": _org(db, adv.id)["legal"].get("address") if verified and p.get("showAddress") else None}
+    out = {**out, "phone": owner.phone if verified and p.get("showPhone") and owner and owner.phone_verified else None,
+           "address": _org(db, adv.id)["legal"].get("address") if verified and p.get("showAddress") else None}
+    want = p.get("buttons") or {}      # a button shows only when there is something real behind it: Call needs the shown number, Directions the shown address
+    out["buttons"] = [k for k in BUTTONS if want.get(k) and (k == "message" or (k == "call" and out["phone"]) or (k == "directions" and out["address"]))]
+    return out
 
 
 class Hours(BaseModel): open: str = Field(pattern=TIME.pattern); close: str = Field(pattern=TIME.pattern)
@@ -85,11 +98,16 @@ class PageIn(BaseModel):
     logo: str | None = Field(default=None, max_length=400); cover: str | None = Field(default=None, max_length=400)
     hours: list[Hours | None] | None = Field(default=None, min_length=7, max_length=7)
     showPhone: bool = False; showAddress: bool = False
+    # none = keep what is saved, so an older app that doesn't send these never wipes them
+    category: str | None = Field(default=None, max_length=40)
+    buttons: dict[str, bool] | None = None
+    closed: list[str] | None = Field(default=None, max_length=60)
 
 def _mine(db: Session, adv: A.Advertiser, role: str, org: dict) -> dict:
     p = page(db, adv.id)
     return {"orgId": adv.id, "name": adv.business_name, "myRole": role, "verified": org["verification"].get("status") == "verified", "suspended": adv.status == "suspended",
-            "page": {k: p.get(k) for k in ("live", "handle", "about", "logo", "cover", "hours", "showPhone", "showAddress", "removed")} if p else None,
+            "page": {k: p.get(k) for k in ("live", "handle", "about", "logo", "cover", "hours", "showPhone", "showAddress", "removed", "buttons", "closed")} | {"category": adv.category or "other"} if p else None,
+            "category": adv.category or "other", "categories": list(__import__("app.routes_advertisers", fromlist=["CATEGORIES"]).CATEGORIES),
             "handleFrom": p.get("handleAt", 0) + HANDLE_EVERY if p.get("handleAt") else None}
 
 @router.get("/org/page")
@@ -129,7 +147,18 @@ def put_page(b: PageIn, u: M.User = Depends(write_limit("post")), db: Session = 
             if r := db.get(M.KV, (HANDLES, old)): db.delete(r)
             db.add(M.HandleChange(user_id=adv.owner_id, old="@" + old, new="@" + h))      # the old one is held for 30 days, as for people
             p["handleAt"] = now
-    new = {**p, "owner": adv.owner_id, "live": b.live, "handle": h, "about": about, "hours": hours, **{k: getattr(b, k) if role == "owner" else p.get(k, False) for k in ("showPhone", "showAddress")},
+    if b.buttons is not None and set(b.buttons) - set(BUTTONS): raise HTTPException(400, "Unknown button")
+    if b.closed is not None:
+        for d in b.closed:
+            try: datetime.strptime(d, "%Y-%m-%d")
+            except ValueError: raise HTTPException(400, "A closed day is written as 2026-12-25")
+    if b.category is not None:
+        from .routes_advertisers import CATEGORIES
+        if b.category not in CATEGORIES: raise HTTPException(400, "Pick one of the listed kinds of business")
+        adv.category = b.category
+    extra = {"buttons": {k: bool(b.buttons.get(k)) for k in BUTTONS} if b.buttons is not None else p.get("buttons"),
+             "closed": sorted(set(b.closed)) if b.closed is not None else p.get("closed")}
+    new = {**p, **extra, "owner": adv.owner_id, "live": b.live, "handle": h, "about": about, "hours": hours, **{k: getattr(b, k) if role == "owner" else p.get(k, False) for k in ("showPhone", "showAddress")},
            "logo": _picture(db, b.logo, p.get("logo"), u), "cover": _picture(db, b.cover, p.get("cover"), u), "at": now}
     _pictures(db, adv.id, adv.owner_id, new); kv_put(db, NS, adv.id, new); audit(db, u.handle, "org.page", f"{adv.id} @{h} live={b.live}"); db.commit()
     return _mine(db, adv, role, org)
