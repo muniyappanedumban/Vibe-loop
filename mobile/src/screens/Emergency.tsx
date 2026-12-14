@@ -17,14 +17,14 @@ export function Emergency({ route, navigation }: any) {
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useConfig(s => adminOpen(s.cfg.features as any, 'travelEmergency', side));
   const [kept, setKept] = useState<Kept>({ numbers: NUMBERS, state: [] }); const [near, setNear] = useState<Answer | null>(null); const [me, setMe] = useState<At | null>(null);
   const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const take = (a: Answer) => { const k = { numbers: withBuiltIn(clean(a.numbers)), state: clean(a.state) }; setKept(k); keep(k); };
-  useEffect(() => { if (!open) return; loadKept().then(setKept); call<Answer>('GET', `/travel/emergency?side=${side}`).then(take).catch(() => {}); }, [open]);
+  const take = (a: Answer, placed = false) => setKept(was => { const k = { numbers: withBuiltIn(clean(a.numbers)), state: placed ? clean(a.state) : was.state }; keep(k); return k; });      // only an answer for a place knows the state: the numbers kept for no network stay till then
+  useEffect(() => { if (!open) return; loadKept().then(k => { setKept(k); return call<Answer>('GET', `/travel/emergency?side=${side}`).then(a => take(a)); }).catch(() => {}); }, [open]);
   const ring = (n: string) => Linking.openURL(tel(n)).catch(() => show($t(K + 'no_call', "This device can't place a call. Dial the number from a phone."), 'err'));
   const find = async () => { if (busy) return; setBusy(true);
     try { const Location = require('expo-location'); const perm = await Location.requestForegroundPermissionsAsync();
       if (!perm.granted) { show($t(K + 'no_perm', "Location is off for LoopVib. The numbers above still work."), 'err'); return; }
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); const at = { lat: c.coords.latitude, lng: c.coords.longitude }; setMe(at);
-      const a = await call<Answer>('GET', `/travel/emergency?side=${side}&lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}`); take(a); setNear(a);
+      const a = await call<Answer>('GET', `/travel/emergency?side=${side}&lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}`); take(a, true); setNear(a);
     } catch (e: any) { show(e?.status ? e.message : $t(K + 'no_net', "Couldn't look nearby. The numbers above still work."), 'err'); } finally { setBusy(false); } };
   if (!open) return <Screen><Header title={$t(K + 'title', "Emergency help")} /><Text style={T.small}>{$t(K + 'off', "This page isn't available right now. In an emergency, call 112.")}</Text></Screen>;
   const place = (p: TravelItem, icon: 'shield' | 'heart') => <Row key={p.id} icon={icon} title={p.name} sub={[far(p.km), p.phone].filter(Boolean).join(' · ')} onPress={() => p.phone ? ring(p.phone) : navigation.navigate('CityMap', { side, lat: p.lat, lng: p.lng })} />;
