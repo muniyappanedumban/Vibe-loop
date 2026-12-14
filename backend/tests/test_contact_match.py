@@ -157,3 +157,18 @@ def test_looking_without_being_findable_is_the_admins_choice(client, riya, on, m
     assert client.get("/me/contacts/findable", headers=riya).json() == {"on": False}      # looking never makes anybody findable
     with SessionLocal() as db: db.get(M.User, "usr_riya").phone_verified = False; db.commit()
     assert ask(client, riya, A).status_code == 403
+
+
+def test_a_result_says_what_is_already_between_the_two(client, riya, on, monkeypatch):
+    from sqlalchemy import delete
+    from app import ratelimit
+    for k in ("contact_match", "contact_match_ip"): monkeypatch.setitem(ratelimit.DAILY, k, 1000)      # the tests above used the day's searches
+    want(client, riya)
+    with SessionLocal() as db:
+        db.execute(delete(M.Friend).where(M.Friend.user_id == "usr_riya", M.Friend.friend_id == "u1")); db.execute(delete(M.Edge).where(M.Edge.user_id == "usr_riya", M.Edge.target == "u1")); db.execute(delete(M.FriendRequest).where(M.FriendRequest.from_id == "usr_riya", M.FriendRequest.to_id == "u1")); db.commit()
+    said = lambda: [ask(client, riya, A).json()["items"][0][k] for k in ("friend", "requested", "following")]      # noqa: E731
+    assert said() == [False, False, False]
+    with SessionLocal() as db: db.add(M.FriendRequest(from_id="usr_riya", to_id="u1")); db.add(M.Edge(user_id="usr_riya", kind="follow", target="u1")); db.commit()
+    assert said() == [False, True, True]
+    with SessionLocal() as db: db.merge(M.Friend(user_id="usr_riya", friend_id="u1")); db.commit()
+    assert said()[0] is True

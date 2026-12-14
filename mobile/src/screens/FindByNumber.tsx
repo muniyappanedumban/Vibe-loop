@@ -9,7 +9,7 @@ import { call, useSession } from '../lib/api';
 import { chat } from '../chat/useChat';
 import { typedNumbers } from '../lib/typedNumbers';
 
-type P = { id: string; handle: string; name: string; verified: boolean };
+type P = { id: string; handle: string; name: string; verified: boolean; friend?: boolean; requested?: boolean; following?: boolean };
 /** Another account starts afresh: nothing of the last one's stays on the screen. */
 export function FindByNumber({ navigation, route }: any) { const me = useSession(s => s.activeId); return <Numbers key={me ?? ''} navigation={navigation} glow={route?.params?.module === 'glow'} />; }
 
@@ -35,9 +35,10 @@ function Numbers({ navigation, glow }: any) {
       setText([text.trim(), ...nums].filter(Boolean).join('\n'));
     } catch (e: any) { show(e?.message ?? 'Error', 'err'); }
   };
-  const addFriend = (p: P) => { if (busy) return; setBusy(true); call<any>('POST', '/friends/request', { handle: p.handle.replace(/^@/, '') }).then(() => show($t("app.screens.FindByNumber.request_sent", "Request sent"))).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const mark = (id: string, is: Partial<P>) => setFound(l => l && l.map(x => (x.id === id ? { ...x, ...is } : x)));
+  const addFriend = (p: P) => { if (busy) return; setBusy(true); call<any>('POST', '/friends/request', { handle: p.handle.replace(/^@/, '') }).then(() => { mark(p.id, { requested: true }); show($t("app.screens.FindByNumber.request_sent", "Request sent")); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const message = (p: P) => { if (busy) return; setBusy(true); chat.newConv([p.id], undefined, glow ? 'glow' : 'hush').then(c => navigation.navigate('ChatRoom', { id: c.id, write: true })).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
-  const follow = (p: P) => { if (busy) return; setBusy(true); call<any>('POST', `/edges/follow/${p.id}`).then(() => show($t("app.screens.FindByNumber.following", "Following"))).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const follow = (p: P) => { if (busy) return; setBusy(true); call<any>('POST', `/edges/follow/${p.id}`).then(() => { mark(p.id, { following: true }); show($t("app.screens.FindByNumber.following", "Following")); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const wipe = () => { if (busy) return; setBusy(true); call<any>('DELETE', '/me/contacts/data').then(() => { setOn(false); setFound(null); show($t("app.screens.FindByNumber.deleted", "Your matching data is deleted")); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const find = () => { setBusy(true); setFound(null); call<any>('POST', '/me/contacts/match', { phones }).then(r => { setFound(r.items); setText(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const label = $t("app.screens.FindByNumber.let_people_find_me", "Let people find me by my number");
@@ -63,8 +64,8 @@ function Numbers({ navigation, glow }: any) {
             <Row icon="user" title={p.name + (p.verified ? ' ✓' : '')} sub={'@' + p.handle.replace(/^@/, '')} onPress={() => navigation.push('CreatorProfile', { id: p.id })} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               <Btn small title={$t("app.screens.FindByNumber.message", "Message")} disabled={busy} onPress={() => message(p)} />
-              <Btn small title={$t("app.screens.FindByNumber.add_friend", "Add friend")} disabled={busy} onPress={() => addFriend(p)} />
-              <Btn small title={$t("app.screens.FindByNumber.follow", "Follow")} disabled={busy} onPress={() => follow(p)} />
+              {p.friend ? null : <Btn small title={p.requested ? $t("app.screens.FindByNumber.request_sent", "Request sent") : $t("app.screens.FindByNumber.add_friend", "Add friend")} disabled={busy || p.requested} onPress={() => addFriend(p)} />}
+              <Btn small title={p.following ? $t("app.screens.FindByNumber.following", "Following") : $t("app.screens.FindByNumber.follow", "Follow")} disabled={busy || p.following} onPress={() => follow(p)} />
             </View>
           </View>)
           : <Text style={T.small}>{$t("app.screens.FindByNumber.nobody", "Nobody found. They may not be on LoopVib, or haven't turned this on.")}</Text>}</Card> : null}
