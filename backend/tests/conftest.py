@@ -78,7 +78,7 @@ def _ads_manager_on(request, monkeypatch):
 def _business_master_on(request, monkeypatch):
     """features.loopvibBusiness (owner 14 Dec) is the master of every business part and OFF by default. Each part's own tests still decide
     with the part's own switch, as before, so the master is ON for them; tests/test_business_master.py proves it OFF (same way as the Ads master above)."""
-    if not (getattr(request.module, "__file__", "") or "").endswith("test_business_master.py"):
+    if not (getattr(request.module, "__file__", "") or "").endswith(("test_business_master.py", "test_app_feature_keys.py")):
         from app.config_resolver import BASE
         monkeypatch.setitem(BASE["features"], "loopvibBusiness", True)
 
