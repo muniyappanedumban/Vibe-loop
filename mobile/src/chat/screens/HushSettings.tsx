@@ -1,4 +1,5 @@
 import { saveText } from '../../lib/savePng';
+import { EmptyArt } from '../../components/EmptyArt';
 import { useSimple } from '../../lib/simple';
 import { SettingsSimple } from '../../screens/SettingsSimple';
 import { MoreTools } from '../../components/MoreTools';
@@ -221,7 +222,7 @@ export function HushBlocked() {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={$t("app.chat.screens.HushSettings.they_can_t_message_call_or_find_you", "They can't message, call or find you")} />
-      {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nobody_blocked_peaceful", "Nobody blocked. Peaceful.")}</Text></CCard> : (
+      {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><EmptyArt k="both.r132_screen_blocked_seen_empty_art" icon="shield" /><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nobody_blocked_peaceful", "Nobody blocked. Peaceful.")}</Text></CCard> : (
         <CCard>{list.map(x => <Leaving key={x.id} going={going.has(x.id)}><CRow title={x.name} sub={x.handle} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unblock", "Unblock")} onPress={() => { if (!going.has(x.id)) leave(x.id, () => unblock(x)); }} />} /></Leaving>)}</CCard>
       )}
     </CScreen>{toast}</View>

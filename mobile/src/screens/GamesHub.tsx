@@ -2,6 +2,7 @@ import { OffNote } from '../components/OffNote';
 // R51: the Games section (Hush and Glow). Reads the ONE registry from the server (GET /games/registry, vibeloop2 200bfb69);
 // shows only games the admin turned on, lets the person switch each one off or on for themselves, shows the rules, and plays
 // a game here or starts it in a chat. A game that isn't built yet is never shown as playable.
+import { EmptyArt } from '../components/EmptyArt';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -46,7 +47,7 @@ export function GamesHub({ navigation }: any) {
       {(Object.keys(GROUP_NAMES) as Group[]).map(k => <Chip key={k} label={GROUP_NAMES[k]} active={group === k} onPress={() => setGroup(k)} />)}
     </View>
     {sounds ? <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}><Text style={[T.body, { flex: 1 }]}>{$t("app.screens.GamesHub.game_sounds", "Game sounds")}</Text><Toggle label={$t("app.screens.GamesHub.game_sounds", "Game sounds")} value={mySounds} onChange={setMySounds} /></View> : null}
-    {reg && !list.length ? <Text style={T.small}>{$t("app.screens.GamesHub.no_games_are_on_right_now", "No games are on right now.")}</Text> : null}
+    {reg && !list.length ? <><EmptyArt k="both.r132_screen_gaming_section_empty_art" icon="spark" /><Text style={T.small}>{$t("app.screens.GamesHub.no_games_are_on_right_now", "No games are on right now.")}</Text></> : null}
     {list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>

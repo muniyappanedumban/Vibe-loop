@@ -1,5 +1,6 @@
 // Audit #37 (vl5, 13 Dec): profession documents. Reads the existing trust routes: GET /trust/professions, GET/PUT /me/trust/profession.
 // Strict OFF: features.trust and features.professionPlans must both be true. Only my own profession's documents are shown (R128/R129).
+import { EmptyArt } from '../components/EmptyArt';
 import { BirthDateCard } from '../components/BirthDateCard';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -37,7 +38,7 @@ export function ProfessionDocs() {
     </Card> : null}
     {mine?.profession ? <Card>
       {mine.items.length ? mine.items.map(i => <Row key={i.item} icon={i.have ? 'check' : 'shield'} title={i.item.replace(/_/g, ' ')} sub={`${LEVEL[i.level] ?? i.level}${i.have ? ' · ' + $t('app.screens.ProfessionDocs.added', 'added') : ''}${i.from ? ' · ' + i.from : ''}`} />)
-        : <Text style={T.small}>{$t('app.screens.ProfessionDocs.no_items', 'Nothing is asked for this profession.')}</Text>}
+        : <><EmptyArt k="both.r132_screen_pro_verify_empty_art" icon="shield" /><Text style={T.small}>{$t('app.screens.ProfessionDocs.no_items', 'Nothing is asked for this profession.')}</Text></>}
     </Card> : null}
     {toast}
   </Screen>;
