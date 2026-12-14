@@ -396,4 +396,6 @@ KEPT = {
     "Tue 20:00 cut (15 Dec), read by vibeloop8. Place search, street names and places for you answer with public places from the map file only, never a person or where one is. The ad look options and an ad's own words and pictures answer the business with its own campaign": [
         "GET /travel/ask", "GET /travel/at", "GET /travel/foryou", "POST /travel/foryou/looked", "GET /travel/search", "GET /travel/words", "GET /travel/written",
         "GET /business/ads/options", "POST /business/campaigns/{cid}/creatives", "POST /business/creatives/{crid}/copy", "PUT /business/creatives/{crid}"],
+    "Wed 12:00 cut (15 Dec), read by vibeloop8. Pet care answers the pet's owner with their own pet and the feelings they kept (_own: owner only)": [
+        "GET /pets/care/{pid}"],
 }

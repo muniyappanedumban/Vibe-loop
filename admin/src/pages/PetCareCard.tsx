@@ -25,7 +25,7 @@ export default function PetCareCard() {
       <p>{Object.entries(d.switches).map(([k, v]) => `${k} ${v ? 'on' : 'off'}`).join(' · ')}. Change them under feature switches, for everyone or one person.</p>
       <div className="row" style={{ gap: 12 }}><label>Vet who checked both lists <input value={vet} maxLength={80} onChange={e => setVet(e.target.value)} /></label>
         <button type="button" className="btn sm" disabled={busy} onClick={() => save(d.foods, vet.trim())}>{vet.trim() ? 'Write down the check' : 'Close health and food'}</button>
-        <Pill tone={d.vet ? 'green' : 'gray'}>{d.vet ? `Checked by ${d.vet.name}, ${new Date(d.vet.at).toLocaleDateString('en-IN')}` : 'Not checked: closed'}</Pill></div>
+        <Pill tone={d.vet ? 'green' : 'gray'}>{d.vet ? `Checked by ${d.vet.name}, ${new Date(d.vet.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Not checked: closed'}</Pill></div>
       <table className="tbl"><thead><tr><th>Food</th><th>Advice</th><th></th></tr></thead><tbody>
         {d.foods.map(f => <tr key={f.name}><td>{f.name}</td><td>{line(f.verdicts)}</td><td><button type="button" className="btn sm" disabled={busy} onClick={() => save(d.foods.filter(x => x !== f), vet.trim())}>Remove</button></td></tr>)}
         {d.builtIn.filter(f => !d.foods.some(x => x.name.toLowerCase() === f.name.toLowerCase())).map(f => <tr key={f.name}><td>{f.name}</td><td>{line(f.verdicts)}</td><td>Built in</td></tr>)}</tbody></table>
