@@ -692,3 +692,4 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .easykey { display: block; font-size: 11px; opacity: .65; }
 /* a stop that is ON reads ON at a glance: colour and word */
 .tgw:has(.tg.danger.on) em { color: var(--danger); }
+.lookpick { padding: 6px 8px; border-radius: 99px; font-size: 13px; }

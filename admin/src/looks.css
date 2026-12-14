@@ -1,0 +1,147 @@
+/* Admin looks: dark and glass, from the Skyline colours of the Ads website (web/src/index.css). Light is the look without this attribute.
+   <html data-adminlook="dark|glass"> is set by adminLook.ts from the picker in the top bar. The long list below repaints every rule in
+   index.css that names a light colour directly; it was made from index.css by a script, so a new hard-coded colour there needs a line here. */
+:root[data-adminlook] {
+  color-scheme: dark;
+  --bg: #0C1638; --surface: #16245A; --surface2: #1E2F6E; --ink: #EEF3FF; --inkSoft: #AEBDE8; --muted: #AEBDE8; --line: #2B3F84;
+  --accent: #6FA8FF; --accentSoft: #22387F; --accentInk: #A9C8FF; --vivid: #A58BFF; --money: #8DB8FF; --moneySoft: #1E2F6E; --danger: #FF7A85;
+  --violet: var(--accent); --pink: var(--vivid); --lime: var(--vivid); --mint: #8DB8FF; --prism: linear-gradient(135deg, #2F6BFF, #7C5CFF);
+  --card: var(--surface); --red: #FF7A85;
+}
+:root[data-adminlook="glass"] {
+  --bg: #0A0C1E; --surface: rgba(255,255,255,.10); --surface2: rgba(255,255,255,.16); --ink: #FFFFFF; --inkSoft: rgba(255,255,255,.82); --muted: rgba(255,255,255,.82);
+  --line: rgba(255,255,255,.24); --accentSoft: rgba(111,168,255,.28); --moneySoft: rgba(255,255,255,.14);
+}
+:root[data-adminlook] body { background: var(--bg); color: var(--ink); }
+:root[data-adminlook="glass"] body { background: radial-gradient(1100px 700px at 12% -10%, #2B3FA8 0%, transparent 60%), radial-gradient(900px 600px at 100% 10%, #5B2FA8 0%, transparent 55%), #0A0C1E; background-attachment: fixed; }
+:root[data-adminlook] .top { background: rgba(12,22,56,.88); border-bottom-color: var(--line); }
+:root[data-adminlook="glass"] .top { background: rgba(10,12,30,.55); }
+:root[data-adminlook] .side { background: #0A1230; color: var(--ink); border-right: 1px solid var(--line); }
+:root[data-adminlook="glass"] .side { background: rgba(10,12,30,.45); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+:root[data-adminlook] .card, :root[data-adminlook] .card.ink { background: var(--surface); color: var(--ink); border-color: var(--line); box-shadow: 0 8px 24px -14px rgba(0,0,0,.6); }
+:root[data-adminlook="glass"] .card { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+:root[data-adminlook] select, :root[data-adminlook] input:not([type=range]), :root[data-adminlook] textarea { background: var(--surface2); color: var(--ink); border-color: var(--line); }
+:root[data-adminlook] ::placeholder { color: var(--inkSoft); opacity: .8; }
+:root[data-adminlook] select option { background: #16245A; color: #EEF3FF; }
+:root[data-adminlook] td { border-bottom-color: var(--line); } :root[data-adminlook] tbody tr:hover { background: var(--surface2); }
+:root[data-adminlook] .btn { color: var(--ink); } :root[data-adminlook] .btn:not(.ghost):not(.ghostd):not(.danger) { color: #fff; }
+:root[data-adminlook] .tabs { background: var(--surface2); } :root[data-adminlook] a.link, :root[data-adminlook] .link { color: var(--accentInk); }
+:root[data-adminlook] .tg, :root[data-adminlook] .card.ink .tg { background: #3A4C8F; } :root[data-adminlook] .tg.on, :root[data-adminlook] .card.ink .tg.on { background: var(--accent); } :root[data-adminlook] .tg.danger.on, :root[data-adminlook] .card.ink .tg.danger.on { background: #E0354A; }
+:root[data-adminlook] .card.ink small, :root[data-adminlook] .card.ink .note, :root[data-adminlook] .note, :root[data-adminlook] small { color: var(--inkSoft); } :root[data-adminlook] .card.ink .frow, :root[data-adminlook] .frow { border-color: var(--line); }
+:root[data-adminlook] .errbox { background: rgba(255,110,125,.16); color: #ff9aa6; border-color: rgba(255,110,125,.4); }
+:root[data-adminlook] .skip-link { background: #16245A; color: #EEF3FF; }
+:root[data-adminlook] .em, :root[data-adminlook] .tgw em { color: var(--inkSoft); }
+:root[data-adminlook] [style*="color:"] small, :root[data-adminlook] [style*="color:"] b { color: inherit; }   /* a part with its own paint keeps its own text colour */
+:root[data-adminlook] .lookpick { background: var(--surface2); color: var(--ink); }
+/* Small motions: the look changes softly, cards and buttons answer the pointer. Nothing moves when the device asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  body, .card, .side, .top, .btn, select, input, textarea { transition: background-color .25s ease, color .25s ease, border-color .25s ease, box-shadow .2s ease, transform .15s ease; }
+  .kpi:hover { transform: translateY(-2px); } .btn:active { transform: scale(.97); }
+}
+/* repainted from index.css */
+:root[data-adminlook] code { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .redc { background: rgba(255,110,125,.16); color: #ff9aa6; }
+:root[data-adminlook] nav a.on { background: var(--surface2); }
+:root[data-adminlook] .env { background: rgba(240,179,90,.16); color: #f3c37a; border: 1px solid var(--line); }
+:root[data-adminlook] .iconbtn { background: var(--surface2); }
+:root[data-adminlook] .demo { color: #f3c37a; }
+:root[data-adminlook] .pill.mint { background: rgba(110,200,255,.14); color: var(--accentInk); }
+:root[data-adminlook] .pill.red, :root[data-adminlook] .pill.coral { background: rgba(255,110,125,.16); color: #ff9aa6; }
+:root[data-adminlook] .pill.amber { background: rgba(240,179,90,.16); color: #f3c37a; }
+:root[data-adminlook] .pill.violet { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .pill.gray { background: var(--surface2); }
+:root[data-adminlook] .btn.ghost { background: var(--surface2); }
+:root[data-adminlook] .btn.danger { background: var(--surface2); color: #ff9aa6; border-color: var(--line); }
+:root[data-adminlook] .btn.danger:hover { background: var(--surface2); }
+:root[data-adminlook] td { border-bottom: 1px solid var(--line); }
+:root[data-adminlook] tbody tr:hover { background: var(--surface2); }
+:root[data-adminlook] select, :root[data-adminlook] input:not([type=range]), :root[data-adminlook] textarea { background: var(--surface2); }
+:root[data-adminlook] .search { background: var(--surface2); }
+:root[data-adminlook] .tabs { background: var(--surface2); }
+:root[data-adminlook] .kpi { background: var(--surface2); }
+:root[data-adminlook] .queues a { background: var(--surface2); }
+:root[data-adminlook] .queues a:hover { background: var(--surface2); }
+:root[data-adminlook] .mitem { border-bottom: 1px solid var(--line); }
+:root[data-adminlook] .score span { background: var(--surface2); }
+:root[data-adminlook] .notready { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .banner.bad { background: rgba(255,110,125,.16); color: #ff9aa6; }
+:root[data-adminlook] .bar { background: var(--surface2); }
+:root[data-adminlook] .frow { border-bottom: 1px solid var(--line); }
+:root[data-adminlook] .tg { background: var(--surface2); }
+:root[data-adminlook] .tg i { background: var(--surface2); }
+:root[data-adminlook] .dry { background: rgba(110,200,255,.14); border: 1px solid var(--line); }
+:root[data-adminlook] .ann { border-bottom: 1px solid var(--line); }
+:root[data-adminlook] .ann p { color: var(--accentInk); }
+:root[data-adminlook] .cell { background: var(--surface2); }
+:root[data-adminlook] .subnav a:hover { background: var(--surface2); }
+:root[data-adminlook] .savebar { background: var(--surface2); }
+:root[data-adminlook] .savebar.dirty { background: rgba(240,179,90,.16); color: #f3c37a; border: 1px solid var(--line); }
+:root[data-adminlook] .chip { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .chip button { background: var(--surface2); }
+:root[data-adminlook] .react { background: var(--surface2); }
+:root[data-adminlook] .mcell { background: var(--surface2); }
+:root[data-adminlook] .mcell.on { background: var(--surface2); }
+:root[data-adminlook] .sres { border-bottom: 1px solid var(--line); }
+:root[data-adminlook] .sres:hover { background: var(--surface2); }
+:root[data-adminlook] .samepill:hover { background: var(--surface2); }
+:root[data-adminlook] .errbox { background: rgba(255,110,125,.16); color: #ff9aa6; border: 1px solid var(--line); }
+:root[data-adminlook] .env.live { background: var(--surface2); color: var(--accentInk); border-color: var(--line); }
+:root[data-adminlook] .env.down { background: rgba(255,110,125,.16); color: #ff9aa6; border-color: var(--line); }
+:root[data-adminlook] .navh { color: var(--accentInk); }
+:root[data-adminlook] .layerbar .editing code { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .navrow { border-bottom: 1px solid var(--line); }
+:root[data-adminlook] .tico { background: var(--surface2); }
+:root[data-adminlook] .stile.set { background: var(--surface2); }
+:root[data-adminlook] .zrow { border-bottom: 1px solid var(--line); }
+:root[data-adminlook] tr.hl td { background: rgba(240,179,90,.16); }
+:root[data-adminlook] .ladder > div { background: var(--surface2); }
+:root[data-adminlook] .langrow.on { background: var(--surface2); }
+:root[data-adminlook] .langrow:hover { background: var(--surface2); }
+:root[data-adminlook] tr.missing td:last-child input { background: var(--surface2); }
+:root[data-adminlook] .chip.offc { background: rgba(255,110,125,.16); color: #ff9aa6; }
+:root[data-adminlook] .banner.info { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .minis > div { background: var(--surface2); }
+:root[data-adminlook] .steps { color: var(--accentInk); }
+:root[data-adminlook] .preset { background: var(--surface2); }
+:root[data-adminlook] .colorrow input[type=color] { background: var(--surface2); }
+:root[data-adminlook] .colorrow.bad .hex { background: rgba(255,110,125,.16); color: #ff9aa6; }
+:root[data-adminlook] .contrast.ok { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .contrast.low { background: rgba(255,110,125,.16); color: #ff9aa6; }
+:root[data-adminlook] .side { background: var(--surface2); }
+:root[data-adminlook] nav a { color: var(--accentInk); }
+:root[data-adminlook] nav a:hover { background: var(--surface2); }
+:root[data-adminlook] .card.ink { background: var(--surface2); }
+:root[data-adminlook] .card.ink .frow { border-color: var(--line); }
+:root[data-adminlook] .card.ink .tg { background: var(--surface2); }
+:root[data-adminlook] .demo { background: var(--surface2); border-color: var(--line); }
+:root[data-adminlook] td { border-bottom-color: var(--line); }
+:root[data-adminlook] .tabs button.on { background: var(--surface2); }
+:root[data-adminlook] .hero { background: var(--surface2); }
+:root[data-adminlook] .notready { border-color: var(--line); }
+:root[data-adminlook] .stile.set { border-color: var(--line); background: var(--surface2); }
+:root[data-adminlook] .tag { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .trow { border-top: 1px solid var(--line); }
+:root[data-adminlook] .pcard { background: var(--surface2); }
+:root[data-adminlook] .pc-media { background: var(--surface2); }
+:root[data-adminlook] .drawer { background: var(--surface2); }
+:root[data-adminlook] .mstats > div { background: var(--surface2); }
+:root[data-adminlook] .dsec { border-top: 1px solid var(--line); }
+:root[data-adminlook] .pgprev { background: var(--surface2); }
+:root[data-adminlook] .pgprev.mod-hush { background: var(--surface2); }
+:root[data-adminlook] .faq details { border-top: 1px solid var(--line); }
+:root[data-adminlook] .stars i { background: var(--surface2); }
+:root[data-adminlook] .sures { border-bottom: 1px solid var(--line); }
+:root[data-adminlook] .sures:hover { background: var(--surface2); }
+:root[data-adminlook] .sudetails { background: var(--surface2); }
+:root[data-adminlook] .suhist li { border-top: 1px solid var(--line); }
+:root[data-adminlook] .pill.green, :root[data-adminlook] .pill.mint { background: var(--surface2); color: var(--accentInk); }
+:root[data-adminlook] .muted, :root[data-adminlook] .small.muted, :root[data-adminlook] .me small, :root[data-adminlook] .navh { color: var(--accentInk); }
+:root[data-adminlook] .navfilter { border: 1px solid var(--line, var(--line)); }
+:root[data-adminlook] .navsec button[aria-expanded="true"] { color: var(--accentInk); }
+:root[data-adminlook] .catgroup td { background: var(--surface2); }
+:root[data-adminlook] .tourbox { border: 1px solid var(--line, var(--line)); }
+:root[data-adminlook] .easytop__card { border: 1px solid var(--line, var(--line)); }
+:root[data-adminlook] .easyrow { border: 1px solid var(--line, var(--line)); }
+:root[data-adminlook] .easymore { border: 1px solid var(--line, var(--line)); }
+:root[data-adminlook] .tg:not(.on), :root[data-adminlook] .card.ink .tg:not(.on) { background: #5568B4 !important; }
+:root[data-adminlook] nav a.on, :root[data-adminlook] .side a.on { background: var(--accentSoft); color: #fff; }

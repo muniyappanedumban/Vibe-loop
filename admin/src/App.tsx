@@ -27,6 +27,7 @@ import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { MyDayPage } from './pages/MyDay';
+import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
 import { PeopleDesk } from './pages/PeopleDesk';
 import { DailyChecksPage } from './pages/DailyChecks';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
@@ -563,6 +564,13 @@ const RouteCtx = createContext<Route>({ slug: 'dashboard', sub: '', q: '' });
 const ToastCtx = createContext<(m: string) => void>(() => {});
 
 /** Run a mutation, toast the result (or the server's error), then refetch. */
+/** The look of the panel for this staff member: light, dark or glass (looks.css). */
+function LookPicker() {
+  const id = getUser()?.id; const [look, setLook] = useState(() => readLook(id));
+  useEffect(() => { applyLook(readLook(id)); setLook(readLook(id)); }, [id]);
+  return <select className="lookpick" aria-label="Look of the admin panel" title="Look" value={look} onChange={e => { const l = lookOf(e.target.value); saveLook(id, l); setLook(l); }}>{LOOKS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
+}
+
 function useAct() {
   const toast = useContext(ToastCtx);
   const [busy, setBusy] = useState(false);
@@ -3258,6 +3266,7 @@ function Console() {
           <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {n20 ? sectionOf(slug) : groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title={HELP[slug] ?? 'Help for this page'} aria-label={`Help for ${title}`}>? Help</a> : null}</h1></div>
           <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search settings, pages, people, ads" aria-label="Search settings, pages, people and ads" /></form>
             <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Server connected · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
+            <LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
