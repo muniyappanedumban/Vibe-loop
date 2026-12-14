@@ -43,6 +43,7 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'chatPrivacyMode',
   'chatVideos',
   'codeLogin',
+  'photoShrink',
   'smsCodeLogin',
   'emailCodeLogin',
   'collabRequests',
