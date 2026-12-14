@@ -27,7 +27,7 @@ export function HushTabBar({ state, navigation, simple }: { state: any; navigati
   const HUSH_TABS = simple ? SIMPLE_HUSH_TABS : ALL_HUSH_TABS;   /* Simple LoopVib: Chats, Updates, Calls, Me */
   // With features.navV2 the same screens have other names (Chats = Inbox, Towns = Rooms, ChatMe = HushMe): press and light the one that exists here.
   const has = (r: string) => !!state?.routes?.some((x: any) => x.name === r); const at = (r: string) => (has(r) ? r : tabAlias(r));
-  const here = state?.routes?.[state?.index]?.name; const current = HUSH_TABS.find(t => at(t.route) === here) ?? HUSH_TABS[0];
+  const here = state?.routes?.[state?.index]?.name; const current = HUSH_TABS.find(t => at(t.route) === here) ?? HUSH_TABS.find(t => tabAlias(t.route) === here) ?? HUSH_TABS[0];   // Simple keeps both names (ChatMe and HushMe): light Me for either
   const sky = useSkyline('hush'); const strings = useStrings();
   const unread = useInboxUnread('hush');
   const go = (t: HushTab) => pressTab(state, navigation, at(t.route), () => ((simple ? SIMPLE_TAB_SCREENS : TAB_SCREENS).has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(at(t.route)));
