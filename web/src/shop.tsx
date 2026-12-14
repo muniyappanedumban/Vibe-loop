@@ -7,13 +7,33 @@ import { clampKm } from './placeTargets';
 import type { Quote } from './quote';
 import { shownRange } from './quote';
 import { go } from './router';
-import { easyBody, heldFor, holdMode, shows, type AdState, type Easy, type Options, type Part } from './shopModel';
+import { easyBody, heldFor, holdMode, shows, span, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
 import { Field, FormError, Loading, useAction, useLoad } from './ui';
 
 export const loadOptions = () => api<Options>('/business/ads/options').catch(() => null);
 /** Shown only while the part is open here: a button or link to it. */
 export function Open({ part, children }: { part: Part; children: React.ReactNode }) {
   const o = useLoad(loadOptions, []); return shows(o.data, part) ? <>{children}</> : null;
+}
+
+/** The admin's times as buttons. None chosen = all day. */
+function SlotPick({ o, ids, set }: { o: Options; ids: string[]; set: (ids: string[]) => void }) {
+  return <div className="row" role="group" aria-label="When to show it">
+    <button type="button" className={`btn${ids.length ? '' : ' btn--primary'}`} aria-pressed={!ids.length} onClick={() => set([])}>All day</button>
+    {o.slots.map(s => { const on = ids.includes(s.id); return <button key={s.id} type="button" className={`btn${on ? ' btn--primary' : ''}`} aria-pressed={on} onClick={() => set(on ? ids.filter(i => i !== s.id) : [...ids, s.id])}>
+      {s.name} · {span(s)}{s.cpm != null ? ` · ${rupees(s.cpm)}` : ''}</button>; })}</div>;
+}
+const WEEK = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']] as const;
+/** The long form's times: the admin's, up to five of your own, and the days. */
+export function TimesPick({ o, t, set }: { o: Options; t: Times; set: (t: Times) => void }) {
+  const own = (i: number, k: 'from' | 'to', v: string) => set({ ...t, own: t.own.map((x, n) => n === i ? { ...x, [k]: v } : x) });
+  return <fieldset className="field" data-mscreen="TimesPick"><legend className="field__label">When to show it (India time)</legend>
+    {o.slots.length ? <SlotPick o={o} ids={t.ids} set={ids => set({ ...t, ids })} /> : null}
+    {t.own.map((x, i) => <div key={i} className="row"><Field label="From"><input type="time" value={x.from} onChange={e => own(i, 'from', e.target.value)} /></Field><Field label="To"><input type="time" value={x.to} onChange={e => own(i, 'to', e.target.value)} /></Field>
+      <button type="button" className="btn btn--link" onClick={() => set({ ...t, own: t.own.filter((_, n) => n !== i) })}>Remove</button></div>)}
+    {t.own.length < 5 ? <button type="button" className="btn btn--link" onClick={() => set({ ...t, own: [...t.own, { from: '', to: '' }] })}>Add my own time</button> : null}
+    <div className="row">{WEEK.map(([d, n]) => <label key={d} className="check"><input type="checkbox" checked={t.days.includes(d)} onChange={e => set({ ...t, days: e.target.checked ? [...t.days, d] : t.days.filter(y => y !== d) })} /> {n}</label>)}</div>
+    <p className="muted small">No times or days chosen: shown all day, every day. A time past midnight belongs to the day it starts. At least {o.minSlotMinutes} minutes each.</p></fieldset>;
 }
 
 const BLANK: Easy = { line: '', photo: null, how: 'circle', circle: null, pins: '', budget: '', days: '7' };
@@ -49,7 +69,8 @@ function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
           {d.how === 'circle' ? <><RadiusPicker simple r={d.circle} set={r => set('circle', r)} minKm={o.radius.minKm} maxKm={o.radius.maxKm} start={clampKm(3, o.radius.minKm, o.radius.maxKm)} bg={adv.policy?.radius?.map} />
             <p className="muted small">Seen by adults near this place who allow ads to use their area. PIN codes reach more people.</p></>
             : <Field label="PIN codes" hint={`Up to ${o.maxPins}, with a space or comma between them`}><textarea rows={2} inputMode="numeric" value={d.pins} onChange={e => set('pins', e.target.value)} placeholder="600001 600002" /></Field>}</div>
-        <div className="card"><h2>3. How much and how long</h2>
+        {shows(o, 'slots') && o.slots.length ? <div className="card"><h2>3. When</h2><SlotPick o={o} ids={d.slots ?? []} set={ids => set('slots', ids)} />{shows(o, 'slotPrices') ? <p className="muted small">The price is for 1,000 times shown.</p> : null}</div> : null}
+        <div className="card"><h2>{shows(o, 'slots') && o.slots.length ? 4 : 3}. How much and how long</h2>
           <div className="grid2"><Field label="Total budget (₹)" hint={`From ${rupees(o.minBudget)}`}><input inputMode="decimal" value={d.budget} onChange={e => set('budget', e.target.value)} /></Field>
             <Field label="Days"><input type="number" min={1} max={90} value={d.days} onChange={e => set('days', e.target.value)} /></Field></div>
           <p className="muted small">{rupees(o.cpm)} for 1,000 times shown. You pay only for what is shown.</p></div>

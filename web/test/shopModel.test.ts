@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { easyBody, heldFor, holdMode, pinsOf, shows, type Easy, type Options } from '../src/shopModel.ts';
+import { easyBody, heldFor, holdMode, noTimes, pinsOf, shows, span, timesOf, timesOut, timesText, type Easy, type Options } from '../src/shopModel.ts';
 import { mayOpen } from '../src/roleMenu.ts';
 const o = { on: { easy: true }, minBudget: 50000, maxPins: 100 } as unknown as Options;
 const d: Easy = { line: 'Fresh dosa daily', photo: null, how: 'circle', circle: { lat: 13, lng: 80, km: 3, label: '' }, pins: '', budget: '₹1,000', days: '7' };
@@ -21,4 +21,12 @@ test('the hold card: its buttons come from the state, a stop by LoopVib has none
 test('nothing shows unless the server says it is on', () => {
   assert.equal(shows(null, 'easy'), false); assert.equal(shows(o, 'hold'), false); assert.equal(shows(o, 'easy'), true); assert.deepEqual(pinsOf(' 1,2;1 '), ['1', '2']);
   assert.equal(mayOpen(['campaigns.read'], '/easy'), false); assert.equal(mayOpen(['campaigns.write'], '/easy'), true);
+});
+test('times: what is sent, what is read back, and how it reads', () => {
+  assert.equal(timesOut(noTimes), undefined); assert.equal(timesOut({ ids: [], own: [{ from: '17:00', to: '' }], days: [] }), undefined);
+  assert.deepEqual(timesOut({ ids: ['evening'], own: [{ from: '22:00', to: '02:00' }], days: ['mon'] }), { ids: ['evening'], own: [{ from: '22:00', to: '02:00' }], days: ['mon'] });
+  const kept = { ids: ['evening'], list: [{ id: 'evening', name: 'Evening', from: '17:00', to: '21:00' }], own: [{ from: '22:30', to: '02:00' }], days: ['mon', 'tue'] };
+  assert.deepEqual(timesOf(kept), { ids: ['evening'], own: kept.own, days: ['mon', 'tue'] }); assert.equal(timesText(kept), 'Evening (5 pm – 9 pm), 10:30 pm – 2 am (next day) · Mon, Tue');
+  assert.equal(timesText(undefined), null); assert.equal(timesText({ list: [], own: [{ from: '00:00', to: '23:59' }], days: ['sun'] }), 'all day · Sun'); assert.equal(span({ from: '12:00', to: '13:30' }), '12 pm – 1:30 pm');
+  assert.deepEqual((easyBody({ ...d, slots: ['evening'] }, o) as { body: { slots: string[] } }).body.slots, ['evening']);
 });

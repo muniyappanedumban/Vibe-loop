@@ -5,7 +5,9 @@ export type Options = { on: Record<Part, boolean>; slots: Slot[]; minBudget: num
   minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[] };
 export type AdState = { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
 export type Circle = { lat: number; lng: number; km: number; label: string } | null;
-export type Easy = { line: string; photo: string | null; how: 'circle' | 'pins'; circle: Circle; pins: string; budget: string; days: string; url?: string; brandId?: string };
+export type Easy = { line: string; photo: string | null; how: 'circle' | 'pins'; circle: Circle; pins: string; budget: string; days: string; url?: string; brandId?: string; slots?: string[] };
+/** targeting.slots: the admin's times by id, the shop's own times, and the days. The server adds `list` (the times as they were when saved). */
+export type Times = { ids: string[]; own: { from: string; to: string }[]; days: string[] };
 
 export const shows = (o: Options | null | undefined, p: Part) => o?.on?.[p] === true;
 export const pinsOf = (text: string) => [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
@@ -25,7 +27,22 @@ export function easyBody(d: Easy, o: Options, needsBrand = false): { body: Recor
   if (!Number.isFinite(budget) || budget < o.minBudget) return { problem: `The smallest budget is ${rs(o.minBudget)}` };
   if (!Number.isInteger(days) || days < 1 || days > 90) return { problem: 'Choose 1 to 90 days' };
   const c = d.circle;
-  return { body: { line, ...(d.photo ? { photo: d.photo } : {}), place: d.how === 'pins' ? { pins } : { lat: c!.lat, lng: c!.lng, km: c!.km, label: c!.label.slice(0, 80) }, budget, days, ...(url ? { url } : {}), ...(d.brandId ? { brandId: d.brandId } : {}) } };
+  return { body: { line, ...(d.photo ? { photo: d.photo } : {}), place: d.how === 'pins' ? { pins } : { lat: c!.lat, lng: c!.lng, km: c!.km, label: c!.label.slice(0, 80) }, budget, days, ...(d.slots?.length ? { slots: d.slots } : {}), ...(url ? { url } : {}), ...(d.brandId ? { brandId: d.brandId } : {}) } };
+}
+
+export const noTimes: Times = { ids: [], own: [], days: [] };
+export const timesOf = (v: unknown): Times => { const s = (v ?? {}) as Partial<Times>; return { ids: s.ids ?? [], own: s.own ?? [], days: s.days ?? [] }; };
+/** What is sent, or undefined when nothing was chosen (all day, every day). Half-filled own times are left out. */
+export const timesOut = (t: Times) => { const own = t.own.filter(x => x.from && x.to); return t.ids.length || own.length || t.days.length ? { ...(t.ids.length ? { ids: t.ids } : {}), ...(own.length ? { own } : {}), ...(t.days.length ? { days: t.days } : {}) } : undefined; };
+const clock = (v: string) => { const h = Number(v.slice(0, 2)); return `${h % 12 || 12}${v.slice(3) === '00' ? '' : `:${v.slice(3)}`} ${h < 12 ? 'am' : 'pm'}`; };
+export const span = (x: { from: string; to: string }) => `${clock(x.from)} – ${clock(x.to)}${x.to < x.from ? ' (next day)' : ''}`;
+const DAY_NAMES: Record<string, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+/** "Evening (5 pm – 9 pm) · Mon, Tue" for a saved campaign; null when it runs all day. */
+export function timesText(v: unknown): string | null {
+  const s = v as { list?: { name: string; from: string; to: string }[]; own?: { from: string; to: string }[]; days?: string[] } | undefined; if (!s) return null;
+  const all = (x: { from: string; to: string }) => x.from === '00:00' && x.to === '23:59';
+  const parts = [...(s.list ?? []).map(x => `${x.name} (${span(x)})`), ...(s.own ?? []).map(x => all(x) ? 'all day' : span(x))];
+  return parts.join(', ') + (s.days?.length ? ` · ${s.days.map(d => DAY_NAMES[d] ?? d).join(', ')}` : '');
 }
 
 /** "2 days 3 hours": how long an ad has been on hold. */

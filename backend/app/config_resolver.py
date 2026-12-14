@@ -237,7 +237,7 @@ BASE["features"].setdefault("partnerHubRoles", False)  # R169 §9: Marketing Man
 BASE["features"].setdefault("adPools", False)  # R170 (a): house campaigns of owned products, never charged (ad_pools.py)
 BASE["features"].setdefault("adZones", False)  # R170 (c): named ad zones with their own rules (ad_zone_rules.py)
 BASE["features"]["adsManagerApp"] = False      # step 2 of the Ads Manager plan: the separate Ads Manager app (ads-manager/, mobile) is shown only while ON; needs adsManager
-for _k in ("adsEasy", "adsHold"): BASE["features"].setdefault(_k, False)      # small-shop ads (owner 14 Dec, shop_ads.py): each its own switch, needs adsManager
+for _k in ("adsEasy", "adsHold", "adsSlots", "adsSlotPrices"): BASE["features"].setdefault(_k, False)      # small-shop ads (owner 14 Dec, shop_ads.py): each its own switch, needs adsManager
 BASE["features"]["adsBudgetChange"] = False      # R177: owners change a running campaign budget (campaign_budget.py); raises by the owner only, large raises need a second person
 # R186 Learn Route (owner, 8 Dec): every switch OFF until the owner turns it on; the master and the platform switches gate the rest
 BASE["features"].setdefault("learnRoute", False)

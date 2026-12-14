@@ -49,7 +49,7 @@ import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInSte
 import { ask, askText } from './ask';
 import { BudgetChange } from './budgetChange';
 import { HoldCard, loadOptions, Open } from './shop';
-import { shows } from './shopModel';
+import { noTimes, shows, timesOut, timesText } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 
 const SUPPORT = 'support@dendo.store';
@@ -566,7 +566,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <Field label="Ends (IST)" hint="At most 90 days"><input type="datetime-local" value={d.end} onChange={e => set('end', e.target.value)} required /></Field>
           </div>
           <HolidayNote start={d.start} end={d.end} />
-          <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null)} />
+          <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
         </>}
         {step === 3 && <div>
           <h2>Review</h2>
@@ -574,6 +574,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : 'Your profile'}</dd></div>
             <div><dt>Goal</dt><dd>{goalLabel(d.objective)}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
             <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
+            {timesOut(d.extra.times ?? noTimes) ? <div><dt>Times</dt><dd>Only at the times you chose</dd></div> : null}
             <div><dt>Budget</dt><dd>{rupees(budget)} {d.pricing.toUpperCase()}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
             <div><dt>Schedule</dt><dd>{d.start.replace('T', ' ')} → {d.end.replace('T', ' ')} IST</dd></div>
           </dl>
@@ -669,6 +670,7 @@ export function CampaignDetail({ id }: { id: string }) {
           <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{c.placements.join(', ')}</dd></div>
           <div><dt>Pricing</dt><dd>{c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
           <div><dt>Audience</dt><dd>{countriesLabel(c.targeting.countries)}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
+          {timesText(c.targeting.slots) ? <div><dt>Times (India)</dt><dd>{timesText(c.targeting.slots)}</dd></div> : null}
         </dl>
       </section>
     )}</Gate>

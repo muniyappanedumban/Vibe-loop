@@ -6,7 +6,7 @@
   POST /business/campaigns/{cid}/run-again       resume (the same gates as resume), end date kept or moved by the held time      (adsHold)
 
 Every switch is OFF. The admin closes the app or the Ads website by itself in the ads policy (`shop`)."""
-import logging, threading
+import datetime as dt, logging, re, threading
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -21,7 +21,8 @@ log = logging.getLogger("vibeloop.shopads")
 router = APIRouter(tags=["ads-shop"])
 DAY = 86_400_000
 IST = 19_800_000
-MOST_ADDED = 90      # days a campaign's end can move in all, on top of the 90 it may run
+MOST_ADDED = 90      # days a campaign's end can move in all
+NS = "ad_shop"       # KV ad_shop/<campaign>, written by the server only: {easy, days: what its owner chose on the easy form, end: the end date before any hold moved it}
 SWITCHES = {"easy": "adsEasy", "hold": "adsHold", "slots": "adsSlots", "slotPrices": "adsSlotPrices", "age": "adsAge", "gender": "adsGender",
             "device": "adsDevice", "readLang": "adsReadLang", "smallZones": "adsSmallZones", "raji": "adsRajiFill"}
 DEFAULTS = {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000}
@@ -57,10 +58,110 @@ def need(db: Session, u: M.User, part: str) -> None:
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ad_pricing import account_types, price
     from .routes_advertisers import policy, radius_policy
-    pol = policy(db); s = settings(pol); rp = radius_policy(db)
-    return {"on": {k: on(db, u, k) for k in SWITCHES}, "slots": [], "minBudget": pol["minBudget"], "cpm": price(pol, {}, db, places(pol), account_types(db, u))["cpm"],
+    pol = policy(db); s = settings(pol); rp = radius_policy(db); cpm = price(pol, {}, db, places(pol), account_types(db, u))["cpm"]
+    is_on = {k: on(db, u, k) for k in SWITCHES}; is_on["slotPrices"] = is_on["slots"] and is_on["slotPrices"]
+    slots = [{k: x[k] for k in ("id", "name", "from", "to")} | {"cpm": cpm * x["bps"] // 10000 if is_on["slotPrices"] else None} for x in table(pol)] if is_on["slots"] else []
+    return {"on": is_on, "slots": slots, "minBudget": pol["minBudget"], "cpm": cpm,
             "radius": {k: rp[k] for k in ("enabled", "minKm", "maxKm")}, "minSlotMinutes": s["minSlotMinutes"], "maxZones": 5, "maxPins": 100,
             "holdsPerDay": s["holdsPerDay"], "minPeople": s["minPeople"], "noAgeGender": list(NO_AGE_GENDER)}
+
+
+# ---------------- time slots (adsSlots) and their price (adsSlotPrices) ----------------
+# targeting.slots, as kept: {ids, list: [{id, name, from, to}], own: [{from, to}], days}. The admin's slot is copied in when the ad is saved, so a later change
+# of the table never moves an ad that was approved. All times are India time by the server's clock. to < from: past midnight, and it belongs to the day it starts.
+TZ = dt.timezone(dt.timedelta(milliseconds=IST)); DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun"); HHMM = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+_m = lambda s: int(s[:2]) * 60 + int(s[3:])
+def minutes(x: dict) -> int: return (_m(x["to"]) - _m(x["from"])) % 1440
+
+def _time(v): return isinstance(v, str) and HHMM.fullmatch(v) is not None
+
+def check_slots(v) -> list:
+    """The admin's slot table (policy `slots`). bps 10000 = the normal price; dayBps: another price on that day of the week."""
+    if not isinstance(v, list) or len(v) > 12: raise HTTPException(400, "slots: a list of at most 12")
+    seen: set = set(); out = []; ok = lambda b: isinstance(b, int) and not isinstance(b, bool) and 1000 <= b <= 50_000
+    for x in v:
+        if not isinstance(x, dict) or set(x) - {"id", "name", "from", "to", "on", "bps", "dayBps"}: raise HTTPException(400, "slots: {id, name, from, to, on, bps, dayBps}")
+        if not re.fullmatch(r"[a-z0-9-]{2,30}", str(x.get("id", ""))) or x["id"] in seen: raise HTTPException(400, "slots: each needs its own id (a-z, 0-9, -)")
+        seen.add(x["id"])
+        if not isinstance(x.get("name"), str) or not 2 <= len(x["name"].strip()) <= 40: raise HTTPException(400, "slots: a name of 2-40 characters")
+        if not _time(x.get("from")) or not _time(x.get("to")) or minutes(x) < 15: raise HTTPException(400, f"slots: {x['name']}: from and to like 17:00, at least 15 minutes apart")
+        if not isinstance(x.get("on", True), bool) or not ok(x.get("bps", 10000)): raise HTTPException(400, f"slots: {x['name']}: the price is 10 % to 500 % of the normal price")
+        d = x.get("dayBps") or {}
+        if not isinstance(d, dict) or set(d) - set(DAYS) or not all(ok(b) for b in d.values()): raise HTTPException(400, f"slots: {x['name']}: a day price is 10 % to 500 % of the normal price")
+        out.append({"id": x["id"], "name": x["name"].strip(), "from": x["from"], "to": x["to"], "on": x.get("on", True), "bps": x.get("bps", 10000), **({"dayBps": d} if d else {})})
+    return out
+
+def table(pol: dict) -> list[dict]: return [x for x in pol.get("slots") or [] if x.get("on") is not False]
+
+def clean_slots(db: Session, u: M.User | None, t: dict) -> None:
+    """targeting.slots checked and filled in from the admin's table. slotPrices is the server's own note: whatever is sent is dropped."""
+    from .routes_advertisers import policy
+    t.pop("slotPrices", None)
+    if not (v := t.get("slots")): t.pop("slots", None); return
+    if not on(db, u, "slots"): raise HTTPException(400, "Choosing times is turned off by LoopVib")
+    if t.get("hours"): raise HTTPException(400, "Use times of day or hours, not both")
+    pol = policy(db); least = settings(pol)["minSlotMinutes"]
+    ids, own, days = (v.get("ids") or [], v.get("own") or [], v.get("days") or []) if isinstance(v, dict) and not set(v) - {"ids", "list", "own", "days"} else (None, None, None)
+    if not all(isinstance(x, list) for x in (ids, own, days)) or len(own) > 5: raise HTTPException(400, "slots: {ids, own: at most 5 of {from, to}, days}")
+    if any(d not in DAYS for d in days): raise HTTPException(400, "slots: days are mon to sun")
+    have = {x["id"]: x for x in table(pol)}
+    if any(not isinstance(i, str) or i not in have for i in ids): raise HTTPException(400, "One of the times isn't offered now. Choose the times again")
+    for x in own:
+        if not isinstance(x, dict) or set(x) - {"from", "to"} or not _time(x.get("from")) or not _time(x.get("to")): raise HTTPException(400, "Your own time needs a start and an end, like 17:00 and 20:30")
+        if minutes(x) < least: raise HTTPException(400, f"A time must be at least {least} minutes long")
+    if not ids and not own:
+        if not days: t.pop("slots"); return
+        own = [{"from": "00:00", "to": "23:59"}]      # only days were chosen: the whole of those days
+    ids = list(dict.fromkeys(ids))
+    t["slots"] = {"ids": ids, "list": [{k: have[i][k] for k in ("id", "name", "from", "to")} for i in ids], "own": own, "days": [d for d in DAYS if d in days]}
+
+def _within(x: dict, now: int) -> int | None:
+    """The weekday (0 = Monday) the slot started on when `now` falls in it, else None. The end minute is outside; 23:59 means to the end of the day."""
+    n = dt.datetime.fromtimestamp(now / 1000, TZ); k = n.hour * 60 + n.minute; a, z = _m(x["from"]), _m(x["to"]); z = 1440 if x["to"] == "23:59" else z
+    if a < z: return n.weekday() if a <= k < z else None
+    return n.weekday() if k >= a else (n.weekday() - 1) % 7 if k < z else None
+
+def in_slot(t: dict, now: int) -> bool:
+    """May an ad with these times be shown now? No times chosen: always."""
+    if not (s := (t or {}).get("slots")): return True
+    days = s.get("days") or DAYS
+    return any((d := _within(x, now)) is not None and DAYS[d] in days for x in [*(s.get("list") or []), *(s.get("own") or [])])
+
+def next_start(t: dict, now: int, end: int) -> int | None:
+    """The next minute the ad may be shown, or None before its end."""
+    s = t["slots"]; day = now - (now + IST) % DAY
+    at = sorted(day + i * DAY + _m(x["from"]) * 60_000 for i in range(9) for x in [*(s.get("list") or []), *(s.get("own") or [])])
+    return next((a for a in at if now < a < end and in_slot(t, a)), None)
+
+def bps_at(t: dict, prices: list | None, now: int) -> int:
+    """The price of this minute, 10000 = normal. Two slots at once: the dearer one of those the ad chose."""
+    ids = ((t or {}).get("slots") or {}).get("ids") or []; got = []
+    for x in prices or []:
+        if (d := _within(x, now)) is not None: got.append((x["id"] in ids, int((x.get("dayBps") or {}).get(DAYS[d], x["bps"]))))
+    mine = [b for chosen, b in got if chosen]
+    return max(mine or [b for _, b in got], default=10000)
+
+def keep_prices(db: Session, c: A.Campaign, agreed: bool) -> None:
+    """At the approval: the slot prices of that day, kept on the ad. A company with its own agreed price has no slot prices."""
+    from .routes_advertisers import policy
+    t = {k: v for k, v in (c.targeting or {}).items() if k != "slotPrices"}; a = db.get(A.Advertiser, c.advertiser_id); who = db.get(M.User, a.owner_id) if a else None
+    if not agreed and c.pricing == "cpm" and (tb := slot_prices(db, who, policy(db))): t["slotPrices"] = tb
+    if t != (c.targeting or {}): c.targeting = t
+
+def slot_prices(db: Session, u: M.User | None, pol: dict) -> list[dict]:
+    """The table that prices an ad now: none while either switch is OFF."""
+    if feature(db, u, "adsSlots") is not True or feature(db, u, "adsSlotPrices") is not True: return []
+    return [{k: x[k] for k in ("id", "name", "from", "to", "bps", "dayBps") if k in x} for x in table(pol)]
+
+def range_of(t: dict, prices: list, cpm: int) -> tuple[int, int]:
+    """The lowest and highest price per 1,000 over the minutes of a week in which the ad may be shown (the price only changes at a slot's edge)."""
+    s = (t or {}).get("slots") or {}; edges = {0, *(_m(x[k]) for x in [*prices, *(s.get("list") or []), *(s.get("own") or [])] for k in ("from", "to"))}
+    base = 4 * DAY - IST      # a Monday, 00:00 in India
+    got = {bps_at(t, prices, n) for d in range(7) for e in edges if in_slot(t, n := base + d * DAY + e * 60_000)} or {10000}
+    return cpm * min(got) // 10000, cpm * max(got) // 10000
+
+def of_campaign(c: A.Campaign, now: int) -> int:
+    t = c.targeting or {}; return bps_at(t, t["slotPrices"], now) if t.get("slotPrices") else 10000
 
 
 # ---------------- easy ad ----------------
@@ -79,6 +180,7 @@ class EasyIn(BaseModel):
     place: Place
     budget: int = Field(ge=100, le=1_000_000_000)
     days: int = Field(ge=1, le=90)
+    slots: list[str] | None = Field(default=None, max_length=12)      # ids from options.slots; none = all day
     category: str | None = Field(default=None, max_length=40)
     brandId: str | None = Field(default=None, max_length=40)      # a company that keeps its budgets per brand names one
 
@@ -102,9 +204,10 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if not b.photo and len(line) < 10: raise HTTPException(400, "Write at least 10 letters, or add a photo")
     t = place_targeting(b.place)
     if b.category: t["category"] = b.category
+    if b.slots: t["slots"] = {"ids": b.slots}
     now = M.now_ms()
-    k = CampaignIn(name=line, type="profile_promotion", budget=b.budget, startAt=now, endAt=now + b.days * DAY, targeting=t, placements=where, creative={"easyDays": b.days, **({"brandId": b.brandId} if b.brandId else {})})
-    c = make_campaign(db, u, adv, k)
+    k = CampaignIn(name=line, type="profile_promotion", budget=b.budget, startAt=now, endAt=now + b.days * DAY, targeting=t, placements=where, creative={"brandId": b.brandId} if b.brandId else {})
+    c = make_campaign(db, u, adv, k); note(db, c.id, easy=True, days=b.days)
     if b.photo and not b.url and not format_on(db, "click_to_chat"): raise HTTPException(400, "Add your website address: opening a chat from an ad is switched off right now")
     pic = [{"mediaId": b.photo.split("/")[-1].split(".")[0]}] if b.photo else []
     words = CRV.CreativeIn(format="text", title=adv.business_name[:80], body=line, url=b.url or "") if not pic else CRV.CreativeIn(format="image", title=line, media=pic, url=b.url) if b.url \
@@ -115,10 +218,22 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     q = quote(QuoteIn(budget=c.budget, startAt=c.start_at, endAt=c.end_at, placements=c.placements, targeting=dict(c.targeting or {})), u, db)
     return {"campaign": cmp_json(c), "quote": q}
 
-def start_now(c: A.Campaign) -> None:
+def note(db: Session, cid: str, **kw) -> dict:
+    """Read the server's own note about a campaign; with kw also change it (None removes)."""
+    from .kvutil import kv_put
+    r = db.get(M.KV, (NS, cid), populate_existing=True); v = dict(r.value or {}) if r else {}
+    if kw: v = {k: x for k, x in {**v, **kw}.items() if x is not None}; kv_put(db, NS, cid, v)
+    return v
+
+def edited(db: Session, cid: str) -> None:
+    """Saved in the long form: its own dates count from now on."""
+    if note(db, cid): note(db, cid, days=None, end=None)
+
+def start_now(db: Session, c: A.Campaign) -> None:
     """At the approval: an easy ad gets the number of days its owner chose, counted from now, not from when the form was filled."""
-    n = (c.creative or {}).get("easyDays"); now = M.now_ms()
-    if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 90 and now > c.start_at: c.start_at, c.end_at = now, now + n * DAY
+    v = note(db, c.id); n = v.get("days"); now = M.now_ms()
+    if n and now > c.start_at: c.start_at, c.end_at = now, now + n * DAY
+    if v.get("end"): note(db, c.id, end=None)
 
 
 # ---------------- hold and run again ----------------
@@ -138,37 +253,44 @@ def _today(db: Session, cid: str) -> int:
     now = M.now_ms(); start = now - (now + IST) % DAY      # midnight in India
     return db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.at >= start, M.Audit.action == "campaign.hold", M.Audit.detail == cid)) or 0
 
-def moved_end(c: A.Campaign, since: int | None, now: int) -> int:
-    """The end date moved by the time it was held (only the part after its start), at most MOST_ADDED days in all."""
-    held = max(0, now - max(since or now, c.start_at))
-    return max(c.end_at, min(c.end_at + held, c.start_at + (90 + MOST_ADDED) * DAY))
+def count_hold(db: Session, u: M.User, cid: str) -> None:
+    """One more hold today, whichever button it came from. The campaign's row is locked."""
+    from .routes_advertisers import policy
+    n = settings(policy(db))["holdsPerDay"]
+    if _today(db, cid) >= n: raise HTTPException(409, f"This ad was put on hold {n} times today already. Try again tomorrow")
+    audit(db, u.handle, "campaign.hold", cid)
+
+def moved_end(db: Session, c: A.Campaign, since: int | None, now: int) -> int:
+    """The end date moved by the time it was held (only the part after its start), at most MOST_ADDED days after the end it had before any hold."""
+    held = max(0, now - max(since or now, c.start_at)); first = note(db, c.id).get("end") or note(db, c.id, end=c.end_at)["end"]
+    return max(c.end_at, min(c.end_at + held, first + MOST_ADDED * DAY))
 
 @router.post("/business/campaigns/{cid}/hold")
 def hold(cid: str, b: HoldIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .kvutil import kv_put
-    from .routes_advertisers import act_campaign, cmp_json, policy
+    from .routes_advertisers import act_campaign, cmp_json
     need(db, u, "hold"); a, c = _open(db, u, cid); now = M.now_ms()
     if c.status == "paused" and HOLD.by(db, c) not in HOLD.BUSINESS_MAY: raise HTTPException(403, "LoopVib has stopped this ad. Ask support to have it looked at")
     if b.until is not None:
         if not b.endDate: raise HTTPException(400, "Choose: keep the end date, or add the held days")
         if not now + 60_000 <= b.until <= now + MOST_ADDED * DAY: raise HTTPException(400, f"Pick a time after now, at most {MOST_ADDED} days ahead")
         since = HOLD.kept(db, cid).get("at") if c.status == "paused" else now
-        if b.until >= (c.end_at if b.endDate == "keep" else moved_end(c, since, b.until)): raise HTTPException(400, "The ad ends before that time. Pick an earlier time, or add the held days to the end date")
-    n = settings(policy(db))["holdsPerDay"]
-    if _today(db, cid) >= n: raise HTTPException(409, f"This ad was put on hold {n} times today already. Try again tomorrow")
+        if b.until >= (c.end_at if b.endDate == "keep" else moved_end(db, c, since, b.until)): raise HTTPException(400, "The ad ends before that time. Pick an earlier time, or add the held days to the end date")
+    count_hold(db, u, cid)
     if c.status != "paused": act_campaign(db, u, a, c, "pause")      # held already: only the time changes
     v = {**HOLD.kept(db, cid), "by": "business"}; v.pop("until", None); v.pop("endDate", None); v.setdefault("at", now)
     if b.until is not None: v |= {"until": b.until, "endDate": b.endDate}
-    kv_put(db, HOLD.NS, cid, v); audit(db, u.handle, "campaign.hold", cid); db.commit(); db.refresh(c); return cmp_json(c)
+    kv_put(db, HOLD.NS, cid, v); db.commit(); db.refresh(c); return cmp_json(c)
 
 def _run(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, end: str) -> None:
     """Locked; the caller commits. Every gate of an ordinary resume, then the end date."""
     from .enterprise_budgets import branded
     from .routes_advertisers import act_campaign
     if c.status != "paused": raise HTTPException(409, "Only an ad on hold can run again")
-    now = M.now_ms(); to = moved_end(c, HOLD.kept(db, c.id).get("at"), now) if end == "add" else c.end_at
+    now = M.now_ms(); to = moved_end(db, c, HOLD.kept(db, c.id).get("at"), now) if end == "add" else c.end_at
     if now >= to: raise HTTPException(409, "This ad's end date has passed" + (". Add the held days, or make a new ad" if end == "keep" else ". Make a new ad"))
-    branded(db, a.id, c.creative, c.id); act_campaign(db, u, a, c, "resume"); c.end_at = to
+    branded(db, a.id, c.creative, c.id); act_campaign(db, u, a, c, "resume")
+    c.end_at = to
 
 @router.post("/business/campaigns/{cid}/run-again")
 def run_again(cid: str, b: RunIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -192,7 +314,9 @@ def lift(db: Session, cid: str) -> bool:
     if not due: db.rollback(); return False
     try:
         if feature(db, None, "adsHold") is not True: raise HTTPException(409, "Starting again by itself is switched off")
-        _run(db, db.get(M.User, a.owner_id), a, c, k.get("endDate") or "keep")
+        owner = db.get(M.User, a.owner_id)
+        if owner is None or owner.suspended: raise HTTPException(403, "This account can't advertise at the moment")
+        _run(db, owner, a, c, k.get("endDate") or "keep")
         _tell(db, a, f"Your ad is running again: {c.name}", "The hold is over."); db.commit(); return True
     except HTTPException as e: why = str(e.detail); db.rollback()
     a, c, k, due = take()
@@ -241,6 +365,8 @@ def state_of(c: A.Campaign) -> dict:
         if k.get("until"): return s("held_until", "On hold, starts again by itself", by="you", until=k["until"], heldMs=held)
         return s("held", "On hold", by="you", heldMs=held)
     if st in ("approved", "active") and now < c.end_at:
-        if (c.creative or {}).get("easyDays") and not _checked(db, c.id): return s("review", "Approved. Its picture and words are still being checked")
-        return s("waiting", "Starts later", nextAt=c.start_at) if now < c.start_at else s("running", "Running")
+        if note(db, c.id).get("easy") and not _checked(db, c.id): return s("review", "Approved. Its picture and words are still being checked")
+        if now < c.start_at: return s("waiting", "Starts later", nextAt=c.start_at)
+        if not in_slot(c.targeting or {}, now): return s("waiting", "Waiting for its next time", nextAt=next_start(c.targeting, now, c.end_at))
+        return s("running", "Running")
     return s("ended", "Ended")

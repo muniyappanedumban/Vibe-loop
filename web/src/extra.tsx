@@ -11,6 +11,8 @@ import { delivered, hiddenNote } from './dashboard';
 import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { AreaMap } from './areaMap';
+import { loadOptions, TimesPick } from './shop';
+import { noTimes, shows, timesOf, timesOut, type Times } from './shopModel';
 import type { MapBg } from './mapMath';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
@@ -106,14 +108,14 @@ export function Compose() {
 export type ExtraTargeting = { states: string; pins: string; excludeStates: string; excludePins: string; strict: boolean;
   langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string;
   radius: { lat: number; lng: number; km: number; minKm?: number; label: string } | null;
-  polygon: { points: [number, number][]; label: string } | null };
+  polygon: { points: [number, number][]; label: string } | null; times: Times };
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const emptyExtra = (t?: Record<string, unknown>): ExtraTargeting => {
   const z = (t?.zone ?? {}) as Record<string, unknown>; const h = (t?.hours ?? {}) as Record<string, unknown>; const v = (t?.appVersion ?? {}) as Record<string, string>;
   const j = (x: unknown) => Array.isArray(x) ? x.join(', ') : '';
   return { states: j(z.states), pins: j(z.pins), excludeStates: j(z.excludeStates), excludePins: j(z.excludePins), strict: z.strict !== false,
     langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? ''),
-    radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null };
+    radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null, times: timesOf(t?.slots) };
 };
 /** Only the keys the advertiser actually filled in, so an empty editor never narrows a campaign. */
 export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
@@ -125,11 +127,12 @@ export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
   if (x.appMin || x.appMax) out.appVersion = { ...(x.appMin ? { min: x.appMin } : {}), ...(x.appMax ? { max: x.appMax } : {}) };
   if (x.radius) out.radius = x.radius;
   if (x.polygon) out.polygon = x.polygon;
-  if (x.from && x.to) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
+  const times = timesOut(x.times ?? noTimes); if (times) out.slots = times;      // ?? : a form kept in this browser before times existed
+  if (x.from && x.to && !times) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
   return out;
 }
 export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void; radius?: { enabled?: boolean; minKm?: number; maxKm?: number; map?: MapBg | null } }) {
-  const on = radiusOn(radius);
+  const on = radiusOn(radius); const shop = useLoad(loadOptions, []), times = shows(shop.data, 'slots');
   const f = <K extends keyof ExtraTargeting>(k: K, v: ExtraTargeting[K]) => set({ ...x, [k]: v });
   return (
     <details data-mscreen="TargetingExtra" className="card card--flat">
@@ -145,10 +148,11 @@ export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x:
         <Field label="App version from"><input value={x.appMin} onChange={e => f('appMin', e.target.value)} placeholder="e.g. 2.4" /></Field>
         <Field label="App version up to"><input value={x.appMax} onChange={e => f('appMax', e.target.value)} /></Field>
       </div>
-      <fieldset className="field"><legend className="field__label">Delivery hours (India time)</legend>
+      {times ? <TimesPick o={shop.data!} t={x.times ?? noTimes} set={t => set({ ...x, times: t, ...(timesOut(t) ? { from: '', to: '', days: [] } : {}) })} /> : timesOut(x.times ?? noTimes) ? <p className="notice" role="status">This campaign has chosen times, which LoopVib has turned off. <button type="button" className="btn btn--link" onClick={() => f('times', noTimes)}>Remove the times</button></p> : null}
+      {times && !(x.from && x.to) ? null : <fieldset className="field"><legend className="field__label">Delivery hours (India time)</legend>
         <div className="row">{DAYS.map(d => <label key={d} className="check"><input type="checkbox" checked={x.days.includes(d)} onChange={e => f('days', e.target.checked ? [...x.days, d] : x.days.filter(y => y !== d))} /> {d}</label>)}</div>
         <div className="grid2"><Field label="From"><input type="time" value={x.from} onChange={e => f('from', e.target.value)} /></Field><Field label="To"><input type="time" value={x.to} onChange={e => f('to', e.target.value)} /></Field></div>
-      </fieldset>
+      </fieldset>}
       <p className="muted small">People we know too little about never match a narrowed campaign.</p>
     </details>
   );
