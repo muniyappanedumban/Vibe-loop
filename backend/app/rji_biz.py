@@ -146,7 +146,7 @@ def draft_for(db: Session, u: M.User, q: str) -> dict:
     if _HOURS.search(q):
         from .biz_tools import tools
         a = tools(db, u.id)["away"]
-        if a.get("from") and a.get("to") and a.get("days"):
+        if a.get("on") and a.get("days"):      # only hours the shop saved and uses: the built-in 9 to 7 is nobody's opening time
             days = ", ".join(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[d] for d in a["days"] if isinstance(d, int) and 0 <= d <= 6)
             say.append(f"We are open {a['from']} to {a['to']} ({days})"); used.append({"kind": "hours"})
     if not say: return {"kind": "unknown", "draft": None, "say": "I don't know that from your catalogue or hours. Please answer this one yourself.", "from": []}

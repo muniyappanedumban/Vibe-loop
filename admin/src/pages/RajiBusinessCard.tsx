@@ -14,7 +14,7 @@ export default function RajiBusinessCard() {
   const tool = (id: string, patch: Partial<Tool>) => setD(x => x ? { ...x, tools: { ...x.tools, [id]: { ...x.tools[id], ...patch } } } : x);
   const save = async () => {
     if (!d) return; setBusy(true); setMsg('');
-    try { const r = await api<Cfg>('/admin/raji/business', { method: 'PUT', body: JSON.stringify({ tools: d.tools, plan: d.plan }) }); setD({ ...r, names }); setMsg('Saved.'); }
+    try { const r = await api<Cfg>('/admin/raji/business', { method: 'PUT', body: { tools: d.tools, plan: d.plan } }); setD({ ...r, names }); setMsg('Saved.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   return <Card title="RAJI for business: tools, limits and price" extra={<Pill tone="gray">switch: rajiBusiness</Pill>}>

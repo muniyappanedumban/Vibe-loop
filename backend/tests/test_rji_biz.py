@@ -76,3 +76,13 @@ def test_admin_and_person_control_each_tool_and_the_limit(client, riya, admin, o
     assert client.put("/raji/business/me", headers=riya, json={"tools": {"brief": False}}).json()["tools"] == {"brief": False}
     assert client.get("/raji/business/brief", headers=riya).status_code == 403
     assert client.put("/raji/business/me", headers=riya, json={"tools": {"x": False}}).status_code == 422
+
+
+def test_a_shop_that_never_saved_its_hours_gets_no_invented_ones(monkeypatch):
+    from app import rji_biz as B, biz_tools as T
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        monkeypatch.setattr(T, "tools", lambda d, uid: T.DEFAULT); assert B.draft_for(db, u, "when do you open?")["kind"] == "unknown"
+        monkeypatch.setattr(T, "tools", lambda d, uid: {**T.DEFAULT, "away": {"on": True, "days": [0], "from": "10:00", "to": "18:00"}}); assert "10:00 to 18:00 (Mon)" in B.draft_for(db, u, "when do you open?")["draft"]
