@@ -264,7 +264,7 @@ function SocialTabs() {
       <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
-      {cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble /> : null}
+      {cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble start={deepTab(items, 'social')} /> : null}
     </View>
   );
 }

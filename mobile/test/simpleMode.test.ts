@@ -24,7 +24,7 @@ test('no floating chat button in Simple; unchanged when off', () => {
   assert.equal(showFloatingChat({ simpleMode: true }, {}, true), false); assert.equal(showFloatingChat({}, {}, true), true);
   assert.equal(showFloatingChat({ simpleMode: true }, { moreTools: true }, true), true); assert.equal(showFloatingChat({ chatBubble: false }, {}, true), false); assert.equal(showFloatingChat({}, {}, false), false);
   const app = src('App.tsx');
-  assert.match(app, /chatBubble !== false && !simple \? <ChatBubble \/>/); assert.match(app, /simple \? <SimpleGlowBar/); assert.match(app, /simple \? <HushTabBar \{\.\.\.p\} simple \/>/);
+  assert.match(app, /chatBubble !== false && !simple \? <ChatBubble start=/); assert.match(app, /simple \? <SimpleGlowBar/); assert.match(app, /simple \? <HushTabBar \{\.\.\.p\} simple \/>/);
 });
 test('one hook file, and the bell in the Hush header', () => {
   assert.match(src('src/lib/simple.ts'), /export const useSimple/); assert.match(src('src/chat/ui.tsx'), /simple \? <CIconBtn name="bell"/);
