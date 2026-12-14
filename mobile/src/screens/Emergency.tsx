@@ -1,6 +1,7 @@
 // Emergency page (owner 14 Dec 2026; off). Help numbers that work with no network, a state's own numbers from the admin,
 // and the nearest hospital and police from open map data when the person asks. Their place is used for that answer only.
 import { t as $t } from '../lib/config';
+import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -21,7 +22,7 @@ export function Emergency({ route, navigation }: any) {
   useEffect(() => { if (!open) return; loadKept().then(k => { setKept(k); return call<Answer>('GET', `/travel/emergency?side=${side}`).then(a => take(a)); }).catch(() => {}); }, [open]);
   const ring = (n: string) => Linking.openURL(tel(n)).catch(() => show($t(K + 'no_call', "This device can't place a call. Dial the number from a phone."), 'err'));
   const find = async () => { if (busy) return; setBusy(true);
-    try { const Location = require('expo-location'); const perm = await Location.requestForegroundPermissionsAsync();
+    try { const Location = require('expo-location'); const perm = await askPlace(Location);
       if (!perm.granted) { show($t(K + 'no_perm', "Location is off for LoopVib. The numbers above still work."), 'err'); return; }
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); const at = { lat: c.coords.latitude, lng: c.coords.longitude }; setMe(at);
       const a = await call<Answer>('GET', `/travel/emergency?side=${side}&lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}`); take(a, true); setNear(a);

@@ -2,6 +2,7 @@
 // The background is the one the admin chose for every map; none chosen = a plain ground with the pins. Layers (metro, buses, airports) each
 // have their own admin switch. Only imported public places are shown: never a person, and the phone's own position is never asked for.
 import { t as $t } from '../lib/config';
+import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
@@ -52,7 +53,7 @@ export function CityMap({ route, navigation }: any) {
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
     call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
   const toMe = async () => { setLocating(true);
-    try { const Location = require('expo-location'); const perm = await Location.requestForegroundPermissionsAsync();
+    try { const Location = require('expo-location'); const perm = await askPlace(Location);
       if (!perm.granted) { show($t("app.screens.CityMap.no_perm", "Location is off for LoopVib. Drag the map to your area instead."), 'err'); return; }
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); setMid({ lat: c.coords.latitude, lng: c.coords.longitude }); setZ(NEAR_ZOOM);
     } catch { show($t("app.screens.CityMap.no_fix", "Couldn't find your place. Drag the map to your area instead."), 'err'); } finally { setLocating(false); } };

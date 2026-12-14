@@ -3,6 +3,7 @@
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
 import { svgFace } from '../theme/skylineFonts';
+import { askPlace } from '../lib/placePerm';
 import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
@@ -29,7 +30,7 @@ type Status = { enabled: boolean; ttlOptionsMin: number[]; maxViewers: number; m
 const left = (t: number) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 const span = (m: number) => (m >= 60 ? `${m / 60} h` : `${m} min`);
 async function here(): Promise<{ lat: number; lng: number } | null> {
-  const p = await Location.requestForegroundPermissionsAsync(); if (!p.granted) return null;
+  const p = await askPlace(Location); if (!p.granted) return null;
   const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); return { lat: c.coords.latitude, lng: c.coords.longitude };
 }
 

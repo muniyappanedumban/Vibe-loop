@@ -1,6 +1,7 @@
 // RAJI 1.0: ask anything basic (owner approved the preview, 13 Dec 2026). Behind features.rji + features.raji01 (OFF) and the person's own switch.
 // Everything shown comes from POST /raji/ask: the app adds no answer of its own.
 import { t as $t } from '../lib/config';
+import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
@@ -30,7 +31,7 @@ export function RajiAsk({ navigation, route }: any) {
   };
   // "Near me" questions: RAJI asks for the place once; the person taps, the phone's own box asks, and the point goes with that one question only.
   const withPlace = async (q: string) => {
-    try { const Location = require('expo-location'); const perm = await Location.requestForegroundPermissionsAsync();
+    try { const Location = require('expo-location'); const perm = await askPlace(Location);
       if (!perm.granted) { setErr($t(K + 'no_perm', 'Location is off for LoopVib. Name the town in your question instead.')); return; }
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); await send(q, { lat: +c.coords.latitude.toFixed(4), lng: +c.coords.longitude.toFixed(4) });
     } catch { setErr($t(K + 'no_fix', "Couldn't find your place. Name the town in your question instead.")); } };

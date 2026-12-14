@@ -1,6 +1,7 @@
 // R144 (shapes vibeloop2 abf0c7cd8): at sign-in and at an account switch, ask once with OUR words before the phone's prompt.
 // Nothing is read or sent without a yes. Strict OFF: features.location_consent === true (server 404 while off).
 import React, { useEffect, useRef, useState } from 'react';
+import { askPlace } from '../lib/placePerm';
 import { Text, View } from 'react-native';
 import { MoModal } from '../lib/motion';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -49,7 +50,7 @@ export function LocationConsentHost() {
       else await call('PUT', '/me/location-consent', { choice, noticeVersion: NOTICE_VERSION });
     } catch (e: any) { if (mine()) setErr(e?.message || 'Your choice was not saved. Try again.'); setBusy(false); return; }
     setBusy(false); setAsk(a => (a === who ? null : a));
-    if ((choice === 'approx' || choice === 'precise') && mine()) { const r = await require('expo-location').requestForegroundPermissionsAsync().catch(() => null); if (r?.granted) send(who, choice, 'login').catch(() => {}); }
+    if ((choice === 'approx' || choice === 'precise') && mine()) { const r = await askPlace(require('expo-location')).catch(() => null); if (r?.granted) send(who, choice, 'login').catch(() => {}); }
   };
   if (!ask || papers) return null;
   return <MoModal transparent animationType="fade" visible onRequestClose={() => decide('later')}>
@@ -74,7 +75,7 @@ export function LocationChoiceCard() {
   useEffect(() => { setNow(undefined); setErr(null); if (!account || !online()) return; let live = true; call<ConsentState>('GET', '/me/location-consent').then(r => { if (live) setNow(r.choice); }).catch(() => {}); return () => { live = false; }; }, [on, account]);
   if (now === undefined || (!on && (now === null || now === 'none'))) return null;
   const pick = async (c: Choice) => { if (busy || c === now) return; setBusy(true); setErr(null); const who = account;
-    try { await call('PUT', '/me/location-consent', { choice: c, noticeVersion: NOTICE_VERSION }); if (useSession.getState().activeId !== who) return; setNow(c); if (c !== 'none') await require('expo-location').requestForegroundPermissionsAsync().catch(() => null); }
+    try { await call('PUT', '/me/location-consent', { choice: c, noticeVersion: NOTICE_VERSION }); if (useSession.getState().activeId !== who) return; setNow(c); if (c !== 'none') await askPlace(require('expo-location')).catch(() => null); }
     catch (e: any) { setErr(e?.message || 'Not changed. Try again.'); } finally { setBusy(false); } };
   const opts: [Choice, string][] = [['none', 'Off'], ...(on ? [['approx', 'Approximate'] as [Choice, string]] : []), ...(on && precise ? [['precise', 'Precise'] as [Choice, string]] : [])];
   return <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>My location</Text><Text style={T.small}>{locationNotice(precise)}</Text>

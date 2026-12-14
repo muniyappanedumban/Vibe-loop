@@ -2,6 +2,7 @@
 // reads its place (foreground only: it stops when this page is left), tells of marked road points ahead and of the person's own speed limit.
 // Nothing is saved; the server is asked only for the road points around a place rounded to about 100 m, as any map search does.
 import { t as $t } from '../lib/config';
+import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, Vibration, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -26,7 +27,7 @@ export function DriveAlerts({ route }: any) {
     if (tooFast(f.kmh, lim.current) && now - fast.current > 30_000) { fast.current = now; speak($t(K + 'slow', 'You are over the speed you chose')); } };
   const stop = () => { sub.current?.remove(); sub.current = null; setOn(false); setKmh(null); };
   const start = async () => { if (starting.current || sub.current) return; starting.current = true; setErr('');
-    try { const L = require('expo-location'); const p = await L.requestForegroundPermissionsAsync();
+    try { const L = require('expo-location'); const p = await askPlace(L);
       if (!p.granted) { setErr($t(K + 'no_perm', 'Location is off for LoopVib. Turn it on in the phone settings to use drive alerts.')); return; }
       const w = await L.watchPositionAsync({ accuracy: L.Accuracy.High, timeInterval: 2000, distanceInterval: 15 }, (r: any) => onFix({ lat: r.coords.latitude, lng: r.coords.longitude, kmh: kmhOf(r.coords.speed) }));
       if (!here.current) { w.remove(); return; }      // the page was left while the phone was still asking

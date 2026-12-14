@@ -69,7 +69,7 @@ test('near me: chips only when the server lists groups, and the place of the per
   const { nearLayer, NEAR_ICON } = await import('../src/lib/cityMap'); const { readFileSync } = await import('node:fs');
   assert.equal(nearLayer('food'), 'near:food'); for (const k of ['food', 'shops', 'fuel', 'money', 'health', 'views']) assert.ok(NEAR_ICON[k], k);
   const src = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
-  assert.match(src, /groups\.length && !off \?/);      /* one row of groups since 14 Dec */ assert.match(src, /requestForegroundPermissionsAsync/); assert.doesNotMatch(src, /requestBackgroundPermissionsAsync|watchPositionAsync/);
+  assert.match(src, /groups\.length && !off \?/);      /* one row of groups since 14 Dec */ assert.match(src, /askPlace\(Location\)/); assert.doesNotMatch(src, /requestBackgroundPermissionsAsync|watchPositionAsync/);
   assert.doesNotMatch(src.split('const toMe')[1].split('finally')[0], /call\(|AsyncStorage|setItem/);      // the fix is not sent or kept by this button
 });
 

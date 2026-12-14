@@ -2,6 +2,7 @@
 // Location is read only after the user taps "Show what's near me", rounded to ~1 km, and never stored; results show whole-km
 // distances only (the server strips coordinates). No people are listed — only public posts with a place.
 import { t as $t } from '../lib/config';
+import { askPlace } from '../lib/placePerm';
 import { Drop } from '../lib/motionKit';
 import React, { useRef, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
@@ -38,7 +39,7 @@ export function Nearby({ navigation }: any) {
   };
   const start = async () => {
     setErr(''); setRefused(false);
-    const perm = await Location.requestForegroundPermissionsAsync();
+    const perm = await askPlace(Location);
     if (!perm.granted) { setRefused(true); setErr('Location permission is off. Nearby needs it only while you use this screen — everything else works without it.'); return; }
     setBusy(true);
     try {
