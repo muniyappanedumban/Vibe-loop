@@ -1,0 +1,30 @@
+// LoopVib Business: the one way in (features.loopvibBusiness, OFF). GET /business/home lists the business parts that are on for this
+// person; each row opens the screen that already serves it. With the master off this screen and its entry do not exist for anyone.
+import React, { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Screen, Header, Row, ToggleRow } from '../components/UI';
+import { Card, Text } from './rjiKit';
+import { C, S, T } from '../theme/tokens';
+import { call } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { shown, type Home } from '../lib/businessHub';
+
+const K = 'app.screens.BusinessHub.';
+
+export function BusinessHub() {
+  const on = useConfig(x => (x.cfg.features as any).loopvibBusiness === true); const navigation = useNavigation<any>();
+  const [h, setH] = useState<Home | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => { call<Home>('GET', '/business/home').then(r => { setH(r); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
+  useEffect(() => { if (on) load(); }, [on, load]);
+  if (!on) return <Screen><Header title={$t(K + 'title', 'Business')} /><Text style={T.small}>{$t(K + 'off', "Business isn't available right now.")}</Text></Screen>;
+  const rows = h ? shown(h) : [];
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title={$t(K + 'title', 'Business')} sub={$t(K + 'sub', 'Everything for your shop or service, in one place.')} />
+    {h ? <Card><ToggleRow label={$t(K + 'mine', 'Use Business on this account')} value={h.on} onChange={(v: boolean) => { call('PUT', '/business/me', { on: v }).then(load).catch(e => setErr(e?.message ?? 'Not saved')); }} />
+      {h.note ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{h.note}</Text> : null}</Card> : null}
+    {rows.length ? <Card>{rows.map(p => <Row key={p.id} icon="shop" title={p.name} sub={p.sub} onPress={() => navigation.navigate(p.open)} />)}</Card> : null}
+    {h && h.on && !rows.length ? <Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'none', 'No business tools are switched on yet.')}</Text> : null}
+    {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
+  </Screen></View>;
+}
