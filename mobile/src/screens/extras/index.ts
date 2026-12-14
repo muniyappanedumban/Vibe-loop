@@ -211,9 +211,10 @@ Object.assign(ADDON_SCREENS, { Saathi });
 import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
 import { RajiAsk } from '../RajiAsk';
 import { DriveAlerts } from '../DriveAlerts';
+import { Emergency } from '../Emergency';
 import { DesignMaker } from '../DesignMaker';
 import { StoryMaker } from '../StoryMaker';
-Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, Emergency, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)

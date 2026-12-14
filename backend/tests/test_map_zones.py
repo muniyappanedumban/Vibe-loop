@@ -81,4 +81,4 @@ def test_the_ads_website_gets_the_admins_map_background_only_when_it_is_on_and_v
         assert put(v) == 200
         with SessionLocal() as db: assert map_tiles(db) is None, v
     assert put({"on": True, "url": good, "credit": "© Example maps"}) == 200
-    with SessionLocal() as db: assert map_tiles(db) == {"url": good, "credit": "© Example maps"}
+    with SessionLocal() as db: assert map_tiles(db) == {"url": good, "credit": "© Example maps", "name": "VibeMap"}

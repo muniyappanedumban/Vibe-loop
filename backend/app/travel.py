@@ -279,9 +279,9 @@ def _google(db: Session) -> bool:
 def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What this person's map may show. The background is the one the admin chose for every map (settings / mapTiles); none chosen = no map."""
     _need(db, u, "travelMap", side)
-    from .map_shapes import map_tiles
+    from .map_shapes import map_name, map_tiles
     mids = {x: (la, lo) for x, la, lo in db.execute(select(TravelPlace.area, func.avg(TravelPlace.lat), func.avg(TravelPlace.lng)).group_by(TravelPlace.area))} if areas(db) else {}
-    return {"tiles": map_tiles(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
+    return {"tiles": map_tiles(db), "mapName": map_name(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
             "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []),
@@ -644,6 +644,11 @@ def emergency(lat: float | None = Query(None, ge=-90, le=90), lng: float | None 
     _need(db, u, "travelEmergency", side)
     out = {"numbers": EMERGENCY, "state": state_numbers(db).get(state.upper(), []) if state else [], "hospitals": [], "police": [], "sendPlace": may(db, u, "travelSendPlace", "hush")}
     if lat is not None and lng is not None:
+        if not state:      # the nearest post office in the imported list names the state; nothing is kept
+            from .geo_india import GeoPin
+            dy, dx = GeoPin.lat - lat, (GeoPin.lng - lng) * math.cos(math.radians(lat))
+            st = db.scalar(select(GeoPin.state_code).where(GeoPin.lat.between(lat - 0.5, lat + 0.5), GeoPin.lng.between(lng - 0.5, lng + 0.5), GeoPin.demo.is_(False)).order_by(dy * dy + dx * dx).limit(1))
+            out["state"] = state_numbers(db).get(st or "", [])
         out["hospitals"] = near(db, lat, lng, ("hospital",), HELP_KM, n=3); out["police"] = near(db, lat, lng, ("police",), HELP_KM, n=3)
     return out
 

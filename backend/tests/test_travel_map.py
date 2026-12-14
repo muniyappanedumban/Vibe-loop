@@ -292,3 +292,13 @@ def test_emergency_page(client, riya, admin, on):
     assert client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": []}).json()["states"] == {}
     _sw(client, admin, "travel", False)                      # works without Places and travel, as the 360 viewer does
     assert client.get("/travel/emergency", headers=riya).status_code == 200
+
+
+def test_the_map_has_its_own_name_from_the_admin(client, riya, admin, on):
+    from app.map_shapes import map_tiles
+    from app.db import SessionLocal
+    assert client.get("/travel/map", headers=riya).json()["mapName"] == "VibeMap"
+    assert client.put("/admin/kv/settings/mapTiles", headers=admin, json={"on": True, "url": "https://tiles.example/{z}/{x}/{y}.png", "credit": "© OpenStreetMap contributors", "name": "  Our   Map  "}).status_code == 200
+    cache.clear(); m = client.get("/travel/map", headers=riya).json()
+    assert m["mapName"] == "Our Map" and m["tiles"]["credit"] == "© OpenStreetMap contributors" and m["tiles"]["name"] == "Our Map"      # the credit always travels with the map
+    with SessionLocal() as db: assert map_tiles(db)["name"] == "Our Map"

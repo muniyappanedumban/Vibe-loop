@@ -1,0 +1,39 @@
+// Owner yes 14 Dec (TRAVEL_14DEC 2-7): rental, chargers, one filter, the emergency page, the map's own name.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { filterFor, filterOn, filterParts, filterQuery, mapName, moreLines } from '../src/lib/cityMap.ts';
+import { NUMBERS, clean, keptFrom, tel, withBuiltIn } from '../src/lib/emergency.ts';
+
+const src = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+
+test('a missing detail reads "not known"; rent is never made up', () => {
+  assert.deepEqual(moreLines('motorcycle_rental', { wheels: [2], fuel: ['petrol'], rent: 'Rs 500 a day' }), ['Vehicles: 2 wheeler', 'Fuel: Petrol', 'Rent: Rs 500 a day · pay at the shop']);
+  assert.deepEqual(moreLines('car_rental'), ['Vehicles: not known', 'Fuel: not known', 'Rent: not known. Ask the shop.']);
+  const ch = moreLines('charging_station', { plugs: ['ccs2', 'type2'] }); assert.equal(ch[1], 'Plugs: CCS2, Type 2'); assert.equal(ch[0], 'Vehicles: not known'); assert.match(ch[2], /can't tell if a charger is free/);
+  assert.deepEqual(moreLines('restaurant', { wheels: [2] }), []);
+});
+test('the filter: only the choices that belong to the group, and the query the server reads', () => {
+  assert.equal(filterOn({}), false); assert.equal(filterQuery({}), '');
+  assert.equal(filterQuery({ km: 5, open: true, wheels: 2, plug: 'ccs2', rent: true }), '&km=5&open=true&wheels=2&plug=ccs2&rent=true');
+  assert.deepEqual(filterParts('near:charge'), { ok: true, vehicle: true, fuel: false, plug: true, rent: false });
+  assert.equal(filterParts('places').ok, false); assert.equal(filterParts('near:road').ok, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(filterFor({ km: 5, plug: 'ccs2', wheels: 4 }, 'near:rental'))), { km: 5, wheels: 4 });
+  assert.deepEqual(filterFor({ km: 5 }, 'places'), {});
+});
+test('emergency numbers: seven kept in the app, 112 always first, only real numbers kept', () => {
+  assert.deepEqual(NUMBERS.map(x => x.n), ['112', '108', '101', '181', '1033', '1363', '1098']);
+  assert.deepEqual(clean([{ n: '1077', name: 'Disaster help' }, { n: 'call', name: 'x' }, { n: '12', name: 'short' }, null]), [{ n: '1077', name: 'Disaster help' }]);
+  assert.equal(withBuiltIn([{ n: '108', name: 'Ambulance' }])[0].n, '112'); assert.equal(withBuiltIn([]).length, 7);
+  assert.equal(keptFrom('not json').numbers.length, 7); assert.equal(keptFrom(null).numbers[0].n, '112'); assert.equal(tel('1 0 8'), 'tel:108');
+});
+test('the emergency page works without Places and travel, and opens offline from the phone', () => {
+  assert.match(src('src/lib/travel.ts'), /const ALONE = new Set\(\['view360', 'travelEmergency'\]\)/);
+  const e = src('src/screens/Emergency.tsx'); assert.match(e, /loadKept\(\)\.then\(setKept\)/); assert.match(e, /adminOpen\(s\.cfg\.features as any, 'travelEmergency', side\)/);
+  assert.match(src('src/lib/sectionSwitches.ts'), /Emergency: 'travelEmergency'/);
+});
+test('the map carries its own name; the data credit is one tap away and has no switch', () => {
+  assert.equal(mapName(null), 'VibeMap'); assert.equal(mapName({ mapName: ' Our Map ' }), 'Our Map');
+  const m = src('src/screens/CityMap.tsx'); assert.match(m, /\{mapName\(info\)\}/); assert.match(m, /accessibilityLabel=\{\$t\("app\.screens\.CityMap\.credit", "Map data credit"\)\}/);
+  assert.match(m, /credit && creditOpen/); assert.doesNotMatch(m, /creditOff|hideCredit/);
+});

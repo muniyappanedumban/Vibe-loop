@@ -1,7 +1,7 @@
 /* A map to pick an ad's area by clicking: the centre of a radius, or the corners of a map area. It only fills in the same
    radius / polygon fields the form already has; the server's checks (India only, the admin's km limits, smallest size) are unchanged. */
 import { useRef, useState } from 'react';
-import { bgOk, CITIES, H, INDIA, ring, tilesFor, tileUrl, toLatLng, toXY, viewFor, W, type MapBg, type View } from './mapMath';
+import { bgOk, mapNameOf, CITIES, H, INDIA, ring, tilesFor, tileUrl, toLatLng, toXY, viewFor, W, type MapBg, type View } from './mapMath';
 import { inIndia } from './placeTargets';
 
 type Pt = [number, number];
@@ -38,7 +38,7 @@ export function AreaMap({ radius, corners, mode, onPick, bg }: { bg?: MapBg | nu
         <button type="button" className="btn btn--link" onClick={() => setV(INDIA)}>All India</button>
         {radius ? <button type="button" className="btn btn--link" onClick={() => setV(viewFor(radius.lat, radius.lng, radius.km))}>Show my area</button> : null}
         <span className="muted small">{mode === 'radius' ? 'Click to set the centre.' : 'Click to add a corner.'} Drag to move.</span></div>
-      {bgOk(bg) && bg.credit ? <p className="muted small">Map: {bg.credit}</p> : null}
+      <div className="muted small" style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b>{mapNameOf(bg)}</b>{bgOk(bg) && bg.credit ? <details><summary aria-label="Map data credit" style={{ cursor: 'pointer' }}>i</summary>{bg.credit}</details> : null}</div>
       {note ? <p className="muted small" role="status">{note}</p> : null}
     </div>
   );
