@@ -2257,6 +2257,10 @@
 "line": "Staff on the allowed list can sign in to the admin panel with Google. The second step is still asked.",
 "name": "Staff sign-in with Google"
 },
+"loopvibBusiness": {
+"line": "The main switch for Business. Off: no business tool shows in the app. On: each tool still follows its own switch.",
+"name": "LoopVib Business"
+},
 "rajiBusiness": {
 "line": "Shop owners get RAJI's product descriptions, reply drafts and a morning brief. RAJI never sends or posts for them.",
 "name": "RAJI for business"
