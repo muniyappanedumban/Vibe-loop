@@ -60,7 +60,7 @@ function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
 export function Notifications({ navigation }: any) {
   const tintOf = (k: string) => { const t = (KIND[k] ?? KIND.system).tint; return sky && t === C.tangerine ? sky.c.accent : t; };   // Skyline: the navy tangerine token vanished on dark/glass rows
   const sky = useSkyline('glow');      // R190 Skyline Activity: gradient filter pills and plain rows with a divider; null (switch OFF) = today's chips and cards
-  const skyRow = (unread: boolean) => sky ? { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: sky.c.line, borderRadius: 0, marginBottom: 0, paddingVertical: 10, paddingHorizontal: 0,
+  const skyRow = (unread: boolean) => sky ? { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: sky.c.line, borderRadius: 0, marginBottom: 0, paddingVertical: 10, paddingHorizontal: 8, elevation: 0, shadowOpacity: 0,      // a flat row: Android drew the card's shadow inside it
     ...(unread ? { borderLeftWidth: 3, borderLeftColor: sky.c.accent, paddingLeft: 9 } : {}) } : null;      // unread: an accent bar, not a border
   useLiveSync();
   const st = useStore(); const soc = useSocial();
