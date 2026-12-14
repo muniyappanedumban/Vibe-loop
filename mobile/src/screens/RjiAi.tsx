@@ -8,7 +8,7 @@ import { sectionOn } from '../lib/sectionSwitches';
 import { RjiOutreachEntry } from './RjiOutreach';
 import { RjiMoreEntries } from './RjiMore';
 import { useWakeWord } from '../lib/rjiWake';
-import { step, canUndo, optionNames, type Plan } from '../lib/rjiDoIt';
+import { step, canUndo, optionNames, word, type Plan } from '../lib/rjiDoIt';
 import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
 import { t as $t } from '../lib/config';
@@ -386,7 +386,7 @@ function DoIt({ text, busy }: { text: string; busy: boolean }) {
   const s = p ? step(p) : 'none';
   return <Card><Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiDoIt.sub', 'RAJI can change one setting for you. Start with the action, like “turn on screenshot protection”. Nothing changes until you confirm.')}</Text>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind="ghost" title={$t('app.screens.RjiDoIt.plan', 'Change this setting')} disabled={busy || state === 'working' || text.length < 3} onPress={plan} /></View>
-    {p ? <View style={{ marginTop: 8 }}><Text style={[T.body, { color: k.ink }]}>{state === 'done' ? $t('app.screens.RjiDoIt.done', 'Changed.') + ' ' + (p.name ?? '') : state === 'undone' ? $t('app.screens.RjiDoIt.undone', 'Put back as it was.') + ' ' + (p.name ?? '') : p.say}</Text>
+    {p ? <View style={{ marginTop: 8 }}><Text style={[T.body, { color: k.ink }]}>{state === 'done' ? `${$t('app.screens.RjiDoIt.done', 'Changed.')} ${p.name ?? ''}: ${word(p.to)}` : state === 'undone' ? `${$t('app.screens.RjiDoIt.undone', 'Put back as it was.')} ${p.name ?? ''}: ${word(p.from)}` : p.say}</Text>
       {state !== 'done' && state !== 'undone' && optionNames(p).length ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{optionNames(p).join(' · ')}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
         {s === 'confirm' && state !== 'done' && state !== 'undone' ? <Btn small title={$t('app.screens.RjiDoIt.confirm', 'Confirm')} disabled={state === 'working'} onPress={() => send('do')} /> : null}
