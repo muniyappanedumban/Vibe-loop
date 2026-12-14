@@ -1,6 +1,6 @@
 // Local guide (owner yes 14 Dec 2026; off): food to try, tickets, timings, gates, permits, safety and where to book, for any state or district of India.
 // Only lines our staff checked, each with its source and the day. The person's place is asked for only on their tap, used for this answer, and not kept.
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -26,7 +26,7 @@ function Line({ f, at, first, onMap }: { f: Fact; at: number; first: boolean; on
   </View>;
 }
 export function LocalGuide({ route, navigation }: any) {
-  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelLocal', side); const mapOn = useTravelOn('travelMap', side);
+  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelLocal', side); const mapOn = useTravelOn('travelMap', side); const styleOn = useFeature('myStyle');
   const [at, setAt] = useState<{ state?: string; district?: string; lat?: number; lng?: number }>({ state: route?.params?.state, district: route?.params?.district });
   const [d, setD] = useState<LocalPage | null>(null); const [all, setAll] = useState<LocalStates | null>(null); const [err, setErr] = useState<string | null>(null); const [g, setG] = useState(''); const [pick, setPick] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   const [now, setNow] = useState(() => new Date()); useEffect(() => { const h = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(h); }, []);
@@ -48,6 +48,7 @@ export function LocalGuide({ route, navigation }: any) {
     <LoadState loading={(any ? !d : !all) && !err} err={err} onRetry={load} />
     {!any && all ? <Card style={{ paddingVertical: 4 }}>{all.states.map(s => <Row key={s.code} icon="globe" title={s.name} sub={s.lines ? `${s.lines} ${s.lines === 1 ? $t(K + 'line', "checked line") : $t(K + 'lines', "checked lines")}` : undefined} onPress={() => go({ state: s.code })} />)}</Card> : null}
     {any && d ? <>
+      {styleOn ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Btn small kind="ghost" icon="user" title={$t(K + 'wear', "What to wear here")} onPress={() => navigation.navigate('MyStyle', { state: d.state.code })} /></View> : null}
       {pick ? <Card style={{ marginBottom: S.md }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{d.district ? <Chip label={`${$t(K + 'whole', "All of")} ${d.state.name}`} onPress={() => go({ state: d.state.code })} /> : null}{d.districts.map(x => <Chip key={x.id} label={x.name} active={x.id === d.district?.id} onPress={() => go({ district: x.id })} />)}</View></Card> : null}
       {d.groups.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}><Chip label={$t(K + 'all', "All")} active={!g} onPress={() => setG('')} />{d.groups.map(x => <Chip key={x.key} label={$t(K + 'g_' + x.key, x.name)} active={g === x.key} onPress={() => setG(x.key)} />)}</View> : null}
       {d.groups.filter(x => !g || x.key === g).map(x => <Section key={x.key} title={$t(K + 'g_' + x.key, x.name)}><Card style={{ paddingVertical: 2 }}>{items.filter(f => f.group === x.key).map((f, i) => <Line key={f.id} f={f} at={mins} first={!i} onMap={mapOn && f.lat != null ? () => navigation.navigate('CityMap', { side, lat: f.lat, lng: f.lng, zoom: 15 }) : undefined} />)}</Card></Section>)}

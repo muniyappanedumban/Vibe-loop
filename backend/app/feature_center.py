@@ -222,7 +222,7 @@ BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsight
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
 # Simple LoopVib (owner 13 Dec): an easy app for everyone. OFF = today's app, unchanged. A person can turn "More tools" on for themselves (settings.moreTools).
 BASE["features"].setdefault("simpleMode", False); META.setdefault("simpleMode", ("both", "vibeloop2", "normal", []))
-for _mk in ("designMaker", "storyMaker", "photoMaker", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
+for _mk in ("designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
 MAGIC = {"magicEdit", "magicErase", "magicTextRemove", "magicTextFix", "magicSizes", "magicOwnMark", "magicFonts", "magicIcons", "magicOwnFonts", "magicPicture", "magicChange"}      # owner 13 Dec: each person may switch these off for themselves

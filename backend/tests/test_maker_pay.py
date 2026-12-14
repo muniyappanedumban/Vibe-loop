@@ -76,4 +76,4 @@ def test_one_payment_is_for_one_item_of_one_tool(client, admin, riya, selling):
         db.commit()
     assert use(client, riya, None, "extra-0001").status_code == 402 and use(client, riya, 500, "extra-0001").status_code == 409 and have() == start - 1000      # a day later the same id gives nothing
 
-def test_the_codes_stay_as_agreed(): assert K.EXTRA_CODE == {"design": "maker.design_extra", "story": "maker.story_extra", "photo": "maker.photo_extra"}
+def test_the_codes_stay_as_agreed(): assert K.EXTRA_CODE == {"design": "maker.design_extra", "story": "maker.story_extra", "photo": "maker.photo_extra", "style": "maker.style_extra"}

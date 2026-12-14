@@ -414,3 +414,5 @@ import { LocalGuide } from '../LocalGuide';      // local guide by state and dis
 Object.assign(ADDON_SCREENS, { LocalGuide });
 import { PhotoMaker } from '../PhotoMaker';      // photo looks made on the phone (photoMaker, OFF)
 Object.assign(ADDON_SCREENS, { PhotoMaker });
+import { MyStyle } from '../MyStyle';      // dress colours, a week's plan and hair ideas from one's own photo (myStyle, OFF)
+Object.assign(ADDON_SCREENS, { MyStyle });

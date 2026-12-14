@@ -2305,6 +2305,10 @@
 "name": "Trip cost",
 "line": "Fuel or charge, toll and cost per person by vehicle, with the prices your staff typed for each state."
 },
+"myStyle": {
+"name": "My Style",
+"line": "Dress colours, a week's plan, hair ideas and sizes for adults. The photo, height and weight stay on the phone."
+},
 "travelHome": {
 "name": "Travel home",
 "line": "Big buttons and All India, state, district and town lists. It works without the person's location."
