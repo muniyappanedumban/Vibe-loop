@@ -10,7 +10,7 @@ import { peopleToShare } from '../lib/sharePeople';
 import { CBtn, CRow, ct } from './ui';
 
 
-type Props = { id: string; text?: string; type: 'post' | 'loop' | 'mood' | 'profile'; note: string; shown: (convId: string) => boolean; onSent: (name: string, inHush: boolean) => void; onError: (m: string) => void };
+type Props = { id: string; text?: string; type: 'post' | 'loop' | 'mood' | 'profile' | 'learn'; note: string; shown: (convId: string) => boolean; onSent: (name: string, inHush: boolean) => void; onError: (m: string) => void };
 export function GlowShareTop({ id, text, type, note, shown, onSent, onError }: Props) {
   const following = useSocial(s => s.following); const blocked = useSocial(s => s.blocked); const convs = useChat(s => s.convs); const friends = useChat(s => s.friends); const ready = useChat(s => s.ready); const [busy, setBusy] = useState<string | null>(null);
   const people = ready ? peopleToShare(following, blocked, convs, shown, friends.map(f => f.id)) : [];

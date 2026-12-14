@@ -119,6 +119,8 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     if isinstance(r, dict) and "silent" in r: r = {k: v for k, v in r.items() if k != "silent"} or None   # the flag is msg_json["silent"], not a reference
     if isinstance(r, dict) and r.get("type") == "moment" and "look" in r: r = {k: v for k, v in r.items() if k != "look"}   # given out only by opening the Zap
     if isinstance(r, dict) and r.get("type") == "mood": return mood_ref_for(db, r, me)   # L184: asked anew for each reader
+    if isinstance(r, dict) and r.get("type") == "learn":
+        from .routes_learn_route_more import ref_now; return ref_now(db, r, me)      # R186: a place taken off, or not for this reader
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -1164,7 +1166,7 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
 
 # ---------- bridge ----------
 class BridgeIn(BaseModel):
-    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood", "profile"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
+    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood", "profile", "learn"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
@@ -1182,6 +1184,9 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     elif b.type == "profile":   # Forward my own @ID into a chat: only one's own, and only what the profile already shows
         if not u.handle or b.id.lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(403, "You can only share your own @ID")
         kind, ref = "post", {"type": "profile", "id": u.id, "handle": u.handle, "title": u.name or u.handle, "hue": 200}
+    elif b.type == "learn":   # R186: a checked Learn Route place or course (features.learnRouteHush, OFF)
+        from .routes_learn_route_more import ref_to_share
+        kind, ref = "post", ref_to_share(db, u, b.id)
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only

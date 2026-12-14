@@ -6,6 +6,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Tag } from '../components/UI';
 import { ApiError, call } from '../lib/api';
 import { LANG_NAMES, t as $t } from '../lib/config';
+import { hushShown } from '../lib/sides';
 import { actions, listingsPath, PRICE_WORD, routeLink, withoutStop, withStop, type LrCategory, type LrListing } from './learnRouteModel';
 
 function useGet<T>(path: string | null) {
@@ -84,7 +85,7 @@ function KeepButtons({ l }: { l: LrListing }) {
   </>;
 }
 
-export function LearnRouteDetail({ route }: any) {
+export function LearnRouteDetail({ navigation, route }: any) {
   const r = useGet<LrListing>(route?.params?.id ? `/learn-route/listings/${encodeURIComponent(route.params.id)}` : null);
   const l = r.data;
   const word = { navigate: $t("app.learn.LearnRoute.navigate", "Navigate"), app: $t("app.learn.LearnRoute.open_app", "Open in the app"), open: $t("app.learn.LearnRoute.open_course", "Open course") };
@@ -98,6 +99,7 @@ export function LearnRouteDetail({ route }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
         {actions(l).map(a => <Btn key={a.kind} small kind={a.kind === 'navigate' ? 'prism' : 'ghost'} title={word[a.kind]} onPress={() => { Linking.openURL(a.url).catch(() => a.kind === 'app' && l.open ? Linking.openURL(l.open) : undefined); }} />)}
         <KeepButtons l={l} />
+        {l.share && hushShown() ? <Btn small kind="ghost" icon="send" title={$t("app.chat.screens.Chats.send_learn", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'learn', id: l.id, title: l.name })} /> : null}
       </View>
     </Card>}
   </Screen>;

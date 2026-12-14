@@ -44,6 +44,7 @@ export function Explore({ navigation }: any) {
   const vid = useConfig(s => vibeIdOn(s.cfg.features)); const stars = useConfig(s => constellationOn(s.cfg.features));   // R167-01, R167-04 (OFF)
   const trace = useConfig(s => vibeTraceOn(s.cfg.features)); const caps = useConfig(s => vibeCapsuleOn(s.cfg.features)); const arch = useConfig(s => vibeArchiveOn(s.cfg.features)); const flowOn = useConfig(s => vibeFlowOn(s.cfg.features));   // R167-07/08/10/15 (OFF)
   const sphere = useConfig(s => vibeSphereOn(s.cfg.features)); const bridge = useConfig(s => vibeBridgeOn(s.cfg.features));   // R167-02, R167-19 (OFF)
+  const lr1 = useSwitch('learnRoute'), lr2 = useSwitch('learnRouteMobile'), lr3 = useSwitch('learnRouteGlow');   // R186: Learn Route on the Find page (OFF)
   const so = useSocial(); const tr = useT(); const [tag, setTag] = useState<string | null>(null); const [railSwipes, setRailSwipes] = useState(0);
   const peekOn = useSwitch('explorePeek'); const [peek, setPeek] = useState<any>(null); const [lift, setLift] = useState<{ id: string; n: number }>({ id: '', n: 0 });   // R72 slice 3 parts (OFF = as before)
   const tiltOn = useMotion('glow.r72_glow_feed_card_tilt_on_scroll'); const [tilt, setTilt] = useState(0); const tiltAt = React.useRef(0);
@@ -83,6 +84,7 @@ export function Explore({ navigation }: any) {
       {simple && extras ? <Row icon="compass" title={more ? $t("app.screens.Discover.less", "Show less") : $t("app.screens.Discover.more_to_explore", "More to explore")} onPress={() => setMore(v => !v)} /> : null}
       {!simple || more ? <>
       <GlowFinds navigation={navigation} />
+      {lr1 && lr2 && lr3 && online() ? <Row icon="book" title={$t("app.learn.LearnRoute.title", "Learn Route")} sub={$t("app.learn.LearnRoute.sub", "Find a place or a course to learn")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
       {spot ? <Row icon="star" title={$t("app.screens.Spotlight.title", "Stage")} sub={$t("app.screens.Spotlight.sub", "Most-watched short videos")} onPress={() => navigation.navigate('Spotlight')} /> : null}
       {vid ? <Row icon="user" title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} onPress={() => navigation.navigate('VibeId')} /> : null}
       {stars ? <Row icon="users" title={$t("app.screens.Constellation.title", "Constellation")} sub={$t("app.screens.Constellation.sub", "People who share your interests")} onPress={() => navigation.navigate('Constellation')} /> : null}
