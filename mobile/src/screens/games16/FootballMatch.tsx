@@ -1,4 +1,5 @@
 import { svgFace } from '../../theme/skylineFonts';
+import { Ev } from '../../lib/motionEvent';
 import { OffNote } from '../../components/OffNote';
 // R77 Football match: 5-a-side on a floodlit pitch drawn in code (react-native-svg). Steer with the stick; Pass and Shoot with the ball, Tackle and
 // Switch without it. Formation and plan can be changed at any time. Against the computer (always its best), two people on one phone (a half each),
@@ -137,11 +138,11 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
       </Svg>
     </View>
     <Fx on={moWin && over} kind="rise" changesOnly trigger={s.winner}><Text accessibilityLiveRegion="polite" style={[T.small, { textAlign: 'center', marginTop: 6, minHeight: 20 }]}>{word || (s.wait ? $t("app.screens.games16.FootballMatch.how", "Score more goals than the other team in two halves.") : mine ? $t("app.screens.games16.FootballMatch.ours", "Your ball.") : $t("app.screens.games16.FootballMatch.theirs", "Win the ball back."))}</Text></Fx>
-    {over && !matchId ? <Btn title={$t("app.screens.games16.FootballMatch.again", "Play again")} onPress={() => again(s.mode === 'pass' ? 'pass' : 'solo')} style={{ marginTop: S.sm }} /> : s.wait ? <View>
+    {over && !matchId ? <Ev motionKey="glow.game_shared_rematch" kind="rise"><Btn title={$t("app.screens.games16.FootballMatch.again", "Play again")} onPress={() => again(s.mode === 'pass' ? 'pass' : 'solo')} style={{ marginTop: S.sm }} /></Ev> : s.wait ? <View>
       {s.half === 1 ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Chip label={$t("app.screens.games16.FootballMatch.vs", "Play the computer")} active={s.mode === 'solo'} onPress={() => again('solo')} /><Chip label={$t("app.screens.games16.FootballMatch.pass_phone", "Pass the phone")} active={s.mode === 'pass'} onPress={() => again('pass')} /></View>
         {s.mode === 'pass' ? <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{$t("app.screens.games16.FootballMatch.halves", "You each play one half. The computer plays the other team.")}</Text> : null}</> : null}
-      <Btn title={s.half === 1 ? $t("app.screens.games16.FootballMatch.kick_off", "Kick off") : `${names[0]}: ${$t("app.screens.games16.FootballMatch.start_half", "start the second half")}`} onPress={() => change(ready(cur.current))} style={{ marginTop: S.sm }} /></View>
+      <Ev motionKey="glow.game_football_half_time" kind="rise" when={s.half === 2}><Btn title={s.half === 1 ? $t("app.screens.games16.FootballMatch.kick_off", "Kick off") : `${names[0]}: ${$t("app.screens.games16.FootballMatch.start_half", "start the second half")}`} onPress={() => change(ready(cur.current))} style={{ marginTop: S.sm }} /></Ev></View>
       : over ? null : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginTop: S.sm }}><Stick dir={dir} />
         <View style={{ gap: 10, width: 150 }}>{((mine ? ['shoot', 'pass'] : ['tackle', 'switch']) as Act[]).map((a, n) => <Kick key={n} kind={n ? 'ghost' : 'prism'} onPress={() => press(a)}
           title={a === 'shoot' ? $t("app.screens.games16.FootballMatch.shoot", "Shoot") : a === 'pass' ? $t("app.screens.games16.FootballMatch.pass", "Pass") : a === 'tackle' ? $t("app.screens.games16.FootballMatch.tackle", "Tackle") : $t("app.screens.games16.FootballMatch.switch", "Switch player")} />)}</View></View>}
