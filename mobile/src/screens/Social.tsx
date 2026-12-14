@@ -117,7 +117,8 @@ import { keyOf, postItems } from '../lib/viewerSet';
 import { WatchFeed } from '../components/WatchFeed';
 import { nearScreen } from '../lib/nearScreen';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
-import { TopMenu } from '../components/MenuHost';
+import { TopMenu, useTopCount } from '../components/MenuHost';
+import { topFit, TopBtnCap } from '../lib/topFit';
 import { DuetPlayer } from './Duet';
 import { BrandDropsRail } from './BrandDrops';
 import { Linking } from 'react-native';
@@ -425,7 +426,7 @@ function Placed({ near, id, children }: { near: ReturnType<typeof nearScreen>; i
   const at = React.useSyncExternalStore(near.sub, () => near.of(id), () => near.of(id)); return <ClipPlace.Provider value={at}>{children}</ClipPlace.Provider>;
 }
 export function Home({ navigation }: any) {
-  const narrow = useWindowDimensions().width < 350;
+  const winW = useWindowDimensions().width;
   useLiveSync();
   const st = useSocial(); const tr = useT(); const simple = useSimple();   // simple mode: stories and posts, nothing else; the rest is in Profile > Tools
   const [feed, setFeed] = useState<(typeof FEEDS)[number]>('For You');
@@ -505,6 +506,7 @@ export function Home({ navigation }: any) {
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => glowUnread(x.notices as any));
   const glowMsgs = useConfig(x => (x.cfg.features as any)?.glowMessages === true); const msgUnread = useInboxUnread('glow');
   const simpleShell = useSimple(); const both = usePulse();   /* the one count for the whole app (lib/counts) */ const msgsOn = useConfig(x => x.cfg.modules.chat !== false);
+  const menuN = useTopCount(); const msgBtn = simpleShell && msgsOn ? 1 : 0;
   const skyHome = useSkyline('glow');   // R190: Skyline draws the Daily Spark mark as an icon tile (no green art)
   const plain = usePlain();   // curated #048: no stat strip or Daily Spark card on the home page (both stay in Control Room and Extras)
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
@@ -534,18 +536,24 @@ export function Home({ navigation }: any) {
   };
   const rest = <><Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.screens.Social.glow_extras_time_capsules_kudos", "Glowplus · time capsules, thanks →")} /></Text></Pressable>
       <OurApps /></>;
+  /* owner fault 14 Dec: the bar is measured, so the Glow/Hush switch keeps its width at 320 and 360 (lib/topFit) */
+  const searchBtn = skyHome ? 0 : 1; const need = msgBtn + searchBtn + menuN;
+  const ours = !simpleShell && topFit(winW, 20, need + 1, 640).shown === need + 1;
+  const fit = topFit(winW, 20, need + (ours ? 1 : 0), 640);
   return (
     <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} background={<HomeBg />} glassUnder onRefresh={online() ? () => fetchTab(null) : undefined}>
       <MindfulPause />
       {simple ? null : <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />}
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
-      <View style={[s.topCard, !ctl() && shadow, narrow && { gap: 3, paddingHorizontal: 5 }, design() === 'tiles' && { marginRight: -64 }, ctl()?.bar, skyHome?.glass ? { backgroundColor: skyHome.glass.fill, borderColor: skyHome.glass.line } : null]}>
+      <View style={[s.topCard, !ctl() && shadow, { gap: fit.gap, paddingHorizontal: fit.pad }, design() === 'tiles' && { marginRight: -64 }, ctl()?.bar, skyHome?.glass ? { backgroundColor: skyHome.glass.fill, borderColor: skyHome.glass.line } : null]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.your_profile", "Your profile")}><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
-        <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
-        {simpleShell ? null : <OurAppsTopButton />}{/* Simple LoopVib: one header: me, the Glow/Hush switch, the bell */}
+        <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}><DSwitch active="social" /></View>
+        <TopBtnCap.Provider value={fit.size}>
+        {ours ? (simpleShell ? null : <OurAppsTopButton />) : null}{/* Simple LoopVib: one header: me, the Glow/Hush switch, the bell */}
         {skyHome ? null : <SearchEntry navigation={navigation} from="home" />}
         {simpleShell && msgsOn ? <IconBtn name="chat" label={$t("app.screens.Social.messages", "Messages")} badge={glowMsgs ? msgUnread : both['chat']} onPress={() => glowMsgs ? navigation.navigate('GlowMessages') : switchModule(navigation, 'chat')} /> : null}{/* Simple LoopVib, owner 13 Dec: Glow's own door to messages, with the unread count, beside the bell */}
-        <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} />
+        <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} max={fit.shown - msgBtn - searchBtn} />
+        </TopBtnCap.Provider>
       </View>
       {simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} /><HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" /></>
