@@ -178,11 +178,11 @@ class AdDraftIn(BaseModel):
     fill: bool = False; place: dict | None = None; slots: list[str] | None = Field(default=None, max_length=12); targeting: dict | None = None
     until: int | None = Field(default=None, ge=0); campaignId: str | None = Field(default=None, max_length=40)
 
-_MONEY = re.compile(r"(?:₹|rs\.?|inr)\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:rupees|rs\b|₹)", re.I)
-_DAYS = re.compile(r"\b(\d{1,2})\s*days?\b|\b(a|one|two)\s+weeks?\b", re.I)
+_MONEY = re.compile(r"(?:₹|rs\.?|inr)\s{0,3}(\d[\d,]{0,14})|(?<!\d)(\d[\d,]{0,14})\s{0,3}(?:rupees|rs\b|₹)", re.I)
+_DAYS = re.compile(r"\b(\d{1,2})\s{0,3}days?\b|\b(a|one|two)\s{1,3}weeks?\b", re.I)
 _SLOT_WORDS = {"morning": "morning", "mornings": "morning", "noon": "noon", "afternoon": "noon", "afternoons": "noon", "lunch": "noon", "evening": "evening", "evenings": "evening", "night": "night", "nights": "night"}
 _WEEK = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-_HOLD = re.compile(r"\bhold\b.*?\b(?:till|until)\s+(" + "|".join(_WEEK) + r")\b", re.I)
+_HOLD = re.compile(r"\bhold\b.{0,80}?\b(?:till|until)\s{1,3}(" + "|".join(_WEEK) + r")\b", re.I)
 _TOWN = re.compile(r"\bin\s+([A-Z][a-zA-Z]{2,30})\b")
 
 def _until_day(name: str, now: int) -> int:
