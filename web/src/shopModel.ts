@@ -77,3 +77,12 @@ export function heldFor(ms: number | undefined): string {
 /** Which buttons the hold card has. A stop by LoopVib has none. */
 export const holdMode = (s: AdState | undefined): 'hold' | 'run' | 'stopped' | null =>
   !s ? null : s.key === 'running' || s.key === 'waiting' ? 'hold' : s.key === 'held' || s.key === 'held_until' ? 'run' : s.key === 'stopped' ? 'stopped' : null;
+/** Where an ad is shown, in words; '' = all India. */
+export function placeText(t: Record<string, unknown>): string {
+  const r = t.radius as { km?: number; minKm?: number; label?: string; lat?: number; lng?: number } | null | undefined, z = (t.zone ?? {}) as Record<string, string[] | undefined>; const out: string[] = [];
+  const few = (v: string[] | undefined, one: string) => { if (v?.length) out.push(`${one} ${v.slice(0, 5).join(', ')}${v.length > 5 ? ` and ${v.length - 5} more` : ''}`); };
+  if (r?.km) out.push(`${r.minKm ? `${r.minKm} to ${r.km}` : `Within ${r.km}`} km of ${r.label || `${r.lat}, ${r.lng}`}`);
+  if (t.polygon) out.push('A map area you drew');
+  few(z.pins, 'PIN codes'); few(z.states, 'States'); few(z.districts, 'Districts'); few(t.cities as string[] | undefined, 'Cities'); few(z.excludePins, 'Not PIN codes'); few(z.excludeStates, 'Not states'); few(z.excludeDistricts, 'Not districts');
+  return out.join(' · ');
+}
