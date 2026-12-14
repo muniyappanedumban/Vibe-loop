@@ -27,7 +27,7 @@ SWITCHES = {"easy": "adsEasy", "hold": "adsHold", "slots": "adsSlots", "slotPric
             "device": "adsDevice", "readLang": "adsReadLang", "smallZones": "adsSmallZones", "raji": "adsRajiFill"}
 DEFAULTS = {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000}
 RANGES = {"minSlotMinutes": (15, 720), "holdsPerDay": (1, 50), "minPeople": (1000, 100_000)}
-NO_AGE_GENDER = ("jobs", "property", "loans")
+NO_AGE_GENDER = ("jobs", "property", "loans", "finance_risky")
 
 
 # ---------------- what is open ----------------
@@ -54,12 +54,19 @@ def on(db: Session, u: M.User | None, part: str) -> bool:
 def need(db: Session, u: M.User, part: str) -> None:
     if not on(db, u, part): raise HTTPException(404, "Not found")
 
+def raji_answers(db: Session, u: M.User) -> bool:
+    """RAJI's own gate, asked without counting a use: off by the admin or by the person, no button for it."""
+    from .rji_ai import gate
+    try: gate(db, u, "ads", count=False); return True
+    except HTTPException: return False
+
 @router.get("/business/ads/options")
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ad_pricing import account_types, price
     from .routes_advertisers import policy, radius_policy
     pol = policy(db); s = settings(pol); rp = radius_policy(db); cpm = price(pol, {}, db, places(pol), account_types(db, u))["cpm"]
     is_on = {k: on(db, u, k) for k in SWITCHES}; is_on["slotPrices"] = is_on["slots"] and is_on["slotPrices"]
+    is_on["raji"] = is_on["raji"] and is_on["easy"] and raji_answers(db, u)
     slots = [{k: x[k] for k in ("id", "name", "from", "to")} | {"cpm": cpm * x["bps"] // 10000 if is_on["slotPrices"] else None} for x in table(pol)] if is_on["slots"] else []
     return {"on": is_on, "slots": slots, "minBudget": pol["minBudget"], "cpm": cpm,
             "radius": {k: rp[k] for k in ("enabled", "minKm", "maxKm")}, "minSlotMinutes": s["minSlotMinutes"], "maxZones": 5, "maxPins": 100,
@@ -78,16 +85,16 @@ def _time(v): return isinstance(v, str) and HHMM.fullmatch(v) is not None
 def check_slots(v) -> list:
     """The admin's slot table (policy `slots`). bps 10000 = the normal price; dayBps: another price on that day of the week."""
     if not isinstance(v, list) or len(v) > 12: raise HTTPException(400, "slots: a list of at most 12")
-    seen: set = set(); out = []; ok = lambda b: isinstance(b, int) and not isinstance(b, bool) and 1000 <= b <= 50_000
+    seen: set = set(); out = []; ok = lambda b: isinstance(b, int) and not isinstance(b, bool) and 1000 <= b <= 100_000
     for x in v:
         if not isinstance(x, dict) or set(x) - {"id", "name", "from", "to", "on", "bps", "dayBps"}: raise HTTPException(400, "slots: {id, name, from, to, on, bps, dayBps}")
-        if not re.fullmatch(r"[a-z0-9-]{2,30}", str(x.get("id", ""))) or x["id"] in seen: raise HTTPException(400, "slots: each needs its own id (a-z, 0-9, -)")
+        if not re.fullmatch(r"[a-z0-9_-]{2,30}", str(x.get("id", ""))) or x["id"] in seen: raise HTTPException(400, "slots: each needs its own id (a-z, 0-9, - or _)")
         seen.add(x["id"])
         if not isinstance(x.get("name"), str) or not 2 <= len(x["name"].strip()) <= 40: raise HTTPException(400, "slots: a name of 2-40 characters")
         if not _time(x.get("from")) or not _time(x.get("to")) or minutes(x) < 15: raise HTTPException(400, f"slots: {x['name']}: from and to like 17:00, at least 15 minutes apart")
-        if not isinstance(x.get("on", True), bool) or not ok(x.get("bps", 10000)): raise HTTPException(400, f"slots: {x['name']}: the price is 10 % to 500 % of the normal price")
+        if not isinstance(x.get("on", True), bool) or not ok(x.get("bps", 10000)): raise HTTPException(400, f"slots: {x['name']}: the price is 10 % to 1000 % of the normal price")
         d = x.get("dayBps") or {}
-        if not isinstance(d, dict) or set(d) - set(DAYS) or not all(ok(b) for b in d.values()): raise HTTPException(400, f"slots: {x['name']}: a day price is 10 % to 500 % of the normal price")
+        if not isinstance(d, dict) or set(d) - set(DAYS) or not all(ok(b) for b in d.values()): raise HTTPException(400, f"slots: {x['name']}: a day price is 10 % to 1000 % of the normal price")
         out.append({"id": x["id"], "name": x["name"].strip(), "from": x["from"], "to": x["to"], "on": x.get("on", True), "bps": x.get("bps", 10000), **({"dayBps": d} if d else {})})
     return out
 
@@ -187,6 +194,7 @@ class EasyIn(BaseModel):
     days: int = Field(ge=1, le=90)
     slots: list[str] | None = Field(default=None, max_length=12)      # ids from options.slots; none = all day
     category: str | None = Field(default=None, max_length=40)
+    targeting: dict | None = None      # who it is for, when chosen already: age, gender, devices, langs, interests, category
     brandId: str | None = Field(default=None, max_length=40)      # a company that keeps its budgets per brand names one
 
 def place_targeting(p: Place) -> dict:
@@ -208,6 +216,9 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if not where: raise HTTPException(409, "Ads aren't shown in the feed right now. Try again later")
     if not b.photo and len(line) < 10: raise HTTPException(400, "Write at least 10 letters, or add a photo")
     t = place_targeting(b.place)
+    if b.targeting:
+        if (bad := set(b.targeting) - {"age", "gender", "devices", "langs", "interests", "category"}): raise HTTPException(400, f"Not on the easy form: {', '.join(sorted(bad))}. Use the long form for it")
+        t |= b.targeting
     if b.category: t["category"] = b.category
     if b.slots: t["slots"] = {"ids": b.slots}
     now = M.now_ms()

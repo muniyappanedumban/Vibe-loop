@@ -209,6 +209,8 @@ class StartIn(BaseModel): game: str = Field(min_length=2, max_length=30)   # lin
 def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):
     from .ratelimit import enforce_write, client_ip; enforce_write("game_match", u.id, client_ip(req) if req else "", db, u)   # sweep: starts/joins are limited per person (no game spam across many chats)
     _on(db, u); c = _conv(db, cid, u); _game_on(db, u, b.game)
+    from .routes_groups import can_post
+    if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")      # a game is a card in the chat; anybody may join one
     n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
     if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
     st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "finish": {"line": []}, "relay": {"log": []}}[engine(b.game)]

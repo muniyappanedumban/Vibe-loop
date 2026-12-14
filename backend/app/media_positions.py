@@ -8,39 +8,22 @@ NOTHING CALLS IT. It changes files only with --apply AND MEDIA_POSITIONS_APPLY=1
 
 Ctrl-C or SIGTERM stops after the file in hand. Every file is cleaned as a copy; the copy is checked (same picture, same sound, same length, no position), and only then does
 it take the place of the original. Left alone: files under an evidence hold, held back or blocked ones. A bucket that keeps old versions keeps the old file too: see the runbook."""
-import argparse, json, mmap, os, shutil, signal, struct, subprocess, sys
+import argparse, json, mmap, os, shutil, signal, subprocess, sys
 from sqlalchemy import or_, select
 from . import models as M, storage
 from .db import SessionLocal
-from .media_privacy import strip_file, strip_image
+from .media_privacy import _turned, keep_turn, strip_file, strip_image
 
 TYPES = ("image/jpeg", "image/png", "image/webp")
 OWNER_GONE = "owner deleted"      # routes_trust.erase_user
 
 
 # ---------- one file ----------
-def _turned(b: bytes) -> int:
-    """How a JPEG says it is to be turned (EXIF orientation, 1 = not at all)."""
-    i = 2
-    while i + 10 <= len(b) and b[i] == 0xFF and b[i + 1] not in (0xDA, 0xD9):
-        n = struct.unpack(">H", b[i + 2:i + 4])[0]; t = b[i + 10:i + 2 + n]
-        if b[i + 1] == 0xE1 and b[i + 4:i + 10] == b"Exif\0\0" and len(t) >= 8:
-            e = "<" if t[:2] == b"II" else ">"; at = struct.unpack(e + "I", t[4:8])[0]
-            if at + 2 > len(t): return 1
-            for k in range(struct.unpack(e + "H", t[at:at + 2])[0]):
-                f = t[at + 2 + 12 * k:at + 14 + 12 * k]
-                if len(f) == 12 and struct.unpack(e + "H", f[:2])[0] == 0x0112:
-                    v = struct.unpack(e + "H", f[8:10])[0]; return v if 1 <= v <= 8 else 1
-            return 1
-        i += 2 + n
-    return 1
-
 def clean_image(b: bytes, mime: str) -> bytes:
     """Like an upload, but a JPEG keeps the way it is turned: people know this picture the right way up."""
     out = strip_image(b, mime)
     if mime != "image/jpeg" or out == b or (t := _turned(b)) == 1: return out
-    tiff = b"MM\0*" + struct.pack(">IHHHIHHI", 8, 1, 0x0112, 3, 1, t, 0, 0)
-    return out[:2] + b"\xff\xe1" + struct.pack(">H", 8 + len(tiff)) + b"Exif\0\0" + tiff + out[2:]
+    return keep_turn(out, t)
 
 def probe(path: str) -> dict:
     r = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", path], capture_output=True, timeout=120)

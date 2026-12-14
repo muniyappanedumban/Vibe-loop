@@ -10,7 +10,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { clipSource } from '../lib/showUrl';
 import { useStream, useQuality } from '../lib/stream';
 import { t as $t } from '../lib/config';
-import { reduce, initial, SPEEDS, SEEK_STEP, clock, type Source } from '../lib/playerState';
+import { reduce, initial, SPEEDS, SEEK_STEP, type Source } from '../lib/playerState';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 import { SeekBar } from './SeekBar';
 import { CaptionView, type Caption } from './VideoClip';
@@ -51,21 +51,22 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
     <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain" allowsPictureInPicture={Platform.OS !== 'web'}
       onPictureInPictureStart={() => send({ t: 'pip', on: true })} onPictureInPictureStop={() => send({ t: 'pip', on: false })} />
     {shown.map((c, i) => <CaptionView key={i} c={c} />)}
-    {s.status === 'loading' ? <Text style={st.note} accessibilityLiveRegion="polite">{$t("app.components.MediaPlayer.loading", "Loading…")}</Text> : null}
+    {s.status === 'loading' ? <Text style={[st.note, st.txt]} accessibilityLiveRegion="polite">{$t("app.components.MediaPlayer.loading", "Loading…")}</Text> : null}
     {s.status === 'error' ? <View style={st.note}><Text style={st.txt}>{$t("app.components.MediaPlayer.error", "This video can't play right now.")}</Text>
       {s.tries < 3 ? <Pressable onPress={() => send({ t: 'retry' })} accessibilityRole="button"><Text style={st.btn}>{$t("app.components.MediaPlayer.retry", "Try again")}</Text></Pressable> : null}</View> : null}
+    <View pointerEvents="none" style={st.shade} />
+    {/* play, pause and the time are on the seek bar; the row under it has the rest, so that full screen and close fit on a phone */}
     <SeekBar player={player} t={s.position} trim={null} paused={s.status !== 'playing'} onPaused={p => send({ t: p ? 'pause' : 'play' })} onSeek={x => send({ t: 'seek', to: x })} bottom={52} />
     <View style={st.bar}>
       <Pressable onPress={() => seek(s.position - SEEK_STEP)} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.back10", "Back 10 seconds")}><Text style={st.btn}>−10</Text></Pressable>
-      <Pressable onPress={() => send({ t: 'toggle' })} accessibilityRole="button" accessibilityLabel={s.status === 'playing' ? $t("app.components.MediaPlayer.pause", "Pause") : $t("app.components.MediaPlayer.play", "Play")}><Icon name={s.status === 'playing' ? 'pause' : 'play'} size={26} color="#fff" /></Pressable>
+      {s.length > 0 ? null : <Pressable onPress={() => send({ t: 'toggle' })} accessibilityRole="button" accessibilityLabel={s.status === 'playing' ? $t("app.components.MediaPlayer.pause", "Pause") : $t("app.components.MediaPlayer.play", "Play")}><Icon name={s.status === 'playing' ? 'pause' : 'play'} size={26} color="#fff" /></Pressable>}
       <Pressable onPress={() => seek(s.position + SEEK_STEP)} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.fwd10", "Forward 10 seconds")}><Text style={st.btn}>+10</Text></Pressable>
-      <Text style={st.txt}>{clock(s.position)} / {clock(s.length)}</Text>
       <View style={{ flex: 1 }} />
       <Pressable onPress={() => send({ t: 'mute' })} accessibilityRole="button" accessibilityState={{ selected: s.muted }}><Text style={st.btn}>{s.muted ? $t("app.components.MediaPlayer.unmute", "Sound on") : $t("app.components.MediaPlayer.mute", "Mute")}</Text></Pressable>
       {sw.speedChip ? <Pressable onPress={() => setMenu(menu === 'speed' ? null : 'speed')} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.speed", "Speed")}><Text style={st.btn}>{s.speed}×</Text></Pressable> : null}
       {renditions.length ? <Pressable onPress={() => setMenu(menu === 'quality' ? null : 'quality')} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.quality", "Quality")}><Text style={st.btn}>{quality === 'auto' ? $t("app.components.MediaPlayer.auto", "Auto") : quality}</Text></Pressable> : null}
       {captions.length && sw.captions ? <Pressable onPress={() => send({ t: 'captions' })} accessibilityRole="button" accessibilityState={{ selected: s.captions }}><Text style={[st.btn, !s.captions && st.off]}>CC</Text></Pressable> : null}
-      <Pressable onPress={() => send({ t: 'fullscreen' })} accessibilityRole="button" accessibilityLabel={s.fullscreen ? $t("app.components.MediaPlayer.exit_full", "Exit full screen") : $t("app.components.MediaPlayer.full", "Full screen")}><Text style={st.btn}>{s.fullscreen ? '⤡' : '⤢'}</Text></Pressable>
+      <Pressable onPress={() => send({ t: 'fullscreen' })} accessibilityRole="button" accessibilityLabel={s.fullscreen ? $t("app.components.MediaPlayer.exit_full", "Exit full screen") : $t("app.components.MediaPlayer.full", "Full screen")}><Text style={[st.btn, { fontSize: 22, lineHeight: 26 }]}>{s.fullscreen ? '⤡' : '⤢'}</Text></Pressable>
       {onClose ? <Pressable onPress={() => { send({ t: 'close' }); onClose(); }} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.close", "Close")}><Icon name="close" size={22} color="#fff" /></Pressable> : null}
     </View>
     {menu ? <View style={st.menu}>{(menu === 'speed' ? SPEEDS.map(x => [String(x), `${x}×`] as const) : (['auto', ...renditions] as string[]).map(q => [q, q === 'auto' ? $t("app.components.MediaPlayer.auto", "Auto") : q] as const)).map(([k, label]) =>
@@ -77,7 +78,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
 const st = liveSheet(() => StyleSheet.create({
   box: { width: '100%', aspectRatio: 9 / 16, maxHeight: 640, backgroundColor: '#000', borderRadius: 12, overflow: 'hidden' },
   full: { flex: 1, aspectRatio: undefined, maxHeight: undefined, borderRadius: 0 },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: S.md, padding: S.sm, backgroundColor: 'rgba(0,0,0,0.55)' },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: S.md, padding: S.sm, minHeight: 44 }, shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 100, backgroundColor: 'rgba(0,0,0,0.6)' },
   menu: { position: 'absolute', right: S.sm, bottom: 56, padding: S.sm, gap: S.sm, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.8)' },
   note: { position: 'absolute', top: '45%', alignSelf: 'center', alignItems: 'center', gap: S.sm },
   txt: { ...T.small, color: '#fff' }, btn: { ...T.small, color: '#fff', fontWeight: '700', minWidth: 32, textAlign: 'center' }, off: { color: C.inkSoft },

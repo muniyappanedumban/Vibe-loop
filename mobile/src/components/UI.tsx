@@ -10,6 +10,7 @@ import { remarkFor } from '../lib/remarks';
 import { oneTimer } from '../lib/smallRules';
 import { pullScreen } from '../lib/pulled';
 import { useScreenKey } from '../lib/usePulled';
+import { usePageMotion } from '../lib/pageMotion';
 import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
 import { design, partOf } from '../theme/designs';
 import { isDark } from '../theme/appearance';
@@ -67,7 +68,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
 }
 
 export function Header({ title, sub, right, back = true, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
-  const nav = useNavigation<any>(); const shown = useLexTitle(title);
+  const nav = useNavigation<any>(); const shown = useLexTitle(title); const rise = usePageMotion();
   const showBack = !!onBack || (back && nav.canGoBack()); const goBack = onBack ?? (() => nav.goBack());
   // EM-04 #360 header variant: plain (today), large (bigger title) or centered (title always centred)
   const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
@@ -79,10 +80,10 @@ export function Header({ title, sub, right, back = true, onBack }: { /** back to
     <View style={{ marginBottom: sky.space.l }}><View style={[st.header, { gap: sky.space.md, marginBottom: 0, minHeight: 48 }]}>
       {showBack ? <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={$t("app.components.UI.back", "Back")} hitSlop={4}
         style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><Icon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <Fx on={rise} kind="rise" style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }, right && shown.length > 10 ? { fontSize: 19, lineHeight: 28 } : null, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{/* two lines: a long title is never cut (the web ignores adjustsFontSizeToFit) */}
         {sub && !right ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyText(sub)).text}</Text> : null}
-      </View>
+      </Fx>
       {right}
     </View>
       {/* with buttons on the right the note gets its own full line, so they never squeeze it into a column */}
@@ -92,20 +93,20 @@ export function Header({ title, sub, right, back = true, onBack }: { /** back to
   return (
     <View style={st.header}>
       {showBack ? <IconBtn name="back" onPress={goBack} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
-      <View style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
+      <Fx on={rise} kind="rise" style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
         <Text style={[hv === 'large' ? T.h1 : T.h2, hl?.title]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>
         {hl?.bar ? <View style={{ width: 28, height: 3, backgroundColor: hl.bar, marginTop: 4 }} /> : null}
         {sub ? <Text style={[T.small, { marginTop: 2, textAlign: center ? 'center' : 'left' }]}>{lexText(sub)}</Text> : null}
-      </View>
+      </Fx>
       {right}
     </View>
   );
 }
 
 export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name: IconName; onPress?: () => void; label: string; dark?: boolean; badge?: number; size?: number }) {
-  const sz = useBtnSize(size);
+  const sz = useBtnSize(size); const glass = useSkyline('glow')?.glass;   // glass: a frosted circle, not the solid navy of dark
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} hitSlop={sz < 44 ? (44 - sz) / 2 : undefined} style={({ pressed }) => [{ width: sz, height: sz, borderRadius: sz / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : C.surface, borderWidth: dark ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} hitSlop={sz < 44 ? (44 - sz) / 2 : undefined} style={({ pressed }) => [{ width: sz, height: sz, borderRadius: sz / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : glass ? glass.fill : C.surface, borderWidth: dark ? 0 : 1, borderColor: glass ? glass.line : C.line, opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={20} color={dark ? '#fff' : C.ink} />
       {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(C.pink), fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
     </Pressable>
@@ -427,9 +428,9 @@ export function StatStrip({ items, style, motionKey, wrap }: { items: { label: s
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: 6 }]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={[seg.statL, items.length > 3 && { fontSize: 12 }, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{/* four in a row at 360: a word is never split ("Reques/ted") */}{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
-            ? (motionKey ? <CountText motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
-              : <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)
-            : <Text style={[seg.statV, it.money && { color: C.money }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>; })()}
+            ? (motionKey ? <CountText fit motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
+              : <CountUp fit value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)
+            : <Text style={[seg.statV, it.money && { color: C.money }, Platform.OS === 'web' && it.value.length > 7 ? { fontSize: 15 } : null]} numberOfLines={Platform.OS === 'web' ? 2 : 1} adjustsFontSizeToFit>{it.value}</Text>; })()}
         </View>))}
     </View>
   );

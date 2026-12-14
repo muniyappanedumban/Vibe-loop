@@ -5,6 +5,7 @@ import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
+import RajiLabelCard from './RajiLabelCard';
 import RajiBusinessCard from './RajiBusinessCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
@@ -14,7 +15,7 @@ type Overview = { on: boolean; stopped: boolean; engines: Record<string, boolean
 type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: string; risk: string; lockedFree: boolean }>; values: Record<string, Record<string, string | number>> };
 type Plans = Record<string, { name: string; month: number; year: number; trialDays: number; on: boolean; custom: boolean; blurb: string }>;
 type Person = { user: { id: string; handle: string }; tier: string; admin: { tier?: string; until?: number; limits?: Record<string, number>; off?: string[]; suspended?: boolean; note?: string }; usageToday: Record<string, number> };
-type Models = { disabledModels?: string[]; serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelMd5: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
+type Models = { paidOpen?: boolean; disabledModels?: string[]; serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelMd5: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
 type VoiceCfg = { maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
@@ -124,17 +125,18 @@ export function RjiAi() {
           <tr><td>Off for this person</td><td className="muted">{(person.admin.off ?? []).join(', ') || 'nothing'} (the Free plan's core cannot be taken from one person)</td></tr>
         </tbody></table></>}
     </Card>}
+    {tab === 'Overview' && <RajiLabelCard />}
     {tab === 'Models' && <PaidAiCard />}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>
       <p className="muted">Order: the person's own key or the external provider (off until the owner approves the spend) → the LoopVib server model (Ollama, open models, CPU) → rules. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>
       <table className="tbl"><tbody>
         <tr><td>Server model on</td><td><Toggle on={models.serverOn} label="server on" disabled={busy} onClick={() => saveModels({ serverOn: !models.serverOn })} /></td></tr>
-        <tr><td>Server URL</td><td><input aria-label="server url" defaultValue={models.serverUrl} disabled={busy} onBlur={e => e.target.value !== models.serverUrl && saveModels({ serverUrl: e.target.value })} /></td></tr>
+        <tr><td>Server URL</td><td><input aria-label="server url" defaultValue={models.serverUrl} disabled={busy} onBlur={e => e.target.value !== models.serverUrl && saveModels({ serverUrl: e.target.value })} />{models.paidOpen ? null : <span className="muted"> Must be this server or a private address. A public address is refused while paid AI is locked.</span>}</td></tr>
         <tr><td>Server model</td><td><input aria-label="server model" defaultValue={models.serverModel} disabled={busy} onBlur={e => e.target.value !== models.serverModel && saveModels({ serverModel: e.target.value })} /> <span className="muted">{health?.models.length ? '' : 'no models pulled yet'}</span></td></tr>
         {(health?.models ?? []).map(m => { const off = (models.disabledModels ?? []).includes(m); return <tr key={m}><td>Installed: {m} {m === models.serverModel ? <Pill tone="mint">in use</Pill> : null}</td>
           <td><Toggle on={!off} label={`${m} enabled`} disabled={busy} onClick={() => saveModels({ disabledModels: off ? (models.disabledModels ?? []).filter(x => x !== m) : [...(models.disabledModels ?? []), m] })} />{' '}
             <button className="btn sm" disabled={busy || off || m === models.serverModel} onClick={() => saveModels({ serverModel: m })}>Use this model</button>{off && m === models.serverModel ? <span className="muted"> disabled: RAJI answers by rules until you enable it or pick another</span> : null}</td></tr>; })}
-        <tr><td>External provider on</td><td><Toggle on={models.externalOn} label="external on" disabled={busy} onClick={() => saveModels({ externalOn: !models.externalOn })} /> <span className="muted">{health?.external?.configured ? 'Plugs → AI key is set' : 'no key in Plugs → AI; nothing is called'}</span></td></tr>
+        <tr><td>External provider on</td><td><Toggle on={models.externalOn} label="external on" disabled={busy || !models.paidOpen} onClick={() => saveModels({ externalOn: !models.externalOn })} /> {models.paidOpen ? <span className="muted">{health?.external?.configured ? 'Plugs → AI key is set' : 'no key in Plugs → AI; nothing is called'}</span> : <Pill tone="mint">blocked: paid AI is locked, nothing outside is called</Pill>}</td></tr>
         <tr><td>Server uses a day, by tier</td><td>{Object.entries(models.serverPerDay).map(([t, n]) => <span key={t}>{t} <input className="narrow" aria-label={`${t} server uses`} defaultValue={n} disabled={busy} onBlur={e => Number(e.target.value) !== n && saveModels({ serverPerDay: { [t]: Number(e.target.value) } })} /> </span>)}</td></tr>
         <tr><td>Timeout (s) · max tokens</td><td><input className="narrow" aria-label="timeout" defaultValue={models.timeoutSec} disabled={busy} onBlur={e => Number(e.target.value) !== models.timeoutSec && saveModels({ timeoutSec: Number(e.target.value) })} /> <input className="narrow" aria-label="max tokens" defaultValue={models.maxTokens} disabled={busy} onBlur={e => Number(e.target.value) !== models.maxTokens && saveModels({ maxTokens: Number(e.target.value) })} /></td></tr>
         <tr><td>Model on the phone (free, offline; each person chooses to download it)</td><td><Toggle on={models.phoneOn} label="phone model on" disabled={busy} onClick={() => saveModels({ phoneOn: !models.phoneOn })} /> <span className="muted">Needs the file address, size and MD5 first.</span></td></tr>

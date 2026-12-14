@@ -110,6 +110,7 @@ BASE["features"].setdefault("chatMultiSelect", False)  # R72 (tab vibeloop6): pi
 BASE["features"].setdefault("contactLookOneWay", False)  # owner 13 Dec (vibeloop3): ON = a person may look up numbers without being findable themselves; being found stays each person's own tap (contact_match.py)
 BASE["features"].setdefault("glowMessages", False)  # owner 13 Dec (vibeloop3): Glow's own inbox; chats started on Glow show there and not in Hush. OFF = Hush lists every chat
 BASE["features"].setdefault("mentionJump", False)  # R72 (tab vibeloop6): a button that jumps to a message naming me in a Hush chat
+BASE["features"].setdefault("photoShrink", False)  # 14 Dec, starts OFF like every new switch; ON = Android reads a picked photo at the size it is sent (modules/vl-photo); OFF = the old picker, which opens the whole photo in memory
 BASE["features"].setdefault("chatMultiSend", False)  # L1203/L1204/L1208: several files of mixed types in one Hush send (POST /conv/{cid}/messages/batch), "Original quality" photos; up to limits.chatMultiSendMax
 BASE["features"].setdefault("multiIdentity", False)  # L1179: one account, personal and creator Glow profile presentations (/me/identity); creator needs a professional account mode; limits.creatorLinksMax
 BASE["features"].setdefault("townBoard", False)  # L1025/L1329 Tribe Board: pinned announcements, edit, optional members' comments (/towns/{tid}/board/posts); limits.townBoardPosts

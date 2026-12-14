@@ -105,7 +105,12 @@ def found(db: Session, u: M.User, phones: list[str], req: Request, count_as: str
     rows = list(db.scalars(select(M.User).where(M.User.id.in_(hit), M.User.phone_verified == True, M.User.id != u.id, is_here(u), away_sql(M.User.id, u.id),  # noqa: E712
                                            M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS))).order_by(M.User.handle)))
     ok = findable_ids(db, [x.id for x in rows])
-    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and x.id in ok]}
+    out = [x for x in rows if is_known_adult(x) and not leaving(x) and x.id in ok]; ids = [x.id for x in out]
+    # what is already between the two, so the page doesn't offer it again
+    mates = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
+    asked = set(db.scalars(select(M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, M.FriendRequest.status == "pending", M.FriendRequest.to_id.in_(ids))))
+    follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow", M.Edge.target.in_(ids))))
+    return {"items": [person_json(x) | {"friend": x.id in mates, "requested": x.id in asked, "following": x.id in follows} for x in out]}
 
 
 @router.get("/me/contacts/search")

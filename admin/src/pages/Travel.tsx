@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { numbersProblem, MOST, type Num } from '../stateNumbers';
 
 type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
 type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; googleKeySet?: boolean; offline?: Off; offlineLimits?: Record<keyof Off, [number, number]> };
@@ -49,6 +50,7 @@ export function TravelPage() {
           <input type="number" min={lim?.[0]} max={lim?.[1]} value={off[k] ?? r.data!.offline![k]} disabled={busy} onChange={e => setOff({ ...off, [k]: Number(e.target.value) })} /></label>; })}</div>
         <button className="btn" disabled={busy || !Object.keys(off).length} onClick={() => run(async () => { await api('/admin/travel/offline', { method: 'PUT', body: { ...r.data!.offline!, ...off } }); setOff({}); }, 'Saved city map limits kept')}>Save limits</button>
       </Card> : null}
+      <StateNumbers run={run} busy={busy} />
       <Desk run={run} busy={busy} />
       <Picks run={run} busy={busy} areas={r.data!.areas.map(a => a.area)} />
       <div className="grid g2">
@@ -149,5 +151,37 @@ function Picks({ run, busy, areas }: { run: (f: () => Promise<unknown>, done: st
       {d.data.picks.map(p => <tr key={p.id}><td><b>{p.gone ? 'No longer in the file' : p.name}</b></td><td>{p.area}</td><td>{p.line}</td>
         <td><button className="btn sm ghost" disabled={busy} onClick={async () => { await run(() => api(`/admin/travel/picks?id=${encodeURIComponent(p.id)}`, { method: 'DELETE' }), 'Removed'); d.reload(); }}>Remove</button></td></tr>)}
     </tbody></table> : null}
+  </Card>;
+}
+
+/** Emergency numbers a state has besides the seven national ones. A wrong number here can cost someone time when it matters, so saving asks to check it first. */
+function StateNumbers({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
+  const { Card, Pill } = KIT;
+  const d = useApi<{ numbers: Num[]; states: Record<string, Num[]> }>('/admin/travel/emergency'); const g = useApi<{ code: string; name: string }[]>('/geo/states');
+  const [st, setSt] = useState(''); const [rows, setRows] = useState<Num[]>([]);
+  if (!d.data) return null;
+  const saved = d.data.states, name = (c: string) => g.data?.find(x => x.code === c)?.name ?? c;
+  const pick = (c: string) => { setSt(c); setRows((saved[c] ?? []).map(x => ({ ...x }))); };
+  const change = (i: number, x: Partial<Num>) => setRows(rows.map((r, j) => j === i ? { ...r, ...x } : r));
+  const bad = numbersProblem(rows), same = JSON.stringify(rows) === JSON.stringify(saved[st] ?? []);
+  const save = async () => {
+    const list = rows.map(r => ({ n: r.n.trim(), name: r.name.trim() }));
+    const words = list.length ? `People in ${name(st)} will see: ${list.map(r => `${r.name} ${r.n}`).join(', ')}. Have you checked each number with the state's official site?` : `Remove all numbers of ${name(st)}? The national ones stay.`;
+    if (!await areYouSure(words)) return;
+    await run(async () => { await api('/admin/travel/emergency', { method: 'PUT', body: { state: st, numbers: list } }); setRows(list); d.reload(); }, `${name(st)}: ${list.length ? 'numbers saved' : 'numbers removed'}`);
+  };
+  return <Card title="Emergency numbers by state" extra={<Pill tone="gray">{Object.keys(saved).length} with their own</Pill>}>
+    <p className="note">Everyone sees the national numbers: {d.data.numbers.map(x => `${x.name} ${x.n}`).join(', ')}. They are fixed. Add a state's own numbers here; people see them under the national ones when “Emergency help” is on.</p>
+    <div className="row"><label className="small">State <select aria-label="State for emergency numbers" value={st} onChange={e => pick(e.target.value)}><option value="">Choose a state</option>
+      {(g.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}{saved[x.code]?.length ? ` (${saved[x.code].length})` : ''}</option>)}</select></label></div>
+    {st ? <>
+      {rows.map((r, i) => <div className="row" key={i}>
+        <input aria-label={`Number ${i + 1}`} placeholder="Number" inputMode="numeric" maxLength={11} style={{ width: 130 }} value={r.n} onChange={e => change(i, { n: e.target.value })} />
+        <input aria-label={`Number ${i + 1}: who answers`} placeholder="Who answers" maxLength={40} value={r.name} onChange={e => change(i, { name: e.target.value })} />
+        <button className="btn sm ghost" aria-label={`Remove number ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button></div>)}
+      {bad ? <p className="small" role="alert">{bad}</p> : null}
+      <div className="row"><button className="btn sm ghost" disabled={rows.length >= MOST} onClick={() => setRows([...rows, { n: '', name: '' }])}>Add a number</button>
+        <button className="btn sm" disabled={busy || !!bad || same} onClick={save}>Save {name(st)}</button></div>
+    </> : null}
   </Card>;
 }

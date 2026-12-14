@@ -23,7 +23,7 @@ test('the notice says it is for ads, how exact, how to turn it off, and never in
 test('the host is strictly gated, asks with our words before the phone, and sends only after a yes', () => {
   const s = readFileSync(new URL('../src/components/LocationConsentHost.tsx', import.meta.url), 'utf8');
   assert.match(s, /location_consent === true/); assert.match(s, /locationNotice\(precise\)/);
-  const put = s.indexOf("'PUT', '/me/location-consent'"), req = s.indexOf('requestForegroundPermissionsAsync'); assert.ok(put > 0 && req > put, 'our choice is recorded before the phone prompt');
+  const put = s.indexOf("'PUT', '/me/location-consent'"), req = s.indexOf("askPlace(require('expo-location'))"); assert.ok(put > 0 && req > put, 'our choice is recorded before the phone prompt');
   assert.match(s, /Not now/); assert.match(s, /Don’t use my location/); assert.match(s, /setAsk\(null\); setErr\(null\);/); assert.doesNotMatch(s, /catch \{\}/);
   assert.match(readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'), /<LocationConsentHost \/>/);
 });

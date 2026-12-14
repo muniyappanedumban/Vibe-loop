@@ -2,7 +2,7 @@
 // the app only shows the links it was given, so an unverified place never gets a Navigate button.
 export type LrCategory = { id: string; name: string };
 export type LrListing = { id: string; category: string; kind: 'physical' | 'online'; name: string; summary: string; price: 'free' | 'paid' | 'external';
-  languages: string[]; address?: string; featured?: boolean; description?: string; priceText?: string; navigate?: string; open?: string; appLink?: string; point?: { lat: number; lng: number } };
+  languages: string[]; address?: string; featured?: boolean; description?: string; priceText?: string; navigate?: string; open?: string; appLink?: string; point?: { lat: number; lng: number }; share?: boolean };
 
 export const PRICE_WORD: Record<LrListing['price'], string> = { free: 'Free', paid: 'Paid', external: 'Priced by them' };
 

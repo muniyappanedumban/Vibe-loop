@@ -7,7 +7,7 @@ import json, math, pathlib
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Boolean, Float, ForeignKey, Index, Integer, String, delete, func, select, text
+from sqlalchemy import JSON, BigInteger, Boolean, Float, ForeignKey, Index, Integer, String, delete, func, select, text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .config_resolver import BASE
@@ -19,7 +19,8 @@ router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
-           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks",
+           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelHome"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -32,12 +33,20 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelSuggest": "People add a missing shop or place, or report a mistake on one. Nothing shows until staff check it in Admin > Places and travel (owner 13 Dec)",
          "travelHistory": "Places looked at before: a short list of the public places a person opened on the map, kept on their phone only and cleared by them. The server never gets it (owner 13 Dec)",
          "travelPicks": "Picked by our team: places your staff pin, shown as a card when the map is near them. Not advertisements: nobody pays to be here (owner 13 Dec)",
+         "travelEmergency": "Emergency page: 112, ambulance, fire, women, highway, tourist and child helplines kept on the phone, your own numbers per state, and the nearest hospital and police from open map data (owner 14 Dec; for every age, no bed or doctor timings)",
+         "travelRental": "Vehicle rental places on the map: two, three and four wheelers, petrol, diesel or electric, from open map data. Rent shows only when the shop gave it; people pay at the shop, no booking money (owner 14 Dec)",
+         "travelChargers": "EV charging places on the map, with vehicle and plug type where the data has them, else 'not known'. Never says a charger is free right now (owner 14 Dec)",
+         "travelNight": "Night places on the map: bars, pubs and clubs from open map data. Adults only (owner 14 Dec)",
+         "travelFit": "Gyms, pools and play areas on the map, from open map data (My Day, owner 14 Dec)",
+         "travelPublic": "Public spots on the map: parks, gardens, beaches, toilets, drinking water and libraries from open map data (owner 14 Dec)",
+         "travelFilter": "One filter on the map: distance, open now (only where hours are known), 24 hours, vehicle, fuel, plug and rent given (owner 14 Dec)",
+         "travelHome": "Travel home: big buttons and All India > state > district > town, without asking for the person's location (owner 14 Dec)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks", "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelHome")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
-ALONE = {"view360"}   # works without Places and travel, and for every age: it only turns a picture
+ALONE = {"view360", "travelEmergency"}   # works without Places and travel, and for every age: one only turns a picture, the other is help numbers
 KINDS = {"travelSights": ("attraction", "museum", "gallery", "viewpoint"), "travelStays": ("hotel", "guest_house", "hostel"), "travelFood": ("restaurant", "cafe"),
          "travelWays": ("ferry_terminal", "bus_station", "station", "metro"), "travelHelp": ("hospital", "pharmacy", "police", "fuel", "charging_station", "atm", "toilets")}
 # Near me (owner 13 Dec 2026, RAJI + VibeMap preview): groups of public places from the imported open-data files. No Google, no live feed.
@@ -45,9 +54,17 @@ NEAR = {"food": ("restaurant", "cafe", "fast_food", "tea_stall"), "shops": ("sup
         "money": ("atm", "bank"), "health": ("hospital", "clinic", "pharmacy"), "views": ("viewpoint", "peak", "attraction")}
 NEAR_NAMES = {"food": "Food", "shops": "Shops", "fuel": "Fuel", "money": "ATM and bank", "health": "Hospital and pharmacy", "views": "Hills and views"}
 NEAR_KM = 5.0
+# Owner 14 Dec 2026 (TRAVEL_14DEC 2-4): more groups, each with its own switch. Open map data only; what the file doesn't say is "not known".
+MORE = {"rental": ("travelRental", "Vehicle rental", ("car_rental", "motorcycle_rental", "scooter_rental", "bicycle_rental", "auto_rental")), "charge": ("travelChargers", "EV charging", ("charging_station",)),
+        "night": ("travelNight", "Night places", ("bar", "pub", "nightclub")), "public": ("travelPublic", "Public spots", ("park", "garden", "beach", "toilets", "drinking_water", "library", "community_centre")),
+        "fit": ("travelFit", "Gyms, pools and play areas", ("fitness_centre", "sports_centre", "swimming_pool", "playground"))}   # bus and train: the layers above
+WHEELS, FUELS, PLUGS = (2, 3, 4), ("petrol", "diesel", "electric", "cng"), ("ccs2", "type2", "socket", "swap", "chademo")
+EMERGENCY = [{"n": "112", "name": "All emergencies"}, {"n": "108", "name": "Ambulance (most states)"}, {"n": "101", "name": "Fire"}, {"n": "181", "name": "Women helpline"},
+             {"n": "1033", "name": "Highway help"}, {"n": "1363", "name": "Tourist helpline"}, {"n": "1098", "name": "Child helpline"}]
+HELP_KM = 25.0
 # Road alerts (owner 13 Dec 2026): points only, from the same imported open-data files. A speed limit or a one-way belongs to a stretch of road, not a point, so neither is here.
 ROAD = ("speed_camera", "speed_breaker", "toll", "check_post", "animal_crossing")
-ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v} | set(ROAD)
+ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v} | set(ROAD) | {k for v in MORE.values() for k in v[2]} | {"clinic", "police"}
 Side = Literal["glow", "hush"]
 REACH = {"travelWays": 5.0, "travelHelp": 5.0}   # km; the others 2
 SHOWN, SAVES = 10, 300
@@ -62,6 +79,7 @@ class TravelPlace(Base):
     lat: Mapped[float] = mapped_column(Float); lng: Mapped[float] = mapped_column(Float)
     hours: Mapped[str] = mapped_column(String(120), default=""); phone: Mapped[str] = mapped_column(String(40), default=""); site: Mapped[str] = mapped_column(String(200), default="")
     about: Mapped[str] = mapped_column(String(500), default=""); about_url: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    more: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")   # wheels, fuel, plugs, rent: only what the file gave (migration c2e4a6b8d0f1)
     __table_args__ = (Index("ix_travel_places_cell_kind", "cell", "kind"), Index("ix_travel_places_begin", text("lower(name) text_pattern_ops")))
 
 class TravelSave(Base):
@@ -115,7 +133,64 @@ def km(a: float, b: float, c: float, d: float) -> float:
     return _km(a, b, c, d)
 
 def _json(p: TravelPlace, d: float | None = None) -> dict:
-    return {"id": p.id, "name": p.name, "kind": p.kind, "hours": p.hours, "phone": p.phone, "site": p.site, "lat": p.lat, "lng": p.lng, **({} if d is None else {"km": round(d, 2)})}
+    return {"id": p.id, "name": p.name, "kind": p.kind, "hours": p.hours, "phone": p.phone, "site": p.site, "lat": p.lat, "lng": p.lng, **({} if d is None else {"km": round(d, 2)}), **({"more": p.more} if p.more else {})}
+
+_DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")
+def open_now(hours: str, now: tuple[int, int] | None = None) -> bool | None:
+    """True / False only for hours written plainly ("24/7", "09:00-21:00", "Mo-Sa 09:00-21:00; Su off"). Anything else: None = not known. India time."""
+    import datetime, re
+    h = (hours or "").strip().lower()
+    if not h: return None
+    if h == "24/7": return True
+    if now is None: t = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))); now = (t.weekday(), t.hour * 60 + t.minute)
+    day, mins = now; prev = (day - 1) % 7; today: bool | None = None; spill = False      # spill: last night's hours that run past midnight
+    for rule in (r.strip() for r in h.split(";") if r.strip()):
+        m = re.fullmatch(r"(?:([a-z]{2}(?:\s*[-,]\s*[a-z]{2})*)\s+)?(off|closed|\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}(?:\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})*)", rule)
+        if not m: return None
+        days = set(range(7))
+        if m.group(1):
+            days = set()
+            for part in re.split(r"\s*,\s*", m.group(1)):
+                ab = re.split(r"\s*-\s*", part)
+                if any(x not in _DAYS for x in ab): return None
+                a, b = _DAYS.index(ab[0]), _DAYS.index(ab[-1]); days |= {(a + i) % 7 for i in range((b - a) % 7 + 1)}
+        shut = m.group(2) in ("off", "closed"); spans = []
+        if not shut:
+            for rng in m.group(2).split(","):
+                (a1, a2), (b1, b2) = (x.strip().split(":") for x in rng.split("-")); spans.append((int(a1) * 60 + int(a2), int(b1) * 60 + int(b2)))
+        if day in days: today = any((a <= mins < b) if a < b else mins >= a for a, b in spans)      # a later rule for the same day wins, as in the data's own rules
+        if prev in days: spill = any(a > b and mins < b for a, b in spans)
+    return True if spill else today
+
+class Filter(BaseModel):
+    km: float | None = None; open: bool = False; h24: bool = False; wheels: int | None = None; fuel: str | None = None; plug: str | None = None; rent: bool = False
+    def any(self) -> bool: return bool(self.km or self.open or self.h24 or self.wheels or self.fuel or self.plug or self.rent)
+    def fits(self, p: "TravelPlace") -> bool | None:
+        """True = fits, False = doesn't, None = the file doesn't say (left out, and counted as "not known")."""
+        m = p.more or {}; unknown = False
+        if self.h24 and (p.hours or "").strip() != "24/7":
+            if not p.hours: unknown = True
+            else: return False
+        if self.open:
+            o = open_now(p.hours)
+            if o is False: return False
+            if o is None: unknown = True
+        for want, got in ((self.wheels, m.get("wheels")), (self.fuel, m.get("fuel")), (self.plug, m.get("plugs"))):
+            if want is None: continue
+            if not got: unknown = True
+            elif want not in got: return False
+        if self.rent and not m.get("rent"): unknown = True
+        return None if unknown else True
+
+def near_filtered(db: Session, lat: float, lng: float, kinds: tuple, reach: float, f: Filter, n: int = 30) -> dict:
+    """As near(), then the filter. Places the file says nothing about are not guessed: they are left out and counted."""
+    reach = min(reach, f.km) if f.km else reach
+    y, x = _cell(lat, lng); r = math.ceil(reach / 2)
+    cells = [f"{a}:{b}" for a in range(y - r, y + r + 1) for b in range(x - r, x + r + 1)]
+    dy, dx = TravelPlace.lat - lat, (TravelPlace.lng - lng) * math.cos(math.radians(lat))
+    rows = [(km(lat, lng, p.lat, p.lng), p) for p in db.scalars(select(TravelPlace).where(TravelPlace.cell.in_(cells), TravelPlace.kind.in_(kinds)).order_by(dy * dy + dx * dx).limit(400))]
+    rows = sorted(((d, p) for d, p in rows if d <= reach), key=lambda t: (t[0], t[1].name)); fit = [(d, p, f.fits(p)) for d, p in rows]
+    return {"places": [_json(p, d) for d, p, ok in fit if ok][:n], "notKnown": sum(1 for *_, ok in fit if ok is None)}
 
 def near(db: Session, lat: float, lng: float, kinds: tuple, reach: float, skip: str | None = None, n: int = SHOWN) -> list[dict]:
     """The nearest ones. Looks only in the squares around the place."""
@@ -134,11 +209,18 @@ def find(db: Session, label: str, at: tuple[float, float] | None) -> TravelPlace
     best = min(rows, key=lambda p: km(*at, p.lat, p.lng), default=None)
     return best if best and km(*at, best.lat, best.lng) <= 3 else None
 
+def hidden_kinds(db: Session, u: M.User, sides: tuple = ("glow",)) -> set:
+    """Kinds this person must not be given anywhere (search, saved city, trip stops): those of a group with its own switch (rental, chargers,
+    night, public) that is closed for them on every side asked, unless another open part shows the same kind (vibeloop6, 14 Dec)."""
+    open_for = lambda sw: any(may(db, u, sw, s) for s in sides)
+    shown = {k for sw, ks in KINDS.items() if open_for(sw) for k in ks} | ({k for ks in NEAR.values() for k in ks} if open_for("travelNearMe") else set()) | {k for sw, _, ks in MORE.values() if open_for(sw) for k in ks}
+    return {k for _, _, ks in MORE.values() for k in ks} - shown
+
 def search(db: Session, u: M.User, q: str, n: int = 6) -> list[dict]:
     """For the place picker: imported places whose name begins like this."""
     q = " ".join(q.lower().split())
     if len(q) < 2 or not may(db, u, "travel", "glow"): return []
-    rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind != "area").order_by(TravelPlace.name).limit(n))
+    rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind.not_in({"area", *hidden_kinds(db, u)})).order_by(TravelPlace.name).limit(n))
     return [{"name": p.name, "address": p.area, "lat": p.lat, "lng": p.lng, "placeId": None, "source": "vibeloop"} for p in rows]
 
 def details(db: Session, u: M.User, label: str, at: tuple[float, float] | None, side: str) -> dict:
@@ -206,12 +288,14 @@ def _google(db: Session) -> bool:
 def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What this person's map may show. The background is the one the admin chose for every map (settings / mapTiles); none chosen = no map."""
     _need(db, u, "travelMap", side)
-    from .map_shapes import map_tiles
+    from .map_shapes import map_name, map_tiles
     mids = {x: (la, lo) for x, la, lo in db.execute(select(TravelPlace.area, func.avg(TravelPlace.lat), func.avg(TravelPlace.lng)).group_by(TravelPlace.area))} if areas(db) else {}
-    return {"tiles": map_tiles(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
+    return {"tiles": map_tiles(db), "mapName": map_name(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
             "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
-            "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []), "reviews": may(db, u, "travelReviews", side),
+            "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []),
+            "more": [{"key": k, "name": name} for k, (sw, name, _) in MORE.items() if may(db, u, sw, side)],
+            "filter": ({"wheels": list(WHEELS), "fuel": list(FUELS), "plugs": list(PLUGS)} if may(db, u, "travelFilter", side) else None), "emergency": may(db, u, "travelEmergency", side), "home": may(db, u, "travelHome", side), "reviews": may(db, u, "travelReviews", side),
             "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side), "history": may(db, u, "travelHistory", side), "picks": may(db, u, "travelPicks", side),
             "suggest": [{"kind": k, "name": SUGGEST_KINDS[k]} for k in SUGGEST_KINDS] if may(db, u, "travelSuggest", side) else []}
 
@@ -275,7 +359,7 @@ def map_offline(area: str = Query(min_length=1, max_length=80), side: Side = "gl
     if not mid[2]: raise HTTPException(404, "No such city")
     rules = offline_rules(db); pack = offline_pack(float(mid[0]), float(mid[1]), rules)
     if not pack["count"]: raise HTTPException(409, "This city is too large to save with the present limit")
-    rows = db.execute(select(TravelPlace).where(TravelPlace.area == area, TravelPlace.kind != "area").order_by(TravelPlace.name).limit(500)).scalars().all()
+    rows = db.execute(select(TravelPlace).where(TravelPlace.area == area, TravelPlace.kind.not_in({"area", *hidden_kinds(db, u, (side,))})).order_by(TravelPlace.name).limit(500)).scalars().all()
     return {"area": area, "tiles": tiles, "mid": {"lat": round(float(mid[0]), 4), "lng": round(float(mid[1]), 4)}, "radiusKm": rules["radiusKm"], **pack,
             "places": [{"id": p.id, "name": p.name, "kind": p.kind, "lat": p.lat, "lng": p.lng} for p in rows]}
 
@@ -307,9 +391,18 @@ def map_find(q: str = Query(min_length=2, max_length=60), side: Side = "glow", u
 
 @router.get("/travel/map/places")
 def map_places(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), layer: str = Query("places", max_length=20), side: Side = "glow",
+               km_: float | None = Query(None, alias="km", ge=0.5, le=25), open_: bool = Query(False, alias="open"), h24: bool = False, wheels: int | None = Query(None, ge=2, le=4),
+               fuel: Literal["petrol", "diesel", "electric", "cng"] | None = None, plug: Literal["ccs2", "type2", "socket", "swap", "chademo"] | None = None, rent: bool = False,
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The places around the middle of the map, or one layer's stops. Only imported public places: never a person, never a live position."""
     _need(db, u, "travelMap", side)
+    f = Filter(km=km_, open=open_, h24=h24, wheels=wheels, fuel=fuel, plug=plug, rent=rent)
+    if f.any():
+        _need(db, u, "travelFilter", side)
+        if layer.startswith("near:") and layer[5:] in MORE: _need(db, u, MORE[layer[5:]][0], side); return near_filtered(db, lat, lng, MORE[layer[5:]][2], HELP_KM, f)
+        if layer.startswith("near:") and layer[5:] in NEAR: _need(db, u, "travelNearMe", side); return near_filtered(db, lat, lng, NEAR[layer[5:]], HELP_KM, f)
+        raise HTTPException(422, "The filter works on a Near me group")
+    if layer.startswith("near:") and layer[5:] in MORE: _need(db, u, MORE[layer[5:]][0], side); return {"places": near(db, lat, lng, MORE[layer[5:]][2], HELP_KM if layer[5:] in ("rental", "charge") else NEAR_KM, n=30)}
     if layer == "places": kinds = tuple(k for key, ks in KINDS.items() if may(db, u, key, side) for k in ks)
     elif layer in LAYERS: _need(db, u, layer, side); kinds = LAYERS[layer]
     elif layer == "near:road": _need(db, u, "travelRoadAlerts", side); return {"places": near(db, lat, lng, ROAD, NEAR_KM, n=60)}
@@ -509,7 +602,12 @@ def account(b: CloseIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db
     _set(db, "user:" + b.userId, "travel", False if b.closed else None, a)
     return {"userId": b.userId, "closed": b.closed}
 
+class MoreIn(BaseModel):
+    """Only what the shop or the open data gave. Nothing here is ever filled in by us."""
+    wheels: list[Literal[2, 3, 4]] = Field(default_factory=list, max_length=3); fuel: list[Literal["petrol", "diesel", "electric", "cng"]] = Field(default_factory=list, max_length=4)
+    plugs: list[Literal["ccs2", "type2", "socket", "swap", "chademo"]] = Field(default_factory=list, max_length=5); rent: str = Field("", max_length=60)
 class PlaceIn(BaseModel):
+    more: MoreIn | None = None
     id: str = Field(min_length=2, max_length=24, pattern=r"^[\w:-]+$"); name: str = Field(min_length=1, max_length=120); kind: str
     lat: float = Field(ge=6, le=38); lng: float = Field(ge=68, le=98)   # India
     hours: str = Field("", max_length=120); phone: str = Field("", max_length=40); site: str = Field("", max_length=200, pattern=r"^(https?://.*)?$")
@@ -524,7 +622,7 @@ def _load(db: Session, f: FileIn) -> int:
     for i in range(0, len(ids), 500):   # an id that came with another area's file moves here
         db.execute(delete(TravelPlace).where(TravelPlace.id.in_(ids[i:i + 500])))
     db.execute(delete(TravelPlace).where(TravelPlace.area == f.area)); db.flush()
-    db.add_all(TravelPlace(**p.model_dump(), area=f.area, cell="{}:{}".format(*_cell(p.lat, p.lng)), at=now) for p in rows.values())
+    db.add_all(TravelPlace(**p.model_dump(exclude={"more"}), more={k: v for k, v in (p.more.model_dump() if p.more else {}).items() if v}, area=f.area, cell="{}:{}".format(*_cell(p.lat, p.lng)), at=now) for p in rows.values())
     return len(rows)
 
 @router.post("/admin/travel/places")
@@ -540,3 +638,70 @@ def starter(a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
 def unload(area: str = Query(min_length=2, max_length=60), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     n = db.execute(delete(TravelPlace).where(TravelPlace.area == area)).rowcount
     audit(db, a.handle, "travel.places.remove", f"{area}: {n}"); db.commit(); _AREAS["at"] = 0; return overview(a, db)
+
+
+# Emergency page (owner 14 Dec 2026, TRAVEL_14DEC 6). The seven numbers are also kept inside the app, so the page works with no network.
+_NUM = __import__("re").compile(r"^\d{3,11}$")
+def state_numbers(db: Session) -> dict:
+    r = db.get(M.KV, ("settings", "travelEmergency")); v = r.value if r is not None and isinstance(r.value, dict) else {}
+    return {s: [x for x in rows if isinstance(x, dict) and _NUM.match(str(x.get("n", ""))) and x.get("name")][:12] for s, rows in v.items() if isinstance(rows, list)}
+
+@router.get("/travel/emergency")
+def emergency(lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180), state: str = Query("", max_length=4), side: Side = "glow",
+              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The numbers, the state's own numbers, and the nearest hospital and police when the person gave a point. The point is used for this answer only: never saved."""
+    _need(db, u, "travelEmergency", side)
+    out = {"numbers": EMERGENCY, "state": state_numbers(db).get(state.upper(), []) if state else [], "hospitals": [], "police": [], "sendPlace": may(db, u, "travelSendPlace", "hush")}
+    if lat is not None and lng is not None:
+        if not state:      # the nearest post office in the imported list names the state; nothing is kept
+            from .geo_india import GeoPin
+            dy, dx = GeoPin.lat - lat, (GeoPin.lng - lng) * math.cos(math.radians(lat))
+            st = db.scalar(select(GeoPin.state_code).where(GeoPin.lat.between(lat - 0.5, lat + 0.5), GeoPin.lng.between(lng - 0.5, lng + 0.5), GeoPin.demo.is_(False)).order_by(dy * dy + dx * dx).limit(1))
+            out["state"] = state_numbers(db).get(st or "", [])
+        out["hospitals"] = near(db, lat, lng, ("hospital",), HELP_KM, n=3); out["police"] = near(db, lat, lng, ("police",), HELP_KM, n=3)
+    return out
+
+class NumberIn(BaseModel): n: str = Field(pattern=r"^\d{3,11}$"); name: str = Field(min_length=2, max_length=40)
+class StateNumbersIn(BaseModel): state: str = Field(pattern=r"^[A-Za-z]{2,4}$"); numbers: list[NumberIn] = Field(max_length=12)
+
+@router.get("/admin/travel/emergency")
+def admin_emergency(a: M.User = Depends(READ), db: Session = Depends(get_db)): return {"numbers": EMERGENCY, "states": state_numbers(db)}
+
+@router.put("/admin/travel/emergency")
+def set_emergency(b: StateNumbersIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """A state's own numbers, shown under the seven national ones. An empty list removes the state's. The national seven are not edited here."""
+    v = state_numbers(db); st = b.state.upper()
+    if b.numbers: v[st] = [x.model_dump() for x in b.numbers]
+    else: v.pop(st, None)
+    db.merge(M.KV(ns="settings", key="travelEmergency", value=v)); audit(db, a.handle, "travel.emergency", f"{st}: {len(b.numbers)} numbers"); db.commit()
+    return {"numbers": EMERGENCY, "states": v}
+
+
+# Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons for what is open, and All India > state > district > town. Never asks for the person's place.
+HOME = (("map", "travelMap", "Map"), ("fuel", "travelNearMe", "Petrol"), ("health", "travelNearMe", "Hospital and pharmacy"), ("food", "travelNearMe", "Food"), ("views", "travelNearMe", "Tourist spots"),
+        ("rental", "travelRental", "Vehicle rental"), ("charge", "travelChargers", "EV charging"), ("public", "travelPublic", "Public spots"), ("fit", "travelFit", "Gyms, pools and play areas"), ("night", "travelNight", "Night places"),
+        ("travelBus", "travelBus", "Buses"), ("travelMetro", "travelMetro", "Metro and rail"), ("emergency", "travelEmergency", "Emergency help"), ("list", "travelList", "Travel list"), ("trips", "travelTrips", "Trips"), ("drive", "travelDriveAlerts", "Road and speed alerts"))
+
+@router.get("/travel/home")
+def home(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "travelHome", side)
+    from .map_shapes import map_name
+    mapped = may(db, u, "travelMap", side)
+    return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "list", "trips")) and (k != "drive" or may(db, u, "travelRoadAlerts", side))],
+            "search": mapped and may(db, u, "travelVillages", side), "cities": areas(db) if mapped else []}
+
+@router.get("/travel/browse")
+def browse(state: str = Query("", max_length=4), district: str = Query("", max_length=90), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """All India > state > district > town, from the lists the admin imported (geo_india). Demo rows are never listed. A town carries a point only to move the map."""
+    _need(db, u, "travelHome", side); _need(db, u, "travelMap", side)
+    from .geo_india import GeoDistrict, GeoPin, GeoState
+    if district:
+        d = db.get(GeoDistrict, district)
+        if d is None or d.demo: raise HTTPException(404, "District not found")
+        rows = db.scalars(select(GeoPin).where(GeoPin.district_id == district, GeoPin.lat.is_not(None), GeoPin.demo.is_(False)).order_by(GeoPin.office).limit(300)).all()
+        return {"level": "towns", "district": d.name, "items": [{"name": p.office, "pin": p.pin, "lat": p.lat, "lng": p.lng} for p in rows], "source": "India Post open data"}
+    if state:
+        s = db.get(GeoState, state.upper())
+        if s is None: raise HTTPException(404, "State not found")
+        return {"level": "districts", "state": s.name, "items": [{"id": d.id, "name": d.name} for d in db.scalars(select(GeoDistrict).where(GeoDistrict.state_code == s.code, GeoDistrict.demo.is_(False)).order_by(GeoDistrict.name))]}
+    return {"level": "states", "items": [{"code": s.code, "name": s.name} for s in db.scalars(select(GeoState).order_by(GeoState.name))]}

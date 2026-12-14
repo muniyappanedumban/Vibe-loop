@@ -84,7 +84,7 @@ def new_trip(b: NewIn, u: M.User = Depends(current_user), db: Session = Depends(
 def places(q: str = Query(min_length=2, max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Places from the list whose name begins like this, for a stop. Both sides ask here: it tells only public places."""
     if not any(T.may(db, u, KEY, s) for s in ("glow", "hush")): raise HTTPException(403, "This isn't available right now")
-    P = T.TravelPlace; rows = db.scalars(select(P).where(func.lower(P.name).startswith(" ".join(q.lower().split()), autoescape=True), P.kind != "area").order_by(P.name).limit(8))
+    P = T.TravelPlace; rows = db.scalars(select(P).where(func.lower(P.name).startswith(" ".join(q.lower().split()), autoescape=True), P.kind.not_in({"area", *T.hidden_kinds(db, u, ("glow", "hush"))})).order_by(P.name).limit(8))
     return [{"id": p.id, "name": p.name, "area": p.area, "kind": p.kind} for p in rows]
 
 @router.get("/travel/trips/areas")

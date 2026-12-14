@@ -29,6 +29,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "onetapreq": (["{u}:*"], lambda v: {**some("kind", "state", "at", "updatedAt", "price")(v), "asked": json.loads(decrypt(v.get("text") or "") or "{}")}), "onetapshop": (["{u}"], some("kinds", "town")),      # One Tap: what they asked shops for (a shop's words are the shop's), what their own shop takes
     "ownfont": (["{u}"], lambda v: {"fonts": [some("name", "at")(x) for x in v]}), "magicedit_day": (["{u}"], some("day", "n", "month", "extra")),   # Magic Edit (13 Dec): fonts they added, edits they made
     "myday_ent": (["{u}"], some("plan", "parts", "trial")), "myday_use": (["{u}:*"], lambda v: {"uses": dict(v)}),      # My Day: what they paid for and counts of use; never health data
     "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
@@ -68,11 +69,11 @@ GIVEN = {
     "localtalent": (["*:{u}"], some("at")), "hoodrsvp": (["*:{u}"], some("a")), "helpVotes": (["*:{u}"], some("helpful")), "loopx": (["note:*:{u}"], some("text", "at")),
     "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*", "memory:{u}"], _own),
     "assistantConv": (["=user"], some("module", "lang", "at", "messages")), "enq": (["=from"], some("brand", "email", "budget", "message", "status", "at")),
-    "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "glowbiz": (["=owner"], lambda v: {k: x for k, x in v.items() if k != "owner"}), "glowbiz_comm": (["=owner"], some("town")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
+    "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "bizrev_reply": (["=owner"], some("text", "at")), "biznum": (["=owner"], some("day", "visit", "call", "directions", "message")), "glowbiz": (["=owner"], lambda v: {k: x for k, x in v.items() if k != "owner"}), "glowbiz_comm": (["=owner"], some("town")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
     "b15_settled": (["=by"], some("at", "conv")),   # R72: "Settled" marks this person put on shared payee cards
     "groupNick": (["=uid"], some("n", "at")), "groupBoostOf": (["=uid"], some("cid")), "groupBot": (["=owner"], some("name", "at")),      # R164: own nickname per group, the group one boosts, own bots (never the token's HMAC)
     "acct_mode": (["{u}"], some("mode", "platform", "context", "notifications", "changedAt")), "ent": (["{u}"], lambda v: {k: some("until")(x) for k, x in v.items() if isinstance(x, dict)}),
-    "hoodrules": (["*:{u}"], some("at")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
+    "hoodrules": (["*:{u}"], some("at")), "hoodmay": (["*:{u}"], some("post", "invite")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
     "intcert": (["=uid"], some("pid", "at")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
     "townboardc": (["=by"], some("town", "text", "at")),   # L1025: their comments on Hood boards
     "townspark": (["=by"], some("town", "q", "text", "meet", "at")),      # Community Spark: the answers they gave

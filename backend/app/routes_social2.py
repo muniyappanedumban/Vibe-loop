@@ -134,7 +134,7 @@ def _moderate(db: Session, tid: str, uid: str, u: M.User):
 def kick(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, target = _moderate(db, tid, uid, u)
     if not target: raise HTTPException(404, "Not a member")
-    db.delete(target)
+    db.delete(target); from .group_perms import left; left(db, t.id, uid)
     if t.invite_code:                                                     # sweep 4: a kicked member can't walk back in with the old code
         from .routes_chat import new_code; t.invite_code = new_code()
     audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
@@ -144,6 +144,7 @@ def ban(tid: str, uid: str, b: BanIn | None = None, u: M.User = Depends(current_
     t, target = _moderate(db, tid, uid, u)
     if not db.get(M.User, uid): raise HTTPException(404, "Unknown user")
     if target: db.delete(target)
+    from .group_perms import left; left(db, t.id, uid)
     if not db.get(M.TownBan, (t.id, uid)): db.add(M.TownBan(town_id=t.id, user_id=uid, by=u.id, reason=(b.reason if b else "")))
     audit(db, u.handle, "town.ban", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 

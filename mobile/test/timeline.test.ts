@@ -66,3 +66,9 @@ test('R49: only a posted Glow Drop is kept on the server', () => {
   const s = __RFS(new URL('../src/screens/VideoTimeline.tsx', import.meta.url), 'utf8');
   assert.match(s, /const id = mode === 'glow' && route\?\.params\?\.id/); assert.match(s, /\{id \? <TimelineSync id=\{id\}/);
 });
+test('a posted video shows the rows that reach the video, and a chosen sound goes to the server with its file', async () => {
+  const L = await import('../src/lib/timeline.ts'); const d = L.fromServer([], 11); assert.deepEqual(L.rowsFor(d), ['video', 'captions', 'music', 'sfx']);
+  assert.ok(L.rowsFor(L.fromServer([{ id: 'v', kind: 'voice', items: [{ id: 'x', at: 0, until: 2 }] }], 11)).includes('voice'));   // what is there already is never hidden
+  let h = L.hNew(11, [{ id: 'm', track: 'music', start: 2, end: 5, label: 'Music' }]); h = L.withSound(h, 'm', { url: '/media/a.m4a', name: 'Rain', durationSec: 30 });
+  const i = L.toServer(h.now)[0].items[0] as any; assert.equal(i.src, '/media/a.m4a'); assert.equal(i.label, 'Rain'); assert.equal(i.at, 2); assert.equal(i.until, 11);
+});

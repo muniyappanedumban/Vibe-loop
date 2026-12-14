@@ -91,6 +91,7 @@ def _public(db: Session, u: M.User, l: dict, full: bool) -> dict:
             if l["kind"] == "physical" and l.get("address"): out["navigate"] = _maps_url(l["address"])
             if l.get("url"): out["open"] = l["url"]
             if l.get("appLink"): out["appLink"] = l["appLink"]
+        if _on(db, u, "learnRouteHush"): out["share"] = True      # the app draws "Send in Hush" only when this says so
     return out
 
 
@@ -266,7 +267,9 @@ def _decide(lid: str, b: DecideIn, a: M.User, db: Session, to: str, allowed: tup
     if cur.get("status") not in allowed: raise HTTPException(409, f"This listing is {cur.get('status')}")
     if to == "verified" and cur.get("by") == _tag(a.id): raise HTTPException(403, "Somebody else checks it: you added or last edited this listing")
     r.value = {**cur, "status": to, "decidedAt": M.now_ms()}
-    audit(db, a.handle, f"learnRoute.listing_{to}", f"{lid} {cur.get('name', '')}: {b.reason}"[:500]); db.commit()
+    audit(db, a.handle, f"learnRoute.listing_{to}", f"{lid} {cur.get('name', '')}: {b.reason}"[:500])
+    from .routes_learn_route_more import tell_savers; tell_savers(db, {**r.value}, was=cur.get("status"))
+    db.commit()
     return r.value
 
 

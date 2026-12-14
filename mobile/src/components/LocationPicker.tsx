@@ -4,6 +4,7 @@
 // server — search/preview go through /places/*. Without a key the server falls back to places already used on LoopVib
 // and previews 404, so MapPreview shows a plain location card instead of a map.
 import { t as $t } from '../lib/config';
+import { askPlace } from '../lib/placePerm';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, Image, ActivityIndicator, ScrollView, Linking, Platform } from 'react-native';
@@ -68,7 +69,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
   const useMyArea = async () => {   // asks for the OS permission only now, on tap
     setBusy(true); setNote(''); setUnnamed(false);
     try {
-      const p = await Location.requestForegroundPermissionsAsync();
+      const p = await askPlace(Location);
       if (!p.granted) { setNote('Location permission is off. Search for a place instead — nothing else needs it.'); return; }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const c = { lat: coarse(pos.coords.latitude), lng: coarse(pos.coords.longitude) }; setArea(c);

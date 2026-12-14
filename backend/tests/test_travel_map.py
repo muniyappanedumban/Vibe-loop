@@ -105,7 +105,7 @@ def test_near_me_groups_are_their_own_switch_and_keep_nothing(client, riya, admi
     assert client.post("/admin/travel/places", headers=admin, json=near).status_code == 200
     assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelRoadAlerts", "on": False}).status_code == 200      # road alerts are another switch (their own test)
     assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelNearMe", "on": False}).status_code == 200; cache.clear()
-    assert client.get("/travel/map", headers=riya).json()["near"] == []
+    assert not {x["key"] for x in client.get("/travel/map", headers=riya).json()["near"]} & {*T.NEAR, "road"}
     assert client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:food", headers=riya).status_code == 403
     assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelNearMe", "on": True}).status_code == 200; cache.clear()
     assert [g["key"] for g in client.get("/travel/map", headers=riya).json()["near"]] == list(T.NEAR)
@@ -139,7 +139,7 @@ def test_road_alerts_are_their_own_switch_and_only_points_from_the_files(client,
             {"id": "t1", "name": "Testpur toll gate", "kind": "toll", "lat": 9.9690, "lng": 76.2410}, {"id": "a1", "name": "Elephant crossing", "kind": "animal_crossing", "lat": 10.30, "lng": 76.24}]}
     assert client.post("/admin/travel/places", headers=admin, json=road).status_code == 200
     for k in ("travelNearMe", "travelRoadAlerts"): assert client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": False}).status_code == 200
-    cache.clear(); assert client.get("/travel/map", headers=riya).json()["near"] == []
+    cache.clear(); assert not {x["key"] for x in client.get("/travel/map", headers=riya).json()["near"]} & {*T.NEAR, "road"}
     assert client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:road", headers=riya).status_code == 403
     assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelRoadAlerts", "on": True}).status_code == 200; cache.clear()
     assert client.get("/travel/map", headers=riya).json()["near"] == [{"key": "road", "name": "Road alerts"}]            # without Near me too
@@ -225,3 +225,115 @@ def test_staff_picks_show_near_the_map_only_with_their_switch(client, riya, admi
         assert client.get("/travel/map/picks?lat=9.967&lng=76.24", headers=riya).json()["picks"] == []
     finally:
         with SessionLocal() as db: db.query(T.TravelPlace).filter(T.TravelPlace.id == "pickt1").delete(); db.query(T.M.KV).filter(T.M.KV.ns == "settings", T.M.KV.key == "travelPicks").delete(); db.commit()
+
+
+# Owner 14 Dec 2026 (TRAVEL_14DEC 2-6): rental, chargers, night, public, one filter, the emergency page. All OFF until the admin turns them on.
+MORE_PLACES = [{"id": "r1", "name": "Testpur Bike Rent", "kind": "motorcycle_rental", "lat": 9.9670, "lng": 76.2400, "hours": "09:00-21:00", "more": {"wheels": [2], "fuel": ["petrol"], "rent": "Rs 500 a day"}},
+               {"id": "r2", "name": "No Details Rent", "kind": "car_rental", "lat": 9.9671, "lng": 76.2401},
+               {"id": "c1", "name": "Testpur Charger", "kind": "charging_station", "lat": 9.9669, "lng": 76.2403, "hours": "24/7", "more": {"plugs": ["ccs2", "type2"], "wheels": [4]}},
+               {"id": "c2", "name": "Old Charger", "kind": "charging_station", "lat": 9.9675, "lng": 76.2404, "more": {"plugs": ["socket"]}},
+               {"id": "n1", "name": "Testpur Bar", "kind": "bar", "lat": 9.9668, "lng": 76.2401}, {"id": "p1", "name": "Testpur Park", "kind": "park", "lat": 9.9667, "lng": 76.2402},
+               {"id": "h1", "name": "Testpur Hospital", "kind": "hospital", "lat": 9.9690, "lng": 76.2410, "phone": "0484 000000"}, {"id": "po1", "name": "Testpur Police", "kind": "police", "lat": 9.9650, "lng": 76.2390}]
+NEW = ("travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter")
+
+def _load_more(client, admin): assert client.post("/admin/travel/places", headers=admin, json={**KOCHI, "places": KOCHI["places"] + MORE_PLACES}).status_code == 200
+def _sw(client, admin, key, on_=True):
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": key, "on": on_}).status_code == 200; cache.clear()
+
+def test_new_parts_start_off():
+    assert not any(BASE["features"][k] for k in (*NEW, "travelEmergency", "travelHome"))
+
+def test_new_groups_are_off_then_each_has_its_own_switch(client, riya, admin, on):
+    _load_more(client, admin); at = "lat=9.967&lng=76.24"
+    for k in (*NEW, "travelEmergency"): _sw(client, admin, k, False)
+    for layer in ("rental", "charge", "night", "public", "fit"): assert client.get(f"/travel/map/places?{at}&layer=near:{layer}", headers=riya).status_code == 403
+    m = client.get("/travel/map", headers=riya).json(); assert m["filter"] is None and m["emergency"] is False and m["more"] == []
+    _sw(client, admin, "travelRental")
+    got = client.get(f"/travel/map/places?{at}&layer=near:rental", headers=riya).json()["places"]
+    assert {p["name"] for p in got} == {"Testpur Bike Rent", "No Details Rent"}
+    assert next(p for p in got if p["id"] == "r1")["more"] == {"wheels": [2], "fuel": ["petrol"], "rent": "Rs 500 a day"} and "more" not in next(p for p in got if p["id"] == "r2")   # never invented
+    assert client.get(f"/travel/map/places?{at}&layer=near:night", headers=riya).status_code == 403
+    assert [x["key"] for x in client.get("/travel/map", headers=riya).json()["more"]] == ["rental"]
+
+def test_filter_leaves_out_what_is_not_known_and_counts_it(client, riya, admin, on):
+    _load_more(client, admin); at = "lat=9.967&lng=76.24"
+    _sw(client, admin, "travelFilter", False)
+    assert client.get(f"/travel/map/places?{at}&layer=near:charge&plug=ccs2", headers=riya).status_code == 403      # the filter has its own switch
+    _sw(client, admin, "travelFilter")
+    assert set(client.get("/travel/map", headers=riya).json()["filter"]) == {"wheels", "fuel", "plugs"}
+    r = client.get(f"/travel/map/places?{at}&layer=near:charge&plug=ccs2", headers=riya).json(); assert [p["name"] for p in r["places"]] == ["Testpur Charger"] and r["notKnown"] == 0
+    r = client.get(f"/travel/map/places?{at}&layer=near:charge&h24=true", headers=riya).json(); assert [p["name"] for p in r["places"]] == ["Testpur Charger"] and r["notKnown"] == 1
+    r = client.get(f"/travel/map/places?{at}&layer=near:rental&wheels=2&rent=true", headers=riya).json(); assert [p["name"] for p in r["places"]] == ["Testpur Bike Rent"] and r["notKnown"] == 1
+    assert client.get(f"/travel/map/places?{at}&layer=near:rental&wheels=4", headers=riya).json()["places"] == []
+    assert client.get(f"/travel/map/places?{at}&layer=near:rental&km=0.5", headers=riya).json()["notKnown"] == 0
+    assert client.get(f"/travel/map/places?{at}&layer=places&open=true", headers=riya).status_code == 422
+    assert client.get(f"/travel/map/places?{at}&layer=near:rental&plug=usb", headers=riya).status_code == 422
+
+def test_open_now_is_only_said_for_plain_hours():
+    mon10, sun23 = (0, 600), (6, 1380)
+    assert T.open_now("24/7") is True and T.open_now("") is None and T.open_now("sunrise-sunset") is None and T.open_now("Mo-Fr 09:00-17:00; PH off", mon10) is None
+    assert T.open_now("09:00-21:00", mon10) is True and T.open_now("09:00-21:00", sun23) is False
+    assert T.open_now("Mo-Sa 09:00-21:00; Su off", mon10) is True and T.open_now("Mo-Sa 09:00-21:00; Su off", sun23) is False
+    late = "Mo-Sa 18:00-02:00; Su off"      # vibeloop8: Monday 01:00 is Sunday night, and Sunday is off
+    assert T.open_now(late, (0, 60)) is False and T.open_now(late, (6, 60)) is True and T.open_now(late, (6, 1200)) is False and T.open_now(late, (0, 1200)) is True and T.open_now("18:00-02:00", (2, 60)) is True
+    assert T.open_now("18:00-02:00", sun23) is True and T.open_now("Sa,Su 10:00-12:00, 22:00-23:30", sun23) is True and T.open_now("Sa,Su 10:00-12:00", mon10) is None
+
+def test_emergency_page(client, riya, admin, on):
+    _load_more(client, admin)
+    _sw(client, admin, "travelEmergency", False)
+    assert client.get("/travel/emergency", headers=riya).status_code == 403
+    _sw(client, admin, "travelEmergency")
+    e = client.get("/travel/emergency", headers=riya).json()
+    assert [x["n"] for x in e["numbers"]] == ["112", "108", "101", "181", "1033", "1363", "1098"] and e["hospitals"] == [] and e["state"] == []
+    e = client.get("/travel/emergency?lat=9.967&lng=76.24&state=KL", headers=riya).json()
+    assert e["hospitals"][0]["name"] == "Testpur Hospital" and e["hospitals"][0]["phone"] and e["police"][0]["name"] == "Testpur Police"
+    assert client.put("/admin/travel/emergency", headers=riya, json={"state": "KL", "numbers": []}).status_code == 403
+    assert client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": [{"n": "call me", "name": "Bad"}]}).status_code == 422
+    assert client.put("/admin/travel/emergency", headers=admin, json={"state": "kl", "numbers": [{"n": "1077", "name": "Disaster help"}]}).json()["states"] == {"KL": [{"n": "1077", "name": "Disaster help"}]}
+    assert client.get("/travel/emergency?state=KL", headers=riya).json()["state"] == [{"n": "1077", "name": "Disaster help"}] and client.get("/travel/emergency?state=TN", headers=riya).json()["state"] == []
+    assert client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": []}).json()["states"] == {}
+    _sw(client, admin, "travel", False)                      # works without Places and travel, as the 360 viewer does
+    assert client.get("/travel/emergency", headers=riya).status_code == 200
+
+
+def test_the_map_has_its_own_name_from_the_admin(client, riya, admin, on):
+    from app.map_shapes import map_tiles
+    from app.db import SessionLocal
+    assert client.get("/travel/map", headers=riya).json()["mapName"] == "VibeMap"
+    assert client.put("/admin/kv/settings/mapTiles", headers=admin, json={"on": True, "url": "https://tiles.example/{z}/{x}/{y}.png", "credit": "© OpenStreetMap contributors", "name": "  Our   Map  "}).status_code == 200
+    cache.clear(); m = client.get("/travel/map", headers=riya).json()
+    assert m["mapName"] == "Our Map" and m["tiles"]["credit"] == "© OpenStreetMap contributors" and m["tiles"]["name"] == "Our Map"      # the credit always travels with the map
+    with SessionLocal() as db: assert map_tiles(db)["name"] == "Our Map"
+
+
+def test_travel_home_and_all_india_lists(client, riya, admin, on):
+    from app import geo_india as G
+    from app.db import SessionLocal
+    _load_more(client, admin); _sw(client, admin, "travelHome", False)
+    assert client.get("/travel/home", headers=riya).status_code == 403 and client.get("/travel/browse", headers=riya).status_code == 403
+    _sw(client, admin, "travelHome"); _sw(client, admin, "travelNight", False)
+    h = client.get("/travel/home", headers=riya).json(); keys = [b["key"] for b in h["buttons"]]
+    assert h["mapName"] == "VibeMap" and {"map", "fuel", "rental", "charge", "emergency", "list"} <= set(keys) and "night" not in keys and any(c["area"] == "Testpur" for c in h["cities"])
+    has = lambda: "drive" in [b["key"] for b in client.get("/travel/home", headers=riya).json()["buttons"]]      # road and speed alerts: both switches, or no button
+    _sw(client, admin, "travelRoadAlerts"); _sw(client, admin, "travelDriveAlerts"); assert has()
+    _sw(client, admin, "travelRoadAlerts", False); assert not has()
+    _sw(client, admin, "travelRoadAlerts"); _sw(client, admin, "travelDriveAlerts", False); assert not has()
+    with SessionLocal() as db:
+        if db.get(G.GeoState, "KL") is None: db.add(G.GeoState(code="KL", name="Kerala", kind="state", gst_code="32"))
+        db.merge(G.GeoDistrict(id="KL:testd", state_code="KL", name="Test District", demo=False)); db.merge(G.GeoDistrict(id="KL:demo", state_code="KL", name="Demo District", demo=True))
+        db.merge(G.GeoPin(pin="682981", state_code="KL", district_id="KL:testd", office="Testgram", demo=False, lat=9.96, lng=76.24))
+        db.merge(G.GeoPin(pin="682982", state_code="KL", district_id="KL:testd", office="No Point", demo=False)); db.commit()
+    try:
+        assert any(s["code"] == "KL" for s in client.get("/travel/browse", headers=riya).json()["items"])
+        d = client.get("/travel/browse?state=kl", headers=riya).json(); names = [x["name"] for x in d["items"]]; assert d["level"] == "districts" and "Test District" in names and "Demo District" not in names
+        t = client.get("/travel/browse?district=KL:testd", headers=riya).json(); assert t["level"] == "towns" and [x["name"] for x in t["items"]] == ["Testgram"]
+        assert client.get("/travel/browse?district=KL:demo", headers=riya).status_code == 404 and client.get("/travel/browse?state=ZZ", headers=riya).status_code == 404
+        e = client.get("/travel/emergency?lat=9.961&lng=76.241", headers=riya)      # the nearest post office names the state
+        assert client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": [{"n": "1077", "name": "Disaster help"}]}).status_code == 200 and e.status_code == 200
+        assert client.get("/travel/emergency?lat=9.961&lng=76.241", headers=riya).json()["state"] == [{"n": "1077", "name": "Disaster help"}]
+        _sw(client, admin, "travelMap", False)      # without the map: only the buttons that don't need it
+        assert {b["key"] for b in client.get("/travel/home", headers=riya).json()["buttons"]} <= {"emergency", "list", "trips"}
+    finally:
+        with SessionLocal() as db:
+            db.query(G.GeoPin).filter(G.GeoPin.pin.in_(["682981", "682982"])).delete(); db.query(G.GeoDistrict).filter(G.GeoDistrict.id.in_(["KL:testd", "KL:demo"])).delete(); db.commit()
+        client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": []})

@@ -5,7 +5,8 @@ State: kv ns "org_enquiry", key "<orgId>:<enquiryId>".
 
   POST /companies/{oid}/enquiries   {subject, message, topic, shareContact}
   GET  /org/enquiries?status=       inbox (owner/admin)
-  POST /org/enquiries/{eid}         {status: open|replied|closed}
+  POST /org/enquiries/{eid}         {status: open|replied|closed, reply?: the answer, kept with the enquiry and sent to who asked}
+  GET  /companies/{oid}/enquiries   the caller's own questions to this business, with the answers
 """
 import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -27,7 +28,8 @@ class EnquiryIn(BaseModel):
     subject: str = Field(min_length=3, max_length=120); message: str = Field(min_length=10, max_length=3000)
     topic: str = Field(default="general", pattern="^(general|sales|partnership|support|careers|press)$"); shareContact: bool = False
 
-class StatusIn(BaseModel): status: str = Field(pattern="^(open|replied|closed)$")
+class StatusIn(BaseModel):
+    status: str = Field(pattern="^(open|replied|closed)$"); reply: str | None = Field(default=None, max_length=2000)
 
 
 def _rows(db: Session, oid: str):
@@ -68,11 +70,17 @@ def send(oid: str, b: EnquiryIn, req: Request, u: M.User = Depends(current_user)
     return {"id": eid, "status": "open"}
 
 
+@router.get("/companies/{oid}/enquiries")
+def my_questions(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    mine = [r.value for r in _rows(db, oid) if (r.value or {}).get("from") == u.id and r.value["at"] >= M.now_ms() - KEEP_MS]
+    return {"items": [{k: v.get(k) for k in ("id", "subject", "message", "topic", "status", "at", "reply", "repliedAt")} for v in sorted(mine, key=lambda x: -x["at"])]}
+
+
 def _view(db: Session, v: dict) -> dict:
     s = db.get(M.User, v["from"])
     sender = {"handle": s.handle if s else None, "name": s.name if s else None}
     if v.get("shareContact") and s: sender["email"] = __import__("app.v2common", fromlist=["x"]).real_email(s.email) or None
-    return {**{k: v[k] for k in ("id", "subject", "message", "topic", "status", "at", "updatedAt")}, "from": sender}
+    return {**{k: v[k] for k in ("id", "subject", "message", "topic", "status", "at", "updatedAt")}, "reply": v.get("reply"), "from": sender}
 
 
 @router.get("/org/enquiries")
@@ -92,10 +100,16 @@ def set_status(eid: str, b: StatusIn, u: M.User = Depends(current_user), db: Ses
     adv, _, role = my_org(db, u); _need(role)
     r = db.get(M.KV, (NS, f"{adv.id}:{eid}"), with_for_update=True)
     if not r: raise HTTPException(404, "No such enquiry")
-    was = r.value.get("status"); r.value = {**r.value, "status": b.status, "updatedAt": M.now_ms(), "updatedBy": u.handle}
-    if b.status == "replied" != was:      # told once
+    text = (b.reply or "").strip() if b.status == "replied" else ""
+    if text:
+        from .routes_meetings import check_words
+        from .routes_trust import assert_not_restricted
+        assert_not_restricted(u); check_words(text)
+        if adv.status in ("suspended", "rejected"): raise HTTPException(403, "Our team closed this business, so it can't reply")
+    was = r.value.get("status"); r.value = {**r.value, "status": b.status, "updatedAt": M.now_ms(), "updatedBy": u.handle, **({"reply": text, "repliedAt": M.now_ms()} if text else {})}
+    if text or b.status == "replied" != was:      # told once, and again for a new answer
         from .business_notify import enquiry_replied      # R169 s11 (features.bizNotifyReply): its own kind, the person can turn it off
-        if not enquiry_replied(db, adv, r.value["from"], r.value["subject"]):
-            db.add(M.Notice(user_id=r.value["from"], kind="system", title=f"{adv.business_name} replied to your enquiry", body=r.value["subject"][:120]))
+        if not enquiry_replied(db, adv, r.value["from"], r.value["subject"], text):
+            db.add(M.Notice(user_id=r.value["from"], kind="system", title=f"{adv.business_name} replied to your enquiry", body=text or r.value["subject"][:120], route="CompanyEnquiry", params={"id": adv.id, "name": adv.business_name}))
     audit(db, u.handle, "org.enquiry_status", f"{eid} {b.status}"); db.commit()
     return _view(db, r.value)

@@ -426,7 +426,7 @@ export function NewPost({ navigation, route }: any) {
             local && first && !isNoEdit(first.edit) ? <EditedMedia uri={local.uri} edit={toApiEdit(first.edit, first.file.width, first.file.height)} radius={26}>{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</EditedMedia> :
             <Media uri={local?.uri} hue={hue} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26}>
               {mode === 'story' && text ? <Text style={s.storyText}>{text}</Text> : null}{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}
-              {!local ? <Pressable accessibilityRole="button" onPress={() => setHue((hue + 47) % 360)} style={s.coverBtn} accessibilityLabel={$t("app.screens.Studio.change_cover_colour", "Change cover colour")}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Studio.generated_cover_tap_to_change", "Generated cover · tap to change")}</Text></Pressable> : null}
+              {!local ? <Pressable accessibilityRole="button" onPress={() => setHue((hue + 47) % 360)} style={s.coverBtn} accessibilityLabel={$t("app.screens.Studio.change_cover_colour", "Change cover colour")}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Studio.generated_cover_tap_to_change", "Colour cover · tap to change")}</Text></Pressable> : null}
             </Media>
           )}
         </View>

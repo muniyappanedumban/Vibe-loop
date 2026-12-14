@@ -12,7 +12,7 @@ import { moduleCall, online, useSession } from '../lib/api';
 import { LANG_NAMES, t as $t, useConfig } from '../lib/config';
 import { useMediaTray } from '../lib/media';
 import { rupees } from '../lib/billPreview';
-import { AD_LANGS, AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
+import { AD_LANGS, AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, fromRaji, type RajiFill, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
 
 const call = moduleCall('ads'); const K = 'app.ads.shopAd.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 const idOf = encodeURIComponent;
@@ -29,9 +29,9 @@ type Quote = { rate?: { cpm: number } | null; estImpressions?: { min: number; ma
 const STEPS = () => [$t(K + 's_what', 'What'), $t(K + 's_where', 'Where'), $t(K + 's_much', 'How much'), $t(K + 's_check', 'Check')];
 
 export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any; full: () => void }) {
-  const { toast, show } = useToast(); const tray = useMediaTray(1); const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [pick, setPick] = useState(false), [tried, setTried] = useState(false);
+  const { toast, show } = useToast(); const tray = useMediaTray(1); const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [pick, setPick] = useState(false), [tried, setTried] = useState(false), [refused, setRefused] = useState('');
   const [biz, setBiz] = useState<'ok' | 'none' | string | null>(null); const [bg, setBg] = useState<any>(null); const [brands, setBrands] = useState<{ id: string; name: string }[] | null>(null);
-  const [e, setE] = useState<Easy>({ line: '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); };
+  const [e, setE] = useState<Easy>({ line: '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); setRefused(''); };
   const [saved, setSaved] = useState<{ id: string; key: string; quote: Quote } | null>(null); const up = useRef<{ item: string; url: string } | null>(null);
   const loadBiz = () => { setBiz(null); call<any>('GET', '/business/account').then(a => { setBg(a?.policy?.radius?.map ?? null); setBiz('ok');
     if (a?.needsBrand) { set({ needsBrand: true }); call<any[]>('GET', '/business/brands').then(l => setBrands(l.filter(b => b.status === 'active')), () => setBrands([])); } }, x => setBiz(x?.status === 404 ? 'none' : String(x?.message ?? ''))); };
@@ -51,7 +51,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
       setStep(3);
     } catch (x: any) { show(x.message, 'err'); } finally { release(); setBusy(false); }
   };
-  const send = async () => { if (busy || !saved) return; setBusy(true); try { await call('POST', `/business/campaigns/${idOf(saved.id)}/submit`); show($t(K + 'sent', 'Sent. Our team checks it before it runs.')); setTimeout(() => navigation.replace('BusinessCampaign', { id: saved.id }), 700); } catch (x: any) { show(x.message, 'err'); } finally { setBusy(false); } };
+  const send = async () => { if (busy || !saved) return; setBusy(true); setRefused(''); try { await call('POST', `/business/campaigns/${idOf(saved.id)}/submit`); show($t(K + 'sent', 'Sent. Our team checks it before it runs.')); setTimeout(() => navigation.replace('BusinessCampaign', { id: saved.id }), 700); } catch (x: any) { setRefused(x.message); } finally { setBusy(false); } };
   const next = () => { if (no) return setTried(true); setTried(false); if (step === 2) check(); else setStep(step + 1); };
   const names = STEPS(), q = saved?.quote, sum = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: 4 }}><Text style={[T.small, { width: 80 }]}>{a}</Text><Text style={[T.body, { flex: 1, textAlign: 'right' }]}>{b}</Text></View>;
   if (biz !== 'ok') return <Screen><Header title={$t(K + 'easy', 'Easy ad')} />{biz === null ? <LoadState loading /> : biz === 'none' ? <Card><Text style={T.h3}>{$t(K + 'first', 'First, your business')}</Text><Text style={[T.body, { marginTop: S.xs }]}>{$t(K + 'first_sub', 'Tell us the name of your shop once. Then an ad takes four steps.')}</Text>
@@ -60,6 +60,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
     <Header title={$t(K + 'easy', 'Easy ad')} sub={$t(K + 'step', 'Step {n} of 4: {name}').replace('{n}', String(step + 1)).replace('{name}', names[step])} onBack={step ? () => { setStep(step - 1); setTried(false); } : undefined} />
     <View accessible={false} style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{names.map((_, i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= step ? C.violet : C.line }} />)}</View>
     {step === 0 ? <>
+      {o.on.raji ? <AskRaji onFill={f => setE(v => fromRaji(v, f))} /> : null}
       <Card><Text style={T.h3}>{$t(K + 'photo', 'Your photo')}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'photo_sub', 'A clear photo of what you sell. You can leave it out.')}</Text><MediaTray tray={tray} allow="images" magic="ads" onError={m => show(m, 'err')} editable={false} /></Card>
       <Card style={{ marginTop: S.md }}><Field label={$t(K + 'line', 'One line')} value={e.line} onChangeText={line => set({ line })} maxLength={80} placeholder={$t(K + 'line_eg', 'Hot tea and bajji, ₹25')} /><Text style={T.small}>{$t(K + 'line_sub', 'Write it as you would say it.')}</Text>
         <View style={{ height: S.md }} /><Field label={$t(K + 'url', 'Website (optional)')} value={e.url} onChangeText={x => set({ url: x.trim() })} autoCapitalize="none" keyboardType="url" maxLength={300} placeholder="https://" /><Text style={T.small}>{$t(K + 'url_sub', 'No website? With a photo, people get a button to message you.')}</Text></Card>
@@ -70,7 +71,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
         <Row icon="pin" title={e.at ? e.at.label : $t(K + 'shop_at', 'Where is your shop?')} sub={e.at ? $t(K + 'change', 'Tap to change') : $t(K + 'search', 'Search for the street or town')} onPress={() => setPick(true)} />
         <View style={wrap}>{kmChoices(o.radius).map(k => <Chip key={k} label={`${k} km`} active={e.km === k} onPress={() => set({ km: k })} />)}</View>
         {e.at ? <RadiusMap at={e.at} km={e.km} bg={bg} /> : null}
-        <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'near_sub', 'We know people’s place only to about 1 km, so a small circle is a close guess.')}</Text></>}
+        <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'near_sub', 'We go by the PIN code people put in their profile, so a small circle is a close guess.')}</Text></>}
       <LocationPicker visible={pick} onClose={() => setPick(false)} onPick={p => { if (p && p.lat != null && p.lng != null) set({ at: { lat: p.lat, lng: p.lng, label: p.place } }); else if (p) show($t(K + 'from_list', 'Choose a place from the list, so we know where it is'), 'err'); else set({ at: null }); }} /></Card>
     : step === 2 ? <>
       <Card><Field label={$t(K + 'budget', 'Budget in all (₹)')} value={e.budget} onChangeText={x => set({ budget: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={6} />
@@ -88,10 +89,23 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
       {(q?.problems ?? []).map(p => <Text key={p} accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{p}</Text>)}
       <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'draft', 'An estimate, not a promise. It is saved as a draft. Our team checks the ad before it runs, and nothing is charged before that.')}</Text></Card>}
     {tried && no ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.body, { color: C.danger, marginTop: S.sm }]}>{no}</Text> : null}
+    {step === 3 && refused ? <View style={{ marginTop: S.md }}><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.body, { color: C.danger }]}>{refused}</Text>
+      {/\bPAN\b/.test(refused) ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'add_pan', 'Add PAN')} onPress={() => navigation.navigate('PayoutDetails')} /> : /wallet/.test(refused) ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'add_money', 'Add money')} onPress={() => navigation.navigate('Business')} /> : null}</View> : null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: S.lg }}>{step ? <Btn kind="ghost" style={{ flex: 1 }} title={$t(K + 'back', 'Back')} disabled={busy} onPress={() => { setStep(step - 1); setTried(false); }} /> : null}
-      <Btn style={{ flex: 1 }} title={busy ? '…' : step < 3 ? $t(K + 'next', 'Next') : $t(K + 'send', 'Send for a check')} disabled={busy || (step === 3 && !saved)} onPress={step < 3 ? next : send} /></View>
+      <Btn style={{ flex: 1 }} title={busy ? '…' : step < 3 ? $t(K + 'next', 'Next') : $t(K + 'send', 'Send ad')} disabled={busy || (step === 3 && !saved)} onPress={step < 3 ? next : send} /></View>
     {step === 0 ? <Btn kind="ghost" style={{ marginTop: S.md }} title={$t(K + 'full', 'Use the full form')} onPress={full} /> : null}
   </Screen>{toast}</View>;
+}
+
+/** RAJI fills the form from the shop's own words and says why. Nothing is saved or sent: the shop checks each step and goes on itself. */
+function AskRaji({ onFill }: { onFill: (f: RajiFill['form']) => void }) {
+  const [idea, setIdea] = useState(''), [why, setWhy] = useState<RajiFill['why'] | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const go = async () => { if (busy) return; setBusy(true); setErr(null); setWhy(null); try { const r = await call<RajiFill>('POST', '/rji/ads/draft', { goal: 'sales', idea: idea.trim(), fill: true }); onFill(r.form); setWhy(r.why); } catch (x: any) { setErr(x.message); } finally { setBusy(false); } };
+  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'raji', 'Let RAJI fill this in')}</Text>
+    <Field label={$t(K + 'raji_say', 'Say what you sell and how much you want to spend')} value={idea} onChangeText={setIdea} maxLength={600} multiline placeholder={$t(K + 'raji_eg', 'I have a tea shop, 500 rupees for 5 days, only in the evening')} />
+    <Btn small style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={busy ? '…' : $t(K + 'raji_go', 'Fill the form')} disabled={busy || idea.trim().length < 3} onPress={go} />
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{err}</Text> : null}
+    {why ? <View accessibilityLiveRegion="polite" style={{ marginTop: S.sm, gap: 4 }}>{why.map(x => <Text key={x.field} style={T.small}>{x.text}</Text>)}<Text style={T.small}>{$t(K + 'raji_note', 'Nothing is saved or sent. Check each step and change what you like.')}</Text></View> : null}</Card>;
 }
 
 /** The state in the server's words, with the time it changes by itself. */
@@ -102,16 +116,18 @@ export function stateLine(s: AdState): string {
   if (s.key === 'stopped') return s.reason ? $t(K + 'l_reason', 'Reason: {r}').replace('{r}', s.reason) : $t(K + 'l_stopped', 'Write to us if you have a question.');
   return s.key === 'running' ? $t(K + 'l_running', 'People can see it now.') : '';
 }
+const ABOUT = (): [string, string][] => [['retail', $t(K + 'a_retail', 'Shop or products')], ['food', $t(K + 'a_food', 'Food')], ['education', $t(K + 'a_education', 'Education')], ['entertainment', $t(K + 'a_entertainment', 'Entertainment')], ['tech', $t(K + 'a_tech', 'Phones and computers')], ['services', $t(K + 'a_services', 'Services')], ['travel', $t(K + 'a_travel', 'Travel')], ['beauty', $t(K + 'a_beauty', 'Beauty or clothes')], ['fitness', $t(K + 'a_fitness', 'Fitness')], ['local', $t(K + 'a_local', 'Local event or news')],
+  ['jobs', $t(K + 'jobs', 'A job')], ['property', $t(K + 'property', 'A house, land or rent')], ['loans', $t(K + 'loans', 'A loan or credit')], ['other', $t(K + 'a_other', 'Something else')]];
 const DEVICE_WORDS = (): Record<string, string> => ({ mobile: $t(K + 'd_mobile', 'Phone'), tablet: $t(K + 'd_tablet', 'Tablet'), computer: $t(K + 'd_computer', 'Computer'), android: 'Android', iphone: 'iPhone', web: $t(K + 'd_web', 'Website') });
 /** Who sees a full-form ad, and when: every part draws only while its own switch is on. */
-export function AdWho({ o, w, onChange, targeting, circle, bg }: { /** a circle is chosen already: it can't go together with drawn areas */ circle: boolean; bg?: { url: string; credit?: string } | null; o: AdOptions; w: Who; onChange: (w: Who) => void; /** the whole choice so far, for the count */ targeting: Record<string, unknown> }) {
+export function AdWho({ o, w, onChange, targeting, circle, bg, asks }: { /** the ad's button opens a chat or a form */ asks: boolean; /** a circle is chosen already: it can't go together with drawn areas */ circle: boolean; bg?: { url: string; credit?: string } | null; o: AdOptions; w: Who; onChange: (w: Who) => void; /** the whole choice so far, for the count */ targeting: Record<string, unknown> }) {
   const set = (x: Partial<Who>) => onChange({ ...w, ...x }), flip = (l: string[], v: string) => l.includes(v) ? l.filter(x => x !== v) : [...l, v];
-  const [n, setN] = useState<{ key: string; text: string } | null>(null), [busy, setBusy] = useState(false); const no = whoProblem(w, o), key = JSON.stringify(targeting), people = o.on.age || o.on.gender, open = mayNarrow(w, o);
+  const [n, setN] = useState<{ key: string; text: string } | null>(null), [busy, setBusy] = useState(false); const no = whoProblem(w, o, asks), key = JSON.stringify(targeting), people = o.on.age || o.on.gender, open = mayNarrow(w, o);
   const count = async () => { if (busy || no) return; setBusy(true); try { const b = (await call<any>('POST', '/business/campaigns/estimate', { targeting }))?.audience?.bucket; if (b) setN({ key, text: $t(K + 'match', '{n} people match today. It is a guess, not a promise.').replace('{n}', b[0].toUpperCase() + b.slice(1)) }); } catch (x: any) { setN({ key, text: x.message }); } finally { setBusy(false); } };
   const pick = (title: string, sub: string | null, all: [string, string][], on: (k: string) => boolean, press: (k: string) => void) => <View style={{ marginTop: S.md }}><Text style={T.h3}>{title}</Text>{sub ? <Text style={T.small}>{sub}</Text> : null}<View style={wrap}>{all.map(([k, l]) => <Chip key={k} label={l} active={on(k)} onPress={() => press(k)} />)}</View></View>;
   const D = DEVICE_WORDS();
   return <Card style={{ marginTop: S.md }}><Text style={T.h2}>{$t(K + 'more', 'More choices')}</Text><Text style={T.small}>{$t(K + 'more_sub', 'You can leave all of these. Then everyone sees it.')}</Text>
-    {people ? pick($t(K + 'kind', 'Is the ad about one of these?'), open ? null : $t(K + 'kind_no', 'These ads must go to everyone, so age and women or men can’t be chosen.'), [['', $t(K + 'kind_none', 'No')], ['jobs', $t(K + 'jobs', 'A job')], ['property', $t(K + 'property', 'A house or land')], ['loans', $t(K + 'loans', 'A loan')]], k => w.kind === k, k => set({ kind: k as Who['kind'] })) : null}
+    {people ? pick($t(K + 'about', 'What is this ad about?'), open ? $t(K + 'about_sub', 'Needed when you choose an age, or women or men.') : $t(K + 'kind_no', 'These ads must go to everyone, so age and women or men can’t be chosen.'), ABOUT(), k => w.kind === k, k => set({ kind: w.kind === k ? '' : k })) : null}
     {o.on.age && open ? <>{pick($t(K + 'age', 'Age'), null, [['', $t(K + 'any_age', 'Any age')], ...Object.keys(AGES).map(k => [k, k] as [string, string]), ['own', $t(K + 'own', 'Choose ages')]], k => w.ages === k, k => set({ ages: k }))}
       {w.ages === 'own' ? <View style={{ flexDirection: 'row', gap: S.md, marginTop: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'from', 'From')} value={w.from} onChangeText={x => set({ from: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} placeholder="18" /></View><View style={{ flex: 1 }}><Field label={$t(K + 'till', 'To')} value={w.to} onChangeText={x => set({ to: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} placeholder="65" /></View></View> : null}</> : null}
     {o.on.gender && open ? pick($t(K + 'gender', 'Women or men'), w.gender ? $t(K + 'gender_sub', 'Only people who chose to tell us are reached.') : null, [['', $t(K + 'everyone', 'Everyone')], ['women', $t(K + 'women', 'Women')], ['men', $t(K + 'men', 'Men')]], k => w.gender === k, k => set({ gender: k as Who['gender'] })) : null}

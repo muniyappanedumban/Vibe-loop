@@ -183,3 +183,73 @@ def test_hello_is_greeted_and_a_general_question_never_gets_a_help_page(client, 
     assert r["kind"] == "unknown" and r["say"] == "I don't know." and seen == []          # no model here: an honest "I don't know", not an unrelated page
     r = client.post("/raji/ask", headers=riya, json={"text": "how do I change my password?"}).json()
     assert r["kind"] == "app" and seen == ["how do I change my password?"]
+
+
+def test_ev_charging_and_emergency_answers_are_plain_and_honest(client, riya, admin, raji, on):
+    """vibeloop1, 14 Dec: Travel and VibeMap answers from our own data only; "I don't know" when the data has nothing; 112 always."""
+    from app.cache import cache
+    at = {"lat": 9.967, "lng": 76.24}
+    assert client.post("/admin/travel/places", headers=admin, json={"area": "Testpur", "places": [
+        {"id": "ev1", "name": "Testpur Charge Point", "kind": "charging_station", "lat": 9.9672, "lng": 76.2402}, {"id": "hp1", "name": "Testpur Hospital", "kind": "hospital", "lat": 9.9675, "lng": 76.2405},
+        {"id": "pl1", "name": "Testpur Police Station", "kind": "police", "lat": 9.9680, "lng": 76.2410}]}).status_code == 200
+    # switches off: EV is closed, the emergency answer still says 112 and nothing else
+    for k in ("travelChargers", "travelEmergency"): assert client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": False}).status_code == 200
+    cache.clear()
+    r = client.post("/raji/ask", headers=riya, json={"text": "ev charging near me", **at}).json(); assert r["kind"] == "unknown" and "places" not in r
+    r = ask(client, riya, "ambulance number please").json()
+    assert r["kind"] == "emergency" and [n["n"] for n in r["numbers"]] == ["112"] and "112" in r["say"] and "not an emergency service" in r["say"] and "open" not in r
+    for k in ("travelChargers", "travelEmergency"): assert client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": True}).status_code == 200
+    cache.clear()
+    r = ask(client, riya, "nearest ev charger").json(); assert r["kind"] == "needPoint" and r["group"] == "charge"
+    r = client.post("/raji/ask", headers=riya, json={"text": "EV charging station near me", **at}).json()
+    assert r["kind"] == "places" and [p["name"] for p in r["places"]] == ["Testpur Charge Point"] and "can't see whether a charger is free" in r["say"]
+    r = client.post("/raji/ask", headers=riya, json={"text": "charging point nearby", "lat": 20.5, "lng": 80.5}).json()
+    assert r["places"] == [] and "I don't know of any" in r["say"]
+    r = ask(client, riya, "emergency help numbers").json()
+    assert r["kind"] == "emergency" and [n["n"] for n in r["numbers"]][:3] == ["112", "108", "101"] and r["open"] == "Emergency" and r["needPoint"] is True and r["hospitals"] == []
+    r = client.post("/raji/ask", headers=riya, json={"text": "I had an accident", **at}).json()
+    assert [p["name"] for p in r["hospitals"]] == ["Testpur Hospital"] and [p["name"] for p in r["police"]] == ["Testpur Police Station"] and "112" in r["say"]
+    r = client.post("/raji/ask", headers=riya, json={"text": "police helpline", "lat": 20.5, "lng": 80.5}).json()
+    assert r["hospitals"] == [] and r["police"] == [] and "I don't know a hospital or police station" in r["say"]
+    assert raji == []      # never a model
+
+
+def test_directions_name_a_known_place_and_never_guess(client, riya, admin, raji, on, monkeypatch):
+    """Owner 14 Dec: RAJI starts directions in the map. rajiDirections is OFF by default; the place comes from our map data or RAJI says it does not know."""
+    at = {"lat": 9.967, "lng": 76.24}
+    assert client.post("/admin/travel/places", headers=admin, json={"area": "Testpur", "places": [
+        {"id": "dh1", "name": "Testpur Hospital", "kind": "hospital", "lat": 9.9675, "lng": 76.2405}, {"id": "dt1", "name": "Meenakshi Tea House", "kind": "tea_stall", "lat": 9.9690, "lng": 76.2420}]}).status_code == 200
+    assert BASE["features"]["rajiDirections"] is False
+    r = client.post("/raji/ask", headers=riya, json={"text": "directions to Meenakshi Tea House", **at}).json(); assert r["kind"] != "directions"      # off: not this answer
+    monkeypatch.setitem(BASE["features"], "rajiDirections", True)
+    r = client.post("/raji/ask", headers=riya, json={"text": "Directions to Meenakshi Tea House please", **at}).json()
+    assert r["kind"] == "directions" and r["to"]["name"] == "Meenakshi Tea House" and r["to"]["km"] < 1 and "straight line" in r["say"] and "don't know the road distance" in r["say"]
+    r = ask(client, riya, "take me to meenakshi tea").json(); assert r["kind"] == "directions" and r["to"]["id"] == "dt1" and "km" not in r["to"]      # a name needs no point
+    r = ask(client, riya, "how do I get to the nearest hospital").json(); assert r["kind"] == "needPoint" and r["group"] == "health"
+    r = client.post("/raji/ask", headers=riya, json={"text": "navigate to the nearest hospital", **at}).json(); assert r["kind"] == "directions" and r["to"]["name"] == "Testpur Hospital"
+    r = ask(client, riya, "directions to Zzyzx Palace").json(); assert r["kind"] == "directions" and r["to"] is None and "I don't know Zzyzx Palace" in r["say"] and r["open"] == "CityMap"
+    assert ask(client, riya, "how do I reach more people").json()["kind"] != "directions"                 # not a place: another answer takes it
+
+
+def test_without_a_model_the_suggested_questions_still_get_an_answer(client, riya, raji, monkeypatch):
+    """Production has no model: RAJI's own STARTERS and "what is RAJI" must not end in "I don't know"."""
+    import re as _re
+    from pathlib import Path
+    monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: None)
+    src = (Path(__file__).parents[2] / "mobile/src/lib/raji.ts").read_text(encoding="utf-8")
+    starters = _re.findall(r"'([^']+)'", _re.search(r"STARTERS = \[(.*?)\];", src)[1]); assert len(starters) >= 4
+    for q in (*starters, "what is RAJI", "what can you do"): assert ask(client, riya, q).json()["kind"] in ("app", "fixed"), q
+    assert ask(client, riya, "What is 18% GST on ₹500?").json()["say"] == "18% on ₹500 is ₹90. With it, the total is ₹590."
+    assert ask(client, riya, "What is the capital of India?").json()["kind"] == "unknown"              # still honest
+
+def test_sums_are_exact_or_left_alone():
+    from app.raji_basics import basic, sums
+    assert sums("12.5% of 80") == "12.5% of 80 is 10." and "You pay ₹1,000" in sums("20% off 1,250")
+    assert sums("125000 + 275000") == "That is 4,00,000." and sums("what is 10 / 4?") == "That is 2.5." and sums("10/3") == "That is about 3.33."
+    assert "zero" in sums("5 / 0") and sums("0.1 + 0.2") == "That is 0.3." and sums("3 - 10") == "That is -7."
+    for q in ("call me on 98765 43210", "2 + 3 * 4", "flat 12-4 near the temple", "I was born on 12/4"): assert sums(q) is None, q
+    assert basic("how to cook rice") is None
+
+def test_a_word_before_the_thing_to_make():
+    m = Z.MAKE_ASK.match("make a birthday poster for Asha"); assert m["what"] == "poster" and m["pre"] == "birthday "
+    assert Z.MAKE_ASK.match("make a poster")["pre"] == "" and Z.MAKE_ASK.match("make money with my video") is None

@@ -41,7 +41,7 @@ export function DeleteAccount({ navigation }: any) {
       const r = await call<any>('POST', '/me/delete', { confirm });
       const me = useSession.getState().activeId; await signOut(); await forgetSealed(me);
       if (me) await (r.deleted ? deleteMyDay(me) : r.deleteAt ? myDayLeaves(me, r.deleteAt) : Promise.resolve()).catch(() => {});      // My Day notes are only on this phone
-      navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+      navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] });
       if (r.deleted) return;
     } catch (e: any) { if (e?.status === 403 || e?.status === 409) setAskTeam(true); show(e.message, 'err'); } finally { setBusy(false); }
   };
@@ -93,7 +93,7 @@ export function DeactivateAccount({ navigation }: any) {
       const sec = secret.trim(); const body: any = { confirm: confirm.trim() };
       if (sec) /^\d{6}$/.test(sec) ? (body.totp = sec) : (body.password = sec);
       await call('POST', '/me/deactivate', body);
-      await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+      await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] });
     } catch (e: any) { if (e?.status === 403 && !/suspended/i.test(String(e.message))) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
     finally { setBusy(false); }
   };
@@ -192,7 +192,7 @@ export function AccountStanding({ navigation }: any) {
           {d.appeals.length ? <Section title={$t("app.screens.Privacy.your_appeals", "Your appeals")}><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? noGreen('#0D795C') : a.status === 'open' ? C.tangerine : C.inkSoft}
             title={`${KIND[a.kind] ?? a.kind} · ${a.status === 'open' ? 'under review' : a.status === 'reversed' ? 'reversed' : 'decision kept'}`} sub={[a.note, ago(a.at)].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
           {!d.suspended && !navigation.canGoBack() ? <Btn title={$t("app.screens.Privacy.continue_to_vibeloop", "Continue to LoopVib")} style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
-          {d.suspended ? <Btn kind="ghost" title={$t("app.screens.Privacy.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} /> : null}
+          {d.suspended ? <Btn kind="ghost" title={$t("app.screens.Privacy.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); }} /> : null}
         </>)}
       </Screen>
       {toast}

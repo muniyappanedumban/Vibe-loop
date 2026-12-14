@@ -64,7 +64,7 @@ export function FadeInUp({ children, index = 0, delay = 0, distance = 14, style 
 }
 
 /** Number that counts up to `value` (formats with `format`). Instant under Reduce Motion. */
-export function CountUp({ value, format = (n: number) => String(Math.round(n)), duration = 900, style }: { value: number; format?: (n: number) => string; duration?: number; style?: StyleProp<TextStyle> }) {
+export function CountUp({ value, format = (n: number) => String(Math.round(n)), duration = 900, style, fit }: { value: number; format?: (n: number) => string; duration?: number; style?: StyleProp<TextStyle>; fit?: boolean }) {
   const rm = useReduceMotion(); const [n, setN] = useState(rm ? value : 0); const from = useRef(0);
   useEffect(() => {
     if (rm || !Number.isFinite(value)) { setN(value); from.current = value; return; }
@@ -72,7 +72,7 @@ export function CountUp({ value, format = (n: number) => String(Math.round(n)), 
     Animated.timing(a, { toValue: value, duration, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => { from.current = value; });
     return () => { a.removeListener(id); a.stopAnimation(); };
   }, [value, rm]);
-  return <Text style={style}>{format(n)}</Text>;
+  return <Text style={style} {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true } : null)}>{format(n)}</Text>;
 }
 
 /** Skeleton block with a soft pulse — use instead of spinners while content loads. */

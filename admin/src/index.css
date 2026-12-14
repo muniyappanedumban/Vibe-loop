@@ -302,7 +302,8 @@ nav em { background: var(--accent); }
 .card { border-radius: var(--r2); box-shadow: 0 1px 2px rgba(17,17,19,.04); padding: 18px 20px; }
 .card-h h3 { font-size: 14px; }
 .card.ink { background: #fff; color: var(--ink); border-color: var(--line); } .card.ink small, .card.ink .note { color: var(--inkSoft); } .card.ink .frow { border-color: #F0F0F2; }
-.card.ink .tg { background: #DADAE0; }
+.card.ink .tg { background: #DADAE0; } .card.ink .tg.on { background: var(--accent); } .card.ink .tg.danger.on { background: var(--danger); }
+.waitline { display: block; margin-top: 4px; color: var(--ink) !important; font-weight: 600; }
 .btn { border-radius: 8px; font-weight: 550; padding: 8px 14px; }
 .btn:hover { transform: none; filter: brightness(.97); }
 .btn.sm { padding: 5px 11px; font-size: 12.5px; }
@@ -689,3 +690,6 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .easymore > summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
 .easymore[open] { padding-bottom: 14px; }
 .easykey { display: block; font-size: 11px; opacity: .65; }
+/* a stop that is ON reads ON at a glance: colour and word */
+.tgw:has(.tg.danger.on) em { color: var(--danger); }
+.lookpick { padding: 6px 8px; border-radius: 99px; font-size: 13px; }

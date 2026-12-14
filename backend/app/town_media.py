@@ -73,7 +73,7 @@ class MediaIn(BaseModel): url: str = Field(pattern=URL); caption: str = Field(de
 
 @router.post("/towns/{tid}/media")
 def share(tid: str, b: MediaIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    _on(db, u); t, _ = C.member(db, tid, u); mf = C.own_file(db, u, b.url)
+    _on(db, u); t, mem = C.member(db, tid, u); from .group_perms import need_post; need_post(db, t, mem, u); mf = C.own_file(db, u, b.url)
     if mf.kind not in ("image", "video") or not (mf.mime or "").startswith(("image/", "video/")): raise HTTPException(400, "Only photos and videos go in the media tab")
     mid = "md" + secrets.token_hex(6); now = M.now_ms()
     db.add(M.KV(ns=NS, key=f"{t.id}:{mid}", value={"town": t.id, "by": u.id, "url": b.url, "kind": mf.kind, "caption": b.caption.strip(), "at": now}))

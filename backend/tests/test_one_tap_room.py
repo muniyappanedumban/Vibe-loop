@@ -32,3 +32,10 @@ def test_banned_person_cannot_come_back_by_link(client, riya, on):
     with SessionLocal() as db: db.add(M.GroupBan(conv_id=j["conv"]["id"], user_id="u5", by="riya")); db.commit()
     a5 = u(client, "u5")
     assert client.post(f"/qr/scan/{j['invite']['token']}", headers=a5, json={}).status_code == 403
+
+
+def test_the_invite_page_opens_the_app_and_says_nothing_about_the_room(client, riya, on):
+    tok = client.post("/rooms/one-tap", headers=riya, json={"title": "Secret plan"}).json()["invite"]["token"]
+    r = client.get(f"/_site/qr/{tok}"); assert r.status_code == 200 and f'href="loopvib://qr/{tok}"' in r.text and "Secret plan" not in r.text
+    assert "noindex" in r.text and r.headers["cache-control"] == "no-store" and r.headers["referrer-policy"] == "no-referrer"
+    assert client.get("/_site/qr/%22onclick").status_code == 404 and client.get("/_site/qr/short").status_code == 404

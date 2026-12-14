@@ -1,6 +1,7 @@
 // My Day: one walk, jog or ride at a time, kept while the person looks at other screens. The phone's place is read only between Start and Stop,
 // only while LoopVib is open, and stays on this phone. Steps come from the phone's own counter where it has one (expo-sensors, from the next app build).
 import { create } from 'zustand';
+import { askPlace } from './placePerm';
 import { Platform } from 'react-native';
 import { addPoint, lengthOf, thin, type Mode, type Pt, type Trip } from './myDayMove';
 import { dayOf, saveMyDay } from './myDayStore';
@@ -25,7 +26,7 @@ async function watch(): Promise<void> {
 export async function startWalk(mode: Mode): Promise<'ok' | 'no-permission' | 'no-place'> {
   if (useWalk.getState().on) return 'ok';
   try {
-    const L = require('expo-location'); if (!(await L.requestForegroundPermissionsAsync()).granted) return 'no-permission';
+    const L = require('expo-location'); if (!(await askPlace(L)).granted) return 'no-permission';
     useWalk.setState({ on: true, paused: false, mode, line: [], metres: 0, from: Date.now(), before: 0, uid: useSession.getState().activeId }); await watch(); return 'ok';
   } catch { off(); useWalk.setState({ on: false }); return 'no-place'; }
 }

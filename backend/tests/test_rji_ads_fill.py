@@ -22,7 +22,7 @@ def test_fills_from_words_asks_for_the_map_and_saves_nothing(client, riya, admin
     ready(client, admin, riya, on, sw); n = count()
     r = fill(client, riya, "I have a tea shop in Dharmapuri, 500 rupees"); assert r.status_code == 200, r.text
     r = r.json(); assert r["sent"] is False and r["submit"] is None and r["missing"] == ["place"]
-    assert r["form"]["budget"] == 50000 and r["form"]["days"] == 7 and "tea shop" in r["form"]["line"]
+    assert r["form"]["budget"] == 50000 and r["form"]["days"] == 7 and r["form"]["line"] == "Tea shop in Dharmapuri"
     why = {w["field"]: w["text"] for w in r["why"]}; assert "Dharmapuri" in why["place"] and "map" in why["place"] and "₹500" in why["budget"]
     assert count() == n                                                                                    # nothing was created
 
@@ -39,9 +39,9 @@ def test_evenings_and_hold_follow_their_own_switches(client, riya, admin, on, no
     r = fill(client, riya, "Tea shop 500 rupees, run it only in the evenings, hold it till Friday", place=CIRCLE).json()
     assert "slots" not in r["form"] and r["hold"] is None                                                   # both parts are off: said so, not done
     assert {"slots", "hold"} <= {w["field"] for w in r["why"]}
-    sw("adsSlots", "adsHold")
+    from tests.test_shop_slots import seed, EVE, NIGHT; seed([]); sw("adsSlots", "adsHold")      # staff took every time away
     assert "no such time" in {w["field"]: w["text"] for w in fill(client, riya, "Tea shop 500 rupees in the evenings", place=CIRCLE).json()["why"]}["slots"]
-    from tests.test_shop_slots import seed, EVE, NIGHT; seed([EVE, NIGHT]); cache.clear()
+    seed([EVE, NIGHT]); cache.clear()
     r = fill(client, riya, "Tea shop 500 rupees, run it only in the evenings, hold it till Friday", place=CIRCLE, campaignId="cmp_x").json()
     assert r["form"]["slots"] == ["evening"] and r["hold"]["until"] > M.now_ms() and r["hold"]["submit"]["path"] == "/business/campaigns/cmp_x/hold"
     assert fill(client, riya, "Tea shop 500 rupees", place=CIRCLE, slots=["midnight-xyz"]).status_code == 400
@@ -49,9 +49,18 @@ def test_evenings_and_hold_follow_their_own_switches(client, riya, admin, on, no
 def test_same_rules_as_the_form_and_off_is_gone(client, riya, admin, on, no_model, sw):
     ready(client, admin, riya, on, sw)
     assert fill(client, riya, "Tea shop 500 rupees", place={"lat": 999, "lng": 80, "km": 3}).status_code in (400, 422)
-    r = fill(client, riya, "Tea shop 5 rupees", place=CIRCLE).json(); assert r["missing"] == ["budget"] and r["submit"] is None
+    r = fill(client, riya, "Tea shop 5 rupees", place=CIRCLE).json(); assert r["missing"] == ["budget", "line"] and r["submit"] is None
     ads_on(client, admin, radius={"enabled": False, "minKm": 1, "maxKm": 20}); cache.clear()
     assert fill(client, riya, "Tea shop 500 rupees", place=CIRCLE).status_code == 400                       # the map is off for everyone: the same answer as the form
     sw("adsRajiFill", value=False)
     assert fill(client, riya, "Tea shop 500 rupees", place=CIRCLE).status_code == 404
     assert client.post("/rji/ads/draft", headers=riya, json={"goal": "sales", "idea": "Tea shop sale"}).status_code == 422   # the old draft still needs a budget
+
+def test_no_button_for_raji_while_raji_itself_is_off(client, riya, admin, on, no_model, sw):
+    ready(client, admin, riya, on, sw); got = lambda: client.get("/business/ads/options", headers=riya).json()["on"]["raji"]
+    assert got() is True; mine = lambda v: client.put("/rji/settings", headers=riya, json={"switches": {"ads": v}}); mine(False); assert got() is False; mine(True); assert got() is True
+    sw("rjiAds", value=False); assert got() is False
+
+def test_the_line_has_no_left_over_time_words(client, riya, admin, on, no_model, sw):
+    ready(client, admin, riya, on, sw)
+    assert fill(client, riya, "I have a tea shop in Dharmapuri, 800 rupees for 5 days, only in the evening").json()["form"]["line"] == "Tea shop in Dharmapuri"

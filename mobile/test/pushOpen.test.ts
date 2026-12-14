@@ -43,3 +43,13 @@ test('a tapped notification always lands somewhere: a tab in its section, its sc
   assert.deepEqual(landing('Marketplace', names), { screen: 'Notifications' }); assert.deepEqual(landing('ChatRoom', []), { screen: 'ChatRoom' });
   const s = __RFS(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8'); assert.match(s, /r\.incoming \|\| r\.peer \? <CallRoom/);   // never a call to nobody
 });
+
+test('a friend request opens the Friends page when the bar has no Friends tab (APK 219: it opened the chat list)', async () => {
+  const { pageFor } = await import('../src/lib/pushOpen');
+  assert.equal(pageFor('Friends', ['Chats', 'Vibes', 'ChatMe']), 'HushFriendsPage'); assert.equal(pageFor('Friends', ['Chats', 'Friends']), null); assert.equal(pageFor('Chats', []), null);
+  const s = __RFS(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8'); assert.match(s, /pageFor\(scr, navItems/);
+});
+test('the start screen has the look\'s own background; Send stays in sight while a photo is edited', () => {
+  assert.match(__RFS(new URL('../src/components/LaunchSplash.tsx', import.meta.url), 'utf8'), /s \? C\.ink : C\.bg/);
+  const m = __RFS(new URL('../src/chat/MarkupSheet.tsx', import.meta.url), 'utf8'); assert.ok(m.indexOf('</ScrollView>') < m.indexOf("onPress={() => send("));
+});

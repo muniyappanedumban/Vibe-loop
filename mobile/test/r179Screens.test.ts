@@ -18,6 +18,6 @@ test('downloads ask the server for each file (the author\'s setting), per accoun
 
 test('the library previews videos in the one player only while inAppPlayer is on', () => {
   const src = read('../src/screens/MediaLibrary.tsx');
-  assert.match(src, /features as any\)\.inAppPlayer === true/); assert.match(src, /open\?\.kind === 'video' && playerOn \? <MediaPlayer/);
+  assert.match(src, /features as any\)\.inAppPlayer === true/); assert.match(src, /open\?\.kind === 'video' \|\| open\?\.kind === 'audio'\) && playerOn \? <MediaPlayer/);
   assert.match(src, /\/me\/media-library\?section=/);
 });

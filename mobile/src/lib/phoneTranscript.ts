@@ -2,6 +2,7 @@
 // The voice note is turned into text on this phone with the phone's own recogniser, set to on-device only: the audio is not
 // sent to LoopVib or anyone else for this. Where the phone can't (web, no on-device model for the language), the caller
 // falls back to the server transcript (features.voiceTranscripts) or says so.
+import { permitted } from './pushTry';
 import { Platform } from 'react-native';
 
 import { bestOf, type PhoneText } from './phoneTranscriptCore';
@@ -17,7 +18,7 @@ export async function canOnPhone(lang: string): Promise<boolean> {
 export async function transcribeOnPhone(url: string, lang = 'en-IN'): Promise<PhoneText> {
   if (busy) throw new Error('Another voice note is being transcribed');
   const { ExpoSpeechRecognitionModule: S } = require('expo-speech-recognition');
-  const p = await S.requestPermissionsAsync(); if (!p?.granted) throw new Error('Speech recognition permission was not given');
+  if (!await permitted(S)) throw new Error('Speech recognition permission was not given');
   const F: any = await import('expo-file-system/legacy'); busy = true;
   const to = F.cacheDirectory + `vn-${Date.now()}.m4a`;
   try {

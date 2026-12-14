@@ -9,6 +9,7 @@ import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/
 import { call, online } from '../lib/api';
 import { pickMedia } from '../lib/media';
 import { savePng, saveFile } from '../lib/savePng';
+import { RajiDraft } from '../components/RajiDraft';
 import { DesignSheet, SheetRef } from '../components/DesignSheet';
 import { DesignKind, KINDS, KIND_ORDER, LOOKS, layout, lookOf, pixels, ready, fileName } from '../lib/designKinds';
 import { MakerState, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
@@ -49,6 +50,7 @@ export function DesignMaker({ route }: any) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{KIND_ORDER.map(n => <Chip key={n} label={$t(`${K}kind_${n}`, KINDS[n].name)} active={kind === n} onPress={() => pickKind(n)} />)}</View>
     {k.fields.map(f => <Field key={`${kind}.${f.key}`} label={$t(`${K}f_${kind}_${f.key}`, f.label)} placeholder={f.hint ? $t(`${K}h_${kind}_${f.key}`, f.hint) : undefined} value={v[f.key] ?? ''} maxLength={f.max}
       multiline={!!f.lines} numberOfLines={f.lines} onChangeText={(t: string) => setV(o => ({ ...o, [f.key]: t }))} />)}
+    {kind === 'resume' && st?.raji?.design ? <RajiDraft tool="design" hint={$t(K + 'raji_hint', 'Your work and what you are good at, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as “About you”')} use={t => setV(o => ({ ...o, about: t.slice(0, 300) }))} /> : null}
     {k.photo ? <Btn small kind="ghost" icon="image" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={photo ? $t(K + 'change_photo', 'Change photo') : $t(K + 'add_photo', 'Add your photo')} onPress={pick} /> : null}
     <Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'colour', 'Colour')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{LOOKS.map(l => <Chip key={l.key} label={$t(`${K}look_${l.key}`, l.name)} color={l.accent} active={look === l.key} onPress={() => setLook(l.key)} />)}</View>

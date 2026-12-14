@@ -37,7 +37,7 @@ input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border
 .spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .form-err{color:var(--bad);margin:8px 0}
-.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.table-wrap{position:relative;overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:.82rem;color:var(--muted)}td.nowrap,b.nowrap{white-space:nowrap}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.tabs button{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:99px;padding:5px 12px;cursor:pointer;text-transform:capitalize}.tabs .on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
 .steps{list-style:none;display:flex;gap:6px;padding:0;margin:0 0 8px;flex-wrap:wrap}.steps button{font:inherit;background:none;border:0;color:var(--muted);cursor:pointer;padding:6px 8px;border-radius:6px}.steps .on button{color:var(--brand);font-weight:700}.steps .done button{color:var(--text)}

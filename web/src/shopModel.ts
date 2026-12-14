@@ -9,6 +9,9 @@ export type Easy = { line: string; photo: string | null; how: 'circle' | 'pins';
 /** targeting.slots: the admin's times by id, the shop's own times, and the days. The server adds `list` (the times as they were when saved). */
 export type Times = { ids: string[]; own: { from: string; to: string }[]; days: string[] };
 
+export type RajiForm = { line?: string; budget?: number; days?: number; slots?: string[] };
+/** What RAJI understood goes in the form; what it didn't stays as it was. */
+export const fromRaji = (d: Easy, f: RajiForm): Easy => ({ ...d, ...(f.line ? { line: f.line } : {}), ...(f.budget ? { budget: String(f.budget / 100) } : {}), ...(f.days ? { days: String(f.days) } : {}), ...(f.slots ? { slots: f.slots } : {}) });
 export const shows = (o: Options | null | undefined, p: Part) => o?.on?.[p] === true;
 export const pinsOf = (text: string) => [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
@@ -52,7 +55,7 @@ export const anyone: People = { min: 18, max: 65, gender: '', devices: [], areas
 export const peopleOf = (t?: Record<string, unknown>): People => { const a = (t?.age ?? {}) as { min?: number; max?: number };
   return { min: a.min ?? 18, max: a.max ?? 65, gender: (t?.gender as People['gender']) ?? '', devices: (t?.devices as string[]) ?? [], areas: (t?.areas as Area[]) ?? [], category: String(t?.category ?? '') }; };
 /** Ads for jobs, property and loans can't choose age or gender: those are left out, and the form says so. */
-export const peopleOut = (p: People, noAgeGender: string[] = ['jobs', 'property', 'loans']) => { const open = !noAgeGender.includes(p.category);
+export const peopleOut = (p: People, noAgeGender: string[] = ['jobs', 'property', 'loans', 'finance_risky']) => { const open = !noAgeGender.includes(p.category);
   return { ...(p.category ? { category: p.category } : {}), ...(open && (p.min > 18 || p.max < 65) ? { age: { min: p.min, max: p.max } } : {}), ...(open && p.gender ? { gender: p.gender } : {}),
     ...(p.devices.length ? { devices: p.devices } : {}), ...(p.areas.length ? { areas: p.areas } : {}) }; };
 export const DEVICES: [string, string][] = [['mobile', 'Phone'], ['tablet', 'Tablet'], ['computer', 'Computer'], ['android', 'Android'], ['iphone', 'iPhone'], ['web', 'Website']];
@@ -74,3 +77,12 @@ export function heldFor(ms: number | undefined): string {
 /** Which buttons the hold card has. A stop by LoopVib has none. */
 export const holdMode = (s: AdState | undefined): 'hold' | 'run' | 'stopped' | null =>
   !s ? null : s.key === 'running' || s.key === 'waiting' ? 'hold' : s.key === 'held' || s.key === 'held_until' ? 'run' : s.key === 'stopped' ? 'stopped' : null;
+/** Where an ad is shown, in words; '' = all India. */
+export function placeText(t: Record<string, unknown>): string {
+  const r = t.radius as { km?: number; minKm?: number; label?: string; lat?: number; lng?: number } | null | undefined, z = (t.zone ?? {}) as Record<string, string[] | undefined>; const out: string[] = [];
+  const few = (v: string[] | undefined, one: string) => { if (v?.length) out.push(`${one} ${v.slice(0, 5).join(', ')}${v.length > 5 ? ` and ${v.length - 5} more` : ''}`); };
+  if (r?.km) out.push(`${r.minKm ? `${r.minKm} to ${r.km}` : `Within ${r.km}`} km of ${r.label || `${r.lat}, ${r.lng}`}`);
+  if (t.polygon) out.push('A map area you drew');
+  few(z.pins, 'PIN codes'); few(z.states, 'States'); few(z.districts, 'Districts'); few(t.cities as string[] | undefined, 'Cities'); few(z.excludePins, 'Not PIN codes'); few(z.excludeStates, 'Not states'); few(z.excludeDistricts, 'Not districts');
+  return out.join(' · ');
+}

@@ -33,7 +33,7 @@ export function browserEnv(): Env {
 /** Puts the classes for the enabled keys on <html> and removes any that were turned off. */
 export function applyMotion(cfg: Cfg, root: { classList: DOMTokenList } = document.documentElement, env: Env = browserEnv()) {
   const want = new Set(enabledKeys(cfg, env).map(cls));
-  for (const c of Array.from(root.classList)) if (c.startsWith('mo-ads-r72') && !want.has(c)) root.classList.remove(c);
+  for (const c of Array.from(root.classList)) if (c.startsWith('mo-ads-') && !want.has(c)) root.classList.remove(c);
   for (const c of want) root.classList.add(c);
 }
 let watching = false;

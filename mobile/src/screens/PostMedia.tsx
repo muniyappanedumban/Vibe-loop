@@ -111,7 +111,8 @@ function PostDetailScreen({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const focused = useIsFocused();   // sound stops when another screen covers the post
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
   useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
-  const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
+  const given: Post | undefined = route?.params?.post?.id === id ? route.params.post : undefined;   // opened by a private link: the server already gave the Drop
+  const load = useCallback(() => { if (given) { setP(given); setBusy(false); return; } setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id, given]);
   usePulled(() => load());
   useEffect(load, [load]);
   const about: string | undefined = route?.params?.comment;   // a notification about a comment: the comments open on top of the post

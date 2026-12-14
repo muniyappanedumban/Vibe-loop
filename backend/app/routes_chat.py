@@ -119,6 +119,8 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     if isinstance(r, dict) and "silent" in r: r = {k: v for k, v in r.items() if k != "silent"} or None   # the flag is msg_json["silent"], not a reference
     if isinstance(r, dict) and r.get("type") == "moment" and "look" in r: r = {k: v for k, v in r.items() if k != "look"}   # given out only by opening the Zap
     if isinstance(r, dict) and r.get("type") == "mood": return mood_ref_for(db, r, me)   # L184: asked anew for each reader
+    if isinstance(r, dict) and r.get("type") == "learn":
+        from .routes_learn_route_more import ref_now; return ref_now(db, r, me)      # R186: a place taken off, or not for this reader
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -212,7 +214,15 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
             **({"self": True} if not c.group and c.pair_key == pair_key(me.id, me.id) else {}),      # "Message yourself": nobody to call or to encrypt to
             "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
+            **_group_limits(db, c, me),
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
+
+def _group_limits(db: Session, c: M.Conv, me: M.User) -> dict:
+    """Only when something is closed to me here, so the app can say so instead of a box that fails: {canPost: false}, {noViewOnce: true}."""
+    g = ((c.state or {}).get("_g") or {}) if c.group else {}
+    if not (g.get("onlyAdminsPost") or g.get("noViewOnce")): return {}
+    from .routes_groups import can_post, once_ok
+    return {**({} if can_post(c, me.id, db) else {"canPost": False}), **({} if once_ok(db, c, me.id) else {"noViewOnce": True})}
 
 def parent_id(c: M.Conv) -> str | None: return ((c.state or {}).get("_g") or {}).get("parent")
 
@@ -322,7 +332,8 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
         for t in users:
             can_message(db, u, t)
             if prof(t)["who_can_message"] == "friends" and not are_friends(db, u.id, t.id): raise HTTPException(403, f"{t.handle} only accepts messages from friends")
-            st[t.id] = {"request": not are_friends(db, u.id, t.id)}
+            from .group_perms import adding
+            st[t.id] = {"request": adding(db, u, t) or not are_friends(db, u.id, t.id)}      # their own choice (Who can add me to groups)
         if db.scalar(select(M.Edge.user_id).where(M.Edge.kind == "block", M.Edge.user_id.in_(ids), M.Edge.target.in_(ids)).limit(1)):
             raise HTTPException(403, "Someone you picked can't be added to this group")      # as when adding people later (routes_groups.add_members)
         c = M.Conv(title=(b.title or ", ".join(x.name.split()[0] for x in users))[:80], group=True, members=[u.id, *ids], created_by=u.id, state=st, module=b.module)
@@ -492,7 +503,7 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = "", attachment:
         if (why := link_refuses(db, c, u.id, attachment)): raise HTTPException(403, why)
     if c.group:
         from .routes_groups import can_post
-        if not can_post(c, u.id): raise HTTPException(403, "Only admins can post in this group")
+        if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")
         from .routes_groups import slow_wait  # curated #063 slow mode
         if (wait := slow_wait(db, c, u.id)): raise HTTPException(429, {"code": "slow_mode", "message": f"Slow mode is on — you can post again in {wait} s", "retryAfterSec": wait})
     others = [i for i in c.members if i != u.id]
@@ -653,6 +664,9 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     from .realtime import feature
     flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls", "viewonce": "viewOnce"}.get(kind)
     if flag and not feature(db, u, flag): raise HTTPException(403, "Not enabled")
+    if c.group and kind in ("viewonce", "snap"):
+        from .routes_groups import once_ok
+        if not once_ok(db, c, u.id): raise HTTPException(403, "This group's admins turned view-once messages off")
     if b.sendAt is not None and not feature(db, u, "sendLater"): raise HTTPException(403, "Send later is turned off")
     if (b.enc or b.sealed) and team_shared(db, c): raise HTTPException(409, "This chat is shared with the business's team, so it isn't encrypted right now. Nothing was sent.")
     enc = None; extra_kw = {}
@@ -885,6 +899,8 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
     m, c = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only edit your own messages")
     _may_touch(db, c, u)
+    from .routes_groups import can_post
+    if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")      # new words are a new post
     from .routes_trust import check_message; check_message(db, u, c, b.text)            # sweep 3: an edit passes the same filters as a send
     from . import group_tools; group_tools.check_send(db, c, u, b.text, False)
     if m.deleted or m.kind not in ("text",) or m.enc: raise HTTPException(409, "This message can't be edited")
@@ -1150,7 +1166,7 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
 
 # ---------- bridge ----------
 class BridgeIn(BaseModel):
-    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood", "profile"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
+    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood", "profile", "learn"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
@@ -1168,6 +1184,9 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     elif b.type == "profile":   # Forward my own @ID into a chat: only one's own, and only what the profile already shows
         if not u.handle or b.id.lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(403, "You can only share your own @ID")
         kind, ref = "post", {"type": "profile", "id": u.id, "handle": u.handle, "title": u.name or u.handle, "hue": 200}
+    elif b.type == "learn":   # R186: a checked Learn Route place or course (features.learnRouteHush, OFF)
+        from .routes_learn_route_more import ref_to_share
+        kind, ref = "post", ref_to_share(db, u, b.id)
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
@@ -1534,7 +1553,7 @@ def leave(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     if mem.role == "owner":
         from .realtime import feature
         raise HTTPException(409, "Hand the Hood to one of its admins first. Then you can leave" if feature(db, u, "hoodWatch") else "The owner can't leave the Hood")
-    db.delete(mem); db.commit(); return {"ok": True}
+    db.delete(mem); from .group_perms import left; left(db, t.id, u.id); db.commit(); return {"ok": True}
 
 class ChannelIn(BaseModel): name: str = Field(min_length=1, max_length=30)
 @router.post("/towns/{tid}/channels")
@@ -1572,6 +1591,7 @@ class TownMsgIn(BaseModel): text: str = Field(min_length=1, max_length=2000)
 def channel_send(tid: str, cid: str, b: TownMsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     t, mem = get_town(db, tid, u)
     if not mem: raise HTTPException(403, "Join the town to post")
+    from .group_perms import need_post; need_post(db, t, mem, u)
     ch = get_channel(db, t, cid); m = M.TownMessage(channel_id=ch.id, sender=u.id, text=b.text.strip()); db.add(m); db.flush()
     if t.open and not t.approval:      # a public group: anyone can join and read it. Never a closed Hood, never a chat
         from . import safety_words; safety_words.look(db, u, "hush", m.text, f"hood:{t.id}:{m.id}")
@@ -1587,16 +1607,23 @@ def board(tid: str, b: BoardIn, u: M.User = Depends(current_user), db: Session =
 class InviteIn(BaseModel): revoke: bool = False; to: str | None = Field(default=None, max_length=40)
 @router.post("/towns/{tid}/invite")
 def invite(tid: str, b: InviteIn | None = None, u: M.User = Depends(write_limit("friend_request")), db: Session = Depends(get_db)):
-    t, mem = get_town(db, tid, u); need_role(mem, "owner", "admin"); b = b or InviteIn()
+    t, mem = get_town(db, tid, u); b = b or InviteIn(); from .group_perms import adding, hood_may
+    staff = bool(mem) and mem.role in ("owner", "admin")
+    if not staff and not (b.to and not b.revoke and hood_may(db, t, mem, u, "invite")): need_role(mem, "owner", "admin")      # a member invites one person; the code itself stays with the admins
+    if not staff and t.approval and not t.open: raise HTTPException(403, "New members need an admin's OK here. Ask an admin to invite them")      # the code would let them past the OK
+    if not staff and (b.to == u.id or db.get(M.TownMember, (t.id, b.to))): raise HTTPException(409, "They are already in")
+    if not staff and not t.open and not t.invite_code: raise HTTPException(409, "The admins turned the invite code off. Ask an admin to invite them")      # only they make a code
     if b.revoke: t.invite_code = None
-    elif not b.to or not t.invite_code: t.invite_code = new_code()
+    elif staff and (not b.to or not t.invite_code): t.invite_code = new_code()
     if b.to and not b.revoke:
         target = db.get(M.User, b.to)
         if not target or target.suspended or (target.settings or {}).get("deletedAt") or blocked_between(db, u.id, target.id): raise HTTPException(404, "Unknown user")
         can_message(db, u, target)
         if prof(target)["who_can_message"] == "friends" and not are_friends(db, u.id, target.id): raise HTTPException(403, "This person only takes invitations from friends")      # an invitation is a message to them
-        chat_notice(db, target.id, "town", f"{u.name} invited you to {t.name}", f"Invite code {t.invite_code}" if not t.open else "", "Town", {"id": t.id, "code": t.invite_code})
-    audit(db, u.handle, "town.invite_revoke" if b.revoke else "town.invite", t.id); db.commit(); return {"invite": t.invite_code}
+        if not db.get(M.TownMember, (t.id, target.id)): adding(db, u, target)      # their own choice (Who can add me to groups); an invitation is already a question
+        if not staff and db.get(M.TownBan, (t.id, target.id)): raise HTTPException(404, "Unknown user")
+        chat_notice(db, target.id, "town", f"{u.name} invited you to {t.name}", f"Invite code {t.invite_code}" if not t.open else "", "Town", {"id": t.id, **({"code": t.invite_code} if staff or not t.open else {})})      # an open Hood needs no code, and a code would pass the admins' OK
+    audit(db, u.handle, "town.invite_revoke" if b.revoke else "town.invite", t.id); db.commit(); return {"invite": t.invite_code if staff else None}
 
 class RoleIn(BaseModel): role: Literal["admin", "moderator", "member"]
 @router.patch("/towns/{tid}/members/{uid}")

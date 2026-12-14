@@ -27,6 +27,8 @@ import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { MyDayPage } from './pages/MyDay';
+import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
+import { PeopleDesk } from './pages/PeopleDesk';
 import { DailyChecksPage } from './pages/DailyChecks';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { GameRewards } from './pages/GameRewards';
@@ -137,7 +139,8 @@ import { wireTableCards } from './tableCards';
 import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
-import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
+import { stopNote, waitingStops } from './stopNote';
+import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
 import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
@@ -197,6 +200,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['companylegal', 'Company & legal details'],
   ['revenue', 'Revenue'],
   ['analytics', 'Analytics'],
+  ['peopledesk', 'People and money'],
   ['bi', 'Business reports'],
   ['trends', 'Trends by region'],
   ['feedsearch', 'Feed & Search'],
@@ -392,6 +396,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   enterprise: 'marketing.read',
   simpleplaces: 'config.read',
   myday: 'config.read',
+  peopledesk: 'analytics.read',
   dailychecks: 'audit.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
@@ -559,13 +564,20 @@ const RouteCtx = createContext<Route>({ slug: 'dashboard', sub: '', q: '' });
 const ToastCtx = createContext<(m: string) => void>(() => {});
 
 /** Run a mutation, toast the result (or the server's error), then refetch. */
+/** The look of the panel for this staff member: light, dark or glass (looks.css). */
+function LookPicker() {
+  const id = getUser()?.id; const [look, setLook] = useState(() => readLook(id));
+  useEffect(() => { applyLook(readLook(id)); setLook(readLook(id)); }, [id]);
+  return <select className="lookpick" aria-label="Look of the admin panel" title="Look" value={look} onChange={e => { const l = lookOf(e.target.value); saveLook(id, l); setLook(l); }}>{LOOKS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
+}
+
 function useAct() {
   const toast = useContext(ToastCtx);
   const [busy, setBusy] = useState(false);
   const run = async <T,>(fn: () => Promise<T>, ok?: string, after?: (r: T) => void) => {
     setBusy(true);
     try { const r = await fn(); if (ok) toast(ok); after?.(r); return r; }
-    catch (e) { toast('Error: ' + (e as Error).message); return undefined; }
+    catch (e) { toast(e instanceof ApprovalPending ? (e as Error).message : 'Error: ' + (e as Error).message); return undefined; }   // waiting for a second person is not a fault
     finally { setBusy(false); }
   };
   return { run, busy };
@@ -864,15 +876,21 @@ function Flags() {
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
+  const rules = useApi<{ enabled?: boolean; feeSwitches?: boolean }>('/admin/approvals/settings');   // not in the Gate: staff without finance.read still see the stops
+  const asked = useApi<{ target?: string; payload?: unknown }[]>('/admin/approvals/requests?status=pending');
+  const [sent, setSent] = useState<string[]>([]);
   return <Gate rs={[kill]}>{() => {
+    const waits = [...waitingStops(asked.data), ...sent];
     const isOn = (k: string) => kill.data![k]?.on ?? false;
-    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Emergency stop ${k} ${on ? 'ON' : 'off'}`, () => { setArm(null); kill.reload(); });
+    const set = async (k: string, on: boolean) => { const r = await run(() => kvPut('kill', k, { on }), `Emergency stop ${k} ${on ? 'ON' : 'off'}`, () => { setArm(null); kill.reload(); });
+      if (r === undefined && !on) { asked.reload(); const now = await api<{ target?: string; payload?: unknown }[]>('/admin/approvals/requests?status=pending').catch(() => null); if (now ? waitingStops(now).includes(k) : true) setSent(s => s.includes(k) ? s : [...s, k]); } };
     return <div className="grid g2">
       <MaintenanceCard />
       <Card title="Emergency stops" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small>
+        {on && waits.includes(f.key) ? <small role="status" className="waitline">Taking it off is waiting for a second person. <a className="link" href="#/approvals">Open Approvals</a></small> : null}
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
-        <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The server enforces all of them; every change is written to the audit log.</p></Card>
+        <p className="note">{stopNote(rules.error ? null : rules.data)} Every change is kept in the history.</p></Card>
       {may('config.read') ? <div id="location-stop"><EmergencyLocationStop /></div> : null}
     </div>;
   }}</Gate>;
@@ -1898,7 +1916,7 @@ function KillCard({ keys }: { keys: [string, string, string][] }) {
     return <div key={k} className="frow"><div className="grow"><b>{l}</b><small>{d}</small><code>kill/{k}</code>
       {arm === k && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => run(() => kvPut('kill', k, { on: true }), `Kill switch ${k} ENGAGED`, () => { setArm(null); kill.reload(); })}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
       <Toggle danger disabled={busy} label={l} on={on} onClick={() => on ? run(() => kvPut('kill', k, { on: false }), `Kill switch ${k} off`, kill.reload) : setArm(k)} /></div>; })}
-    <p className="note">The server enforces it; every change is kept in the history. Putting a stop on is one click and at once. Taking it off: the owner, or a second person in Approvals.</p></Card>}</Gate>;
+    <p className="note">The server enforces it; every change is kept in the history. Putting a stop on asks you to confirm and works at once. Taking it off: the owner alone, or a second person in Approvals for everyone else.</p></Card>}</Gate>;
 }
 
 function OtpPage() {
@@ -3028,6 +3046,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   monetization: MonetizationEligibility,
   allkeys: AllKeys,
   analytics: AnalyticsPage,
+  peopledesk: PeopleDesk,
   announcements: Announcements,
   appeals: Appeals,
   approvals: Approvals,
@@ -3247,6 +3266,7 @@ function Console() {
           <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {n20 ? sectionOf(slug) : groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title={HELP[slug] ?? 'Help for this page'} aria-label={`Help for ${title}`}>? Help</a> : null}</h1></div>
           <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search settings, pages, people, ads" aria-label="Search settings, pages, people and ads" /></form>
             <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Server connected · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
+            <LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>

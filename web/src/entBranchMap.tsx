@@ -1,7 +1,7 @@
 /* Enterprise branch map (switch entBranchMap, off): a company's branches on the Ads website's map. Pins by status, groups when zoomed
    out, each branch's service radius, and a filter by brand, zone and status. Read-only: it shows what GET /ent/branches returned. */
 import { useMemo, useRef, useState } from 'react';
-import { bgOk, H, INDIA, ring, tilesFor, tileUrl, toLatLng, toXY, W, type MapBg, type View } from './mapMath';
+import { bgOk, mapNameOf, H, INDIA, ring, tilesFor, tileUrl, toLatLng, toXY, W, type MapBg, type View } from './mapMath';
 import { choices, filtered, grouped, placed, radiusKm, STATUS, statusOf, viewOfAll, type Branch } from './entBranchMap.ts';
 
 const Mark = ({ shape, color, r = 7 }: { shape: string; color: string; r?: number }) =>
@@ -47,7 +47,7 @@ export function EntBranchMap({ items, bg }: { items: Branch[]; bg?: MapBg | null
         <button type="button" className="btn" onClick={() => { setV(viewOfAll(shown, INDIA)); setSel(null); }}>Show all</button>
         {Object.entries(STATUS).filter(([k]) => k !== 'other').map(([k, s]) => <span key={k} className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
           <svg width={18} height={18} viewBox="-10 -10 20 20" aria-hidden="true"><Mark shape={s.shape} color={s.color} r={6} /></svg>{s.label}</span>)}
-        {bgOk(bg) && bg.credit ? <span className="small muted">Map: {bg.credit}</span> : null}
+        <span className="small muted" style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><b>{mapNameOf(bg)}</b>{bgOk(bg) && bg.credit ? <span>{bg.credit}</span> : null}</span>
       </div>
       {!shown.length ? <p className="small muted">No branch matches this filter.</p> : null}
       {sel ? <table><thead><tr><th>Branch</th><th>Brand</th><th>Zone</th><th>City</th><th>Status</th><th>Radius</th></tr></thead><tbody>

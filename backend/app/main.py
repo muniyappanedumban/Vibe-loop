@@ -1438,6 +1438,7 @@ from . import routes_copyright; app.include_router(routes_copyright.router)  # c
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (LoopVib Earn)
 from . import maker; app.include_router(maker.router)  # Design maker + Story maker (owner 13 Dec), OFF
+from . import maker_video; app.include_router(maker_video.router)  # Story slides as a 60-second video (features.storyVideo, OFF)
 from . import travel; app.include_router(travel.router)  # R154 places and travel, OFF
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF
@@ -1486,6 +1487,7 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
+from . import onetap_requests; app.include_router(onetap_requests.router)  # One Tap requests to LoopVib businesses: flights, hotels, grocery, gifts, parcel, deals (all OFF)
 from . import price_compare; app.include_router(price_compare.router)  # R143 price compare + partner product reviews (both off)
 from . import routes_worthit; app.include_router(routes_worthit.router)  # WorthIt (features.worthit, worthitReviews: both off)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
@@ -1613,6 +1615,7 @@ from . import me_links; app.include_router(me_links.router)  # /me/media-prefs (
 from . import glow_library; app.include_router(glow_library.router)  # V2 F021 Library: history, saved (features.library, vlq #371)
 from . import job_board; app.include_router(job_board.router); app.include_router(job_board.staff)  # R90 jobs marketplace + interviews (features.jobs, OFF; vibeloop8)
 from . import credits; app.include_router(credits.router)  # R90 credits wallet: points only, never money (features.credits, OFF; vibeloop8)
+from . import group_perms; app.include_router(group_perms.router)  # owner 14 Dec: who may post, add and invite in groups and Hoods (groupPermissions, hoodPermissions, groupAddChoice OFF)
 from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4/HD5: Hood rules re-accept, events + RSVP, reputation (features.hoodPlus OFF; vibeloop8)
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
 from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
@@ -1670,6 +1673,7 @@ from . import hype_circle; app.include_router(hype_circle.router)  # L731 Hype C
 from . import content_licence; app.include_router(content_licence.router)  # L1421 content licensing terms: an author picks reuse terms, the list is an admin setting (features.contentLicensing OFF; vibeloop5)
 from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RAJI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
 app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.include_router(rji_models.router); app.include_router(rji_chat.router); app.include_router(rji_voice.router); app.include_router(rji_auto.router); app.include_router(rji_content.router); app.include_router(rji_shield.router); app.include_router(rji_phone.router); app.include_router(rji_support.router); app.include_router(rji_studio.router); app.include_router(rji_admin.router); app.include_router(rji_editor.router); app.include_router(rji_match.router); app.include_router(rji_brief.router); app.include_router(rji_vision.router); app.include_router(rji_translate.router); app.include_router(rji_agent.router); app.include_router(rji_assist.router); app.include_router(rji_team.router); app.include_router(rji_learn.router); app.include_router(rji_insights.router); app.include_router(lawful_requests.router)
+from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)
 from . import rji_tools; app.include_router(rji_tools.router)
 from . import call_plans; app.include_router(call_plans.router)   # planned calls in a chat (callSchedule, OFF)   # RAJI Intelligence: ten tools on the shared engine (OFF)
 from . import paid_ai; app.include_router(paid_ai.router)   # the owner's lock over every paid AI service (OFF)
@@ -1677,6 +1681,7 @@ from . import rji_zero; app.include_router(rji_zero.router)   # RAJI 1.0: basic 
 from . import rji_day; app.include_router(rji_day.router)   # My Day part "raji": the next hours and tomorrow from own reminders (OFF)
 from . import rji_biz; app.include_router(rji_biz.router)   # RAJI for business 1.0: tools hub, description, reply draft, brief (OFF)
 from . import loopvib_business; app.include_router(loopvib_business.router)   # the Business master switch and the one way in (OFF)
+from . import business_more as _business_more; app.include_router(_business_more.router)  # LoopVib Business step 4: numbers, reviews, customers (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
 from . import creator_cards; app.include_router(creator_cards.router)  # L1538 Collab Map + Creator Trust Card, read-only (features.collabMap / creatorTrustCard OFF; vibeloop6)
@@ -1690,3 +1695,5 @@ from . import my_day as _my_day; app.include_router(_my_day.router)  # My Day: s
 from . import myday_moves as _mdm; app.include_router(_mdm.router)  # My Day: workouts and yoga texts, hidden until checked (myDayWorkouts, myDayYoga OFF)
 from . import staff_google as _staff_google; app.include_router(_staff_google.router)  # staff sign-in with Google (features.staffGoogleSignIn OFF; allowed list; second step stays)
 from . import enterprise_help as _ent_help; app.include_router(_ent_help.router)  # Enterprise help pages (features.entHelp OFF)
+from . import routes_people_desk as _people_desk; app.include_router(_people_desk.router)  # People and money desk: counts about accounts for the admin (features.peopleDesk OFF)
+from . import routes_site_visits as _site_visits; app.include_router(_site_visits.router)  # Website visits: plain page-open counters for the admin (features.siteVisits OFF)

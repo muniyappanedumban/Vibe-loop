@@ -1,3 +1,5 @@
+import { HoodPermsCard, HoodPick, useHoodPerms, type HoodPerms } from '../GroupPerms';
+import { useSkyline } from '../../theme/skylineHooks';
 import { inkOn } from '../../lib/contrast';
 import { useStyles } from '../../theme/useStyles';
 import { confirm } from '../../lib/dialog';
@@ -119,15 +121,16 @@ export function MyCode(p: any) { const simple = useSimple(); const scan = useSec
 export function MyCodeFull({ top }: { top?: React.ReactNode }) {
   const s = useStyles(make_s, 'chat.People.s');
   const sess = useSession(); const me = sess.accounts.find(a => a.id === sess.activeId); const handle = me?.handle ?? '@you'; const link = profileLink(handle);
+  const ink = useSkyline('hush')?.c.onAccent ?? '#fff';   // the dark look's gradient is pale: white words on it could not be read
   return (
     <CScreen>
       {top ?? <CHeader title={$t("app.chat.screens.People.id_card", "ID Card")} sub={$t("app.chat.screens.People.share_this_instead_of_a_phone_number", "Share this instead of a phone number")} />}
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.card}>
         <CAvatar name={me?.name ?? 'You'} h={me?.hue ?? 180} size={64} />
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>{handle}</Text>
+        <Text style={{ color: ink, fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
+        <Text style={{ color: ink, fontWeight: '700' }}>{handle}</Text>
         <Ev motionKey="hush.id_card" kind="pop"><View style={s.qr}><QRCode value={link} size={180} color="#0B1F24" backgroundColor="#fff" /></View></Ev>
-        <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
+        <Text style={{ color: ink, fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
       <CBtn title={$t("app.chat.screens.People.share_my_id_link", "Share my ID link")} icon="share" style={{ marginTop: S.lg }} onPress={() => Share.share({ message: `Find me on LoopVib: ${link}` }).catch(() => {})} />
     </CScreen>
@@ -292,6 +295,7 @@ export function CreateTown({ navigation }: any) {
 export function TownRoom({ route, navigation }: any) {
   const id = route?.params?.id; const st = useChat(); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
   const simple = useSimple();   // simple version: one name on the whole page, Local group
+  const [perms, loadPerms] = useHoodPerms(id, !!t?.role);   // who may post and invite here
   const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch'); const boardOn = useConfig(x => (x.cfg.features as any).townBoard === true);
   const [no, setNo] = useState<string | null>(null); const [shut, setShut] = useState(false); const code: string | undefined = route?.params?.code || undefined;
   const open = () => { setNo(null); setShut(false); if (!useChat.getState().towns.some(x => x.id === id)) chat.ensure();   // the town is already in the store: no full reload (call budget)
@@ -329,11 +333,12 @@ export function TownRoom({ route, navigation }: any) {
         <Pressable key={m.id} onLongPress={isMod ? () => call('DELETE', `/towns/${id}/messages/${m.id}`).then(() => { show('Message removed'); chat.townMsgs(id, ch!).catch(() => {}); }).catch(e => show(e.message, true)) : undefined} delayLongPress={450} accessibilityHint={isMod ? 'Long-press to remove' : undefined}>
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2, color: CC.ink }}>{m.text}</Text></View><ReportFlag id={`hoodmsg:${m.id}`} mine={typeof m.from === 'string'} /></View></Pressable>); })}
       {!msgs.length ? <Text style={ct.small}>{$t("app.chat.screens.People.no_messages_in_this_channel_yet", "No messages in this channel yet.")}</Text> : null}
-      {t.role ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={`Message #${t.channels.find(c => c.id === ch)?.name ?? ''}`} value={txt} onChangeText={setTxt} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" style={{ height: 50 }} onPress={() => ch && txt.trim() && chat.townSend(id, ch, txt.trim()).then(() => setTxt('')).catch(e => show(e.message, true))} /></View> : null}
+      {t.role && perms?.canPost === false ? <Text style={[ct.small, { marginTop: 10 }]}>{$t('app.chat.screens.People.only_picked_post', 'Only the admins and people they pick can post here.')}</Text> : t.role ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={`Message #${t.channels.find(c => c.id === ch)?.name ?? ''}`} value={txt} onChangeText={setTxt} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" style={{ height: 50 }} onPress={() => ch && txt.trim() && chat.townSend(id, ch, txt.trim()).then(() => setTxt('')).catch(e => show(e.message, true))} /></View> : null}
       {admin ? (
         <CCard style={{ marginTop: 14 }}>
           <Text style={ct.h3}>{simple ? $t("app.chat.screens.People.admin_tools", "Tools for admins") : $t("app.chat.screens.People.hood_guard_admin_tools", "Hood Guard · admin tools")}</Text>
           {watchOn ? <HoodRules tid={id} t={t} show={show} /> : null}
+          <HoodPermsCard tid={id} p={perms} reload={loadPerms} show={show} />
           {t.role === 'owner' ? <HoodPaid tid={id} show={show} /> : null}
           {require('../../lib/config').feature('regionalCommunities') ? <CRow icon="pin" title={simple ? $t("app.chat.screens.People.group_region", "Where this group is") : $t("app.chat.screens.People.hood_region", "Hood region")} sub={simple ? $t("app.chat.screens.People.group_region_why", "Pick a state so people nearby can find it") : $t("app.chat.screens.People.tag_a_state_so_people_nearby_can_find_th", "Tag a state so people nearby can find this Hood")} right={<CBtn small kind="ghost" title={$t("app.chat.screens.People.set", "Set")} onPress={() => navigation.navigate('RegionalHoods', { townId: id })} />} /> : null}
           <InviteFriends tid={id} show={show} /><GroupTopics tid={id} name={t.name} show={show} />
@@ -343,7 +348,8 @@ export function TownRoom({ route, navigation }: any) {
         </CCard>) : null}
       {t.role && t.role !== 'owner' ? <CBtn kind="ghost" title={simple ? $t("app.chat.screens.People.leave_group", "Leave group") : $t("app.chat.screens.People.leave_hood", "Leave Hood")} icon="close" style={{ marginTop: S.md }} onPress={() => chat.leaveTown(id).then(() => show($t("app.chat.screens.People.left_group", "You left the group"))).catch(e => show(e.message, true))} /> : null}
       {watchOn && isMod && (t.pending ?? 0) > 0 ? <HoodRequests tid={id} show={show} /> : null}
-      {t.role ? <HoodMembers tid={id} myRole={t.role} show={show} /> : null}
+      {!admin && perms?.canInvite ? <CCard style={{ marginTop: 14 }}><InviteFriends tid={id} show={show} member /></CCard> : null}
+      {t.role ? <HoodMembers tid={id} myRole={t.role} show={show} perms={perms} reloadPerms={loadPerms} /> : null}
     </CScreen>{toast}</View>
   );
 }
@@ -393,7 +399,7 @@ function HoodRequests({ tid, show }: { tid: string; show: (m: string, err?: bool
   </CCard>);
 }
 /** Hood member list with moderation: mods+ can remove or ban anyone ranked below them; the owner sets roles. */
-function HoodMembers({ tid, myRole, show }: { tid: string; myRole: string; show: (m: string, err?: boolean) => void }) {
+function HoodMembers({ tid, myRole, show, perms, reloadPerms }: { tid: string; myRole: string; show: (m: string, err?: boolean) => void; perms: HoodPerms | null; reloadPerms: () => void }) {
   const [open, setOpen] = useState(false); const [data, setData] = useState<{ total: number; items: any[]; nextOffset: number | null } | null>(null);
   const load = (offset = 0) => call<any>('GET', `/towns/${tid}/members?offset=${offset}`).then(r => setData(d => (offset && d ? { ...r, items: [...d.items, ...r.items] } : r))).catch(e => show(e.message, true));
   const [bans, setBans] = useState<any[]>([]); const loadBans = () => call<any[]>('GET', `/towns/${tid}/bans`).then(setBans).catch(() => setBans([]));
@@ -413,6 +419,7 @@ function HoodMembers({ tid, myRole, show }: { tid: string; myRole: string; show:
             {m.role === 'owner' ? <ChatIcon name="crown" size={16} color="#C98A00" /> : null}
             <HoodBadges tid={tid} uid={m.user.id} />
           </View>
+          <HoodPick tid={tid} uid={m.user.id} role={m.role} p={perms} reload={reloadPerms} show={show} />
           {can ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>
             {myRole === 'owner' ? (['member', 'moderator', 'admin'] as const).filter(r => r !== m.role).map(r => <CChip key={r} label={`Make ${r}`} onPress={() => call('PATCH', `/towns/${tid}/members/${m.user.id}`, { role: r }).then(() => { show(`Now ${r}`); load(); }).catch(e => show(e.message, true))} />) : null}
             {myRole === 'owner' && m.role === 'admin' ? <CChip icon="crown" label={$t("app.chat.screens.People.make_owner", "Make owner")} onPress={() => asker.ask(`${m.user.name} will own this Hood. You stay as an admin, and only they can give it back.`, 'Hand over the local group', 'Hand over').then(yes => { if (yes) act(`/towns/${tid}/owner`, { uid: m.user.id }, `${m.user.name} now owns the Hood`); })} /> : null}

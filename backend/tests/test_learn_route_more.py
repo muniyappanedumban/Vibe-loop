@@ -2,6 +2,8 @@
 from tests.test_trust_safety import cfg
 from tests.test_app_family import second_staff
 from tests.test_learn_route import ALL, APP, WHY, _setup, _place
+from tests.test_shared_moods import _card
+from tests.test_v6 import u
 
 MORE = {**ALL, "learnRouteSaved": True, "learnRoutePlanner": True, "learnRouteMap": True, "learnRouteLanding": True}
 
@@ -65,3 +67,41 @@ def test_public_names_need_the_master_and_the_landing_switch(client, admin):
     cfg(client, admin, {"features": MORE})
     r = client.get("/public/learn-route/categories").json()
     assert [c["name"] for c in r["items"]] == ["Coaching Centres", "Online Courses"] and set(r["items"][0]) == {"id", "name"}
+
+
+def _notes(client, h, lid=None):
+    return [n for n in (lambda j: j if isinstance(j, list) else j.get("items") or j.get("notices") or [])(client.get("/notices", headers=h).json()) if n.get("kind") == "learn"]
+
+
+def test_a_listing_is_shared_into_a_chat_only_while_its_switch_is_on_and_the_card_is_asked_anew(client, admin, riya):
+    a1 = u(client, "u1")
+    cats = _setup(client, admin); lid = _verified(client, admin, cats["Coaching Centres"]); sent = {"convId": "cv_u1", "type": "learn", "id": lid, "note": "look"}
+    cfg(client, admin, {"features": MORE})
+    assert client.post("/bridge/share", headers=riya, json=sent).status_code == 403                                  # part switch off
+    assert "share" not in client.get(f"/learn-route/listings/{lid}", headers={**riya, **APP}).json()
+    cfg(client, admin, {"features": {**MORE, "learnRouteHush": True}})
+    assert client.get(f"/learn-route/listings/{lid}", headers={**riya, **APP}).json()["share"] is True
+    assert client.post("/bridge/share", headers=riya, json={**sent, "id": "lr_nothere"}).status_code == 404
+    pending = _place(client, admin, cats["Coaching Centres"], name="Not checked yet")
+    assert client.post("/bridge/share", headers=riya, json={**sent, "id": pending}).status_code == 404               # never one staff have not checked
+    r = client.post("/bridge/share", headers=riya, json=sent); assert r.status_code == 200, r.text
+    assert r.json()["ref"]["type"] == "learn" and r.json()["text"] == "look" and set(r.json()["ref"]) == {"type", "id", "title", "hue"}      # no address, no link
+    card = lambda h: _card(client, h, r.json()["id"])
+    name = r.json()["ref"]["title"]; assert card(a1)["title"] == name
+    client.post(f"/admin/learn-route/listings/{lid}/archive", headers=admin, json=WHY)
+    assert card(a1)["gone"] is True and name not in str(card(a1)) and card(riya)["gone"] is True                      # taken off: the name goes too
+
+
+def test_people_who_saved_a_listing_hear_when_it_changes_or_goes(client, admin, riya):
+    a1 = u(client, "u1")
+    cats = _setup(client, admin); h = {**riya, **APP}; lid = _verified(client, admin, cats["Coaching Centres"]); other = _other[id(client)]
+    cfg(client, admin, {"features": MORE}); client.put(f"/learn-route/saved/{lid}", headers=h)
+    act = lambda what, who=admin: client.post(f"/admin/learn-route/listings/{lid}/{what}", headers=who, json=WHY)
+    act("archive"); assert _notes(client, riya) == []                                                                 # switch off: nothing
+    act("restore"); cfg(client, admin, {"features": {**MORE, "learnRouteNotify": True}}); assert act("verify", other).status_code == 200
+    got = _notes(client, riya); assert len(got) == 1 and got[0]["route"] == "LearnRouteDetail" and got[0]["params"] == {"id": lid}, got
+    assert _notes(client, a1) == []                                                                                   # somebody who did not save it
+    act("archive"); got = _notes(client, riya)
+    assert len(got) == 1 and "no longer" in got[0]["title"] and got[0]["route"] == "LearnRouteHome"                   # one line, the newest news
+    client.delete(f"/learn-route/saved/{lid}", headers=h); act("restore"); act("verify", other)
+    assert "no longer" in _notes(client, riya)[0]["title"]                                                            # not saved any more: not told again

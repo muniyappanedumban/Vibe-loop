@@ -39,6 +39,19 @@ export function reduce(q: Queue, a: Action): Queue {
   }
 }
 
+/** After the app was closed: a download nobody is working on waits again (it would hold one of the two places for ever), and a finished file is looked for
+ *  in today's app folder (an iPhone gives the app a new folder address with every update). */
+export const settle = (q: Queue, working: (id: string) => boolean, folder: string | null): Queue => {
+  let hit = false;
+  const items = q.items.map(i => {
+    if (i.state === 'active' && !working(i.id)) { hit = true; return { ...i, state: 'queued' as const, tries: Math.max(0, i.tries - 1), received: 0 }; }
+    const name = i.localUri?.split('/downloads/').pop(); const to = folder && i.state === 'done' && i.localUri?.includes('/downloads/') ? `${folder}${name}` : i.localUri;
+    if (to !== i.localUri) { hit = true; return { ...i, localUri: to }; }
+    return i;
+  });
+  return hit ? { items } : q;
+};
+
 /** Which queued items may start now (oldest first), keeping at most MAX_ACTIVE running. */
 export const next = (q: Queue): string[] => {
   const room = MAX_ACTIVE - q.items.filter(i => i.state === 'active').length;

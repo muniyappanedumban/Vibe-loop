@@ -10,7 +10,7 @@ export const landOn = (m: Modules, want: Side): Side | null => (sideOpen(m, want
  *  they stay reachable whatever is off. */
 const GLOW = `Highlights Sparks NewPost PostDetail Scheduled EditPost Drafts BlinkChain WatchParty PublishPreview PostQr GlowExtras GlowMessages DailySpark Spotlight Comments SaveStack
   Loops NewLoop LoopDetail JoinLoop LoopBattles LoopRules CreateHub Copilot StudioHub MemeMaker PosterMaker MakerLink LiveRoom Live CreatorHub CreatorInsights CreatorTools EchoChain
-  BlinkStickersEdit DropSeries MakeCamera GreenScreen SlowMagic PlaceBlinks FeedPrefs MyAlgorithm GlowBusiness CreatorProfile Saved MoodDrop LoveTrail Vault Editor Audio OneTap WorthIt WorthItCompare WorthItEdit FanReact ReleaseGate PostArchive BlinkArchive Highlights Duet
+  BlinkStickersEdit DropSeries MakeCamera GreenScreen SlowMagic PlaceBlinks FeedPrefs MyAlgorithm GlowBusiness CreatorProfile Saved MoodDrop LoveTrail Vault Editor Audio OneTap OneTapShop WorthIt WorthItCompare WorthItEdit FanReact ReleaseGate PostArchive BlinkArchive Highlights Duet
   ThoughtChain JoinClips StudioFx StudioTools VideoTimeline DiscoveryReset TopicPage FestivalFlow FoodieStreets MostLists LookSearch DesiVibes Premieres PremiereView Recall CollabRequests BoostCreate
   Asks Trails TrailView TrailNew Cheers First100 ColorDay Fame SeriesView VibeSphere DropTools DropLabels DuetSettings HeldComments CreatorPlanner CreatorGrowth AudienceGrowth ReachWindows
   LoopPulse OpenLoops CreatorLearn CreatorMemory Competitions CompetitionView BrandPage DualCamera

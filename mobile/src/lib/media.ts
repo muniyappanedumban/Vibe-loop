@@ -5,7 +5,12 @@ import { useRef, useState } from 'react';
 import { makeTray, type TraySnapshot } from './tray';
 import * as ImagePicker from 'expo-image-picker';
 import { currentUploadMax, UploadFile, uploadMedia } from './uploads';
-import { limit } from './config';
+import { limit, useConfig, t as $t } from './config';
+import { Platform } from 'react-native';
+import { File } from 'expo-file-system';
+import { requireOptionalNativeModule } from 'expo';
+import { smaller, type Shrinker } from './smallPhoto';
+import { opening } from './ownWindow';
 import { offInSettings } from './permission';
 import { originalQuality, pickerQuality } from './uploadQuality';
 
@@ -44,13 +49,16 @@ function toPicked(a: ImagePicker.ImagePickerAsset, maxVid: number, maxBytes: num
 export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): Promise<PickedMedia[]> {
   const allow = o.allow ?? 'all'; const max = source === 'camera' ? 1 : Math.max(1, o.max ?? 1);
   const mediaTypes: ImagePicker.MediaType[] = allow === 'all' ? ['images', 'videos'] : [allow];
-  if (source === 'camera') { let p = await ImagePicker.getCameraPermissionsAsync(); if (!p.granted) p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) { if (!p.canAskAgain) await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
+  if (source === 'camera') { let p = await ImagePicker.getCameraPermissionsAsync(); if (!p.granted) { opening(); p = await ImagePicker.requestCameraPermissionsAsync(); } if (!p.granted) { if (!p.canAskAgain) await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
   const crop = !!o.aspect && max === 1 && allow === 'images';
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...(o.original ? originalQuality() : pickerQuality()), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG
-  const r = source === 'camera' ? await ImagePicker.launchCameraAsync(o.front ? { ...opts, cameraType: ImagePicker.CameraType.front } : opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  const tool: Shrinker | null = Platform.OS === 'android' && (useConfig.getState().cfg.features as any)?.photoShrink === true && (opts.quality ?? 1) < 1 ? requireOptionalNativeModule('VlPhoto') : null; const q = opts.quality ?? 1; if (tool) opts.quality = 1;   // 1 = the picker only copies the file
+  opening(); const r = source === 'camera' ? await ImagePicker.launchCameraAsync(o.front ? { ...opts, cameraType: ImagePicker.CameraType.front } : opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets?.length) return [];
-  return r.assets.slice(0, max).map(a => toPicked(a, maxVid, maxBytes));
+  const got = r.assets.slice(0, max);
+  const ready = tool ? await smaller(got, tool, q, $t('app.lib.media.photo_not_opened', 'This photo is too big or damaged, so it can’t be opened on this phone. Try a smaller one.'), u => { try { new File(u).delete(); } catch {} }) : got;
+  return ready.map(a => toPicked(a, maxVid, maxBytes));
 }
 
 /** Single pick (kept for existing callers). Null when cancelled. */

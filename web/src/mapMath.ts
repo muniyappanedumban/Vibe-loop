@@ -21,7 +21,8 @@ export function tilesFor(v: View, max = 60): Tile[] {
   return out.length > max ? [] : out;
 }
 /** The admin's map background as the server sends it (policy.radius.map): shown only for an https address that names the tile. */
-export type MapBg = { url: string; credit?: string };
+export type MapBg = { url: string; credit?: string; /** the map's own name from the admin (owner 14 Dec); empty = VibeMap */ name?: string };
+export const mapNameOf = (m?: MapBg | null) => (m?.name ?? '').trim() || 'VibeMap';
 export const bgOk = (m?: MapBg | null): m is MapBg => !!m && /^https:\/\/[^\s"'<>]+$/.test(m.url) && ['{z}', '{x}', '{y}'].every(t => m.url.includes(t));
 export const tileUrl = (tpl: string, t: Tile) => tpl.replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)).replace('{s}', 'a');
 export const ring = (lat: number, lng: number, km: number, n = 48): [number, number][] =>

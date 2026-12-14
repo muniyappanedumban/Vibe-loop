@@ -193,6 +193,15 @@ def test_every_other_door_to_a_business_is_under_business():
         "routes_learn_route_more.py:plan /learn-route/plan",
         "routes_learn_route_more.py:saved /learn-route/saved",
         "routes_learn_route_more.py:set_plan /learn-route/plan",
+        # One Tap requests (oneTap OFF), reviewed (vibeloop1): works_for asks the role (leads.write) at every request, put_shop the owner or an admin; the buyer only reaches their own
+        "onetap_requests.py:answer /onetap/requests/{rid}/answer",
+        "onetap_requests.py:cancel /onetap/requests/{rid}/cancel",
+        "onetap_requests.py:chat /onetap/requests/{rid}/chat",
+        "onetap_requests.py:kinds /onetap/kinds",
+        "onetap_requests.py:my_shop /me/onetap-shop",
+        "onetap_requests.py:put_shop /me/onetap-shop",
+        "onetap_requests.py:requests /onetap/requests",
+        "onetap_requests.py:send /onetap/requests",
         "rji_agent.py:do_it /rji/do",      # reviewed (vibeloop8): only plans a change to the person's own setting (settings_registry), writes nothing; flagged by a bare name
         # R192 RAJI (vibeloop10), reviewed: /rji/ads/* enforce a real business-role check via rji_content._ads_access (biz_access.role_in + GRANTS),
         # not a list entry — ads_overview needs campaigns.read, ads_draft needs campaigns.write, ads_budget is owner/admin only; each raises 403 on a role

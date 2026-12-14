@@ -77,6 +77,7 @@ def ghost_now(u: M.User) -> bool:
 from contextvars import ContextVar
 UNLOCK: ContextVar[str] = ContextVar("vl_chat_unlock", default="")  # the private-chat PIN's token (X-Private-Unlock) of the request being answered
 METHOD: ContextVar[str] = ContextVar("vl_method", default="GET")  # of the request being answered
+PATH: ContextVar[str] = ContextVar("vl_path", default="")  # its path
 VIEWER: ContextVar[dict | None] = ContextVar("vl_viewer", default=None)  # {"id", "lsv"} of the signed-in caller
 ASKED: ContextVar[str | None] = ContextVar("vl_asked", default=None)  # the add-on whose switch this request asked last (user_app.setting)
 MODULE: ContextVar[str] = ContextVar("vl_module", default="social")

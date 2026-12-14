@@ -138,10 +138,10 @@ def _hoods(db, u, q, n):
 
 
 def _travel(db, u, q, n, kinds: tuple, part: str):
-    from .travel import TravelPlace, may
+    from .travel import TravelPlace, hidden_kinds, may
     if not may(db, u, part, "glow"): return []
     qq = " ".join(q.lower().split())
-    w = [func.lower(TravelPlace.name).startswith(qq, autoescape=True), TravelPlace.kind != "area"]
+    w = [func.lower(TravelPlace.name).startswith(qq, autoescape=True), TravelPlace.kind.not_in({"area", *hidden_kinds(db, u)})]
     if kinds: w.append(TravelPlace.kind.in_(kinds))
     return [{"name": p.name, "area": p.area, "kind": p.kind, "lat": p.lat, "lng": p.lng} for p in db.scalars(select(TravelPlace).where(*w).order_by(TravelPlace.name).limit(n))]
 

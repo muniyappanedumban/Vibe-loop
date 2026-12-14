@@ -317,7 +317,7 @@ def kit_delete(tid: str, u: M.User = Depends(current_user), db: Session = Depend
 def kit_use(tid: str, b: KitUse, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_PK, "Packing Kits"); t = db.get(B16PackTemplate, tid)
     if not t or t.user_id != u.id: raise HTTPException(404, "Kit not found")
-    c = conv_for(db, b.convId, u)
+    c = conv_for(db, b.convId, u, posts=True)
     p = B16PackList(conv_id=c.id, created_by=u.id, template_id=t.id, title=b.title.strip() or t.name,
                     items=[{"id": nid("pi"), "text": x, "done": False, "by": None, "at": None} for x in (t.items or [])])
     t.uses += 1; db.add(p); db.commit()
@@ -331,7 +331,7 @@ def pack_lists(cid: str, u: M.User = Depends(current_user), db: Session = Depend
 
 @router.patch("/addons/b16/packing/{pid}")
 def pack_update(pid: str, b: PackPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_PK, "Packing Kits"); p = gone(db.get(B16PackList, pid), "Packing list"); conv_for(db, p.conv_id, u)
+    need(db, u, F_PK, "Packing Kits"); p = gone(db.get(B16PackList, pid), "Packing list"); conv_for(db, p.conv_id, u, posts=b.add is not None)
     items = [dict(i) for i in (p.items or [])]
     if b.add is not None:
         if not b.add.strip(): raise HTTPException(400, "Item can't be empty")

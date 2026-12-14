@@ -1,4 +1,5 @@
 // Voice notes: hold-to-record (expo-audio), sent via the offline-safe outbox; playback with 1×/1.5×/2× speed (Voice Speed).
+import { opening } from '../lib/ownWindow';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -20,7 +21,7 @@ export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: numb
   useEffect(() => release, []);  // leaving the screen mid-recording gives the speaker back
   const gone = useRef(false); useEffect(() => { gone.current = false; return () => { gone.current = true; stop(false); }; }, []);   // left the screen, also while the recorder was starting: ended, dropped, never sent
   const [{ start, stop }] = useState(() => recordCtl({
-    allow: async () => { let p = await AudioModule.getRecordingPermissionsAsync(); if (!p.granted) p = await AudioModule.requestRecordingPermissionsAsync(); if (!p.granted && !p.canAskAgain) offInSettings('mic'); return p.granted; },
+    allow: async () => { let p = await AudioModule.getRecordingPermissionsAsync(); if (!p.granted) { opening(); p = await AudioModule.requestRecordingPermissionsAsync(); } if (!p.granted && !p.canAskAgain) offInSettings('mic'); return p.granted; },
     begin: async () => { await audio.beginRecording(); held.current = true; try { const r = now.current.rec; await r.prepareToRecordAsync(); r.record(); } catch (e) { release(); throw e; } },
     end: async () => { try { const r = now.current.rec; await r.stop(); return r.uri; } finally { release(); } },
     drop: uri => { try { new File(uri).delete(); } catch {} },

@@ -35,14 +35,14 @@ function LegalRulesCard() {
   const flip = async (k: string, v: boolean) => {
     const reason = v ? '' : (await ask(`Why turn off "${k}"? (10+ characters)`)) ?? '';
     if (!v && reason.trim().length < 10) return;
-    try { await api('/admin/legal/rules', { method: 'PUT', body: JSON.stringify({ rules: { [k]: v }, reason }) }); setMsg('Saved.'); r.reload?.(); }
+    try { await api('/admin/legal/rules', { method: 'PUT', body: { rules: { [k]: v }, reason } }); setMsg('Saved.'); r.reload?.(); }
     catch (e: any) { setMsg(String(e?.message ?? e)); }
   };
   const add = async () => {
     const item = await ask('Item (module or rule key)'); if (!item) return;
     const counsel = await ask('Counsel name'); if (!counsel) return;
     const decision = await ask('Decision: approved, rejected or pending'); if (!decision) return;
-    try { await api('/admin/legal/approvals', { method: 'POST', body: JSON.stringify({ item, counsel, decision: decision.trim().toLowerCase() }) }); setMsg('Added.'); reg.reload?.(); }
+    try { await api('/admin/legal/approvals', { method: 'POST', body: { item, counsel, decision: decision.trim().toLowerCase() } }); setMsg('Added.'); reg.reload?.(); }
     catch (e: any) { setMsg(String(e?.message ?? e)); }
   };
   return <Card title="Legal rules" extra={r.data && <Pill tone={r.data.on ? 'mint' : 'grey'}>{r.data.on ? 'switch on' : 'switch off (legalRules)'}</Pill>}>

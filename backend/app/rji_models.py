@@ -46,7 +46,9 @@ SYSTEM = ("You are RAJI, the assistant inside LoopVib, an Indian social and busi
 def config(db: Session) -> dict:
     r = db.get(M.KV, (NS, "models")); v = (r.value if r else None) or {}
     out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS}}; out["serverPerDay"] = {**DEFAULTS["serverPerDay"], **(v.get("serverPerDay") or {})}
-    from .paid_ai import on as paid_on; out["paidOpen"] = paid_on(db); return out      # the owner's lock: a public model address is called only while it is open
+    from .paid_ai import on as paid_on; out["paidOpen"] = paid_on(db)
+    if not out["paidOpen"]: out["externalOn"] = False      # zero paid AI, not even as a fallback: a value saved earlier counts for nothing while the lock is closed
+    return out      # the owner's lock: a public model address is called only while it is open
 
 def _scrub(text: str) -> str:
     from .claude_ai import scrub
@@ -199,6 +201,7 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     if b.serverUrl and _cloud_internal(b.serverUrl): raise HTTPException(422, "That address is a hosting provider's internal service, not a model server")
     from . import paid_ai
     if b.serverUrl and not paid_ai.url_allowed(paid_ai.on(db), b.serverUrl): raise HTTPException(422, "The free model must run on this server or a private address. A public address needs the owner to open the paid-AI lock.")
+    if b.externalOn and not paid_ai.on(db): raise HTTPException(409, "Paid AI services are locked off, so an outside provider cannot be switched on. Only the owner can open the lock (Paid AI services, above).")
     row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
     if "modelByLang" in d:
         from .rji_lang import WRITE

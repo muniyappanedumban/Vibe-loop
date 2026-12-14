@@ -369,11 +369,11 @@ def trip_json(db: Session, t: B7Trip, me: str | None = None) -> dict:
     return {"id": t.id, "mine": t.created_by == me, "convId": t.conv_id, "title": t.title, "createdBy": who(db, t.created_by), "at": t.at, "starts": t.starts, "days": t.days or [],
             "stops": sum(len(d.get("items") or []) for d in (t.days or []))}
 
-def _trip(db: Session, u: M.User, tid: str, takes_away: bool = False) -> B7Trip:
+def _trip(db: Session, u: M.User, tid: str, takes_away: bool = False, posts: bool = False) -> B7Trip:
     """The trip, held until commit: two people adding a stop at once both keep theirs."""
     t = db.scalar(select(B7Trip).where(B7Trip.id == tid).with_for_update().execution_options(populate_existing=True))
     if not t: raise HTTPException(404, "Trip not found")
-    if t.conv_id: need(db, u, *TP); conv_for(db, t.conv_id, u, takes_away)
+    if t.conv_id: need(db, u, *TP); conv_for(db, t.conv_id, u, takes_away, posts)
     else:
         from ..trips import own_trip      # R154: a trip of one's own, without a chat
         own_trip(db, u, t, not takes_away)
@@ -453,8 +453,8 @@ def _stop_op(b: "TripPatch", loc, extra: dict, sent: set) -> None:
 @router.patch("/addons/b7/trips/{tid}")
 def trip_update(tid: str, b: TripPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """(complexity backlog split, no change in behaviour: the same steps in the same order)"""
-    t = _trip(db, u, tid)
     sent = b.model_fields_set
+    t = _trip(db, u, tid, posts=b.op in ("rename", "dates", "addDay", "addItem") or bool(sent & {"title", "note", "time", "place", "cost"}))      # ticks, moves and deletes are no new words
     extra = _trip_extra(db, u, t, b, sent)
     days = [{**d, "items": [dict(i) for i in d.get("items") or []]} for d in (t.days or [])]
     day = next((d for d in days if d["id"] == b.dayId), None)

@@ -32,7 +32,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "copyright": "account", "approval": "account", "test": "account",
             "screenshot": "messages", "collection": "social",
             "reminder": "account", "digest": "social",
-            "biz_update": "social", "biz_reply": "social", "biz_order": "social"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
+            "biz_update": "social", "biz_reply": "social", "biz_order": "social", "onetap_request": "social"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
 CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting", "social"}  # no category of their own, but a pause holds them back; any other unlisted kind (security, account, safety) arrives
@@ -320,7 +320,7 @@ def _scrub(t: str) -> str:
 SYSTEM_WORDS = {"security", "reminder"}   # written by the server, not by another person (a digest's body is other people's notices: never)
 # Hush: kinds whose title is who it is from (or the chat's name); of any other kind the title may be the person's own words (a planner event, an add-on), so it stays here
 SIDELESS = ALWAYS | {"safety", "payment", "approval", "copyright"}      # safety, money and account words that come from a chat: never held with Hush off
-GLOW_ONLY = {"reaction", "comment", "like", "blink", "post", "live", "collection"}
+GLOW_ONLY = {"reaction", "comment", "like", "blink", "post", "live", "collection", "learn"}
 HUSH_NAMED = {"message", "mention", "friend", "ping", "town", "status", "call", "call_invite", "group_call", "orbit"}
 GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New comment", "mention": "You were mentioned", "follow": "New follower",
               "follow_request": "New follow request", "follow_accepted": "Follow request accepted", "friend": "New friend request", "blink": "New Blink",
@@ -576,10 +576,10 @@ LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention
           "message": "Messages", "ping": "Pings", "town": "Hood activity", "status": "Moods", "call": "Calls", "group_call": "Group calls",
           "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
           "reminder": "Reminders", "campaign": "News from LoopVib",
-          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders"}
+          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders", "onetap_request": "One Tap requests"}
 ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
 
-BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders"}
+BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders", "onetap_request": "oneTap"}
 
 @router.get("/me/notification-types")
 def notification_types(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

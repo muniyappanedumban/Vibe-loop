@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "a One Tap answer (onetap_requests.py, vibeloop3): only the two sides of that request; the buyer's name comes from _names, the notice goes to the buyer alone, only if they said yes, and says nothing of the request": [
+        "POST /onetap/requests/{rid}/answer"],
     "a shop order's delivery (shop_shipping.py, vibeloop4): only the buyer or the seller of that order; the address is the buyer's own, and the chat note goes into their existing order chat through publish_msg, whose rules hold": [
         "PUT /biz-orders/{oid}/address", "POST /biz-orders/{oid}/shipped", "POST /biz-orders/{oid}/received"],
     "creator early access (L1415, early_access.py, vibeloop4): the buyer pays for one Drop; create_order answers with the caller's own order only, and a leaving or blocked author's Drop is never offered": [
@@ -385,6 +387,7 @@ KEPT = {
         "POST /media/magic-edit/clean", "POST /travel/places/{pid}/reviews",
         "POST /travel/map/suggest"],      # a note about a public place to the staff desk: names a place, never a person
     "next16 (14 Dec), read by vibeloop8. Map picks and one's own notes name places. Staff sign-in with Google answers the staff member with their own account. The easy ad, hold and run again answer the business with its own campaign; the estimate answers with a rough count only. A booking and a question to a shop answer with the chat only, and refuse a shop that is leaving (gone_for in _chat); the business bar in a chat shows nothing for one": [
-        "GET /travel/map/picks", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
+        "POST /companies/{oid}/reviews",      # next17: one's own review of a business comes back to its writer
+        "GET /travel/map/picks", "POST /towns/{tid}/invite", "POST /towns/{tid}/invite-friends", "GET /travel/browse", "GET /travel/emergency", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
         "POST /business/campaigns/estimate", "POST /businesses/{biz}/booking", "POST /businesses/{biz}/enquiry"],
 }

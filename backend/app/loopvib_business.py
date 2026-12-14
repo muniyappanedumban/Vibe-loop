@@ -26,6 +26,10 @@ PARTS = {
     "chatTools": ("Business chat tools", "Greeting, away message, quick replies, labels", "bizCatalog", "BizChatTools"),
     "inbox": ("Shared inbox", "Your team answers customer chats", "bizInbox", "BizInbox"),
     "raji": ("RAJI for business", "Descriptions, reply drafts, brief and makers", "rajiBusiness", "RajiBusiness"),
+    "customers": ("Customers", "People who wrote to you, and who is still waiting", "bizCustomers", "BusinessCustomers"),      # step 4 (business_more.py)
+    "requests": ("One Tap requests", "What customers ask your shop for, and what your shop takes", "oneTap", "OneTapShop"),      # onetap_requests.py: shown while one of its kinds is on
+    "reviews": ("Reviews", "What people say about your business, and your answers", "bizReviews", "BusinessReviews"),
+    "numbers": ("Numbers", "Profile visits and button taps, as counts", "bizNumbers", "BusinessNumbers"),
 }
 UNDER = ("businessPage", "glowBusiness", "hushBusiness", "bizCatalog", "bizInbox", "bizBroadcast", "bizPay", "bizWebhooks", "bizBooking", "businessPlans", "businessAppeals", "rajiBusiness")
 for _k in UNDER:
@@ -43,8 +47,9 @@ def mine(db: Session, uid: str) -> bool:
 def home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if feature(db, u, MASTER) is not True: raise HTTPException(404, "Not available")
-    own = mine(db, u.id)
-    return {"on": own, "parts": [{"id": i, "name": n, "sub": s, "open": screen, "on": own and feature(db, u, sw) is True} for i, (n, s, sw, screen) in PARTS.items()] if own else [],
+    from .onetap_requests import kinds_on
+    own = mine(db, u.id); asks = own and bool(kinds_on(db, u))
+    return {"on": own, "parts": [{"id": i, "name": n, "sub": s, "open": screen, "on": own and feature(db, u, sw) is True and (i != "requests" or asks)} for i, (n, s, sw, screen) in PARTS.items()] if own else [],
             "note": None if own else "You switched Business off. Switch it on to see your business tools."}
 
 class MeIn(BaseModel):

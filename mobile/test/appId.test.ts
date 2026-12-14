@@ -1,4 +1,4 @@
-// The app ID is LoopVib's (owner, 13 Dec). The new link scheme works beside the old one, and a build never uses a wrong Firebase entry.
+// The app ID is app.vibeloop.mobile for now (owner, 14 Dec: use the existing set-up), so the production build has its Firebase entry. The new link scheme works beside the old one, and a build never uses a wrong Firebase entry.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { spawnSync } from 'node:child_process';
 import { parseIncoming } from '../src/lib/incoming'; import { pastedLink } from '../src/lib/pastedLink'; import { scanKind } from '../src/lib/scanKind'; import { safeApp } from '../src/learn/learnRouteModel';
 const root = new URL('..', import.meta.url).pathname;
@@ -7,10 +7,10 @@ const build = (variant?: string) => { const env: any = { ...process.env, EXPO_PU
   const r = spawnSync(process.execPath, ['-e', "const c = require('./app.config.js')({ config: require('./app.json').expo }); console.log(JSON.stringify({ a: c.android.package, g: c.android.googleServicesFile, i: c.ios.bundleIdentifier, s: c.scheme }))"], { cwd: root, env, encoding: 'utf8' });
   return r.status === 0 ? JSON.parse(r.stdout) : { error: r.stderr }; };
 
-test('each variant has its LoopVib ID, and Firebase only when its file knows that ID', () => {
-  for (const [v, a, i] of [['staging', 'app.loopvib.mobile.staging', 'app.loopvib.mobile'], ['ads', 'app.loopvib.ads', 'app.loopvib.ads'], [undefined, 'app.loopvib.mobile', 'app.loopvib.mobile']] as const) {
+test('each variant has its own ID, and Firebase only when its file knows that ID', () => {
+  for (const [v, a, i] of [['staging', 'app.vibeloop.mobile.staging', 'app.vibeloop.mobile'], ['ads', 'app.vibeloop.ads', 'app.vibeloop.ads'], [undefined, 'app.vibeloop.mobile', 'app.vibeloop.mobile']] as const) {
     const b = build(v); assert.equal(b.a, a); assert.equal(b.i, i); assert.deepEqual(b.s, ['loopvib', 'vibeloop']); assert.equal(b.g, google.includes(a) ? './google-services.json' : undefined); }
-  const p = build('production'); if (google.includes('app.loopvib.mobile')) assert.equal(p.a, 'app.loopvib.mobile'); else assert.match(p.error, /no entry for app\.loopvib\.mobile/);
+  const p = build('production'); assert.equal(p.a, 'app.vibeloop.mobile'); assert.equal(p.g, './google-services.json');
 });
 test('the native blur file takes the package of the build', async () => {
   const { createRequire } = await import('node:module'); const { inPackage } = createRequire(import.meta.url)('../plugins/withCallBlur.js')._test;

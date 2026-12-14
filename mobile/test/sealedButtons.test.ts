@@ -14,9 +14,11 @@ async function press(anchor: string, prop: string, mode: 'box' | 'v3' | 'normal'
   const log: any[] = []; const no = () => {}; const p = async (f: any) => f();
   const env: any = { id: 'c1', q: 'on my way', r: 'Yes!', txt: 'secret', sealed: mode !== 'normal', v3: mode === 'v3', v3Ready: true, c: { members: [{ id: 'u2', name: 'A' }] }, urgentNext: false, silentOn: false, silentNext: false, expSec: 0,
     chat: { send: async (...a: any[]) => { log.push(['plain', ...a]); }, sendSealed: async (_: string, t: string) => { log.push(['v3', t]); }, sendEncrypted: async (_: string, __: string, t: string) => { log.push(['box', t]); return {}; } },
-    run: p, show: no, setTxt: no, onType: no, setAttach: no, setNewDevs: no, setUrgentNext: no, setSilentNext: no, setKeyTurn: no, keyChangedWarning: no, NewDeviceError: class {}, stickerToken: () => '[[b:7]]',
+    run: p, show: no, setTxt: no, onType: no, setAttach: no, opening: no, setNewDevs: no, setUrgentNext: no, setSilentNext: no, setKeyTurn: no, keyChangedWarning: no, NewDeviceError: class {}, stickerToken: () => '[[b:7]]',
     customToken: () => '[[s:0.0.Hi]]',
     tok: { place: () => '[[place]]', id: () => '[[id]]', mystery: (t: string) => `[[mystery:${t}]]`, timer: () => '[[timer]]' }, useSession: { getState: () => ({ activeId: 'u1', accounts: [{ id: 'u1', handle: '@a', name: 'A' }] }) },
+    askPlace: async (L: any) => L.requestForegroundPermissionsAsync(),
+    placeNow: async () => ({ lat: 13, lng: 80, name: '' }), $t: (_k: string, en: string) => en,
     Location: { requestForegroundPermissionsAsync: async () => ({ granted: true }), getCurrentPositionAsync: async () => ({ coords: {} }), reverseGeocodeAsync: async () => [] } };
   const ev = (code: string) => new Function('env', `with (env) { return (${code}); }`)(env);
   for (const n of ['sendText', 'sendCard']) { const f = fn(n); if (f) env[n] = ev(f); }

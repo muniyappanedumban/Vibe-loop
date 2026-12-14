@@ -36,6 +36,9 @@ BASE["features"].setdefault("raji01", False)
 META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"])
 STAFF = perm("config")
 LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
+def _label(db, u):      # the admin sets the name and version (rji_label.py); LABEL is only the default
+    from .rji_label import label_for
+    return label_for(db, u)
 SEED = json.load(open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8"))
 FACT_KEYS = tuple(SEED["facts"])
 _any = lambda words: "(?:" + "|".join(re.escape(w) for w in words) + ")"
@@ -61,10 +64,10 @@ ASKED = [      # (fact, pattern): first match wins; only a direct question reach
 ]
 NEAR_ASK = re.compile(r"\b(near|nearby|nearest|around|close to|close by)\b", re.I)
 JOIN_WORD = re.compile(r"^((of|for|about|on|with|saying)\b|:) ?", re.I)
-NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "fuel": r"petrol|fuel|diesel|bunk",
+NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "charge": r"ev|e-?vehicle|electric (car|bike|scooter|vehicle)s?|charg(er|ers|ing)( (point|station)s?)?", "fuel": r"petrol|fuel|diesel|bunk",
               "money": r"atms?|banks?|cash", "health": r"hospitals?|clinics?|pharmac(y|ies)|medical|chemists?|doctors?", "views": r"view ?points?|hills?|sights?|places to (see|visit)"}
 TRIP_ASK = re.compile(r"\b(trip|travel|tour)\b.*\b(budget|cost|spend|estimate|total)\b|\b(budget|cost|total)\b.*\b(trip|travel|tour)\b", re.I)
-MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|visiting card|business card|resume|cv|biodata|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
+MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<pre>(?:(?!for\b|of\b|with\b|about\b)[^\W\d_]{1,20} ){0,2}?)(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|visiting card|business card|resume|cv|biodata|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
 ABOUT_APP = re.compile(r"\b" + APP + r"\b|\b(my (account|wallet|profile|chats?|posts?|plan|payout)|campaign|ads manager|reach|followers|reels?|story|stories|squad|verification|payout)\b", re.I)
 UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
 DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}, "linkCheck": False, "makers": True}
@@ -154,11 +157,68 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
     group = next((g for g, rx in NEAR_WORDS.items() if re.search(r"\b(" + rx + r")\b", q, re.I)), None)
     if not group: return None
     from . import travel as T
-    if not T.may(db, u, "travelNearMe", "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
+    more = T.MORE.get(group)      # EV charging has its own switch, its own reach, and extra facts that are only as good as the open data
+    if not T.may(db, u, more[0] if more else "travelNearMe", "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
     if lat is None or lng is None: return {"kind": "needPoint", "group": group, "say": "Share where you are for this answer. It is used once and not saved."}
-    found = T.near(db, lat, lng, T.NEAR[group], T.NEAR_KM, n=5); name = T.NEAR_NAMES[group]
+    kinds, reach, name = (more[2], T.HELP_KM, more[1]) if more else (T.NEAR[group], T.NEAR_KM, T.NEAR_NAMES[group])
+    found = T.near(db, lat, lng, kinds, reach, n=5)
+    note = " Plug type is shown only where the map data has it. I can't see whether a charger is free or working right now." if group == "charge" else ""
     return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
-            "say": f"{name}: {len(found)} within {T.NEAR_KM:g} km, nearest first." if found else f"{name}: I found none within {T.NEAR_KM:g} km in our map data."}
+            "say": (f"{name}: {len(found)} within {reach:g} km, nearest first." if found else f"{name}: I don't know of any within {reach:g} km. Our map data has none there.") + note}
+
+DIRECTIONS_ASK = re.compile(r"\b(directions?|navigat(e|ion)|take me|guide me|route)\b.{0,80}?\bto\b\s{1,4}(?P<to>\S.{0,199})|\b(how (do|can|could) (i|we) (get|go|reach|drive|walk)|the way)\b( to)?\s{1,4}(?P<to2>\S.{0,199})", re.I)
+BASE["features"].setdefault("rajiDirections", False)
+from .feature_center import META as _META; _META.setdefault("rajiDirections", ("rji", "vibeloop10", "normal", ["rji", "travelNearMe"]))
+
+def directions_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """ "Directions to ...": RAJI names the place from the saved map data and the app starts the route. RAJI draws no route itself and guesses no
+    road, time or distance by road: the km is the straight line. A place it does not know is said plainly. The point is used once and not kept."""
+    m = DIRECTIONS_ASK.search(q)
+    if not m: return None
+    from .realtime import feature
+    from . import travel as T
+    if not feature(db, u, "rajiDirections") or not T.may(db, u, "travelNearMe", "glow"): return None
+    to = re.sub(r"^(the|a|an|my)\s{1,4}|\b(please|now|from here|from my place|near me|nearby)\b", "", (m.group("to") or m.group("to2") or "").strip().rstrip("?.!"), flags=re.I).strip(" ,")[:80]
+    if len(to) < 2 and not m.group("to"): return None
+    if len(to) < 2: return {"kind": "directions", "to": None, "others": [], "say": "Where to? Say the name of the place, or something like the nearest petrol pump."}
+    group = next((g for g, rx in NEAR_WORDS.items() if re.fullmatch(r"(nearest |closest |a |an |the )*(" + rx + r")", to, re.I)), None)
+    if group:      # "the nearest hospital": needs the point
+        more = T.MORE.get(group)
+        if more and not T.may(db, u, more[0], "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
+        if lat is None or lng is None: return {"kind": "needPoint", "group": group, "say": "Share where you are for this answer. It is used once and not saved."}
+        kinds, reach = (more[2], T.HELP_KM) if more else (T.NEAR[group], T.NEAR_KM)
+        found = T.near(db, lat, lng, kinds, reach, n=3)
+    else:
+        from sqlalchemy import select
+        like = "%" + to.replace("\\", "").replace("%", "").replace("_", " ") + "%"; hide = T.hidden_kinds(db, u)
+        rows = [p for p in db.scalars(select(T.TravelPlace).where(T.TravelPlace.name.ilike(like)).limit(40)) if p.kind not in hide]
+        if lat is not None and lng is not None: found = [T._json(p, d) for d, p in sorted(((T.km(lat, lng, p.lat, p.lng), p) for p in rows), key=lambda t: t[0])[:3]]
+        else: found = [T._json(p) for p in rows[:3]] if len(rows) <= 3 else []
+        if not found and len(rows) > 3: return {"kind": "needPoint", "say": f"I know more than one place called {to}. Share where you are and I'll pick the nearest. It is used once and not saved."}
+    if not found and not m.group("to"): return None      # "how do I reach more people": not a place we know, so not a directions question
+    if not found: return {"kind": "directions", "to": None, "others": [], "say": f"I don't know {to} in our map data, so I can't start directions to it. Open the map and search for it there.", "open": "CityMap"}
+    first = found[0]; far = f", about {first['km']:g} km away in a straight line" if "km" in first else ""
+    # inMap: True once the in-map road route is connected (vibeloop7 with vibeloop1's road server); then the app opens the route inside VibeMap first
+    # and the phone's map app is only the fallback. Until then it is False, and nothing here pretends a route exists.
+    return {"kind": "directions", "to": first, "others": found[1:], "source": "LoopVib map data", "inMap": False,
+            "say": f"Directions to {first['name']}{far}. Tap Start: the route opens in your phone's map app. I don't know the road distance or the time."}
+
+EMERGENCY_ASK = re.compile(r"\b(emergenc(y|ies)|ambulance|police|fire (brigade|station|engine|service)|helplines?|accident|sos|in danger|help numbers?)\b", re.I)
+
+def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """Help numbers, from the one list the Emergency page uses. 112 is always said, whatever is switched off. RAJI calls nobody and sends nothing:
+    the person taps a number. The nearest hospital and police come only with a point, used once and not kept."""
+    if not EMERGENCY_ASK.search(q): return None
+    from . import travel as T
+    from .loop_help import NOTE
+    out = {"kind": "emergency", "numbers": T.EMERGENCY[:1], "hospitals": [], "police": [], "source": "LoopVib emergency list",
+           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "."}
+    if not T.may(db, u, "travelEmergency", "glow"): return out
+    out["numbers"] = T.EMERGENCY; out["open"] = "Emergency"
+    if lat is None or lng is None: out["needPoint"] = True; out["say"] += " Share where you are and I'll list the nearest hospital and police. It is used once and not saved."; return out
+    out["hospitals"] = T.near(db, lat, lng, ("hospital",), T.HELP_KM, n=3); out["police"] = T.near(db, lat, lng, ("police",), T.HELP_KM, n=3)
+    if not out["hospitals"] and not out["police"]: out["say"] += f" I don't know a hospital or police station within {T.HELP_KM:g} km: our map data has none there."
+    return out
 
 MAKER_SWITCH = {"DesignMaker": "designMaker", "PosterMaker": "posterMaker"}
 
@@ -166,7 +226,7 @@ def make_answer(cfg: dict, q: str) -> dict | None:
     """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
     m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
     if not m or not cfg["makers"]: return None
-    what = m["what"].lower(); words = JOIN_WORD.sub("", m["words"].strip()).strip(" .!?")
+    what = m["what"].lower(); words = (m["pre"] + JOIN_WORD.sub("", m["words"].strip())).strip(" .!?")      # "a birthday poster": birthday is their word too
     if what in ("video", "reel", "clip", "story"):
         return {"kind": "make", "tool": "story", "canMakeItself": False, "open": "NewPost", "params": {"mode": "story", "text": words[:300]},
                 "say": ("I can't make videos yet. " if what != "story" else "") + "I can open the Story maker with your words, and you add your own photos or clips there."}
@@ -195,13 +255,13 @@ class AskIn(BaseModel):
 
 @router.post("/raji/ask")
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
-    cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": LABEL}
+    cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
     if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
     if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
-    if (got := make_answer(cfg, q)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}
@@ -214,6 +274,8 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if page.get("answer"):
         if left is not None: count_use(db, u.id, "raji01"); db.commit()
         return {**out, "kind": "app", "say": page["answer"], "sources": page.get("sources") or [], "left": None if left is None else left - 1}
+    from .raji_basics import basic
+    if got := basic(q): return {**out, **got, "left": left}      # no model is needed for these, so they cost no question
     if ABOUT_APP.search(q): return {**out, "kind": "unknown", "say": "I don't know that about LoopVib. Please open Help or ask our team.", "open": "RjiSupport", "left": left}
     from . import rji_models
     from .rji_plans import tier_of
@@ -226,7 +288,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
 @router.get("/raji/status")
 def status(u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: return {"on": False}
-    cfg = config(db); return {"on": True, "label": LABEL, "mine": _mine(db, u).get("on") is not False, "perDay": cfg["questionsPerDay"], "left": _left(db, u, cfg)}
+    cfg = config(db); return {"on": True, "label": _label(db, u), "mine": _mine(db, u).get("on") is not False, "perDay": cfg["questionsPerDay"], "left": _left(db, u, cfg)}
 
 class MeIn(BaseModel):
     on: bool
@@ -247,7 +309,7 @@ class CfgIn(BaseModel):
 
 @router.get("/admin/raji")
 def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    cfg = config(db); return {**cfg, "label": LABEL, "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg, links_down(db, cfg))}, "neverAnswer": list(REFUSE),
+    cfg = config(db); return {**cfg, "label": _label(db, None), "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg, links_down(db, cfg))}, "neverAnswer": list(REFUSE),
             "links": dict(((db.get(M.KV, (NS, "rajiLinks")) or M.KV(value={})).value) or {})}
 
 @router.put("/admin/raji")

@@ -145,6 +145,9 @@ ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Local groups near you', sub
 // Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
+import { FileTransfer } from '../../chat/screens/FileTransfer';
+Object.assign(ADDON_SCREENS, { FileTransfer });
+ADDON_ENTRIES.push({ route: 'FileTransfer', title: 'Send files', sub: 'Upload and share a link that opens for a short time', icon: 'link', module: 'hush', flag: 'hush.fileTransfers' });
 ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
 // Curated 020: app settings in a passphrase-locked file the person keeps. Opened from Control Room (features.prefsBackup, OFF)
 import { SettingsBackup } from '../SettingsBackup';
@@ -211,9 +214,12 @@ Object.assign(ADDON_SCREENS, { Saathi });
 import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
 import { RajiAsk } from '../RajiAsk';
 import { DriveAlerts } from '../DriveAlerts';
+import { Emergency } from '../Emergency';
+import { TravelHome } from '../TravelHome';
+import { PrivateLink } from '../PrivateLink';
 import { DesignMaker } from '../DesignMaker';
 import { StoryMaker } from '../StoryMaker';
-Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, Emergency, TravelHome, PrivateLink, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
@@ -223,6 +229,10 @@ import { RajiBusiness } from '../RajiBusiness';
 Object.assign(ADDON_SCREENS, { RajiBusiness })      // RAJI for business 1.0: tools hub, description, reply draft, brief (features.rajiBusiness, OFF)
 import { BusinessHub } from '../BusinessHub';
 Object.assign(ADDON_SCREENS, { BusinessHub })      // LoopVib Business: the one way in (features.loopvibBusiness, OFF)
+import { BusinessSetup } from '../BusinessSetup';
+Object.assign(ADDON_SCREENS, { BusinessSetup });
+import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
+Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
@@ -351,6 +361,8 @@ import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChat
 Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
 import { BizCatalogue, BizOrders, BizBook } from '../../chat/screens/BizShopKeep';
 Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook });   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
+import { OneTapShop } from '../OneTapAsk';
+Object.assign(ADDON_SCREENS, { OneTapShop });   // One Tap requests, the business's side (oneTap + one of its kinds, OFF)
 import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';
 import { HushBusiness } from '../../chat/screens/HushBusiness';
 Object.assign(ADDON_SCREENS, { BizInbox, BizInboxChat, HushBusiness });   // features.bizInbox / hushBusiness, OFF
@@ -397,6 +409,10 @@ import { MyDayFood, MyDayPlanner } from '../MyDayFood';
 Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });
 import { MyDay, MyDayActivity } from '../MyDay';      // the page itself, and day/week/month
 import { MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga } from '../MyDayMove';
+import { MyDaySleep, MyDayCalendar, MyDayQuick } from '../MyDayRest';
+Object.assign(ADDON_SCREENS, { MyDaySleep, MyDayCalendar, MyDayQuick });
 Object.assign(ADDON_SCREENS, { MyDay, MyDayActivity, MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga });
 import { MyDayRecipes } from '../MyDayRecipes';      // My Day recipes (myDayRecipes, OFF): only recipes a named person has checked
 Object.assign(ADDON_SCREENS, { MyDayRecipes });
+import { MyDayRaji } from '../MyDayRaji';      // My Day: RAJI plans the day (myDayRaji + rji, OFF); plan and chat stay on the phone
+Object.assign(ADDON_SCREENS, { MyDayRaji });

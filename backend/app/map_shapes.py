@@ -100,4 +100,11 @@ def map_tiles(db: Session) -> dict | None:
     r = db.get(__import__("app.models", fromlist=["KV"]).KV, ("settings", "mapTiles")); v = r.value if r is not None and isinstance(r.value, dict) else {}
     url = str(v.get("url") or "").strip()
     if v.get("on") is not True or not _TILE.match(url) or any(t not in url for t in ("{z}", "{x}", "{y}")): return None
-    return {"url": url, "credit": str(v.get("credit") or "")[:120]}
+    return {"url": url, "credit": str(v.get("credit") or "")[:120], "name": _name(v)}
+
+MAP_NAME = "VibeMap"
+def _name(v: dict) -> str: return " ".join(str(v.get("name") or "").split())[:24] or MAP_NAME
+def map_name(db: Session) -> str:
+    """The map's own name on every map in the app, the Admin Panel and the Ads website (owner 14 Dec 2026): settings / mapTiles / name, else VibeMap.
+    The map data's credit line is a licence duty: it stays one tap away behind the small "i" and has no switch."""
+    r = db.get(__import__("app.models", fromlist=["KV"]).KV, ("settings", "mapTiles")); return _name(r.value if r is not None and isinstance(r.value, dict) else {})

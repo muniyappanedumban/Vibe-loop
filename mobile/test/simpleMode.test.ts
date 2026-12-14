@@ -59,7 +59,7 @@ test('owner 13 Dec: "Story" is the one word; "Today" is no longer a name for it 
 
 test('glass: the chosen tab, the other side of the switch and the Home header stay readable', () => {
   const bar = readFileSync(new URL('../src/navigation/SkylineTabBar.tsx', import.meta.url), 'utf8');
-  assert.match(bar, /st\.pill, t\.focused \? \{ backgroundColor: glass \? glass\.fillStrong/);
+  assert.match(bar, /st\.pill, t\.focused \? \{ backgroundColor: glass \? c\.accent/);
   assert.doesNotMatch(bar.split("t.centre ? (")[1].split(") : (")[0], /<Text/);   // no word under +
   const sw = readFileSync(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8');
   assert.match(sw, /s\.offT[^\n]*\(skG \?\? skH\)!\.c\.inkSoft/);

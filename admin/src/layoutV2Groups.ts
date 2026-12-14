@@ -27,6 +27,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   companylegal: 'Control',
   revenue: 'People',
   analytics: 'Insight',
+  peopledesk: 'Insight',
   bi: 'Insight',
   trends: 'Insight',
   feedsearch: 'App',

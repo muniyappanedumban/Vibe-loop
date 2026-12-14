@@ -1,6 +1,6 @@
 /* Emergency location stop. "Everything" switches every feature off for everyone at once (location_rules.put_emergency). A single
    feature is stopped India-wide through its place rule. Both need a second admin: nothing changes until they approve. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 
@@ -8,7 +8,7 @@ type Pending = { id: string; target: string; key: string | null; off: boolean | 
 type Current = { emergencyOff: boolean; by: string | null; at: number | null; version?: string; pending?: Pending[] };
 const ALL = '__all__';
 
-export function EmergencyStopCard({ keys, reason, run, off, nameOf }: { keys: string[]; reason: string; run: (f: () => Promise<unknown>, done: string) => Promise<unknown>; off: boolean; nameOf?: (key: string) => string }) {
+export function EmergencyStopCard({ keys, reason, run, off, nameOf, inside }: { keys: string[]; reason: string; run: (f: () => Promise<unknown>, done: string) => Promise<unknown>; off: boolean; nameOf?: (key: string) => string; inside?: ReactNode }) {
   const { Card } = KIT;
   const [cur, setCur] = useState<Current | null>(null);
   const [scope, setScope] = useState(ALL);
@@ -33,6 +33,7 @@ export function EmergencyStopCard({ keys, reason, run, off, nameOf }: { keys: st
     <p className="small">{cur === null ? 'Loading…' : cur.emergencyOff ? <b>Stopped: everything is off for everyone right now</b> : 'Not stopped: features run as their switches and place rules say'}
       {cur?.by ? ` (set by ${cur.by}${when ? `, ${when}` : ''})` : ''}</p>
     <p className="muted small">It can take up to a minute to reach everyone.</p>
+    {inside}
     <div className="row">
       <label className="small">What to stop <select value={scope} onChange={e => setScope(e.target.value)} disabled={off}>
         <option value={ALL}>Everything, everywhere</option>
@@ -55,10 +56,9 @@ export function EmergencyLocationStop({ nameOf }: { nameOf?: (key: string) => st
     setBusy(true); setMsg(null);
     try { await f(); setMsg(done); setReason(''); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  return <div className="grid" style={{ gap: 8 }}>
-    <label className="small">Reason (5–300 characters, kept in the history)
-      <input aria-label="Reason for the emergency stop" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
-    {msg ? <p className="muted" role="status">{msg}</p> : null}
-    <EmergencyStopCard keys={keys} reason={reason.trim().length >= 5 ? reason.trim() : ''} run={run} off={busy} nameOf={nameOf} />
-  </div>;
+  return <EmergencyStopCard keys={keys} reason={reason.trim().length >= 5 ? reason.trim() : ''} run={run} off={busy} nameOf={nameOf} inside={<>
+    <label className="small" style={{ display: 'grid', gap: 4 }}>Reason (5–300 characters, kept in the history)
+      <input className="wide" aria-label="Reason for the emergency stop" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
+    {msg ? <p className="muted small" role="status">{msg}</p> : null}
+  </>} />;
 }

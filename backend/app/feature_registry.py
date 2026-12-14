@@ -63,10 +63,10 @@ META = {
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
-           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelPicks": ["travel", "travelMap"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelHome": ["travel"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "tanglishTyping": [], "indicTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
-           **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
+           **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Orders")}, "oneTapDeals": ["oneTap", "businessBuzz"]}      # deals are the offers shops publish with businessBuzz
 from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155: 21 modules, each with a Hush and a Glow side, all OFF
 NEW_OFF.update({k: [] for k in _LOOP_MODULES})
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
@@ -136,6 +136,7 @@ META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])
 META["contactLookOneWay"] = ("core", "vibeloop3", "normal", ["contactMatch"])
 META["glowMessages"] = ("glow", "vibeloop3", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
+META["photoShrink"] = ("core", "vibeloop6", "normal", [])   # starts OFF; a crash fix for very big photos
 META["chatMultiSend"] = ("hush", "vibeloop6", "normal", [])   # L1203/L1204/L1208, OFF
 META["multiIdentity"] = ("glow", "vibeloop6", "normal", [])   # L1179, OFF
 META["townBoard"] = ("hush", "vibeloop6", "normal", [])   # L1025/L1329, OFF

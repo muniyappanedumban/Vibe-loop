@@ -51,3 +51,13 @@ test('simple Tools: My numbers, Personas and Trips wait behind More; nothing is 
   for (const r of ['CreatorInsights', 'Personas', 'Trips']) { assert.equal(shownInTools(r, true, false), false); assert.equal(shownInTools(r, true, true), true); assert.equal(shownInTools(r, false, false), true); }
   assert.equal(shownInTools('MyCode', true, false), true);
 });
+
+test('start directions goes to the place only, in the phone map app', async () => {
+  const { startLink, ruleLine } = await import('../src/lib/raji');
+  const p = { lat: 9.969, lng: 76.242, name: 'Tea & House' };
+  assert.equal(startLink('ios', p), 'http://maps.apple.com/?daddr=9.969,76.242&dirflg=d');
+  assert.equal(startLink('android', p), 'geo:0,0?q=9.969,76.242(Tea%20%26%20House)');
+  assert.ok(startLink('web', p).startsWith('https://www.openstreetmap.org/?mlat=9.969&mlon=76.242'));
+  assert.ok(!/origin|saddr/.test(startLink('ios', p) + startLink('android', p) + startLink('web', p)));
+  assert.equal(ruleLine({ kind: 'directions', say: 'Directions to X.' }, 'directions to x')?.actions[0].route, 'RajiAsk');
+});

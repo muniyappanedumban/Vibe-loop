@@ -147,7 +147,9 @@ def _row(db: Session, uid: str, month: str | None = None) -> M.KV:
 def reserve(db: Session, u: M.User, sec: int):
     """At queue time: the estimate is held against the limit under the person's lock, so several queued jobs can't pass together."""
     r = _row(db, u.id); v = dict(r.value or {})
-    if int(v.get("sec", 0)) + int(v.get("held", 0)) + sec > limit_sec(db, u): raise HTTPException(402, "You've used this month's automatic-edit time")
+    cap = limit_sec(db, u)
+    if cap <= 0: raise HTTPException(402, "Automatic edits aren't part of your plan")      # nothing was used: never say it was
+    if int(v.get("sec", 0)) + int(v.get("held", 0)) + sec > cap: raise HTTPException(402, "You've used this month's automatic-edit time")
     v["held"] = int(v.get("held", 0)) + sec; r.value = v
 
 

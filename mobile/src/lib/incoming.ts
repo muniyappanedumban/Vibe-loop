@@ -4,7 +4,7 @@
 import { momentOf } from './moment';
 export type Target = { route: string; params: Record<string, string> };
 export type Parsed = { kind: 'open'; target: Target } | { kind: 'resolve'; url: string; moment?: { t: string; end?: string } } | null;
-export const OUTSIDE: Record<string, Record<string, RegExp>> = { PaymentResult: { orderId: /^[A-Za-z0-9_-]{1,64}$/ }, QrJoin: { token: /^[A-Za-z0-9_-]{10,64}$/ } };
+export const OUTSIDE: Record<string, Record<string, RegExp>> = { PaymentResult: { orderId: /^[A-Za-z0-9_-]{1,64}$/ }, QrJoin: { token: /^[A-Za-z0-9_-]{10,64}$/ }, PrivateLink: { token: /^[A-Za-z0-9_-]{10,64}$/ } };
 
 export function parseIncoming(raw: string | null | undefined): Parsed {
   if (!raw || raw.length > 500) return null;

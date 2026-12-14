@@ -62,6 +62,7 @@ class TownPollIn(PollIn): closesAt: int | None = None
 def create(tid: str, b: TownPollIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     _on(db, u); t, mem = C.member(db, tid, u)
     if C.cfg(db, CFG, t.id, DEF)["who"] != "members" and mem.role not in C.STAFF: raise HTTPException(403, "In this Hood only the owner and admins start polls")
+    from .group_perms import need_post; need_post(db, t, mem, u)
     if not b.q.strip() or any(not o.strip() or len(o) > 80 for o in b.options): raise HTTPException(400, "A poll needs a question and 2–6 options")      # as a chat poll
     now = M.now_ms()
     if b.closesAt is not None and not (now < b.closesAt <= now + MAX_OPEN_MS): raise HTTPException(400, "A poll closes within 30 days")

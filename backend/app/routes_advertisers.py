@@ -77,6 +77,8 @@ POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
                    "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000},      # shop_ads.DEFAULTS
+                   "slots": [{"id": i, "name": n, "from": f, "to": t, "on": True, "bps": 10000} for i, n, f, t in      # shop_ads: four times at the normal price (owner 14 Dec); nothing shows while adsSlots is OFF
+                             (("morning", "Morning", "06:00", "11:00"), ("noon", "Noon", "11:00", "16:00"), ("evening", "Evening", "16:00", "22:00"), ("night", "Night", "22:00", "06:00"))],
                    "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
 
 
@@ -494,7 +496,9 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .enterprise_budgets import alone, branded, lock_company
-    a, c = owned_campaign(db, u, cid); lock_company(db, a.id); c = HOLD.locked(db, cid)
+    a, c = owned_campaign(db, u, cid)
+    if action == "submit" and c.status in ("draft", "changes", "rejected"): PPL.check_submit(db, c)      # it may read many people, so before the locks; staff's approval asks again
+    lock_company(db, a.id); c = HOLD.locked(db, cid)
     if action in ("submit", "resume"): branded(db, a.id, c.creative, cid)
     if action == "pause" and SHOP.feature(db, None, "adsHold") is True: SHOP.count_hold(db, u, cid)
     act_campaign(db, u, a, c, action)
@@ -512,7 +516,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
-        goal_on(db, c.objective); never_gambling(c); PPL.check_submit(db, c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at); c.status = "pending"
+        goal_on(db, c.objective); never_gambling(c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
         HOLD.pause(db, c, "business")
@@ -1177,7 +1181,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     from . import ads_auction as AU
     u = db.get(M.User, userId)
     if not u: raise HTTPException(404, "User not found")
-    now = M.now_ms(); cfg = auction_cfg(db)
+    now = M.now_ms(); cfg = auction_cfg(db); db.info["gender_untold"] = True      # an ad for women or men is listed for everybody: staff never learn what a person answered
     cands = []
     for c in running(db):
         if would_run(db, c, now) and eligible(db, u, c, place, now) and SEEN.same(db, c) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))): cands.append(c)
@@ -1223,9 +1227,12 @@ def get_ad_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from .ads_auction import admin_personalization_on, known_adult, personalized
     adult, teen = known_adult(u), bool((u.profile or {}).get("teen"))
     offered = admin_personalization_on(db)      # owner 29 Nov: the admin decides; while it is off nobody is shown a switch that does nothing
+    other = "chosen by the place in your profile, your languages, your device and the time of day"
     return {"personalized": personalized(u, db), "canPersonalize": adult, "offered": offered, "hiddenAds": len(hidden_ads(u)),
-            "explain": "Sponsored posts are ranked only by where they appear. They never use your messages, Moods, location history or anything private." if not offered else "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
-                       "anything private. They are off until you turn them on; off, you still see sponsored posts, ranked only by where they appear." +
+            "explain": f"Personalized ads are off for everybody. Sponsored posts can be {other}. They never use your messages, Moods, location history or anything private." if not offered else
+                       "Personalized ads can use the interests you chose, your age, and, only if you gave them for ads, whether you are a woman or a man and your approximate area. "
+                       "Sponsored posts never use your messages, Moods, location history or anything private. They are off until you turn them on. Off, you still see sponsored posts; "
+                       f"these can be {other}." +
                        (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
 
 @router.put("/me/ad-preferences")

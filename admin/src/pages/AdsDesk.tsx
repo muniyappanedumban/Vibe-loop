@@ -145,6 +145,13 @@ function TargetChips({ t }: { t?: Record<string, unknown> }) {
   if (x.adultsOnly) chips.push(['Audience', '18+ only']);
   if (x.appVersion && (x.appVersion.min || x.appVersion.max)) chips.push(['App', `${x.appVersion.min ?? 'any'} – ${x.appVersion.max ?? 'any'}`]);
   if (x.hours && (x.hours.from || list(x.hours.days).length)) chips.push(['Hours (IST)', `${list(x.hours.days).join(' ') || 'every day'} ${x.hours.from ?? ''}${x.hours.to ? '–' + x.hours.to : ''}`.trim()]);
+  if (x.age) chips.push(['Age', (x.age.max ?? 65) >= 65 ? `${x.age.min ?? 18} and over` : `${x.age.min ?? 18} to ${x.age.max}`]);
+  if (x.gender) chips.push(['Shown to', String(x.gender)]);
+  if (list(x.devices).length) chips.push(['Devices', list(x.devices).join(', ')]);
+  if (x.radius) chips.push(['Around', `${x.radius.label || `${x.radius.lat}, ${x.radius.lng}`} (${x.radius.km} km)`]);
+  if (x.polygon) chips.push(['Place', 'an area drawn on the map']);
+  if (Array.isArray(x.areas) && x.areas.length) chips.push(['Small areas', x.areas.map((a: { name?: string }) => a.name || 'no name').join(', ')]);
+  if (x.slots) chips.push(['Times (IST)', [...[...(x.slots.list ?? []), ...(x.slots.own ?? [])].map((s: { name?: string; from: string; to: string }) => `${s.name ? s.name + ' ' : ''}${s.from}–${s.to}`), ...(list(x.slots.days).length ? [list(x.slots.days).join(' ')] : [])].join(', ')]);
   if (!chips.length) return <span className="muted">Everyone eligible</span>;
-  return <span className="chips">{chips.map(([k, v]) => <span key={k} className="chip" title={k}><b>{k}:</b> {v}</span>)}</span>;
+  return <span className="chips">{chips.map(([k, v]) => <span key={k} className="chip" title={k}><b>{k}:</b> {v}</span>)}{x.gender ? <b className="small" role="note">This ad chose {String(x.gender)}. Open its link before you approve: refuse it if it is a chat or a form, because the business would learn who these people are.</b> : null}</span>;
 }

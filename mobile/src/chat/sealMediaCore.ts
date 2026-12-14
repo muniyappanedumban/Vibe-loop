@@ -33,17 +33,28 @@ export function unseal(data: Uint8Array, key: Uint8Array): Uint8Array | null {
   const n = MAGIC.length; return nacl.secretbox.open(data.subarray(n + 24), data.subarray(n, n + 24), key);
 }
 
-/** The server can no longer clean an encrypted file, so the phone does it first: JPEG APP1 (EXIF, GPS, XMP) and APP13 (IPTC);
+/** How a JPEG's EXIF says it is to be turned (2 to 8; 1 = as it is, or unreadable). */
+function exifTurn(x: Uint8Array): number {
+  if (x.length < 16 || x[0] !== 0x45 || x[1] !== 0x78 || x[2] !== 0x69 || x[3] !== 0x66) return 1;
+  const t = x.subarray(6), le = t[0] === 0x49; const n = (o: number) => (le ? t[o] | (t[o + 1] << 8) : (t[o] << 8) | t[o + 1]);
+  const at = le ? n(4) + n(6) * 65536 : n(4) * 65536 + n(6); if (at + 2 > t.length) return 1;
+  for (let k = 0, f = at + 2; k < n(at) && f + 12 <= t.length; k++, f += 12) if (n(f) === 0x0112) { const v = n(f + 8); return v >= 1 && v <= 8 ? v : 1; }
+  return 1;
+}
+
+/** The server can no longer clean an encrypted file, so the phone does it first: JPEG APP1 (EXIF, GPS, XMP; only how to turn the photo is written back) and APP13 (IPTC);
  *  PNG text and eXIf chunks; MP4/MOV place atoms ((c)xyz, loci): their place blanked with zeros (the atom names stay), sizes unchanged.
  *  Only these types may be sealed (SEALABLE): a HEIC or WebP photo would keep its place, so it is refused before sealing. */
 export function cleanMeta(b: Uint8Array, mime: string): Uint8Array {
   if (mime === 'image/jpeg' && b[0] === 0xff && b[1] === 0xd8) {
-    const parts: Uint8Array[] = [b.subarray(0, 2)]; let i = 2;
+    const parts: Uint8Array[] = [b.subarray(0, 2)]; let i = 2, turn = 1;
     while (i + 4 <= b.length && b[i] === 0xff) {
       const m = b[i + 1]; if (m === 0xda) break;      // start of scan: the picture itself follows
       const len = (b[i + 2] << 8) | b[i + 3]; const end = i + 2 + len; if (len < 2 || end > b.length) return b;
-      if (m !== 0xe1 && m !== 0xed) parts.push(b.subarray(i, end)); i = end;
+      if (m === 0xe1) turn = turn > 1 ? turn : exifTurn(b.subarray(i + 4, end));
+      else if (m !== 0xed) parts.push(b.subarray(i, end)); i = end;
     }
+    if (turn > 1) parts.splice(1, 0, new Uint8Array([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, turn, 0, 0, 0, 0, 0, 0]));   // only how to turn it: without this a phone's photo arrives on its head
     parts.push(b.subarray(i)); return join(parts);
   }
   if (mime === 'image/png' && b[0] === 0x89 && b[1] === 0x50) {

@@ -71,7 +71,10 @@ def add(cid: str, b: StickerIn, u: M.User = Depends(write_limit("message")), db:
     _on(db, u)
     from .routes_groups import group
     from .routes_trust import check_message
-    c = group(db, cid, u); check_message(db, u, c, b.text)
+    c = group(db, cid, u)
+    from .routes_groups import can_post
+    if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")
+    check_message(db, u, c, b.text)
     from .kvutil import kv_lock
     r = kv_lock(db, NS, c.id); items = list((r.value or {}).get("items") or [])
     if len(items) >= MAX: raise HTTPException(409, f"Up to {MAX} stickers in a group")

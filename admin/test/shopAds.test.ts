@@ -29,3 +29,10 @@ test('staff must write a note to pause or stop an ad, and the note is sent', () 
   const desk = fs.readFileSync(new URL('../src/pages/AdsDesk.tsx', import.meta.url), 'utf8');
   for (const a of ['pause', 'cancel']) assert.match(desk, new RegExp(`needNote\\(c\\.id\\)[^\\n]*action: '${a}', note: note\\[c\\.id\\]`), a);
 });
+
+test('another price on some days is typed as "sat 150, sun 150"', async () => {
+  const { daysOf, daysText } = await import('../src/shopAds.ts');
+  assert.deepEqual(daysOf('sat 150, SUN 120.5'), { sat: 15000, sun: 12050 }); assert.deepEqual(daysOf(''), {}); assert.deepEqual(daysOf(' , '), {});
+  for (const bad of ['sat', 'sat 5', 'sat 1001', 'xyz 150', 'sat 150, sat 120', 'saturday 150', 'sat abc']) assert.equal(daysOf(bad), null, bad);
+  assert.equal(daysText({ sun: 12050, sat: 15000 }), 'sat 150, sun 120.5'); assert.equal(daysText(undefined), '');
+});

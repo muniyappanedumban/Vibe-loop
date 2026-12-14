@@ -8,7 +8,7 @@
 #
 # Needs: Node 20+, network. First run: EAS asks once to create/reuse the iOS distribution certificate and provisioning
 # profile on Apple using the App Store Connect API key below. mobile/eas.json submit.<profile>.ios.ascAppId must hold the
-# App Store Connect app's numeric Apple ID (create the app "VibeLoop" for bundle app.loopvib.mobile first).
+# App Store Connect app's numeric Apple ID (create the app "VibeLoop" for bundle app.vibeloop.mobile first).
 set -euo pipefail
 PROFILE=${1:-staging}
 KEYS=${VIBELOOP_KEYS:-$HOME/Desktop/VibeLoop-Keys}

@@ -263,7 +263,7 @@ def run(S, n: int) -> dict:
 PAIR = "one's own record with that one person (swap, mentorship, booking, gift, habit, wake-up, kind note, money, calls, requests one sent)"
 FRIEND = "a friend: friends keep each other, as the chat does"
 HUSH = "Hush: a group the viewer is in with them"
-IDS_ONLY = {"/bootstrap", "/topics/{tag}"}      # /topics/{tag}: the page says back the tag that was asked for, which the sweep fills with the id
+IDS_ONLY = {"/bootstrap", "/topics/{tag}", "/_site/qr/{token}"}      # the invite page puts the code that was asked for into its button and asks the database nothing; /topics/{tag}: the page says back the tag that was asked for, which the sweep fills with the id
 OWN = "a list of ids or names the viewer made"
 SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/mentors", "/addons/b4/mentorships/{mid}/notes", "/addons/b5/office", "/addons/b5/office/creator/{ref}", "/addons/b5/thanks", "/addons/b7/habits",
                           "/addons/b8/away/{uid}", "/addons/b8/kindness", "/addons/b8/kindness/{uid}", "/addons/b8/reminders", "/addons/safe-arrival", "/calls", "/follow/requests", "/me/earn/members", "/me/gifts", "/me/hush-export",

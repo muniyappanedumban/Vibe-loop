@@ -3,7 +3,7 @@
 export type Said = { on: boolean; group: boolean; server: boolean; key: string | null };
 export const reallySealed = (s: Said) => s.on === true && s.group === false && s.server === true && !!s.key;
 export const chatWords = (s: Said) => (reallySealed(s)
-  ? 'Text is sealed when it can be; END-TO-END above a message shows it.'
+  ? 'Messages here are end-to-end encrypted when both phones can do it. Those ones say END-TO-END above them.'
   : s.on && !s.group && s.server && !s.key ? 'This device has no encryption key, so this chat isn’t end-to-end encrypted here.' : 'This chat isn’t end-to-end encrypted.');
 /** The lock on a message: it came sealed AND this device really opened it. */
 export const CANT_OPEN = 'Can’t decrypt on this device';

@@ -64,7 +64,9 @@ export function tilesFor(v: View, max = 60): Tile[] {
   return out.length > max ? [] : out;
 }
 /** What the admin saved for the map background. The address must be https and name the tile ({z}, {x}, {y}). */
-export type TileCfg = { on?: boolean; url?: string; credit?: string };
+export type TileCfg = { on?: boolean; url?: string; credit?: string; /** the map's own name on every map (owner 14 Dec); empty = VibeMap */ name?: string };
+export const MAP_NAME = 'VibeMap';
+export const mapNameOf = (c?: TileCfg | null) => (c?.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 24) || MAP_NAME;
 export const tileUrlError = (u: string): string | null => !u.trim() ? 'Type the map address' : !/^https:\/\/[^\s"'<>]+$/.test(u.trim()) ? 'The address must start with https://'
   : ['{z}', '{x}', '{y}'].some(t => !u.includes(t)) ? 'The address must contain {z}, {x} and {y}' : null;
 export const tileUrl = (tpl: string, t: Tile) => tpl.trim().replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)).replace('{s}', 'a');

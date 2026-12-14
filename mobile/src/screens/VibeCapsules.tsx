@@ -1,6 +1,7 @@
 // R167-08 VibeCapsule, Glow part (tab vibeloop7): capsules to myself and on my own Drop (GET/POST /vibe-capsules). A capsule into a chat is a planned
 // message (tab vibeloop2's chat). features.vibeCapsule (strict OFF), Time Capsules' own switch and my own off, asked by the server.
 import React, { useEffect, useState } from 'react';
+import { askPlace } from '../lib/placePerm';
 import { Text } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -29,7 +30,7 @@ export function VibeCapsules({ route }: any) {
   const here = async (id: string) => {
     const s = spots[id]; if (!s) return;
     try {
-      const perm = await Location.requestForegroundPermissionsAsync(); if (perm.status !== 'granted') return setErr($t("app.screens.VibeCapsules.need_location", "Allow location to check you're there"));
+      const perm = await askPlace(Location); if (perm.status !== 'granted') return setErr($t("app.screens.VibeCapsules.need_location", "Allow location to check you're there"));
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       if (!within({ lat: c.coords.latitude, lng: c.coords.longitude }, s)) return setErr($t("app.screens.VibeCapsules.not_there", "You're not at the place yet"));
       await call('POST', `/vibe-capsules/${encodeURIComponent(id)}/arrived`); load();

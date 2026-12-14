@@ -1,7 +1,7 @@
 // R179: the in-app player's state and the download list, pure.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import * as P from '../src/lib/playerState.ts';
-import * as D from '../src/lib/downloadQueue.ts';
+import * as D from '../src/lib/downloadQueue.ts'; import { readFileSync } from 'node:fs'; const settle = D.settle;
 
 const src: P.Source = { uri: '/media/a.mp4', hasCaptions: true };
 const go = (...as: P.Action[]) => as.reduce(P.reduce, P.initial);
@@ -62,4 +62,13 @@ test('downloads: two at a time, progress, done, fail, retry, cancel, remove, sto
   assert.equal(D.reduce(q, { t: 'cancel', id: 'a' }).items.find(i => i.id === 'a')!.state, 'done');   // a finished one isn't cancelled
   assert.equal(D.storageUsed(q), 200); assert.equal(D.size(1_500_000), '1.5 MB');
   assert.equal(D.reduce(q, { t: 'remove', id: 'a' }).items.some(i => i.id === 'a'), false);
+});
+
+test('downloads: what closing the app cut off waits again, and files are found after an app update', () => {
+  const it = (id: string, state: string, localUri: string | null = null) => ({ id, ref: 'p_1:0', name: 'a.mp4', kind: 'video', state, received: 5, total: 9, localUri, error: null, at: 1, tries: 1 }) as any;
+  const q = { items: [it('a', 'active'), it('b', 'active'), it('c', 'done', 'file:///old/Documents/downloads/c-a.mp4')] };
+  const r = settle(q, id => id === 'b', 'file:///new/Documents/downloads/');
+  assert.deepEqual(r.items.map(i => [i.state, i.localUri]), [['queued', null], ['active', null], ['done', 'file:///new/Documents/downloads/c-a.mp4']]);
+  assert.equal(settle(r, () => true, 'file:///new/Documents/downloads/'), r);   // nothing to change: the same list
+  assert.match(readFileSync(new URL('../src/components/SaveMedia.tsx', import.meta.url), 'utf8'), /downloads\.add\(/);   // and something does start one
 });

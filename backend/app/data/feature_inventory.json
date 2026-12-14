@@ -2737,17 +2737,17 @@
   },
   "oneTapDeals": {
     "name": "OneTap Deals",
-    "purpose": "Offers of partners",
+    "purpose": "Offers that LoopVib businesses published themselves, and a question about one",
     "category": "future",
     "place": "OneTap",
-    "status": "planned"
+    "status": "development"
   },
   "oneTapFlights": {
     "name": "OneTap Flights",
-    "purpose": "Book a flight",
+    "purpose": "Ask a LoopVib business in a town to arrange a flight; nothing is booked or paid",
     "category": "future",
     "place": "OneTap",
-    "status": "planned"
+    "status": "development"
   },
   "oneTapFood": {
     "name": "OneTap Food",
@@ -2758,24 +2758,24 @@
   },
   "oneTapGifts": {
     "name": "OneTap Gifts",
-    "purpose": "Send a gift",
+    "purpose": "Ask a LoopVib shop in a town for a gift",
     "category": "future",
     "place": "OneTap",
-    "status": "planned"
+    "status": "development"
   },
   "oneTapGrocery": {
     "name": "OneTap Grocery",
-    "purpose": "Order groceries",
+    "purpose": "Send a grocery list to a LoopVib shop in a town",
     "category": "future",
     "place": "OneTap",
-    "status": "planned"
+    "status": "development"
   },
   "oneTapHotels": {
     "name": "OneTap Hotels",
-    "purpose": "Book a hotel",
+    "purpose": "Ask a LoopVib business in a town about a room; nothing is booked or paid",
     "category": "future",
     "place": "OneTap",
-    "status": "planned"
+    "status": "development"
   },
   "oneTapOrders": {
     "name": "OneTap Orders",
@@ -2786,10 +2786,10 @@
   },
   "oneTapParcel": {
     "name": "OneTap Parcel",
-    "purpose": "Send a parcel",
+    "purpose": "Ask a LoopVib business in a town to take a parcel",
     "category": "future",
     "place": "OneTap",
-    "status": "planned"
+    "status": "development"
   },
   "oneTapRide": {
     "name": "OneTap Rides",
@@ -3528,6 +3528,18 @@
     "category": "core",
     "place": "Groups"
   },
+  "groupAddChoice": {
+    "name": "Who can add me to groups",
+    "purpose": "People choose who adds them to groups",
+    "category": "core",
+    "place": "Groups"
+  },
+  "groupPermissions": {
+    "name": "Group permissions",
+    "purpose": "Who may post, add people and send view once",
+    "category": "core",
+    "place": "Groups"
+  },
   "ticketAutoCategory": {
     "name": "Ticket subject",
     "purpose": "Suggests a subject for a ticket",
@@ -3556,6 +3568,12 @@
   "towns": {
     "name": "Hoods",
     "purpose": "Communities around a subject",
+    "category": "core",
+    "place": "Communities"
+  },
+  "hoodPermissions": {
+    "name": "Local group permissions",
+    "purpose": "Who may post and invite in a local group",
     "category": "core",
     "place": "Communities"
   },

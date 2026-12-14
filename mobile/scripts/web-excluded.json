@@ -211,6 +211,10 @@
  "RjiPanel",
  "RajiBusiness",
  "BusinessHub",
+ "BusinessSetup",
+ "BusinessCustomers",
+ "BusinessReviews",
+ "BusinessNumbers",
  "SafeArrival",
  "SaveStack",
  "ScreenProtection",
@@ -277,5 +281,5 @@
 "MyDayRecipes",
 "MyDayHabits",
 "MyDayVibe",
-"MyDayReminders"
+"MyDayReminders","MyDayCalendar","MyDayQuick","MyDaySleep"
 ]

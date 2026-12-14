@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -91,3 +91,62 @@ export const SEEN_MAX = 30;
 export const withSeen = (list: Seen[], p: { id: string; name: string; kind: string; lat: number; lng: number }, now: number): Seen[] =>
   [{ id: p.id, name: p.name, kind: p.kind, lat: p.lat, lng: p.lng, at: now }, ...list.filter(x => x.id !== p.id)].slice(0, SEEN_MAX);
 export const seenFrom = (raw: string | null): Seen[] => { try { const a = JSON.parse(raw ?? '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && Number.isFinite(x.lat) && Number.isFinite(x.lng)).slice(0, SEEN_MAX) : []; } catch { return []; } };
+
+// Owner 14 Dec 2026 (TRAVEL_14DEC 2-7): rental, chargers, night and public groups, one filter, the map's own name.
+export type PlaceMore = { wheels?: number[]; fuel?: string[]; plugs?: string[]; rent?: string };
+export type FilterInfo = { wheels: number[]; fuel: string[]; plugs: string[] };
+export type MapFilter = { km?: number; open?: boolean; h24?: boolean; wheels?: number; fuel?: string; plug?: string; rent?: boolean };
+export const MAP_NAME = 'VibeMap';
+export const mapName = (i: { mapName?: string } | null | undefined) => (i?.mapName ?? '').trim() || MAP_NAME;
+export const MORE_ICON: Record<string, string> = { rental: 'motion', charge: 'bolt', night: 'star', public: 'globe', fit: 'motion' };
+export const PLUG_NAMES: Record<string, string> = { ccs2: 'CCS2', type2: 'Type 2', socket: 'Plain socket', swap: 'Battery swap', chademo: 'CHAdeMO' };
+export const FUEL_NAMES: Record<string, string> = { petrol: 'Petrol', diesel: 'Diesel', electric: 'Electric', cng: 'CNG' };
+export const wheelName = (n: number) => `${n} wheeler`;
+export const KM_STEPS = [2, 5, 10, 25];
+const RENTAL = new Set(['car_rental', 'motorcycle_rental', 'scooter_rental', 'bicycle_rental', 'auto_rental']);
+export const filterOn = (f: MapFilter) => !!(f.km || f.open || f.h24 || f.wheels || f.fuel || f.plug || f.rent);
+/** The filter as the server reads it. Empty when nothing is chosen. */
+export const filterQuery = (f: MapFilter) => [f.km ? `km=${f.km}` : '', f.open ? 'open=true' : '', f.h24 ? 'h24=true' : '', f.wheels ? `wheels=${f.wheels}` : '', f.fuel ? `fuel=${f.fuel}` : '', f.plug ? `plug=${f.plug}` : '', f.rent ? 'rent=true' : '']
+  .filter(Boolean).map(x => `&${x}`).join('');
+/** Which choices make sense for a group: plugs only for chargers, rent only for rental. */
+export const filterParts = (layer: string) => { const g = layer.startsWith('near:') ? layer.slice(5) : ''; const ok = !!g && g !== 'road';
+  return { ok, vehicle: g === 'rental' || g === 'charge', fuel: g === 'rental', plug: g === 'charge', rent: g === 'rental' }; };
+/** A filter choice that doesn't belong to the new group is dropped when the group changes. */
+export const filterFor = (f: MapFilter, layer: string): MapFilter => { const p = filterParts(layer); if (!p.ok) return {};
+  return { km: f.km, open: f.open, h24: f.h24, wheels: p.vehicle ? f.wheels : undefined, fuel: p.fuel ? f.fuel : undefined, plug: p.plug ? f.plug : undefined, rent: p.rent ? f.rent : undefined }; };
+/** What the open data says about a rental place or a charger. A missing detail reads "not known": never a guess. */
+export function moreLines(kind: string, more?: PlaceMore | null): string[] {
+  const rental = RENTAL.has(kind), charger = kind === 'charging_station'; if (!rental && !charger) return [];
+  const m = more ?? {}; const list = (a: unknown[] | undefined, name: (x: any) => string) => a?.length ? a.map(name).join(', ') : 'not known';
+  const out = [`Vehicles: ${list(m.wheels, wheelName)}`];
+  if (rental) { out.push(`Fuel: ${list(m.fuel, x => FUEL_NAMES[x] ?? x)}`); out.push(m.rent ? `Rent: ${m.rent} · pay at the shop` : 'Rent: not known. Ask the shop.'); }
+  if (charger) { out.push(`Plugs: ${list(m.plugs, x => PLUG_NAMES[x] ?? x)}`); out.push('We can\'t tell if a charger is free right now.'); }
+  return out;
+}
+/** The map's credit shows for a moment when the map opens, then waits behind the small "i". It can't be switched off. */
+export const CREDIT_MS = 5000;
+
+// Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons, and All India > state > district > town. Never asks for the person's place.
+export type HomeInfo = { mapName: string; buttons: { key: string; name: string }[]; search: boolean; cities: { area: string; places: number }[] };
+export const HOME_ICON: Record<string, string> = { map: 'layers', fuel: 'bolt', health: 'heart', food: 'gift', views: 'compass', rental: 'motion', charge: 'bolt', public: 'globe', fit: 'motion', night: 'star',
+  travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar', drive: 'bolt' };
+/** Where a home button goes: its own page, or the map opened on that group. */
+export function homeTarget(key: string, side: string): { route: string; params: Record<string, unknown> } {
+  if (key === 'emergency') return { route: 'Emergency', params: { side } };
+  if (key === 'drive') return { route: 'DriveAlerts', params: { side } };
+  if (key === 'list') return { route: 'TravelList', params: { side } };
+  if (key === 'trips') return { route: 'Trips', params: { side } };
+  if (key === 'map') return { route: 'CityMap', params: { side } };
+  return { route: 'CityMap', params: { side, layer: key.startsWith('travel') ? key : nearLayer(key) } };
+}
+/** A layer named in the link is used only if this person's map really has it. */
+export const startLayer = (want: unknown, i: { layers: string[]; near?: { key: string }[]; more?: { key: string }[] }) => {
+  if (typeof want !== 'string') return null;
+  const has = i.layers.includes(want) || [...(i.near ?? []), ...(i.more ?? [])].some(g => nearLayer(g.key) === want);
+  return has ? want : null;
+};
+export type Crumb = { state?: { code: string; name: string }; district?: { id: string; name: string } };
+export const browseUrl = (side: string, c: Crumb) => `/travel/browse?side=${side}${c.district ? `&district=${encodeURIComponent(c.district.id)}` : c.state ? `&state=${c.state.code}` : ''}`;
+export const crumbLine = (c: Crumb) => ['All India', c.state?.name, c.district?.name].filter(Boolean).join(' › ');
+/** The chosen group first, the rest in the server's order. */
+export const activeFirst = <G extends { key: string }>(groups: G[], layer: string): G[] => [...groups.filter(g => nearLayer(g.key) === layer), ...groups.filter(g => nearLayer(g.key) !== layer)];

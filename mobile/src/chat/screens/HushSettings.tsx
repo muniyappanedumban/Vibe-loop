@@ -163,6 +163,7 @@ export function HushProfile({ navigation }: any) {
 export function HushPrivacy({ navigation }: any) {
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'hush').length > 0);   // R53/R54 picture P: Hush's own switches (OFF)
   const { p, save, toast: t1, saved: s1 } = useProfileSave(); const { st, err, patch, toast, show, reload, saved: s2 } = useHush();
+  const addOn = useConfig(x => (x.cfg.features as any).groupAddChoice === true);
   const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
   const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
   useEffect(() => { if (moodCircleOn && online()) call<any[]>('GET', '/me/mood-mutes').then(setMuted).catch(() => {}); }, [moodCircleOn]); const vaultOn = useFeature('hiddenVault');
@@ -187,6 +188,9 @@ export function HushPrivacy({ navigation }: any) {
       <CCard>
         {p ? <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_can_whisper_me", "Who can message me")}</Text> : null}
         {p ? <Chips opts={WHO} value={(p?.who_can_message ?? 'everyone') as Who} onPick={v => save({ who_can_message: v })} /> : null}
+        {addOn || (s.whoCanAdd && s.whoCanAdd !== 'everyone') ? <><Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t('app.chat.screens.HushSettings.who_can_add', 'Who can add me to groups')}</Text>
+          <Chips opts={[['everyone', $t('app.chat.screens.HushSettings.add_everyone', 'Everyone')], ['friends', $t('app.chat.screens.HushSettings.add_friends', 'Friends only')], ['ask', $t('app.chat.screens.HushSettings.add_ask', 'Ask me first')], ['nobody', $t('app.chat.screens.HushSettings.add_nobody', 'Nobody')]].filter(([v]) => addOn || v === 'everyone' || v === s.whoCanAdd) as [NonNullable<HushPrefs['whoCanAdd']>, string][]} value={s.whoCanAdd ?? 'everyone'} onPick={v => patch({ whoCanAdd: v })} />
+          <Text style={[ct.small, { marginBottom: 8 }]}>{$t('app.chat.screens.HushSettings.add_note', 'You can always join a group yourself with its link or code.')}</Text></> : null}
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_sees_my_hush_photo", "Who sees my Hush photo")}</Text>
         <Chips opts={WHO} value={s.photoVisibility} onPick={v => patch({ photoVisibility: v })} />
         <PhotoExcept hidden={(s as any).photoHideFrom ?? []} onChange={ids => patch({ photoHideFrom: ids })} />

@@ -76,7 +76,7 @@ glow.shoutoutSwap|B|Creator Studio|collabRequests|S
 glow.fitCheck|B|Feed|glow.vibeMeter|ratings of a person's looks: bullying, adults only
 glow.studyNotes|C|Extensions|learningCentre|copyright
 glow.petCorner|B|Communities||S
-glow.localDeals|B|Explore|oneTapDeals (real partner offers, off), businessBuzz|false offers
+glow.localDeals|B|Explore|oneTapDeals (offers shops publish themselves, off), businessBuzz|false offers
 glow.dailyDoodle|B|Communities|glow.photoPrompt|public pictures
 glow.creatorMilestones|B|Creator Studio|socOriginals (First 100 Club)|S
 glow.curiousCorner|B|Communities|communityQuestions, questionPosts|wrong advice
@@ -323,9 +323,12 @@ groupOwnerAccept|New group owner|A new owner has to accept
 groupMessagePush|Group notifications|A notice for new group messages
 roomTemplates|Room templates|Several rooms from one template
 teamSpaces|Team groups|A group where only captains share files
+groupPermissions|Group permissions|Who may post, add people and send view once
+groupAddChoice|Who can add me to groups|People choose who adds them to groups
 publicGroups|Public groups|Groups anybody can find and join
 [A|Communities]
 towns|Hoods|Communities around a subject
+hoodPermissions|Local group permissions|Who may post and invite in a local group
 hoodWatch|Hood moderation|Rules, join approval and bans
 hoodPlus|Hood extras|Events, rules to accept again, reputation
 regionalCommunities|Regional Hoods|A Hood can belong to a state or district
@@ -566,12 +569,12 @@ catalog|Feature list|The page that lists features
 oneTap|OneTap|Master switch for ordering in one place
 oneTapFood|OneTap Food|Order food
 oneTapRide|OneTap Rides|Book a ride
-oneTapParcel|OneTap Parcel|Send a parcel
-oneTapGrocery|OneTap Grocery|Order groceries
-oneTapFlights|OneTap Flights|Book a flight
-oneTapHotels|OneTap Hotels|Book a hotel
-oneTapGifts|OneTap Gifts|Send a gift
-oneTapDeals|OneTap Deals|Offers of partners
+oneTapParcel|OneTap Parcel|Ask a LoopVib business in a town to take a parcel
+oneTapGrocery|OneTap Grocery|Send a grocery list to a LoopVib shop in a town
+oneTapFlights|OneTap Flights|Ask a LoopVib business in a town to arrange a flight; nothing is booked or paid
+oneTapHotels|OneTap Hotels|Ask a LoopVib business in a town about a room; nothing is booked or paid
+oneTapGifts|OneTap Gifts|Ask a LoopVib shop in a town for a gift
+oneTapDeals|OneTap Deals|Offers that LoopVib businesses published themselves, and a question about one
 oneTapOrders|OneTap Orders|The person's orders in one list
 priceCompare|Compare prices|The same thing at several partners
 partnerReviews|Partner reviews|Reviews of OneTap partners
@@ -871,8 +874,7 @@ WAITS = {
 }
 
 # Reserved names: no code behind them yet (checked by hand; the script drops out of this list anything the code starts to read)
-NAMES_ONLY = {"glow.passport", "hush.connect", "glow.video.long", "glow.video.short", "glow.audio", "glow.download", "hush.work", "glow.comments", "glow.reactions", "glow.embed", "glow.remix",
-              "oneTapDeals", "oneTapFlights", "oneTapGifts", "oneTapGrocery", "oneTapHotels", "oneTapParcel"}
+NAMES_ONLY = {"glow.passport", "hush.connect", "glow.video.long", "glow.video.short", "glow.audio", "glow.download", "hush.work", "glow.comments", "glow.reactions", "glow.embed", "glow.remix"}
 
 # Needs something from outside VibeLoop
 EXTERNAL = {"push": "Expo push, Apple and Google", "calls": "A TURN server for some networks", "callsV2": "A TURN server for some networks", "groupCalls": "A TURN server",

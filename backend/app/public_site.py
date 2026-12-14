@@ -44,7 +44,7 @@ def section_of(path: str) -> str | None:
     """Which switch owns this /_site path. "legal" has none: it is always up. None = home and machine files."""
     if path.startswith("/@"): return "profiles"
     if path.startswith(("/p/", "/embed/p/")): return "posts"
-    if path == "/delete-account" or path.startswith("/legal/"): return "legal"
+    if path == "/delete-account" or path.startswith(("/legal/", "/qr/")): return "legal"      # an invite somebody sent opens even while the website is switched off
     head = path.strip("/").split("/")[0].split("?")[0]
     return head if head in SS.SECTIONS else None
 
@@ -434,6 +434,17 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
 <p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section>{in_web_app(db, 'CreatorProfile', u.id, 'Follow or subscribe')}<h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
     return page(req, f"{u.name} ({u.handle}) · LoopVib", (u.bio or f"{u.name} on LoopVib")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
 
+
+@router.get("/qr/{token}", response_class=HTMLResponse)
+def invite(token: str, req: Request):
+    """Where a room or group invite shared outside the app lands: one button that opens the app. Says nothing about the group or whether the
+    link still works (the app asks the server once the person is signed in), and is never indexed."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,64}", token): return not_found(req)
+    play = cfg(req)["play"]; get = f'<p><a href="{E(play)}">Get LoopVib for Android</a></p>' if play.startswith("https://") else ""
+    r = page(req, "You’re invited on LoopVib", "Open this invite in the LoopVib app.",
+             f'<h1>You’re invited on LoopVib</h1><p>Open the invite in the app to see the group and ask to join.</p><p><a class="cta" href="loopvib://qr/{E(token)}">Open in LoopVib</a></p>{get}', path="/qr", index=False)
+    r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
+    return r
 
 @router.get("/p/{pid}", response_class=HTMLResponse)
 def post(pid: str, req: Request, db: Session = Depends(get_db)):

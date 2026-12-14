@@ -301,7 +301,7 @@ def get_discovery(u: M.User = Depends(current_user), db: Session = Depends(get_d
     from .realtime import feature
     from .text_lang import LANGS
     d = (u.settings or {}).get("discovery") or {}
-    return {"available": feature(db, u, "locationDiscovery"), "useLocation": d.get("useLocation") is True, "state": d.get("state"),
+    return {"available": feature(db, u, "locationDiscovery"), "useLocation": d.get("useLocation") is True, "state": d.get("state"), "profileState": u.state or None,      # what is used when none was chosen here; neither: the switch does nothing yet
             "languagesAvailable": feature(db, u, "feedLanguages"), "langs": d.get("langs") or [], "languages": [{"code": k, "name": v} for k, v in LANGS.items()],
             "note": "Only your state is used, never an exact place, and only while this is on. Nobody sees where you are."}
 

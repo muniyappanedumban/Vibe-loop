@@ -37,7 +37,7 @@ export function MakeCamera({ navigation }: any) {
   if (!perm?.granted) return <Screen><Header title={$t("app.screens.MakeCamera.title", "Camera")} />
     <Text style={T.body}>{$t("app.screens.MakeCamera.why", "Make uses your camera for photos and short videos. Nothing is shared until you post.")}</Text>
     <Btn title={$t("app.screens.MakeCamera.allow", "Allow camera")} onPress={() => { ask().catch(() => {}); }} style={{ marginTop: S.md }} /></Screen>;
-  const back = (f: { uri: string; mime: string; kind: 'image' | 'video'; name: string; width?: number; height?: number; durationSec?: number }) => navigation.navigate('Create', { captured: [{ ...f, size: 0, aspect }], ...(look ? { lens: look } : {}) });
+  const back = (f: { uri: string; mime: string; kind: 'image' | 'video'; name: string; width?: number; height?: number; durationSec?: number }) => navigation.navigate('Main', { screen: 'Create', params: { captured: [{ ...f, size: 0, aspect }], ...(look ? { lens: look } : {}) } }, { pop: true });   // Make is a tab inside Main; pop: back to the Make that is open, with its words kept
   const shoot = async () => {
     setErr(null);
     try {

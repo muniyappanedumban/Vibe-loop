@@ -86,3 +86,21 @@ def test_verified_shows_contact_and_follow_feed(client, admin, riya):
     feed = lambda: client.get("/local/business-updates?following=true", headers=u1).json()["items"]
     assert feed() == []
     client.put(f"/companies/{oid}/follow", headers=u1, json={"on": True}); assert len(feed()) == 1
+
+
+def test_category_buttons_and_closed_days(client, admin, riya):
+    """LoopVib Business step 1: kept when an older app doesn't send them; Call and Directions show only with something real behind them."""
+    oid = verified_employer(client, admin, riya); u1 = login(client, "u1@demo.vibeloop.app"); set_features(client, admin, businessPage=True)
+    hrs = [{"open": "00:00", "close": "23:59"}] * 7; today = datetime.now(IST).strftime("%Y-%m-%d")
+    full = {**P, "handle": "shopkart5", "hours": hrs, "showPhone": False, "showAddress": True, "category": "food",
+            "buttons": {"message": True, "call": True, "directions": True}, "closed": ["2027-01-26"]}
+    r = client.put("/org/page", headers=riya, json=full); assert r.status_code == 200, r.text
+    assert r.json()["page"]["category"] == "food" and "food" in r.json()["categories"]
+    pg = lambda: client.get(f"/companies/{oid}", headers=u1).json()["page"]
+    assert pg()["buttons"] == ["message", "directions"] and pg()["openNow"] is True and pg()["closedToday"] is False      # no shown number: no Call button
+    assert client.put("/org/page", headers=riya, json={**P, "handle": "shopkart5", "hours": hrs, "showAddress": True}).status_code == 200     # an older app
+    assert pg()["category"] == "food" and pg()["closed"] == ["2027-01-26"]
+    assert client.put("/org/page", headers=riya, json={**full, "closed": [today]}).status_code == 200
+    assert pg()["openNow"] is False and pg()["closedToday"] is True
+    for bad in ({"category": "weapons"}, {"buttons": {"pay": True}}, {"closed": ["25-12-2026"]}):
+        assert client.put("/org/page", headers=riya, json={**full, **bad}).status_code in (400, 422)

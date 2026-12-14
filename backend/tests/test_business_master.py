@@ -47,5 +47,5 @@ def test_a_person_can_switch_business_off_for_themselves(client, riya, on):
     assert client.put("/business/me", headers=riya, json={"on": False}).json() == {"on": False}
     h = client.get("/business/home", headers=riya).json(); assert h["on"] is False and h["parts"] == [] and "switched Business off" in h["note"]
     assert client.put("/business/me", headers=riya, json={"on": True}).json() == {"on": True}
-    assert len(client.get("/business/home", headers=riya).json()["parts"]) == 6
+    assert len(client.get("/business/home", headers=riya).json()["parts"]) == 10
     on(master=False); assert client.put("/business/me", headers=riya, json={"on": True}).status_code == 404      # a person can never switch on what the admin has off

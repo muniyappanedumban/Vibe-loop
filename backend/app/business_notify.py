@@ -95,14 +95,14 @@ def send_due(db: Session) -> int:
     db.commit(); return n
 
 
-def enquiry_replied(db: Session, adv, to_id: str, subject: str) -> bool:
+def enquiry_replied(db: Session, adv, to_id: str, subject: str, text: str = "") -> bool:
     """True when this module told the person (else the caller keeps its older notice)."""
     t = db.get(M.User, to_id)
     if not t or not _on(db, t, "bizNotifyReply"): return False
     from .v2common import blocked_between
     if t.suspended or blocked_between(db, adv.owner_id, to_id) or not consented(t, "biz_reply"): return True   # handled: nothing is sent
     db.add(M.Notice(user_id=to_id, module="social", kind="biz_reply", title=f"{adv.business_name} replied to your enquiry"[:200],
-                    body=subject[:120], route=ROUTE, params={"id": adv.id, "orgId": adv.id}))
+                    body=text or subject[:120], **({"route": "CompanyEnquiry", "params": {"id": adv.id, "name": adv.business_name}} if text else {"route": ROUTE, "params": {"id": adv.id, "orgId": adv.id}})))
     return True
 
 

@@ -1,5 +1,5 @@
 // Simple version, New chat (owner, 13 Dec): opens on the people you know. Tap one and write; "New group" turns the same list into ticks.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { call } from '../../lib/api';
 import { t as $t, useConfig, useLimit } from '../../lib/config';
@@ -11,16 +11,18 @@ import { CC } from '../theme';
 import { PeopleFinder } from '../PeopleFinder';
 import type { Person } from '../people';
 import { chat, useChat } from '../useChat';
+import { allMembers, memberTotal, partOfMembers } from '../groupMembers';
 
 const K = 'app.chat.screens.NewChatSimple.';
 /** addTo: the group that gets the ticked people. */
 export default function NewChatSimple({ navigation, glow, addTo }: { navigation: any; glow: boolean; addTo?: string }) {
   const [group, setGroup] = useState(!!addTo); const [pick, setPick] = useState<Person[]>([]); const [name, setName] = useState(''); const [busy, setBusy] = useState(false);
   const { toast, show } = useCToast(); const most = useLimit('maxGroupSize', 50);
-  const to = useChat(s => (addTo ? s.convs.find(c => c.id === addTo) : undefined)); const inGroup = to?.members.map(m => m.id);
+  const to = useChat(s => (addTo ? s.convs.find(c => c.id === addTo) : undefined)); const [all, setAll] = useState<string[] | null>(null); const inGroup = all ?? to?.members.map(m => m.id);
+  useEffect(() => { if (to && partOfMembers(to)) allMembers(to).then(x => setAll(x.map(m => m.id))).catch(() => {}); }, [to?.id, to?.memberCount]);   // a big group: the list has only its first members
   const fail = (e: any) => { show(e?.message ?? $t(K + 'failed', 'The chat could not be opened. Try again.'), true); setBusy(false); };
   const open = (ids: string[], title?: string) => { if (busy) return; setBusy(true); chat.newConv(ids, title, glow ? 'glow' : 'hush').then(c => navigation.replace('ChatRoom', { id: c.id, write: true })).catch(fail); };
-  const tick = (p: Person) => { if (pick.some(x => x.id === p.id)) return setPick(pick.filter(x => x.id !== p.id)); if (pick.length + (inGroup?.length ?? 0) + 1 >= most) return show($t(K + 'full', 'This group is full'), true); setPick([...pick, p]); };
+  const tick = (p: Person) => { if (pick.some(x => x.id === p.id)) return setPick(pick.filter(x => x.id !== p.id)); if (pick.length + (to ? memberTotal(to) : 1) >= most) return show($t(K + 'full', 'This group is full'), true); setPick([...pick, p]); };
   const add = () => { if (busy) return; setBusy(true); call('POST', `/conv/${addTo}/members`, { ids: pick.map(p => p.id) }).then(() => { chat.loadAll().catch(() => {}); navigation.goBack(); }).catch(fail); };
   const selfOn = useConfig(s => (s.cfg.features as any).selfChat === true) && !glow;   // "Message yourself" is a Hush chat
   const mine = () => { if (busy) return; setBusy(true); call<{ id: string }>('POST', '/conv/self').then(async c => { await chat.refreshConvs(); navigation.replace('ChatRoom', { id: c.id, write: true }); }).catch(fail); };

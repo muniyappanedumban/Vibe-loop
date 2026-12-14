@@ -29,6 +29,9 @@ export const canOpen = (route: unknown, names: readonly string[]): boolean => { 
 export function landing(route: unknown, names: readonly string[]): { tab?: 'social' | 'chat'; screen: string } {
   const r = routeFor(route), i = TABS.indexOf(r); return i >= 0 ? { tab: i < 5 ? 'social' : 'chat', screen: r } : { screen: !names.length || names.includes(r) ? r : 'Notifications' };
 }
+/** Friends and Vibes are pages of their own when the Hush bar doesn't carry them (the simple app): a friend request opened the chat list (APK 219). */
+export const PAGE_OF_TAB: Record<string, string> = { Friends: 'HushFriendsPage', Vibes: 'HushVibesPage' };
+export const pageFor = (tab: string, bar: readonly string[]): string | null => (PAGE_OF_TAB[tab] && !bar.includes(tab) ? PAGE_OF_TAB[tab] : null);
 type Phone = { /** this phone's push token, if it is known */ token: () => Promise<string | null>; ready: () => boolean; active: () => string | null; here: () => string[]; switchTo: (id: string) => Promise<unknown>; go: (route: string, params: any) => void; nav: () => boolean; after: (fn: () => void) => void; say: (m: string) => void; wait: (ms: number) => Promise<unknown> };
 /** One at a time, each tap once (the system hands the last one over again at the start). */
 export function tapped(p: Phone) {

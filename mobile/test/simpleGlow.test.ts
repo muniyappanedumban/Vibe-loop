@@ -9,6 +9,7 @@ test('share page: people I follow, never blocked, never one whose chat is hidden
   const dm = (id: string, who: string, module: string) => ({ id, group: false, module, members: [{ id: who }] });
   const convs = [dm('g', 'a', 'glow'), dm('h', 'b', 'hush'), dm('locked', 'c', 'hush'), { id: 'grp', group: true, module: 'glow', members: [{ id: 'd' }] }];
   assert.deepEqual(peopleToShare(['a', 'b', 'c', 'd', 'e'], ['e'], convs, id => id !== 'locked'), ['b', 'd']);
+  assert.deepEqual(peopleToShare(['b'], ['x'], convs, id => id !== 'locked', ['f', 'b', 'c', 'x']), ['f', 'b']);   // a friend I don't follow is offered too; a locked chat and a blocked person never
 });
 test('simple mode keeps every tool the Profile and Home used to show', () => {
   const t = src('screens/ProfileTools.tsx');

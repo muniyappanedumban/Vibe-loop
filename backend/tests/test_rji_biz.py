@@ -86,3 +86,17 @@ def test_a_shop_that_never_saved_its_hours_gets_no_invented_ones(monkeypatch):
         u = db.get(M.User, "usr_riya")
         monkeypatch.setattr(T, "tools", lambda d, uid: T.DEFAULT); assert B.draft_for(db, u, "when do you open?")["kind"] == "unknown"
         monkeypatch.setattr(T, "tools", lambda d, uid: {**T.DEFAULT, "away": {"on": True, "days": [0], "from": "10:00", "to": "18:00"}}); assert "10:00 to 18:00 (Mon)" in B.draft_for(db, u, "when do you open?")["draft"]
+
+
+def test_the_shops_own_answers_become_drafts_and_a_weak_match_is_no_match(client, riya, on):
+    from app.rji_biz import faq_match
+    on(); _shop(); items = [{"q": "Do you deliver to Salem?", "a": "Yes, to Salem in two days. Delivery is ₹60."}, {"q": "Is cash on delivery possible", "a": "No, we take UPI before sending."}]
+    assert client.get("/raji/business/faq", headers=riya).json()["items"] == []
+    r = client.put("/raji/business/faq", headers=riya, json={"items": items}); assert r.status_code == 200 and len(r.json()["items"]) == 2
+    d = client.post("/raji/business/draft", headers=riya, json={"question": "can you deliver to Salem by tonight?"}).json()
+    assert d["kind"] == "draft" and d["sent"] is False and d["draft"] == items[0]["a"] and d["from"] == [{"kind": "faq", "q": "Do you deliver to Salem?"}] and "send it yourself" in d["say"]
+    assert client.post("/raji/business/draft", headers=riya, json={"question": "do you repair phones?"}).json()["kind"] == "unknown"
+    assert faq_match(items, "deliver?") is None and faq_match(items, "cash on delivery possible?")["a"].startswith("No")
+    assert client.put("/raji/business/faq", headers=riya, json={"items": [{"q": "x", "a": "y"}]}).status_code == 422
+    assert client.put("/raji/business/faq", headers=riya, json={"items": [items[0]] * 31}).status_code == 422
+    on(off=("rajiBusiness",)); assert client.get("/raji/business/faq", headers=riya).status_code == 404 and client.put("/raji/business/faq", headers=riya, json={"items": []}).status_code == 404

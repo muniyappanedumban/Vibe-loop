@@ -35,7 +35,7 @@ def test_the_price_of_a_minute():
 def test_the_admins_table_needs_a_second_person(client, admin, riya, sw):
     on(client, admin); put = lambda v: client.put("/admin/ads/policy", json={"slots": v, "reason": "evening price"}, headers=admin)
     for bad in ([EVE, EVE], [{**EVE, "from": "25:00"}], [{**EVE, "to": "17:10"}], [{**EVE, "bps": 0}], [{**EVE, "dayBps": {"sun day": 1}}], [{**EVE, "x": 1}], "evening", [EVE] * 13): assert put(bad).status_code == 400, bad
-    assert put([EVE]).status_code == 202 and not client.get("/admin/ads/policy", headers=admin).json().get("slots")
+    assert put([EVE]).status_code == 202 and [x["bps"] for x in client.get("/admin/ads/policy", headers=admin).json()["slots"]] == [10000] * 4      # the four times it starts with
 
 def test_off_refuses_and_never_widens_what_was_approved(client, admin, riya, sw):
     seed([EVE]); on(client, admin); business(client, admin, riya); fund(client, riya, 300000); pid = post(client, riya); now = M.now_ms()
@@ -59,6 +59,7 @@ def test_the_price_is_fixed_at_the_approval_and_charged(client, admin, riya, run
     seed([{**EVE, "id": "all", "from": "00:00", "to": "23:59", "bps": 20000, "dayBps": {}}]); sw("adsSlots", "adsSlotPrices")
     q = client.post("/business/campaigns/quote", headers=riya, json={"budget": 100000, "startAt": M.now_ms(), "endAt": M.now_ms() + DAY, "targeting": {"slots": {"ids": ["all"]}}}); assert q.status_code == 200, q.text
     q = q.json(); assert q["slots"] == [{"id": "all", "name": "Evening", "cpm": 30000}] and q["rate"]["max"] == 30000 and q["estImpressions"]["max"] == 3333 and q["ok"]
+    assert [x["label"] for x in q["lines"][:2]] == ["Normal price per 1,000, before the time of day", "You pay at the times you chose, per 1,000"] and [x["amount"] for x in q["lines"][:2]] == [15000, 30000]
     c = run(targeting={"slotPrices": [{"id": "x", "from": "00:00", "to": "23:59", "bps": 1}]})                     # what a business sends is dropped
     with SessionLocal() as db: t = db.get(A.Campaign, c["id"]).targeting; assert [x["id"] for x in t["slotPrices"]] == ["all"]
     seed([])                                                                                                    # the table changes later: this ad keeps its price
@@ -75,3 +76,6 @@ def test_no_slot_price_while_its_switch_is_off(client, admin, riya, run, sw):
     seed([EVE]); sw("adsSlots"); c = run()
     with SessionLocal() as db: assert "slotPrices" not in db.get(A.Campaign, c["id"]).targeting
     o = client.get("/business/ads/options", headers=riya).json(); assert o["slots"] == [{"id": "evening", "name": "Evening", "from": "17:00", "to": "21:00", "cpm": None}]
+
+def test_the_table_takes_what_the_admin_page_may_send():
+    assert SH.check_slots([{**EVE, "id": "late_night", "bps": 100000}])[0]["id"] == "late_night"

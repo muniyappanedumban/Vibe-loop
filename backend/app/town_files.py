@@ -66,7 +66,7 @@ class FileIn(BaseModel): url: str = Field(pattern=URL); name: str | None = Field
 
 @router.post("/towns/{tid}/files")
 def share(tid: str, b: FileIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    _on(db, u); t, _ = C.member(db, tid, u); mf = C.own_file(db, u, b.url)
+    _on(db, u); t, mem = C.member(db, tid, u); from .group_perms import need_post; need_post(db, t, mem, u); mf = C.own_file(db, u, b.url)
     name = (b.name or mf.name or b.url.split("/")[-1]).strip()[:200]
     if not type_ok(mf.mime, name) or not type_ok(mf.mime, mf.name or ""): raise HTTPException(400, "This type of file can't be shared here")
     from .transfer_limits import fits_section; fits_section(db, u, mf, "hush")          # as a chat attachment

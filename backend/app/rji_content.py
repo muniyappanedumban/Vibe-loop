@@ -178,9 +178,38 @@ class AdDraftIn(BaseModel):
     fill: bool = False; place: dict | None = None; slots: list[str] | None = Field(default=None, max_length=12); targeting: dict | None = None
     until: int | None = Field(default=None, ge=0); campaignId: str | None = Field(default=None, max_length=40)
 
-_MONEY = re.compile(r"(?:₹|rs\.?|inr)\s{0,3}(\d[\d,]{0,14})|(?<!\d)(\d[\d,]{0,14})\s{0,3}(?:rupees|rs\b|₹)", re.I)
-_DAYS = re.compile(r"\b(\d{1,2})\s{0,3}days?\b|\b(a|one|two)\s{1,3}weeks?\b", re.I)
+_MONEY = re.compile(r"(?:₹|\brs\.?|\binr)\s{0,3}(\d[\d,]{0,14}(?:\.\d{1,2})?)\s{0,3}(lakhs?|crores?|thousand|k\b)?|(?<![\d,.])(\d[\d,]{0,14}(?:\.\d{1,2})?)\s{0,3}(lakhs?|crores?|thousand|k\b)?\s{0,3}(?:rupees?|rs\b|₹)", re.I)
+_TIMES = {"l": 100_000, "c": 10_000_000, "t": 1000, "k": 1000}
+_PER = re.compile(r"\b(?:each|apiece|daily|per\s{1,3}\w{1,30}|(?<!for )(?<!days )(?:a|every)\s{1,3}(?:day|week|month|piece|plate|cup|kilo|kg|person))\b|/", re.I)
+_PRICE = re.compile(r"\b(?:from|at|starting|starts|off|discount|under|below|upto|up to|to|between|mrp|price|priced|worth|costs?|save|cashback|free|above|over|minimum|delivery)\b|[-–]\s{0,3}(?:₹|rs|\d)|%", re.I)
+_TOTAL = re.compile(r"\b(?:spend|spending|budget|total|in all|altogether|invest)\b", re.I)
+_DAYS = re.compile(r"(?<!in )(?<!within )(?<!after )(?<!every )\b(\d{1,4}|one|two|three|four|(?<=for )an?)\s{0,3}(day|week|month)s?\b(?!\s{1,3}(?:a|per|every)\s{1,3}week)", re.I)
+_COUNT = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4}; _LONG = {"day": 1, "week": 7, "month": 30}
 _SLOT_WORDS = {"morning": "morning", "mornings": "morning", "noon": "noon", "afternoon": "noon", "afternoons": "noon", "lunch": "noon", "evening": "evening", "evenings": "evening", "night": "night", "nights": "night"}
+_W = "|".join(sorted(_SLOT_WORDS, key=len, reverse=True))
+_WHEN = re.compile(rf"\b(?:in the|during the|at|every)\s{{1,3}}({_W})\b(?=\s{{0,3}}(?:$|[,.;!]|and\b|or\b|only\b|for\b))|\b(mornings|afternoons|evenings|nights)\b|\b({_W})\s{{1,3}}only\b|\band\s{{1,3}}(?:in the\s{{1,3}})?({_W})\b(?=\s{{0,3}}(?:$|[,.;!]|only\b))", re.I)      # "in the evening", never the evening of "evening gowns"
+_NOT = re.compile(rf"\b(?:not|never|no|except|but not|don't|do not)\b(?:\s{{1,3}}\w{{1,30}}){{0,3}}?\s{{1,3}}(?:{_W})\b", re.I)
+
+def said_money(words: str) -> tuple[int | None, str | None]:
+    """(the total in paise, None) only when one amount was said and nothing makes it a price or a daily amount; else (None, the question)."""
+    from decimal import Decimal
+    words = re.sub(r"/-(?=\s|$)", "", words)      # "500/-" is how an amount is written here
+    got = [int(Decimal((m.group(1) or m.group(3)).replace(",", "")) * _TIMES.get(((m.group(2) or m.group(4) or " ")[0]).lower(), 1) * 100) for m in _MONEY.finditer(words)]
+    if not got: return None, "Tell me how much you want to spend in all."
+    if len(set(got)) > 1: return None, "You named more than one amount. Tell me only the total you want to spend on the ad."
+    m = next(_MONEY.finditer(words)); before, after = words[max(0, m.start() - 22):m.start()], words[m.end():m.end() + 16]; near = re.split(r"[,.;]", before)[-1] + " | " + re.split(r"[,;]", after)[0]
+    # the total only when it is called one ("spend", "budget", "in all"), or when nothing near it makes it a price, an offer, a range or a daily amount
+    if _PER.search(near) or re.search(r"\d\s{0,3}(?:-|–|to)\s{0,3}$", before) or re.match(r"\s{0,3}(?:-|–|to)\s{0,3}(?:₹|rs\.?\s{0,3})?\d", after, re.I) or (_PRICE.search(near) and not _TOTAL.search(near)):
+        return None, f"Is ₹{got[0] / 100:,.0f} the total for the ad, or a price, an offer or an amount for one day? Tell me the total you want to spend."
+    return got[0], None
+
+def said_days(low: str) -> int | None:
+    got = {(int(n) if n.isdigit() else _COUNT[n]) * _LONG[unit] for n, unit in _DAYS.findall(low)}
+    return got.pop() if len(got) == 1 else None
+
+def said_times(low: str) -> list[str]:
+    if _NOT.search(low): return []
+    return sorted({_SLOT_WORDS[w] for m in _WHEN.finditer(low) for w in m.groups() if w})
 _WEEK = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _HOLD = re.compile(r"\bhold\b.{0,80}?\b(?:till|until)\s{1,3}(" + "|".join(_WEEK) + r")\b", re.I)
 _TOWN = re.compile(r"\bin\s+([A-Z][a-zA-Z]{2,30})\b")
@@ -198,15 +227,17 @@ def ads_fill(db: Session, u: M.User, b: "AdDraftIn", now: int | None = None) -> 
     from . import shop_ads as SH
     from .routes_advertisers import validate_targeting
     if not SH.on(db, u, "raji"): raise HTTPException(404, "Not available")
-    opts = SH.options(u, db); words = " ".join(b.idea.split()); low = words.lower(); why = []; missing = []; form = {}
-    m = _MONEY.search(words); budget = b.budget or (int((m.group(1) or m.group(2)).replace(",", "")) * 100 if m and (m.group(1) or m.group(2)).replace(",", "").isdigit() else None)
-    if budget is None: missing.append("budget"); why.append({"field": "budget", "text": "Tell me how much you want to spend in all."})
+    opts = SH.options(u, db); words = re.sub(r"/-(?=\s|$)", "", " ".join(b.idea.split())); low = words.lower(); why = []; missing = []; form = {}
+    budget, ask = (b.budget, None) if b.budget else said_money(words)
+    if budget is None: missing.append("budget"); why.append({"field": "budget", "text": ask})
     elif budget < opts["minBudget"]: missing.append("budget"); why.append({"field": "budget", "text": f"The smallest budget is ₹{opts['minBudget'] / 100:,.0f}. You said ₹{budget / 100:,.0f}."})
-    else: form["budget"] = budget; why.append({"field": "budget", "text": f"₹{budget / 100:,.0f} in all, as you said. Nothing is charged until you confirm and the ad is approved."})
-    d = _DAYS.search(low); days = int(d.group(1)) if d and d.group(1) else ({"a": 7, "one": 7, "two": 14}[d.group(2)] if d else b.days)
-    days = max(1, min(90, days)); form["days"] = days; why.append({"field": "days", "text": f"{days} days" + (", as you said." if d else ". You did not say how long, so I chose a week; change it if you like.")})
-    line = _MONEY.sub("", words); line = _DAYS.sub("", line); line = re.sub(r"\b(i have|i run|i own|we have|my|for|only in the|only|run it|hold it.*)\b", " ", line, flags=re.I); line = " ".join(line.replace(",", " ").split())[:80].strip(" .")
-    if len(line) >= 3: form["line"] = line; why.append({"field": "line", "text": "The ad's line is made of your own words. Change it to what customers should read."})
+    elif budget > 1_000_000_000: missing.append("budget"); why.append({"field": "budget", "text": "The largest budget for one ad is ₹1,00,00,000. Tell me a smaller total."})
+    else: form["budget"] = budget; why.append({"field": "budget", "text": f"₹{budget / 100:,.{2 if budget % 100 else 0}f} in all, as you said. Nothing is charged until you confirm and the ad is approved."})
+    told = said_days(low); days = max(1, min(90, told or b.days)); form["days"] = days
+    why.append({"field": "days", "text": f"{days} days" + (", as you said." if told == days else f". You said {told}; an ad runs at most 90 days at a time." if told else ". I could not tell how long you want, so check the days.")})
+    line = _MONEY.sub("", words); line = _DAYS.sub("", line); line = re.sub(r"\b(?:in the|at) (?:" + "|".join(_SLOT_WORDS) + r")\b", " ", line, flags=re.I); line = re.sub(r"\b(i have|i run|i own|we have|my|for|only in the|only|run it|hold it.*)\b", " ", line, flags=re.I); line = " ".join(line.replace(",", " ").split())[:80].strip(" ."); line = re.sub(r"^(?:an?|the) ", "", line, flags=re.I); line = line[:1].upper() + line[1:]
+    if 3 <= len(line) < 10: form["line"] = line; missing.append("line"); why.append({"field": "line", "text": "Write a few more words about what you offer: at least 10 letters, or add a photo."})
+    elif len(line) >= 10: form["line"] = line; why.append({"field": "line", "text": "The ad's line is made of your own words. Change it to what customers should read."})
     else: missing.append("line"); why.append({"field": "line", "text": "Type one line about your shop for the ad."})
     if b.place:
         try: pl = SH.Place(**b.place)
@@ -215,7 +246,7 @@ def ads_fill(db: Session, u: M.User, b: "AdDraftIn", now: int | None = None) -> 
     else:
         t = _TOWN.search(words); missing.append("place")
         why.append({"field": "place", "text": (f"You said {t.group(1)}. " if t else "") + "Choose the spot on the map, so the ad shows around your shop. I do not guess where a shop is."})
-    said = b.slots if b.slots is not None else sorted({v for k, v in _SLOT_WORDS.items() if re.search(r"\b" + k + r"\b", low)})
+    said = b.slots if b.slots is not None else said_times(low)
     if said:
         have = {x["id"]: x for x in opts["slots"]}
         if b.slots is None:      # words: the admin names the times, so a word is matched to the admin's own slot, by id or name
@@ -233,8 +264,8 @@ def ads_fill(db: Session, u: M.User, b: "AdDraftIn", now: int | None = None) -> 
         if not opts["on"]["hold"]: why.append({"field": "hold", "text": "Hold is not available right now."})
         elif until <= (now or M.now_ms()): raise HTTPException(400, "The hold must end in the future")
         else:
-            hold = {"until": until, "campaignId": b.campaignId, "submit": {"method": "POST", "path": f"/business/campaigns/{b.campaignId}/hold", "body": {"until": until}} if b.campaignId else None}
-            why.append({"field": "hold", "text": "On hold until that day begins: no showing and no spending till then; the rest of the budget stays." + ("" if b.campaignId else " Choose which ad to hold.")})
+            hold = {"until": until, "campaignId": b.campaignId, "submit": {"method": "POST", "path": f"/business/campaigns/{b.campaignId}/hold", "body": {"until": until, "endDate": "keep"}} if b.campaignId else None}
+            why.append({"field": "hold", "text": "On hold until that day begins: no showing and no spending till then; the rest of the budget stays, and so does the end date." + ("" if b.campaignId else " Choose which ad to hold.")})
     ready = not missing
     return {"sent": False, "form": form, "missing": missing, "why": why, "hold": hold,
             "submit": {"method": "POST", "path": "/business/ads/easy", "body": form} if ready else None,
