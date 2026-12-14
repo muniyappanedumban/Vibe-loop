@@ -96,7 +96,7 @@ export function Copilot({ navigation }: any) {
             <Card><Text style={T.tiny}>3 OPENING HOOKS</Text>{out.hooks.map((h, i) => <Row key={h} icon="play" title={h} sub={`Opening option ${i + 1}`} tint={C.violet} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.captions", "CAPTIONS")}</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.formats", "FORMATS")}</Text>{out.formats.map(f => <Row key={f} icon="layers" title={f} tint={C.tangerine} />)}</Card>
-            <Text style={T.small}>{$t("app.screens.Create.based_on", "Based on")} {out.basedOn.length} {$t("app.screens.Create.winning_hook_s", "winning hooks:")} {out.basedOn.join(' · ') || 'none yet'}. Rule-based, no AI model used.</Text>
+            <Text style={T.small}>{$t("app.screens.Create.based_on", "Based on")} {out.basedOn.length} {$t("app.screens.Create.winning_hook_s", "winning hooks:")} {out.basedOn.join(' · ') || 'none yet'}. Made from fixed rules.</Text>
           </View>
         ) : null}</Mo>
         <View style={{ marginTop: S.xl }}><Field placeholder={$t("app.screens.Create.describe_your_idea", "Describe your idea…")} value={brief} onChangeText={setBrief} multiline /></View>

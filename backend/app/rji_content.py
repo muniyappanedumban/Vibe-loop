@@ -72,7 +72,7 @@ def compose(b: ComposeIn, u: M.User = Depends(write_limit("assistant")), db: Ses
     from .rji_ai import gate
     g = gate(db, u, "chat"); idea, _ = mask(b.idea.strip()); lang = _lang_for(db, u, idea, b.lang)
     d = draft(db, u, g["tier"], b.kind, idea, lang)
-    return {"kind": b.kind, "lang": lang, **d, "aiMade": True, "note": "A draft. Edit it; nothing is posted until you post it." if d["source"] != "rules" else "No model answered: this is built from your own words only. Edit it before posting."}
+    return {"kind": b.kind, "lang": lang, **d, "aiMade": True, "note": "A draft. Edit it; nothing is posted until you post it." if d["source"] != "rules" else "This is built from your own words only. Edit it before posting."}
 
 
 # ---------------------------------------------------------------- posting as the person

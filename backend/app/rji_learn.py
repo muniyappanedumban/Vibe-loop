@@ -66,7 +66,7 @@ def learning(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         about = {"usedThisWeek": [{"feature": k, "name": CATALOGUE[k][0] if k in CATALOGUE else k, "times": n} for k, n in sorted(w.items(), key=lambda x: -x[1])[:5]],
                  "notesRemembered": len(memory_items(db, u)), "language": s["lang"]}
     return {"lessons": items, "doneCount": sum(1 for x in items if x["done"]), "aboutYou": about,
-            "note": "These are counts from your own use, shown only to you. RAJI does not guess things about you and does not train a model on your messages."}
+            "note": "These are counts from your own use, shown only to you. RAJI does not guess things about you and is not trained on your messages."}
 
 @router.post("/rji/learning/{lid}/done")
 def mark_done(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

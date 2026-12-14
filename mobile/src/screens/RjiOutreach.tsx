@@ -42,7 +42,7 @@ export function RjiOutreach({ navigation }: any) {
       {drafts.map(i => <Card key={i.id}>
         <Row icon="link" title={`${i.name} · ${i.handle}`} sub={i.gaps.map(g => d.gapWords[g] ?? g).join(', ')} />
         {edit?.id === i.id ? <Field value={edit.text} onChangeText={x => setEdit({ id: i.id, text: x })} multiline maxLength={900} /> : <Text style={[T.body, { color: ink }]}>{i.draft}</Text>}
-        <Text style={[T.small, { color: soft }]}>{i.source === 'model' ? $t('app.screens.RjiOutreach.by_model', 'Written by RAJI') : i.source === 'edited' ? $t('app.screens.RjiOutreach.by_you', 'Edited by you') : $t('app.screens.RjiOutreach.by_template', 'A plain template: no model answered')}</Text>
+        <Text style={[T.small, { color: soft }]}>{i.source === 'model' ? $t('app.screens.RjiOutreach.by_model', 'Written by RAJI') : i.source === 'edited' ? $t('app.screens.RjiOutreach.by_you', 'Edited by you') : $t('app.screens.RjiOutreach.by_plain', 'A plain template')}</Text>
         {edit?.id === i.id
           ? <Btn small title={$t('app.screens.RjiOutreach.keep', 'Keep my wording')} disabled={busy || edit.text.trim().length < 10} onPress={() => run(call('PUT', `/rji/outreach/items/${i.id}`, { draft: edit.text })).then(() => setEdit(null))} />
           : <Btn small kind="ghost" title={$t('app.screens.RjiOutreach.edit', 'Edit')} onPress={() => setEdit({ id: i.id, text: i.draft })} />}

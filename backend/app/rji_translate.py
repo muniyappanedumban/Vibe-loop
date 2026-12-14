@@ -26,7 +26,7 @@ def _run(db: Session, u: M.User, system: str, text: str) -> dict:
     from . import rji_models
     from .rji_plans import tier_of
     out = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": system}, {"from": "user", "text": text}], prefer="server")
-    if not out: return {"available": False, "text": None, "note": "No language model is installed on this device yet — ask the admin to turn one on. Nothing is guessed."}
+    if not out: return {"available": False, "text": None, "note": "Translation isn't available right now. Nothing is guessed."}
     return {"available": True, "text": out["text"].strip()[:2000], "model": out.get("model"), "note": None}
 
 

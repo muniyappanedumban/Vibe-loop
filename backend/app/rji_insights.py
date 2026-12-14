@@ -100,5 +100,5 @@ def insights(days: int = Query(7, ge=1, le=31), write: bool = False, a: M.User =
         got = rji_models.generate(db, a, "enterprise", [{"from": "system", "text": "You are a product analyst. Rewrite these findings as a short, plain to-do list for the admin. Use only the facts given. Do not add numbers or claims."},
                                                         {"from": "user", "text": facts}], prefer="server")
         out["written"] = ({"text": got["text"].strip()[:3000], "model": got.get("model"), "source": "model"} if got else
-                          {"text": None, "source": "none", "note": "No server model answered, so only the rule-based list is shown. Nothing is made up."})
+                          {"text": None, "source": "none", "note": "Only the counted list is shown right now. Nothing is made up."})
     return out
