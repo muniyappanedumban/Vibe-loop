@@ -13,7 +13,7 @@ import { openLinkSafely } from '../lib/linkSafety';
 import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink } from '../lib/raji';
 
 const K = 'app.screens.RajiAsk.';
-export function RajiAsk({ navigation, route }: any) {
+export function RajiAsk({ navigation, route, toSettings }: any) {
   const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
   const [st, setSt] = useState<RajiStatus | null>(null); const [err, setErr] = useState<string | null>(null);
   const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
@@ -90,6 +90,7 @@ export function RajiAsk({ navigation, route }: any) {
           <Field label={`${$t(K + 'ask', 'Ask RAJI')} (${txt.length}/${RAJI_MAX})`} value={txt} onChangeText={v => setTxt(v.slice(0, RAJI_MAX))} onSubmitEditing={() => send()} returnKeyType="send" />
           <Btn title={busy ? $t(K + 'thinking', 'Thinking…') : $t(K + 'send', 'Ask')} icon="send" disabled={busy || !online() || !askable(txt) || st.left === 0} onPress={() => send()} />
         </>}
+        {toSettings ? <Btn kind="ghost" style={{ marginTop: S.md }} title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}
       </> : null}
     </Screen>
   );
