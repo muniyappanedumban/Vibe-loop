@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { SWITCHES, bpsOf, percentOf, priceWords, slotMinutes, slotsProblem, type Slot } from '../src/shopAds.ts';
+
+const slot = (p: Partial<Slot> = {}): Slot => ({ id: 'evening', name: 'Evening', from: '17:00', to: '21:00', on: true, bps: 12000, ...p });
+test('ten switches, each with a plain line that is also in the server list', () => {
+  assert.equal(SWITCHES.length, 10); assert.equal(new Set(SWITCHES.map(s => s[0])).size, 10);
+  const lines = JSON.parse(fs.readFileSync(new URL('../../backend/app/data/switch_lines.json', import.meta.url), 'utf8'));
+  for (const [k, , line] of SWITCHES) { assert.equal(lines[k]?.line, line, k); assert.ok(!/\b(flag|endpoint|bps|cpm)\b/i.test(line), k); }
+});
+test('a price is typed as a percentage of the normal price', () => {
+  assert.equal(bpsOf('120'), 12000); assert.equal(bpsOf('80.5'), 8050); assert.equal(bpsOf(''), null); assert.equal(bpsOf('5'), null); assert.equal(bpsOf('abc'), null);
+  assert.equal(percentOf(12000), '120'); assert.equal(priceWords(12000), '+20 %'); assert.equal(priceWords(8000), '-20 %'); assert.equal(priceWords(10000), 'normal price');
+});
+test('a slot past midnight belongs to the day it starts', () => {
+  assert.equal(slotMinutes({ from: '22:00', to: '02:00' }), 240); assert.equal(slotMinutes({ from: '17:00', to: '20:30' }), 210);
+});
+test('the list is checked before it is sent', () => {
+  assert.equal(slotsProblem([slot(), slot({ id: 'night', name: 'Night', from: '21:00', to: '06:00', bps: 8000 })], 30), null);
+  assert.match(slotsProblem([slot(), slot()], 30)!, /same short name/);
+  assert.match(slotsProblem([slot({ from: '17:00', to: '17:10' })], 30)!, /shortest run/);
+  assert.match(slotsProblem([slot({ id: 'Evening Time' })], 30)!, /short name/);
+  assert.match(slotsProblem([slot({ bps: 500 })], 30)!, /10 to 1000 %/);
+  assert.match(slotsProblem([slot({ dayBps: { funday: 12000 } })], 30)!, /funday/);
+  assert.match(slotsProblem(Array.from({ length: 13 }, (_, i) => slot({ id: `s${i}x` })), 30)!, /At most 12/);
+});
+test('staff must write a note to pause or stop an ad, and the note is sent', () => {
+  const desk = fs.readFileSync(new URL('../src/pages/AdsDesk.tsx', import.meta.url), 'utf8');
+  for (const a of ['pause', 'cancel']) assert.match(desk, new RegExp(`needNote\\(c\\.id\\)[^\\n]*action: '${a}', note: note\\[c\\.id\\]`), a);
+});

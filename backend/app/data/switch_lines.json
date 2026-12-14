@@ -2256,5 +2256,45 @@
 "rajiBusiness": {
 "line": "Shop owners get RAJI's product descriptions, reply drafts and a morning brief. RAJI never sends or posts for them.",
 "name": "RAJI for business"
+},
+"adsEasy": {
+"line": "A shop makes an ad in four steps: what, where, who, how much and how long.",
+"name": "Shop ads: Easy ad"
+},
+"adsHold": {
+"line": "A shop can hold its ad and run it again in one tap. Our team must give a reason to hold or stop one.",
+"name": "Shop ads: Hold and run again"
+},
+"adsSlots": {
+"line": "A shop chooses the days and times its ad runs. Outside them the ad waits and nothing is spent.",
+"name": "Shop ads: Time slots"
+},
+"adsSlotPrices": {
+"line": "Each time slot has its own price, set below. Works only while Time slots is on.",
+"name": "Shop ads: Price by time slot"
+},
+"adsAge": {
+"line": "A shop can choose an age range, adults only. Job, house and loan ads can never use it.",
+"name": "Shop ads: Choose by age"
+},
+"adsGender": {
+"line": "A shop can show an ad to women or to men. People are asked once and may choose not to say.",
+"name": "Shop ads: Choose women or men"
+},
+"adsDevice": {
+"line": "A shop can choose phones, tablets or computers, and Android, iPhone or the website.",
+"name": "Shop ads: Choose by device"
+},
+"adsReadLang": {
+"line": "An ad in a language also reaches people who said they read that language.",
+"name": "Shop ads: Languages people read"
+},
+"adsSmallZones": {
+"line": "A shop can draw up to five small areas on the map for its ad.",
+"name": "Shop ads: Small zones on the map"
+},
+"adsRajiFill": {
+"line": "A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.",
+"name": "Shop ads: RAJI fills the ad form"
 }
 }
