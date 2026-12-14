@@ -315,6 +315,18 @@
 "name": "Send many files",
 "line": "People can send several photos, videos and files at once in a Hush chat, with photos in original quality."
 },
+"makerRaji": {
+"name": "RAJI drafts in the makers",
+"line": "In the Design and Story makers, RAJI drafts text from the person's idea. They change it before anything is made."
+},
+"rajiDirections": {
+"name": "RAJI starts directions",
+"line": "Asked for directions, RAJI finds the place in our map data and opens the route in the phone's map app."
+},
+"storyVideo": {
+"name": "Story slides as a video",
+"line": "Turns story slides into one video of 60 seconds at most, without sound. Made on our own server."
+},
 "fileTransfers": {
 "name": "Send files by link",
 "line": "A page in Hush to upload files and copy a link that opens for a short time, for anyone who has it."
