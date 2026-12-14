@@ -1,4 +1,5 @@
 // Curated #082 + #090: what's new in unread chats, and messages that ask you for something. Rules and limits: chat/catchUpRules.ts.
+import { knownName } from '../groupMembers';
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -26,7 +27,7 @@ export function HushCatchUp({ navigation }: any) {
   const [tick, setTick] = useState(0); useEffect(() => { const i = setInterval(() => setTick(n => n + 1), 30_000); return () => clearInterval(i); }, []);   // disappearing messages leave this screen too
   const b = useMemo(() => (showBrief ? brief(convs, msgs, shown, handle, blocked, Date.now()) : []), [showBrief, convs, msgs, shown, handle, blocked, tick]);
   const a = useMemo(() => (showActs ? actions(convs, msgs, shown, handle, mine.done, blocked, Date.now()) : []), [showActs, convs, msgs, shown, handle, mine.done, blocked, tick]);
-  const who = (convId: string, from: string) => convs.find(c => c.id === convId)?.members.find(m => m.id === from)?.name ?? uname(from, friends);
+  const who = (convId: string, from: string) => { const c = convs.find(x => x.id === convId); return (c && knownName(c, from)) ?? uname(from, friends); };
   const [no, setNo] = useState(false); const remind = async (h: number | undefined) => { const ok = h === undefined || await mayRemind(); setNo(!ok); if (ok) set({ digest: h }); };
   const open = (id: string) => navigation.navigate('ChatRoom', { id });
   return (

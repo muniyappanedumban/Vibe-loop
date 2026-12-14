@@ -13,7 +13,7 @@ community. No new table: group settings live in Conv.state["_g"] (Conv.state is 
 Linking is a pointer only: community membership NEVER grants the private chat, and chat membership never joins the
 community. Every change posts a system message and a realtime `conv.updated` to members.
 """
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from typing import Literal
 from sqlalchemy import func, select
@@ -130,8 +130,14 @@ def changed(db: Session, c: M.Conv, u: M.User, text: str):
 
 
 @router.get("/conv/{cid}/group")
-def get_group(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return out(db, group(db, cid, u), u)
+def get_group(cid: str, memberLimit: int | None = Query(None, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """?memberLimit (membersTable on, R164): at most that many members with memberCount, and the roles of those and of every admin; the rest from GET /conv/{id}/members?cards=1."""
+    from .conv_members import table_on
+    if memberLimit and table_on(db, u): db.info["vl_member_cap"] = memberLimit
+    r = out(db, group(db, cid, u), u)
+    if db.info.get("vl_member_cap"):
+        keep = {m["id"] for m in r["members"]} | {u.id, r["owner"], *r["admins"]}; r["roles"] = {i: v for i, v in r["roles"].items() if i in keep}
+    return r
 
 
 class GroupPatch(BaseModel):

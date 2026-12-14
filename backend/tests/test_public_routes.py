@@ -64,6 +64,7 @@ PUBLIC = {
     "GET /_site/manifest.webmanifest",
     "GET /_site/og.png",
     "GET /_site/p/{pid}",
+    "GET /_site/qr/{token}",      # where an invite link lands: one button that opens the app, the same page for every well-formed code (R164)
     "GET /_site/robots.txt",
     "GET /_site/safety",
     "GET /_site/search",

@@ -136,3 +136,12 @@ def test_story_slides_become_one_pdf_with_a_page_each_under_the_story_switch(cli
     assert client.put("/admin/maker/switch", headers=admin, json={"key": "storyMaker", "on": False}).status_code == 200; cache.clear()
     assert client.post("/maker/design/pdf", headers=riya, json={"kind": "slide", "png": png}).status_code == 403
     assert client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": png}).status_code == 200       # the design maker is its own switch
+
+
+# ---- owner 14 Dec: what a story can become (map, timeline, quiz, comic, video)
+def test_story_outputs_each_have_a_switch(client, riya, admin, on):
+    m = client.get("/maker", headers=riya).json()["outputs"]; assert m == {"map": True, "timeline": True, "quiz": True, "comic": True}
+    client.put("/admin/maker/switch", headers=admin, json={"key": "storyComic", "on": False}); cache.clear()
+    assert client.get("/maker", headers=riya).json()["outputs"]["comic"] is False
+    client.put("/admin/maker/switch", headers=admin, json={"key": "storyMaker", "on": False}); cache.clear()
+    assert not any(client.get("/maker", headers=riya).json()["outputs"].values())

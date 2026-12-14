@@ -1,3 +1,5 @@
+import { Fx } from '../lib/motion';
+import { usePageMotion } from '../lib/pageMotion';
 import { useSimple } from '../lib/simple';
 import { picture } from '../lib/picture';
 import { useStyles } from '../theme/useStyles';
@@ -82,23 +84,23 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   );
 }
 export function CHeader({ title, sub, right, mark, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
-  const nav = useNavigation<any>(); const shown = useLexTitle(title); const sky = useSkyline('hush');
+  const nav = useNavigation<any>(); const shown = useLexTitle(title); const rise = usePageMotion(); const sky = useSkyline('hush');
   // R190 full rebuild (Hush): the kit's header shape. Round quiet back button, title left in the heading face, note under it.
   if (sky) return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, marginBottom: sky.space.l, minHeight: 48 }}>
       {onBack || nav.canGoBack() ? <Pressable onPress={onBack ?? (() => nav.goBack())} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.back", "Back")} hitSlop={4}
         style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <Fx on={rise} kind="rise" style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left', flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{mark}</View>
         {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={2}>{lexText(sub)}</Text> : null}
-      </View>
+      </Fx>
       {right}
     </View>
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
       {onBack || nav.canGoBack() ? <CIconBtn name="back" label={$t("app.chat.ui.back", "Back")} onPress={onBack ?? (() => nav.goBack())} /> : null}
-      <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[ct.h3, { fontSize: 20, flexShrink: 1 }]} numberOfLines={1} accessibilityRole="header">{shown}</Text>{mark}</View>{sub ? <Text style={ct.small} numberOfLines={1}>{lexText(sub)}</Text> : null}</View>
+      <Fx on={rise} kind="rise" style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[ct.h3, { fontSize: 20, flexShrink: 1 }]} numberOfLines={1} accessibilityRole="header">{shown}</Text>{mark}</View>{sub ? <Text style={ct.small} numberOfLines={1}>{lexText(sub)}</Text> : null}</Fx>
       {right}
     </View>
   );

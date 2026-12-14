@@ -27,7 +27,7 @@ Undo at any step by emptying the setting. Passkeys belong to the old domain (`PA
 On the host, write `deploy/production/.env` from the Secrets Manager secret `vibeloop/prod/app` (the instance role can read it):
 API_HOST, ADMIN_HOST, WEB_HOST, DB_HOST (RDS endpoint), DB_USER=vibeloop, DB_NAME=vibeloop, DB_PASSWORD, JWT_SECRET, APPROVAL_SECRET,
 OTP_SECRET, MASTER_KEY, AI_HASH_KEY, PII_INDEX_KEY, MEDIA_LINK_KEY, HMAC_ROOT_KEY (these four: 32+ characters, all different; never replace an
-AI_HASH_KEY or PII_INDEX_KEY the server already uses), HMAC_LEGACY_UNTIL (first deploy only), TURN_SECRET, TURN_PUBLIC_IP (Elastic IP), METRICS_TOKEN, S3_BUCKET, BACKUP_BUCKET.
+AI_HASH_KEY or PII_INDEX_KEY the server already uses), HMAC_LEGACY_UNTIL (first deploy only), CONTACT_HMAC_KEYS (32+ characters; "Find people by number" needs it), TURN_SECRET, TURN_PUBLIC_IP (Elastic IP), METRICS_TOKEN, S3_BUCKET, BACKUP_BUCKET.
 Keep a copy in the owner's private keys folder (~/Desktop/VibeLoop-Keys), as agreed.
 
 ## 4. Deploy

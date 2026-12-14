@@ -107,6 +107,14 @@ def test_the_chat_list_is_the_same_both_ways_and_big_groups_come_in_pages(client
             p = client.get("/conv/cv_big/members", headers=riya, params={"after": after, "limit": 25, "cards": 1}).json()
             assert [x["id"] for x in p["users"]] == p["items"]; seen += p["items"]; after = p["next"]
         assert sorted(seen) == sorted(["usr_riya", *ids])
+        ask = lambda **q: client.get("/conv/cv_big/members", headers=riya, params={"cards": 1, **q}).json()["items"]      # noqa: E731
+        assert ask(ids="mg003,mg050,usr_u1,nobody") == ["mg003", "mg050"]      # names of who wrote: only people in this chat
+        assert ask(q="@MG00") == [f"mg{i:03d}" for i in range(10)] and ask(q="%") == [] and ask(q="mg_0") == []      # words, not patterns
+        whole = client.get("/conv/cv_big/group", headers=riya).json(); part = client.get("/conv/cv_big/group?memberLimit=5", headers=riya).json()
+        assert len(whole["members"]) == 60 and len(whole["roles"]) == 61 and "memberCount" not in whole
+        assert len(part["members"]) == 5 and part["memberCount"] == 61 and part["roles"]["usr_riya"] == "owner" and len(part["roles"]) == 6
+        set_features(client, admin, membersTable=False)
+        assert client.get("/conv/cv_big/group?memberLimit=5", headers=riya).json() == whole      # switch off: as ever
     finally: set_features(client, admin, membersTable=False)
 
 

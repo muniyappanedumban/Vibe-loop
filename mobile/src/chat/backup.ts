@@ -7,6 +7,7 @@
 // random 16-byte salt → 32-byte key → NaCl secretbox (XSalsa20-Poly1305). Passphrase: at least 10 characters.
 // Opening refuses round counts outside MIN_ROUNDS..MAX_ROUNDS, so a crafted file can't freeze the phone.
 // Lose the passphrase and the file can't be opened — by anyone, including us.
+import { knownName } from './groupMembers';
 import { shortWords } from './shortWords';
 import nacl from 'tweetnacl';
 import { encodeBase64, decodeBase64, encodeUTF8, decodeUTF8 } from 'tweetnacl-util';
@@ -72,7 +73,7 @@ export async function collect(convs: Conv[], onProgress?: (done: number, total: 
     for (const m of msgs) {
       if (m.kind === 'snap' || m.kind === 'viewonce') continue;
       const plain = m.enc && peer ? await decrypt(m.enc, peer, m.from === 'me').catch(() => null) : null;
-      rows.push({ from: m.from === 'me' ? 'me' : (c.members?.find((x: any) => x.id === m.from)?.name ?? m.from), at: m.at, kind: m.kind, text: textOf(m, plain) });
+      rows.push({ from: m.from === 'me' ? 'me' : ((c.members && knownName(c, m.from)) ?? m.from), at: m.at, kind: m.kind, text: textOf(m, plain) });
     }
     out.push({ id: c.id, title: c.title ?? c.members?.[0]?.name ?? 'Chat', group: !!c.group, messages: rows });
   }

@@ -223,6 +223,7 @@ BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2"
 # Simple LoopVib (owner 13 Dec): an easy app for everyone. OFF = today's app, unchanged. A person can turn "More tools" on for themselves (settings.moreTools).
 BASE["features"].setdefault("simpleMode", False); META.setdefault("simpleMode", ("both", "vibeloop2", "normal", []))
 for _mk in ("designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
+for _mk in ("storyMap", "storyTimeline", "storyQuiz", "storyComic"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop6", "normal", ["storyMaker"]))   # owner 14 Dec: what a story can become, OFF (its video: maker_video.py)
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
 MAGIC = {"magicEdit", "magicErase", "magicTextRemove", "magicTextFix", "magicSizes", "magicOwnMark", "magicFonts", "magicIcons", "magicOwnFonts", "magicPicture", "magicChange"}      # owner 13 Dec: each person may switch these off for themselves

@@ -1,5 +1,6 @@
 // R44 #8: games played together in a chat, each person on their own phone (vibeloop2 60d776e4). OFF: features.chatGames.
 // Original games only. The server holds the state and refuses stale moves (409) — the app never decides who won.
+import { memberTotal } from '../groupMembers';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { withVault } from '../../components/VaultGate';
@@ -23,7 +24,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
   usePulled(() => { if (on && cid) load(); });
   useEffect(() => { if (on && cid) { load(); const off = onEvent('game.updated', ev => { if (ev?.convId === cid) load(); }); return () => { off(); }; } }, [on, cid]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by LoopVib.")}</Text></CScreen>;
-  const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(switchOf(k)) && (conv?.members.length ?? 2) >= phonesFor(k));
+  const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(switchOf(k)) && (conv ? memberTotal(conv) - 1 : 2) >= phonesFor(k));
   const nameOf = (id?: string) => conv?.members.find(m => m.id === id)?.name; const act = (go: Promise<ChatGame>, then?: (g: ChatGame) => void) => { setBusy(true); go.then(g => { then?.(g); return load(); }).catch(e => show(e?.message ?? 'Could not start', true)).finally(() => setBusy(false)); };
   const who = (g: ChatGame) => { const m = conv?.members.find(x => x.id === g.players.find(p => p !== me)); return { other: m?.name, hue: m?.hue, pic: m?.avatar, ...(phonesFor(g.game) === 4 ? { people: Object.fromEntries((conv?.members ?? []).filter(x => x.id !== me).map(x => [x.id, { name: x.name, hue: x.hue, pic: x.avatar }])) } : {}) }; };
   const play = (g: ChatGame) => navigation.navigate(boardOf(g.game)!.route, { gameId: g.id, ...who(g) });

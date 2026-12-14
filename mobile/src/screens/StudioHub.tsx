@@ -42,7 +42,7 @@ export function StudioHub({ navigation }: any) {
       { title: 'Design maker', sub: 'Resume, invitation, visiting card or photo card from your words. Picture or PDF', icon: 'text', route: designOn ? 'DesignMaker' : undefined },
       { title: 'Photo Maker', sub: 'Your photo as a comic, sketch, film still, quote or card', icon: 'image', route: photoOn ? 'PhotoMaker' : undefined },
       { title: 'My Style', sub: "Colours that suit you, a week's dress plan and hair ideas from your own photo", icon: 'user', route: styleOn ? 'MyStyle' : undefined },
-      { title: 'Story maker', sub: 'Your own words as slides. Save as pictures or one PDF', icon: 'layers', route: storyOn ? 'StoryMaker' : undefined },
+      { title: 'Story maker', sub: 'Your own words as slides, pictures or a video', icon: 'layers', route: storyOn ? 'StoryMaker' : undefined },
       { title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
   ];
   const shown = groups.map(([g, tools]) => [g, tools.filter(t => t.route || t.note)] as [string, Tool[]]).filter(([, tools]) => tools.length);

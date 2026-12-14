@@ -27,6 +27,8 @@ x-api-env: &api-env
   MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:?set MEDIA_LINK_KEY}   # >=32 chars, distinct from every other secret; signs media links
   HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:?set HMAC_ROOT_KEY}   # >=32 chars, distinct; root of per-purpose HMAC subkeys (HKDF)
   HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}   # unix seconds; on the first deploy with HMAC_ROOT_KEY set to deploy time + 7 days (max 31 days ahead). A past value is harmless (warning only)
+  CONTACT_HMAC_KEYS: ${CONTACT_HMAC_KEYS:-}   # "Find people by number" (app/contact_match.py); newest key first; empty: the part answers "not available"
+  STUDIO_FFMPEG: ${STUDIO_FFMPEG:-}   # the Studio queue's video engine; /usr/bin/ffmpeg is in the image; empty: its jobs wait (app/studio_ffmpeg.py)
   CORS_ORIGINS: https://${ADMIN_HOST}${ADMIN_HOST_NEW:+,https://${ADMIN_HOST_NEW}}
   HOST_ALIASES: "${API_HOST}=${API_HOST_NEW:-},${ADMIN_HOST}=${ADMIN_HOST_NEW:-},${WEB_HOST}=${WEB_HOST_NEW:-}"   # old=new: one site, two addresses (app/host_aliases.py)
   PUBLIC_API_URL: https://${API_HOST}

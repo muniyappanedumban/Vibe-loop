@@ -37,5 +37,5 @@ test('story slides: an empty line starts a slide, the first line is the heading,
   assert.deepEqual(s[0], { title: 'Our shop', body: 'Opened in 2019 on Market Road. Two people then.' }); assert.deepEqual(s[1], { title: 'Today', body: '' }); assert.equal(s[2].title, '');
   assert.equal(slidesOf(Array.from({ length: 30 }, (_, i) => `Part ${i}`).join('\n\n')).length, SLIDES_MAX); assert.deepEqual(slidesOf('  \n \n'), []);
   for (const sl of [...s, { title: LONG, body: LONG }]) for (const o of slideOps(sl, 0, 3, LOOKS[0], LONG)) { assert.ok(o.y >= 0 && o.y <= SLIDE.h, `y ${o.y}`); if (o.t === 'text') assert.ok(o.text.length <= 46); }
-  const src = readFileSync(new URL('../src/screens/StoryMaker.tsx', import.meta.url), 'utf8'); assert.match(src, /tool: 'story'/); assert.doesNotMatch(src, /rji|raji|coming soon/i);
+  const src = readFileSync(new URL('../src/screens/StoryMaker.tsx', import.meta.url), 'utf8'); assert.match(src, /tool: 'story'/); assert.doesNotMatch(src, /rji|coming soon/i); assert.match(src, /\{st\?\.raji\?\.story \? <RajiDraft /); assert.equal(src.match(/<RajiDraft/g)!.length, 1);      // drafts only where the server says so
 });

@@ -13,9 +13,12 @@ type Rule = { freePerDay: number; paid: boolean; slab: Slab; ads: boolean; plans
 type View = { switches: Record<string, boolean>; rules: Record<Tool, Rule>; plans: string[] };
 type Tool = 'design' | 'story' | 'photo' | 'style';
 type Step = { count: string; rupees: string };
-const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', photoMaker: 'Photo Maker', myStyle: 'My Style', makerFromLink: 'Make from a link' };
+const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', photoMaker: 'Photo Maker', myStyle: 'My Style', makerFromLink: 'Make from a link',
+  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video' };
 const NOTES: Record<string, string> = { designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.', photoMaker: 'A person’s own photo as a comic, sketch, film still, quote or card. Made on the phone.', myStyle: 'Adults only. Colours, a week’s dress plan, hair ideas and sizes. The photo, height and weight stay on the phone.',
-  makerFromLink: 'Paste a link: the page’s public words become the starting point. Pictures, video and music from the link are never taken.' };
+  makerFromLink: 'Paste a link: the page’s public words become the starting point. Pictures, video and music from the link are never taken.',
+  storyMap: 'One main idea with its parts around it. Needs Story maker.', storyTimeline: 'Dates in order, with what happened. Needs Story maker.', storyQuiz: 'The person writes questions and answers; friends can play on the same phone. Needs Story maker.',
+  storyComic: 'Our own drawn people speak the person’s words. Needs Story maker.', storyVideo: 'Any story saved as a silent video, made on our server. Needs Story maker.' };
 const PLAN_NAMES: Record<string, string> = { plus: 'Plus', pro: 'Pro', business: 'Business', enterprise: 'Enterprise' };
 
 /** Rows on the page -> the stored price. One row = one price for every extra one; more rows = steps, the last row has no end. */

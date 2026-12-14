@@ -1,6 +1,8 @@
 // Builds the app config from app.json, switched by APP_VARIANT:
-//   APP_VARIANT=staging     -> "LoopVib Staging", package app.loopvib.mobile.staging (installs next to prod)
-//   APP_VARIANT=production  -> "LoopVib",         package app.loopvib.mobile
+//   APP_VARIANT=staging     -> "LoopVib Staging", package app.vibeloop.mobile.staging (installs next to prod)
+//   APP_VARIANT=production  -> "LoopVib",         package app.vibeloop.mobile
+// The app ID is VibeLoop's again (owner, 14 Dec 2026: use the existing VibeLoop Firebase, SMS and payment set-up for now); the name people read is LoopVib.
+// A published app's ID can never change, so the last word on it comes before the first Play upload.
 // (unset = production names; local dev keeps using mobile/.env for EXPO_PUBLIC_API_URL)
 // ANDROID_VERSION_CODE (CI run number) must increase with every build for updates to install.
 const fs = require('fs');
@@ -37,7 +39,7 @@ function googleFile(pkg) {
 const plugins = (config) => config.plugins.map(p => Array.isArray(p) && p[0] === 'expo-build-properties' && HTTPS_ONLY
   ? [p[0], { ...p[1], android: { ...(p[1].android || {}), usesCleartextTraffic: false } }] : p);
 
-module.exports = ({ config }) => { const androidId = IS_ADS ? 'app.loopvib.ads' : IS_STAGING ? 'app.loopvib.mobile.staging' : config.android.package; return {
+module.exports = ({ config }) => { const androidId = IS_ADS ? 'app.vibeloop.ads' : IS_STAGING ? 'app.vibeloop.mobile.staging' : config.android.package; return {
   ...config,
   name: IS_ADS ? 'LoopVib Ads' : IS_STAGING ? 'LoopVib Staging' : config.name,
   android: {
@@ -50,11 +52,11 @@ module.exports = ({ config }) => { const androidId = IS_ADS ? 'app.loopvib.ads' 
     // The step counter is only for My Day, so the Ads app does not ask for it.
     blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW', ...(IS_ADS ? ['android.permission.ACTIVITY_RECOGNITION'] : [])],
   },
-  // iOS: ONE app (app.loopvib.mobile) for staging and production (owner decision, 27 Nov 2026). Staging builds go to
+  // iOS: ONE app (app.vibeloop.mobile) for staging and production (owner decision, 27 Nov 2026). Staging builds go to
   // TestFlight only and show as "LoopVib β" on the home screen; Android keeps the separate .staging package.
   ios: {
     ...config.ios,
-    bundleIdentifier: IS_ADS ? 'app.loopvib.ads' : config.ios.bundleIdentifier,
+    bundleIdentifier: IS_ADS ? 'app.vibeloop.ads' : config.ios.bundleIdentifier,
     ...(SITE_HOSTS.length ? { associatedDomains: [...(config.ios.associatedDomains || []), ...SITE_HOSTS.map(h => `applinks:${h}`)] } : {}),
     infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'LoopVib β' } : {}) },
     ...(IOS_GOOGLE ? { googleServicesFile: IOS_GOOGLE } : {}),

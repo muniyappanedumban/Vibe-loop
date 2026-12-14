@@ -331,6 +331,22 @@
 "name": "Send files by link",
 "line": "A page in Hush to upload files and copy a link that opens for a short time, for anyone who has it."
 },
+"storyMap": {
+"name": "Story map",
+"line": "People can turn their words into a map: one main idea with its parts around it."
+},
+"storyTimeline": {
+"name": "Story timeline",
+"line": "People can turn dates and events into a timeline picture."
+},
+"storyQuiz": {
+"name": "Story quiz",
+"line": "People can write a quiz, play it on the phone and save it as pictures."
+},
+"storyComic": {
+"name": "Story comic",
+"line": "People can turn their words into a comic with our own drawn people."
+},
 "photoShrink": {
 "name": "Open big photos safely",
 "line": "On Android, a very big photo is made smaller while it is read, so the app stays open. Off uses the older way."

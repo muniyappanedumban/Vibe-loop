@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.loopvib.mobile",
+      "bundleIdentifier": "app.vibeloop.mobile",
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
         "UIViewControllerBasedStatusBarAppearance": false,
@@ -26,7 +26,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.loopvib.mobile",
+      "package": "app.vibeloop.mobile",
       "versionCode": 1
     },
     "web": {
