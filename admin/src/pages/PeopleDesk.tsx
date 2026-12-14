@@ -1,5 +1,6 @@
 // People and money desk (owner 14 Dec; features.peopleDesk, OFF): counts about accounts on one page, read from /admin/people/overview.
 // Numbers only. What the server does not collect is shown as "Not counted" with the reason, never as zero. Money totals, tax and support stay on their own pages and are linked.
+import { districtText } from '../adZoneForm';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi, loadError } from '../api';
@@ -19,13 +20,14 @@ export function PeopleDesk() {
   const res = useApi<Overview>(`/admin/people/overview?first=${r.first}&last=${r.last}${state ? `&state=${encodeURIComponent(state)}` : ''}`);
   const d = res.data; const all = useApi<Overview>(`/admin/people/overview?first=${today}&last=${today}`);   // the list of states comes from the all-India answer
   const states = Object.keys(all.data?.places ?? {}).filter(k => k !== 'other').sort();
+  const geo = useApi<{ code: string; name: string }[]>('/geo/states'); const stateName = (k: string) => geo.data?.find(x => x.code === k)?.name ?? k;
   const tiles = (rows: [string, number | null | undefined, string?][]) => <div className="kpis">{rows.map(([l, v, s]) => <Kpi key={l} label={l} value={count(v)} sub={s} />)}</div>;
   return <div className="grid" style={{ gap: 14 }}>
     <div className="row" role="tablist" aria-label="People and money">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm' + (tab === k ? '' : ' ghost')} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab !== 'more' && tab !== 'later' && tab !== 'profit' ? <div className="row" style={{ flexWrap: 'wrap' }}>
       <label className="small">Days <select value={kind} onChange={e => setKind(e.target.value)}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       {kind === 'custom' ? <><label className="small">From <input type="date" max={today} value={a} onChange={e => setA(e.target.value)} /></label><label className="small">To <input type="date" max={today} value={b} onChange={e => setB(e.target.value)} /></label></> : null}
-      {tab === 'web' ? null : <label className="small">State <select value={state} onChange={e => setState(e.target.value)}><option value="">All of India</option>{states.map(s => <option key={s} value={s}>{s}</option>)}</select></label>}
+      {tab === 'web' ? null : <label className="small">State <select value={state} onChange={e => setState(e.target.value)}><option value="">All of India</option>{states.map(s => <option key={s} value={s}>{stateName(s)}</option>)}</select></label>}
       <span className="muted small">{r.first === r.last ? r.first : `${r.first} to ${r.last}`}{state && tab !== 'web' ? ` · ${state}` : ''}</span>
     </div> : null}
     {badDates ? <p className="small" role="alert">Choose a first and a last day, not after today and at most a year apart. Showing the last 30 days until then.</p> : null}
@@ -45,9 +47,9 @@ export function PeopleDesk() {
         <Card title="Erased accounts"><p className="note">{d.notCounted.erased}</p></Card></> : <p className="muted">Kinds of account are counted for all of India. Choose "All of India" to see them.</p>) : null}
       {tab === 'places' && d.places ? <PlacesMap by={d.places} /> : null}
       {tab === 'places' ? (d.places ? <Card title="Accounts by state"><p className="note">A state with very few people is not shown by itself; it is counted under Other. Numbers are rounded. {count(d.placeUnknown)} accounts have no state yet. Districts, zones and sub-zones are set up in <a className="link" href="#/zones">Zones</a>.</p>
-        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>State</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.places).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : k}</td><td>{count(v)}</td></tr>)}
-          {Object.keys(d.places).length === 0 ? <tr><td colSpan={2}>No state has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : d.districts ? <Card title={`Accounts by district in ${state}`}><p className="note">From the district people chose in their profile. {count(d.districtUnknown)} accounts here have not chosen one. A district with very few people is counted under Other; numbers are rounded. {d.notCounted.subZones}</p>
-        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>District</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.districts).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : k}</td><td>{count(v)}</td></tr>)}
+        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>State</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.places).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : stateName(k)}</td><td>{count(v)}</td></tr>)}
+          {Object.keys(d.places).length === 0 ? <tr><td colSpan={2}>No state has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : d.districts ? <Card title={`Accounts by district in ${stateName(state)}`}><p className="note">From the district people chose in their profile. {count(d.districtUnknown)} accounts here have not chosen one. A district with very few people is counted under Other; numbers are rounded. {d.notCounted.subZones}</p>
+        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>District</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.districts).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : districtText(k)}</td><td>{count(v)}</td></tr>)}
           {Object.keys(d.districts).length === 0 ? <tr><td colSpan={2}>No district has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : null) : null}
       {tab === 'places' && d.zones ? <Card title="Accounts by zone"><p className="note">A zone is a group of states, set up in <a className="link" href="#/zones">Zones</a>. Choose a state above to see its districts.</p>
         <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Zone</th><th>Accounts</th></tr></thead><tbody>{d.zones.map(z => <tr key={z.zone}><td>{z.name}</td><td>{count(z.accounts)}</td></tr>)}
