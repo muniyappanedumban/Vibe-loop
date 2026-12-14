@@ -137,7 +137,8 @@ import { wireTableCards } from './tableCards';
 import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
-import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
+import { stopNote, waitingStops } from './stopNote';
+import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
 import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
@@ -565,7 +566,7 @@ function useAct() {
   const run = async <T,>(fn: () => Promise<T>, ok?: string, after?: (r: T) => void) => {
     setBusy(true);
     try { const r = await fn(); if (ok) toast(ok); after?.(r); return r; }
-    catch (e) { toast('Error: ' + (e as Error).message); return undefined; }
+    catch (e) { toast(e instanceof ApprovalPending ? (e as Error).message : 'Error: ' + (e as Error).message); return undefined; }   // waiting for a second person is not a fault
     finally { setBusy(false); }
   };
   return { run, busy };
@@ -864,15 +865,21 @@ function Flags() {
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
+  const rules = useApi<{ enabled?: boolean; feeSwitches?: boolean }>('/admin/approvals/settings');   // not in the Gate: staff without finance.read still see the stops
+  const asked = useApi<{ target?: string; payload?: unknown }[]>('/admin/approvals/requests?status=pending');
+  const [sent, setSent] = useState<string[]>([]);
   return <Gate rs={[kill]}>{() => {
+    const waits = [...waitingStops(asked.data), ...sent];
     const isOn = (k: string) => kill.data![k]?.on ?? false;
-    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Emergency stop ${k} ${on ? 'ON' : 'off'}`, () => { setArm(null); kill.reload(); });
+    const set = async (k: string, on: boolean) => { const r = await run(() => kvPut('kill', k, { on }), `Emergency stop ${k} ${on ? 'ON' : 'off'}`, () => { setArm(null); kill.reload(); });
+      if (r === undefined && !on) { asked.reload(); const now = await api<{ target?: string; payload?: unknown }[]>('/admin/approvals/requests?status=pending').catch(() => null); if (now ? waitingStops(now).includes(k) : true) setSent(s => s.includes(k) ? s : [...s, k]); } };
     return <div className="grid g2">
       <MaintenanceCard />
       <Card title="Emergency stops" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small>
+        {on && waits.includes(f.key) ? <small role="status" className="waitline">Taking it off is waiting for a second person. <a className="link" href="#/approvals">Open Approvals</a></small> : null}
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
-        <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The server enforces all of them; every change is written to the audit log.</p></Card>
+        <p className="note">{stopNote(rules.error ? null : rules.data)} Every change is kept in the history.</p></Card>
       {may('config.read') ? <div id="location-stop"><EmergencyLocationStop /></div> : null}
     </div>;
   }}</Gate>;
@@ -1898,7 +1905,7 @@ function KillCard({ keys }: { keys: [string, string, string][] }) {
     return <div key={k} className="frow"><div className="grow"><b>{l}</b><small>{d}</small><code>kill/{k}</code>
       {arm === k && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => run(() => kvPut('kill', k, { on: true }), `Kill switch ${k} ENGAGED`, () => { setArm(null); kill.reload(); })}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
       <Toggle danger disabled={busy} label={l} on={on} onClick={() => on ? run(() => kvPut('kill', k, { on: false }), `Kill switch ${k} off`, kill.reload) : setArm(k)} /></div>; })}
-    <p className="note">The server enforces it; every change is kept in the history. Putting a stop on is one click and at once. Taking it off: the owner, or a second person in Approvals.</p></Card>}</Gate>;
+    <p className="note">The server enforces it; every change is kept in the history. Putting a stop on asks you to confirm and works at once. Taking it off: the owner alone, or a second person in Approvals for everyone else.</p></Card>}</Gate>;
 }
 
 function OtpPage() {
