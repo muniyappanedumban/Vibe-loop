@@ -9723,5 +9723,18 @@
   "app.screens.Emergency.send": "Send my place in Hush",
   "app.screens.Emergency.state": "In your state",
   "app.screens.Emergency.sub": "Tap a number to call. These numbers work without internet.",
-  "app.screens.Emergency.title": "Emergency help"
+  "app.screens.Emergency.title": "Emergency help",
+  "app.screens.TravelHome.title": "Travel",
+  "app.screens.TravelHome.off": "Travel isn't available right now.",
+  "app.screens.TravelHome.sub": "Pick what you need. No location needed.",
+  "app.screens.TravelHome.find": "City, town, village or PIN code",
+  "app.screens.TravelHome.find_city": "City",
+  "app.screens.TravelHome.find_go": "Find",
+  "app.screens.TravelHome.find_none": "Not in the list. Try the PIN code, or pick the state below.",
+  "app.screens.TravelHome.none": "Nothing is open here yet.",
+  "app.screens.TravelHome.browse": "Browse by place",
+  "app.screens.TravelHome.all_india": "All India",
+  "app.screens.TravelHome.close": "Close",
+  "app.screens.TravelHome.browse_none": "Nothing listed here yet.",
+  "app.screens.TravelHome.source": "Towns and villages come from India Post's open list. Small hamlets may be missing."
 }

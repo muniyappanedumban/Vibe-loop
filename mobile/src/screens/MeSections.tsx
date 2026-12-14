@@ -31,6 +31,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved posts', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
+    { route: 'TravelHome', label: 'Travel', sub: 'Map, petrol, hospitals, rental and more', icon: 'compass', needs: 'travelHome' },
     { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
     { route: 'CityMap', label: 'City view', sub: 'Public places on a map', icon: 'layers', needs: 'travelMap' },
     { route: 'Trips', label: 'Trips', sub: 'Days, stops and friends', icon: 'compass', needs: 'travelTrips' },

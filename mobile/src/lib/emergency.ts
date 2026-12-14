@@ -3,7 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type HelpNumber = { n: string; name: string };
-export const NUMBERS: HelpNumber[] = [{ n: '112', name: 'All emergencies' }, { n: '108', name: 'Ambulance' }, { n: '101', name: 'Fire' }, { n: '181', name: 'Women helpline' },
+export const NUMBERS: HelpNumber[] = [{ n: '112', name: 'All emergencies' }, { n: '108', name: 'Ambulance (most states)' }, { n: '101', name: 'Fire' }, { n: '181', name: 'Women helpline' },
   { n: '1033', name: 'Highway help' }, { n: '1363', name: 'Tourist helpline' }, { n: '1098', name: 'Child helpline' }];
 const KEY = 'vibeloop.emergency';
 /** Only real phone numbers are kept: digits, 3 to 11 long. */

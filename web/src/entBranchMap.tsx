@@ -47,7 +47,7 @@ export function EntBranchMap({ items, bg }: { items: Branch[]; bg?: MapBg | null
         <button type="button" className="btn" onClick={() => { setV(viewOfAll(shown, INDIA)); setSel(null); }}>Show all</button>
         {Object.entries(STATUS).filter(([k]) => k !== 'other').map(([k, s]) => <span key={k} className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
           <svg width={18} height={18} viewBox="-10 -10 20 20" aria-hidden="true"><Mark shape={s.shape} color={s.color} r={6} /></svg>{s.label}</span>)}
-        <span className="small muted" style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><b>{mapNameOf(bg)}</b>{bgOk(bg) && bg.credit ? <details><summary aria-label="Map data credit" style={{ cursor: 'pointer' }}>i</summary>{bg.credit}</details> : null}</span>
+        <span className="small muted" style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><b>{mapNameOf(bg)}</b>{bgOk(bg) && bg.credit ? <span>{bg.credit}</span> : null}</span>
       </div>
       {!shown.length ? <p className="small muted">No branch matches this filter.</p> : null}
       {sel ? <table><thead><tr><th>Branch</th><th>Brand</th><th>Zone</th><th>City</th><th>Status</th><th>Radius</th></tr></thead><tbody>

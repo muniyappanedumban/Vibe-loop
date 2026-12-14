@@ -37,3 +37,15 @@ test('the map carries its own name; the data credit is one tap away and has no s
   const m = src('src/screens/CityMap.tsx'); assert.match(m, /\{mapName\(info\)\}/); assert.match(m, /accessibilityLabel=\{\$t\("app\.screens\.CityMap\.credit", "Map data credit"\)\}/);
   assert.match(m, /credit && creditOpen/); assert.doesNotMatch(m, /creditOff|hideCredit/);
 });
+test('travel home: each button has a place to go, and a link can only open a layer this person has', async () => {
+  const { homeTarget, startLayer, browseUrl, crumbLine } = await import('../src/lib/cityMap.ts');
+  assert.deepEqual(homeTarget('emergency', 'glow'), { route: 'Emergency', params: { side: 'glow' } });
+  assert.deepEqual(homeTarget('fuel', 'hush'), { route: 'CityMap', params: { side: 'hush', layer: 'near:fuel' } });
+  assert.deepEqual(homeTarget('travelBus', 'glow').params, { side: 'glow', layer: 'travelBus' });
+  const info = { layers: ['travelBus'], near: [{ key: 'fuel' }], more: [{ key: 'rental' }] };
+  assert.equal(startLayer('near:rental', info), 'near:rental'); assert.equal(startLayer('near:night', info), null); assert.equal(startLayer(undefined, info), null); assert.equal(startLayer('travelBus', info), 'travelBus');
+  assert.equal(browseUrl('glow', {}), '/travel/browse?side=glow'); assert.equal(browseUrl('glow', { state: { code: 'KL', name: 'Kerala' } }), '/travel/browse?side=glow&state=KL');
+  assert.equal(browseUrl('glow', { state: { code: 'KL', name: 'Kerala' }, district: { id: 'KL:kochi', name: 'Kochi' } }), '/travel/browse?side=glow&district=KL%3Akochi');
+  assert.equal(crumbLine({ state: { code: 'KL', name: 'Kerala' } }), 'All India › Kerala');
+  const h = src('src/screens/TravelHome.tsx'); assert.doesNotMatch(h, /expo-location|requestForegroundPermissions/);      // never asks for the person's place
+});

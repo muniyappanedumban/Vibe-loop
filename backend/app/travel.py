@@ -57,7 +57,7 @@ NEAR_KM = 5.0
 MORE = {"rental": ("travelRental", "Vehicle rental", ("car_rental", "motorcycle_rental", "scooter_rental", "bicycle_rental", "auto_rental")), "charge": ("travelChargers", "EV charging", ("charging_station",)),
         "night": ("travelNight", "Night places", ("bar", "pub", "nightclub")), "public": ("travelPublic", "Public spots", ("park", "garden", "beach", "toilets", "drinking_water", "library", "community_centre"))}   # bus and train: the layers above
 WHEELS, FUELS, PLUGS = (2, 3, 4), ("petrol", "diesel", "electric", "cng"), ("ccs2", "type2", "socket", "swap", "chademo")
-EMERGENCY = [{"n": "112", "name": "All emergencies"}, {"n": "108", "name": "Ambulance"}, {"n": "101", "name": "Fire"}, {"n": "181", "name": "Women helpline"},
+EMERGENCY = [{"n": "112", "name": "All emergencies"}, {"n": "108", "name": "Ambulance (most states)"}, {"n": "101", "name": "Fire"}, {"n": "181", "name": "Women helpline"},
              {"n": "1033", "name": "Highway help"}, {"n": "1363", "name": "Tourist helpline"}, {"n": "1098", "name": "Child helpline"}]
 HELP_KM = 25.0
 # Road alerts (owner 13 Dec 2026): points only, from the same imported open-data files. A speed limit or a one-way belongs to a stretch of road, not a point, so neither is here.
@@ -666,3 +666,33 @@ def set_emergency(b: StateNumbersIn, a: M.User = Depends(WRITE), db: Session = D
     else: v.pop(st, None)
     db.merge(M.KV(ns="settings", key="travelEmergency", value=v)); audit(db, a.handle, "travel.emergency", f"{st}: {len(b.numbers)} numbers"); db.commit()
     return {"numbers": EMERGENCY, "states": v}
+
+
+# Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons for what is open, and All India > state > district > town. Never asks for the person's place.
+HOME = (("map", "travelMap", "Map"), ("fuel", "travelNearMe", "Petrol"), ("health", "travelNearMe", "Hospital and pharmacy"), ("food", "travelNearMe", "Food"), ("views", "travelNearMe", "Tourist spots"),
+        ("rental", "travelRental", "Vehicle rental"), ("charge", "travelChargers", "EV charging"), ("public", "travelPublic", "Public spots"), ("night", "travelNight", "Night places"),
+        ("travelBus", "travelBus", "Buses"), ("travelMetro", "travelMetro", "Metro and rail"), ("emergency", "travelEmergency", "Emergency help"), ("list", "travelList", "Travel list"), ("trips", "travelTrips", "Trips"))
+
+@router.get("/travel/home")
+def home(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "travelHome", side)
+    from .map_shapes import map_name
+    mapped = may(db, u, "travelMap", side)
+    return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "list", "trips"))],
+            "search": mapped and may(db, u, "travelVillages", side), "cities": areas(db) if mapped else []}
+
+@router.get("/travel/browse")
+def browse(state: str = Query("", max_length=4), district: str = Query("", max_length=90), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """All India > state > district > town, from the lists the admin imported (geo_india). Demo rows are never listed. A town carries a point only to move the map."""
+    _need(db, u, "travelHome", side); _need(db, u, "travelMap", side)
+    from .geo_india import GeoDistrict, GeoPin, GeoState
+    if district:
+        d = db.get(GeoDistrict, district)
+        if d is None or d.demo: raise HTTPException(404, "District not found")
+        rows = db.scalars(select(GeoPin).where(GeoPin.district_id == district, GeoPin.lat.is_not(None), GeoPin.demo.is_(False)).order_by(GeoPin.office).limit(300)).all()
+        return {"level": "towns", "district": d.name, "items": [{"name": p.office, "pin": p.pin, "lat": p.lat, "lng": p.lng} for p in rows], "source": "India Post open data"}
+    if state:
+        s = db.get(GeoState, state.upper())
+        if s is None: raise HTTPException(404, "State not found")
+        return {"level": "districts", "state": s.name, "items": [{"id": d.id, "name": d.name} for d in db.scalars(select(GeoDistrict).where(GeoDistrict.state_code == s.code, GeoDistrict.demo.is_(False)).order_by(GeoDistrict.name))]}
+    return {"level": "states", "items": [{"code": s.code, "name": s.name} for s in db.scalars(select(GeoState).order_by(GeoState.name))]}

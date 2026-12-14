@@ -38,7 +38,7 @@ export function AreaMap({ radius, corners, mode, onPick, bg }: { bg?: MapBg | nu
         <button type="button" className="btn btn--link" onClick={() => setV(INDIA)}>All India</button>
         {radius ? <button type="button" className="btn btn--link" onClick={() => setV(viewFor(radius.lat, radius.lng, radius.km))}>Show my area</button> : null}
         <span className="muted small">{mode === 'radius' ? 'Click to set the centre.' : 'Click to add a corner.'} Drag to move.</span></div>
-      <div className="muted small" style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b>{mapNameOf(bg)}</b>{bgOk(bg) && bg.credit ? <details><summary aria-label="Map data credit" style={{ cursor: 'pointer' }}>i</summary>{bg.credit}</details> : null}</div>
+      <div className="muted small" style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b>{mapNameOf(bg)}</b>{bgOk(bg) && bg.credit ? <span>{bg.credit}</span> : null}</div>
       {note ? <p className="muted small" role="status">{note}</p> : null}
     </div>
   );

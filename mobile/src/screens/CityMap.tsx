@@ -13,6 +13,7 @@ import { addSeen, clearSeen, loadSeen } from '../lib/placeHistory';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
+import { startLayer } from '../lib/cityMap';
 import { CREDIT_MS, FUEL_NAMES, KM_STEPS, MORE_ICON, MapFilter, PLUG_NAMES, filterFor, filterOn, filterParts, filterQuery, mapName, moreLines, wheelName } from '../lib/cityMap';
 import { At, INDIA, LAYER_NAMES, MapInfo, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, Seen, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
 import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
@@ -23,7 +24,7 @@ export function CityMap({ route, navigation }: any) {
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const canSave = useTravelOn('travelList', side);
   const [info, setInfo] = useState<MapInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [w, setW] = useState(0);
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
-  const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? 14 : 5); const [layer, setLayer] = useState('places');
+  const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
   const [items, setItems] = useState<TravelItem[]>([]); const [sel, setSel] = useState<TravelItem | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   // VibeMap offline: cities kept on this phone. With no network the map opens from them (pictures and places), marked "Offline".
   const [kept, setKept] = useState<SavedMap[]>([]); const [city, setCity] = useState<string | null>(null); const [prog, setProg] = useState<[number, number] | null>(null); const [off, setOff] = useState(false); const stop = useRef(false);
@@ -42,6 +43,7 @@ export function CityMap({ route, navigation }: any) {
   useEffect(() => { if (histOn) loadSeen().then(setSeen); else setSeen([]); }, [histOn]);
   const [flt, setFlt] = useState<MapFilter>({}); const [notKnown, setNotKnown] = useState(0); const [creditOpen, setCreditOpen] = useState(true);      // owner 14 Dec: one filter; the credit waits behind the small i
   useEffect(() => { if (!info) return; setCreditOpen(true); const id = setTimeout(() => setCreditOpen(false), CREDIT_MS); return () => clearTimeout(id); }, [!!info]);
+  useEffect(() => { const l = info ? startLayer(route?.params?.layer, info) : null; if (l) setLayer(l); }, [!!info]);      // Travel home opens the map on a group
   const pickLayer = (l: string) => { setLayer(l); setFlt(f => filterFor(f, l)); setSel(null); if (z < 11) setZ(NEAR_ZOOM); };
   const fq = info?.filter && filterOn(flt) ? filterQuery(flt) : '';
   const [picks, setPicks] = useState<{ label: string; picks: (TravelItem & { line: string })[] } | null>(null);      // staff picks near the map's middle; not advertisements

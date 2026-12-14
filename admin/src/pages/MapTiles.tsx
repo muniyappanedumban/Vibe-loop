@@ -13,9 +13,9 @@ export function TileLayer({ cfg, v }: { cfg: TileCfg | null; v: View }) {
   if (!tilesOn(cfg)) return null;
   return <g aria-hidden="true">{tilesFor(v).map(t => <image key={`${t.z}/${t.x}/${t.y}`} href={tileUrl(cfg!.url!, t)} x={t.left} y={t.top} width={t.size + 0.5} height={t.size + 0.5} preserveAspectRatio="none" />)}</g>;
 }
-/** The map's name, and its data credit one tap away behind the small i. The credit is a licence duty: it has no switch. */
+/** The map's name with its data credit beside it. On a full-size page the licence wants the credit in plain sight, so it is not folded away here (only the phone map folds it behind a small i). */
 export const TileCredit = ({ cfg }: { cfg: TileCfg | null }) => <div className="small muted" style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b>{mapNameOf(cfg)}</b>
-  {tilesOn(cfg) && cfg!.credit ? <details><summary aria-label="Map data credit" style={{ cursor: 'pointer' }}>i</summary>{cfg!.credit}</details> : null}</div>;
+  {tilesOn(cfg) && cfg!.credit ? <span>{cfg!.credit}</span> : null}</div>;
 
 export function MapTilesCard() {
   const { Card, Toggle } = KIT;
@@ -33,7 +33,7 @@ export function MapTilesCard() {
       <label htmlFor="mt-name">Map name</label><input id="mt-name" value={name} onChange={e => setName(e.target.value)} placeholder="VibeMap" maxLength={24} />
       <label htmlFor="mt-credit">Credit line</label><input id="mt-credit" value={credit} onChange={e => setCredit(e.target.value)} placeholder="© the map provider's name" maxLength={120} />
     </div>
-    <p className="muted small">The map name shows on every map in the app, here and on the Ads website. The credit line sits behind a small "i" beside it. It can't be hidden: the map data's licence asks for it.</p>
+    <p className="muted small">The map name shows on every map in the app, here and on the Ads website. The credit line shows beside it here and on the Ads website, and behind a small "i" on the phone map. It can't be hidden: the map data's licence asks for it.</p>
     <div className="row"><button type="button" className="btn sm" disabled={busy || !r.data || name.trim() === (saved.name ?? '')} onClick={() => put({ ...saved, name: name.trim() }, 'Map name saved')}>Save name</button></div>
     <div className="row mt"><button type="button" className="btn sm prism" disabled={busy || !dirty || !!why} onClick={() => put({ ...saved, url: url.trim(), credit: credit.trim() }, 'Map address saved')}>Save address</button>
       {url.trim() && why ? <span className="small" role="alert">{why}</span> : null}{msg ? <span className="small" role="status">{msg}</span> : null}</div>

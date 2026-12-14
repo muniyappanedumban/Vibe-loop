@@ -302,3 +302,32 @@ def test_the_map_has_its_own_name_from_the_admin(client, riya, admin, on):
     cache.clear(); m = client.get("/travel/map", headers=riya).json()
     assert m["mapName"] == "Our Map" and m["tiles"]["credit"] == "© OpenStreetMap contributors" and m["tiles"]["name"] == "Our Map"      # the credit always travels with the map
     with SessionLocal() as db: assert map_tiles(db)["name"] == "Our Map"
+
+
+def test_travel_home_and_all_india_lists(client, riya, admin, on):
+    from app import geo_india as G
+    from app.db import SessionLocal
+    _load_more(client, admin); _sw(client, admin, "travelHome", False)
+    assert client.get("/travel/home", headers=riya).status_code == 403 and client.get("/travel/browse", headers=riya).status_code == 403
+    _sw(client, admin, "travelHome"); _sw(client, admin, "travelNight", False)
+    h = client.get("/travel/home", headers=riya).json(); keys = [b["key"] for b in h["buttons"]]
+    assert h["mapName"] == "VibeMap" and {"map", "fuel", "rental", "charge", "emergency", "list"} <= set(keys) and "night" not in keys and any(c["area"] == "Testpur" for c in h["cities"])
+    with SessionLocal() as db:
+        if db.get(G.GeoState, "KL") is None: db.add(G.GeoState(code="KL", name="Kerala", kind="state", gst_code="32"))
+        db.merge(G.GeoDistrict(id="KL:testd", state_code="KL", name="Test District", demo=False)); db.merge(G.GeoDistrict(id="KL:demo", state_code="KL", name="Demo District", demo=True))
+        db.merge(G.GeoPin(pin="682981", state_code="KL", district_id="KL:testd", office="Testgram", demo=False, lat=9.96, lng=76.24))
+        db.merge(G.GeoPin(pin="682982", state_code="KL", district_id="KL:testd", office="No Point", demo=False)); db.commit()
+    try:
+        assert any(s["code"] == "KL" for s in client.get("/travel/browse", headers=riya).json()["items"])
+        d = client.get("/travel/browse?state=kl", headers=riya).json(); names = [x["name"] for x in d["items"]]; assert d["level"] == "districts" and "Test District" in names and "Demo District" not in names
+        t = client.get("/travel/browse?district=KL:testd", headers=riya).json(); assert t["level"] == "towns" and [x["name"] for x in t["items"]] == ["Testgram"]
+        assert client.get("/travel/browse?district=KL:demo", headers=riya).status_code == 404 and client.get("/travel/browse?state=ZZ", headers=riya).status_code == 404
+        e = client.get("/travel/emergency?lat=9.961&lng=76.241", headers=riya)      # the nearest post office names the state
+        assert client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": [{"n": "1077", "name": "Disaster help"}]}).status_code == 200 and e.status_code == 200
+        assert client.get("/travel/emergency?lat=9.961&lng=76.241", headers=riya).json()["state"] == [{"n": "1077", "name": "Disaster help"}]
+        _sw(client, admin, "travelMap", False)      # without the map: only the buttons that don't need it
+        assert {b["key"] for b in client.get("/travel/home", headers=riya).json()["buttons"]} <= {"emergency", "list", "trips"}
+    finally:
+        with SessionLocal() as db:
+            db.query(G.GeoPin).filter(G.GeoPin.pin.in_(["682981", "682982"])).delete(); db.query(G.GeoDistrict).filter(G.GeoDistrict.id.in_(["KL:testd", "KL:demo"])).delete(); db.commit()
+        client.put("/admin/travel/emergency", headers=admin, json={"state": "KL", "numbers": []})

@@ -125,3 +125,25 @@ export function moreLines(kind: string, more?: PlaceMore | null): string[] {
 }
 /** The map's credit shows for a moment when the map opens, then waits behind the small "i". It can't be switched off. */
 export const CREDIT_MS = 5000;
+
+// Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons, and All India > state > district > town. Never asks for the person's place.
+export type HomeInfo = { mapName: string; buttons: { key: string; name: string }[]; search: boolean; cities: { area: string; places: number }[] };
+export const HOME_ICON: Record<string, string> = { map: 'layers', fuel: 'bolt', health: 'heart', food: 'gift', views: 'compass', rental: 'motion', charge: 'bolt', public: 'globe', night: 'star',
+  travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar' };
+/** Where a home button goes: its own page, or the map opened on that group. */
+export function homeTarget(key: string, side: string): { route: string; params: Record<string, unknown> } {
+  if (key === 'emergency') return { route: 'Emergency', params: { side } };
+  if (key === 'list') return { route: 'TravelList', params: { side } };
+  if (key === 'trips') return { route: 'Trips', params: { side } };
+  if (key === 'map') return { route: 'CityMap', params: { side } };
+  return { route: 'CityMap', params: { side, layer: key.startsWith('travel') ? key : nearLayer(key) } };
+}
+/** A layer named in the link is used only if this person's map really has it. */
+export const startLayer = (want: unknown, i: { layers: string[]; near?: { key: string }[]; more?: { key: string }[] }) => {
+  if (typeof want !== 'string') return null;
+  const has = i.layers.includes(want) || [...(i.near ?? []), ...(i.more ?? [])].some(g => nearLayer(g.key) === want);
+  return has ? want : null;
+};
+export type Crumb = { state?: { code: string; name: string }; district?: { id: string; name: string } };
+export const browseUrl = (side: string, c: Crumb) => `/travel/browse?side=${side}${c.district ? `&district=${encodeURIComponent(c.district.id)}` : c.state ? `&state=${c.state.code}` : ''}`;
+export const crumbLine = (c: Crumb) => ['All India', c.state?.name, c.district?.name].filter(Boolean).join(' › ');
