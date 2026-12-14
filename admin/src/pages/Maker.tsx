@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, ApprovalPending, useApi } from '../api';
+import { DesignLibraryCard } from './DesignLibraryCard';
 
 type Tier = { from: number; to?: number | null; unit: number };
 type Slab = { type: 'per_unit'; unit: number } | { type: 'graduated'; tiers: Tier[] } | null;
@@ -11,11 +12,12 @@ type Rule = { freePerDay: number; paid: boolean; slab: Slab; ads: boolean; plans
 type View = { switches: Record<string, boolean>; rules: { design: Rule; story: Rule }; plans: string[] };
 type Step = { count: string; rupees: string };
 const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', makerFromLink: 'Make from a link',
-  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video' };
+  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video', designLibrary: 'Design library' };
 const NOTES: Record<string, string> = { designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.',
   makerFromLink: 'Paste a link: the page’s public words become the starting point. Pictures, video and music from the link are never taken.',
   storyMap: 'One main idea with its parts around it. Needs Story maker.', storyTimeline: 'Dates in order, with what happened. Needs Story maker.', storyQuiz: 'The person writes questions and answers; friends can play on the same phone. Needs Story maker.',
-  storyComic: 'Our own drawn people speak the person’s words. Needs Story maker.', storyVideo: 'Any story saved as a silent video, made on our server. Needs Story maker.' };
+  storyComic: 'Our own drawn people speak the person’s words. Needs Story maker.', storyVideo: 'Any story saved as a silent video, made on our server. Needs Story maker.',
+  designLibrary: 'Ready-made designs to start from, with search and filters. Needs Design maker.' };
 const PLAN_NAMES: Record<string, string> = { plus: 'Plus', pro: 'Pro', business: 'Business', enterprise: 'Enterprise' };
 
 /** Rows on the page -> the stored price. One row = one price for every extra one; more rows = steps, the last row has no end. */
@@ -74,6 +76,7 @@ export function MakerPage() {
         <div className="row">{r.data!.plans.map(p => <label key={p} className="row" style={{ gap: 4 }}><input type="checkbox" checked={c.plans.includes(p)} disabled={busy} onChange={e => set(t, { plans: e.target.checked ? [...c.plans, p] : c.plans.filter(x => x !== p) })} />{PLAN_NAMES[p] ?? p}</label>)}</div>
       </Card>; })}</div>
       <button className="btn" disabled={busy || !Object.keys(edit).length} onClick={() => run(async () => { await api('/admin/maker', { method: 'PUT', body: { design: body('design'), story: body('story') } }); setEdit({}); }, 'Saved')}>Save free and paid rules</button>
+      <DesignLibraryCard />
     </>;
   }}</Gate>;
 }

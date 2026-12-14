@@ -2193,6 +2193,10 @@
 "name": "Other states' trends",
 "line": "In Discover, people can pick another state and see what people there are watching."
 },
+"designLibrary": {
+"name": "Design library",
+"line": "The Design maker gets ready-made designs to start from, with search and filters. The admin can hide any one of them."
+},
 "zapTools": {
 "name": "Quick Look camera tools",
 "line": "The Quick Look camera gets gallery, zoom and flash buttons."

@@ -24,9 +24,9 @@ from .security import audit, current_user
 router = APIRouter(tags=["maker"])
 TOOLS = ("design", "story")
 SWITCH = {"design": "designMaker", "story": "storyMaker"}
-LINK = "makerFromLink"
+LINK = "makerFromLink"; LIBRARY = "designLibrary"      # the ready-made designs: design_library.py
 OUTPUTS = {"map": "storyMap", "timeline": "storyTimeline", "quiz": "storyQuiz", "comic": "storyComic"}      # what a story can become besides slides; each needs storyMaker too
-KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo")      # the video itself: maker_video.py
+KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo", LIBRARY)      # the video itself: maker_video.py
 for _k in KEYS: BASE["features"].setdefault(_k, False)
 PLANS = ("plus", "pro", "business", "enterprise")
 DEFAULT = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}
@@ -104,7 +104,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     from . import maker_video
     now = M.now_ms(); return {**{t: status(db, u, t, now) for t in TOOLS}, "fromLink": feature(db, u, "makerFromLink"), "video": feature(db, u, "storyVideo") and tool_on(db, u, "story"),
-            "raji": {t: maker_video.raji_may(db, u, t) for t in TOOLS}, "outputs": outputs(db, u)}
+            "raji": {t: maker_video.raji_may(db, u, t) for t in TOOLS}, "outputs": outputs(db, u), "library": tool_on(db, u, "design") and feature(db, u, "designLibrary")}
 
 class UseIn(BaseModel):
     """payPaise: the price the person was shown and said yes to; nothing is ever spent without it. idem: one per finished item, so a repeat of the same request pays once."""
@@ -132,7 +132,7 @@ PNG_MAX_B64 = 8_000_000; SIDE_MAX = 2600
 
 MORE_PAGES = 9
 class PdfIn(BaseModel):
-    kind: Literal["resume", "invitation", "card", "photo", "slide"]; png: str = Field(min_length=100, max_length=PNG_MAX_B64)
+    kind: str = Field(max_length=24); png: str = Field(min_length=100, max_length=PNG_MAX_B64)
     more: list[str] = Field(default=[], max_length=MORE_PAGES)      # the other slides of a story, in order; only for kind slide
 
 def design_pdf(kind: str, pngs: list[bytes]) -> bytes:
@@ -160,6 +160,7 @@ def make_pdf(b: PdfIn, u: M.User = Depends(current_user), db: Session = Depends(
     """One design as a PDF. Counting and paying are /maker/use; this only wraps the picture and keeps nothing."""
     import base64, binascii
     _need(db, u, "story" if b.kind == "slide" else "design")
+    if b.kind not in PAGES_MM: raise HTTPException(422, "That page size is not known")
     if b.more and b.kind != "slide": raise HTTPException(422, "Only a story has more than one page")
     if sum(len(x) for x in (b.png, *b.more)) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use fewer slides.")
     try: raw = [base64.b64decode(x, validate=True) for x in (b.png, *b.more)]
@@ -208,7 +209,7 @@ def _price_text(slab: dict) -> str:
     one = {"paid": True, "slab": slab}; p = [price_of_next(one, n) for n in (0, 1, 9, 99)]
     return "free" if not any(p) else ", ".join(f"no. {n} ₹{x / 100:g}" for n, x in zip((1, 2, 10, 100), p))
 
-class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo"]; on: bool
+class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo", "designLibrary"]; on: bool
 
 @router.put("/admin/maker/switch")
 def admin_switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):

@@ -4,7 +4,7 @@ import { rupeeText } from './applyFee';
 
 export type MakerTool = 'design' | 'story';
 export type MakerStatus = { on: boolean; usedToday: number; freePerDay: number; freeLeft: number | null; unlimited: boolean; paid: boolean; nextPaise: number; ads: boolean; credits?: number; buyReady?: boolean };
-export type MakerState = { design: MakerStatus; story: MakerStatus; fromLink: boolean; /** the slides may also be saved as one short video (storyVideo) */ video?: boolean; /** RAJI may draft text in this maker (makerRaji) */ raji?: { design: boolean; story: boolean }; /** what a story can become besides slides; an older server sends none */ outputs?: Partial<Record<'map' | 'timeline' | 'quiz' | 'comic', boolean>> };
+export type MakerState = { /** ready-made designs to start from (designLibrary) */ library?: boolean; design: MakerStatus; story: MakerStatus; fromLink: boolean; /** the slides may also be saved as one short video (storyVideo) */ video?: boolean; /** RAJI may draft text in this maker (makerRaji) */ raji?: { design: boolean; story: boolean }; /** what a story can become besides slides; an older server sends none */ outputs?: Partial<Record<'map' | 'timeline' | 'quiz' | 'comic', boolean>> };
 export type LinkRead = { title: string | null; about: string | null; points: string[]; site: string; source: string; credit: string | null };
 
 export const looksLikeLink = (s: string) => /^https?:\/\/[^\s/.]+\.[^\s]+$/i.test(s.trim());

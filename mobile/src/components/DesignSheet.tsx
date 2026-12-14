@@ -14,7 +14,7 @@ export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: numbe
     {ops.map((o, i) => o.t === 'rect' ? <Rect key={i} x={o.x} y={o.y} width={o.w} height={o.h} rx={o.r} fill={o.fill} opacity={o.opacity} />
       : o.t === 'text' ? <SvgText key={i} x={o.x} y={o.y} fontSize={o.size} fontWeight={o.weight ?? '400'} fill={o.fill} textAnchor={o.anchor ?? 'start'}>{o.text}</SvgText>
       : o.t === 'circle' ? <Circle key={i} cx={o.x} cy={o.y} r={o.r} fill={o.fill} />
-      : o.t === 'path' ? <Path key={i} d={o.d} fill={o.fill ?? 'none'} stroke={o.stroke} strokeWidth={o.sw} strokeLinejoin="round" strokeLinecap="round" />
+      : o.t === 'path' ? <Path key={i} d={o.d} fill={o.fill ?? 'none'} stroke={o.stroke} strokeWidth={o.sw} strokeLinejoin="round" strokeLinecap="round" opacity={o.opacity} />
       : photoUri ? <SvgImage key={i} x={o.x} y={o.y} width={o.w} height={o.h} href={{ uri: photoUri }} preserveAspectRatio="xMidYMid slice" /> : null)}
   </G></Svg>;
 });

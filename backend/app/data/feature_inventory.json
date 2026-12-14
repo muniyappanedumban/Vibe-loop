@@ -3752,6 +3752,13 @@
     "place": "Hush",
     "screen": "Chats"
   },
+  "designLibrary": {
+    "name": "Design library",
+    "purpose": "Ready-made designs to start from in the Design maker, with search and filters. The admin can hide any one of them",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
   "designMaker": {
     "name": "Design maker",
     "purpose": "Make a card, invitation or poster from a few words. The admin sets the free ones a day, paid or free, the price steps, ads and the plans with no daily limit",

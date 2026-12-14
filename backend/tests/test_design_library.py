@@ -1,0 +1,56 @@
+"""Design library (owner 14 Dec 2026): OFF by default; search, kinds, pages; each design can be hidden; no two designs of a kind share an arrangement."""
+import json, re
+import pytest
+from app import design_library as L
+from app.cache import cache
+
+@pytest.fixture
+def on(client, admin):
+    for k in ("designMaker", "designLibrary"): assert client.put("/admin/maker/switch", headers=admin, json={"key": k, "on": True}).status_code == 200
+    cache.clear(); yield
+    for k in ("designMaker", "designLibrary"): client.put("/admin/maker/switch", headers=admin, json={"key": k, "on": False})
+    cache.clear()
+
+def test_off_by_default(client, riya):
+    assert client.get("/maker/templates", headers=riya).status_code == 403 and client.get("/maker", headers=riya).json()["library"] is False
+    assert client.get("/admin/maker/templates", headers=riya).status_code == 403
+    assert client.put("/admin/maker/templates", headers=riya, json={"ids": ["invite-01"], "on": False}).status_code == 403
+
+def test_pages_kinds_search(client, riya, on):
+    assert client.get("/maker", headers=riya).json()["library"] is True
+    p = client.get("/maker/templates", headers=riya).json(); assert len(p["items"]) == 12 and p["total"] == len(L.ALL) >= 200 and len({t["set"] for t in p["items"]}) == len(L.SETS)
+    seen, at = set(), 0
+    while at is not None: p = client.get(f"/maker/templates?start={at}", headers=riya).json(); seen |= {t["id"] for t in p["items"]}; at = p["next"]
+    assert seen == L.IDS
+    p = client.get("/maker/templates?kind=festival&q=Diwali LAMP", headers=riya).json(); assert p["total"] >= 1 and all(t["set"] == "festival" for t in p["items"])
+    p = client.get("/maker/templates?q=zzzz", headers=riya).json(); assert p["total"] == 0 and p["next"] is None
+
+def test_admin_hides_and_shows_one(client, riya, admin, on):
+    one = "invite-01"; n = client.get("/maker/templates?kind=invite", headers=riya).json()["total"]
+    assert client.put("/admin/maker/templates", headers=admin, json={"ids": [one], "on": False}).json()["hidden"] == 1
+    p = client.get("/maker/templates?kind=invite", headers=riya).json(); assert p["total"] == n - 1 and one not in {t["id"] for t in p["items"]}
+    assert next(t for t in client.get("/admin/maker/templates?kind=invite", headers=admin).json()["items"] if t["id"] == one)["on"] is False
+    assert client.put("/admin/maker/templates", headers=admin, json={"ids": ["nope"], "on": False}).status_code == 422
+    assert client.put("/admin/maker/templates", headers=admin, json={"ids": [one], "on": True}).json()["hidden"] == 0
+    assert client.get("/maker/templates?kind=invite", headers=riya).json()["total"] == n
+
+def test_the_designs_really_differ():
+    """Colour never makes a new design: inside a kind no two have the same places for the words and the picture, and no two use the same drawing."""
+    assert len(L.IDS) == len(L.ALL) and len({t["name"] for t in L.ALL if t["set"] == "invite"}) == sum(t["set"] == "invite" for t in L.ALL)
+    for k, s in L.SETS.items():
+        rows = [t for t in L.ALL if t["set"] == k]; places = [json.dumps([o[:6] for o in t["ops"] if o[0] in ("t", "l")]) for t in rows]; assert len(set(places)) == len(rows), k
+        if not s["photo"]: assert len({t["name"].split(",")[0] for t in rows}) == len(rows), k
+        assert s["need"] in {f["key"] for f in s["fields"]} and k in L.K.PAGES_MM and abs(s["mm"][0] / s["mm"][1] - s["w"] / s["h"]) < .02, k
+
+def test_every_step_is_one_the_app_can_draw():
+    colours = {"bg", "ink", "soft", "accent", "onAccent"}; size = {"r": 8, "c": 6, "p": 6, "f": 5, "t": 11, "l": 8}
+    for t in L.ALL:
+        s = L.SETS[t["set"]]; keys = {f["key"] for f in s["fields"]}; used = set()
+        for o in t["ops"]:
+            assert len(o) == size[o[0]], (t["id"], o[0])
+            if o[0] in "tl": assert o[1] in keys and o[2] >= 0 and o[3] >= 0 and o[2] + o[4] <= s["w"] + 1 and o[3] + o[5] <= s["h"] + 1 and o[7] in colours, (t["id"], o); used.add(o[1])
+            if o[0] == "p": assert re.fullmatch(r"[MLQTCZ0-9. \-]+", o[1]) and o[2] in colours | {""} and o[3] in colours | {""}, t["id"]
+            if o[0] == "r": assert o[5] in colours
+            if o[0] == "c": assert o[4] in colours
+        assert used == keys, t["id"]      # every field the person fills in is drawn
+        assert any(o[0] == "f" for o in t["ops"]) == s["photo"], t["id"]

@@ -10,7 +10,7 @@ export type Op =
   | { t: 'rect'; x: number; y: number; w: number; h: number; fill: string; r?: number; opacity?: number }
   | { t: 'text'; x: number; y: number; size: number; fill: string; text: string; weight?: '400' | '700' | '800'; anchor?: 'start' | 'middle' | 'end' }
   | { t: 'circle'; x: number; y: number; r: number; fill: string }
-  | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number }
+  | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number; opacity?: number }
   | { t: 'photo'; x: number; y: number; w: number; h: number };
 
 export const LOOKS: Look[] = [      // no green anywhere (owner's rule)
