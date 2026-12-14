@@ -50,6 +50,7 @@ export function TravelPage() {
         <button className="btn" disabled={busy || !Object.keys(off).length} onClick={() => run(async () => { await api('/admin/travel/offline', { method: 'PUT', body: { ...r.data!.offline!, ...off } }); setOff({}); }, 'Saved city map limits kept')}>Save limits</button>
       </Card> : null}
       <Desk run={run} busy={busy} />
+      <Picks run={run} busy={busy} areas={r.data!.areas.map(a => a.area)} />
       <div className="grid g2">
         <Card title="One account">
           <p className="note">Close Places and travel for one account, or open it again. It cannot open what is off for everybody.</p>
@@ -124,5 +125,29 @@ function Desk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) =>
         <td><a className="link" href={`https://www.openstreetmap.org/?mlat=${n.lat}&mlon=${n.lng}#map=17/${n.lat}/${n.lng}`} target="_blank" rel="noreferrer">See on a map</a></td>
         <td><button className="btn sm" disabled={busy} onClick={() => decide(n, true)}>Accept</button> <button className="btn sm ghost" disabled={busy} onClick={() => decide(n, false)}>Refuse</button></td></tr>)}
     </tbody></table> : <p className="note">No notes are waiting.</p>}
+  </Card>;
+}
+
+
+/* Picked by our team (switch of that name): up to 30 imported places shown as a card when a person's map is near them. Not advertisements.
+   GET/POST /admin/travel/picks · DELETE /admin/travel/picks?id= */
+type Pick = { id: string; name: string; area: string; line: string; gone: boolean };
+function Picks({ run, busy, areas }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean; areas: string[] }) {
+  const { Card, Pill } = KIT;
+  const d = useApi<{ picks: Pick[]; max: number }>('/admin/travel/picks'); const [f, setF] = useState({ name: '', area: '', line: '' });
+  const add = async () => { await run(() => api('/admin/travel/picks', { method: 'POST', body: { ...f, area: f.area || areas[0] } }), `${f.name}: pinned`); setF({ name: '', area: f.area, line: '' }); d.reload(); };
+  if (!d.data) return null;
+  return <Card title="Picked by our team" extra={<Pill tone="gray">{d.data.picks.length} of {d.data.max}</Pill>}>
+    <p className="note">Pin a place from a city file by its exact name. People see it as a card when their map is near it, marked as picked by your team. Nobody pays to be here; advertisements are made in Ads Manager.</p>
+    <div className="row">
+      <select aria-label="City" value={f.area || areas[0] || ''} onChange={e => setF({ ...f, area: e.target.value })}>{areas.map(a => <option key={a} value={a}>{a}</option>)}</select>
+      <input aria-label="Exact name of the place" placeholder="Exact name of the place" value={f.name} maxLength={120} onChange={e => setF({ ...f, name: e.target.value })} />
+      <input aria-label="One line about it" placeholder="One line about it (optional)" value={f.line} maxLength={120} onChange={e => setF({ ...f, line: e.target.value })} />
+      <button className="btn sm" disabled={busy || f.name.trim().length < 2 || !areas.length} onClick={add}>Pin</button>
+    </div>
+    {d.data.picks.length ? <table><thead><tr><th>Place</th><th>City</th><th>Line</th><th></th></tr></thead><tbody>
+      {d.data.picks.map(p => <tr key={p.id}><td><b>{p.gone ? 'No longer in the file' : p.name}</b></td><td>{p.area}</td><td>{p.line}</td>
+        <td><button className="btn sm ghost" disabled={busy} onClick={async () => { await run(() => api(`/admin/travel/picks?id=${encodeURIComponent(p.id)}`, { method: 'DELETE' }), 'Removed'); d.reload(); }}>Remove</button></td></tr>)}
+    </tbody></table> : null}
   </Card>;
 }

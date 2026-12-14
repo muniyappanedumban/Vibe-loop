@@ -9287,6 +9287,7 @@
   "app.screens.CityMap.find": "Town, village or PIN code",
   "app.screens.CityMap.seen": "Looked at before · kept on this phone only",
   "app.screens.CityMap.seen_clear": "Clear",
+  "app.screens.CityMap.picks": "Picked by our team · not an advertisement",
   "app.screens.CityMap.find_go": "Find",
   "app.screens.CityMap.find_none": "Not in the list. Try the PIN code, or drag the map there.",
   "app.screens.DriveAlerts.slow": "You are over the speed you chose",

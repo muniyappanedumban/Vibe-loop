@@ -39,6 +39,7 @@ export function CityMap({ route, navigation }: any) {
   const [locating, setLocating] = useState(false);
   const [seen, setSeen] = useState<Seen[]>([]); const histOn = info?.history === true;      // on this phone only; never sent
   useEffect(() => { if (histOn) loadSeen().then(setSeen); else setSeen([]); }, [histOn]);
+  const [picks, setPicks] = useState<{ label: string; picks: (TravelItem & { line: string })[] } | null>(null);      // staff picks near the map's middle; not advertisements
   const pickPin = (p: TravelItem) => { setSel(p); if (histOn) addSeen(p).then(setSeen); };
   const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
@@ -57,6 +58,11 @@ export function CityMap({ route, navigation }: any) {
       .then(r => { if (live) setItems(r.places); }).catch(() => { if (live) setItems([]); }), 350);
     return () => { live = false; clearTimeout(id); };
   }, [info, at, layer, z >= 11, off]);
+  useEffect(() => {
+    if (!info?.picks || off || z < 11) { setPicks(null); return; }
+    let live = true; const id = setTimeout(() => call<any>('GET', `/travel/map/picks?side=${side}&lat=${mid.lat.toFixed(3)}&lng=${mid.lng.toFixed(3)}`).then(r => { if (live) setPicks(r); }).catch(() => { if (live) setPicks(null); }), 500);
+    return () => { live = false; clearTimeout(id); };
+  }, [info, at, z >= 11, off]);
   const from = useRef(mid); const zr = useRef(z); zr.current = z; const midR = useRef(mid); midR.current = mid;
   const drag = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 6,
@@ -120,6 +126,8 @@ export function CityMap({ route, navigation }: any) {
         {info.reviews ? <PlaceReviews placeId={sel.id} side={side} /> : null}
         {info.suggest?.length && !off ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
       {info.suggest?.length && !off && z >= 14 ? <AddPlace side={side} kinds={info.suggest} at={mid} /> : null}
+      {picks?.picks.length ? <Card style={{ marginTop: S.md, paddingVertical: 4 }}><Text style={[T.small, { marginTop: 8, marginHorizontal: 12 }]}>{$t("app.screens.CityMap.picks", "Picked by our team · not an advertisement")}</Text>
+        {picks.picks.map(p => <Row key={p.id} icon="star" title={p.name} sub={[p.line, far(p.km)].filter(Boolean).join(' · ')} onPress={() => { setMid({ lat: p.lat, lng: p.lng }); setZ(16); pickPin(p); }} />)}</Card> : null}
       {histOn && seen.length && !off ? <View style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.CityMap.seen", "Looked at before · kept on this phone only")}</Text>
           <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.seen_clear", "Clear")} onPress={() => clearSeen().then(() => setSeen([]))} /></View>

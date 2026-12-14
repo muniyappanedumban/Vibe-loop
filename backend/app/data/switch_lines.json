@@ -2245,6 +2245,10 @@
 "name": "Places looked at before",
 "line": "A short list of places a person opened on the map, kept on their own phone only. They can clear it."
 },
+"travelPicks": {
+"name": "Picked by our team",
+"line": "Places your staff pin show as a card when the map is near them. These are not advertisements."
+},
  "accountTypes": {
  "name": "Change account type",
  "line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."

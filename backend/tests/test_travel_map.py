@@ -204,3 +204,24 @@ def test_places_looked_at_before_is_a_switch_only_the_server_keeps_nothing(clien
     assert sw("travelHistory", False) and client.get("/travel/map", headers=riya).json()["history"] is False
     assert sw("travelHistory", True) and client.get("/travel/map", headers=riya).json()["history"] is True
     import inspect; assert "TravelHistory" not in inspect.getsource(T)          # no table: the list lives on the phone
+
+
+def test_staff_picks_show_near_the_map_only_with_their_switch(client, riya, admin, on):
+    sw = lambda k, v: client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": v}).status_code == 200 and (cache.clear() or True)
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        db.merge(T.TravelPlace(id="pickt1", area="Pick Town", name="Pick Cafe", kind="cafe", cell="{}:{}".format(*T._cell(9.9672, 76.2402)), lat=9.9672, lng=76.2402)); db.commit()
+    try:
+        assert client.post("/admin/travel/picks", headers=riya, json={"name": "Pick Cafe", "area": "Pick Town"}).status_code in (401, 403)
+        assert client.post("/admin/travel/picks", headers=admin, json={"name": "No Such", "area": "Pick Town"}).status_code == 404
+        v = client.post("/admin/travel/picks", headers=admin, json={"name": "Pick Cafe", "area": "Pick Town", "line": "Good filter coffee"}).json()
+        assert [(x["name"], x["gone"]) for x in v["picks"] if x["id"] == "pickt1"] == [("Pick Cafe", False)]
+        assert sw("travelPicks", False) and client.get("/travel/map", headers=riya).json()["picks"] is False
+        assert client.get("/travel/map/picks?lat=9.967&lng=76.24", headers=riya).status_code == 403
+        assert sw("travelPicks", True); got = client.get("/travel/map/picks?lat=9.967&lng=76.24", headers=riya).json()
+        assert got["label"] == "Picked by our team" and [(p["name"], p["line"]) for p in got["picks"]] == [("Pick Cafe", "Good filter coffee")]
+        assert client.get("/travel/map/picks?lat=28.6&lng=77.2", headers=riya).json()["picks"] == []           # far away: nothing
+        assert all(x["id"] != "pickt1" for x in client.delete("/admin/travel/picks?id=pickt1", headers=admin).json()["picks"])
+        assert client.get("/travel/map/picks?lat=9.967&lng=76.24", headers=riya).json()["picks"] == []
+    finally:
+        with SessionLocal() as db: db.query(T.TravelPlace).filter(T.TravelPlace.id == "pickt1").delete(); db.query(T.M.KV).filter(T.M.KV.ns == "settings", T.M.KV.key == "travelPicks").delete(); db.commit()
