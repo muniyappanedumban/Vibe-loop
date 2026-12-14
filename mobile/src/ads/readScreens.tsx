@@ -11,6 +11,7 @@ import { shownPages } from './gates';
 import { OutreachLeads } from './outreachLeads';
 import { LeadChatBtn, FormGroups } from './leadChat';
 import { AdPicture } from './adPicture';
+import { AdRun, useAdOptions } from './shopAd';
 import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
@@ -32,9 +33,9 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 
 /** The act rows bg vibeloop4 took: what this campaign may do now, each confirmed first; nothing is sent until the person confirms,
  *  and the server's own refusal is shown as it said it. */
-function CampaignActions({ campaign, can, onChanged }: { campaign: Campaign; can?: string[]; onChanged: (c: Campaign) => void }) {
+function CampaignActions({ campaign, can, hold, onChanged }: { hold?: boolean; campaign: Campaign; can?: string[]; onChanged: (c: Campaign) => void }) {
   const [ask, setAsk] = useState<CampaignAction | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
-  const acts = campaignActions(campaign.status, can);
+  const acts = campaignActions(campaign.status, can).filter(a => !hold || (a !== 'pause' && a !== 'resume'));      // Hold / Run again stand in their place
   if (!acts.length) return null;
   const go = async (a: CampaignAction) => {
     setBusy(true); setErr(null);
@@ -102,17 +103,19 @@ function BudgetChange({ campaign, can, owner, onChanged }: { campaign: Campaign;
 export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBack: () => void }) {
   // There is no GET for one campaign (only PUT and DELETE on /business/campaigns/{cid}): what was set comes from the list row,
   // and from the report when the role may read reports (it carries the whole campaign).
-  const cid = campaign.id;
+  const cid = campaign.id; const opts = useAdOptions();
   const [now, setNow] = useState<Campaign>(campaign); const acct = useLoad<Advertiser>(loadAccount);
   const feats = useLoad<Record<string, unknown>>(loadFeatures); const org = useLoad<{ myRole?: string } | 'none'>(loadOrg);
   const r = useLoad<GoalResults>(() => loadResults(cid), [cid]);
   const rep = useLoad<Report>(() => loadReport(cid), [cid]); const moLive = useMotion('glow.campaign_live');
+  const hold = opts?.on.hold === true && !!now.state;
   const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
   const c = { data: ({ ...(rep.data ?? campaign), status: now.status }) as CampaignFull, err: null as string | null };
   return <Screen>
     <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(c.data.status) : undefined} onBack={onBack} /></Fx>
     {c.err ? <Note text={c.err} /> : null}
-    <CampaignActions campaign={now} can={acct.data?.can} onChanged={setNow} />
+    {hold ? <AdRun c={now} can={!acct.data?.can || acct.data.can.includes('campaigns.write')} onChanged={x => setNow(v => ({ ...v, ...x }))} /> : null}
+    <CampaignActions campaign={now} can={acct.data?.can} hold={hold} onChanged={setNow} />
     {budgetOn(feats.data) && acct.data ? <BudgetChange campaign={now} can={acct.data.can} owner={org.data ? canSetStage(org.data) : false} onChanged={setNow} /> : null}
     {c.data ? <Card>
       <Row label="Goal" value={statusLabel(c.data.objective)} />

@@ -28,6 +28,7 @@ import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { countWord } from '../lib/glowGaps';
 import { CompanyRow } from './CompanyPanel';
+import { AdRun, AdStateTag, EasyAd, useAdOptions } from '../ads/shopAd';
 
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -49,6 +50,7 @@ export function Business({ navigation }: any) {
   const st = useStyles(make_st, 'screens.Business.st');
   const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RAJI helps inside Ads Manager (OFF by default)
   const payOpen = useConfig(x => (x.cfg.features as any)?.money === true && (x.cfg.features as any)?.ads === true);      // payments closed: drafts only, and the page says so
+  const held = useAdOptions()?.on.hold === true;
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
   const [topup, setTopup] = useState('500'); const [pay, setPay] = useState<PayOrder | null>(null);
@@ -89,7 +91,7 @@ export function Business({ navigation }: any) {
         <CollapsibleSection screen="Business" id="campaigns" index={0} title={$t("app.screens.Business.campaigns", "Campaigns")} summary={cs.length}>
           {cs.length ? cs.map((c, i) => (
           <FadeInUp key={c.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text><Pill s={c.status} /></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text>{held && c.state ? <AdStateTag s={c.state} /> : <Pill s={c.status} />}</View>
             <Text style={[T.small, { marginTop: 4 }]}>{c.objective} · {(c.placements ?? []).join(', ')} · {day(c.startAt)} – {day(c.endAt)}</Text>
             <View style={st.bar}><View style={[st.fill, { width: `${Math.min(100, (100 * (c.spent ?? 0)) / Math.max(1, c.budget))}%` }]} /></View>
             <Text style={T.small}>{inr(c.spent)} {$t("app.screens.Business.of", "of")} {inr(c.budget)} · {campaignCounts(c).impressions === 'Hidden' ? $t("app.screens.Business.few_yet", "views and clicks show once 50 people have seen it") : <>{campaignCounts(c).impressions} {$t("app.screens.Business.impressions", "impressions ·")} {campaignCounts(c).clicks} {$t("app.screens.Business.clicks", "clicks")}</>}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
@@ -122,7 +124,13 @@ const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam']
   // Hush placements (owner decision 28 Nov: allowed, each switched on and priced by LoopVib admins; never inside chats or calls)
   ['hush_inbox', 'Hush chat list'], ['hush_moods', 'Hush Moods'], ['hush_channels', 'Hush Channels discovery'], ['hush_directory', 'Hush business directory']];
 const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
-export function BusinessCampaignNew({ navigation, route }: any) {
+/** The four-step easy ad while the admin has it on; a post or profile to promote, and "Use the full form", open the six-step form. */
+export function BusinessCampaignNew(p: any) {
+  const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind);
+  if (full || pre || o === null) return <CampaignForm {...p} />;
+  return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} full={() => setFull(true)} /> : <CampaignForm {...p} />;
+}
+function CampaignForm({ navigation, route }: any) {
   const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);
   const [name, setName] = useState(''); const [objective, setObjective] = useState('reach');
   const pre = route?.params ?? {};   // 'Advertise this post' / 'Promote my profile' open the wizard pre-filled
@@ -276,19 +284,20 @@ function AdPreview({ c }: { c: any }) {
 }
 
 export function BusinessCampaign({ route }: any) {
-  const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const hold = useAdOptions()?.on.hold === true; const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   // R153: a message button or a form is reviewed as its own part. One still a draft would never run, so it is sent with the campaign.
   const parts = useLoad<{ creatives: Part[] }>(id ? `/business/campaigns/${id}/creatives` : null); const [refused, setRefused] = useState(false);
   const sendAll = async () => { const now = await call<{ creatives: Part[] }>('GET', `/business/campaigns/${id}/creatives`);
     try { for (const p of now.creatives) if (p.status === 'draft') await call('POST', `/business/creatives/${p.id}/submit`); } catch (e) { setRefused(true); parts.reload(); throw e; }
     await call('POST', `/business/campaigns/${id}/submit`); };
   const act = async (a: 'submit' | 'pause' | 'resume' | 'cancel') => { setBusy(true); try { await (a === 'submit' ? sendAll() : a === 'pause' ? call('POST', `/business/campaigns/${id}/pause`) : a === 'resume' ? call('POST', `/business/campaigns/${id}/resume`) : call('POST', `/business/campaigns/${id}/cancel`)); show(a === 'submit' ? 'Submitted for review' : a === 'pause' ? 'Paused' : a === 'resume' ? 'Resumed' : 'Cancelled'); r.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const c = r.d; const toSend = ['draft', 'changes', 'rejected'].includes(c?.status); const bill = useBill(id, toSend); const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
+  const c = r.d; const run = hold && !!c?.state; const toSend = ['draft', 'changes', 'rejected'].includes(c?.status); const bill = useBill(id, toSend); const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c ? <Pill s={c.status} /> : undefined} />
+      <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c && !(hold && c.state) ? <Pill s={c.status} /> : undefined} />
       {r.err ? <LoadError msg={r.err.msg} onRetry={r.reload} /> : !c ? <SkeletonCard media={false} /> : (<>
-        {c.reviewNote ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title={$t("app.screens.Business.review_note", "Review note")} sub={c.reviewNote} /></Card> : null}
+        {run ? <View style={{ marginTop: -S.md, marginBottom: S.md }}><AdRun c={c} can onChanged={x => r.setD((v: any) => ({ ...v, status: x?.status ?? v.status, endAt: x?.endAt ?? v.endAt, state: x?.state ?? v.state }))} /></View> : null}
+        {c.reviewNote && !(run && c.state.key === 'stopped') ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title={$t("app.screens.Business.review_note", "Review note")} sub={c.reviewNote} /></Card> : null}
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         <AdPreview c={c} />
@@ -304,8 +313,8 @@ export function BusinessCampaign({ route }: any) {
         {toSend ? <BillCard b={bill} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
           {toSend ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy || !bill.ready} onPress={() => act('submit')} /> : null}
-          {['approved', 'active'].includes(c.status) ? <Btn small kind="ghost" title={$t("app.screens.Business.pause", "Pause")} icon="pause" disabled={busy} onPress={() => act('pause')} /> : null}
-          {c.status === 'paused' ? <Btn small title={$t("app.screens.Business.resume", "Resume")} icon="play" disabled={busy} onPress={() => act('resume')} /> : null}
+          {!run && ['approved', 'active'].includes(c.status) ? <Btn small kind="ghost" title={$t("app.screens.Business.pause", "Pause")} icon="pause" disabled={busy} onPress={() => act('pause')} /> : null}
+          {!run && c.status === 'paused' ? <Btn small title={$t("app.screens.Business.resume", "Resume")} icon="play" disabled={busy} onPress={() => act('resume')} /> : null}
           {!['cancelled', 'completed'].includes(c.status) ? <Btn small kind="danger" title={$t("app.screens.Business.cancel", "Cancel")} icon="close" disabled={busy} onPress={() => act('cancel')} /> : null}
         </View>
         <Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Business.unspent_budget_stays_in_your_ad_wallet", "Unspent budget stays in your ad wallet.")}</Text>

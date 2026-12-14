@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { clockText, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type Easy } from '../src/lib/shopAd.ts';
+
+const ist = (s: string) => Date.parse(s + '+05:30');
+const o: AdOptions = { on: { easy: true, slots: true }, slots: [{ id: 'morning', name: 'Morning', from: '06:00', to: '11:00', cpm: null }, { id: 'evening', name: 'Evening', from: '16:00', to: '22:00', cpm: null }], minBudget: 50000, cpm: 15000, radius: { enabled: true, minKm: 1, maxKm: 10 }, minSlotMinutes: 30, maxZones: 5, maxPins: 3, holdsPerDay: 5, minPeople: 1000, noAgeGender: [] };
+const e: Easy = { line: 'Hot tea', at: { lat: 12.12, lng: 78.16, label: 'Dharmapuri' }, km: 3, byPins: false, pins: '', budget: '500', days: '5', slots: [] };
+
+test('times are India time, in words a shop says', () => {
+  const now = ist('2026-12-14T13:00:00');      // a Monday
+  assert.equal(whenText(ist('2026-12-14T16:00:00'), now), '4 pm'); assert.equal(whenText(ist('2026-12-15T00:00:00'), now), 'tomorrow 12 am');
+  assert.equal(whenText(ist('2026-12-18T06:30:00'), now), 'Friday 6.30 am'); assert.equal(whenText(ist('2026-12-25T16:00:00'), now), '25 Dec 4 pm');
+  assert.equal(whenText(ist('2026-12-15T00:10:00'), ist('2026-12-14T23:50:00')), 'tomorrow 12.10 am');
+  assert.deepEqual(['00:00', '24:00', '12:00', '17:30'].map(clockText), ['12 am', '12 am', '12 pm', '5.30 pm']);
+});
+test('a hold may end from tomorrow, never on or after the ad’s last moment', () => {
+  const now = ist('2026-12-14T13:00:00'), l = holdDays(ist('2026-12-17T00:00:00'), now);
+  assert.deepEqual(l.map(x => x.label), ['Tomorrow', 'Wednesday']); assert.equal(l[0].at, ist('2026-12-15T00:00:00')); assert.equal(holdDays(now + 1000, now).length, 0);
+});
+test('what the shop may press: nothing on an ad LoopVib stopped', () => {
+  for (const k of ['running', 'waiting'] as const) assert.ok(mayHold({ key: k, label: '' }) && !mayRunAgain({ key: k, label: '' }));
+  for (const k of ['held', 'held_until'] as const) assert.ok(!mayHold({ key: k, label: '' }) && mayRunAgain({ key: k, label: '' }));
+  for (const k of ['stopped', 'review', 'changes', 'draft', 'ended'] as const) assert.ok(!mayHold({ key: k, label: '' }) && !mayRunAgain({ key: k, label: '' }));
+  assert.equal(heldDays({ key: 'held', label: '', heldMs: 2 * 86_400_000 + 5 }), 2);
+});
+test('PIN codes: commas or spaces, no doubles, the wrong one said back', () => {
+  assert.deepEqual(pins('636701, 636705 636701', 3), { list: ['636701', '636705'], problem: null });
+  assert.match(pins('63670', 3).problem!, /63670/); assert.match(pins('036701', 3).problem!, /036701/); assert.match(pins('636701 636702 636703 636704', 3).problem!, /Up to 3/);
+});
+test('each step says what is missing; the body is the contract’s', () => {
+  assert.ok(easyProblem(0, { ...e, line: ' a ' }, o)); assert.ok(easyProblem(1, { ...e, at: null }, o)); assert.ok(easyProblem(1, { ...e, byPins: true }, o));
+  assert.match(easyProblem(2, { ...e, budget: '499' }, o)!, /₹500/); for (const days of ['', '0', '91']) assert.ok(easyProblem(2, { ...e, days }, o)); for (const s of [0, 1, 2]) assert.equal(easyProblem(s, e, o), null);
+  assert.deepEqual(easyBody(e, o), { line: 'Hot tea', place: { lat: 12.12, lng: 78.16, km: 3 }, budget: 50000, days: 5 });
+  assert.deepEqual(easyBody({ ...e, byPins: true, pins: '636701', slots: ['evening'] }, o, '/media/a.jpg'), { line: 'Hot tea', photo: '/media/a.jpg', place: { pins: ['636701'] }, budget: 50000, days: 5, slots: ['evening'] });
+  assert.equal('slots' in easyBody({ ...e, slots: ['morning', 'evening'] }, o), false); assert.equal('slots' in easyBody({ ...e, slots: ['evening'] }, { ...o, on: { easy: true } }), false);
+  assert.deepEqual(kmChoices(o.radius), [1, 3, 5, 10]); assert.equal(firstKm({ minKm: 5, maxKm: 50 }), 5); assert.equal(firstKm({ minKm: 1, maxKm: 2 }), 2);
+});
+test('hold and run again take the place of pause and resume, never stand beside them', () => {
+  const b = readFileSync('src/screens/Business.tsx', 'utf8'), d = readFileSync('src/ads/readScreens.tsx', 'utf8');
+  assert.match(b, /!run && \['approved', 'active'\]/); assert.match(b, /!run && c\.status === 'paused'/); assert.match(d, /!hold \|\| \(a !== 'pause' && a !== 'resume'\)/);
+});

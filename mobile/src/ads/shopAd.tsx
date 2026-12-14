@@ -1,0 +1,122 @@
+// Small-shop ads in the app: the four-step easy ad, and the ad's state with Hold / Run again (contract v1; every part OFF until the admin opens it).
+// It saves an ordinary campaign draft: review, price, wallet and reports are the ones every campaign has.
+import React, { useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { S, T, C } from '../theme/tokens';
+import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, useToast } from '../components/UI';
+import { LocationPicker } from '../components/LocationPicker';
+import { MediaTray } from '../components/MediaTray';
+import { RadiusMap } from '../components/RadiusMap';
+import { moduleCall, online, useSession } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { useMediaTray } from '../lib/media';
+import { rupees } from '../lib/billPreview';
+import { clockText, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
+
+const call = moduleCall('ads'); const K = 'app.ads.shopAd.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
+const idOf = encodeURIComponent;
+
+/** What the admin opened for shops. undefined: still asking; null: nothing (off, or an older server), so today's screens stay as they are. */
+export function useAdOptions(): AdOptions | null | undefined {
+  const uid = useSession(s => s.activeId), any = useConfig(s => { const f = s.cfg.features as any; return f?.adsEasy === true || f?.adsHold === true; });
+  const [o, setO] = useState<AdOptions | null | undefined>(undefined);
+  useEffect(() => { if (!any || !uid || !online()) return setO(null); let live = true; setO(undefined); call<AdOptions>('GET', '/business/ads/options').then(r => { if (live) setO(r?.on ? r : null); }, () => { if (live) setO(null); }); return () => { live = false; }; }, [any, uid]);
+  return o;
+}
+
+type Quote = { rate?: { cpm: number } | null; estImpressions?: { min: number; max: number }; lines?: { label: string; amount: number | null }[]; problems?: string[]; slots?: { id: string; name: string; cpm: number | null }[] };
+const STEPS = () => [$t(K + 's_what', 'What'), $t(K + 's_where', 'Where'), $t(K + 's_much', 'How much'), $t(K + 's_check', 'Check')];
+
+export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any; full: () => void }) {
+  const { toast, show } = useToast(); const tray = useMediaTray(1); const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [pick, setPick] = useState(false), [tried, setTried] = useState(false);
+  const [biz, setBiz] = useState<'ok' | 'none' | string | null>(null); const [bg, setBg] = useState<any>(null);
+  const [e, setE] = useState<Easy>({ line: '', at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); };
+  const [saved, setSaved] = useState<{ id: string; key: string; quote: Quote } | null>(null); const up = useRef<{ item: string; url: string } | null>(null);
+  const loadBiz = () => { setBiz(null); call<any>('GET', '/business/account').then(a => { setBg(a?.policy?.radius?.map ?? null); setBiz('ok'); }, x => setBiz(x?.status === 404 ? 'none' : String(x?.message ?? ''))); };
+  useEffect(loadBiz, []);
+  const no = easyProblem(step, e, o), slotsOn = o.on.slots === true && o.slots.length > 0, picked = o.slots.filter(s => e.slots.includes(s.id));
+  const when = !slotsOn || !picked.length || picked.length === o.slots.length ? $t(K + 'all_day', 'All day') : picked.map(s => s.name).join(', ');
+  /** The draft is saved once; going back and changing something makes a new one and takes the old one away, so one ad is never there twice. */
+  const check = async () => {
+    if (busy || tray.isLocked()) return; setBusy(true); const release = tray.hold();
+    try {
+      const item = tray.items[0]; if (item && up.current?.item !== item.id) up.current = { item: item.id, url: (await tray.uploadAll())[0] };
+      const body = easyBody(e, o, item ? up.current!.url : undefined), key = JSON.stringify(body);
+      if (saved?.key !== key) {
+        const r = await call<{ campaign: { id: string }; quote: Quote }>('POST', '/business/ads/easy', body); const old = saved; setSaved({ id: r.campaign.id, key, quote: r.quote });
+        if (old) call('DELETE', `/business/campaigns/${idOf(old.id)}`).catch(() => {});      // a draft only; if it stays, it is in the list and can be deleted there
+      }
+      setStep(3);
+    } catch (x: any) { show(x.message, 'err'); } finally { release(); setBusy(false); }
+  };
+  const send = async () => { if (busy || !saved) return; setBusy(true); try { await call('POST', `/business/campaigns/${idOf(saved.id)}/submit`); show($t(K + 'sent', 'Sent. Our team checks it before it runs.')); setTimeout(() => navigation.replace('BusinessCampaign', { id: saved.id }), 700); } catch (x: any) { show(x.message, 'err'); } finally { setBusy(false); } };
+  const next = () => { if (no) return setTried(true); setTried(false); if (step === 2) check(); else setStep(step + 1); };
+  const names = STEPS(), q = saved?.quote, sum = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: 4 }}><Text style={[T.small, { width: 80 }]}>{a}</Text><Text style={[T.body, { flex: 1, textAlign: 'right' }]}>{b}</Text></View>;
+  if (biz !== 'ok') return <Screen><Header title={$t(K + 'easy', 'Easy ad')} />{biz === null ? <LoadState loading /> : biz === 'none' ? <Card><Text style={T.h3}>{$t(K + 'first', 'First, your business')}</Text><Text style={[T.body, { marginTop: S.xs }]}>{$t(K + 'first_sub', 'Tell us the name of your shop once. Then an ad takes four steps.')}</Text>
+    <Btn style={{ marginTop: S.md }} title={$t(K + 'set_up', 'Add my business')} icon="shop" onPress={() => navigation.replace('Business')} /></Card> : <LoadState err={biz} onRetry={loadBiz} />}</Screen>;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title={$t(K + 'easy', 'Easy ad')} sub={$t(K + 'step', 'Step {n} of 4: {name}').replace('{n}', String(step + 1)).replace('{name}', names[step])} />
+    <View accessible={false} style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{names.map((_, i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= step ? C.violet : C.line }} />)}</View>
+    {step === 0 ? <>
+      <Card><Text style={T.h3}>{$t(K + 'photo', 'Your photo')}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'photo_sub', 'A clear photo of what you sell. You can leave it out.')}</Text><MediaTray tray={tray} allow="images" magic="ads" onError={m => show(m, 'err')} editable={false} /></Card>
+      <Card style={{ marginTop: S.md }}><Field label={$t(K + 'line', 'One line')} value={e.line} onChangeText={line => set({ line })} maxLength={80} placeholder={$t(K + 'line_eg', 'Hot tea and bajji, ₹25')} /><Text style={T.small}>{$t(K + 'line_sub', 'Write it as you would say it.')}</Text></Card></>
+    : step === 1 ? <Card>
+      {o.radius.enabled ? <View style={wrap}><Chip label={$t(K + 'around', 'Around my shop')} active={!e.byPins} onPress={() => set({ byPins: false })} /><Chip label={$t(K + 'by_pin', 'PIN codes')} active={e.byPins} onPress={() => set({ byPins: true })} /></View> : null}
+      {e.byPins ? <View style={{ marginTop: S.md }}><Field label={$t(K + 'pins', 'PIN codes, with commas')} value={e.pins} onChangeText={x => set({ pins: x })} keyboardType="numbers-and-punctuation" maxLength={900} placeholder="636701, 636705" /></View> : <>
+        <Row icon="pin" title={e.at ? e.at.label : $t(K + 'shop_at', 'Where is your shop?')} sub={e.at ? $t(K + 'change', 'Tap to change') : $t(K + 'search', 'Search for the street or town')} onPress={() => setPick(true)} />
+        <View style={wrap}>{kmChoices(o.radius).map(k => <Chip key={k} label={`${k} km`} active={e.km === k} onPress={() => set({ km: k })} />)}</View>
+        {e.at ? <RadiusMap at={e.at} km={e.km} bg={bg} /> : null}
+        <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'near_sub', 'We know people’s place only to about 1 km, so a small circle is a close guess.')}</Text></>}
+      <LocationPicker visible={pick} onClose={() => setPick(false)} onPick={p => { if (p && p.lat != null && p.lng != null) set({ at: { lat: p.lat, lng: p.lng, label: p.place } }); else if (p) show($t(K + 'from_list', 'Choose a place from the list, so we know where it is'), 'err'); else set({ at: null }); }} /></Card>
+    : step === 2 ? <>
+      <Card><Field label={$t(K + 'budget', 'Budget in all (₹)')} value={e.budget} onChangeText={x => set({ budget: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={6} />
+        <Field label={$t(K + 'days', 'Days')} value={e.days} onChangeText={x => set({ days: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} />
+        <View style={[wrap, { marginTop: 0 }]}>{[3, 5, 7, 14, 30].map(n => <Chip key={n} label={$t(K + 'n_days', '{n} days').replace('{n}', String(n))} active={e.days === String(n)} onPress={() => set({ days: String(n) })} />)}</View></Card>
+      {slotsOn ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'when', 'When (optional)')}</Text><Text style={T.small}>{$t(K + 'when_sub', 'Nothing chosen: all day.')}</Text>
+        <View style={wrap}>{o.slots.map(s => <Chip key={s.id} label={s.name} active={e.slots.includes(s.id)} onPress={() => set({ slots: e.slots.includes(s.id) ? e.slots.filter(x => x !== s.id) : [...e.slots, s.id] })} />)}</View>
+        {o.slots.map(s => <Text key={s.id} style={[T.small, { marginTop: 4 }]}>{`${s.name}: ${clockText(s.from)} ${$t(K + 'to', 'to')} ${clockText(s.to)}${s.cpm ? ` · ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm))}` : ''}`}</Text>)}</Card> : null}</>
+    : <Card><Text style={T.h2}>{e.line.trim()}</Text>
+      {sum($t(K + 's_where', 'Where'), e.byPins ? $t(K + 'n_pins', '{n} PIN codes').replace('{n}', String(pins(e.pins, o.maxPins).list.length)) : $t(K + 'km_around', '{n} km around {place}').replace('{n}', String(e.km)).replace('{place}', e.at?.label ?? ''))}
+      {sum($t(K + 'who', 'Who'), $t(K + 'everyone', 'Everyone'))}{sum($t(K + 'when_s', 'When'), `${when}, ${e.days} ${Number(e.days) === 1 ? $t(K + 'day', 'day') : $t(K + 'days_s', 'days')}`)}{sum($t(K + 'budget_s', 'Budget'), rupees(Number(e.budget) * 100))}
+      {q?.estImpressions ? sum($t(K + 'shown', 'Showings'), $t(K + 'up_to', 'up to about {n}').replace('{n}', q.estImpressions.max.toLocaleString('en-IN'))) : null}
+      {(q?.slots ?? []).filter(s => s.cpm).map(s => <Text key={s.id} style={T.small}>{`${s.name}: ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm!))}`}</Text>)}
+      {(q?.lines ?? []).map((l, i) => <Text key={i} style={T.small}>{l.amount == null ? l.label : `${l.label}: ${rupees(l.amount)}`}</Text>)}
+      {(q?.problems ?? []).map(p => <Text key={p} accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{p}</Text>)}
+      <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'draft', 'An estimate, not a promise. It is saved as a draft. Our team checks the ad before it runs, and nothing is charged before that.')}</Text></Card>}
+    {tried && no ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.body, { color: C.danger, marginTop: S.sm }]}>{no}</Text> : null}
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: S.lg }}>{step ? <Btn kind="ghost" style={{ flex: 1 }} title={$t(K + 'back', 'Back')} disabled={busy} onPress={() => { setStep(step - 1); setTried(false); }} /> : null}
+      <Btn style={{ flex: 1 }} title={busy ? '…' : step < 3 ? $t(K + 'next', 'Next') : $t(K + 'send', 'Send for a check')} disabled={busy || (step === 3 && !saved)} onPress={step < 3 ? next : send} /></View>
+    {step === 0 ? <Btn kind="ghost" style={{ marginTop: S.md }} title={$t(K + 'full', 'Use the full form')} onPress={full} /> : null}
+  </Screen>{toast}</View>;
+}
+
+/** The state in the server's words, with the time it changes by itself. */
+export function stateLine(s: AdState): string {
+  if (s.key === 'waiting' && s.nextAt) return $t(K + 'l_waiting', 'It shows again {t}. Until then nobody sees it and nothing is spent.').replace('{t}', whenText(s.nextAt));
+  if (s.key === 'held_until' && s.until) return $t(K + 'l_until', 'It starts again by itself {t}. Until then nobody sees it and nothing is spent.').replace('{t}', whenText(s.until));
+  if (s.key === 'held') return $t(K + 'l_held', 'Nobody sees it and nothing is spent.');
+  if (s.key === 'stopped') return s.reason ? $t(K + 'l_reason', 'Reason: {r}').replace('{r}', s.reason) : $t(K + 'l_stopped', 'Write to us if you have a question.');
+  return s.key === 'running' ? $t(K + 'l_running', 'People can see it now.') : '';
+}
+type Camp = { id: string; endAt: number; state?: AdState | null };
+/** Hold / Run again. Draws nothing while the part is off or the server sends no state: the screen keeps its Pause and Resume then. */
+export function AdRun({ c, can, onChanged }: { c: Camp; can: boolean; onChanged: (c: any) => void }) {
+  const [ask, setAsk] = useState<'hold' | 'run' | null>(null); const [until, setUntil] = useState<number | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const s = c.state; useEffect(() => { setAsk(null); setUntil(null); setErr(null); }, [c.id, s?.key]); if (!s) return null; const line = stateLine(s), days = heldDays(s);
+  const go = async (path: 'hold' | 'run-again', body: object) => { if (busy) return; setBusy(true); setErr(null); try { const r = await call<any>('POST', `/business/campaigns/${idOf(c.id)}/${path}`, body); setAsk(null); setUntil(null); onChanged(r); } catch (x: any) { setErr(x.message); } finally { setBusy(false); } };
+  const dates = (send: (endDate: 'keep' | 'add') => void, n: number) => <><Text style={[T.body, { marginTop: S.md }]}>{$t(K + 'end_q', 'And the last day of the ad?')}</Text><View style={wrap}>
+    <Btn small title={$t(K + 'keep', 'Keep the last day')} disabled={busy} onPress={() => send('keep')} /><Btn small kind="ghost" title={n > 0 ? $t(K + 'add_n', 'Add the held days ({n})').replace('{n}', String(n)) : $t(K + 'add', 'Add the held days')} disabled={busy} onPress={() => send('add')} /></View></>;
+  return <Card style={{ marginTop: S.md }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text accessibilityLiveRegion="polite" style={[T.h3, { flex: 1 }]}>{s.label}</Text></View>{line ? <Text style={[T.small, { marginTop: 4 }]}>{line}</Text> : null}
+    {!can ? null : ask === 'hold' ? <><Text style={[T.body, { marginTop: S.md }]}>{$t(K + 'how_long', 'Hold it until when?')}</Text>
+      <View style={wrap}><Chip label={$t(K + 'until_i', 'Until I start it again')} active={until === null} onPress={() => setUntil(null)} />{holdDays(c.endAt).map(d => <Chip key={d.at} label={d.label} active={until === d.at} onPress={() => setUntil(d.at)} />)}</View>
+      {until === null ? <View style={wrap}><Btn small title={$t(K + 'hold_now', 'Hold now')} disabled={busy} onPress={() => go('hold', {})} /></View> : dates(endDate => go('hold', { until, endDate }), 0)}
+      <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'leave', 'Leave it as it is')} disabled={busy} onPress={() => setAsk(null)} /></>
+    : ask === 'run' ? <>{dates(endDate => go('run-again', { endDate }), days)}<Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'leave', 'Leave it as it is')} disabled={busy} onPress={() => setAsk(null)} /></>
+    : mayHold(s) ? <Btn small kind="ghost" icon="pause" style={{ marginTop: S.md, alignSelf: 'flex-start' }} title={$t(K + 'hold', 'Hold')} onPress={() => setAsk('hold')} />
+    : mayRunAgain(s) ? <Btn small icon="play" style={{ marginTop: S.md, alignSelf: 'flex-start' }} title={$t(K + 'run', 'Run again')} onPress={() => setAsk('run')} /> : null}
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{err}</Text> : null}
+  </Card>;
+}
+/** The state as a small label in a list of campaigns. */
+export const AdStateTag = ({ s }: { s: AdState }) => <Tag label={s.label} color={s.key === 'stopped' ? C.danger : s.key === 'running' ? C.money : C.inkSoft} bg={s.key === 'stopped' ? C.dangerSoft : s.key === 'running' ? C.moneySoft : C.track} />;
