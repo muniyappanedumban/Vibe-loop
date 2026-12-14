@@ -10,6 +10,7 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.os.Build
 import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
@@ -29,6 +30,15 @@ class VlPhotoModule : Module() {
         throw PhotoException(e)
       }
     }
+
+    // The picture in the phone's recent-apps list. Our own picker covers only half the screen and no event reaches us when the person presses
+    // Home from inside it, so Android is told beforehand not to keep a picture of Hush. False when this phone (before Android 13) can't do it.
+    AsyncFunction("hideInRecents") { hide: Boolean ->
+      val a = appContext.currentActivity
+      if (Build.VERSION.SDK_INT < 33 || a == null) return@AsyncFunction false
+      a.setRecentsScreenshotEnabled(!hide)
+      return@AsyncFunction hide
+    }.runOnQueue(Queues.MAIN)
   }
 
   private fun shrink(src: File, maxSide: Int, quality: Int): Map<String, Any> {

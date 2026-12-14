@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { makeTray, type TraySnapshot } from './tray';
 import * as ImagePicker from 'expo-image-picker';
 import { currentUploadMax, UploadFile, uploadMedia } from './uploads';
-import { limit, t as $t } from './config';
+import { limit, useConfig, t as $t } from './config';
 import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import { requireOptionalNativeModule } from 'expo';
@@ -53,7 +53,7 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
   const crop = !!o.aspect && max === 1 && allow === 'images';
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...(o.original ? originalQuality() : pickerQuality()), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG
-  const tool: Shrinker | null = Platform.OS === 'android' && (opts.quality ?? 1) < 1 ? requireOptionalNativeModule('VlPhoto') : null; const q = opts.quality ?? 1; if (tool) opts.quality = 1;   // 1 = the picker only copies the file
+  const tool: Shrinker | null = Platform.OS === 'android' && (useConfig.getState().cfg.features as any)?.photoShrink !== false && (opts.quality ?? 1) < 1 ? requireOptionalNativeModule('VlPhoto') : null; const q = opts.quality ?? 1; if (tool) opts.quality = 1;   // 1 = the picker only copies the file
   opening(); const r = source === 'camera' ? await ImagePicker.launchCameraAsync(o.front ? { ...opts, cameraType: ImagePicker.CameraType.front } : opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets?.length) return [];
   const got = r.assets.slice(0, max);

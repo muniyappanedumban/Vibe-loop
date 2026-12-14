@@ -303,6 +303,10 @@
 "name": "Send many files",
 "line": "People can send several photos, videos and files at once in a Hush chat, with photos in original quality."
 },
+"photoShrink": {
+"name": "Open big photos safely",
+"line": "On Android, a very big photo is made smaller while it is read, so the app stays open. Off uses the older way."
+},
 "chatPhotos": {
 "name": "Photos in chats",
 "line": "People can send photos in chats."

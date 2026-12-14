@@ -8,7 +8,7 @@ test('only the first step back right after we opened a window is ours; leaving t
   assert.equal(ours(1000), false); opening(1000); assert.equal(ours(1200), true); assert.equal(ours(1300), false);
   opening(1000); assert.equal(ours(2501), false); assert.equal(ours(2502), false);
 });
-test('the cover asks that, and comes off when the app is in front', () => { assert.match(src('chat/PrivacyCover.tsx'), /st === 'active'\) setHidden\(false\); else if \(!ours\(\)\) setHidden\(true\)/); });
+test('the cover asks that, and comes off when the app is in front', () => { assert.match(src('chat/PrivacyCover.tsx'), /st === 'active'\) \{ setHidden\(false\); keepOut\(\); \} else if \(!\(ours\(\) && safe\.current\)\) setHidden\(true\)/); });
 const a = (o: object = {}) => ({ uri: 'file:///c/a%20b.jpeg', type: 'image', mimeType: 'image/jpeg', fileName: 'IMG 1.heic', fileSize: 9e7, width: 16320, height: 12240, ...o });
 test('photos are made smaller one at a time, with the new size and name; videos and GIFs are left alone', async () => {
   let open = 0, most = 0; const seen: any[] = [], gone: string[] = [];
