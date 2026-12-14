@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, useSession, onForgetAccount } from './api';
-import { reduce, empty, next, refParts, type Action, type Kind, type Queue } from './downloadQueue';
+import { reduce, empty, next, settle, refParts, type Action, type Kind, type Queue } from './downloadQueue';
 
 type S = { byAccount: Record<string, Queue> };
 export const useDownloads = create<S>()(persist((): S => ({ byAccount: {} }), { name: 'vibeloop-downloads', storage: createJSONStorage(() => AsyncStorage) }));
@@ -51,7 +51,12 @@ export const downloads = {
     if (it?.localUri && Platform.OS !== 'web') { try { (await fs()).deleteAsync(it.localUri, { idempotent: true }); } catch {} }
     send({ t: 'remove', id });
   },
-  async open(id: string) { const it = queueOf(useDownloads.getState()).items.find(i => i.id === id); if (it?.localUri) await Linking.openURL(it.localUri).catch(() => {}); },
+  /** When a page with downloads opens: what closing the app cut off goes on, and files are found after an update of the app. */
+  async resume() {
+    const account = me(); if (!account || Platform.OS === 'web') return; const dir = await folder().catch(() => null);
+    const was = queueOf(useDownloads.getState(), account), now = settle(was, i => running.has(i), dir);
+    if (now !== was) useDownloads.setState(s => ({ byAccount: { ...s.byAccount, [account]: now } })); pump(account);
+  },
 };
 
 onForgetAccount(account => {

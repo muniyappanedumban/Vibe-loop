@@ -61,3 +61,19 @@ def test_received_only_from_my_chats_and_never_from_someone_gone(client, riya, o
     with SessionLocal() as db:
         u = db.get(M.User, OTHER); u.suspended = False; db.add(M.Edge(user_id=ME, kind="block", target=OTHER)); db.commit()
     assert ids(client, riya, section="received") == []
+
+
+def test_every_listed_file_comes_with_the_address_that_opens_it(client, riya, on):
+    """Seen on a phone: pictures shared with some people only, drafts and chat pictures were empty squares in the list."""
+    put(M.Conv(id="ml_v1", members=[ME, OTHER]),
+        M.MediaFile(id="mlvdraft", owner_id=ME, mime="image/jpeg", size=10, kind="image"),
+        M.MediaFile(id="mlvsent", owner_id=ME, mime="image/jpeg", size=10, kind="image"),
+        M.MediaFile(id="mlvsome", owner_id=ME, mime="image/jpeg", size=10, kind="image", public=True, scope="audience"),
+        M.MediaFile(id="mlvall", owner_id=ME, mime="image/jpeg", size=10, kind="image", public=True, scope="everyone"),
+        M.MediaFile(id="mlvin", owner_id=OTHER, mime="image/jpeg", size=10, kind="image"),
+        M.MediaGrant(media_id="mlvsent", conv_id="ml_v1"), M.MediaGrant(media_id="mlvin", conv_id="ml_v1"))
+    view = client.get("/me/media-library", headers=riya).json()["view"]
+    for i in ("mlvdraft", "mlvsent", "mlvsome"): assert view[f"/media/{i}.jpg"].startswith(f"/media/{i}.jpg?"), i
+    assert "/media/mlvall.jpg" not in view
+    got = client.get("/me/media-library", headers=riya, params={"section": "received"}).json()["view"]
+    assert got["/media/mlvin.jpg"].startswith("/media/mlvin.jpg?") and "/media/mlvdraft.jpg" not in got
