@@ -1,3 +1,4 @@
+import { hushShown } from '../lib/sides';
 import { Mo } from '../lib/motionKit';
 import { liveSheet } from '../theme/liveSheet';
 import { useSwitch } from '../lib/config';
@@ -222,7 +223,7 @@ export function LoopDetail({ navigation, route }: any) {
 
         <Card style={{ marginTop: S.lg }}>
           <Row icon="eye" title={$t("app.screens.Loops.silent_mode", "Silent mode")} sub={$t("app.screens.Loops.pause_reaction_notifications_while_testi", "Pause reaction notifications while testing")} right={<Toggle value={l.silent} onChange={() => st.toggleLoopFlag(l.id, 'silent')} label={$t("app.screens.Loops.silent_mode", "Silent mode")} />} />
-          {online() ? <Row icon="send" title={$t("app.screens.Loops.draft_bridge", "Draft Bridge")} sub={$t("app.screens.Loops.send_this_private_draft_to_a_friend_in_h", "Send this private draft to a friend in Hush for feedback")} onPress={() => navigation.navigate('ShareToChat', { type: 'loop', id: l.id, title: l.title })} /> : null}
+          {online() && hushShown() ? <Row icon="send" title={$t("app.screens.Loops.draft_bridge", "Draft Bridge")} sub={$t("app.screens.Loops.send_this_private_draft_to_a_friend_in_h", "Send this private draft to a friend in Hush for feedback")} onPress={() => navigation.navigate('ShareToChat', { type: 'loop', id: l.id, title: l.title })} /> : null}
           <Row icon="copy" title={$t("app.screens.Loops.clone_loop", "Clone Loop")} sub={$t("app.screens.Loops.reuse_settings_for_a_new_experiment", "Reuse settings for a new experiment")} onPress={() => { const nid = st.cloneLoop(l.id); navigation.replace('LoopDetail', { id: nid }); }} />
         </Card>
 

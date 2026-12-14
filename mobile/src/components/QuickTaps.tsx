@@ -1,5 +1,6 @@
 // Vibe Tap (EM-14-008): up to 5 quick-action shortcuts on Home, chosen by you (Settings → Quick taps). Saved in your
 // account settings (PUT /settings quickTaps), so they follow you to other devices. Only routes from this list are allowed.
+import { pageSideOpen } from '../lib/sides';
 import { t as $t, useConfig } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
@@ -48,6 +49,7 @@ export function QuickTapBar({ navigation }: { navigation: any }) {
 export function QuickTapEditor() {
   const keys = useQuickTaps(); const setSetting = useStore(s => s.setSetting); const plansOn = useConfig(c => (c.cfg.features as any).myPlans === true);
   const toggle = (k: string) => { const next = keys.includes(k) ? keys.filter(x => x !== k) : keys.length >= MAX ? keys : [...keys, k]; setSetting('quickTaps' as any, next as any); };
+  if (!pageSideOpen('glow')) return null;      // quick taps sit on Glow's Home
   return (
     <Card style={{ marginBottom: 12 }}>
       <Text style={T.h3}>{$t("app.components.QuickTaps.quick_taps", "Quick taps")}</Text>

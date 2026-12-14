@@ -1,5 +1,6 @@
 // L1159 (register): react to a friend's Drop with a selfie (features.postReactionSelfie, OFF). The front camera opens, one photo goes
 // privately to the Drop's author in Hush (POST /posts/{id}/selfie); the server checks who may be messaged and that the Drop is visible.
+import { hushShown } from '../lib/sides';
 import React, { useState } from 'react';
 import { Btn } from './UI';
 import { call, online } from '../lib/api';
@@ -10,7 +11,7 @@ import { uploadMedia } from '../lib/uploads';
 export function PostSelfie({ postId, mine, show }: { postId: string; mine: boolean; show: (m: string, k?: 'ok' | 'err') => void }) {
   const on = useSwitch('postReactionSelfie');
   const [busy, setBusy] = useState(false);
-  if (!on || mine || !online()) return null;
+  if (!on || mine || !online() || !hushShown()) return null;
   const go = async () => {
     if (busy) return; setBusy(true);
     try {

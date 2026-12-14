@@ -1,3 +1,4 @@
+import { pageSideOpen } from '../../lib/sides';
 import { confirm } from '../../lib/dialog';
 import { toBox, fromBox } from '../../lib/mojiText';
 import { useShallow } from 'zustand/react/shallow';
@@ -544,7 +545,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           onMedia={() => m.attachment?.url && viewer.open({ uri: m.attachment.url, kind: mediaKind(m.attachment), caption: m.text || undefined })}
           onSealedOpen={(uri: string, kind: 'image' | 'video') => viewer.open({ uri, kind, caption: m.plain || undefined })}
           onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: r.message?.attachment?.kind ?? m.attachment?.kind, msgId: m.id, convId: id, showSec: r.showSec, replaysLeft: r.replaysLeft, look: r.look }); })}
-          onRef={() => m.ref && (m.ref.type === 'mood' ? (m.ref.gone ? undefined : navigation.navigate('StatusView', { id: m.ref.id })) : switchModule(navigation, 'social', m.ref.type === 'profile' ? { screen: 'CreatorProfile', params: { id: m.ref.id } } : m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' }))}
+          onRef={() => m.ref && (m.ref.type === 'mood' || pageSideOpen('glow')) && (m.ref.type === 'mood' ? (m.ref.gone ? undefined : navigation.navigate('StatusView', { id: m.ref.id })) : switchModule(navigation, 'social', m.ref.type === 'profile' ? { screen: 'CreatorProfile', params: { id: m.ref.id } } : m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' }))}
           onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} /></Mo>} /></Mo></SwipeToReply>{chainOn && m.ref?.type === 'photoChain' ? <ChainBar convId={id} msgId={m.id} me={m.from === 'me'} onReply={() => { setReply(m); sendMedia('gallery', 'images'); }} onOpen={(uri: string) => viewer.open({ uri, kind: 'image' })} /> : null}{m.deleted ? null : (m.ref as any)?.upiRequest ? <UpiCard rid={(m.ref as any).upiRequest.id} me={m.from === 'me'} show={show} /> : (m.ref as any)?.order && lastOrder[(m.ref as any).order.id] === m.id ? <OrderCard key={m.id} oid={(m.ref as any).order.id} me={m.from === 'me'} show={show} /> : null}</React.Fragment>)}
         {devLines.map((l, k) => <Text key={`dl${k}`} accessibilityRole="alert" style={[ct.small, { textAlign: 'center', color: CC.coral, marginVertical: S.xs }]}>{l}</Text>)}
         {!msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>{$t("app.chat.screens.Chats.no_messages_yet_say_hi", "No messages yet — say hi.")}</Text> : null}
@@ -825,7 +826,7 @@ function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, 
           <Text style={{ color: '#fff', fontWeight: '700' }}>{msg.kind === 'draft' ? 'DRAFT · feedback wanted' : msg.ref.type === 'mood' ? $t("app.chat.screens.Chats.a_mood", "A Mood") : msg.ref.type === 'profile' ? `@${msg.ref.handle ?? ''}` : 'From Glow'}</Text></LinearGradient>
         <Text style={{ fontWeight: '700', marginTop: 6, color: me ? '#fff' : CC.ink }} numberOfLines={2}>{msg.ref.title}</Text>
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 2 }}>{msg.text}</Text> : null}
-        <Text style={{ color: me ? '#fff' : CC.teal, fontWeight: '700', marginTop: S.xs, fontSize: 12 }}>{msg.ref.type === 'mood' ? (msg.ref.gone ? '' : $t("app.chat.screens.Chats.open_mood", "Open the Mood")) : $t("app.chat.screens.Chats.open_in_glow", "Open in Glow →")}</Text>
+        <Text style={{ color: me ? '#fff' : CC.teal, fontWeight: '700', marginTop: S.xs, fontSize: 12 }}>{msg.ref.type === 'mood' ? (msg.ref.gone ? '' : $t("app.chat.screens.Chats.open_mood", "Open the Mood")) : !pageSideOpen('glow') ? '' : $t("app.chat.screens.Chats.open_in_glow", "Open in Glow →")}</Text>
       </Pressable>)
     : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? <ChatMediaBubble round={selfieRound} att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={waitReq ? undefined : msg.failed} onOpen={onMedia} hold={hold} onLoad={onLoadMedia} onBroken={onBroken} />
     : msg.kind === 'file' ? (

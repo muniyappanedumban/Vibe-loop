@@ -1,3 +1,4 @@
+import { hushShown } from '../lib/sides';
 import { noGreen } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { SkyGlyph } from '../components/SkyGlyph';
@@ -133,7 +134,7 @@ export function LifeReel({ navigation, route }: any) {
       {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
       {d && !sharedId ? (<>
         <Card style={{ marginTop: S.lg }}>
-          <Row icon="lock" title={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} sub={$t("app.screens.LifeReel.messages_calls_and_minutes_never_content", "Messages, calls and minutes — never content. Off unless you turn it on.")} right={<Toggle value={hush} onChange={setHush} label={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} />} />
+          {!hushShown() ? null : <Row icon="lock" title={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} sub={$t("app.screens.LifeReel.messages_calls_and_minutes_never_content", "Messages, calls and minutes — never content. Off unless you turn it on.")} right={<Toggle value={hush} onChange={setHush} label={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} />} />}
         </Card>
         <Card style={{ marginTop: S.md }}>
           <Row icon="check" title={$t("app.screens.LifeReel.bucket_list_2", "Bucket list")} sub={$t("app.screens.LifeReel.add_dreams_tick_them_off_with_a_photo_th", "Add dreams, tick them off with a photo; they show up in your Yearbook")} onPress={() => navigation.navigate('BucketBoard')} />
