@@ -43,5 +43,11 @@ def test_only_staff_and_real_counts(client, cfg, admin):
 def test_dates_and_state(client, cfg, admin):
     cfg(peopleDesk=True); g = lambda q: client.get("/admin/people/overview" + q, headers=admin)
     assert g("?first=2026-13-01").status_code == 400 and g("?first=2026-12-10&last=2026-12-01").status_code == 400 and g("?first=2024-01-01&last=2026-01-01").status_code == 400
-    j = g("?state=ZZ").json(); assert j["accounts"]["all"] == 0 and "kinds" not in j and "places" not in j and j["state"] == "ZZ"
+    j = g("?state=ZZ").json(); assert j == {"first": j["first"], "last": j["last"], "state": "ZZ", "tooSmall": True, "floor": PD.FLOOR}      # nobody there: no numbers
+    with SessionLocal() as db:
+        u = db.query(M.User).filter(M.User.email == "riya@vibeloop.app").first(); u.state = "QQ"; db.commit()
+    j = g("?state=QQ").json(); assert j.get("tooSmall") is True and "accounts" not in j and "series" not in j      # one person in a state is never shown by itself
+    with SessionLocal() as db:
+        db.query(M.User).update({M.User.state: "QQ"}); db.commit(); n = db.query(M.User).count()
+    j = g("?state=QQ").json(); assert (j.get("tooSmall") is True) == (n < PD.FLOOR) and (n < PD.FLOOR or j["accounts"]["all"] == n)
     one = g("?first=2026-12-01&last=2026-12-01").json(); assert len(one["series"]) == 1 and one["first"] == one["last"] == "2026-12-01"

@@ -13,6 +13,6 @@ export function rangeOf(kind: string, today: string, first = '', last = ''): { f
   return (Date.parse(last + 'T00:00:00Z') - Date.parse(first + 'T00:00:00Z')) / 86_400_000 >= 366 ? null : { first, last };
 }
 export const count = (n: number | null | undefined) => typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-IN') : 'Not counted';
-export type Overview = { first: string; last: string; state: string | null; accounts: Record<string, number>; active: Record<string, number>; phones: Record<string, number>; payments: Record<string, number>;
+export type Overview = { tooSmall?: boolean; floor?: number; first: string; last: string; state: string | null; accounts: Record<string, number>; active: Record<string, number>; phones: Record<string, number>; payments: Record<string, number>;
   series: { day: string; new: number; active: number }[]; notCounted: Record<string, string>; notes: Record<string, string>; kinds?: Record<string, number>; places?: Record<string, number>; placeUnknown?: number };
 export const NOT_COUNTED_NAMES: Record<string, string> = { firstOpens: 'Opened the app but never signed up', storeInstalls: 'Play Store and App Store installs', gender: 'Men and women', websiteVisits: 'Website visits', erased: 'Erased accounts', profit: 'Profit' };

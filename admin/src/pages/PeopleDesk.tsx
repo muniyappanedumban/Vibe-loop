@@ -27,7 +27,7 @@ export function PeopleDesk() {
       <span className="muted small">{r.first === r.last ? r.first : `${r.first} to ${r.last}`}{state ? ` · ${state}` : ''}</span>
     </div> : null}
     {badDates ? <p className="small" role="alert">Choose a first and a last day, not after today and at most a year apart. Showing the last 30 days until then.</p> : null}
-    {res.error ? <p className="errbox" role="alert">{loadError(new Error(res.error))}</p> : !d ? <p className="muted">Loading…</p> : <>
+    {res.error ? <p className="errbox" role="alert">{loadError(new Error(res.error))}</p> : !d ? <p className="muted">Loading…</p> : d.tooSmall ? <p className="note" role="status">Fewer than {d.floor} accounts here, so no numbers are shown for it by itself. They are counted under Other in Places and in the all-India numbers.</p> : <>
       {tab === 'overview' ? <>
         {tiles([['All accounts', d.accounts.all], ['New today', d.accounts.newToday], ['New in 7 days', d.accounts.new7], ['New in 30 days', d.accounts.new30], ['New in the chosen days', d.accounts.newInRange],
           ['Using the app now', d.active.now, 'last 5 minutes'], ['Active today', d.active.today], ['Active in 7 days', d.active.last7], ['Active in 30 days', d.active.last30], ['Active in the chosen days', d.active.inRange],

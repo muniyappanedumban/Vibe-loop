@@ -12,7 +12,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .perms import perm
-from .small_groups import folded
+from .small_groups import FLOOR, folded
 
 router = APIRouter(tags=["people-desk"])
 BASE["features"].setdefault("peopleDesk", False); META["peopleDesk"] = ("core", "vibeloop-admin", "low", [])
@@ -54,6 +54,8 @@ def overview(first: str | None = None, last: str | None = None, state: str | Non
     n = lambda *w: db.scalar(select(func.count()).select_from(U).where(*here, *w)) or 0      # noqa: E731
     people = lambda col, *w: db.scalar(select(func.count(func.distinct(col))).join(U, U.id == col).where(*here, *w)) or 0      # noqa: E731
     seen = U.last_seen_at
+    if here and n() < FLOOR:      # one state (or a staff member's zones) with few people: no numbers at all, as the all-India answer folds it under Other
+        return {"first": d1, "last": d2, "state": state or None, "tooSmall": True, "floor": FLOOR}
     accounts = {"all": n(), "newToday": n(U.created_at >= t0), "new7": n(U.created_at >= t0 - 6 * DAY), "new30": n(U.created_at >= t0 - 29 * DAY),
                 "newInRange": n(U.created_at >= lo, U.created_at < hi), "suspended": n(U.suspended.is_(True)),
                 "phoneChecked": n(U.phone_verified.is_(True)), "emailChecked": n(U.email_verified.is_(True))}
