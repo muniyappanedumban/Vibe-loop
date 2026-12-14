@@ -25,3 +25,8 @@ export function parseDay(text: string | null): MyDayEntry[] {
   try { const l = JSON.parse(text ?? '[]'); return Array.isArray(l) ? l.filter(e => e && typeof e.id === 'string' && typeof e.kind === 'string') : []; } catch { return []; }
 }
 export const rootOf = (uid: string) => `vl-myday:${uid}:`;
+
+/** Accounts waiting to be erased: who is signed in here again (stays), and whose date is over (their notes go). */
+export function leavers(dates: Record<string, number>, here: string[], now: number): { back: string[]; gone: string[] } {
+  const ids = Object.keys(dates); return { back: ids.filter(i => here.includes(i)), gone: ids.filter(i => !here.includes(i) && dates[i] <= now) };
+}

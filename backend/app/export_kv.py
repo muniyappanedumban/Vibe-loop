@@ -30,6 +30,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
     "ownfont": (["{u}"], lambda v: {"fonts": [some("name", "at")(x) for x in v]}), "magicedit_day": (["{u}"], some("day", "n", "month", "extra")),   # Magic Edit (13 Dec): fonts they added, edits they made
+    "myday_ent": (["{u}"], some("plan", "parts", "trial")), "myday_use": (["{u}:*"], lambda v: {"uses": dict(v)}),      # My Day: what they paid for and counts of use; never health data
     "vibestage": (["{u}"], lambda v: {"shows": v.get("shows") or []}),   # R167-16 their running orders
     "vibestage_on": (["{u}:*"], some("title", "scenes", "since", "ended")),
     "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)

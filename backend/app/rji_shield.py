@@ -89,11 +89,11 @@ def _on_for(db: Session, u: M.User | None) -> bool:
     from .rji_ai import on_for, settings_of
     return on_for(db, u) and feature(db, u, "rjiShield") is True and settings_of(db, u)["switches"].get("shield", True)
 
-def _record(db: Session, owner: M.User, sender: M.User | None, verdict: dict, where: dict, text: str) -> dict:
+def _record(db: Session, owner: M.User, sender: M.User | None, verdict: dict, where: dict, text: str, secret: bool = False) -> dict:
     """The flag for the person (and the admin at the configured level). The text itself is not stored: only the matched words."""
     cfg = config(db); now = M.now_ms()
     row = kv_lock(db, NS, f"shield:{owner.id}", {"items": []}); items = [x for x in list((row.value or {}).get("items") or []) if now - int(x.get("at") or 0) < cfg["keepDays"] * 86_400_000][-99:]
-    it = {"id": M.nid("shd"), "at": now, **where, "from": sender.handle if sender else None, "fromState": (sender.state or "") if sender else "", "level": verdict["level"], "categories": verdict["categories"], "why": verdict["why"]}
+    it = {"id": M.nid("shd"), "at": now, **where, "from": sender.handle if sender and not secret else None, "fromState": (sender.state or "") if sender and not secret else "", "level": verdict["level"], "categories": verdict["categories"], "why": verdict["why"]}
     items.append(it); row.value = {"items": items}
     lang = detect(text, "en")
     if cfg["notifyUsers"] and verdict["level"] in ("warning", "danger"):
@@ -112,7 +112,8 @@ def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> None:
         if not _on_for(db, owner): return
         v = scan(m.text, "message", config(db)["extraKeywords"])
         if v["level"] == "none": return
-        _record(db, owner, sender, v, {"kind": "dm", "convId": c.id, "msgId": m.id, "app": "hush", "ref": m.id}, m.text); db.commit()
+        from .vault_privacy import hides
+        _record(db, owner, sender, v, {"kind": "dm", "convId": c.id, "msgId": m.id, "app": "hush", "ref": m.id}, m.text, hides(db, owner.id, sender.id)); db.commit()      # a hidden or locked chat: the list names nobody
         from .realtime import publish; publish([owner.id], {"type": "rji.shield", "convId": c.id, "msgId": m.id, "level": v["level"], "categories": v["categories"]})
     except Exception: db.rollback(); log.exception("rji shield message failed")
 

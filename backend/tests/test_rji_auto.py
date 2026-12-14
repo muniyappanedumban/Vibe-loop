@@ -157,3 +157,52 @@ def test_integration_centre_is_honest(client, riya, admin, on):
 
 def test_everything_is_off_by_default(client, riya):
     for path in ("/rji/rules", "/rji/inbox", "/rji/tasks", "/rji/integrations"): assert client.get(path, headers=riya).status_code == 404
+
+
+# ---- security read, 14 Dec (vibeloop6): what RAJI may read, copy and say without the person's tap ----
+def _auto(client, riya):
+    client.put("/rji/rules", headers=riya, json={"kind": "dm", "mode": "auto", "when": "always"})
+    client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": True, "messaging": True}, "approval": "auto"})
+
+def test_what_the_person_told_raji_never_reaches_a_reply_nobody_read(client, riya, on, monkeypatch):
+    from app import rji_chat, rji_models
+    on(); seen = []
+    monkeypatch.setattr(rji_chat, "memory_items", lambda db, u: [{"text": "my locker code is 4417"}])
+    monkeypatch.setattr(rji_models, "generate", lambda db, u, tier, msgs, prefer="auto": seen.append(msgs[0]["text"]) or {"text": "ok", "model": "stub", "source": "server"})
+    _auto(client, riya); cid, dev = _friend_chat(client, riya)
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "what do you know about Riya?"}); _drain()
+    assert len(seen) == 1 and "4417" not in seen[0]
+    client.put("/rji/settings", headers=riya, json={"approval": "approve"})
+    with SessionLocal() as db:
+        for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid, M.ChatMsg.sender == _uid(client, riya))): m.at -= 7_200_000
+        db.commit()
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "and now?"}); _drain()
+    assert len(seen) == 2 and "4417" in seen[1]      # a draft the person reads first may use it
+
+def test_a_strangers_request_is_not_accepted_by_raji(client, riya, on, no_model):
+    on(); _auto(client, riya); cid, dev = _friend_chat(client, riya); rid = _uid(client, riya)
+    def state(**kw):
+        with SessionLocal() as db:
+            c = db.get(M.Conv, cid); c.state = {**(c.state or {}), rid: {**((c.state or {}).get(rid) or {}), **kw}}; db.commit()
+    state(request=True); n0 = len(_msgs(client, cid, dev))
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "hello stranger"}); _drain()
+    assert len(_msgs(client, cid, dev)) == n0 + 1 and len(client.get("/rji/inbox", headers=riya).json()["items"]) == 1
+    with SessionLocal() as db: assert db.get(M.Conv, cid).state[rid]["request"] is True
+
+def test_unsent_and_hidden_words_leave_the_inbox_and_private_messages_never_enter(client, riya, on, no_model):
+    on(); _auto(client, riya); client.put("/rji/settings", headers=riya, json={"approval": "approve"}); cid, dev = _friend_chat(client, riya); rid = _uid(client, riya)
+    box = lambda: client.get("/rji/inbox", headers=riya).json()["items"]
+    def state(**kw):
+        with SessionLocal() as db:
+            c = db.get(M.Conv, cid); c.state = {**(c.state or {}), rid: {**((c.state or {}).get(rid) or {}), **kw}}; db.commit()
+    say = lambda **kw: client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "a secret line", **kw})
+    mid = say().json()["id"]; _drain(); it = box()
+    assert len(it) == 1 and it[0]["heard"] == "a secret line"
+    with SessionLocal() as db: m = db.get(M.ChatMsg, mid); m.deleted, m.text = True, ""; db.commit()
+    assert client.post(f"/rji/inbox/{it[0]['id']}/send", headers=riya).status_code == 404 and box() == []
+    with SessionLocal() as db: assert "a secret line" not in str(db.get(M.KV, ("rji", f"inbox:{rid}")).value)
+    say(expireAfterSec=60); assert _drain() == 0 and box() == []      # disappearing
+    say(); _drain(); assert len(box()) == 1
+    state(locked=True); assert box() == []
+    say(); assert _drain() == 0 and box() == []                      # a locked chat is not read at all
+    state(locked=False)

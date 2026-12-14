@@ -14,6 +14,7 @@ import { confirmsHandle } from '../lib/confirmHandle';
 import { call, useSession, useGate } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { forgetSealed } from '../chat/sealGate';
+import { deleteMyDay, myDayLeaves } from '../lib/myDayStore';
 import { ago } from '../lib/util';
 import { canServer } from '../lib/capabilities';
 import { useConfig, useFeature } from '../lib/config';
@@ -37,7 +38,9 @@ export function DeleteAccount({ navigation }: any) {
     setBusy(true);
     try {
       const r = await call<any>('POST', '/me/delete', { confirm });
-      const me = useSession.getState().activeId; await signOut(); await forgetSealed(me); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+      const me = useSession.getState().activeId; await signOut(); await forgetSealed(me);
+      if (me) await (r.deleted ? deleteMyDay(me) : r.deleteAt ? myDayLeaves(me, r.deleteAt) : Promise.resolve()).catch(() => {});      // My Day notes are only on this phone
+      navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
       if (r.deleted) return;
     } catch (e: any) { if (e?.status === 403 || e?.status === 409) setAskTeam(true); show(e.message, 'err'); } finally { setBusy(false); }
   };

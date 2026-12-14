@@ -6,7 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { onForgetAccount, useSession } from './api';
 import { onEnter, onLeave, same, scope } from './accountScope';
 import { t as $t, useConfig } from './config';
-import { onMyDay, readMyDayList } from './myDayStore';
+import { onMyDay, readMyDayList, sweepMyDay } from './myDayStore';
 import { planned, type Reminder, type RemKind } from './myDayRules';
 import { ownToken } from './push';
 import { mark } from './pushOpen';
@@ -41,7 +41,7 @@ async function sync(): Promise<boolean> {
 export function startMyDayReminders(): () => void {
   if (Platform.OS === 'web') return () => {};
   const key = () => { const s = useConfig.getState(), f = s.cfg.features as any; return `${s.loadedAt !== null}${f.myDay === true}${f.myDayReminders === true}`; }; let was = key();
-  const go = () => { syncMyDayReminders(); }; go();
+  const go = () => { sweepMyDay().catch(() => {}); syncMyDayReminders(); }; go();
   const offs = [onEnter(go), useConfig.subscribe(() => { const k = key(); if (k !== was) { was = k; go(); } }), useSession.subscribe((s, p) => { if (s.activeId !== p.activeId && s.activeId) go(); }),
     onMyDay((uid, name) => { if (uid === useSession.getState().activeId && (name === null || name === 'l:reminders')) go(); })];
   return () => offs.forEach(f => f());

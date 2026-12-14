@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { dayOf, daysUpTo, isDay, parseDay, putEntry, rootOf } from '../src/lib/myDayStoreCore.ts';
+import { dayOf, daysUpTo, isDay, leavers, parseDay, putEntry, rootOf } from '../src/lib/myDayStoreCore.ts';
 
 test('a day is the phone\'s own date', () => {
   assert.equal(dayOf(new Date(2026, 11, 14, 0, 30)), '2026-12-14');
@@ -17,4 +17,7 @@ test('one account never matches another account\'s keys', () => { assert.ok(!(ro
 test('health data has no way out: the store calls no server and writes no log', () => {
   const s = fs.readFileSync(new URL('../src/lib/myDayStore.ts', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
   assert.match(s, /import \{ useSession \} from '\.\/api'/); assert.doesNotMatch(s, /\bcall\(|fetch\(|console\.|crash|XMLHttp/);
+});
+test('an erased account loses its notes after the date; one that came back keeps them', () => {
+  assert.deepEqual(leavers({ a: 5, b: 5, c: 50 }, ['a'], 10), { back: ['a'], gone: ['b'] });
 });
