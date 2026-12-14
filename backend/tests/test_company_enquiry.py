@@ -49,3 +49,18 @@ def test_who_may_ask_and_who_is_shown(client, admin, riya):
     assert client.get("/org/enquiries", headers=riya).json()["items"] == []
     set_features(client, admin, businessPages=False); h = login(client, "u4@demo.vibeloop.app")      # staff can close it
     assert [client.get(p, headers=h).status_code for p in ("/companies", f"/companies/{oid}")] == [404, 404] and ask(h) == 404
+
+
+def test_the_business_writes_back_and_the_person_reads_it(client, admin, riya):
+    """Seen on a phone: "they reply through LoopVib", but the business could only mark a question as replied."""
+    oid = verified_employer(client, admin, riya); u1 = login(client, "u1@demo.vibeloop.app")
+    a = client.post(f"/companies/{oid}/enquiries", headers=u1, json=E).json()
+    assert client.get(f"/companies/{oid}/enquiries", headers=u1).json()["items"][0]["reply"] is None
+    assert client.post(f"/org/enquiries/{a['id']}", headers=riya, json={"status": "replied", "reply": "Call me on 98765 43210"}).status_code == 422      # the same word check as the question
+    r = client.post(f"/org/enquiries/{a['id']}", headers=riya, json={"status": "replied", "reply": " Yes, we deliver on Sundays. "}).json()
+    assert r["status"] == "replied" and r["reply"] == "Yes, we deliver on Sundays."
+    got = client.get(f"/companies/{oid}/enquiries", headers=u1).json()["items"]
+    assert got[0]["reply"] == "Yes, we deliver on Sundays." and client.get(f"/companies/{oid}/enquiries", headers=login(client, "u3@demo.vibeloop.app")).json()["items"] == []
+    with SessionLocal() as db:
+        n = [x for x in db.query(M.Notice).filter(M.Notice.user_id == "u1", M.Notice.route == "CompanyEnquiry")]
+        assert len(n) == 1 and n[0].body == "Yes, we deliver on Sundays."

@@ -10,7 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { T } from '../../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, ToggleRow, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, Section, ToggleRow, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
 import { Fx, SkeletonCard, useMotion } from '../../lib/motion';
 import { call } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
@@ -256,6 +256,7 @@ const TOPICS = [{ key: 'general', label: 'General' }, { key: 'sales', label: 'Sa
 export function CompanyEnquiry({ route, navigation }: any) {
   const { id, name } = route?.params ?? {}; const { toast, show } = useToast();
   const [subject, setSubject] = useState(''); const [message, setMessage] = useState(''); const [topic, setTopic] = useState('general'); const [share, setShare] = useState(false); const [busy, setBusy] = useState(false);
+  const past = useLoad<any>(id ? `/companies/${id}/enquiries` : null);
   const send = () => { setBusy(true); call('POST', `/companies/${id}/enquiries`, { subject, message, topic, shareContact: share })
     .then(() => { show('Sent'); navigation.goBack(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   return <Screen>
@@ -266,6 +267,9 @@ export function CompanyEnquiry({ route, navigation }: any) {
     <ToggleRow label="Share my email so they can reply directly" value={share} onChange={setShare} />
     <Text style={T.small}>Otherwise they reply through LoopVib. Enquiries are kept for 90 days.</Text>
     <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || subject.trim().length < 3 || message.trim().length < 10} onPress={send} style={{ marginTop: 8 }} />
+    {past.data?.items?.length ? <Section title={$t("app.screens.pro.Pro.your_questions", "Your questions")}>{past.data.items.map((e: any) => <Card key={e.id} style={{ marginBottom: 8 }}>
+      <Text style={T.h3}>{e.subject}</Text><Text style={T.small}>{when(e.at)}</Text><Text style={[T.body, { marginTop: 4 }]}>{e.message}</Text>
+      <Text style={[T.body, { marginTop: 8 }]}>{e.reply ? `${name}: ${e.reply}` : $t("app.screens.pro.Pro.no_answer_yet", "No answer yet")}</Text></Card>)}</Section> : null}
     {toast}
   </Screen>;
 }
@@ -273,6 +277,8 @@ export function CompanyEnquiry({ route, navigation }: any) {
 /** Organisation enquiry inbox (owner/admin) */
 export function OrgEnquiries() {
   const [status, setStatus] = useState('open'); const { toast, show } = useToast(); const { data, err, load } = useLoad<any>(`/org/enquiries?status=${status}`, [status]);
+  const [to, setTo] = useState<string | null>(null); const [reply, setReply] = useState(''); const [busy, setBusy] = useState(false);
+  const answer = (eid: string) => { if (busy) return; setBusy(true); call('POST', `/org/enquiries/${eid}`, { status: 'replied', reply: reply.trim() }).then(() => { setTo(null); setReply(''); show($t("app.screens.pro.Pro.reply_sent", "Reply sent")); load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const mark = (eid: string, s: string) => call('POST', `/org/enquiries/${eid}`, { status: s }).then(() => { show(`Marked ${s}`); load(); }).catch(e => show(e.message, 'err'));
   return <Screen>
     <Header title="Enquiries" />
@@ -281,7 +287,10 @@ export function OrgEnquiries() {
       data.items.map((e: any) => <Card key={e.id} style={{ marginTop: 8 }}>
         <Text style={T.h3}>{e.subject}</Text><Text style={T.small}>{e.from.name} {e.from.handle}{e.from.email ? ` · ${e.from.email}` : ''} · {e.topic} · {when(e.at)}</Text>
         <Text style={[T.body, { marginTop: 4 }]}>{e.message}</Text>
-        {status === 'open' ? <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}><Btn small title="Mark replied" onPress={() => mark(e.id, 'replied')} /><Btn small kind="ghost" title="Close" onPress={() => mark(e.id, 'closed')} /></View> : null}
+        {e.reply ? <Text style={[T.body, { marginTop: 8 }]}>{$t("app.screens.pro.Pro.you_replied", "Your reply:")} {e.reply}</Text> : null}
+        {to === e.id ? <View style={{ marginTop: 8 }}><Field label={$t("app.screens.pro.Pro.reply", "Reply")} value={reply} onChangeText={setReply} multiline maxLength={2000} />
+          <Btn small title={$t("app.screens.pro.Pro.send_reply", "Send reply")} disabled={busy || !reply.trim()} onPress={() => answer(e.id)} style={{ alignSelf: 'flex-start' }} /></View> : null}
+        {status === 'open' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{to === e.id ? null : <Btn small title={$t("app.screens.pro.Pro.reply", "Reply")} onPress={() => { setReply(''); setTo(e.id); }} />}<Btn small kind="ghost" title="Mark replied" onPress={() => mark(e.id, 'replied')} /><Btn small kind="ghost" title="Close" onPress={() => mark(e.id, 'closed')} /></View> : null}
       </Card>)}
     {toast}
   </Screen>;

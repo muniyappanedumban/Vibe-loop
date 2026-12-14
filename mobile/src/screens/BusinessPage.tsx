@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, ToggleRow, Tag, Avatar, LoadState, useToast, Chip } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, ToggleRow, Tag, Avatar, LoadState, useToast, Chip } from '../components/UI';
 import { closedDays } from '../lib/businessSetup';
 import { BusinessReviewBlock } from './BusinessMore';
 import { call, online, useSession } from '../lib/api';
@@ -93,8 +93,8 @@ export function BusinessPageEdit({ navigation }: any) {
     <Text style={T.small}>{$t('app.screens.BusinessPage.hours_how', 'Like 9:00-18:00. Leave a day empty when you are closed.')}</Text>
     {DAYS().map((d, i) => <Field key={i} label={d} value={days[i]} onChangeText={v => setDays(x => x.map((y, j) => (j === i ? v : y)))} maxLength={15} />)}
     <Btn small kind="ghost" title={$t('app.screens.BusinessPage.copy_monday', 'Use Monday for every day')} onPress={() => setDays(Array(7).fill(days[0]))} style={{ alignSelf: 'flex-start', marginBottom: 8 }} />
-    {b.myRole === 'owner' ? <Toggle label={$t('app.screens.BusinessPage.phone', 'Show the phone number of my account')} value={!!f.showPhone} onChange={v => setF({ ...f, showPhone: v })} /> : null}
-    {b.myRole === 'owner' ? <Toggle label={$t('app.screens.BusinessPage.address', 'Show the address we verified')} value={!!f.showAddress} onChange={v => setF({ ...f, showAddress: v })} /> : null}
+    {b.myRole === 'owner' ? <ToggleRow label={$t('app.screens.BusinessPage.phone', 'Show the phone number of my account')} value={!!f.showPhone} onChange={v => setF({ ...f, showPhone: v })} /> : null}
+    {b.myRole === 'owner' ? <ToggleRow label={$t('app.screens.BusinessPage.address', 'Show the address we verified')} value={!!f.showAddress} onChange={v => setF({ ...f, showAddress: v })} /> : null}
     <Field label={$t('app.screens.BusinessPage.closed', 'Closed days (holidays)')} value={closed} onChangeText={setClosed} placeholder="2026-12-25, 2027-01-26" maxLength={700} />
     <Text style={[T.h3, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.kind', 'Kind of business')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{(b.categories ?? []).map(k => <Chip key={k} label={k.charAt(0).toUpperCase() + k.slice(1)} active={(f.category ?? b.category) === k} onPress={() => setF({ ...f, category: k })} />)}</View>
@@ -127,7 +127,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
     <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /><BusinessReviewBlock id={id} /></>;
   if (sky) return <View style={{ marginBottom: 8 }}>
     {p.cover ? <Image source={{ uri: mediaUri(p.cover) ?? p.cover }} style={{ width: '100%', height: 120, borderRadius: 20, marginBottom: 8 }} accessible={false} /> : null}
-    <SkylineProfileCard sky={sky} name={name} handle={p.handle ? `@${p.handle}` : ''} bio={p.about || undefined} avatar={p.logo ? mediaUri(p.logo) ?? p.logo : null}
+    <SkylineProfileCard sky={sky} name={name} handle={p.handle ?? ''} bio={p.about || undefined} avatar={p.logo ? mediaUri(p.logo) ?? p.logo : null}
       stats={[{ label: $t('app.screens.BusinessPage.followers', 'followers'), value: p.followers }, ...(p.openNow === null ? [] : [{ label: today ? showDay(today) : '', value: p.openNow ? $t('app.screens.BusinessPage.open_now', 'Open now') : $t('app.screens.BusinessPage.closed_now', 'Closed now') }])]}
       primary={p.following ? $t('app.screens.BusinessPage.following', 'Following') : $t('app.screens.BusinessPage.follow', 'Follow')} onPrimary={busy ? undefined : follow} />
     {contact}{toast}</View>;

@@ -16,10 +16,11 @@ import { showTopButton } from './ScrollHostLogic';
 export { showTopButton };
 export function useScrollHost(onScrollExtra?: (e: any) => void) {
   const scroll = React.useRef<any>(null); const inner = React.useRef<any>(null); const [far, setFar] = React.useState(false); const [moved, setMoved] = React.useState(false); const [held, setHeld] = React.useState(false);
+  const top = React.useRef(0); top.current = useSafeAreaInsets().top;
   const host = React.useMemo<Host>(() => ({ hold: setHeld, reveal: (v) => {
     const s = scroll.current; const i = inner.current; if (!v || !s || !i) return;
-    // after the open layout settles
-    setTimeout(() => { try { (v as any).measureLayout(i, (_x: number, y: number) => s.scrollTo({ y: Math.max(0, y - 12), animated: !reduceMotion() }), () => {}); } catch {} }, 60);
+    // after the open layout settles; its title stays under the phone's clock, not behind it
+    setTimeout(() => { try { (v as any).measureLayout(i, (_x: number, y: number) => s.scrollTo({ y: Math.max(0, y - top.current - 12), animated: !reduceMotion() }), () => {}); } catch {} }, 60);
   } }), []);
   // Live look change: the page is drawn again, and opens where it was scrolled to.
   const routeKey = (React.useContext(NavigationRouteContext) as any)?.key as string | undefined;
